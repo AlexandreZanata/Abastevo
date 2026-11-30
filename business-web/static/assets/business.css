@@ -27,6 +27,7 @@ form { margin-top: 28px; }
 label { display: block; font-size: 14px; font-weight: 650; margin-bottom: 9px; }
 input, select { font: inherit; width: 100%; min-height: 48px; color: var(--ink); background: var(--page); border: 1px solid var(--line-interactive); border-radius: var(--radius-sm); padding: 10px 12px; }
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, [tabindex="-1"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--button-bg); }
 .field-help { color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-top: 9px; }
 .form-error { min-height: 24px; color: #9d2038; font-size: 14px; line-height: 1.5; margin: 12px 0; }
 .button-primary, .button-quiet { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 12px 20px; font: 650 15px var(--font-sans); border-radius: var(--radius-sm); text-decoration: none; cursor: pointer; border: 0; }
@@ -42,12 +43,15 @@ form .button-primary { width: 100%; }
 .organization-form .button-quiet { width: 100%; margin-top: 10px; }
 .nav-item { display: flex; gap: 13px; align-items: center; border-radius: var(--radius-sm); padding: 13px 16px; margin-top: 35px; background: var(--tint-blue); font-weight: 650; text-decoration: none; color: var(--link); }
 .nav-item span { font-size: 22px; }
+.nav-item[aria-current="page"] { background: var(--button-bg); color: var(--on-button); }
 .nav-note { color: var(--text-muted); font-size: 13px; line-height: 1.65; margin-top: 36px; }
 .workspace { padding: clamp(24px, 5vw, 65px); max-width: 1100px; }
 .workspace .eyebrow { margin-bottom: 16px; }
 .company-name { font: 650 clamp(26px, 3vw, 38px)/1.2 var(--font-display); letter-spacing: -.035em; margin-bottom: 30px; overflow-wrap: anywhere; }
 .state-card { padding: clamp(26px, 4vw, 48px); background: var(--card); border-radius: 20px; max-width: 760px; }
 .state-marker { color: var(--green-text); font-size: 12px; font-weight: 650; background: var(--tint-green); padding: 6px 10px; border-radius: var(--radius-pill); }
+.state-marker-neutral { color: var(--text-muted); background: var(--footer-bg); }
+.state-marker-warning { color: var(--badge-text); background: var(--tint-amber); }
 .state-icon { margin-top: 28px; font-size: 45px; color: var(--link); }
 .state-card h1 { font: 650 29px/1.25 var(--font-display); letter-spacing: -.035em; margin: 15px 0; }
 .state-card p { color: var(--text-muted); line-height: 1.65; max-width: 470px; }
@@ -57,8 +61,8 @@ form .button-primary { width: 100%; }
 .skip-link { position: absolute; top: -100px; left: 20px; padding: 12px; background: var(--page); z-index: 10; }
 .skip-link:focus { top: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.not-found { max-width: 700px; padding: 80px 24px; margin: auto; }
-.not-found p { margin: 24px 0; }
+.not-found { flex: 1; max-width: 860px; padding: clamp(24px, 5vw, 65px); margin: 0 auto; }
+.not-found .eyebrow { margin-bottom: 16px; }
 @media (max-width: 850px) {
   .login-layout { gap: 35px; grid-template-columns: 1fr; padding: 38px 24px; max-width: 570px; }
   .welcome-copy { padding-bottom: 0; }
@@ -143,3 +147,5 @@ form .button-primary { width: 100%; }
 .mission-agenda { margin-top: 24px; }
 .mission-agenda h5 { font-size: 16px; margin: 20px 0 0; }
 .ops-canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+#data-docs code { overflow-wrap: anywhere; }
+.mission-board .inline-form { margin-bottom: 8px; }

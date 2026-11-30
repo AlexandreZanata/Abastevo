@@ -778,13 +778,24 @@ def employee_checks(browser, origin, dsn):
                 (product_code,plan_code,revision,display_name,capabilities,active_vehicles,storage_bytes)
             VALUES ('fleet','browser-plan',1,'Plano sintético do navegador',ARRAY['organizations'],0,4096)
         """)
+        trial_id = str(uuid.uuid4())
+        # Migration 000296 requires an opening proof for a TRIALING event.
+        connection.execute("""
+            INSERT INTO org_billing_trial_grants
+                (org_id,id,product_code,plan_code,plan_revision,eligible_from,eligible_until,duration_seconds,approval_ref)
+            VALUES (%s,%s,'fleet','browser-plan',1,now()-interval '1 minute',now()+interval '1 minute',86400,'synthetic-browser-policy')
+        """, (org_id, trial_id))
+        connection.execute("""
+            INSERT INTO org_audit_events (org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+            VALUES (%s,%s,%s,'billing.trial.started','subscription',%s,encode(sha256(convert_to(%s||':'||%s,'UTF8')),'hex'))
+        """, (org_id, str(uuid.uuid4()), str(uuid.uuid4()), trial_id, org_id, trial_id))
         connection.execute("""
             INSERT INTO org_billing_subscription_events
                 (org_id,subscription_id,revision,product_code,plan_code,plan_revision,from_state,state,prior_state,
                  event_kind,event_source,evidence_reference,occurred_at,term_start,term_end)
             VALUES (%s,%s,1,'fleet','browser-plan',1,'','TRIALING','','START_TRIAL','TRIAL_POLICY',
                     'synthetic-browser-policy',now(),now(),now()+interval '1 day')
-        """, (org_id, str(uuid.uuid4())))
+        """, (org_id, trial_id))
     private_plan = context.request.post(origin + "/v1/orgs/" + org_id + "/subscriptions/plan/read", headers=headers, data={})
     assert private_plan.status == 200 and private_plan.headers["cache-control"] == "no-store", private_plan.status
     fleet_plan = private_plan.json()["plans"][0]
@@ -892,7 +903,7 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#subscription-list")).to_contain_text("Veículos ativos: 0")
     trial_item = page.locator("#subscription-list > li").filter(has_text="Plano sintético do navegador")
     expect(trial_item).not_to_contain_text("Cobrança liquidada")
-    expect(trial_item).to_contain_text("0 de 4.096 bytes de armazenamento")
+    expect(trial_item).to_contain_text("Armazenamento: 0 bytes de 4 KB usados")
     paid_item = page.locator("#subscription-list > li").filter(has_text="Data sintético")
     expect(paid_item).to_contain_text("45,67")
     expect(paid_item).to_contain_text("Situação fiscal não consultada.")

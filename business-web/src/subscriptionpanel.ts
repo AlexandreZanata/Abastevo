@@ -1,4 +1,8 @@
 import { METERS, PlanPanelController, planStateLabel, type PlanPanelState, type PlanSource } from './subscriptions.js';
+import { bytes } from './format.js';
+
+// Plan capability keys are server codes; only known ones get a name.
+export const CAPABILITIES: Record<string, string> = { organizations: 'Operações da empresa', data: 'Abastevo Data (API de dados)', fuelings: 'Abastecimentos', expenses: 'Despesas', identity: 'Pessoas e acessos', integrations: 'Integrações' };
 
 export function mountPlanPanel(doc: Document, source: PlanSource, sessionLost: (message: string) => void): PlanPanelController {
   function element<T extends HTMLElement>(id: string): T {
@@ -111,18 +115,17 @@ export function mountPlanPanel(doc: Document, source: PlanSource, sessionLost: (
       if (plan.state === 'PAST_DUE' && !plan.confirmedPaid) text(item, 'p', 'Aguardando confirmação da cobrança.');
       if (plan.pending) text(item, 'p', `Próximo plano em análise para ${date.format(new Date(plan.pending.effectiveAt))}: ${plan.pending.name}`);
       if (plan.capabilities.length) {
-        const names = plan.capabilities.map(capability => capability === 'organizations' ? 'Operações da empresa' : capability);
-        text(item, 'p', `Recursos: ${names.join(', ')}`);
+        const names = [...new Set(plan.capabilities.map(capability => CAPABILITIES[capability] ?? 'Outros recursos'))];
+        text(item, 'p', `Recursos incluídos: ${names.join(', ')}`);
       }
       if (Object.keys(plan.limits).length) {
         const limits = doc.createElement('ul');
         for (const [meter, label] of Object.entries(METERS)) {
           const limit = plan.limits[meter as keyof typeof METERS];
           if (limit === undefined) continue;
-          const maximum = number.format(BigInt(limit));
+          const maximum = meter === 'storage_bytes' ? bytes(BigInt(limit)) : number.format(BigInt(limit));
           if (meter === 'storage_bytes' && plan.storageUsedBytes !== undefined) {
-            const used = number.format(BigInt(plan.storageUsedBytes));
-            text(limits, 'li', `${used} de ${maximum} bytes de armazenamento`);
+            text(limits, 'li', `${label}: ${bytes(BigInt(plan.storageUsedBytes))} de ${maximum} usados`);
           } else if (meter === 'active_vehicles' && plan.activeVehiclesUsed !== undefined) {
             text(limits, 'li', `${label}: ${number.format(BigInt(plan.activeVehiclesUsed))} de ${maximum}`);
           } else if (meter === 'active_stations' && plan.activeStationsUsed !== undefined) {

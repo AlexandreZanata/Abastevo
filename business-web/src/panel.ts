@@ -1,6 +1,7 @@
 import { type AccessSource, type AccessState, type EmployeeProfile, EmployeeAccessController } from './employees.js';
 import { type Authority } from './model.js';
 import { ROLES } from './company.js';
+import { dateTime } from './format.js';
 
 const STATES: Record<string, string> = { ACTIVE: 'Ativo', INACTIVE: 'Inativo', TERMINATED: 'Desligado', MERGED: 'Unificado', PENDING: 'Pendente', ACCEPTED: 'Aceito', EXPIRED: 'Expirado', REVOKED: 'Revogado', SUPERSEDED: 'Substituído por nova emissão', DECLINED: 'Recusado', WAITING: 'Aguardando confirmação', CONFIRMED: 'Confirmado', REJECTED: 'Recusado pelo responsável', ENDED: 'Encerrado' };
 const ACCESS: Record<string, string> = { NONE: 'Sem acesso', INVITED: 'Convidado', ACTIVE: 'Ativo', SUSPENDED: 'Suspenso', UNKNOWN: 'Não confirmado' };
@@ -11,6 +12,8 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
   let previousDelivery = false;
   let lastEmployee = '';
   const controller = new EmployeeAccessController(source, render, sessionLost);
+  // The draft is cleared only after the server acknowledged the new employee.
+  controller.created = () => { el<HTMLFormElement>('employee-create-form').reset(); };
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, value: string): HTMLElementTagNameMap[K] { const node = doc.createElement(tag); node.textContent = value; return node; }
   function button(value: string, action: () => void): HTMLButtonElement { const node = element('button', value); node.type = 'button'; node.className = 'button-quiet'; node.addEventListener('click', action); return node; }
   function profile(): EmployeeProfile { return { display_name: el<HTMLInputElement>('employee-name').value.trim(), registration_number: el<HTMLInputElement>('employee-registration').value.trim(), work_email: el<HTMLInputElement>('employee-email').value.trim(), work_phone: el<HTMLInputElement>('employee-phone').value.trim(), job_title: el<HTMLInputElement>('employee-job').value.trim(), home_unit_id: '' }; }
@@ -39,7 +42,8 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
     const fields = el('employee-fields'); fields.replaceChildren();
     if (detail) {
       el('employee-detail-name').textContent = detail.displayName || 'Cadastro sem perfil';
-      for (const [name, value] of [['Situação do cadastro', STATES[detail.state] ?? detail.state], ['Situação do acesso', ACCESS[detail.accessState] ?? 'Não confirmado'], ['Matrícula', detail.registrationNumber], ['Cargo', detail.jobTitle], ['E-mail profissional', detail.workEmail], ['Telefone profissional', detail.workPhone], ['Unidade', detail.homeUnitId ? 'Unidade vinculada' : '']]) fields.append(element('dt', name), element('dd', value || 'Não informado'));
+      // Feminine field names take the feminine "not informed" copy.
+      for (const [name, value, missing] of [['Situação do cadastro', STATES[detail.state] ?? detail.state, 'Não informada'], ['Situação do acesso', ACCESS[detail.accessState] ?? 'Não confirmado', 'Não informada'], ['Matrícula', detail.registrationNumber, 'Não informada'], ['Cargo', detail.jobTitle, 'Não informado'], ['E-mail profissional', detail.workEmail, 'Não informado'], ['Telefone profissional', detail.workPhone, 'Não informado'], ['Unidade', detail.homeUnitId ? 'Unidade vinculada' : '', 'Não informada']]) fields.append(element('dt', name), element('dd', value || missing));
       if (detail.id !== lastEmployee && !busy) el('employee-detail-name').focus({ preventScroll: true });
       lastEmployee = detail.id;
     }
@@ -62,7 +66,7 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
     for (const invitation of state.invitations) {
       const item = element('li', '');
       const grantCopy = invitation.grants.map(g => `${ROLES[g.role] ?? g.role} (${g.scope === 'ORG' ? 'Empresa' : 'Próprios registros'})`).join('; ');
-      item.append(element('p', `${STATES[invitation.state] ?? invitation.state} · Expira em ${new Date(invitation.expiresAt).toLocaleString('pt-BR')} · Tentativas inválidas: ${invitation.failedAttempts}`), element('p', grantCopy), element('p', invitation.issuerMembershipId === state.authority?.organization.membershipId ? 'Emitido por você' : 'Outro responsável da empresa'));
+      item.append(element('p', `${STATES[invitation.state] ?? invitation.state} · Expira em ${dateTime(invitation.expiresAt)} · Tentativas inválidas: ${invitation.failedAttempts}`), element('p', grantCopy), element('p', invitation.issuerMembershipId === state.authority?.organization.membershipId ? 'Emitido por você' : 'Outro responsável da empresa'));
       if (invitation.cause) item.append(element('p', CAUSES[invitation.cause] ?? 'Estado atualizado pelo servidor.'));
       if (invitation.state === 'PENDING') item.append(button('Reemitir convite', () => { if (browser.confirm('Emitir um novo código? O código anterior deixará de funcionar.')) void controller.invitationAction(invitation.id, 'resend'); }));
       if (invitation.state === 'PENDING') item.append(button('Revogar convite', () => { if (browser.confirm('Revogar este convite? Ele deixará de funcionar.')) void controller.invitationAction(invitation.id, 'revoke'); }));
@@ -71,7 +75,7 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
     }
     el('invitations-next').hidden = state.invitationCursor === '';
     const admission = state.admission; el('invitation-admission').hidden = admission === null;
-    el('admission-description').textContent = admission ? `${STATES[admission.state] ?? admission.state} · Conta: ${admission.accountAlias} · Prazo: ${admission.deadline ? new Date(admission.deadline).toLocaleString('pt-BR') : 'não se aplica'}. ${admission.state === 'WAITING' ? 'Confirme somente se esta for a pessoa convidada.' : 'Esta situação foi confirmada pelo servidor.'}` : '';
+    el('admission-description').textContent = admission ? `${STATES[admission.state] ?? admission.state} · Conta: ${admission.accountAlias} · Prazo: ${admission.deadline ? dateTime(admission.deadline) : 'não se aplica'}. ${admission.state === 'WAITING' ? 'Confirme somente se esta for a pessoa convidada.' : 'Esta situação foi confirmada pelo servidor.'}` : '';
     el('admission-confirm').hidden = admission?.state !== 'WAITING'; el('admission-reject').hidden = admission?.state !== 'WAITING';
     const delivery = state.delivery;
     el('invitation-delivery').hidden = delivery === null;

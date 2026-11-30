@@ -21,6 +21,8 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
   const select = (id: string): HTMLSelectElement => el<HTMLSelectElement>(id);
   let identity = '', shown = '', focused = '', lastPhase = '';
   const controller = new MissionBoardController(source, render, sessionLost);
+  // The draft is cleared only after the server acknowledged the new mission.
+  controller.created = () => { el<HTMLFormElement>('mission-create-form').reset(); };
   const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return 'UTC'; } })();
   const when = (value: string): string => { try { return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)); } catch { return value; } };
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, value: string): HTMLElementTagNameMap[K] => { const item = doc.createElement(tag); item.textContent = value; return item; };
@@ -89,8 +91,10 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       el('mission-detail-title').textContent = detail.title;
       for (const [name, value] of fields(state, detail)) values.append(node('dt', name), node('dd', value));
       el('mission-read-at').textContent = `Situação consultada no servidor em ${when(state.readAt)}.${state.stale ? ' Esta situação pode estar desatualizada; atualize a missão.' : ''}${state.conflict ? ' Uma alteração concorrente foi encontrada; estes são os dados atuais.' : ''}`;
-      el('mission-warning').hidden = state.warning === null;
-      el('mission-warning').textContent = state.warning ? `Aviso de disponibilidade: ${WARNINGS[state.warning.code] ?? 'o veículo pode não estar disponível'} (${AVAILABILITY[state.warning.availability] ?? 'situação não confirmada'}). A designação foi registrada; nada foi reservado ou bloqueado.` : '';
+      // An availability warning is shown only when the vehicle is not available.
+      const warning = state.warning !== null && state.warning.availability !== 'AVAILABLE' ? state.warning : null;
+      el('mission-warning').hidden = warning === null;
+      el('mission-warning').textContent = warning ? `Aviso de disponibilidade: ${WARNINGS[warning.code] ?? 'o veículo pode não estar disponível'} (${AVAILABILITY[warning.availability] ?? 'situação não confirmada'}). A designação foi registrada; nada foi reservado ou bloqueado.` : '';
       const key = detail.id + ':' + detail.revision, changed = key !== shown;
       if (changed) {
         shown = key;

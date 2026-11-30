@@ -42302,7 +42302,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 9
+          maxItems: 24
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -42311,10 +42311,25 @@ components:
             - idn.employee.manage
             - idn.invitation.manage
             - subs.plan.manage
+            - find.finding.resolve
+            - org.group.manage
             - doc.document.view_content
             - subs.plan.read
             - data.usage.read
             - fleet.asset.read
+            - kpi.dashboard.read
+            - find.finding.read
+            - audit.event.read
+            - maint.plan.manage
+            - maint.workorder.manage
+            - stock.tank.manage
+            - stock.movement.record
+            - gps.location.read_live
+            - gps.track.read
+            - gps.geofence.manage
+            - route.plan.manage
+            - agree.agreement.manage
+            - agree.authorization.issue
             - data.key.manage
         invitation_grants:
           type: array

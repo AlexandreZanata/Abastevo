@@ -149,7 +149,7 @@ func TestReviewCorrectionsActualCompanyHTTPMatchesContract(t *testing.T) {
 	}
 	// Reads remain available. Fresh proof also keeps access to key listing
 	// and revocation through the existing Data management hint.
-	wantHints := []any{"idn.employee.read", "doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read", "data.key.manage"}
+	wantHints := []any{"idn.employee.read", "doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read", "kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record", "gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage", "agree.agreement.manage", "agree.authorization.issue", "data.key.manage"}
 	if hints := view["permissions"].([]any); !slices.Equal(hints, wantHints) {
 		t.Fatal("suspended organization permissions", hints)
 	}

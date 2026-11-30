@@ -10,6 +10,9 @@ function agreementErrorMessage(err: unknown): string {
       case 'FRESH_AUTH_REQUIRED': return 'Confirmação recente de acesso necessária para esta alteração.';
       case 'ENTITLEMENT_REQUIRED': return 'Capacidade de organização desabilitada para convênios no momento.';
     }
+    if (err.kind === 'denied') return 'O servidor não confirmou seu acesso a esta informação ou operação.';
+    if (err.kind === 'fresh') return 'Entre novamente para confirmar seu acesso antes desta alteração.';
+    if (err.kind === 'invalid') return 'Confira os dados informados.';
     return 'Não foi possível concluir a operação de convênios e autorizações.';
   }
   return err instanceof Error ? err.message : 'Falha na operação de convênios e autorizações.';
@@ -77,15 +80,30 @@ export interface AgreementsSource {
   listRedemptions(orgId: string): Promise<{ redemptions: RedemptionItem[] }>;
 }
 
+export type AgreementsSection = 'agreements' | 'redemptions' | 'authorizations';
+// Reads follow the hints for the permissions their server routes check.
+export interface AgreementsAccess { sections: AgreementsSection[]; manage: boolean; issue: boolean }
+export function agreementsAccess(authority: Authority | null): AgreementsAccess {
+  const perms = new Set(authority?.permissions ?? []);
+  const manage = perms.has('agree.agreement.manage'), issue = perms.has('agree.authorization.issue');
+  return { sections: [...(manage ? ['agreements', 'redemptions'] as const : []), ...(issue ? ['authorizations'] as const : [])], manage, issue };
+}
+export const AGREEMENTS_NO_ACCESS = 'Seu acesso atual não inclui convênios com postos nem autorizações de abastecimento desta empresa.';
+const SECTION_NAMES: Record<AgreementsSection, string> = { agreements: 'convênios', redemptions: 'resgates', authorizations: 'autorizações' };
+
 export interface AgreementsState {
   phase: 'closed' | 'idle' | 'loading' | 'ready' | 'failed';
   authority: Authority | null;
   agreements: AgreementItem[];
   authorizations: AuthorizationItem[];
   redemptions: RedemptionItem[];
+  // Sections confirmed by the latest read and sections whose read failed.
+  loaded: AgreementsSection[];
+  failed: AgreementsSection[];
   message: string;
   lastCode: string;
 }
+const initialAgreements = (): AgreementsState => ({ phase: 'closed', authority: null, agreements: [], authorizations: [], redemptions: [], loaded: [], failed: [], message: '', lastCode: '' });
 
 export class AgreementsApi implements AgreementsSource {
   constructor(private readonly api: CompanyTransport) {}
@@ -193,7 +211,8 @@ function parseAuthorization(item: unknown): AuthorizationItem {
 }
 
 export class AgreementsController {
-  state: AgreementsState = { phase: 'closed', authority: null, agreements: [], authorizations: [], redemptions: [], message: '', lastCode: '' };
+  state: AgreementsState = initialAgreements();
+  #generation = 0;
 
   constructor(
     private readonly source: AgreementsSource,
@@ -201,43 +220,62 @@ export class AgreementsController {
     private readonly sessionLost?: (message: string) => void,
   ) {}
 
+  // Without either hint the panel stays closed with an explanation and sends nothing.
   select(authority: Authority): void {
-    this.state = { ...this.state, authority, phase: 'idle', message: '' };
+    this.#generation++;
+    if (agreementsAccess(authority).sections.length === 0) {
+      this.state = { ...initialAgreements(), message: AGREEMENTS_NO_ACCESS };
+      this.onRender(this.state);
+      return;
+    }
+    this.state = { ...initialAgreements(), authority, phase: 'idle' };
     void this.refresh();
   }
 
   clear(): void {
-    this.state = { phase: 'closed', authority: null, agreements: [], authorizations: [], redemptions: [], message: '', lastCode: '' };
+    this.#generation++;
+    this.state = initialAgreements();
     this.onRender(this.state);
   }
 
-  async refresh(): Promise<void> {
+  // Success is reported only when every permitted read succeeded; a failed
+  // section is emptied and named instead of showing stale records.
+  async refresh(done = ''): Promise<void> {
     const auth = this.state.authority;
     if (!auth) return;
+    const generation = this.#generation;
     this.state = { ...this.state, phase: 'loading', message: 'Carregando convênios, autorizações e resgates…' };
     this.onRender(this.state);
-    try {
-      const perms = new Set(auth.permissions ?? []);
-      let agreements = this.state.agreements;
-      let authorizations = this.state.authorizations;
-      let redemptions = this.state.redemptions;
-      if (perms.has('agree.agreement.manage')) {
-        agreements = (await this.source.listAgreements(auth.organization.id)).agreements;
-        redemptions = (await this.source.listRedemptions(auth.organization.id)).redemptions;
+    const next: AgreementsState = { ...this.state };
+    const loaded: AgreementsSection[] = [], failed: AgreementsSection[] = [];
+    let first: unknown = null;
+    for (const section of agreementsAccess(auth).sections) {
+      try {
+        if (section === 'agreements') next.agreements = (await this.source.listAgreements(auth.organization.id)).agreements;
+        if (section === 'redemptions') next.redemptions = (await this.source.listRedemptions(auth.organization.id)).redemptions;
+        if (section === 'authorizations') next.authorizations = (await this.source.listAuthorizations(auth.organization.id)).authorizations;
+        if (generation !== this.#generation) return;
+        loaded.push(section);
+      } catch (err) {
+        if (generation !== this.#generation) return;
+        if (this.#lost(err)) return;
+        failed.push(section);
+        first ??= err;
+        next[section] = [];
       }
-      if (perms.has('agree.authorization.issue')) {
-        authorizations = (await this.source.listAuthorizations(auth.organization.id)).authorizations;
-      }
-      this.state = { ...this.state, phase: 'ready', agreements, authorizations, redemptions, message: '' };
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'UNAUTHENTICATED') {
-        this.sessionLost?.('Sessão encerrada. Entre novamente para continuar.');
-        this.clear();
-        return;
-      }
-      this.state = { ...this.state, phase: 'failed', message: agreementErrorMessage(err) };
     }
+    const message = failed.length === 0 ? (done || 'Convênios, autorizações e resgates atualizados.') :
+      loaded.length === 0 ? `Nenhuma seção pôde ser consultada. ${agreementErrorMessage(first)}` :
+      `Não foi possível consultar: ${failed.map(s => SECTION_NAMES[s]).join(', ')}. ${agreementErrorMessage(first)}`;
+    this.state = { ...next, phase: failed.length === 0 ? 'ready' : 'failed', loaded, failed, message };
     this.onRender(this.state);
+  }
+
+  #lost(err: unknown): boolean {
+    if (!(err instanceof ApiError) || err.kind !== 'unauthenticated') return false;
+    this.sessionLost?.('Sessão encerrada. Entre novamente para continuar.');
+    this.clear();
+    return true;
   }
 
   async propose(orgId: string, stationId: string, orgLabel: string, validFrom: string, validUntil: string, terms: Array<{ product: string; unit: string; priceMilliBrl: number }>): Promise<void> {
@@ -251,7 +289,7 @@ export class AgreementsController {
         valid_until: validUntil,
         terms: terms.map((t) => ({ fuel_product: t.product, unit: t.unit, price_milli_brl: t.priceMilliBrl })),
       });
-      await this.refresh();
+      await this.refresh('Convênio proposto ao posto. Ele passa a valer depois do aceite do posto.');
     } catch (err) {
       this.fail(err);
     }
@@ -265,7 +303,7 @@ export class AgreementsController {
         revision,
         reason,
       });
-      await this.refresh();
+      await this.refresh(action === 'SUSPEND' ? 'Convênio suspenso.' : 'Convênio encerrado.');
     } catch (err) {
       this.fail(err);
     }
@@ -285,8 +323,8 @@ export class AgreementsController {
         valid_until: validUntil,
       });
       // The one-time code is shown exactly once; reads never repeat it.
-      this.state = { ...this.state, lastCode: out.replayed ? '' : out.code, message: out.replayed ? 'Comando repetido: autorização já emitida.' : '' };
-      await this.refresh();
+      this.state = { ...this.state, lastCode: out.replayed ? '' : out.code };
+      await this.refresh(out.replayed ? 'Comando repetido: autorização já emitida.' : 'Autorização emitida.');
       if (!out.replayed && out.code) this.state = { ...this.state, lastCode: out.code };
     } catch (err) {
       this.fail(err);
@@ -300,18 +338,14 @@ export class AgreementsController {
         operation_id: crypto.randomUUID(),
         reason,
       });
-      await this.refresh();
+      await this.refresh('Autorização cancelada.');
     } catch (err) {
       this.fail(err);
     }
   }
 
   private fail(err: unknown): void {
-    if (err instanceof ApiError && err.code === 'UNAUTHENTICATED') {
-      this.sessionLost?.('Sessão encerrada. Entre novamente para continuar.');
-      this.clear();
-      return;
-    }
+    if (this.#lost(err)) return;
     this.state = { ...this.state, phase: 'failed', message: agreementErrorMessage(err) };
     this.onRender(this.state);
   }
