@@ -139,6 +139,7 @@
           "file": "07-find-city.png",
           "caption": "Find the city once with the device location, or choose it manually.",
           "strings": [
+            "onboarding_location_top_title",
             "onboarding_location_prompt_title",
             "onboarding_location_choose_manual"
           ],
