@@ -8235,7 +8235,10 @@ paths:
       description: >
         Issues a six-digit code when quota and cooldown allow. Unknown
         addresses, cooldown hits and quota exhaustion all answer 202 with
-        the same body, so no oracle leaks registration (P13-T01).
+        the same body, so no oracle leaks registration (P13-T01). Before
+        any address work, each client address may request at most 10 codes
+        per clock hour; the eleventh answers 429 account.client-rate-limited
+        with Retry-After, independent of the address.
       requestBody:
         required: true
         description: Email address for code issuance.
@@ -8261,6 +8264,10 @@ paths:
                     example: sent
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/email/consume:
     post:
       summary: Report that passwordless email sign-in has retired.
@@ -8285,7 +8292,11 @@ paths:
         Username plus a one-display 32-glyph account key; the key is the
         only login secret (no email, provider or device key). Taken
         usernames answer 409; nothing about the key persists beyond its
-        salted verifier.
+        salted verifier. Each client address may make at most 5
+        account-creating requests (this route and /v1/accounts/keys/signup)
+        per clock hour, answered 429 account.client-rate-limited with
+        Retry-After before the national creation budget is consulted; an
+        exhausted national budget answers 429 account.admission-exhausted.
       requestBody:
         required: true
         description: Desired username handle.
@@ -8307,6 +8318,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/keys/signup:
     post:
       summary: Create a key account with a public name and verified recovery email.
@@ -8314,7 +8329,7 @@ paths:
       tags: [accounts]
       security: []
       description: >
-        Proof consumes the code once. An already bound proof returns account.address-linked. Invalid input returns account.name-invalid, account.email-invalid or account.bad-body.
+        Proof consumes the code once. An already bound proof returns account.address-linked. Invalid input returns account.name-invalid, account.email-invalid or account.bad-body. The per-client creation allowance shared with /v1/accounts/keys answers 429 account.client-rate-limited before the code is consumed.
       requestBody:
         required: true
         content:

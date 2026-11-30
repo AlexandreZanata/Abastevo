@@ -3,7 +3,9 @@
 // envelopes carry stable machine codes and static messages, never
 // addresses, codes, tokens or provider subjects. Code issuance answers
 // 202 identically for unknown addresses, cooldown hits and quota
-// exhaustion, so no oracle leaks registration. Provider link/unlink
+// exhaustion, so no oracle leaks registration. Only the per-client
+// allowance, which never looks at the address, answers 429 before
+// that. Provider link/unlink
 // derive the caller account server-side from a live session; client
 // account identifiers are never trusted.
 package http
@@ -64,6 +66,11 @@ type Service interface {
 type Handler struct {
 	Service  Service
 	Audience string
+	// CreationBudget is spent by every account-creating request (legacy
+	// username and email sign-up) and CodeBudget by every email code
+	// request, before the shared aggregate budgets are consulted.
+	CreationBudget ClientBudget
+	CodeBudget     ClientBudget
 }
 
 // RegisterRoutes mounts the additive account paths.
@@ -239,7 +246,10 @@ func (h Handler) requestCode(w http.ResponseWriter, r *http.Request) {
 		bad(w, r)
 		return
 	}
-	// All well-formed requests have one public response. The service
+	if !spend(w, r, h.CodeBudget) {
+		return
+	}
+	// All admitted well-formed requests have one public response. The service
 	// compensates and observes redacted delivery failures internally.
 	_ = h.Service.RequestCodeWithPurpose(r.Context(), dto.Email, dto.Purpose, dto.Locale)
 	write(w, r, http.StatusAccepted, map[string]string{"status": "sent"})
@@ -281,6 +291,9 @@ func (h Handler) createKeyAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := read(r, &dto); err != nil || !domain.ValidUsername(dto.Username) {
 		bad(w, r)
+		return
+	}
+	if !spend(w, r, h.CreationBudget) {
 		return
 	}
 	got, err := h.Service.CreateKeyAccount(r.Context(), dto.Username)

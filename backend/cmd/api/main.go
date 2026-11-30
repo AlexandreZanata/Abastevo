@@ -115,6 +115,7 @@ import (
 	subscriptionadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters"
 	subscriptionhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters/http"
 	subscriptiondomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/clientbudget"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
@@ -564,7 +565,17 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// action through the account service; the proof value itself never
 	// leaves this closure.
 	payments.Billing.Proof = accountOwnerProof{validate: accountService.ValidateAccess}
-	accounthttp.Handler{Service: accountService, Audience: "anpfuel-backend"}.RegisterRoutes(router)
+	// Per-client allowances on anonymous account creation and email codes,
+	// billed to the trusted-proxy client address before the shared hourly
+	// budgets, so one client cannot drain sign-up or mail for everyone.
+	accountCreationBudget, accountCodeBudget, err := clientbudget.Account(pool.Underlying(), cfg.CursorSecret, trustedProxies)
+	if err != nil {
+		return err
+	}
+	accounthttp.Handler{
+		Service: accountService, Audience: "anpfuel-backend",
+		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
+	}.RegisterRoutes(router)
 	// Export files use the existing private bucket when configured; without it
 	// every export transfer is unavailable. No export format is admitted yet.
 	var exportStorage *orgexportpg.StorageConfig

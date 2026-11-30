@@ -4,7 +4,7 @@
 
 A01: Android users can sign in with Google or with an account key. To create a FREE key account, enter a public name and verify a recovery email with a six-digit code. Existing username-only accounts and native Apple sign-in remain supported. No purchase, card, entitlement or paid plan prerequisite. Existing free local/offline browsing and the anonymous price-contribution baseline remain available. The new station/fuel social writes require an authenticated active account.
 
-A02: Email codes are short-lived, single-use, hashed at rest with bounded attempts/resend and atomic consume. Responses avoid account enumeration; mail adapter has deterministic local tests, rate limits and redacted failures. Codes verify control of an address for sign-up, key recovery or adding/changing a recovery email. The optional purpose and locale select only the message text. The code alone never issues a session. Issuance returns the same accepted response regardless of address ownership, throttling or delivery failure.
+A02: Email codes are short-lived, single-use, hashed at rest with bounded attempts/resend and atomic consume. Responses avoid account enumeration; mail adapter has deterministic local tests, rate limits and redacted failures. Codes verify control of an address for sign-up, key recovery or adding/changing a recovery email. The optional purpose and locale select only the message text. The code alone never issues a session. Issuance returns the same accepted response regardless of address ownership, per-address or national throttling, or delivery failure. Only the per-client allowance, which never looks at the address, answers 429 (see Per-client admission).
 
 A03: Google/Apple use established OIDC flows, system browser/native supported integration and PKCE where applicable. Backend verifies issuer, audience, signature/JWKS, expiry, nonce and replay; client identity flags are untrusted. Apple relay emails are supported. Do not merge accounts solely by equal email without authenticated linking proof. Provider key rotation, revoked grants, wrong-client tokens and unavailable providers get tests.
 
@@ -120,6 +120,40 @@ BUC-A01 signup/login, A02 link/unlink and recovery, A03 logout/revoke, A04 right
   choose a ceiling within the provider's delivery quota to bound cost and
   outbound abuse. Per-address limits, code entropy and expiry are unchanged.
 
+## Per-client admission
+
+The national budgets (100 account creations and the configured mail budget
+per rolling hour) are shared by everyone, and the creation routes need no
+proof. Without a per-client bound one client could exhaust sign-up or mail
+for the whole country every hour, and send that mail to third parties.
+
+- Each client address may make 5 account-creating requests per clock hour,
+  shared by `POST /v1/accounts/keys` and `/v1/accounts/keys/signup`, and 10
+  email code requests per clock hour. Every well-formed request counts,
+  whatever its outcome. Malformed bodies are refused first and cost nothing.
+- The allowance is spent before any account work: before key generation,
+  code consumption, the per-address checks and the national budgets. A
+  refused request therefore consumes nothing from the national budgets,
+  and a refused sign-up keeps its code usable.
+- A refusal answers 429 `account.client-rate-limited` with `Retry-After`
+  set to the seconds left in the client's window. It depends on the client
+  only, so code requests keep the identical 202 for every address and no
+  registration oracle appears. If the allowance cannot be checked the
+  request fails closed with 503 `account.unavailable`.
+- Why these numbers: draining either default national budget now needs at
+  least 20 client addresses. Ten codes cover one person's full
+  per-address resend budget (5) plus a recovery. Five creations cover a
+  household or a carrier NAT address at launch volume, when the whole
+  country shares 100 creations per hour. Values change only with a new
+  threat analysis (`MaxKeyAccountsPerClientPerHour`,
+  `MaxCodesPerClientPerHour` in the account policy).
+- The client address comes from the trusted-proxy resolver used by the
+  identity quotas: forwarding headers count only from peers listed in
+  `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy
+  appended. Storage keeps an HMAC digest under the cursor secret in the
+  identity rate windows, in a separate namespace per allowance, never the
+  address.
+
 The iOS client opens a session only with credentials issued by the account API.
 The provider-link endpoint requires an existing live account session and does
 not issue one. Older iOS previews' locally generated Apple sessions are refused.
@@ -187,6 +221,9 @@ never to make a failing test pass. Executable mirror:
   5/10⁶ per code; enumeration-safe identical responses for unknown
   addresses; codes stored as salted SHA-256 verifiers with constant-time
   compare, never plaintext or logs.
+- Per-client admission (A01/A02): 5 account-creating and 10 code requests
+  per client address per clock hour, spent before the national budgets of
+  100 creations and 200 codes (default) per rolling hour.
 - Sessions (A04): access TTL 900s, rotating refresh families, absolute
   30-day ceiling; refresh reuse revokes the whole family.
 - OIDC (A03): Google's two canonicalized issuer spellings and Apple issuer

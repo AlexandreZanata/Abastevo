@@ -68,8 +68,8 @@ and the [operator setup](../operations/account-sign-in.md).
 
 | POST path under `/v1/accounts` | Request | Success and account-specific verdicts |
 |---|---|---|
-| `/email/codes` | `email`, optional `purpose` (`signup`, `recovery`, `attach`) and `locale` | 202 `{status:"sent"}` for valid requests regardless of address ownership, quota or delivery failure. 400 `account.bad-body` for invalid requests. |
-| `/keys/signup` | `name`, `email`, `code` | 201 with `account`, `session`, `account_key`, `created:true`. 400 `account.name-invalid` / `account.email-invalid`. 409 `account.address-linked` after consuming the code. 429 `account.admission-exhausted` at the signup ceiling. |
+| `/email/codes` | `email`, optional `purpose` (`signup`, `recovery`, `attach`) and `locale` | 202 `{status:"sent"}` for valid requests regardless of address ownership, quota or delivery failure. 400 `account.bad-body` for invalid requests. 429 `account.client-rate-limited` with `Retry-After` after 10 requests from one client in the clock hour, independent of the address. |
+| `/keys/signup` | `name`, `email`, `code` | 201 with `account`, `session`, `account_key`, `created:true`. 400 `account.name-invalid` / `account.email-invalid`. 409 `account.address-linked` after consuming the code. 429 `account.client-rate-limited` with `Retry-After` after 5 account-creating requests from one client in the clock hour, before the code is consumed. 429 `account.admission-exhausted` at the national signup ceiling. |
 | `/recovery` | `email`, `code` | 200 with `account`, `session`, the replacement `account_key`, and `sessions_revoked:true`. 404 `account.recovery-no-account` after valid proof for an unbound address. 403 `account.account-suspended` preserves the code. |
 | `/profile` | Session proof | 200 private profile. |
 | `/profile/name` | Session proof, `name` | 200 updated profile. 400 `account.name-invalid`. |
@@ -78,7 +78,7 @@ and the [operator setup](../operations/account-sign-in.md).
 | `/providers/link-native` | Session proof, `provider:"google"`, `id_token`, raw `nonce` | 200 `{provider_link}`. 403 `account.reauthentication-required` for a stale login family. 409 `account.link-cross-account-refused` when another account owns the subject. 401 for rejected provider proof and 503 for unavailable provider. |
 | `/providers/link` | Session proof and original link-audience proof | Existing link flow uses the `anpfuel-backend` audience. |
 | `/keys/login` | `account_key` | 200 account and session. Old or unknown keys return 401 `account.key-invalid`. |
-| `/keys` | Legacy `username` | 201 username and key for older clients. |
+| `/keys` | Legacy `username` | 201 username and key for older clients. Shares the per-client creation allowance of `/keys/signup` (429 `account.client-rate-limited`). |
 | `/email/consume` | Retired route | 410 `account.email-login-retired`. |
 
 The email-code proof errors are 401 `account.code-unknown`,
