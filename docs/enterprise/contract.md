@@ -1164,8 +1164,9 @@ capability/state, issuer rights and employee again in the committing transaction
 Decline grants nothing. Existing live membership refuses with ALREADY_MEMBER without
 consuming the invitation. Unknown/expired/replaced/revoked/used/context-invalid tokens
 share TOKEN_INVALID. Five wrong secrets revoke a pending invitation and retain a notice;
-unknown locators have durable keyed account, browser-session and direct network budgets
-of ten/hour. No raw token or network address enters persistence or logs.
+unknown locators have durable keyed account, browser-session and client network budgets
+of ten/hour; the client address is resolved through the trusted-proxy allowlist, never
+the proxy socket. No raw token or network address enters persistence or logs.
 
 - **B-BR-EMP-77 — Confirm privileged admission before granting access.** Any grant other
 than DRIVER or OPERATIONS_STAFF, or the organization's optional
