@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -145,11 +146,13 @@ class HomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithText("No fuel price data synced yet.").performScrollTo().assertIsDisplayed()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeTestRule.onNodeWithText(context.getString(R.string.home_empty_message))
+            .performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun showsTankFillPlaceholderWhenNoVehicles() {
+    fun showsCommunityHeroWhenNoVehiclesAreRegistered() {
         composeTestRule.setContent {
             AnpFuelTheme {
                 HomeContent(
@@ -174,7 +177,10 @@ class HomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Track your real fill-up cost").performScrollTo().assertIsDisplayed()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeTestRule.onNodeWithText(context.getString(R.string.home_hero_title))
+            .performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_vehicle_carousel").assertDoesNotExist()
     }
 
     @Test
@@ -221,12 +227,12 @@ class HomeScreenTest {
     }
 
     @Test
-    fun heroContributionSelectsAStationBeforeCapture() {
+    fun heroContributionOpensCaptureWithoutAStationTarget() {
         var route: String? = null
         showCommercialHome(onNavigate = { route = it })
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         composeTestRule.onNodeWithText(context.getString(R.string.home_hero_contribute)).performClick()
-        assertEquals(Routes.STATIONS, route)
+        composeTestRule.runOnIdle { assertEquals(Routes.CAPTURE, route) }
     }
 
     @Test
@@ -234,8 +240,9 @@ class HomeScreenTest {
         var route: String? = null
         showCommercialHome(onNavigate = { route = it })
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        composeTestRule.onNodeWithText(context.getString(R.string.home_change_city)).performClick()
-        assertEquals(Routes.LOCATION, route)
+        val cityLabel = context.getString(R.string.home_location_format, "Curitiba", BrazilianState.PARANA.abbreviation)
+        composeTestRule.onNode(hasText(cityLabel) and hasClickAction()).performClick()
+        composeTestRule.runOnIdle { assertEquals(Routes.LOCATION, route) }
     }
 
     @Test
