@@ -20,7 +20,7 @@ import (
 
 // testDSN points at the disposable Compose database. It fails the test when
 // unreachable: integration must prove PostGIS, never skip it.
-func testDSN(t *testing.T) string {
+func testDSN(t testing.TB) string {
 	t.Helper()
 	dsn := os.Getenv("ANPFUEL_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -37,7 +37,7 @@ func testDSN(t *testing.T) string {
 }
 
 // freshDB creates an empty database and returns its DSN with Drop cleanup.
-func freshDB(t *testing.T, adminDSN string) string {
+func freshDB(t testing.TB, adminDSN string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

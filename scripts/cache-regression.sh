@@ -12,7 +12,7 @@ FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS + 1)); }
 fail() { echo "FAIL: $1${2:+ ($2)}" >&2; FAIL=$((FAIL + 1)); }
 
-STATION="d6c74c23-63db-4c24-a2e5-408cb23bad26"
+STATION="${STATION:-d6c74c23-63db-4c24-a2e5-408cb23bad26}"
 
 get() { curl -sS -D - -o /tmp/cache-reg-body "$@" 2>/dev/null; }
 header() { grep -i "^$1:" /tmp/cache-reg-headers | tr -d '\r' | sed "s/^[^:]*:[[:space:]]*//I" | head -n 1; }

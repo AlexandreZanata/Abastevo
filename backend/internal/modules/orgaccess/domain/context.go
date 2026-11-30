@@ -22,7 +22,9 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 		return nil, nil, ErrAssignmentInvalid
 	}
 	facts := ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
-	for _, permission := range []Permission{"idn.employee.read", "idn.employee.manage", "idn.invitation.manage", "subs.plan.manage"} {
+	// find.finding.resolve and org.group.manage gate only fresh-proof routes
+	// (the consolidation list included), so they follow the write controls.
+	for _, permission := range []Permission{"idn.employee.read", "idn.employee.manage", "idn.invitation.manage", "subs.plan.manage", "find.finding.resolve", "org.group.manage"} {
 		if permission != "idn.employee.read" && !fresh {
 			continue
 		}
@@ -31,9 +33,21 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 		}
 	}
 	// Reads remain visible with the current organization-wide assignment
-	// even when the company cannot perform an ordinary write.
-	for _, permission := range []Permission{"doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read"} {
+	// even when the company cannot perform an ordinary write. The management,
+	// stock, tracking and route codes also gate their own organization-wide
+	// read routes without fresh proof; their commands still require it there.
+	for _, permission := range []Permission{"doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read",
+		"kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record",
+		"gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage"} {
 		if _, e := CoveringRules(scope, member, assignments, permission, facts, now); e == nil {
+			permissions = append(permissions, permission)
+		}
+	}
+	// Agreement routes resolve the organization as the fleet party of a
+	// station agreement; the hint uses the same facts.
+	fleetSide := ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String(), AgreementSide: FleetParty}
+	for _, permission := range []Permission{"agree.agreement.manage", "agree.authorization.issue"} {
+		if _, e := CoveringRules(scope, member, assignments, permission, fleetSide, now); e == nil {
 			permissions = append(permissions, permission)
 		}
 	}

@@ -39,7 +39,7 @@ export function mountDataPanel(doc: Document, browser: Window, api: DataApi, ses
   function resetForm(): void { target = undefined; form.reset(); }
   function makeButton(parent: HTMLElement, label: string, action: () => void): void {
     const button = doc.createElement('button');
-    button.className = 'button-secondary'; button.type = 'button'; button.textContent = label;
+    button.className = 'button-quiet'; button.type = 'button'; button.textContent = label;
     button.disabled = pending !== undefined;
     button.addEventListener('click', action); parent.appendChild(button);
   }

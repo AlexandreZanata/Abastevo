@@ -11,6 +11,43 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const consumeCompanyWebProof = `-- name: ConsumeCompanyWebProof :execrows
+UPDATE account_session_families f SET access_expires= $1::timestamptz
+WHERE f.id=CAST($2::text AS uuid) AND f.account_id=CAST($3::text AS uuid)
+  AND COALESCE(to_jsonb(f)->>'purpose','standard')='company_web'
+  AND f.revoked_at IS NULL AND f.access_hash= $4
+  AND f.access_expires= $5 AND f.access_expires> $6::timestamptz
+  AND f.issued_at<= $6::timestamptz AND f.issued_at + interval '30 days'> $6::timestamptz
+`
+
+type ConsumeCompanyWebProofParams struct {
+	ConsumedAt    pgtype.Timestamptz `json:"consumed_at"`
+	FamilyID      string             `json:"family_id"`
+	AccountID     string             `json:"account_id"`
+	AccessHash    string             `json:"access_hash"`
+	AccessExpires pgtype.Timestamptz `json:"access_expires"`
+	Now           pgtype.Timestamptz `json:"now"`
+}
+
+// A company_web family is single-use web proof: the exchange ends its access
+// window in this transaction, so the family stops counting toward the account
+// session budget and its token cannot be exchanged again. Standard families
+// never match and are not locked or changed.
+func (q *Queries) ConsumeCompanyWebProof(ctx context.Context, arg ConsumeCompanyWebProofParams) (int64, error) {
+	result, err := q.db.Exec(ctx, consumeCompanyWebProof,
+		arg.ConsumedAt,
+		arg.FamilyID,
+		arg.AccountID,
+		arg.AccessHash,
+		arg.AccessExpires,
+		arg.Now,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countAccount = `-- name: CountAccount :one
 SELECT count(*) FROM company_web_sessions WHERE account_id=CAST($1::text AS uuid)
 `
@@ -77,6 +114,7 @@ func (q *Queries) LockAccount(ctx context.Context, accountID string) (string, er
 const lockProof = `-- name: LockProof :one
 SELECT f.id::text FROM account_session_families f
 WHERE f.id=CAST($1::text AS uuid) AND f.account_id=CAST($2::text AS uuid)
+  AND COALESCE(to_jsonb(f)->>'purpose','standard')='standard'
   AND f.revoked_at IS NULL AND f.access_hash= $3
   AND f.access_expires= $4 AND f.issued_at<= $5::timestamptz
   AND f.issued_at + interval '30 days'> $5::timestamptz
@@ -91,6 +129,8 @@ type LockProofParams struct {
 	Now           pgtype.Timestamptz `json:"now"`
 }
 
+// The family purpose is read from the row: schemas before migration 000304
+// have no purpose column and only standard families.
 func (q *Queries) LockProof(ctx context.Context, arg LockProofParams) (string, error) {
 	row := q.db.QueryRow(ctx, lockProof,
 		arg.FamilyID,

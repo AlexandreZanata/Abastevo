@@ -18,6 +18,9 @@ function intelErrorMessage(err: unknown): string {
       case 'CONFLICT': return 'Registro alterado por outra operação. Atualize os dados.';
       case 'FRESH_AUTH_REQUIRED': return 'Confirmação recente de acesso necessária para esta alteração.';
     }
+    if (err.kind === 'denied') return 'O servidor não confirmou seu acesso a esta informação ou operação.';
+    if (err.kind === 'fresh') return 'Entre novamente para confirmar seu acesso antes desta alteração.';
+    if (err.kind === 'invalid') return 'Confira os dados informados.';
     return 'Não foi possível concluir a operação de gestão e inteligência.';
   }
   return err instanceof Error ? err.message : 'Falha na operação de gestão e inteligência.';
@@ -106,6 +109,24 @@ export interface IntelligenceSource {
   listConsolidation(orgId: string): Promise<{ grants: ConsolidationGrantItem[] }>;
 }
 
+export type IntelligenceSection = 'kpis' | 'findings' | 'audit' | 'plans' | 'workOrders' | 'tanks' | 'grants';
+// Each section is read only with the hint for the permission its server read
+// checks (ContextHints). Hints shape the panel; the server rechecks everything.
+export const INTELLIGENCE_SECTIONS: ReadonlyArray<readonly [IntelligenceSection, string]> = [
+  ['kpis', 'kpi.dashboard.read'], ['findings', 'find.finding.read'], ['plans', 'maint.plan.manage'], ['workOrders', 'maint.workorder.manage'],
+  ['tanks', 'stock.tank.manage'], ['audit', 'audit.event.read'], ['grants', 'org.group.manage'],
+];
+export interface IntelligenceAccess { sections: IntelligenceSection[]; detect: boolean; workOrders: boolean; tanks: boolean }
+export function intelligenceAccess(authority: Authority | null): IntelligenceAccess {
+  const perms = new Set(authority?.permissions ?? []);
+  return {
+    sections: INTELLIGENCE_SECTIONS.filter(([, permission]) => perms.has(permission)).map(([section]) => section),
+    detect: perms.has('find.finding.resolve'), workOrders: perms.has('maint.workorder.manage'), tanks: perms.has('stock.tank.manage'),
+  };
+}
+export const INTELLIGENCE_NO_ACCESS = 'Seu acesso atual não inclui indicadores, achados, manutenção, estoque ou auditoria desta empresa.';
+const SECTION_NAMES: Record<IntelligenceSection, string> = { kpis: 'indicadores', findings: 'achados', audit: 'auditoria', plans: 'planos preventivos', workOrders: 'ordens de serviço', tanks: 'tanques internos', grants: 'consolidação' };
+
 export interface IntelligenceState {
   phase: 'closed' | 'idle' | 'loading' | 'ready' | 'failed';
   authority: Authority | null;
@@ -119,8 +140,16 @@ export interface IntelligenceState {
   workOrders: WorkOrderItem[];
   tanks: StockTankItem[];
   grants: ConsolidationGrantItem[];
+  // Sections confirmed by the latest read and sections whose read failed.
+  loaded: IntelligenceSection[];
+  failed: IntelligenceSection[];
   message: string;
 }
+const initialIntelligence = (): IntelligenceState => ({
+  phase: 'closed', authority: null, dimension: 'ORG', includePending: false,
+  kpis: [], findings: [], auditEvents: [], plans: [], complianceCount: 0,
+  workOrders: [], tanks: [], grants: [], loaded: [], failed: [], message: '',
+});
 
 export class IntelligenceApi implements IntelligenceSource {
   constructor(private readonly api: CompanyTransport) {}
@@ -278,11 +307,8 @@ export class IntelligenceApi implements IntelligenceSource {
 }
 
 export class IntelligenceController {
-  state: IntelligenceState = {
-    phase: 'closed', authority: null, dimension: 'ORG', includePending: false,
-    kpis: [], findings: [], auditEvents: [], plans: [], complianceCount: 0,
-    workOrders: [], tanks: [], grants: [], message: '',
-  };
+  state: IntelligenceState = initialIntelligence();
+  #generation = 0;
 
   constructor(
     private readonly source: IntelligenceSource,
@@ -290,151 +316,134 @@ export class IntelligenceController {
     private readonly sessionLost?: (message: string) => void,
   ) {}
 
+  // Without a hint for any section the panel stays closed with an explanation
+  // and sends nothing; the server would refuse the reads anyway.
   select(authority: Authority): void {
-    this.state = { ...this.state, authority, phase: 'idle', message: '' };
+    this.#generation++;
+    if (intelligenceAccess(authority).sections.length === 0) {
+      this.state = { ...initialIntelligence(), message: INTELLIGENCE_NO_ACCESS };
+      this.onRender(this.state);
+      return;
+    }
+    this.state = { ...initialIntelligence(), authority, phase: 'idle' };
     void this.refresh();
   }
 
   clear(): void {
-    this.state = {
-      phase: 'closed', authority: null, dimension: 'ORG', includePending: false,
-      kpis: [], findings: [], auditEvents: [], plans: [], complianceCount: 0,
-      workOrders: [], tanks: [], grants: [], message: '',
-    };
+    this.#generation++;
+    this.state = initialIntelligence();
     this.onRender(this.state);
   }
 
   setFilters(dimension: string, includePending: boolean): void {
+    if (!this.state.authority) return;
     this.state = { ...this.state, dimension, includePending };
     void this.refresh();
   }
 
-  async refresh(): Promise<void> {
+  async #read(section: IntelligenceSection, orgId: string, next: IntelligenceState): Promise<void> {
+    switch (section) {
+      case 'kpis': next.kpis = (await this.source.kpiOverview(orgId, next.dimension, next.includePending)).values; return;
+      case 'findings': next.findings = (await this.source.listFindings(orgId)).findings; return;
+      case 'audit': next.auditEvents = (await this.source.listAudit(orgId)).events; return;
+      case 'plans': { const res = await this.source.listPlans(orgId); next.plans = res.plans; next.complianceCount = res.compliance.length; return; }
+      case 'workOrders': next.workOrders = (await this.source.listWorkOrders(orgId)).workOrders; return;
+      case 'tanks': next.tanks = (await this.source.listTanks(orgId)).tanks; return;
+      case 'grants': next.grants = (await this.source.listConsolidation(orgId)).grants; return;
+    }
+  }
+
+  // Every permitted section is read on its own; success is reported only when
+  // every read succeeded, and a failed section never shows stale data.
+  async refresh(done = ''): Promise<void> {
     const auth = this.state.authority;
     if (!auth) return;
+    const generation = this.#generation;
+    const sections = intelligenceAccess(auth).sections;
     this.state = { ...this.state, phase: 'loading', message: 'Carregando indicadores e controles de gestão…' };
     this.onRender(this.state);
-    try {
-      let kpis = this.state.kpis;
-      let findings = this.state.findings;
-      let auditEvents = this.state.auditEvents;
-      let plans = this.state.plans;
-      let complianceCount = this.state.complianceCount;
-      let workOrders = this.state.workOrders;
-      let tanks = this.state.tanks;
-      let grants = this.state.grants;
+    const next: IntelligenceState = { ...this.state };
+    const loaded: IntelligenceSection[] = [], failed: IntelligenceSection[] = [];
+    let first: unknown = null;
+    for (const section of sections) {
+      try {
+        await this.#read(section, auth.organization.id, next);
+        if (generation !== this.#generation) return;
+        loaded.push(section);
+      } catch (err) {
+        if (generation !== this.#generation) return;
+        if (err instanceof ApiError && err.kind === 'unauthenticated' && this.sessionLost) {
+          this.sessionLost(intelErrorMessage(err));
+          return;
+        }
+        failed.push(section);
+        first ??= err;
+      }
+    }
+    for (const section of failed) {
+      if (section === 'kpis') next.kpis = [];
+      if (section === 'findings') next.findings = [];
+      if (section === 'audit') next.auditEvents = [];
+      if (section === 'plans') { next.plans = []; next.complianceCount = 0; }
+      if (section === 'workOrders') next.workOrders = [];
+      if (section === 'tanks') next.tanks = [];
+      if (section === 'grants') next.grants = [];
+    }
+    const message = failed.length === 0 ? (done || 'Painel de gestão e inteligência atualizado.') :
+      loaded.length === 0 ? `Nenhuma seção pôde ser consultada. ${intelErrorMessage(first)}` :
+      `Não foi possível consultar: ${failed.map(s => SECTION_NAMES[s]).join(', ')}. ${intelErrorMessage(first)}`;
+    this.state = { ...next, phase: failed.length === 0 ? 'ready' : 'failed', loaded, failed, message };
+    this.onRender(this.state);
+  }
 
-      const perms = new Set(auth.permissions ?? []);
-      if (perms.has('kpi.dashboard.read')) {
-        kpis = (await this.source.kpiOverview(auth.organization.id, this.state.dimension, this.state.includePending)).values;
-      }
-      if (perms.has('find.finding.read')) {
-        findings = (await this.source.listFindings(auth.organization.id)).findings;
-      }
-      if (perms.has('audit.event.read')) {
-        auditEvents = (await this.source.listAudit(auth.organization.id)).events;
-      }
-      if (perms.has('maint.plan.manage')) {
-        const res = await this.source.listPlans(auth.organization.id);
-        plans = res.plans;
-        complianceCount = res.compliance.length;
-      }
-      if (perms.has('maint.workorder.manage')) {
-        workOrders = (await this.source.listWorkOrders(auth.organization.id)).workOrders;
-      }
-      if (perms.has('stock.tank.manage')) {
-        tanks = (await this.source.listTanks(auth.organization.id)).tanks;
-      }
-      if (perms.has('org.group.manage')) {
-        grants = (await this.source.listConsolidation(auth.organization.id)).grants;
-      }
-      this.state = {
-        ...this.state, phase: 'ready',
-        kpis, findings, auditEvents, plans, complianceCount, workOrders, tanks, grants,
-        message: 'Painel de gestão e inteligência atualizado.',
-      };
+  // Commands are offered only with their hint (panel), but the server alone
+  // decides; nothing here grants or assumes the outcome.
+  async #command(pending: string, done: string, work: (orgId: string) => Promise<void>): Promise<void> {
+    const auth = this.state.authority;
+    if (!auth) return;
+    const generation = this.#generation;
+    this.state = { ...this.state, phase: 'loading', message: pending };
+    this.onRender(this.state);
+    try {
+      await work(auth.organization.id);
+      if (generation !== this.#generation) return;
+      await this.refresh(done);
     } catch (err) {
+      if (generation !== this.#generation) return;
       if (err instanceof ApiError && err.kind === 'unauthenticated' && this.sessionLost) {
         this.sessionLost(intelErrorMessage(err));
         return;
       }
       this.state = { ...this.state, phase: 'failed', message: intelErrorMessage(err) };
+      this.onRender(this.state);
     }
-    this.onRender(this.state);
   }
 
   async detectFindings(operationId: string): Promise<void> {
-    const auth = this.state.authority;
-    if (!auth) return;
-    this.state = { ...this.state, phase: 'loading', message: 'Executando detecção de achados…' };
-    this.onRender(this.state);
-    try {
-      await this.source.decideFinding(auth.organization.id, { schema_version: 1, operation_id: operationId, action: 'REPROCESS' });
-      await this.refresh();
-    } catch (err) {
-      this.state = { ...this.state, phase: 'failed', message: intelErrorMessage(err) };
-      this.onRender(this.state);
-    }
+    await this.#command('Executando detecção de achados…', 'Detecção de achados registrada.',
+      orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action: 'REPROCESS' }));
   }
 
   async resolveFinding(operationId: string, findingId: string, revision: number, action: 'CONFIRM' | 'EXPLAIN' | 'FALSE_POSITIVE', reason: string): Promise<void> {
-    const auth = this.state.authority;
-    if (!auth) return;
-    this.state = { ...this.state, phase: 'loading', message: 'Registrando decisão sobre achado…' };
-    this.onRender(this.state);
-    try {
-      await this.source.decideFinding(auth.organization.id, { schema_version: 1, operation_id: operationId, action, finding_id: findingId, revision, reason });
-      await this.refresh();
-    } catch (err) {
-      this.state = { ...this.state, phase: 'failed', message: intelErrorMessage(err) };
-      this.onRender(this.state);
-    }
+    await this.#command('Registrando decisão sobre achado…', 'Decisão sobre o achado registrada.',
+      orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action, finding_id: findingId, revision, reason }));
   }
 
   async createTank(operationId: string, name: string, product: string, unit: string, capacityMilli: number): Promise<void> {
-    const auth = this.state.authority;
-    if (!auth) return;
-    this.state = { ...this.state, phase: 'loading', message: 'Salvando tanque interno…' };
-    this.onRender(this.state);
-    try {
-      await this.source.saveTank(auth.organization.id, { schema_version: 1, operation_id: operationId, name, product, unit, capacity_milli: capacityMilli });
-      await this.refresh();
-    } catch (err) {
-      this.state = { ...this.state, phase: 'failed', message: intelErrorMessage(err) };
-      this.onRender(this.state);
-    }
+    await this.#command('Salvando tanque interno…', 'Tanque interno salvo.',
+      orgId => this.source.saveTank(orgId, { schema_version: 1, operation_id: operationId, name, product, unit, capacity_milli: capacityMilli }));
   }
 
   async receiveStock(operationId: string, tankId: string, product: string, unit: string, quantityMilli: number, amountCentavos: number): Promise<void> {
-    const auth = this.state.authority;
-    if (!auth) return;
-    this.state = { ...this.state, phase: 'loading', message: 'Registrando entrada em tanque…' };
-    this.onRender(this.state);
-    try {
-      await this.source.recordMovement(auth.organization.id, {
+    await this.#command('Registrando entrada em tanque…', 'Entrada em tanque registrada.',
+      orgId => this.source.recordMovement(orgId, {
         schema_version: 1, operation_id: operationId, tank_id: tankId, kind: 'RECEIPT',
         product, unit, quantity_milli: quantityMilli, amount_centavos: amountCentavos,
-      });
-      await this.refresh();
-    } catch (err) {
-      this.state = { ...this.state, phase: 'failed', message: intelErrorMessage(err) };
-      this.onRender(this.state);
-    }
+      }));
   }
 
   async createWorkOrder(operationId: string, assetId: string, kind: string, description: string): Promise<void> {
-    const auth = this.state.authority;
-    if (!auth) return;
-    this.state = { ...this.state, phase: 'loading', message: 'Abrindo ordem de serviço…' };
-    this.onRender(this.state);
-    try {
-      await this.source.saveWorkOrder(auth.organization.id, {
-        schema_version: 1, operation_id: operationId, action: 'CREATE', asset_id: assetId, kind, description,
-      });
-      await this.refresh();
-    } catch (err) {
-      this.state = { ...this.state, phase: 'failed', message: intelErrorMessage(err) };
-      this.onRender(this.state);
-    }
+    await this.#command('Abrindo ordem de serviço…', 'Ordem de serviço aberta.',
+      orgId => this.source.saveWorkOrder(orgId, { schema_version: 1, operation_id: operationId, action: 'CREATE', asset_id: assetId, kind, description }));
   }
 }

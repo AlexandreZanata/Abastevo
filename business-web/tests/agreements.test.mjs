@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compile } from './support.mjs';
+import { compile, deferred } from './support.mjs';
 const { load, cleanup } = compile();
 process.on('exit', cleanup);
-const { AgreementsController } = await load('agreements');
+const { AgreementsController, AGREEMENTS_NO_ACCESS, agreementsAccess } = await load('agreements');
+const { ApiError } = await load('api');
+const { agreementLine, authorizationLine, redemptionLine } = await load('agreementspanel');
 
 function authority(perms) {
   return {
@@ -72,6 +74,85 @@ test('F7 AgreementsController hides sections without the F7 permissions', async 
   const ctrl = new AgreementsController(source, () => {});
   ctrl.select(authority(['fleet.asset.read']));
   await new Promise(r => setTimeout(r, 10));
-  assert.equal(ctrl.state.phase, 'ready');
+  // No agreement hint: the panel stays closed with an explanation, never "ready".
+  assert.equal(ctrl.state.phase, 'closed');
+  assert.equal(ctrl.state.message, AGREEMENTS_NO_ACCESS);
   assert.deepEqual(calls, []);
+});
+
+function source(overrides = {}) {
+  const calls = [];
+  const base = {
+    async listAgreements() { calls.push('agreements'); return { agreements: [] }; },
+    async readAgreement() { return { agreement: null }; },
+    async proposeAgreement() {},
+    async applyAgreement() {},
+    async listAuthorizations() { calls.push('authorizations'); return { authorizations: [] }; },
+    async issueAuthorization() { return { authorization: null, code: '', replayed: false }; },
+    async cancelAuthorization() {},
+    async listRedemptions() { calls.push('redemptions'); return { redemptions: [] }; },
+  };
+  return { calls, source: { ...base, ...overrides } };
+}
+
+test('agreement hints gate each read; the issue hint alone reads only authorizations', async () => {
+  assert.deepEqual(agreementsAccess(authority(['agree.authorization.issue'])), { sections: ['authorizations'], manage: false, issue: true });
+  assert.deepEqual(agreementsAccess(authority(['agree.agreement.manage'])).sections, ['agreements', 'redemptions']);
+  assert.deepEqual(agreementsAccess(null).sections, []);
+  const s = source();
+  const ctrl = new AgreementsController(s.source, () => {});
+  ctrl.select(authority(['agree.authorization.issue']));
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(s.calls, ['authorizations']);
+  assert.equal(ctrl.state.phase, 'ready');
+  assert.deepEqual(ctrl.state.loaded, ['authorizations']);
+  assert.match(ctrl.state.message, /atualizados/);
+});
+
+test('a failed agreement read is reported, emptied and never announced as success', async () => {
+  const s = source({ async listAgreements() { throw new ApiError('denied', 'FORBIDDEN'); } });
+  const ctrl = new AgreementsController(s.source, () => {});
+  ctrl.state = { ...ctrl.state, agreements: [{ id: 'stale' }] };
+  ctrl.select(authority(['agree.agreement.manage', 'agree.authorization.issue']));
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(ctrl.state.phase, 'failed');
+  assert.deepEqual(ctrl.state.failed, ['agreements']);
+  assert.deepEqual(ctrl.state.loaded, ['redemptions', 'authorizations']);
+  assert.deepEqual(ctrl.state.agreements, []);
+  assert.doesNotMatch(ctrl.state.message, /atualizados/);
+  assert.match(ctrl.state.message, /convênios/);
+});
+
+test('an expired session during an agreement read hands the session back and clears the panel', async () => {
+  let lost = '';
+  const s = source({ async listAgreements() { throw new ApiError('unauthenticated'); } });
+  const ctrl = new AgreementsController(s.source, () => {}, message => { lost = message; });
+  ctrl.select(authority(['agree.agreement.manage']));
+  await new Promise(r => setTimeout(r, 10));
+  assert.match(lost, /Sessão encerrada/);
+  assert.equal(ctrl.state.phase, 'closed');
+  assert.equal(ctrl.state.authority, null);
+});
+
+test('a late agreement read after the scope changed is discarded', async () => {
+  const gate = deferred();
+  const s = source({ async listAgreements() { await gate.promise; return { agreements: [{ id: 'late' }] }; } });
+  const ctrl = new AgreementsController(s.source, () => {});
+  ctrl.select(authority(['agree.agreement.manage']));
+  ctrl.clear();
+  gate.resolve();
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(ctrl.state.phase, 'closed');
+  assert.deepEqual(ctrl.state.agreements, []);
+});
+
+test('agreement lines show pt-BR labels, money and dates, never raw codes or integer units', () => {
+  const line = agreementLine({ id: 'a1', stationId: 's1', orgLabel: 'Transportes Vale', state: 'ACTIVE', derivedState: 'ACTIVE', revision: 2, validFrom: '2026-12-01T03:00:00Z', validUntil: '2026-12-31T23:59:59Z', conditions: '', terms: [{ product: 'DIESEL_S10', unit: 'L', priceMilliBrl: 5999, conditions: '' }], usable: true });
+  assert.match(line, /Diesel S10 a R\$\s5,999\/L/);
+  assert.match(line, /Ativo/);
+  const auth = authorizationLine({ id: 'v1', agreementId: 'a1', stationId: 's1', employeeId: 'e1', assetId: '', product: 'ETHANOL', unit: 'L', maxQuantityMilli: 200000, maxCentavos: 300000, validUntil: '2026-12-10T23:59:59Z', state: 'ISSUED', derivedState: 'ISSUED', failedAttempts: 0 });
+  assert.match(auth, /Etanol · Emitida · até 200 L e R\$\s3\.000,00/);
+  const redemption = redemptionLine({ id: 'r1', agreementId: 'a1', authorizationId: 'v1', stationId: 's1', employeeId: 'e1', product: 'DIESEL_S10', unit: 'L', quantityMilli: 50000, priceMilliBrl: 5999, totalCentavos: 29995, confirmedAt: '2026-12-02T10:00:00Z' });
+  assert.match(redemption, /50 L a R\$\s5,999\/L · total R\$\s299,95/);
+  for (const text of [line, auth, redemption]) assert.doesNotMatch(text, /DIESEL_S10|ETHANOL|ISSUED|ACTIVE|milli|centavos|T\d\d:\d\d/);
 });

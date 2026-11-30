@@ -1,3 +1,5 @@
+import { dateTime } from './format.js';
+
 export interface MapLiveMarker {
   tripId: string;
   label: string;
@@ -33,7 +35,6 @@ export interface PanelMapScene {
   trackParts: MapTrackPart[];
   selectedTripId: string;
   cursorPoint: { latE7: number; lonE7: number } | null;
-  attribution: string;
 }
 
 export interface PanelMapPort {
@@ -69,7 +70,7 @@ export class ListFallbackMapAdapter implements PanelMapPort {
       const li = doc.createElement('li');
       const precision = m.coarse ? 'Área aproximada' : (m.accuracyM !== null ? `Precisão ${m.accuracyM} m` : 'Sem coordenada');
       const note = m.statusNote ? ` · ${m.statusNote}` : '';
-      const summary = `${m.label} · ${FRESH_COPY[m.freshness] ?? m.freshness}${note} · ${precision} · Coleta: ${m.collectedAt ?? 'não recebida'} · Comunicação: ${m.lastCommunicationAt ?? 'não recebida'}`;
+      const summary = `${m.label} · ${FRESH_COPY[m.freshness] ?? 'Atualização não confirmada'}${note} · ${precision} · Coleta: ${m.collectedAt ? dateTime(m.collectedAt) : 'não recebida'} · Comunicação: ${m.lastCommunicationAt ? dateTime(m.lastCommunicationAt) : 'não recebida'}`;
       li.append(textEl(doc, 'p', summary));
       const btn = textEl(doc, 'button', m.tripId === scene.selectedTripId ? 'Viagem selecionada' : 'Abrir viagem') as HTMLButtonElement;
       btn.type = 'button';
@@ -82,7 +83,6 @@ export class ListFallbackMapAdapter implements PanelMapPort {
     if (scene.geofences.length > 0) {
       items.push(textEl(doc, 'p', `Cercas no mapa: ${scene.geofences.map(g => `${g.name} (${g.kind === 'CIRCLE' ? 'círculo' : 'polígono'})`).join(', ')}`));
     }
-    if (scene.attribution) items.push(textEl(doc, 'p', scene.attribution));
     container.replaceChildren(...items);
   }
   clear(container: HTMLElement): void { container.replaceChildren(); }
@@ -95,9 +95,15 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
 
   render(container: HTMLElement, scene: PanelMapScene, onSelectTrip: (tripId: string) => void): void {
     const doc = container.ownerDocument;
+    const view = doc.defaultView;
     const canvas = doc.createElement('canvas');
-    canvas.width = 760;
-    canvas.height = 300;
+    // Draw in CSS pixels on a backing store sized to the host and the screen
+    // density, so the map stays sharp and its labels keep their real size.
+    const width = Math.max(240, Math.round((container.clientWidth || 760) - 2));
+    const height = Math.round(Math.min(360, Math.max(220, width * 0.45)));
+    const ratio = Math.min(3, Math.max(1, view?.devicePixelRatio || 1));
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
     canvas.className = 'ops-canvas';
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'Mapa operacional de posições ao vivo, trajetos e cercas geográficas');
@@ -107,6 +113,9 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
       this.fallback.render(container, scene, onSelectTrip);
       return;
     }
+    ctx.scale(ratio, ratio);
+    let family = 'sans-serif';
+    try { family = view?.getComputedStyle(container).fontFamily || family; } catch { family = 'sans-serif'; }
 
     const pts: Array<{ lat: number; lon: number }> = [];
     for (const m of scene.markers) if (m.latE7 !== null && m.lonE7 !== null) pts.push({ lat: m.latE7, lon: m.lonE7 });
@@ -124,7 +133,7 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
       minLon = Math.min(...pts.map(p => p.lon)) - 20000;
       maxLon = Math.max(...pts.map(p => p.lon)) + 20000;
     }
-    const pad = 28, w = canvas.width - pad * 2, h = canvas.height - pad * 2;
+    const pad = 28, w = width - pad * 2, h = height - pad * 2;
     const spanLon = Math.max(1000, maxLon - minLon);
     const spanLat = Math.max(1000, maxLat - minLat);
     const proj = (latE7: number, lonE7: number): [number, number] => [
@@ -133,12 +142,12 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
     ];
 
     ctx.fillStyle = '#f5f7fb';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, width, height);
     ctx.strokeStyle = '#dde3ee';
     ctx.lineWidth = 1;
     for (let i = 1; i <= 4; i++) {
-      const y = (canvas.height / 5) * i;
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      const y = (height / 5) * i;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
     }
 
     for (const g of scene.geofences) {
@@ -184,9 +193,12 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
         ctx.fillStyle = m.freshness === 'CURRENT' ? '#15803d' : (m.freshness === 'STALE' ? '#b45309' : '#64748b');
         ctx.beginPath(); ctx.arc(x, y, m.tripId === scene.selectedTripId ? 8 : 6, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '12px sans-serif';
-      ctx.fillText(m.label, x + 10, y + 4);
+      ctx.fillStyle = '#0b1849';
+      ctx.font = `600 13px ${family}`;
+      // Labels flip to the left of a marker near the right edge and stay inside.
+      const text = ctx.measureText(m.label).width;
+      const lx = x + 10 + text > width - 4 ? Math.max(4, x - 10 - text) : x + 10;
+      ctx.fillText(m.label, lx, Math.min(height - 6, Math.max(14, y + 4)));
     }
 
     if (scene.cursorPoint) {
@@ -198,8 +210,8 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
 
     canvas.addEventListener('click', ev => {
       const rect = canvas.getBoundingClientRect();
-      const x = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width;
-      const y = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height;
+      const x = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * width;
+      const y = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * height;
       for (const box of this.hitBoxes) {
         if (Math.hypot(box.x - x, box.y - y) <= 18) { onSelectTrip(box.tripId); break; }
       }
@@ -207,9 +219,7 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
 
     const note = textEl(doc, 'p', scene.markers.length === 0 ? 'Sem posições ativas para desenhar.' : `${scene.markers.length} viagem(ns) no mapa.`);
     note.className = 'field-help';
-    const attr = textEl(doc, 'p', scene.attribution);
-    attr.className = 'field-help';
-    container.replaceChildren(canvas, note, attr);
+    container.replaceChildren(canvas, note);
   }
 
   clear(container: HTMLElement): void {

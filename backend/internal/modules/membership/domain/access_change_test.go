@@ -107,3 +107,17 @@ func TestMembershipAccessMetadataIsScopedAndCannotCarryAccountAuthority(t *testi
 		t.Fatal("valid reason boundary")
 	}
 }
+
+// BR-AUTH-016: a membership holding a live OWNER assignment is suspended,
+// reactivated or offboarded only by a member whose current roles include
+// OWNER; any other target keeps the ordinary idn.membership.manage rule.
+func TestOwnerAccessIsChangedOnlyByAnOwner(t *testing.T) {
+	for _, tc := range []struct {
+		actorOwner, targetOwner bool
+		want                    error
+	}{{false, true, ErrOwnerProtected}, {true, true, nil}, {false, false, nil}, {true, false, nil}} {
+		if e := CheckOwnerProtection(tc.actorOwner, tc.targetOwner); e != tc.want {
+			t.Fatal("owner protection", tc.actorOwner, tc.targetOwner, e)
+		}
+	}
+}

@@ -542,7 +542,8 @@ paths:
       summary: Review or end current organization membership
       description: Fresh manager offboarding or account-bound personal self-leave, including suspended/no-role memberships.
         Actual settings/team responsibilities require exact digest and explicit pending flags. CAS and real last-owner
-        policy preserve history; source reductions, original receipts, flags and pending notices commit together.
+        policy preserve history; a manager offboards a membership holding a live OWNER assignment only as a current
+        OWNER (FORBIDDEN otherwise). Source reductions, original receipts, flags and pending notices commit together.
         Personal families and other organizations are untouched. ORG_F1 scope identifies uninstalled managed/device/delegation/operational/late-intake
         producers explicitly; no successful empty inventory is fabricated.
       security:
@@ -905,7 +906,8 @@ paths:
       summary: Suspend a private organization membership
       description: Current fresh idn.membership.manage with organization scope, cookie/origin/CSRF and request-bound
         AUTH. Sorted account/proof/capability/root locking, server time and CAS protect commands. Self-suspension
-        and last-owner removal are refused. Reactivation retains original assignment periods and needs a currently
+        and last-owner removal are refused; a membership holding a live OWNER assignment is changed only by a
+        current OWNER (FORBIDDEN otherwise). Reactivation retains original assignment periods and needs a currently
         valid role and active employee/account. Original acknowledgements replay without changing later state. No
         personal session revocation or native lock is claimed.
       security:
@@ -988,7 +990,8 @@ paths:
       summary: Reactivate a private organization membership
       description: Current fresh idn.membership.manage with organization scope, cookie/origin/CSRF and request-bound
         AUTH. Sorted account/proof/capability/root locking, server time and CAS protect commands. Self-suspension
-        and last-owner removal are refused. Reactivation retains original assignment periods and needs a currently
+        and last-owner removal are refused; a membership holding a live OWNER assignment is changed only by a
+        current OWNER (FORBIDDEN otherwise). Reactivation retains original assignment periods and needs a currently
         valid role and active employee/account. Original acknowledgements replay without changing later state. No
         personal session revocation or native lock is claimed.
       security:
@@ -8235,7 +8238,10 @@ paths:
       description: >
         Issues a six-digit code when quota and cooldown allow. Unknown
         addresses, cooldown hits and quota exhaustion all answer 202 with
-        the same body, so no oracle leaks registration (P13-T01).
+        the same body, so no oracle leaks registration (P13-T01). Before
+        any address work, each client address may request at most 10 codes
+        per clock hour; the eleventh answers 429 account.client-rate-limited
+        with Retry-After, independent of the address.
       requestBody:
         required: true
         description: Email address for code issuance.
@@ -8261,6 +8267,10 @@ paths:
                     example: sent
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/email/consume:
     post:
       summary: Report that passwordless email sign-in has retired.
@@ -8285,7 +8295,11 @@ paths:
         Username plus a one-display 32-glyph account key; the key is the
         only login secret (no email, provider or device key). Taken
         usernames answer 409; nothing about the key persists beyond its
-        salted verifier.
+        salted verifier. Each client address may make at most 5
+        account-creating requests (this route and /v1/accounts/keys/signup)
+        per clock hour, answered 429 account.client-rate-limited with
+        Retry-After before the national creation budget is consulted; an
+        exhausted national budget answers 429 account.admission-exhausted.
       requestBody:
         required: true
         description: Desired username handle.
@@ -8307,6 +8321,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/keys/signup:
     post:
       summary: Create a key account with a public name and verified recovery email.
@@ -8314,7 +8332,7 @@ paths:
       tags: [accounts]
       security: []
       description: >
-        Proof consumes the code once. An already bound proof returns account.address-linked. Invalid input returns account.name-invalid, account.email-invalid or account.bad-body.
+        Proof consumes the code once. An already bound proof returns account.address-linked. Invalid input returns account.name-invalid, account.email-invalid or account.bad-body. The per-client creation allowance shared with /v1/accounts/keys answers 429 account.client-rate-limited before the code is consumed.
       requestBody:
         required: true
         content:
@@ -8560,11 +8578,12 @@ paths:
       tags: [accounts]
       security: []
       description: >
-        Key-only login issuing a standard rotating session. Unknown,
-        wrong and malformed keys share the key-invalid refusal.
+        Key-only login issuing a standard rotating session, or a
+        single-use company_web session when the purpose asks for it.
+        Unknown, wrong and malformed keys share the key-invalid refusal.
       requestBody:
         required: true
-        description: The account key (separators and case tolerated).
+        description: The account key (separators and case tolerated) and optional session purpose.
         content:
           application/json:
             schema:
@@ -8593,7 +8612,8 @@ paths:
       security: []
       description: >
         Mint fresh tokens; presenting a superseded token revokes the
-        whole family before refusing.
+        whole family before refusing. A company_web family never
+        refreshes and refuses like an invalid token.
       requestBody:
         required: true
         description: Live family plus its current refresh token.
@@ -42285,7 +42305,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 9
+          maxItems: 24
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -42294,10 +42314,25 @@ components:
             - idn.employee.manage
             - idn.invitation.manage
             - subs.plan.manage
+            - find.finding.resolve
+            - org.group.manage
             - doc.document.view_content
             - subs.plan.read
             - data.usage.read
             - fleet.asset.read
+            - kpi.dashboard.read
+            - find.finding.read
+            - audit.event.read
+            - maint.plan.manage
+            - maint.workorder.manage
+            - stock.tank.manage
+            - stock.movement.record
+            - gps.location.read_live
+            - gps.track.read
+            - gps.geofence.manage
+            - route.plan.manage
+            - agree.agreement.manage
+            - agree.authorization.issue
             - data.key.manage
         invitation_grants:
           type: array
@@ -46723,6 +46758,19 @@ components:
           type: string
           minLength: 1
           example: abcdefghjkmnpqrstuvwxyz23456789a
+        purpose:
+          type: string
+          enum: [standard, company_web]
+          default: standard
+          description: >
+            Absent means standard, the rotating app session.
+            company_web is the company web app's single-use proof for
+            /v1/org-access/session/login: it never refreshes (refresh
+            answers like an invalid token), counts toward the account
+            session budget only while its access token is unexpired, and
+            the company session exchange ends that access window. Any
+            other value is a malformed request.
+          example: company_web
     Session:
       description: Short-lived access with a rotating refresh family (absolute 30-day ceiling).
       type: object

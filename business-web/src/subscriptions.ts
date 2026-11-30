@@ -8,7 +8,7 @@ const STATES = {
 
 export const METERS = {
   active_vehicles: 'Veículos ativos', active_stations: 'Postos ativos',
-  storage_bytes: 'Armazenamento (bytes)', api_calls: 'Chamadas à API',
+  storage_bytes: 'Armazenamento', api_calls: 'Chamadas à API',
 } as const;
 
 type State = keyof typeof STATES;

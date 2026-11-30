@@ -55,6 +55,11 @@ counts, timestamps and failure flags without account or address identifiers.
 - Challenges/idempotency: strictly-expired rows only (`expires_at`
   equality stays); 500-row batches, oldest first; totals plus oldest
   reported.
+- Rate windows (`identity-rate-windows`): every expired per-client or
+  per-fingerprint quota window is deleted by the same job. A check only
+  replaces its own subject's window, so windows of clients that never return
+  (account creation, email codes, invitation codes, device registration)
+  would otherwise accumulate one row per address and operation.
 - Company web sessions (`company-web-sessions`): the existing daily job
   removes revoked, idle-expired (30 min), absolute-expired (at most 8 h),
   inactive-account and revoked/expired-family credentials in 500-row batches

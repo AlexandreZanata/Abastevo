@@ -151,8 +151,10 @@ export class CompanyApi implements SessionPort {
     try {
       await this.#available(signal);
       this.#current(epoch);
-      // Account proof is local to this exchange; no refresh token is kept.
-      const proof = await this.#post('/v1/accounts/keys/login', { account_key: key }, '', signal);
+      // Account proof is local to this exchange; no refresh token is kept. A
+      // company_web family is single-use and never refreshes, so web sign-ins
+      // do not use up the account's app session budget.
+      const proof = await this.#post('/v1/accounts/keys/login', { account_key: key, purpose: 'company_web' }, '', signal);
       this.#current(epoch);
       const session = record(proof.session);
       const account = record(proof.account);
@@ -193,7 +195,11 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:tracking\/(?:live\/list|geofences\/(?:list|create|[0-9a-f-]{36}\/change))|trips\/[0-9a-f-]{36}\/(?:location\/live\/read|track\/replay)|routes\/(?:plans\/(?:read|save)|suggestions\/evaluate))$/.test(path) &&
         // Company billing overview and an explicit fleet plan selection.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/subscriptions\/(?:plan\/read|vehicles\/select)$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke)))$/.test(path)) throw new ApiError('denied');
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke)))$/.test(path) &&
+        // Management and intelligence panel: exactly the reads and commands intelligence.ts sends.
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|findings\/(?:list|decide))|audit\/events\/list|maintenance\/(?:plans\/list|work-orders\/(?:list|save))|stock\/(?:tanks\/(?:list|save)|movements\/record)|consolidation\/grants\/list)$/.test(path) &&
+        // Station agreements panel: exactly the reads and commands agreements.ts sends.
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:station-agreements\/(?:list|propose|[0-9a-f-]{36}\/(?:read|suspend|end))|fueling-authorizations\/(?:list|issue|[0-9a-f-]{36}\/cancel)|fueling-redemptions\/list)$/.test(path)) throw new ApiError('denied');
     return this.#private(path, body, signal, JSON_LIMIT);
   }
   // EMP-CHECK-004 (EDR-329): only the audited document content path, with its

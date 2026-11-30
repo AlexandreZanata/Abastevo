@@ -36,7 +36,7 @@ func membershipAccessOn(t *testing.T, fx invitationFixtureState) memberAccessFix
 		t.Fatal(e)
 	}
 	roles := accesspg.NewStore(fx.f.Runtime)
-	s := &memberpg.MembershipAccessStore{Pool: fx.f.Runtime, Memberships: fx.store.Memberships, Periods: roles, Authority: &orgpg.MembershipAccessAuthority{Memberships: fx.store.Memberships, Roles: roles, Capabilities: fx.flags}, Audit: auditpg.NewStore(fx.f.Runtime, catalog)}
+	s := &memberpg.MembershipAccessStore{Pool: fx.f.Runtime, Memberships: fx.store.Memberships, Periods: roles, Authority: &orgpg.MembershipAccessAuthority{Memberships: fx.store.Memberships, Roles: roles, Capabilities: fx.flags}, Audit: auditpg.NewStore(fx.f.Runtime, catalog), Owners: roles}
 	tf := transferFixtureState{legalFixtureState: fx.legalFixtureState, actors: map[string]orgapp.CompanyActor{fx.member: fx.actor}}
 	return memberAccessFixture{fx, s, tf}
 }

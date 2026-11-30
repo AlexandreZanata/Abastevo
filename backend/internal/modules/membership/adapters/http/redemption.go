@@ -24,12 +24,19 @@ const AdmissionReadPath = InvitationPrefix + "/{invitation_id}/acceptance/read"
 const AdmissionConfirmPath = InvitationPrefix + "/{invitation_id}/confirm"
 const AdmissionRejectPath = InvitationPrefix + "/{invitation_id}/reject"
 
+// UnknownInvitationAdmission spends the unknown-locator budgets of the caller
+// (BR-IDN-011) for its resolved client network address.
 type UnknownInvitationAdmission func(context.Context, app.EmployeeActor, string) error
+
+// ClientAddress resolves the billable client address of a request through the
+// trusted-proxy allowlist, so a proxy socket is never one shared bucket.
+type ClientAddress func(*http.Request) (string, error)
 type personalInvitationEndpoint struct {
 	service app.RedemptionRepository
 	cookies company.Handler
 	action  string
 	admit   UnknownInvitationAdmission
+	client  ClientAddress
 }
 
 func (e personalInvitationEndpoint) PersonalInvitationRule() orgapi.PersonalInvitationRule {
@@ -149,7 +156,12 @@ func (e personalInvitationEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Req
 		}
 		result, err := e.service.Redeem(r.Context(), a, c)
 		if errors.Is(err, pg.ErrUnknownInvitationLocator) {
-			if limited := e.admit(r.Context(), a, r.RemoteAddr); limited != nil {
+			address, unresolved := e.client(r)
+			if unresolved != nil {
+				orgapi.WriteError(w, r, orgapi.Unavailable)
+				return
+			}
+			if limited := e.admit(r.Context(), a, address); limited != nil {
 				orgapi.WriteError(w, r, limited)
 				return
 			}
@@ -175,11 +187,11 @@ func (e personalInvitationEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Req
 func admissionResponse(v app.AdmissionView, replay bool) map[string]any {
 	return map[string]any{"invitation_id": v.InvitationID, "membership_id": v.MembershipID, "account_alias": v.Alias, "account_erased": v.AccountErased, "state": v.State, "revision": v.Revision, "accepted_at": v.AcceptedAt, "confirmation_deadline": v.Deadline, "replayed": replay, "data_mode": "SYNTHETIC"}
 }
-func RegisterRedemption(router chi.Router, enabled bool, service app.RedemptionRepository, cookies company.Handler, gateway orgapi.Gateway, authorization access.Authorization, roots org.Repository, admit UnknownInvitationAdmission) error {
+func RegisterRedemption(router chi.Router, enabled bool, service app.RedemptionRepository, cookies company.Handler, gateway orgapi.Gateway, authorization access.Authorization, roots org.Repository, admit UnknownInvitationAdmission, client ClientAddress) error {
 	if !enabled {
 		return nil
 	}
-	if service == nil || admit == nil {
+	if service == nil || admit == nil || client == nil {
 		return app.ErrRegisterUnavailable
 	}
 	owned, g, err := orgweb.CompanyEntry(router, cookies, gateway)
@@ -229,7 +241,7 @@ func RegisterRedemption(router chi.Router, enabled bool, service app.RedemptionR
 		return e
 	}
 	for _, action := range []string{"preview", "accept", "decline"} {
-		router.Method(http.MethodPost, PersonalInvitationPrefix+action, personalInvitationEndpoint{service, cookies, action, admit})
+		router.Method(http.MethodPost, PersonalInvitationPrefix+action, personalInvitationEndpoint{service, cookies, action, admit, client})
 	}
 	return nil
 }

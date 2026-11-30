@@ -49,6 +49,7 @@ import (
 	forumjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters/jobs"
 	forumapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/application"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
+	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	moderationadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/adapters"
 	moderationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
 	notificationsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/notifications/adapters"
@@ -457,8 +458,10 @@ func run() error {
 	// and export bytes purge on expiry; long-closed moderation cases
 	// and aged-out ledger rows purge on their horizons; the
 	// observation horizon reports metrics only until an FK-consistent
-	// cascade design lands. Rate windows self-clean on check and
-	// evidence media purges on its hourly sweeper.
+	// cascade design lands. Expired rate windows of subjects that never
+	// return (one per client address and operation) are deleted here; a
+	// check only replaces its own subject's window. Evidence media purges
+	// on its hourly sweeper.
 	retentionPurges := []privacyapp.NamedPurge{
 		{Name: "company-web-sessions", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			count, oldest, err := (&companysession.Store{Pool: raw}).PurgeExpired(ctx, time.Now(), privacyapp.RetentionBatch)
@@ -471,6 +474,10 @@ func run() error {
 		{Name: "identity-challenges", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			purged, oldest, err := identityRegistrar.PurgeExpiredChallenges(ctx, time.Now(), privacyapp.RetentionBatch)
 			return privacyapp.CategoryReport{Purged: purged, OldestOverdue: oldest}, err
+		}},
+		{Name: "identity-rate-windows", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
+			purged, err := identityadapters.NewLimiter(raw, identitydomain.DefaultQuotaPolicy()).Cleanup(ctx)
+			return privacyapp.CategoryReport{Purged: purged}, err
 		}},
 		{Name: "identity-idempotency", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			purged, oldest, err := identityRunner.PurgeExpiredAttempts(ctx, time.Now(), privacyapp.RetentionBatch)

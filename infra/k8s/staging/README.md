@@ -59,9 +59,10 @@ manifest change is live.
 - Client IPs: Caddy reaches the API through the loopback NodePort, which k3s
   source-NATs to the CNI gateway, so the API sees every request from that one
   address (default `10.42.0.1`). Set `ANPFUEL_TRUSTED_PROXIES` to exactly that
-  address (`10.42.0.1/32`) so per-IP quotas and the admin fence use the
-  client IP Caddy forwards. Never trust a wider range: the API would accept
-  forwarded headers from in-cluster callers.
+  address (`10.42.0.1/32`) so per-IP quotas (identity and the enterprise
+  unknown-invitation-code limit) and the admin fence use the client IP Caddy
+  forwards; unset, every client shares one bucket. Never trust a wider range:
+  the API would accept forwarded headers from in-cluster callers.
 - Seeds (`backend/db/seeds/*.sql`) are idempotent dev/staging data, applied by
   hand with `psql -v ON_ERROR_STOP=1` inside the db pod after the migrations
   they depend on.

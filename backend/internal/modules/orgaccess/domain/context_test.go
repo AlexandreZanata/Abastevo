@@ -95,3 +95,70 @@ func TestContextHintsOfferDocumentContentOnlyWithOrganizationCoverage(t *testing
 		t.Fatal("hints without any assignment", p, e)
 	}
 }
+
+// The company web gates its management, operations and agreements panels on
+// the codes their server routes check. Each hint follows the role matrix for
+// a current ORG assignment on the organization root (agreements as the fleet
+// party); the fresh-only codes need fresh, writable proof; a driver, a SELF or
+// UNIT assignment and an expired role get none. Hints never grant.
+func TestContextHintsFollowManagementOperationsAndAgreementRoutes(t *testing.T) {
+	s := assignmentScope(t, "7b0e2a54-0000-4000-8000-000000000303")
+	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+	member := "7b0e2a54-0000-4000-8000-000000000603"
+	unit := "7b0e2a54-0000-4000-8000-000000000803"
+	role := func(kind d.Role, scope d.ScopeType, until time.Time) d.Assignment {
+		target := s.OrgID().String()
+		switch scope {
+		case d.SelfScope:
+			target = member
+		case d.UnitScope:
+			target = unit
+		}
+		a, e := d.RehydrateAssignment(s, d.AssignmentSnapshot{OrgID: s.OrgID(), ID: "7b0e2a54-0000-4000-8000-000000000703", MembershipID: member, AssignedBy: member, Role: kind, Scope: scope, TargetID: target, ValidFrom: now.Add(-time.Hour), ValidTo: until, Revision: 1, Reason: "synthetic panel hint"})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return a
+	}
+	vocabulary := []d.Permission{"kpi.dashboard.read", "find.finding.read", "find.finding.resolve", "audit.event.read", "maint.plan.manage", "maint.workorder.manage",
+		"stock.tank.manage", "stock.movement.record", "org.group.manage", "gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage",
+		"agree.agreement.manage", "agree.authorization.issue"}
+	freshOnly := []d.Permission{"find.finding.resolve", "org.group.manage"}
+	manager := []d.Permission{"kpi.dashboard.read", "find.finding.read", "find.finding.resolve", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage",
+		"stock.movement.record", "gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage", "agree.agreement.manage", "agree.authorization.issue"}
+	for name, tc := range map[string]struct {
+		assignment d.Assignment
+		want       []d.Permission
+	}{
+		"owner":         {role(d.Owner, d.OrgScope, time.Time{}), vocabulary},
+		"admin":         {role(d.Admin, d.OrgScope, time.Time{}), append(slices.Clone(manager), "audit.event.read")},
+		"fleet manager": {role(d.FleetManager, d.OrgScope, time.Time{}), manager},
+		"supervisor":    {role(d.Supervisor, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "gps.location.read_live", "gps.track.read", "route.plan.manage", "agree.authorization.issue"}},
+		"finance":       {role(d.Finance, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "find.finding.read", "find.finding.resolve", "agree.agreement.manage"}},
+		"operations":    {role(d.OperationsStaff, d.OrgScope, time.Time{}), []d.Permission{"stock.movement.record"}},
+		// Auditor track reads are limited to recorded tracks, never the live organization map.
+		"auditor":            {role(d.Auditor, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "find.finding.read", "audit.event.read"}},
+		"approver":           {role(d.Approver, d.OrgScope, time.Time{}), nil},
+		"org driver":         {role(d.Driver, d.OrgScope, time.Time{}), nil},
+		"self driver":        {role(d.Driver, d.SelfScope, time.Time{}), nil},
+		"self admin":         {role(d.Admin, d.SelfScope, time.Time{}), nil},
+		"unit fleet manager": {role(d.FleetManager, d.UnitScope, time.Time{}), nil},
+		"expired owner":      {role(d.Owner, d.OrgScope, now), nil},
+	} {
+		for _, fresh := range []bool{true, false} {
+			p, _, e := d.ContextHints(s, member, []d.Assignment{tc.assignment}, now, fresh)
+			if e != nil {
+				t.Fatal(name, e)
+			}
+			for _, permission := range vocabulary {
+				want := slices.Contains(tc.want, permission) && (fresh || !slices.Contains(freshOnly, permission))
+				if slices.Contains(p, permission) != want {
+					t.Fatal("panel hint mismatch", name, fresh, permission, p)
+				}
+			}
+			if len(p) != len(slices.Compact(slices.Sorted(slices.Values(p)))) {
+				t.Fatal("duplicated hint", name, p)
+			}
+		}
+	}
+}

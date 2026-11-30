@@ -336,6 +336,11 @@ func (s *Service) Refresh(ctx context.Context, familyID, refreshToken string) (S
 	if domain.RefreshExpired(fam.IssuedAt, now) {
 		return Session{}, domain.ErrSessionExpired
 	}
+	if !fam.Refreshable() {
+		// A company_web family never rotates. Any presented token gets
+		// the invalid-credential refusal, so the purpose leaks nothing.
+		return Session{}, domain.ErrSessionInvalid
+	}
 	if !s.Hasher.Equal(fam.RefreshHash, fam.RefreshSalt, refreshToken) {
 		// SEC07-A proof-based reuse: only a token matching the bounded
 		// hashed rotation history proves theft and revokes the family.
@@ -478,6 +483,7 @@ func (s *Service) mintSession(accountID, familyID string, now int64) (domain.Ses
 		AccessHash:    s.Hasher.Hash(accessSalt, access),
 		AccessExpires: accessExpires,
 		IssuedAt:      now,
+		Purpose:       domain.SessionPurposeStandard,
 	}
 	return fam, Session{
 		FamilyID:        familyID,

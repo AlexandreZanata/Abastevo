@@ -347,6 +347,24 @@ func (s *Store) RemainingOwnershipAssignmentsTx(ctx context.Context, tx pgx.Tx, 
 	return out, nil
 }
 
+// HoldsOwnerTx reports a live organization-wide OWNER period of the
+// membership at database time, whatever its membership or account state. It
+// is the owner-protection fact of membership access changes (BR-AUTH-016),
+// never authorization; CandidatesTx keeps its ACTIVE-only semantics.
+func (s *Store) HoldsOwnerTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, member string) (bool, error) {
+	if e := validateID(scope, member); e != nil {
+		return false, e
+	}
+	if e := check(ctx, tx, scope); e != nil {
+		return false, e
+	}
+	held, e := q.New(tx).MembershipHoldsOwner(ctx, q.MembershipHoldsOwnerParams{OrgID: scope.OrgID().String(), MembershipID: member})
+	if e != nil {
+		return false, safe(ctx, e)
+	}
+	return held, nil
+}
+
 // ReactivationCandidatesTx returns valid recorded periods for an explicit
 // membership reactivation, never authorization. CandidatesTx is unchanged.
 func (s *Store) ReactivationCandidatesTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, member string) ([]d.Assignment, error) {
