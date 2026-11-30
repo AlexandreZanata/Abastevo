@@ -49,7 +49,7 @@ func lockFamilyAdmission(ctx context.Context, tx pgx.Tx, accountID string) error
 
 func checkFamilyBudget(ctx context.Context, q *account.Queries, accountID pgtype.UUID, now int64) error {
 	n, err := q.CountLiveFamiliesByAccount(ctx, account.CountLiveFamiliesByAccountParams{
-		AccountID: accountID, LiveSince: stamp(now - int64(domain.RefreshAbsoluteLifetimeDays)*24*3600),
+		AccountID: accountID, LiveSince: stamp(now - int64(domain.RefreshAbsoluteLifetimeDays)*24*3600), Now: stamp(now),
 	})
 	if err != nil {
 		return err
@@ -61,11 +61,19 @@ func checkFamilyBudget(ctx context.Context, q *account.Queries, accountID pgtype
 }
 
 func insertSessionFamily(ctx context.Context, q *account.Queries, id, accountID pgtype.UUID, fam domain.SessionFamily) error {
-	return q.InsertFamily(ctx, account.InsertFamilyParams{
+	params := account.InsertFamilyParams{
 		ID: id, AccountID: accountID, RefreshSalt: fam.RefreshSalt, RefreshHash: fam.RefreshHash,
 		AccessSalt: fam.AccessSalt, AccessHash: fam.AccessHash,
 		AccessExpires: stamp(fam.AccessExpires), IssuedAt: stamp(fam.IssuedAt),
-	})
+	}
+	switch fam.Purpose {
+	case "", domain.SessionPurposeStandard:
+		return q.InsertFamily(ctx, params)
+	case domain.SessionPurposeCompanyWeb:
+		return q.InsertCompanyWebFamily(ctx, account.InsertCompanyWebFamilyParams(params))
+	default:
+		return domain.ErrSessionPurposeInvalid
+	}
 }
 
 // commitCodeVerdict persists failed guesses and verified business refusals.
@@ -311,7 +319,7 @@ func lockProfileAccess(ctx context.Context, q *account.Queries, proof domain.Ses
 	if err != nil {
 		return account.Account{}, err
 	}
-	return row, proof.Verify(toFamily(family), fresh)
+	return row, proof.Verify(toLockedFamily(family), fresh)
 }
 
 func (s *PGStore) ReadProfile(ctx context.Context, proof domain.SessionProof) (domain.AccountProfile, error) {

@@ -42,11 +42,23 @@ func (s *Store) Create(ctx context.Context, row app.Row, proof app.Proof, oldLoo
 		}
 		return domain.ErrUnavailable
 	}
-	if _, err := queries.LockProof(ctx, q.LockProofParams{FamilyID: row.FamilyID, AccountID: row.AccountID, AccessHash: proof.AccessHash, AccessExpires: stamp(proof.AccessExpiresAt), Now: stamp(now)}); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.ErrUnauthorized
-		}
+	// A company_web account family is consumed by this exchange: its access
+	// window ends now, so it stops counting toward the account session
+	// budget and cannot be exchanged twice. The one-second margin also ends
+	// the token for the whole-second account checks. A rollback restores it.
+	// Standard (Android) families never match and keep the shared proof lock.
+	consumed, err := queries.ConsumeCompanyWebProof(ctx, q.ConsumeCompanyWebProofParams{ConsumedAt: stamp(now.Add(-time.Second)), FamilyID: row.FamilyID,
+		AccountID: row.AccountID, AccessHash: proof.AccessHash, AccessExpires: stamp(proof.AccessExpiresAt), Now: stamp(now)})
+	if err != nil {
 		return domain.ErrUnavailable
+	}
+	if consumed == 0 {
+		if _, err := queries.LockProof(ctx, q.LockProofParams{FamilyID: row.FamilyID, AccountID: row.AccountID, AccessHash: proof.AccessHash, AccessExpires: stamp(proof.AccessExpiresAt), Now: stamp(now)}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domain.ErrUnauthorized
+			}
+			return domain.ErrUnavailable
+		}
 	}
 	if oldLookup != "" {
 		if err := queries.RevokeLookup(ctx, q.RevokeLookupParams{TokenLookup: oldLookup, AccountID: row.AccountID, Now: stamp(now)}); err != nil {

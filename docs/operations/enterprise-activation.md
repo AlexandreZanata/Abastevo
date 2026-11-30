@@ -171,7 +171,7 @@ echo "unauthenticated $(code -X POST -H 'Content-Type: application/json' -H "Ori
 # Synthetic organization (records stay as synthetic staging data).
 USERNAME="synact$(date -u +%y%m%d%H%M)"
 KEY="$(post --data "{\"username\":\"$USERNAME\"}" "$BASE/v1/accounts/keys" | jq -r .account_key)"
-SESSION="$(post --data "{\"account_key\":\"$KEY\"}" "$BASE/v1/accounts/keys/login" | jq -c '.session | {family_id, access_token}')"
+SESSION="$(post --data "{\"account_key\":\"$KEY\",\"purpose\":\"company_web\"}" "$BASE/v1/accounts/keys/login" | jq -c '.session | {family_id, access_token}')"
 unset KEY
 CSRF="$(post --data "$SESSION" "$BASE/v1/org-access/session/login" | jq -r .csrf_token)"
 op() { python3 -c 'import uuid; print(uuid.uuid4())'; }

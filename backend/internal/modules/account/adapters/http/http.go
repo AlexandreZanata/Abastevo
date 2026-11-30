@@ -39,7 +39,7 @@ const (
 type Service interface {
 	RequestCodeWithPurpose(ctx context.Context, address string, purpose domain.CodePurpose, locale string) error
 	CreateKeyAccount(ctx context.Context, username string) (application.KeyAccount, error)
-	LoginWithKey(ctx context.Context, rawKey string) (application.AuthResult, error)
+	LoginWithKeyPurpose(ctx context.Context, rawKey string, purpose domain.SessionPurpose) (application.AuthResult, error)
 	Refresh(ctx context.Context, familyID, refreshToken string) (application.Session, error)
 	ValidateAccess(ctx context.Context, familyID, accessToken string) (string, error)
 	RevokeAll(ctx context.Context, accountID string) error
@@ -208,7 +208,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, msg = http.StatusServiceUnavailable, "account.unavailable", "account service unavailable"
 	case "provider-unavailable":
 		status, code, msg = http.StatusServiceUnavailable, "account.provider-unavailable", "provider sign-in unavailable"
-	case "provider-proof-malformed":
+	case "provider-proof-malformed", "session-purpose-invalid":
 		status, code, msg = http.StatusBadRequest, "account.bad-body", "malformed account request"
 	case "ok":
 		status, code, msg = http.StatusServiceUnavailable, "account.unavailable", "account service unavailable"
@@ -307,17 +307,30 @@ func (h Handler) createKeyAccount(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// loginWithKey opens a standard rotating session for the account key
-// alone. Unknown, wrong and malformed keys share one 401 with no oracle.
+// loginWithKey opens a session for the account key alone. Unknown, wrong
+// and malformed keys share one 401 with no oracle. An absent (or null)
+// purpose is "standard", the rotating app session; "company_web" asks for
+// the company web app's single-use, non-refreshable family. Any other
+// purpose is a malformed request.
 func (h Handler) loginWithKey(w http.ResponseWriter, r *http.Request) {
 	var dto struct {
-		AccountKey string `json:"account_key"`
+		AccountKey string  `json:"account_key"`
+		Purpose    *string `json:"purpose"`
 	}
 	if err := read(r, &dto); err != nil || dto.AccountKey == "" {
 		bad(w, r)
 		return
 	}
-	got, err := h.Service.LoginWithKey(r.Context(), dto.AccountKey)
+	purpose := domain.SessionPurposeStandard
+	if dto.Purpose != nil {
+		parsed, ok := domain.ParseSessionPurpose(*dto.Purpose)
+		if !ok {
+			bad(w, r)
+			return
+		}
+		purpose = parsed
+	}
+	got, err := h.Service.LoginWithKeyPurpose(r.Context(), dto.AccountKey, purpose)
 	if err != nil {
 		fail(w, r, err)
 		return

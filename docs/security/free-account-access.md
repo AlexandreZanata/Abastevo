@@ -226,6 +226,20 @@ never to make a failing test pass. Executable mirror:
   100 creations and 200 codes (default) per rolling hour.
 - Sessions (A04): access TTL 900s, rotating refresh families, absolute
   30-day ceiling; refresh reuse revokes the whole family.
+- Session budget (A04): at most 10 live families per account; a new login
+  over the budget gets 429 `account.session-budget-exhausted`. A
+  `standard` family counts until revocation or absolute expiry.
+- Company web sign-in (A04): the company web app asks key login for
+  `"purpose": "company_web"` and exchanges the family at
+  `/v1/org-access/session/login` straight away. That family never
+  refreshes (refresh answers like an invalid token) and counts toward the
+  budget only while its access token is unexpired. The company exchange
+  ends its access window in the same transaction, so the token works for
+  one exchange and repeated web sign-ins never exhaust the budget. The
+  company session keeps its own idle and absolute lifetime, and still ends
+  when the family is revoked, the account is recovered or revoked, or the
+  family's 30-day lifetime ends. Standard families used for the company
+  exchange (Android) are not changed. Any other purpose value is a 400.
 - OIDC (A03): Google's two canonicalized issuer spellings and Apple issuer
   exactly `https://appleid.apple.com`; exact audience match; mandatory single-use
   nonce; 120s clock skew; JWKS cache 1h; outage/rotation refuses closed,

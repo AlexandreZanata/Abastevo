@@ -53,6 +53,7 @@ var (
 	ErrBillingExitWiringMissing    = errors.New("account: billing exit wiring missing")
 	ErrProviderLoginUnavailable    = errors.New("account: provider sign-in unavailable")
 	ErrProviderProofMalformed      = errors.New("account: malformed provider proof")
+	ErrSessionPurposeInvalid       = errors.New("account: unknown session purpose")
 )
 
 // Clock is the only time source portable logic may use; tests inject a fake.
@@ -207,6 +208,8 @@ func VerdictCode(err error) string {
 		return "provider-unavailable"
 	case errors.Is(err, ErrProviderProofMalformed):
 		return "provider-proof-malformed"
+	case errors.Is(err, ErrSessionPurposeInvalid):
+		return "session-purpose-invalid"
 	default:
 		return "invalid-value"
 	}

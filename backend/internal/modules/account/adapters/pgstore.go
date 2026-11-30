@@ -89,7 +89,7 @@ func toCode(row account.AccountEmailCode) domain.EmailCode {
 	}
 }
 
-func toFamily(row account.AccountSessionFamily) domain.SessionFamily {
+func toFamily(row account.GetFamilyRow) domain.SessionFamily {
 	return domain.SessionFamily{
 		ID:            uuidString(row.ID),
 		AccountID:     uuidString(row.AccountID),
@@ -100,7 +100,12 @@ func toFamily(row account.AccountSessionFamily) domain.SessionFamily {
 		AccessExpires: unix(row.AccessExpires),
 		IssuedAt:      unix(row.IssuedAt),
 		RevokedAt:     unix(row.RevokedAt),
+		Purpose:       domain.SessionPurpose(row.Purpose),
 	}
+}
+
+func toLockedFamily(row account.LockFamilyRow) domain.SessionFamily {
+	return toFamily(account.GetFamilyRow(row))
 }
 
 func (s *PGStore) SaveCode(ctx context.Context, rec domain.EmailCode) error {
@@ -148,9 +153,9 @@ func (s *PGStore) CountKeyAccountsSince(ctx context.Context, sinceUnix int64) (i
 	return int(n), nil
 }
 
-// CountLiveFamiliesByAccount counts live session families (SEC01-C
-// per-account session accounting): non-revoked and inside the
-// absolute refresh lifetime at nowUnix.
+// CountLiveFamiliesByAccount counts the session families occupying the
+// SEC01-C per-account session budget at nowUnix: non-revoked, inside the
+// absolute refresh lifetime and, for company_web, with unexpired access.
 func (s *PGStore) CountLiveFamiliesByAccount(ctx context.Context, accountID string, nowUnix int64) (int, error) {
 	id, err := mustUUID(accountID)
 	if err != nil {
@@ -160,6 +165,7 @@ func (s *PGStore) CountLiveFamiliesByAccount(ctx context.Context, accountID stri
 	n, err := account.New(s.pool).CountLiveFamiliesByAccount(ctx, account.CountLiveFamiliesByAccountParams{
 		AccountID: id,
 		LiveSince: stamp(liveSince),
+		Now:       stamp(nowUnix),
 	})
 	if err != nil {
 		return 0, err
@@ -463,16 +469,7 @@ func (s *PGStore) CreateFamily(ctx context.Context, fam domain.SessionFamily) er
 	if err != nil {
 		return err
 	}
-	return account.New(s.pool).InsertFamily(ctx, account.InsertFamilyParams{
-		ID:            id,
-		AccountID:     accountID,
-		RefreshSalt:   fam.RefreshSalt,
-		RefreshHash:   fam.RefreshHash,
-		AccessSalt:    fam.AccessSalt,
-		AccessHash:    fam.AccessHash,
-		AccessExpires: stamp(fam.AccessExpires),
-		IssuedAt:      stamp(fam.IssuedAt),
-	})
+	return insertSessionFamily(ctx, account.New(s.pool), id, accountID, fam)
 }
 
 func (s *PGStore) Family(ctx context.Context, familyID string) (domain.SessionFamily, bool, error) {
@@ -515,6 +512,9 @@ func (s *PGStore) Rotate(ctx context.Context, familyID, expectedRefreshHash, ref
 	}
 	if row.RevokedAt.Valid {
 		return domain.ErrSessionRevoked
+	}
+	if !toLockedFamily(row).Refreshable() {
+		return domain.ErrSessionInvalid
 	}
 	if !domain.EqualHash(row.RefreshHash, expectedRefreshHash) {
 		return domain.ErrSessionReuse

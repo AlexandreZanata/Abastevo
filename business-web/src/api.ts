@@ -151,8 +151,10 @@ export class CompanyApi implements SessionPort {
     try {
       await this.#available(signal);
       this.#current(epoch);
-      // Account proof is local to this exchange; no refresh token is kept.
-      const proof = await this.#post('/v1/accounts/keys/login', { account_key: key }, '', signal);
+      // Account proof is local to this exchange; no refresh token is kept. A
+      // company_web family is single-use and never refreshes, so web sign-ins
+      // do not use up the account's app session budget.
+      const proof = await this.#post('/v1/accounts/keys/login', { account_key: key, purpose: 'company_web' }, '', signal);
       this.#current(epoch);
       const session = record(proof.session);
       const account = record(proof.account);

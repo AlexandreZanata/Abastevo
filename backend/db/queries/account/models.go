@@ -129,6 +129,7 @@ type AccountSessionFamily struct {
 	AccessExpires pgtype.Timestamptz `json:"access_expires"`
 	IssuedAt      pgtype.Timestamptz `json:"issued_at"`
 	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
+	Purpose       string             `json:"purpose"`
 }
 
 type AccountSessionRefreshHistory struct {

@@ -77,7 +77,7 @@ and the [operator setup](../operations/account-sign-in.md).
 | `/providers/login` | `provider`, `id_token`, raw `nonce`. Apple may also send `authorization_code`. | 200 account and session, with `created` and, for Google, `profile_complete`. 401 `account.oidc-*` for a rejected token or nonce. 409 `account.provider-email-in-use` for an authoritative Google address already bound elsewhere. 503 `account.provider-unavailable` when disabled or `account.oidc-unavailable` for JWKS failure. |
 | `/providers/link-native` | Session proof, `provider:"google"`, `id_token`, raw `nonce` | 200 `{provider_link}`. 403 `account.reauthentication-required` for a stale login family. 409 `account.link-cross-account-refused` when another account owns the subject. 401 for rejected provider proof and 503 for unavailable provider. |
 | `/providers/link` | Session proof and original link-audience proof | Existing link flow uses the `anpfuel-backend` audience. |
-| `/keys/login` | `account_key` | 200 account and session. Old or unknown keys return 401 `account.key-invalid`. |
+| `/keys/login` | `account_key`, optional `purpose` (`standard` by default, or `company_web` for the company web exchange) | 200 account and session. Old or unknown keys return 401 `account.key-invalid`. 400 `account.bad-body` for another purpose. A `company_web` family never refreshes and is consumed by `/v1/org-access/session/login`. |
 | `/keys` | Legacy `username` | 201 username and key for older clients. Shares the per-client creation allowance of `/keys/signup` (429 `account.client-rate-limited`). |
 | `/email/consume` | Retired route | 410 `account.email-login-retired`. |
 

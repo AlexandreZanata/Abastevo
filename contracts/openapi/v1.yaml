@@ -8575,11 +8575,12 @@ paths:
       tags: [accounts]
       security: []
       description: >
-        Key-only login issuing a standard rotating session. Unknown,
-        wrong and malformed keys share the key-invalid refusal.
+        Key-only login issuing a standard rotating session, or a
+        single-use company_web session when the purpose asks for it.
+        Unknown, wrong and malformed keys share the key-invalid refusal.
       requestBody:
         required: true
-        description: The account key (separators and case tolerated).
+        description: The account key (separators and case tolerated) and optional session purpose.
         content:
           application/json:
             schema:
@@ -8608,7 +8609,8 @@ paths:
       security: []
       description: >
         Mint fresh tokens; presenting a superseded token revokes the
-        whole family before refusing.
+        whole family before refusing. A company_web family never
+        refreshes and refuses like an invalid token.
       requestBody:
         required: true
         description: Live family plus its current refresh token.
@@ -46738,6 +46740,19 @@ components:
           type: string
           minLength: 1
           example: abcdefghjkmnpqrstuvwxyz23456789a
+        purpose:
+          type: string
+          enum: [standard, company_web]
+          default: standard
+          description: >
+            Absent means standard, the rotating app session.
+            company_web is the company web app's single-use proof for
+            /v1/org-access/session/login: it never refreshes (refresh
+            answers like an invalid token), counts toward the account
+            session budget only while its access token is unexpired, and
+            the company session exchange ends that access window. Any
+            other value is a malformed request.
+          example: company_web
     Session:
       description: Short-lived access with a rotating refresh family (absolute 30-day ceiling).
       type: object
