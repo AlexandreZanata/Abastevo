@@ -75,6 +75,28 @@ func (x tripPeriodState) month(t *testing.T, trip string) string {
 	return month
 }
 
+// assignedDriverInOneMonth keeps the ordinary trip starts in one reporting
+// month, even when the assignment is created near the end of that month.
+func (x tripPeriodState) assignedDriverInOneMonth(t *testing.T, lastStartOffset time.Duration) (syncFixtureState, time.Time) {
+	t.Helper()
+	driver, at := x.assignedDriver(t)
+	var zone string
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT time_zone FROM org_units WHERE org_id=$1 AND id=$2`,
+		x.scope.OrgID().String(), x.unit).Scan(&zone); err != nil {
+		t.Fatal(err)
+	}
+	location, err := time.LoadLocation(zone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := at.In(location)
+	nextMonth := time.Date(local.Year(), local.Month()+1, 1, 0, 0, 0, 0, location)
+	if !at.Add(lastStartOffset).Before(nextMonth) {
+		return driver, nextMonth
+	}
+	return driver, at
+}
+
 // submittedTrip is driver d's completed and submitted trip at the instant.
 func (x tripPeriodState) submittedTrip(t *testing.T, d syncFixtureState, at time.Time) string {
 	t.Helper()
@@ -119,7 +141,8 @@ func (x tripPeriodState) decideBy(t *testing.T, r tripReviewer, trip string, rev
 // field intake are not gated; a locked month keeps its approved trip.
 func TestTripPeriodLockGatesDecisionsOnTheStoredStartDay(t *testing.T) {
 	x := tripPeriodFixture(t)
-	d, at := x.assignedDriver(t)
+	const fieldTripOffset = 12 * time.Hour
+	d, at := x.assignedDriverInOneMonth(t, fieldTripOffset)
 	owner := x.owner()
 	var trips []string
 	for i := range 5 {
@@ -184,7 +207,7 @@ func TestTripPeriodLockGatesDecisionsOnTheStoredStartDay(t *testing.T) {
 	}
 	// Field intake is not gated: a new trip of the locked month is started,
 	// finished and submitted (B-BR-EMP-360).
-	field := x.submittedTrip(t, d, at.Add(12*time.Hour))
+	field := x.submittedTrip(t, d, at.Add(fieldTripOffset))
 	if x.month(t, field) != month {
 		t.Fatal("the field trip left the locked month")
 	}
@@ -258,9 +281,13 @@ type tripDecisionOutcome struct {
 // barriers in both orders; exactly the serialised order wins.
 func TestTripPeriodLockRacesWithTheDecisionInBothOrders(t *testing.T) {
 	x := tripPeriodFixture(t)
-	d, at := x.assignedDriver(t)
-	first, second := x.submittedTrip(t, d, at), x.submittedTrip(t, d, at.Add(2*time.Hour))
+	const secondTripOffset = 2 * time.Hour
+	d, at := x.assignedDriverInOneMonth(t, secondTripOffset)
+	first, second := x.submittedTrip(t, d, at), x.submittedTrip(t, d, at.Add(secondTripOffset))
 	month := x.month(t, first)
+	if got := x.month(t, second); got != month {
+		t.Fatalf("the competing decision must use the same reporting month: got %s, want %s", got, month)
+	}
 	owner := x.owner()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
@@ -362,10 +389,14 @@ func TestTripPeriodLockRacesWithTheDecisionInBothOrders(t *testing.T) {
 // rewrites of the trip, its review history and the period history.
 func TestTripPeriodDatabaseRefusesLockedDecisionsAndRewrites(t *testing.T) {
 	x := tripPeriodFixture(t)
-	d, at := x.assignedDriver(t)
+	const approvedTripOffset = 2 * time.Hour
+	d, at := x.assignedDriverInOneMonth(t, approvedTripOffset)
 	trip := x.submittedTrip(t, d, at)
-	approved := x.submittedTrip(t, d, at.Add(2*time.Hour))
+	approved := x.submittedTrip(t, d, at.Add(approvedTripOffset))
 	month := x.month(t, trip)
+	if got := x.month(t, approved); got != month {
+		t.Fatalf("the approved trip must use the locked reporting month: got %s, want %s", got, month)
+	}
 	owner := x.owner()
 	if _, _, err := x.decideBy(t, owner, approved, 1, review.Approve, ""); err != nil {
 		t.Fatal(err)
