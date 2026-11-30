@@ -31,7 +31,7 @@ func TestMembershipAccessIntentAndPrivateFormatting(t *testing.T) {
 	for _, tc := range []struct {
 		e    error
 		code orgapi.Code
-	}{{d.ErrSelfSuspension, orgapi.Forbidden}, {kernel.ErrLastOrgOwner, orgapi.LastOwner}, {app.ErrAccessOperationReused, orgapi.OperationReused}, {d.ErrConditions, orgapi.Conflict}, {d.ErrEnded, orgapi.Conflict}} {
+	}{{d.ErrSelfSuspension, orgapi.Forbidden}, {d.ErrOwnerProtected, orgapi.Forbidden}, {kernel.ErrLastOrgOwner, orgapi.LastOwner}, {app.ErrAccessOperationReused, orgapi.OperationReused}, {d.ErrConditions, orgapi.Conflict}, {d.ErrEnded, orgapi.Conflict}} {
 		if !errors.Is(membershipAccessMapped(tc.e), tc.code) {
 			t.Fatal("bounded error mapping")
 		}

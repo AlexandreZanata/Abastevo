@@ -542,7 +542,8 @@ paths:
       summary: Review or end current organization membership
       description: Fresh manager offboarding or account-bound personal self-leave, including suspended/no-role memberships.
         Actual settings/team responsibilities require exact digest and explicit pending flags. CAS and real last-owner
-        policy preserve history; source reductions, original receipts, flags and pending notices commit together.
+        policy preserve history; a manager offboards a membership holding a live OWNER assignment only as a current
+        OWNER (FORBIDDEN otherwise). Source reductions, original receipts, flags and pending notices commit together.
         Personal families and other organizations are untouched. ORG_F1 scope identifies uninstalled managed/device/delegation/operational/late-intake
         producers explicitly; no successful empty inventory is fabricated.
       security:
@@ -905,7 +906,8 @@ paths:
       summary: Suspend a private organization membership
       description: Current fresh idn.membership.manage with organization scope, cookie/origin/CSRF and request-bound
         AUTH. Sorted account/proof/capability/root locking, server time and CAS protect commands. Self-suspension
-        and last-owner removal are refused. Reactivation retains original assignment periods and needs a currently
+        and last-owner removal are refused; a membership holding a live OWNER assignment is changed only by a
+        current OWNER (FORBIDDEN otherwise). Reactivation retains original assignment periods and needs a currently
         valid role and active employee/account. Original acknowledgements replay without changing later state. No
         personal session revocation or native lock is claimed.
       security:
@@ -988,7 +990,8 @@ paths:
       summary: Reactivate a private organization membership
       description: Current fresh idn.membership.manage with organization scope, cookie/origin/CSRF and request-bound
         AUTH. Sorted account/proof/capability/root locking, server time and CAS protect commands. Self-suspension
-        and last-owner removal are refused. Reactivation retains original assignment periods and needs a currently
+        and last-owner removal are refused; a membership holding a live OWNER assignment is changed only by a
+        current OWNER (FORBIDDEN otherwise). Reactivation retains original assignment periods and needs a currently
         valid role and active employee/account. Original acknowledgements replay without changing later state. No
         personal session revocation or native lock is claimed.
       security:

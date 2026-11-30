@@ -163,6 +163,13 @@ func TestMembershipAccessThroughActualCompanyHTTPAndContract(t *testing.T) {
 	if refusal["error"].(map[string]any)["code"] != "FORBIDDEN" {
 		t.Fatal("self suspension")
 	}
+	// BR-AUTH-016: this ADMIN reads the owner's membership but cannot pause it.
+	ownerBase := "/v1/orgs/" + orgID + "/memberships/" + sourceFx.member
+	owner := call(ownerBase+"/read", map[string]any{}, 200, "EnterpriseMembershipAccessView", nil)
+	ownerPause := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": owner["revision"], "reason": "Synthetic owner pause"}
+	if call(ownerBase+"/suspend", ownerPause, 403, "EnterpriseError", nil)["error"].(map[string]any)["code"] != "FORBIDDEN" {
+		t.Fatal("admin suspended the owner")
+	}
 	cookie, csrf = managerCookie, managerCSRF
 	first := call(base+"/suspend", pause, 200, "EnterpriseMembershipAccessResult", nil)
 	if first["state"] != "SUSPENDED" || first["suspension_origin"] != "MANAGER" || first["replayed"] != false {

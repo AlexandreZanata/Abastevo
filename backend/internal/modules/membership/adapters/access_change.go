@@ -26,6 +26,8 @@ type MembershipAccessStore struct {
 	Memberships app.TransactionRepository
 	Periods     app.MembershipReactivationPeriods
 	Audit       auditing.TransactionRunner
+	// Owners supplies the BR-AUTH-016 facts; the store is unavailable without it.
+	Owners app.MembershipOwners
 }
 
 var _ app.MembershipAccessRepository = (*MembershipAccessStore)(nil)
@@ -34,13 +36,30 @@ func MembershipAccessAuditDefinitions() []audit.Definition {
 	return []audit.Definition{{Action: "idn.membership.suspended", TargetType: "membership", Reasons: []string{"suspended"}, RequireReason: true}, {Action: "idn.membership.reactivated", TargetType: "membership", Reasons: []string{"reactivated"}, RequireReason: true}}
 }
 func (s *MembershipAccessStore) ready() bool {
-	return s != nil && s.Pool != nil && s.Authority != nil && s.Memberships != nil && s.Periods != nil && s.Audit != nil
+	return s != nil && s.Pool != nil && s.Authority != nil && s.Memberships != nil && s.Periods != nil && s.Audit != nil && s.Owners != nil
+}
+
+// ownerProtection applies BR-AUTH-016 to a manager's change of target. The
+// caller's authority check already holds the organization root lock that
+// every OWNER grant, end or transfer also takes, so both facts are current.
+func ownerProtection(ctx context.Context, tx pgx.Tx, owners app.MembershipOwners, scope kernel.OrgScope, actorMember, target string) error {
+	targetOwner, e := owners.HoldsOwnerTx(ctx, tx, scope, target)
+	if e != nil {
+		return e
+	}
+	actorOwner := false
+	if targetOwner {
+		if actorOwner, e = owners.HoldsOwnerTx(ctx, tx, scope, actorMember); e != nil {
+			return e
+		}
+	}
+	return d.CheckOwnerProtection(actorOwner, targetOwner)
 }
 func accessChangeError(ctx context.Context, e error) error {
 	if e == nil {
 		return nil
 	}
-	for _, known := range []error{d.ErrSelfSuspension, d.ErrConditions, d.ErrEnded, app.ErrAccessOperationReused, kernel.ErrLastOrgOwner, kernel.ErrOrgAccessPolicyUnavailable} {
+	for _, known := range []error{d.ErrSelfSuspension, d.ErrOwnerProtected, d.ErrConditions, d.ErrEnded, app.ErrAccessOperationReused, kernel.ErrLastOrgOwner, kernel.ErrOrgAccessPolicyUnavailable} {
 		if errors.Is(e, known) {
 			return known
 		}
@@ -168,6 +187,9 @@ func (s *MembershipAccessStore) ChangeMembershipAccess(ctx context.Context, scop
 		}
 		before, e := current.Snapshot(scope)
 		if e != nil {
+			return e
+		}
+		if e := ownerProtection(ctx, tx, s.Owners, scope, member, c.MembershipID); e != nil {
 			return e
 		}
 		if before.Revision != c.ExpectedRevision {

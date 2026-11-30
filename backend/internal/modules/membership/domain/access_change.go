@@ -17,6 +17,21 @@ const (
 
 var ErrSelfSuspension = errors.New("membership: self suspension forbidden")
 
+// ErrOwnerProtected refuses a manager change to an owner's access by a member
+// who is not an owner (BR-AUTH-016).
+var ErrOwnerProtected = errors.New("membership: only an owner changes an owner's access")
+
+// CheckOwnerProtection applies BR-AUTH-016 to a manager's suspension,
+// reactivation or offboarding: a target holding a live OWNER assignment needs
+// an actor whose current roles include OWNER. Both facts are read by the
+// caller under its organization lock; BR-AUTH-006 still applies afterwards.
+func CheckOwnerProtection(actorOwner, targetOwner bool) error {
+	if targetOwner && !actorOwner {
+		return ErrOwnerProtected
+	}
+	return nil
+}
+
 func ValidateAccessChangeReason(reason string) error {
 	if !utf8.ValidString(reason) || strings.TrimSpace(reason) == "" || utf8.RuneCountInString(reason) > 280 {
 		return ErrInvalid

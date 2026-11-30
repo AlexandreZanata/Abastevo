@@ -8,6 +8,7 @@ import (
 	memberpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/adapters"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	d "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/domain"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	orgapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	orgd "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/domain"
@@ -26,7 +27,7 @@ func offboardingStore(t *testing.T, fx memberAccessFixture) *memberpg.Offboardin
 	if e != nil {
 		t.Fatal(e)
 	}
-	return &memberpg.OffboardingStore{Pool: fx.f.Runtime, Memberships: fx.store.Memberships, Audit: auditpg.NewStore(fx.f.Runtime, catalog), Authority: &orgpg.OffboardingAuthority{MembershipAccessAuthority: orgpg.MembershipAccessAuthority{Memberships: fx.store.Memberships, Roles: fx.store.Roles, Capabilities: fx.flags}}}
+	return &memberpg.OffboardingStore{Pool: fx.f.Runtime, Memberships: fx.store.Memberships, Audit: auditpg.NewStore(fx.f.Runtime, catalog), Owners: accesspg.NewStore(fx.f.Runtime), Authority: &orgpg.OffboardingAuthority{MembershipAccessAuthority: orgpg.MembershipAccessAuthority{Memberships: fx.store.Memberships, Roles: fx.store.Roles, Capabilities: fx.flags}}}
 }
 func offboardingCommand(t *testing.T, v app.OffboardingView) app.OffboardingCommand {
 	t.Helper()

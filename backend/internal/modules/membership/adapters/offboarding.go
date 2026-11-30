@@ -26,6 +26,8 @@ type OffboardingStore struct {
 	// Work lists the trips in progress of the membership (EMP-TRIP-018);
 	// without it the database guard refuses to leave an open trip unflagged.
 	Work app.OpenWork
+	// Owners supplies the BR-AUTH-016 facts; the store is unavailable without it.
+	Owners app.MembershipOwners
 }
 
 var _ app.OffboardingRepository = (*OffboardingStore)(nil)
@@ -34,7 +36,7 @@ func OffboardingAuditDefinitions() []audit.Definition {
 	return []audit.Definition{{Action: "idn.membership.ended", TargetType: "membership", Reasons: []string{"offboarded", "left"}, RequireReason: true}}
 }
 func (s *OffboardingStore) ready() bool {
-	return s != nil && s.Pool != nil && s.Authority != nil && s.Memberships != nil && s.Audit != nil
+	return s != nil && s.Pool != nil && s.Authority != nil && s.Memberships != nil && s.Audit != nil && s.Owners != nil
 }
 
 // Explicit serialization excludes account/tombstone binding and source credentials.
@@ -211,6 +213,12 @@ func (s *OffboardingStore) CompleteOffboarding(ctx context.Context, scope kernel
 		}
 		if !errors.Is(e, pgx.ErrNoRows) {
 			return e
+		}
+		// Self-leave is the target's own act; a manager is held to BR-AUTH-016.
+		if !c.Self {
+			if e := ownerProtection(ctx, tx, s.Owners, scope, member, c.MembershipID); e != nil {
+				return e
+			}
 		}
 		view, e := s.view(ctx, tx, scope, m)
 		if e != nil {

@@ -158,6 +158,7 @@ The index below is generated from the rule definitions in this file, in [07-perm
 | BR-AUTH-013 | Denials reveal nothing | [07-permissions.md](permissions.md) |
 | BR-AUTH-014 | Changes take effect at once | [07-permissions.md](permissions.md) |
 | BR-AUTH-015 | Station roles need a live authority | [07-permissions.md](permissions.md) |
+| BR-AUTH-016 | Only an owner acts on an owner's access | [07-permissions.md](permissions.md) |
 | BR-BACK-001 | Explicit consumer power | [modules/back-office.md](modules/back-office.md) |
 | BR-BACK-002 | Approved support window | [modules/back-office.md](modules/back-office.md) |
 | BR-BACK-003 | Audited sensitive reads | [modules/back-office.md](modules/back-office.md) |
