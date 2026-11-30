@@ -68,8 +68,8 @@ and the [operator setup](../operations/account-sign-in.md).
 
 | POST path under `/v1/accounts` | Request | Success and account-specific verdicts |
 |---|---|---|
-| `/email/codes` | `email`, optional `purpose` (`signup`, `recovery`, `attach`) and `locale` | 202 `{status:"sent"}` for valid requests regardless of address ownership, quota or delivery failure. 400 `account.bad-body` for invalid requests. |
-| `/keys/signup` | `name`, `email`, `code` | 201 with `account`, `session`, `account_key`, `created:true`. 400 `account.name-invalid` / `account.email-invalid`. 409 `account.address-linked` after consuming the code. 429 `account.admission-exhausted` at the signup ceiling. |
+| `/email/codes` | `email`, optional `purpose` (`signup`, `recovery`, `attach`) and `locale` | 202 `{status:"sent"}` for valid requests regardless of address ownership, quota or delivery failure. 400 `account.bad-body` for invalid requests. 429 `account.client-rate-limited` with `Retry-After` after 10 requests from one client in the clock hour, independent of the address. |
+| `/keys/signup` | `name`, `email`, `code` | 201 with `account`, `session`, `account_key`, `created:true`. 400 `account.name-invalid` / `account.email-invalid`. 409 `account.address-linked` after consuming the code. 429 `account.client-rate-limited` with `Retry-After` after 5 account-creating requests from one client in the clock hour, before the code is consumed. 429 `account.admission-exhausted` at the national signup ceiling. |
 | `/recovery` | `email`, `code` | 200 with `account`, `session`, the replacement `account_key`, and `sessions_revoked:true`. 404 `account.recovery-no-account` after valid proof for an unbound address. 403 `account.account-suspended` preserves the code. |
 | `/profile` | Session proof | 200 private profile. |
 | `/profile/name` | Session proof, `name` | 200 updated profile. 400 `account.name-invalid`. |
@@ -77,8 +77,8 @@ and the [operator setup](../operations/account-sign-in.md).
 | `/providers/login` | `provider`, `id_token`, raw `nonce`. Apple may also send `authorization_code`. | 200 account and session, with `created` and, for Google, `profile_complete`. 401 `account.oidc-*` for a rejected token or nonce. 409 `account.provider-email-in-use` for an authoritative Google address already bound elsewhere. 503 `account.provider-unavailable` when disabled or `account.oidc-unavailable` for JWKS failure. |
 | `/providers/link-native` | Session proof, `provider:"google"`, `id_token`, raw `nonce` | 200 `{provider_link}`. 403 `account.reauthentication-required` for a stale login family. 409 `account.link-cross-account-refused` when another account owns the subject. 401 for rejected provider proof and 503 for unavailable provider. |
 | `/providers/link` | Session proof and original link-audience proof | Existing link flow uses the `anpfuel-backend` audience. |
-| `/keys/login` | `account_key` | 200 account and session. Old or unknown keys return 401 `account.key-invalid`. |
-| `/keys` | Legacy `username` | 201 username and key for older clients. |
+| `/keys/login` | `account_key`, optional `purpose` (`standard` by default, or `company_web` for the company web exchange) | 200 account and session. Old or unknown keys return 401 `account.key-invalid`. 400 `account.bad-body` for another purpose. A `company_web` family never refreshes and is consumed by `/v1/org-access/session/login`. |
+| `/keys` | Legacy `username` | 201 username and key for older clients. Shares the per-client creation allowance of `/keys/signup` (429 `account.client-rate-limited`). |
 | `/email/consume` | Retired route | 410 `account.email-login-retired`. |
 
 The email-code proof errors are 401 `account.code-unknown`,
@@ -137,7 +137,7 @@ Only restricted moderation can get a short-lived evidence download (60 s) throug
 
 - `POST /v1/contributors/me/exports`: signed command; 202 export request ID; `GET /v1/contributors/me/exports/{id}` polls until it can issue a private short-lived download. Reauthenticate to download; download audit and expiry 24 h.
 - `POST /v1/contributors/me/deletion-requests`: signed confirmation of deletion intent; 202 request ID; allow owner to see status while key remains active. Revoke contributor writes immediately, finish deletion and key removal through documented workflow. Losing the key prevents cryptographic proof; a support procedure must not disclose unrelated data.
-- `/health/live` and `/health/ready`: operational responses, no config or secrets. `/metrics`: private network only. No public admin HTTP endpoints in MVP; restricted CLI over controlled operator access invokes audited application commands.
+- `/health/live` and `/health/ready`: operational responses, no config or secrets. Liveness touches no dependency. Readiness pings the database and compares the migration ledger with checksums of the embedded chain computed once at startup. One verdict answers every caller for one second and concurrent callers share the check in flight, so a probe storm costs at most one ping and one ledger read per second. An outage turns readiness to 503 within that second plus the 2-second check timeout. `/metrics`: private network only. No public admin HTTP endpoints in MVP; restricted CLI over controlled operator access invokes audited application commands.
 
 ## Compatibility and cache safety
 

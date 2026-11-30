@@ -119,20 +119,27 @@ func (q *Queries) CountKeyAccountsSince(ctx context.Context, sinceUnix int64) (i
 }
 
 const countLiveFamiliesByAccount = `-- name: CountLiveFamiliesByAccount :one
+
 SELECT count(*)::bigint
-FROM account_session_families
-WHERE account_id = $1
-  AND revoked_at IS NULL
-  AND issued_at >= $2
+FROM account_session_families f
+WHERE f.account_id = $1
+  AND f.revoked_at IS NULL
+  AND f.issued_at >= $2
+  AND (COALESCE(to_jsonb(f)->>'purpose', 'standard') = 'standard'
+       OR f.access_expires > $3)
 `
 
 type CountLiveFamiliesByAccountParams struct {
 	AccountID pgtype.UUID        `json:"account_id"`
 	LiveSince pgtype.Timestamptz `json:"live_since"`
+	Now       pgtype.Timestamptz `json:"now"`
 }
 
+// Standard families count until revocation or absolute expiry. A
+// company_web family counts only while its access token is unexpired.
+// The purpose is read from the row, as schemas before 000304 lack it.
 func (q *Queries) CountLiveFamiliesByAccount(ctx context.Context, arg CountLiveFamiliesByAccountParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countLiveFamiliesByAccount, arg.AccountID, arg.LiveSince)
+	row := q.db.QueryRow(ctx, countLiveFamiliesByAccount, arg.AccountID, arg.LiveSince, arg.Now)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -389,15 +396,32 @@ func (q *Queries) GetBinding(ctx context.Context, arg GetBindingParams) (Account
 }
 
 const getFamily = `-- name: GetFamily :one
-SELECT id, account_id, refresh_salt, refresh_hash, access_salt,
-    access_hash, access_expires, issued_at, revoked_at
-FROM account_session_families
-WHERE id = $1
+
+SELECT f.id, f.account_id, f.refresh_salt, f.refresh_hash, f.access_salt,
+    f.access_hash, f.access_expires, f.issued_at, f.revoked_at,
+    COALESCE(to_jsonb(f)->>'purpose', 'standard')::text AS purpose
+FROM account_session_families f
+WHERE f.id = $1
 `
 
-func (q *Queries) GetFamily(ctx context.Context, id pgtype.UUID) (AccountSessionFamily, error) {
+type GetFamilyRow struct {
+	ID            pgtype.UUID        `json:"id"`
+	AccountID     pgtype.UUID        `json:"account_id"`
+	RefreshSalt   string             `json:"refresh_salt"`
+	RefreshHash   string             `json:"refresh_hash"`
+	AccessSalt    string             `json:"access_salt"`
+	AccessHash    string             `json:"access_hash"`
+	AccessExpires pgtype.Timestamptz `json:"access_expires"`
+	IssuedAt      pgtype.Timestamptz `json:"issued_at"`
+	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
+	Purpose       string             `json:"purpose"`
+}
+
+// Schemas before migration 000304 have no purpose column. Reading the
+// optional value from the row keeps sessions working on both sides.
+func (q *Queries) GetFamily(ctx context.Context, id pgtype.UUID) (GetFamilyRow, error) {
 	row := q.db.QueryRow(ctx, getFamily, id)
-	var i AccountSessionFamily
+	var i GetFamilyRow
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -408,6 +432,7 @@ func (q *Queries) GetFamily(ctx context.Context, id pgtype.UUID) (AccountSession
 		&i.AccessExpires,
 		&i.IssuedAt,
 		&i.RevokedAt,
+		&i.Purpose,
 	)
 	return i, err
 }
@@ -553,6 +578,39 @@ func (q *Queries) InsertCode(ctx context.Context, arg InsertCodeParams) error {
 	return err
 }
 
+const insertCompanyWebFamily = `-- name: InsertCompanyWebFamily :exec
+INSERT INTO account_session_families
+    (id, account_id, refresh_salt, refresh_hash, access_salt, access_hash,
+     access_expires, issued_at, revoked_at, purpose)
+VALUES ($1, $2, $3, $4, $5,
+    $6, $7, $8, NULL, 'company_web')
+`
+
+type InsertCompanyWebFamilyParams struct {
+	ID            pgtype.UUID        `json:"id"`
+	AccountID     pgtype.UUID        `json:"account_id"`
+	RefreshSalt   string             `json:"refresh_salt"`
+	RefreshHash   string             `json:"refresh_hash"`
+	AccessSalt    string             `json:"access_salt"`
+	AccessHash    string             `json:"access_hash"`
+	AccessExpires pgtype.Timestamptz `json:"access_expires"`
+	IssuedAt      pgtype.Timestamptz `json:"issued_at"`
+}
+
+func (q *Queries) InsertCompanyWebFamily(ctx context.Context, arg InsertCompanyWebFamilyParams) error {
+	_, err := q.db.Exec(ctx, insertCompanyWebFamily,
+		arg.ID,
+		arg.AccountID,
+		arg.RefreshSalt,
+		arg.RefreshHash,
+		arg.AccessSalt,
+		arg.AccessHash,
+		arg.AccessExpires,
+		arg.IssuedAt,
+	)
+	return err
+}
+
 const insertErasureIntent = `-- name: InsertErasureIntent :execrows
 
 INSERT INTO account_erasure_intents (account_id, contributor_id, created_at)
@@ -578,6 +636,7 @@ func (q *Queries) InsertErasureIntent(ctx context.Context, arg InsertErasureInte
 }
 
 const insertFamily = `-- name: InsertFamily :exec
+
 INSERT INTO account_session_families
     (id, account_id, refresh_salt, refresh_hash, access_salt, access_hash,
      access_expires, issued_at, revoked_at)
@@ -596,6 +655,8 @@ type InsertFamilyParams struct {
 	IssuedAt      pgtype.Timestamptz `json:"issued_at"`
 }
 
+// Standard families omit the purpose column and take its 'standard'
+// default, so app sessions also open on schemas before migration 000304.
 func (q *Queries) InsertFamily(ctx context.Context, arg InsertFamilyParams) error {
 	_, err := q.db.Exec(ctx, insertFamily,
 		arg.ID,
@@ -948,16 +1009,30 @@ func (q *Queries) LockAddressCodes(ctx context.Context, addressHash string) ([]A
 }
 
 const lockFamily = `-- name: LockFamily :one
-SELECT id, account_id, refresh_salt, refresh_hash, access_salt,
-    access_hash, access_expires, issued_at, revoked_at
-FROM account_session_families
-WHERE id = $1
+SELECT f.id, f.account_id, f.refresh_salt, f.refresh_hash, f.access_salt,
+    f.access_hash, f.access_expires, f.issued_at, f.revoked_at,
+    COALESCE(to_jsonb(f)->>'purpose', 'standard')::text AS purpose
+FROM account_session_families f
+WHERE f.id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockFamily(ctx context.Context, id pgtype.UUID) (AccountSessionFamily, error) {
+type LockFamilyRow struct {
+	ID            pgtype.UUID        `json:"id"`
+	AccountID     pgtype.UUID        `json:"account_id"`
+	RefreshSalt   string             `json:"refresh_salt"`
+	RefreshHash   string             `json:"refresh_hash"`
+	AccessSalt    string             `json:"access_salt"`
+	AccessHash    string             `json:"access_hash"`
+	AccessExpires pgtype.Timestamptz `json:"access_expires"`
+	IssuedAt      pgtype.Timestamptz `json:"issued_at"`
+	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
+	Purpose       string             `json:"purpose"`
+}
+
+func (q *Queries) LockFamily(ctx context.Context, id pgtype.UUID) (LockFamilyRow, error) {
 	row := q.db.QueryRow(ctx, lockFamily, id)
-	var i AccountSessionFamily
+	var i LockFamilyRow
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -968,6 +1043,7 @@ func (q *Queries) LockFamily(ctx context.Context, id pgtype.UUID) (AccountSessio
 		&i.AccessExpires,
 		&i.IssuedAt,
 		&i.RevokedAt,
+		&i.Purpose,
 	)
 	return i, err
 }

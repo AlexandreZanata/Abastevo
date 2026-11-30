@@ -36,6 +36,20 @@ const (
 	// MaxKeyAccountsPerHour caps anonymous key-account creations
 	// across all usernames per rolling hour.
 	MaxKeyAccountsPerHour = 100
+	// MaxKeyAccountsPerClientPerHour caps account-creating requests
+	// (legacy username and email sign-up) from one client address per
+	// clock hour. Spent before any creation work, so a refusal never
+	// touches MaxKeyAccountsPerHour: draining the national budget needs
+	// at least 20 client addresses instead of one. Five still covers a
+	// household or a carrier NAT address at launch volume, where the
+	// whole country shares 100 creations per hour.
+	MaxKeyAccountsPerClientPerHour = 5
+	// MaxCodesPerClientPerHour caps email code requests from one client
+	// address per clock hour, spent before the per-address and aggregate
+	// mail budgets. Ten covers one user's full per-address resend budget
+	// plus a recovery, while draining the default 200 codes per hour, or
+	// mailing third parties at that rate, needs at least 20 addresses.
+	MaxCodesPerClientPerHour = 10
 	// MaxLiveSessionsPerAccount caps live (non-revoked,
 	// non-absolutely-expired) session families per account.
 	MaxLiveSessionsPerAccount = 10

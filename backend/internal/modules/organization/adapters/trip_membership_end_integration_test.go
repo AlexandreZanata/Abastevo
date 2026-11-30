@@ -12,6 +12,7 @@ import (
 	memberpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/adapters"
 	memberapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	memberdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/domain"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
@@ -40,7 +41,7 @@ func tripEndOffboardingStore(t *testing.T, x tripClosureState, work memberapp.Op
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &memberpg.OffboardingStore{Pool: x.f.Runtime, Memberships: x.legalFixtureState.store.Memberships, Audit: auditpg.NewStore(x.f.Runtime, catalog), Work: work,
+	return &memberpg.OffboardingStore{Pool: x.f.Runtime, Memberships: x.legalFixtureState.store.Memberships, Audit: auditpg.NewStore(x.f.Runtime, catalog), Work: work, Owners: accesspg.NewStore(x.f.Runtime),
 		Authority: &orgpg.OffboardingAuthority{MembershipAccessAuthority: orgpg.MembershipAccessAuthority{Memberships: x.legalFixtureState.store.Memberships, Roles: x.legalFixtureState.store.Roles, Capabilities: x.flags}}}
 }
 

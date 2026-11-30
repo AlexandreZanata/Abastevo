@@ -89,6 +89,8 @@ export class EmployeeAccessController {
   #pending = new AbortController();
   #retry: (() => Promise<void>) | null = null;
   #reviewed = '';
+  // Called once the server acknowledged a new employee (also on a retried operation).
+  created?: () => void;
   constructor(private readonly source: AccessSource, private readonly render: (state: AccessState) => void, private readonly sessionLost?: (message: string) => void) {}
   get retryable(): boolean { return this.#retry !== null; }
   #show(patch: Partial<AccessState>): void { this.state = { ...this.state, ...patch }; this.render(this.state); }
@@ -179,6 +181,7 @@ export class EmployeeAccessController {
       const result = await this.source.create(org, body, signal);
       if (!isUuid(result.employee_id)) throw new ApiError('unavailable');
       if (!this.#current(epoch)) return;
+      this.created?.();
       this.#show({ duplicates: [], message: 'Funcionário salvo no servidor.' });
       await this.openEmployee(result.employee_id);
     });

@@ -213,6 +213,7 @@ sql:
     schema:
       - db/migrations/000020_accounts.sql
       - db/migrations/000167_company_web_sessions.sql
+      - db/migrations/000304_account_session_purpose.sql
     gen:
       go:
         package: companysession
@@ -353,6 +354,7 @@ sql:
       - db/migrations/000063_account_erasure_recovery.sql
       - db/migrations/000301_account_provider_grants.sql
       - db/migrations/000302_account_recovery_profile.sql
+      - db/migrations/000304_account_session_purpose.sql
     gen:
       go:
         package: account

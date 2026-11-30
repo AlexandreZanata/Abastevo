@@ -9,6 +9,7 @@ const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do a
 const MISSING: Record<string, string> = { ACTIVE_USE: 'viagens em andamento', MAINTENANCE_HOLD: 'manutenções', CHECKLIST_RUN: 'checklists bloqueantes' };
 const BLOCKS: Record<string, string> = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
 const CONTEXTS: Record<string, string> = { DEPARTURE: 'Saída', RETURN: 'Retorno', AD_HOC: 'Avulso' };
+const RUN_TITLES: Record<string, string> = { DEPARTURE: 'Checklist de saída', RETURN: 'Checklist de retorno', AD_HOC: 'Checklist avulso' };
 const KINDS: Record<string, string> = { BREAKDOWN: 'Pane', ACCIDENT: 'Acidente', THEFT: 'Furto ou roubo', FINE_NOTICE: 'Notificação de multa', OTHER: 'Outra' };
 const STORAGE: Record<string, string> = { UPLOADING: 'Envio em andamento', RECEIVED: 'Recebida, em verificação', STORED: 'Armazenada', QUARANTINED: 'Retida para verificação', FAILED: 'Envio falhou', REPLACED: 'Substituída', DELETED: 'Excluída' };
 const ACTIONS: Record<ReportAction, string> = { ACKNOWLEDGE: 'Ciente (sem texto)', TREAT: 'Registrar ação em andamento', RESOLVE: 'Resolver com a solução', DISMISS: 'Descartar com o motivo' };
@@ -31,7 +32,7 @@ export function mountCheckPanel(doc: Document, browser: Window, source: CheckSou
   }
   const items = (values: number[]): string => values.length === 0 ? 'Nenhum' : values.map(v => `item ${v}`).join(', ');
   function runLine(state: CheckState, r: Run): string {
-    return [assetLabel(state, r.assetId), `${CONTEXTS[r.context] ?? 'Checklist'} concluído em ${when(r.completedAt)}`, runOutcomeLabel(r.outcome),
+    return [assetLabel(state, r.assetId), `${RUN_TITLES[r.context] ?? 'Checklist'} concluído em ${when(r.completedAt)}`, runOutcomeLabel(r.outcome),
       r.differs ? 'Resultado recalculado pela empresa — revisão necessária' : '', r.releasedAt ? `Liberado em ${when(r.releasedAt)}` : '', `Revisão ${r.revision}`].filter(Boolean).join(' · ');
   }
   function reportLine(state: CheckState, r: ReportSummary): string {

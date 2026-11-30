@@ -2,13 +2,28 @@
 -- name: LockAccount :one
 SELECT id::text FROM accounts WHERE id=CAST(@account_id::text AS uuid) AND status='active' FOR UPDATE;
 
+-- The family purpose is read from the row: schemas before migration 000304
+-- have no purpose column and only standard families.
 -- name: LockProof :one
 SELECT f.id::text FROM account_session_families f
 WHERE f.id=CAST(@family_id::text AS uuid) AND f.account_id=CAST(@account_id::text AS uuid)
+  AND COALESCE(to_jsonb(f)->>'purpose','standard')='standard'
   AND f.revoked_at IS NULL AND f.access_hash= @access_hash
   AND f.access_expires= @access_expires AND f.issued_at<= @now::timestamptz
   AND f.issued_at + interval '30 days'> @now::timestamptz
 FOR SHARE;
+
+-- A company_web family is single-use web proof: the exchange ends its access
+-- window in this transaction, so the family stops counting toward the account
+-- session budget and its token cannot be exchanged again. Standard families
+-- never match and are not locked or changed.
+-- name: ConsumeCompanyWebProof :execrows
+UPDATE account_session_families f SET access_expires= @consumed_at::timestamptz
+WHERE f.id=CAST(@family_id::text AS uuid) AND f.account_id=CAST(@account_id::text AS uuid)
+  AND COALESCE(to_jsonb(f)->>'purpose','standard')='company_web'
+  AND f.revoked_at IS NULL AND f.access_hash= @access_hash
+  AND f.access_expires= @access_expires AND f.access_expires> @now::timestamptz
+  AND f.issued_at<= @now::timestamptz AND f.issued_at + interval '30 days'> @now::timestamptz;
 
 -- name: PruneAccount :exec
 DELETE FROM company_web_sessions s WHERE account_id=CAST(@account_id::text AS uuid)

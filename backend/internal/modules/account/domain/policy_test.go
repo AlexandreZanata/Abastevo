@@ -70,3 +70,25 @@ func TestOIDCSkewBound(t *testing.T) {
 		t.Errorf("JWKSCacheTTLSeconds = %d, want 3600", JWKSCacheTTLSeconds)
 	}
 }
+
+// Per-client allowances (B-BR-A01/A02 availability): one client address
+// must never be able to exhaust the shared national budgets alone.
+func TestClientAllowancesStayFarBelowGlobalBudgets(t *testing.T) {
+	if MaxKeyAccountsPerClientPerHour != 5 {
+		t.Errorf("MaxKeyAccountsPerClientPerHour = %d, want 5", MaxKeyAccountsPerClientPerHour)
+	}
+	if MaxCodesPerClientPerHour != 10 {
+		t.Errorf("MaxCodesPerClientPerHour = %d, want 10", MaxCodesPerClientPerHour)
+	}
+	// At least 20 distinct clients are needed to drain either default budget.
+	if MaxKeyAccountsPerHour/MaxKeyAccountsPerClientPerHour < 20 {
+		t.Error("one client can take more than 5% of the creation budget")
+	}
+	if MaxAggregateCodesPerHour/MaxCodesPerClientPerHour < 20 {
+		t.Error("one client can take more than 5% of the default mail budget")
+	}
+	// A legitimate user can still spend the whole per-address resend budget.
+	if MaxCodesPerClientPerHour < MaxCodesPerAddressPerHour {
+		t.Error("per-client code allowance is below the per-address allowance")
+	}
+}

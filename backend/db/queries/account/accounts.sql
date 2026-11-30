@@ -59,6 +59,9 @@ UPDATE account_email_codes SET attempts = attempts + 1 WHERE id = @id;
 -- name: ConsumeCode :exec
 UPDATE account_email_codes SET consumed_at = @now WHERE id = @id;
 
+-- Standard families omit the purpose column and take its 'standard'
+-- default, so app sessions also open on schemas before migration 000304.
+
 -- name: InsertFamily :exec
 INSERT INTO account_session_families
     (id, account_id, refresh_salt, refresh_hash, access_salt, access_hash,
@@ -66,17 +69,29 @@ INSERT INTO account_session_families
 VALUES (@id, @account_id, @refresh_salt, @refresh_hash, @access_salt,
     @access_hash, @access_expires, @issued_at, NULL);
 
+-- name: InsertCompanyWebFamily :exec
+INSERT INTO account_session_families
+    (id, account_id, refresh_salt, refresh_hash, access_salt, access_hash,
+     access_expires, issued_at, revoked_at, purpose)
+VALUES (@id, @account_id, @refresh_salt, @refresh_hash, @access_salt,
+    @access_hash, @access_expires, @issued_at, NULL, 'company_web');
+
+-- Schemas before migration 000304 have no purpose column. Reading the
+-- optional value from the row keeps sessions working on both sides.
+
 -- name: GetFamily :one
-SELECT id, account_id, refresh_salt, refresh_hash, access_salt,
-    access_hash, access_expires, issued_at, revoked_at
-FROM account_session_families
-WHERE id = @id;
+SELECT f.id, f.account_id, f.refresh_salt, f.refresh_hash, f.access_salt,
+    f.access_hash, f.access_expires, f.issued_at, f.revoked_at,
+    COALESCE(to_jsonb(f)->>'purpose', 'standard')::text AS purpose
+FROM account_session_families f
+WHERE f.id = @id;
 
 -- name: LockFamily :one
-SELECT id, account_id, refresh_salt, refresh_hash, access_salt,
-    access_hash, access_expires, issued_at, revoked_at
-FROM account_session_families
-WHERE id = @id
+SELECT f.id, f.account_id, f.refresh_salt, f.refresh_hash, f.access_salt,
+    f.access_hash, f.access_expires, f.issued_at, f.revoked_at,
+    COALESCE(to_jsonb(f)->>'purpose', 'standard')::text AS purpose
+FROM account_session_families f
+WHERE f.id = @id
 FOR UPDATE;
 
 -- name: RotateFamily :exec
@@ -295,12 +310,18 @@ WITH expired AS (
 )
 DELETE FROM account_key_admission_events e USING expired WHERE e.id = expired.id;
 
+-- Standard families count until revocation or absolute expiry. A
+-- company_web family counts only while its access token is unexpired.
+-- The purpose is read from the row, as schemas before 000304 lack it.
+
 -- name: CountLiveFamiliesByAccount :one
 SELECT count(*)::bigint
-FROM account_session_families
-WHERE account_id = @account_id
-  AND revoked_at IS NULL
-  AND issued_at >= @live_since;
+FROM account_session_families f
+WHERE f.account_id = @account_id
+  AND f.revoked_at IS NULL
+  AND f.issued_at >= @live_since
+  AND (COALESCE(to_jsonb(f)->>'purpose', 'standard') = 'standard'
+       OR f.access_expires > @now);
 
 -- SEC01-C bounded retention (FREE_ACCOUNT_ACCESS inventory): purge
 -- code verifiers and absolutely-expired families past the caller's

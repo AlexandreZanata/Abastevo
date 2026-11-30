@@ -93,6 +93,44 @@ type SessionFamily struct {
 	AccessExpires int64
 	IssuedAt      int64
 	RevokedAt     int64
+	Purpose       SessionPurpose
+}
+
+// SessionPurpose separates the rotating app sessions from the company web
+// sign-in (B-BR-A04). A company_web family is single-use proof for the
+// company cookie exchange: it never refreshes and counts toward the account
+// session budget only while its access token is unexpired. The exchange ends
+// that access window; the company session then lives on its own rules.
+type SessionPurpose string
+
+const (
+	SessionPurposeStandard   SessionPurpose = "standard"
+	SessionPurposeCompanyWeb SessionPurpose = "company_web"
+)
+
+// ParseSessionPurpose accepts exactly the two stored purposes.
+func ParseSessionPurpose(raw string) (SessionPurpose, bool) {
+	switch p := SessionPurpose(raw); p {
+	case SessionPurposeStandard, SessionPurposeCompanyWeb:
+		return p, true
+	}
+	return "", false
+}
+
+// CountsTowardBudget reports whether the family occupies one of the
+// account's live session slots at nowUnix. Standard families count until
+// revocation or absolute expiry; company_web families also stop counting
+// once their access token expires or is consumed.
+func (f SessionFamily) CountsTowardBudget(nowUnix int64) bool {
+	if f.RevokedAt != 0 || RefreshExpired(f.IssuedAt, nowUnix) {
+		return false
+	}
+	return f.Purpose != SessionPurposeCompanyWeb || f.AccessExpires > nowUnix
+}
+
+// Refreshable reports whether the family's refresh token may rotate.
+func (f SessionFamily) Refreshable() bool {
+	return f.Purpose != SessionPurposeCompanyWeb
 }
 
 // RotatedVerifier is one superseded refresh verifier kept for proven-reuse

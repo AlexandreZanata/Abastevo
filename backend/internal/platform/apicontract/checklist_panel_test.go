@@ -66,13 +66,28 @@ func TestChecklistRunQueueAndContentHintContractsAreExact(t *testing.T) {
 	}
 	slices.Sort(enum)
 	want := []string{
+		"agree.agreement.manage",
+		"agree.authorization.issue",
+		"audit.event.read",
 		"data.key.manage",
 		"data.usage.read",
 		"doc.document.view_content",
+		"find.finding.read",
+		"find.finding.resolve",
 		"fleet.asset.read",
+		"gps.geofence.manage",
+		"gps.location.read_live",
+		"gps.track.read",
 		"idn.employee.manage",
 		"idn.employee.read",
 		"idn.invitation.manage",
+		"kpi.dashboard.read",
+		"maint.plan.manage",
+		"maint.workorder.manage",
+		"org.group.manage",
+		"route.plan.manage",
+		"stock.movement.record",
+		"stock.tank.manage",
 		"subs.plan.manage",
 		"subs.plan.read",
 	}

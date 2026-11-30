@@ -57,7 +57,11 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{db: orgtest.New(t), clock: &clock{now: time.Now().UTC().Truncate(time.Second)}}
+	return setupOn(t, orgtest.New(t))
+}
+func setupOn(t *testing.T, db *orgtest.Fixture) *fixture {
+	t.Helper()
+	f := &fixture{db: db, clock: &clock{now: time.Now().UTC().Truncate(time.Second)}}
 	f.accounts = &account.Service{Clock: f.clock, Store: accountstore.NewPGStore(f.db.Admin), Hasher: accdomain.SHA256Hasher{},
 		IDGen: jobs.NewUUIDv4, TokenGen: accdomain.GenerateToken, KeyGen: accdomain.GenerateAccountKey}
 	key, err := f.accounts.CreateKeyAccount(t.Context(), "companymember")

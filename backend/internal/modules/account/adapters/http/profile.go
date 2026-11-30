@@ -85,6 +85,10 @@ func (h Handler) signUp(w http.ResponseWriter, r *http.Request) {
 		bad(w, r)
 		return
 	}
+	// Spent before the code is consumed, so a refusal keeps the code usable.
+	if !spend(w, r, h.CreationBudget) {
+		return
+	}
 	got, err := h.Service.SignUp(r.Context(), dto.Name, dto.Email, dto.Code)
 	if err != nil {
 		failProfile(w, r, err)

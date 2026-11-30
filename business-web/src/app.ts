@@ -32,6 +32,12 @@ const COPY: Partial<Record<Phase, [string, string]>> = {
   'not-found': ['Página não encontrada', 'Use o início do painel para continuar.'],
   setup: ['Cadastro e configurações', 'Consulte os dados salvos e conclua a preparação da empresa.'],
 };
+// The workspace eyebrow names the current view; the setup panel has its own.
+const EYEBROW: Partial<Record<Phase, string>> = {
+  loading: 'VISÃO GERAL', choose: 'VISÃO GERAL', empty: 'VISÃO GERAL', ready: 'VISÃO GERAL', denied: 'ACESSO À EMPRESA',
+  unavailable: 'SUAS EMPRESAS', 'signing-out': 'SESSÃO', 'not-found': 'ERRO 404',
+};
+const WARNING_PHASES: Phase[] = ['denied', 'unavailable', 'not-found'];
 export function mountCompany(doc: Document, browser: Window, session: SessionPort = new CompanyApi((path, init) => browser.fetch(path, init)), source?: MembershipSource): CompanyController {
   const el = <T extends HTMLElement>(id: string): T => {
     const node = doc.getElementById(id);
@@ -122,7 +128,13 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     settingsLink.href = state.selected ? setupPath(state.selected.id) : HOME;
     el('overview-link').setAttribute('aria-current', target.kind === 'overview' || target.kind === 'organization' ? 'page' : 'false');
     el('create-company-link').setAttribute('aria-current', target.kind === 'create' || target.kind === 'setup' ? 'page' : 'false');
-    el('state-marker').textContent = state.phase === 'ready' ? 'Empresa selecionada' : busy ? 'Aguarde' : 'Seu acesso';
+    const marker = el('state-marker');
+    marker.textContent = state.phase === 'ready' ? 'Empresa selecionada' : busy ? 'Aguarde' : WARNING_PHASES.includes(state.phase) ? 'Atenção' : 'Seu acesso';
+    marker.classList.toggle('state-marker-warning', WARNING_PHASES.includes(state.phase));
+    marker.classList.toggle('state-marker-neutral', state.phase !== 'ready' && !WARNING_PHASES.includes(state.phase));
+    const eyebrow = el('workspace-eyebrow');
+    eyebrow.textContent = EYEBROW[state.phase] ?? '';
+    eyebrow.hidden = eyebrow.textContent === '';
     if (!guest && !busy && lastPhase !== state.phase) el(state.phase === 'setup' ? 'setup-title' : 'page-title').focus({ preventScroll: true });
     // A refused sign-in returns focus to the field it disabled while busy.
     if (guest && lastPhase === 'loading' && state.message !== '') key.focus({ preventScroll: true });

@@ -19,6 +19,8 @@ test('fresh account exchange and every private request use fixed same-origin/no-
  assert.deepEqual(JSON.parse(calls[0].init.body),{});assert.equal(calls[0].init.headers['X-CSRF'],undefined);
  assert.equal(calls[4].init.keepalive,true);
  for(const {init}of calls){assert.equal(init.method,'POST');assert.equal(init.credentials,'same-origin');assert.equal(init.cache,'no-store');assert.equal(init.redirect,'error');assert.equal(init.referrerPolicy,'no-referrer');assert.ok(init.signal instanceof AbortSignal);assert.equal(init.headers.Authorization,undefined);}
+ // A company_web family is single-use, never refreshes and leaves the account session budget once exchanged.
+ assert.deepEqual(JSON.parse(calls[1].init.body),{account_key:'synthetic-account-key',purpose:'company_web'});
  assert.deepEqual(JSON.parse(calls[2].init.body),{family_id:uuid(2),access_token:'synthetic-access'});
  assert.deepEqual(JSON.parse(calls[3].init.body),{});assert.equal(calls[3].init.headers['X-CSRF'],csrf);
  assert.equal(calls[1].init.headers['X-CSRF'],undefined);assert.equal(calls[2].init.headers['X-CSRF'],undefined);

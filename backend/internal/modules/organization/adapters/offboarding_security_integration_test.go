@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+// Two open-ended owners are offboarded concurrently by an owner whose bounded
+// period satisfies BR-AUTH-016 without covering the organization's future
+// (BR-AUTH-006): exactly one offboarding wins, the other answers LAST_OWNER.
 func TestOffboardingLastOwnerRace(t *testing.T) {
 	fx := membershipAccessFixture(t)
 	second := accessMember(t, fx)
@@ -19,6 +22,7 @@ func TestOffboardingLastOwnerRace(t *testing.T) {
 	if e := unitSchemaExec(t, fx.legalFixtureState, `INSERT INTO org_role_assignments(org_id,id,membership_id,role,scope_type,scope_target,valid_from,assigned_by,reason)VALUES($1,$2,$3,'OWNER','ORG',$1,clock_timestamp(),$4,'Synthetic surviving owner')`, fx.scope.OrgID().String(), onboardingID(t), second, fx.member); e != nil {
 		t.Fatal(e)
 	}
+	ownerPeriod(t, fx, admin, true)
 	manager := fx.transfer.actors[admin]
 	actor := app.EmployeeActor{AccountID: manager.AccountID, SessionID: manager.SessionID}
 	s := offboardingStore(t, fx)
@@ -59,7 +63,7 @@ func TestOffboardingLastOwnerRace(t *testing.T) {
 	if won != 1 || protected != 1 {
 		t.Fatal("last owner not preserved", won, protected)
 	}
-	invitationCount(t, fx.invitationFixtureState, `SELECT count(DISTINCT m.id) FROM org_memberships m JOIN org_role_assignments r ON(r.org_id,r.membership_id)=(m.org_id,m.id) WHERE m.org_id=$1 AND m.state='ACTIVE' AND r.role='OWNER' AND r.ended_at IS NULL`, 1, fx.scope.OrgID().String())
+	invitationCount(t, fx.invitationFixtureState, `SELECT count(DISTINCT m.id) FROM org_memberships m JOIN org_role_assignments r ON(r.org_id,r.membership_id)=(m.org_id,m.id) WHERE m.org_id=$1 AND m.state='ACTIVE' AND r.role='OWNER' AND r.ended_at IS NULL AND r.valid_to IS NULL`, 1, fx.scope.OrgID().String())
 }
 func TestOffboardingFreshProofExpiresDuringObservedRootWait(t *testing.T) {
 	for _, gate := range []string{"root"} {

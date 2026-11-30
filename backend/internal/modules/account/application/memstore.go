@@ -132,23 +132,23 @@ func (m *MemStore) CountKeyAccountsSince(_ context.Context, sinceUnix int64) (in
 	return n, nil
 }
 
-// CountLiveFamiliesByAccount counts live session families of one
-// account (SEC01-C per-account session budget): non-revoked and
-// inside the absolute refresh lifetime at nowUnix.
+// CountLiveFamiliesByAccount counts the session families of one account
+// that occupy the SEC01-C per-account session budget at nowUnix
+// (domain.SessionFamily.CountsTowardBudget).
 func (m *MemStore) CountLiveFamiliesByAccount(_ context.Context, accountID string, nowUnix int64) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.liveFamiliesLocked(accountID, nowUnix), nil
+}
+
+func (m *MemStore) liveFamiliesLocked(accountID string, nowUnix int64) int {
 	n := 0
 	for _, fam := range m.families {
-		if fam.AccountID != accountID {
-			continue
+		if fam.AccountID == accountID && fam.CountsTowardBudget(nowUnix) {
+			n++
 		}
-		if fam.RevokedAt != 0 || domain.RefreshExpired(fam.IssuedAt, nowUnix) {
-			continue
-		}
-		n++
 	}
-	return n, nil
+	return n
 }
 
 // PurgeExpiredCodes deletes code verifiers older than beforeUnix and
@@ -281,17 +281,7 @@ func (m *MemStore) TryCreateFamily(_ context.Context, fam domain.SessionFamily, 
 }
 
 func (m *MemStore) admitFamilyLocked(fam domain.SessionFamily, nowUnix int64) error {
-	n := 0
-	for _, f := range m.families {
-		if f.AccountID != fam.AccountID {
-			continue
-		}
-		if f.RevokedAt != 0 || domain.RefreshExpired(f.IssuedAt, nowUnix) {
-			continue
-		}
-		n++
-	}
-	if n >= domain.MaxLiveSessionsPerAccount {
+	if m.liveFamiliesLocked(fam.AccountID, nowUnix) >= domain.MaxLiveSessionsPerAccount {
 		return domain.ErrSessionBudgetExhausted
 	}
 	cp := fam
@@ -423,6 +413,9 @@ func (m *MemStore) Rotate(_ context.Context, familyID, expectedRefreshHash, refr
 	fam, ok := m.families[familyID]
 	if !ok {
 		return domain.ErrCodeUnknown
+	}
+	if !fam.Refreshable() {
+		return domain.ErrSessionInvalid
 	}
 	if !domain.EqualHash(fam.RefreshHash, expectedRefreshHash) {
 		return domain.ErrSessionReuse

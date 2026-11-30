@@ -63,6 +63,17 @@ func (s *Service) CreateKeyAccount(ctx context.Context, username string) (KeyAcc
 // keys and dead accounts share ErrKeyInvalid-shaped failures with no
 // oracle; sessions reuse the standard rotating family machinery.
 func (s *Service) LoginWithKey(ctx context.Context, rawKey string) (AuthResult, error) {
+	return s.LoginWithKeyPurpose(ctx, rawKey, domain.SessionPurposeStandard)
+}
+
+// LoginWithKeyPurpose is LoginWithKey for a stated family purpose. The
+// company web app asks for a company_web family: single-use proof for its
+// cookie exchange that never refreshes and leaves the session budget once
+// its access token expires or is exchanged. Admission is unchanged.
+func (s *Service) LoginWithKeyPurpose(ctx context.Context, rawKey string, purpose domain.SessionPurpose) (AuthResult, error) {
+	if _, ok := domain.ParseSessionPurpose(string(purpose)); !ok {
+		return AuthResult{}, domain.ErrSessionPurposeInvalid
+	}
 	canonical, err := domain.CanonicalKey(rawKey)
 	if err != nil {
 		return AuthResult{}, domain.ErrKeyInvalid
@@ -85,6 +96,7 @@ func (s *Service) LoginWithKey(ctx context.Context, rawKey string) (AuthResult, 
 	if err != nil {
 		return AuthResult{}, err
 	}
+	fam.Purpose = purpose
 	acc, err := s.Store.TryCreateKeyFamily(ctx, fam, cred)
 	if err != nil {
 		return AuthResult{}, err

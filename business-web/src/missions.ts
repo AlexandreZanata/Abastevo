@@ -335,6 +335,7 @@ export class MissionBoardController {
       }
       if (!this.#current(epoch)) return;
       this.#intent = null;
+      if (intent.kind === 'create') this.created?.();
       // The acknowledged write is never replayed; only the read is retried.
       const reread = (): Promise<void> => this.#run(async (e, s) => { await this.#detail(org, ack.missionId, e, s, {}); if (this.#current(e)) { this.#retry = null; this.#show({ phase: 'ready', stale: false }); } }, false).then(() => { if (this.state.phase === 'failed') this.#retry = reread; });
       this.#retry = reread;
@@ -342,7 +343,7 @@ export class MissionBoardController {
       await this.#detail(org, ack.missionId, epoch, signal, { warning: ack.warning, conflict: false });
       if (!this.#current(epoch)) return;
       this.#retry = null;
-      this.#show({ phase: 'ready', message: message + (ack.warning ? ' Confira o aviso de disponibilidade do veículo.' : '') });
+      this.#show({ phase: 'ready', message: message + (ack.warning && ack.warning.availability !== 'AVAILABLE' ? ' Confira o aviso de disponibilidade do veículo.' : '') });
     }, false).then(() => { if (this.#intent === intent && this.state.phase === 'failed') this.#retry = attempt; });
     await attempt();
   }
@@ -352,6 +353,8 @@ export class MissionBoardController {
     await this.#detail(org, mission, epoch, signal, { conflict: true, warning: null });
     if (this.#current(epoch)) this.#show({ phase: 'ready', conflict: true, message });
   }
+  // Called once the server acknowledged a new mission (also on a retried operation).
+  created?: () => void;
   async create(draft: CreateDraft): Promise<void> {
     const asset = this.state.assets?.find(a => a.id === draft.assetId);
     if (!asset) { this.#refuse('Escolha um veículo da lista de veículos ativos.'); return; }

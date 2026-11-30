@@ -25,6 +25,33 @@ class StagingManifests(unittest.TestCase):
             self.assertIn("REGISTRY_RFB_SOURCE_PATH",result.stderr)
             self.assertEqual(result.stdout,"")
 
+    def test_database_liveness_survives_cpu_saturation(self):
+        # A saturated 1-CPU database answered pg_isready after more than 1 s
+        # and the old probe (1 s x 3) restarted it on 2026-11-28, turning a
+        # load spike into an outage. Liveness only restarts a database that
+        # stayed unresponsive for a minute; readiness keeps routing honest.
+        text=(ROOT/"db-statefulset.yaml").read_text()
+        def probe(name):
+            block=text.split(name+":",1)[1].split("\n        name:",1)[0].split("readinessProbe:",1)[0]
+            return {k:int(v) for k,v in re.findall(r"(failureThreshold|periodSeconds|timeoutSeconds): (\d+)",block)}
+        live=probe("livenessProbe")
+        self.assertGreaterEqual(live["timeoutSeconds"],5)
+        self.assertGreaterEqual(live["failureThreshold"]*live["periodSeconds"],60)
+        self.assertGreaterEqual(probe("readinessProbe")["timeoutSeconds"],3)
+
+    def test_go_processes_match_cpu_limits(self):
+        # GOMAXPROCS=2 under a 1-CPU limit was throttled ~6 s per 45 s of
+        # saturation; matching the limit removed throttling and cut API CPU
+        # per request by ~17% on 2026-11-28 (same load, two runs each).
+        api = obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"]
+        for container in api:
+            env = {e["name"]: e.get("value") for e in container.get("env", [])}
+            if "GOMAXPROCS" not in env:
+                continue
+            limit = container["resources"]["limits"]["cpu"]
+            cores = float(limit[:-1]) / 1000 if limit.endswith("m") else float(limit)
+            self.assertLessEqual(int(env["GOMAXPROCS"]), max(1, int(cores)), container["name"])
+
     def test_storage_is_independent_single_writer(self):
         api = obj("api-deployment.yaml")["spec"]["template"]["spec"]
         self.assertEqual({c["name"] for c in api["containers"]}, {"api", "worker"})

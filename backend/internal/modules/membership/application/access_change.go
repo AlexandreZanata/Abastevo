@@ -41,6 +41,15 @@ type MembershipAccessAuthority interface {
 	CheckMembershipAccessTx(context.Context, pgx.Tx, kernel.OrgScope, EmployeeActor, string, MembershipAccessAction) (time.Time, error)
 }
 
+// MembershipOwners reports whether a membership holds a live organization-wide
+// OWNER assignment, whatever the membership state. Suspension, reactivation
+// and offboarding ask it for the target and the acting member after the
+// authority port has locked the organization, so a concurrent OWNER grant or
+// end is either visible or waits (BR-AUTH-016). It never grants authority.
+type MembershipOwners interface {
+	HoldsOwnerTx(context.Context, pgx.Tx, kernel.OrgScope, string) (bool, error)
+}
+
 // This narrow data port supplies periods for possible reactivation, never
 // authorization candidates. Ordinary AUTH candidates still require ACTIVE.
 type MembershipReactivationPeriods interface {

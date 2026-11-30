@@ -78,6 +78,8 @@ without the edge, so reads degrade to slower but safe.
 ```sh
 # Against a live origin or staging edge (read-only GETs + one 304 round-trip)
 BASE_URL=https://staging.example.invalid bash scripts/cache-regression.sh
+# On a live deployment, point it at a station that exists there:
+STATION=<station uuid> BASE_URL=https://abastevo.com.br bash scripts/cache-regression.sh
 ```
 
 The suite asserts the allowlist matrix above, ETag/304 round-trips,

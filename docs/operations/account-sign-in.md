@@ -46,6 +46,17 @@ provider permissions limited to the verification purpose.
 | `ANPFUEL_SMTP_FROM` | One authorized mailbox, such as `codes@example.invalid` in configuration examples. |
 | `ANPFUEL_MAIL_MAX_CODES_PER_HOUR` | Default `200`, range `20`–`2000`. |
 
+Each client address may request 10 codes and make 5 account-creating
+requests per clock hour before the national budgets are consulted
+([per-client admission](../security/free-account-access.md#per-client-admission)).
+The client is the address the edge forwards only when the API's immediate
+peer is listed in `ANPFUEL_TRUSTED_PROXIES` (on staging exactly
+`10.42.0.1/32`, see the [staging notes](../../infra/k8s/staging/README.md)).
+With the variable unset behind a proxy, every visitor shares the proxy's
+allowance and sign-up stops after five creations per hour for everyone.
+Confirm it after any edge or network change: two sign-ups from different
+networks must not share a 429 `account.client-rate-limited`.
+
 On the VPS, use the existing deployment secret mechanism for the API
 environment and publish the SMTP password through a read-only secret volume.
 Set the file path in the environment and give the API process read access to

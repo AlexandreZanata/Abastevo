@@ -67,6 +67,11 @@ afterwards.
   uses account refresh tokens.
 - Sign-in probes the company plane with a credential-free request first, so a
   disabled plane never receives the account key.
+- The account key login asks for `"purpose": "company_web"`. That family is
+  single-use proof for the company cookie: the exchange ends its access
+  window, it never refreshes, and web sign-ins therefore never use up the
+  account's app session budget. Never sign in to the company plane with a
+  standard family.
 - Every navigation or organization switch clears the previous scope and
   discards late responses. Logout, expiry and authority loss clear private
   state; a 401 or fresh-proof refusal resets the shell.

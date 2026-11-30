@@ -54,7 +54,7 @@ func (MembershipAccessRecords) Check(_ context.Context, scope kernel.OrgScope, s
 }
 func membershipAccessMapped(e error) error {
 	switch {
-	case errors.Is(e, d.ErrSelfSuspension):
+	case errors.Is(e, d.ErrSelfSuspension), errors.Is(e, d.ErrOwnerProtected):
 		return orgapi.Forbidden
 	case errors.Is(e, kernel.ErrLastOrgOwner):
 		return orgapi.LastOwner

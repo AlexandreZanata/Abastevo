@@ -288,7 +288,6 @@ export class OperationsController {
       trackParts,
       selectedTripId: this.state.selectedTripId,
       cursorPoint,
-      attribution: '© OpenStreetMap contributors',
     };
   }
 
