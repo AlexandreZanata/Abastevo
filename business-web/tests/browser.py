@@ -8,6 +8,7 @@ loopback PostgreSQL; all API configuration is cleared before composition.
 import contextlib
 from copy import deepcopy
 import http.client
+import itertools
 import json
 import mimetypes
 import os
@@ -30,6 +31,13 @@ from playwright.sync_api import Error as PlaywrightError, sync_playwright, expec
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "business-web/dist"
 CONTROL_DSN = os.environ.get("ANPFUEL_TEST_DATABASE_URL", "")
+_SYNTHETIC_CLIENTS = itertools.count(1)
+
+
+def synthetic_client():
+    """A distinct benchmarking-range (198.18.0.0/15) client per account creation."""
+    n = next(_SYNTHETIC_CLIENTS)
+    return {"X-Forwarded-For": "198.18.%d.%d" % (n // 250, 1 + n % 250)}
 control_location = urlparse(CONTROL_DSN)
 if control_location.scheme not in ("postgres", "postgresql") or control_location.hostname not in ("127.0.0.1", "localhost"):
     raise SystemExit("An explicit disposable loopback ANPFUEL_TEST_DATABASE_URL is required")
@@ -167,7 +175,11 @@ def run(dsn):
                    ANPFUEL_ANP_DISCOVERY_ENABLED="false", ANPFUEL_ENTERPRISE_ENABLED="true",
                    ANPFUEL_ENTERPRISE_BILLING_ENABLED="true",
                    ANPFUEL_HTTP_ADDR="127.0.0.1:" + str(api_port),
-                   ANPFUEL_CANONICAL_HOST="localhost:" + str(web.server_port))
+                   ANPFUEL_CANONICAL_HOST="localhost:" + str(web.server_port),
+                   # The loopback proxy is the trusted peer; each synthetic account
+                   # creation names its own client so the per-client creation
+                   # allowance (5/hour) bills distinct clients, as behind Caddy.
+                   ANPFUEL_TRUSTED_PROXIES="127.0.0.1/32")
         subprocess.run(["go", "run", "./cmd/migrate"], cwd=ROOT / "backend", env=env,
                        check=True, stdout=subprocess.DEVNULL)
         subprocess.run(["go", "build", "-o", str(temp / "api"), "./cmd/api"], cwd=ROOT / "backend", env=env, check=True)
@@ -230,7 +242,7 @@ def browser_checks(origin, dsn):
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        created = context.request.post(origin + "/v1/accounts/keys", data={"username": "emp" + secrets.token_hex(6)})
+        created = context.request.post(origin + "/v1/accounts/keys", data={"username": "emp" + secrets.token_hex(6)}, headers=synthetic_client())
         assert created.status == 201, "Synthetic account creation failed: " + str(created.status) + " " + str(created.json().get("error", {}).get("code", "unknown"))
         account_key = created.json()["account_key"]
         # Without the module, the form must not submit the key natively.
@@ -379,7 +391,7 @@ def setup_checks(browser, origin, dsn):
     page.on("dialog", lambda dialog: dialog.accept())
 
     def create_account(prefix):
-        response = context.request.post(origin + "/v1/accounts/keys", data={"username": prefix[:8] + secrets.token_hex(6)})
+        response = context.request.post(origin + "/v1/accounts/keys", data={"username": prefix[:8] + secrets.token_hex(6)}, headers=synthetic_client())
         assert response.status == 201, "Synthetic setup account creation failed"
         created = response.json()
         personal = context.request.post(origin + "/v1/accounts/keys/login", data={"account_key": created["account_key"]})
@@ -740,7 +752,7 @@ def employee_checks(browser, origin, dsn):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("dialog", lambda dialog: dialog.accept())
-    owner = context.request.post(origin + "/v1/accounts/keys", data={"username": "own" + secrets.token_hex(6)})
+    owner = context.request.post(origin + "/v1/accounts/keys", data={"username": "own" + secrets.token_hex(6)}, headers=synthetic_client())
     assert owner.status == 201, "Synthetic manager creation failed"
     page.clock.install()
     page.goto(origin + "/empresas/")
@@ -779,7 +791,8 @@ def employee_checks(browser, origin, dsn):
             VALUES ('fleet','browser-plan',1,'Plano sintético do navegador',ARRAY['organizations'],0,4096)
         """)
         trial_id = str(uuid.uuid4())
-        # Migration 000296 requires an opening proof for a TRIALING event.
+        # Migration 000296 requires an opening proof for a TRIALING event:
+        # the reviewed trial grant and its audit event (see orgtest/subscription.go).
         connection.execute("""
             INSERT INTO org_billing_trial_grants
                 (org_id,id,product_code,plan_code,plan_revision,eligible_from,eligible_until,duration_seconds,approval_ref)
@@ -1073,7 +1086,7 @@ def employee_checks(browser, origin, dsn):
 
     def redeem(value):
         recipient = browser.new_context(ignore_https_errors=True)
-        created = recipient.request.post(origin + "/v1/accounts/keys", data={"username": "rec" + secrets.token_hex(6)})
+        created = recipient.request.post(origin + "/v1/accounts/keys", data={"username": "rec" + secrets.token_hex(6)}, headers=synthetic_client())
         assert created.status == 201, "Synthetic recipient creation failed"
         personal = recipient.request.post(origin + "/v1/accounts/keys/login", data={"account_key": created.json()["account_key"]})
         assert personal.status == 200
