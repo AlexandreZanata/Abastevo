@@ -137,7 +137,7 @@ Only restricted moderation can get a short-lived evidence download (60 s) throug
 
 - `POST /v1/contributors/me/exports`: signed command; 202 export request ID; `GET /v1/contributors/me/exports/{id}` polls until it can issue a private short-lived download. Reauthenticate to download; download audit and expiry 24 h.
 - `POST /v1/contributors/me/deletion-requests`: signed confirmation of deletion intent; 202 request ID; allow owner to see status while key remains active. Revoke contributor writes immediately, finish deletion and key removal through documented workflow. Losing the key prevents cryptographic proof; a support procedure must not disclose unrelated data.
-- `/health/live` and `/health/ready`: operational responses, no config or secrets. `/metrics`: private network only. No public admin HTTP endpoints in MVP; restricted CLI over controlled operator access invokes audited application commands.
+- `/health/live` and `/health/ready`: operational responses, no config or secrets. Liveness touches no dependency. Readiness pings the database and compares the migration ledger with checksums of the embedded chain computed once at startup. One verdict answers every caller for one second and concurrent callers share the check in flight, so a probe storm costs at most one ping and one ledger read per second. An outage turns readiness to 503 within that second plus the 2-second check timeout. `/metrics`: private network only. No public admin HTTP endpoints in MVP; restricted CLI over controlled operator access invokes audited application commands.
 
 ## Compatibility and cache safety
 

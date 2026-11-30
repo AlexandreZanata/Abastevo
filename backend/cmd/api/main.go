@@ -231,7 +231,13 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	defer pool.Close()
-	healthHandler, err := health.New(logger, 0, health.Check{Name: "db", Fn: pool.Ping}, health.Check{Name: "schema", Fn: func(ctx context.Context) error { return migrate.Check(ctx, pool.Underlying(), dbmigrations.Files) }})
+	// The embedded chain is hashed once here; readiness then only reads the
+	// ledger, and the handler shares one verdict per health.DefaultCacheTTL.
+	schemaChecker, err := migrate.NewChecker(dbmigrations.Files)
+	if err != nil {
+		return err
+	}
+	healthHandler, err := health.New(logger, 0, health.Check{Name: "db", Fn: pool.Ping}, health.Check{Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, pool.Underlying()) }})
 	if err != nil {
 		return err
 	}
