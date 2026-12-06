@@ -11,6 +11,29 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const acknowledgeDeadJob = `-- name: AcknowledgeDeadJob :execrows
+INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id)
+SELECT j.id, j.lease_token, j.kind, $1::text, $2::text
+FROM job_queue AS j
+WHERE j.id = $3 AND j.status = 'dead'
+ON CONFLICT (job_id, lease_token) DO NOTHING
+`
+
+type AcknowledgeDeadJobParams struct {
+	Reason     string      `json:"reason"`
+	OperatorID string      `json:"operator_id"`
+	ID         pgtype.UUID `json:"id"`
+}
+
+// Acknowledging records the current death only; the job row is untouched.
+func (q *Queries) AcknowledgeDeadJob(ctx context.Context, arg AcknowledgeDeadJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, acknowledgeDeadJob, arg.Reason, arg.OperatorID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimJob = `-- name: ClaimJob :one
 UPDATE job_queue AS j SET
     status = 'leased',
@@ -82,6 +105,26 @@ func (q *Queries) CompleteJob(ctx context.Context, arg CompleteJobParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deadJobAcknowledgementState = `-- name: DeadJobAcknowledgementState :one
+SELECT j.status, EXISTS (
+    SELECT 1 FROM job_dead_acknowledgements AS a
+    WHERE a.job_id = j.id AND a.lease_token = j.lease_token) AS acknowledged
+FROM job_queue AS j
+WHERE j.id = $1
+`
+
+type DeadJobAcknowledgementStateRow struct {
+	Status       string `json:"status"`
+	Acknowledged bool   `json:"acknowledged"`
+}
+
+func (q *Queries) DeadJobAcknowledgementState(ctx context.Context, id pgtype.UUID) (DeadJobAcknowledgementStateRow, error) {
+	row := q.db.QueryRow(ctx, deadJobAcknowledgementState, id)
+	var i DeadJobAcknowledgementStateRow
+	err := row.Scan(&i.Status, &i.Acknowledged)
+	return i, err
 }
 
 const enqueueJob = `-- name: EnqueueJob :one
@@ -193,10 +236,12 @@ func (q *Queries) GetJobByDedupe(ctx context.Context, dedupeKey pgtype.Text) (Ge
 
 const jobBacklog = `-- name: JobBacklog :one
 
-SELECT COUNT(*) FILTER (WHERE status = 'queued') AS queued,
-    COUNT(*) FILTER (WHERE status = 'dead') AS dead,
-    MIN(created_at) FILTER (WHERE status = 'queued') AS oldest_queued
-FROM job_queue
+SELECT COUNT(*) FILTER (WHERE j.status = 'queued') AS queued,
+    COUNT(*) FILTER (WHERE j.status = 'dead' AND NOT EXISTS (
+        SELECT 1 FROM job_dead_acknowledgements AS a
+        WHERE a.job_id = j.id AND a.lease_token = j.lease_token)) AS dead,
+    MIN(j.created_at) FILTER (WHERE j.status = 'queued') AS oldest_queued
+FROM job_queue AS j
 `
 
 type JobBacklogRow struct {
@@ -206,7 +251,9 @@ type JobBacklogRow struct {
 }
 
 // Monitoring (P08-T05): queue depth, dead-letter count and oldest
-// queued job for backlog alerts. One indexed scan, no payload reads.
+// queued job for backlog alerts. No payload reads. A dead job counts until
+// an operator acknowledges its current death (lease token); a replayed job
+// that dies again counts again.
 func (q *Queries) JobBacklog(ctx context.Context) (JobBacklogRow, error) {
 	row := q.db.QueryRow(ctx, jobBacklog)
 	var i JobBacklogRow
@@ -234,6 +281,50 @@ func (q *Queries) JobDedupePrefixStats(ctx context.Context, prefix string) ([]Jo
 	for rows.Next() {
 		var i JobDedupePrefixStatsRow
 		if err := rows.Scan(&i.Status, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnacknowledgedDeadJobs = `-- name: ListUnacknowledgedDeadJobs :many
+SELECT j.id, j.kind, j.attempts, j.last_error, j.created_at
+FROM job_queue AS j
+WHERE j.status = 'dead' AND NOT EXISTS (
+    SELECT 1 FROM job_dead_acknowledgements AS a
+    WHERE a.job_id = j.id AND a.lease_token = j.lease_token)
+ORDER BY j.created_at ASC, j.id ASC
+LIMIT $1
+`
+
+type ListUnacknowledgedDeadJobsRow struct {
+	ID        pgtype.UUID        `json:"id"`
+	Kind      string             `json:"kind"`
+	Attempts  int32              `json:"attempts"`
+	LastError string             `json:"last_error"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32) ([]ListUnacknowledgedDeadJobsRow, error) {
+	rows, err := q.db.Query(ctx, listUnacknowledgedDeadJobs, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUnacknowledgedDeadJobsRow
+	for rows.Next() {
+		var i ListUnacknowledgedDeadJobsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Attempts,
+			&i.LastError,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

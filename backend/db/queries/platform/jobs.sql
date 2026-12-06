@@ -58,13 +58,41 @@ WHERE id = @id;
 SELECT id, status FROM job_queue WHERE dedupe_key = @dedupe_key;
 
 -- Monitoring (P08-T05): queue depth, dead-letter count and oldest
--- queued job for backlog alerts. One indexed scan, no payload reads.
+-- queued job for backlog alerts. No payload reads. A dead job counts until
+-- an operator acknowledges its current death (lease token); a replayed job
+-- that dies again counts again.
 
 -- name: JobBacklog :one
-SELECT COUNT(*) FILTER (WHERE status = 'queued') AS queued,
-    COUNT(*) FILTER (WHERE status = 'dead') AS dead,
-    MIN(created_at) FILTER (WHERE status = 'queued') AS oldest_queued
-FROM job_queue;
+SELECT COUNT(*) FILTER (WHERE j.status = 'queued') AS queued,
+    COUNT(*) FILTER (WHERE j.status = 'dead' AND NOT EXISTS (
+        SELECT 1 FROM job_dead_acknowledgements AS a
+        WHERE a.job_id = j.id AND a.lease_token = j.lease_token)) AS dead,
+    MIN(j.created_at) FILTER (WHERE j.status = 'queued') AS oldest_queued
+FROM job_queue AS j;
+
+-- name: ListUnacknowledgedDeadJobs :many
+SELECT j.id, j.kind, j.attempts, j.last_error, j.created_at
+FROM job_queue AS j
+WHERE j.status = 'dead' AND NOT EXISTS (
+    SELECT 1 FROM job_dead_acknowledgements AS a
+    WHERE a.job_id = j.id AND a.lease_token = j.lease_token)
+ORDER BY j.created_at ASC, j.id ASC
+LIMIT @row_limit;
+
+-- Acknowledging records the current death only; the job row is untouched.
+-- name: AcknowledgeDeadJob :execrows
+INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id)
+SELECT j.id, j.lease_token, j.kind, @reason::text, @operator_id::text
+FROM job_queue AS j
+WHERE j.id = @id AND j.status = 'dead'
+ON CONFLICT (job_id, lease_token) DO NOTHING;
+
+-- name: DeadJobAcknowledgementState :one
+SELECT j.status, EXISTS (
+    SELECT 1 FROM job_dead_acknowledgements AS a
+    WHERE a.job_id = j.id AND a.lease_token = j.lease_token) AS acknowledged
+FROM job_queue AS j
+WHERE j.id = @id;
 
 -- name: JobDedupePrefixStats :many
 SELECT status,count(*)::bigint AS total FROM job_queue

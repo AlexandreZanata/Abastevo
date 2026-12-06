@@ -227,6 +227,7 @@ sql:
       - db/migrations/000001_enable_postgis.sql
       - db/migrations/000007_jobs.sql
       - db/migrations/000072_safety_job_claim_index.sql
+      - db/migrations/000305_job_dead_acknowledgements.sql
     gen:
       go:
         package: platform
