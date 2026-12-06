@@ -27,7 +27,7 @@ class AnpFileDownloaderTest {
     private lateinit var downloader: AnpFileDownloader
 
     private val summaryUrlPath =
-        "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/" +
+        "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/" +
             "arquivos-lpc/2026/resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx"
 
     @BeforeEach
@@ -185,7 +185,7 @@ class AnpFileDownloaderTest {
     // fetching, and failures never land outside the directory.
     @Test
     fun sanitizesUnsafeFileNames() = runBlocking {
-        val base = server.url("/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/").toString()
+        val base = server.url("/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/").toString()
             .removeSuffix("/")
         val traversal = base + "/arquivos-lpc/2026/x.xlsx/.."
         try {

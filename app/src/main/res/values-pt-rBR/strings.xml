@@ -620,7 +620,7 @@
     <string name="settings_clear_cache_confirm_action">Limpar tudo</string>
     <string name="settings_attribution_section">Fonte dos dados</string>
     <string name="settings_anp_attribution_link">Abrir página oficial da ANP</string>
-    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
+    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
 
     <!-- Compartilhar -->
     <string name="settings_share_section">Compartilhar</string>
