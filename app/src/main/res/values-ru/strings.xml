@@ -290,6 +290,11 @@
     <string name="onboarding_action_get_started">Начать</string>
     <string name="onboarding_action_sync_now">Синхронизировать сейчас</string>
     <string name="onboarding_action_skip">Пропустить пока</string>
+    <string name="onboarding_title_prices">Цены на топливо по всей Бразилии</string>
+    <string name="onboarding_title_map">АЗС на карте</string>
+    <string name="onboarding_body_map">Смотрите ближайшие АЗС с ценами, подробностями и вариантами маршрута.</string>
+    <string name="onboarding_action_skip_intro">Пропустить</string>
+    <string name="onboarding_step_counter">Шаг %1$d из %2$d</string>
     <string name="onboarding_location_prompt_title">Найти ваш город автоматически?</string>
     <string name="onboarding_location_top_title">Ваш город</string>
     <string name="onboarding_location_prompt_body">Мы можем один раз использовать геолокацию устройства, чтобы предложить город для цен. Вы также можете выбрать вручную.</string>

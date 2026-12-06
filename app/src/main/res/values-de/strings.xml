@@ -290,6 +290,11 @@
     <string name="onboarding_action_get_started">Loslegen</string>
     <string name="onboarding_action_sync_now">Jetzt synchronisieren</string>
     <string name="onboarding_action_skip">Vorerst überspringen</string>
+    <string name="onboarding_title_prices">Kraftstoffpreise in ganz Brasilien</string>
+    <string name="onboarding_title_map">Tankstellen auf der Karte</string>
+    <string name="onboarding_body_map">Sehen Sie Tankstellen in Ihrer Nähe mit Preisen, Details und Routenoptionen.</string>
+    <string name="onboarding_action_skip_intro">Überspringen</string>
+    <string name="onboarding_step_counter">Schritt %1$d von %2$d</string>
     <string name="onboarding_location_prompt_title">Ihre Stadt automatisch finden?</string>
     <string name="onboarding_location_top_title">Deine Stadt</string>
     <string name="onboarding_location_prompt_body">Wir können Ihren Standort einmalig nutzen, um Ihre Stadt für Preise vorzuschlagen. Sie können auch manuell wählen.</string>

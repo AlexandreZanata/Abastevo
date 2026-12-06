@@ -411,6 +411,11 @@
     <string name="onboarding_action_get_started">Get started</string>
     <string name="onboarding_action_sync_now">Sync now</string>
     <string name="onboarding_action_skip">Skip for now</string>
+    <string name="onboarding_title_prices">Fuel prices across Brazil</string>
+    <string name="onboarding_title_map">Stations on the map</string>
+    <string name="onboarding_body_map">See the stations around you with their prices, details and route options.</string>
+    <string name="onboarding_action_skip_intro">Skip</string>
+    <string name="onboarding_step_counter">Step %1$d of %2$d</string>
     <string name="onboarding_location_prompt_title">Find your city automatically?</string>
     <string name="onboarding_location_top_title">Your city</string>
     <string name="onboarding_location_prompt_body">We can use your device location once to suggest your city for fuel prices. You can also choose manually.</string>

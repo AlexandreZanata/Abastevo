@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.MainActivity
 import com.anpfuel.app.R
 import com.anpfuel.app.support.InstrumentedAppDataSeeder
+import com.anpfuel.app.ui.onboarding.OnboardingViewModel
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -41,14 +42,14 @@ class AppendixA2FreshInstallTest {
 
   @Test
   fun freshInstall_autoSyncsLatestWeekThenPromptsLocation() {
-    // Four intro pages (P23-T02 contributor page included), then Get started.
+    // Every intro page (map and contributor pages included), then Get started.
     composeRule.waitUntil(120_000L) {
       runCatching { composeRule.onNodeWithText(nextLabel).assertExists() }.isSuccess ||
         runCatching { composeRule.onNodeWithText(weekPickerTitle).assertExists() }.isSuccess
     }
 
     if (runCatching { composeRule.onNodeWithText(weekPickerTitle).assertExists() }.isFailure) {
-      repeat(3) {
+      repeat(OnboardingViewModel.PAGE_COUNT - 1) {
         composeRule.onNodeWithText(nextLabel).performClick()
         composeRule.waitForIdle()
       }

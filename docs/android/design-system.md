@@ -142,6 +142,15 @@ outlines and indicators.
   white bold title, muted white body and a light filled full-width action
   with navy text. Community and owner messages never use the green accent
   container as a card fill.
+- **Onboarding intro** (first run, `ui/onboarding/OnboardingScreen.kt`):
+  five swipeable pages (official ANP prices, stations on the map, offline,
+  honest contributions, survey week choice). Each page has a white ring with
+  the `hero` circle and a `chrome.accent` icon, a centered title and muted
+  body. A "Step N of 5" counter sits top left with a bordered "Skip" text
+  action on the right that jumps to the last page; decorative dots (a black
+  pill for the current page, `outline` dots for the rest) sit above
+  Back/Next. The last page offers the filled "Get started" and the outlined
+  "Skip for now".
 - **Empty states** (`EmptyState`): a white outlined card with a black icon
   badge, the message as title, an optional hint and an optional outlined
   action that leads out of the empty state.

@@ -411,6 +411,11 @@
     <string name="onboarding_action_get_started">Começar</string>
     <string name="onboarding_action_sync_now">Sincronizar agora</string>
     <string name="onboarding_action_skip">Pular por enquanto</string>
+    <string name="onboarding_title_prices">Preços de combustíveis em todo o Brasil</string>
+    <string name="onboarding_title_map">Postos no mapa</string>
+    <string name="onboarding_body_map">Veja os postos perto de você com preços, detalhes e opções de rota.</string>
+    <string name="onboarding_action_skip_intro">Pular</string>
+    <string name="onboarding_step_counter">Passo %1$d de %2$d</string>
     <string name="onboarding_location_prompt_title">Encontrar sua cidade automaticamente?</string>
     <string name="onboarding_location_top_title">Sua cidade</string>
     <string name="onboarding_location_prompt_body">Podemos usar a localização do dispositivo uma vez para sugerir sua cidade nos preços. Você também pode escolher manualmente.</string>
