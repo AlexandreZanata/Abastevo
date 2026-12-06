@@ -146,7 +146,9 @@ outlines and indicators.
   five swipeable pages (official ANP prices, stations on the map, offline,
   honest contributions, survey week choice). Each page has a white ring with
   the `hero` circle and a `chrome.accent` icon, a centered title and muted
-  body. A "Step N of 5" counter sits top left with a bordered "Skip" text
+  body. The text always fits first: on short screens the ring shrinks into
+  the room left (down to 96dp) and below that it is dropped
+  (`OnboardingHeroSizing`). A "Step N of 5" counter sits top left with a bordered "Skip" text
   action on the right that jumps to the last page; decorative dots (a black
   pill for the current page, `outline` dots for the rest) sit above
   Back/Next. The last page offers the filled "Get started" and the outlined

@@ -1,6 +1,12 @@
 package com.anpfuel.app.ui.onboarding
 
 import android.Manifest
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -263,8 +269,10 @@ private fun OnboardingIntroContent(
         }
     }
 
+    // Settled page only: while Skip animates across several pages, the
+    // intermediate pages must not be reported back and cancel the jump.
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }
+        snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
             .collect(onPageSelected)
     }
@@ -374,30 +382,48 @@ private fun OnboardingPage.pageCopy(): OnboardingPageCopy = when (this) {
 @Composable
 private fun OnboardingPageContent(page: OnboardingPage) {
     val copy = page.pageCopy()
+    val title = stringResource(copy.title)
+    val body = stringResource(copy.body)
+    val titleStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center)
+    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.lg, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        OnboardingHero(icon = copy.icon)
-        Text(
-            text = stringResource(copy.title),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val maxWidthPx = constraints.maxWidth
+        val textHeight = remember(title, body, titleStyle, bodyStyle, maxWidthPx, density) {
+            val textConstraints = Constraints(maxWidth = maxWidthPx)
+            val titleHeight = textMeasurer.measure(title, titleStyle, constraints = textConstraints).size.height
+            val bodyHeight = textMeasurer.measure(body, bodyStyle, constraints = textConstraints).size.height
+            with(density) { (titleHeight + bodyHeight).toDp() }
+        }
+        val ringSize = OnboardingHeroSizing.ringSize(available = maxHeight, textHeight = textHeight)
+
+        // Scrolling stays as the last resort for very large font scales.
+        Column(
             modifier = Modifier
-                .padding(top = AbastevoSpacing.sm)
-                .headingSemantics(),
-        )
-        Text(
-            text = stringResource(copy.body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.lg, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (ringSize != null) {
+                OnboardingHero(icon = copy.icon, ringSize = ringSize)
+            }
+            Text(
+                text = title,
+                style = titleStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .padding(top = AbastevoSpacing.sm)
+                    .headingSemantics(),
+            )
+            Text(
+                text = body,
+                style = bodyStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -406,19 +432,19 @@ private fun OnboardingPageContent(page: OnboardingPage) {
  * chrome accent icon, the same black-and-green pairing as the header pin.
  */
 @Composable
-private fun OnboardingHero(icon: ImageVector) {
+private fun OnboardingHero(icon: ImageVector, ringSize: Dp) {
     val chrome = LocalAbastevoChromeColors.current
     val ringColor = MaterialTheme.colorScheme.surface
     Box(
         modifier = Modifier
-            .size(OnboardingHeroRingSize)
+            .size(ringSize)
             .border(AnpContainerDefaults.borderStroke(ringColor), CircleShape)
             .background(ringColor, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(OnboardingHeroBadgeSize)
+                .size(OnboardingHeroSizing.badgeSize(ringSize))
                 .background(chrome.hero, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -426,7 +452,7 @@ private fun OnboardingHero(icon: ImageVector) {
                 imageVector = icon,
                 contentDescription = null,
                 tint = chrome.accent,
-                modifier = Modifier.size(OnboardingHeroIconSize),
+                modifier = Modifier.size(OnboardingHeroSizing.iconSize(ringSize)),
             )
         }
     }
@@ -512,9 +538,6 @@ private fun OnboardingIntroActions(
     }
 }
 
-private val OnboardingHeroRingSize = 168.dp
-private val OnboardingHeroBadgeSize = 104.dp
-private val OnboardingHeroIconSize = 48.dp
 private val OnboardingDotSize = 8.dp
 private val OnboardingDotSelectedWidth = 24.dp
 
