@@ -69,9 +69,11 @@ func TestANPSourceConstantsFollowContract(t *testing.T) {
 	}
 }
 
-// Every file name the worker is expected to find must be allowlisted under
-// the right kind and be one of the names discovery actually probes for its
-// week; otherwise the week is silently missed.
+// Every station file name the worker is expected to find must be allowlisted
+// as station detail and be one of the names discovery actually probes for its
+// week; otherwise the week is silently missed. Discovery never probes the
+// weekly summary (the import job reads station rows only), so no summary
+// vector may claim the worker finds it.
 func TestDiscoveryPredictsContractFileNames(t *testing.T) {
 	c := loadANPSourceContract(t)
 	predicted := 0
@@ -79,16 +81,16 @@ func TestDiscoveryPredictsContractFileNames(t *testing.T) {
 		if !v.BackendPredicts {
 			continue
 		}
+		if v.Kind != "station_detail" {
+			t.Errorf("%s: backend_predicts is true for a %s file; discovery probes station workbooks only", v.ID, v.Kind)
+			continue
+		}
 		predicted++
-		pattern, kind := detailPattern, source.KindStationDetail
-		if v.Kind == "weekly_summary" {
-			pattern, kind = summaryPattern, source.KindWeeklySummary
-		}
 		raw := c.FilesBase + v.Year + "/" + v.File
-		if e, err := source.Match(source.DefaultAllowlist(), raw); err != nil || e.Kind != kind {
-			t.Errorf("%s: %q = %+v, %v; want %s entry", v.ID, raw, e, err, kind)
+		if e, err := source.Match(source.DefaultAllowlist(), raw); err != nil || e.Kind != source.KindStationDetail {
+			t.Errorf("%s: %q = %+v, %v; want %s entry", v.ID, raw, e, err, source.KindStationDetail)
 		}
-		if names := weekFileNames(pattern, v.Start, v.End); !slices.Contains(names, v.File) {
+		if names := weekFileNames(detailPattern, v.Start, v.End); !slices.Contains(names, v.File) {
 			t.Errorf("%s: discovery probes %v, never %q", v.ID, names, v.File)
 		}
 	}

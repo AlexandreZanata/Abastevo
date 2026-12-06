@@ -16,6 +16,7 @@ only patches images and switches the landing release
 | `db-statefulset.yaml` | StatefulSet `abastevo-temp-db` on the pre-existing PVC `abastevo-temp-postgres-data` (not templated). |
 | `services.yaml`, `resourcequota.yaml` | Services and ResourceQuota `abastevo-temp-quota`. |
 | `registry-sync-cronjob.yaml` | CronJob `abastevo-registry-sync` (daily official registry refresh). |
+| `monitoring-cronjob.yaml` | CronJob `abastevo-monitoring`: `ops monitoring eval` every 5 minutes on the read-only monitoring login ([monitoring](../../../docs/operations/monitoring.md#scheduled-evaluator-staging)). |
 | `rbac/deploy-agent-rbac.yaml` | Namespace-scoped ServiceAccount/Role/RoleBinding of the deploy agent. |
 | `render.py`, `normalize-diff.py`, `test-manifests.py` | Placeholder renderer, semantic diff normalizer, structural tests. |
 
@@ -69,6 +70,12 @@ manifest change is live.
 - The registry CronJob needs the verified offline OpenCNPJ source directory
   (`REGISTRY_RFB_SOURCE_PATH`, mounted read-only) before it is enabled; see
   [registry refresh](../../deploy/registry/README.md).
+- The monitoring CronJob reads only the Secret `abastevo-monitoring`
+  (`ANPFUEL_DATABASE_URL` of the read-only login from
+  `infra/db/monitoring-role.sql`, `ANPFUEL_MONITORING_WEBHOOK`) and keeps its
+  ledger in the host directory `MONITORING_STATE_PATH`. The deploy agent does
+  not patch its image: `MONITORING_IMAGE` stays pinned to a released API image
+  digest until an operator re-pins it.
 - Private storage is a single writer: stop the old writer before starting a
   new one; never run two at once.
 

@@ -104,6 +104,41 @@ class StagingManifests(unittest.TestCase):
         self.assertIn("key: ANPFUEL_DATABASE_URL",registry)
         self.assertNotIn("ANPFUEL_RUNTIME_DATABASE_URL",registry)
 
+    def test_monitoring_cronjob_is_isolated_and_read_only(self):
+        # The alert evaluator reads the database through its own read-only
+        # login (infra/db/monitoring-role.sql) and a two-key secret; it never
+        # sees the serving secret, the runtime or owner DSN, or the API.
+        cron=obj("monitoring-cronjob.yaml")
+        spec=cron["spec"]
+        self.assertEqual(cron["metadata"]["namespace"],"abastevo-temp")
+        self.assertEqual(spec["schedule"],"*/5 * * * *")
+        self.assertEqual(spec["concurrencyPolicy"],"Forbid")
+        self.assertLess(spec["startingDeadlineSeconds"],300)
+        job=spec["jobTemplate"]["spec"]
+        self.assertEqual(job["backoffLimit"],0)
+        self.assertLess(job["activeDeadlineSeconds"],300)
+        pod=job["template"]["spec"]
+        self.assertFalse(pod["automountServiceAccountToken"])
+        self.assertTrue(pod["securityContext"]["runAsNonRoot"])
+        [container]=pod["containers"]
+        self.assertEqual(container["command"][:3],["/ops","monitoring","eval"])
+        state=container["command"][container["command"].index("--state")+1]
+        self.assertEqual([m["mountPath"] for m in container["volumeMounts"]],["/state"])
+        self.assertTrue(state.startswith("/state/"))
+        self.assertNotIn("envFrom",container)
+        refs={e["name"]:e["valueFrom"]["secretKeyRef"] for e in container["env"] if "valueFrom" in e}
+        self.assertEqual(refs,{
+            "ANPFUEL_DATABASE_URL":{"name":"abastevo-monitoring","key":"ANPFUEL_DATABASE_URL"},
+            "ANPFUEL_MONITORING_WEBHOOK":{"name":"abastevo-monitoring","key":"ANPFUEL_MONITORING_WEBHOOK"},
+        })
+        self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
+        self.assertEqual(container["securityContext"]["capabilities"]["drop"],["ALL"])
+        self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
+        role=(ROOT.parent.parent/"db"/"monitoring-role.sql").read_text()
+        grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
+        self.assertEqual(grants,["USAGE","SELECT (id, status, lease_token, created_at)","SELECT (job_id, lease_token)"])
+        self.assertIn("default_transaction_read_only = on",role)
+
     def test_render_keeps_shell_variables(self):
         paths=[ROOT/n for n in ("api-deployment.yaml","storage-deployment.yaml","storage-configmap.yaml","storage-service.yaml")]
         keys=set()

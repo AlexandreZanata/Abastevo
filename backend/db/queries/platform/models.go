@@ -8,6 +8,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type JobDeadAcknowledgement struct {
+	JobID          pgtype.UUID        `json:"job_id"`
+	LeaseToken     int64              `json:"lease_token"`
+	Kind           string             `json:"kind"`
+	Reason         string             `json:"reason"`
+	OperatorID     string             `json:"operator_id"`
+	AcknowledgedAt pgtype.Timestamptz `json:"acknowledged_at"`
+}
+
 type JobQueue struct {
 	ID             pgtype.UUID        `json:"id"`
 	Kind           string             `json:"kind"`

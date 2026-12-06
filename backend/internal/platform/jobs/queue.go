@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -22,6 +23,11 @@ var (
 	ErrStaleLease = errors.New("jobs: stale lease")
 	// ErrNoJob means nothing claimable right now, not a failure.
 	ErrNoJob = errors.New("jobs: nothing claimable")
+	// ErrNotDead means the job does not exist or is not dead right now.
+	ErrNotDead = errors.New("jobs: not a dead job")
+	// ErrAlreadyAcknowledged means the job's current death already has an
+	// acknowledgement.
+	ErrAlreadyAcknowledged = errors.New("jobs: dead job already acknowledged")
 )
 
 // Job is one unit of durable work.
@@ -257,9 +263,73 @@ func (q *Queue) ReplayDead(ctx context.Context, id, reason string) error {
 	return nil
 }
 
-// Backlog reports queue depth, dead-letter count and the oldest queued
-// job for backlog alerts (P08-T05): one indexed scan, no payload
-// reads. Zero oldest with no error means an empty queue.
+// DeadJob is one dead job awaiting replay or acknowledgement.
+type DeadJob struct {
+	ID        string
+	Kind      string
+	Attempts  int32
+	LastError string
+	CreatedAt time.Time
+}
+
+// ListDead returns up to limit dead jobs whose current death has no
+// acknowledgement, oldest first.
+func (q *Queue) ListDead(ctx context.Context, limit int32) ([]DeadJob, error) {
+	if limit <= 0 {
+		return nil, errors.New("jobs: list limit must be positive")
+	}
+	rows, err := platform.New(q.pool).ListUnacknowledgedDeadJobs(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DeadJob, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, DeadJob{
+			ID: idString(r.ID), Kind: r.Kind, Attempts: r.Attempts,
+			LastError: r.LastError, CreatedAt: r.CreatedAt.Time,
+		})
+	}
+	return out, nil
+}
+
+// AcknowledgeDead records that an operator reviewed the job's current death
+// and will not replay it, so it stops counting toward jobs_dead. The job row
+// is untouched and stays replayable; a later death needs its own
+// acknowledgement. Reason and operator are mandatory audit fields.
+func (q *Queue) AcknowledgeDead(ctx context.Context, id, reason, operatorID string) error {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(reason) == "" || strings.TrimSpace(operatorID) == "" {
+		return errors.New("jobs: acknowledgement needs an audited reason and operator")
+	}
+	queries := platform.New(q.pool)
+	n, err := queries.AcknowledgeDeadJob(ctx, platform.AcknowledgeDeadJobParams{
+		ID: uid, Reason: reason, OperatorID: operatorID,
+	})
+	if err != nil {
+		return err
+	}
+	if n == 1 {
+		return nil
+	}
+	state, err := queries.DeadJobAcknowledgementState(ctx, uid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotDead
+	}
+	if err != nil {
+		return err
+	}
+	if state.Status == "dead" && state.Acknowledged {
+		return ErrAlreadyAcknowledged
+	}
+	return ErrNotDead
+}
+
+// Backlog reports queue depth, the unacknowledged dead-letter count and the
+// oldest queued job for backlog alerts (P08-T05), without payload reads.
+// Zero oldest with no error means an empty queue.
 func (q *Queue) Backlog(ctx context.Context) (queued, dead int64, oldest time.Time, err error) {
 	row, err := platform.New(q.pool).JobBacklog(ctx)
 	if err != nil {

@@ -211,22 +211,18 @@ func TestDiscoveryEnqueuesChangedOnly(t *testing.T) {
 	if err := d.Handle(ctx, jobs.Job{}); err != nil {
 		t.Fatalf("discover: %v", err)
 	}
-	// Current week serves both files; summary and previous weeks 404.
-	if len(enqueued) != 2 {
-		t.Fatalf("enqueued %d, want detail plus summary of the current week", len(enqueued))
+	// The server answers every workbook name of the current week, the summary
+	// included; discovery enqueues the station workbook only. Previous weeks 404.
+	if len(enqueued) != 1 {
+		t.Fatalf("enqueued %d, want the station workbook of the current week", len(enqueued))
 	}
-	kinds := map[string]bool{}
-	for i, p := range enqueued {
-		kinds[p.SourceURL] = true
-		if p.ETag != "" || p.SurveyStart != "2026-09-27" || p.SurveyEnd != "2026-10-03" {
-			t.Errorf("payload = %+v", p)
-		}
-		if !strings.Contains(keys[i], ":sha256:") {
-			t.Errorf("dedupe key = %q, want a content hash", keys[i])
-		}
+	p := enqueued[0]
+	if !strings.Contains(p.SourceURL, "/revendas_lpc_") || p.ETag != "" ||
+		p.SurveyStart != "2026-09-27" || p.SurveyEnd != "2026-10-03" {
+		t.Errorf("payload = %+v", p)
 	}
-	if len(kinds) != 2 {
-		t.Errorf("enqueued URLs = %v", kinds)
+	if !strings.Contains(keys[0], ":sha256:") {
+		t.Errorf("dedupe key = %q, want a content hash", keys[0])
 	}
 	if got := WeekStart(time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)).Format("2006-01-02"); got != "2026-09-27" {
 		t.Errorf("week start = %s", got)

@@ -12,13 +12,15 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
-// File name variants observed on the ANP page. Weeks run Sunday to Saturday.
-// The current shape uses underscores inside each date and a hyphen between
-// them; older weeks use ISO dates joined by an underscore. Both are admitted;
-// the verified survey window comes from the filename, never from a label.
+// Station workbook name variants observed on the ANP page. Weeks run Sunday
+// to Saturday. The current shape uses underscores inside each date and a
+// hyphen between them; older weeks use ISO dates joined by an underscore. Both
+// are admitted; the verified survey window comes from the filename, never from
+// a label. The weekly summary (resumo_semanal_lpc_*) is never probed: it holds
+// municipal aggregates without station rows, and the import job reads station
+// workbooks only, so each summary would park one dead anp-import job.
 const (
-	detailPattern  = "revendas_lpc_%s_%s.xlsx"
-	summaryPattern = "resumo_semanal_lpc_%s_%s.xlsx"
+	detailPattern = "revendas_lpc_%s_%s.xlsx"
 	// The scheduled daily run keeps the historical two-week window. A
 	// bounded correction sweep can request up to five weeks in its job
 	// payload; older corrections still need a controlled backfill.
@@ -32,8 +34,8 @@ const (
 // jobs_dead alert instead of discovery skipping the week forever.
 var ErrSourceDrift = errors.New("discovery: overdue ANP week missing under every admitted file name")
 
-// Discovery probes bounded recent survey weeks and enqueues one import job per
-// changed file content. Content hashing is intentional: the ANP source is not
+// Discovery probes the station workbook of bounded recent survey weeks and
+// enqueues one import job per changed file content. Content hashing is intentional: the ANP source is not
 // assumed to expose a reliable validator, so a replaced file is detected even
 // when its URL or ETag did not change. Missing files (weeks not yet published)
 // skip quietly; any other probe failure fails the job for bounded retry.
@@ -105,7 +107,7 @@ type discoveryPayload struct {
 	Weeks int `json:"weeks"`
 }
 
-// Handle probes recent survey weeks for both file kinds. The scheduled run
+// Handle probes the station workbook of recent survey weeks. The scheduled run
 // covers the current and previous week; an operator-triggered correction sweep
 // may request up to five weeks in the job payload. A 404 means the week (or
 // that filename variant) is not published and skips quietly, except that the
@@ -140,22 +142,20 @@ func (d Discovery) Handle(ctx context.Context, job jobs.Job) error {
 		ref := now.AddDate(0, 0, -7*week)
 		start, end := weekStrings(ref)
 		year := start[:4]
-		for _, pattern := range []string{detailPattern, summaryPattern} {
-			found, err := d.probeWeekFile(ctx, pattern, year, start, end)
-			if err != nil {
-				return err
-			}
-			if pattern != detailPattern || checkedOverdue || !d.overdue(now, ref) {
-				continue
-			}
-			// Only the most recent overdue week decides: older weeks are
-			// corrections, and their absence was already reported.
-			checkedOverdue = true
-			if !found {
-				drift = fmt.Errorf("%w: %s..%s, probed %s under %s%s/",
-					ErrSourceDrift, start, end,
-					strings.Join(weekFileNames(pattern, start, end), ", "), d.ListingBase, year)
-			}
+		found, err := d.probeWeekFile(ctx, detailPattern, year, start, end)
+		if err != nil {
+			return err
+		}
+		if checkedOverdue || !d.overdue(now, ref) {
+			continue
+		}
+		// Only the most recent overdue week decides: older weeks are
+		// corrections, and their absence was already reported.
+		checkedOverdue = true
+		if !found {
+			drift = fmt.Errorf("%w: %s..%s, probed %s under %s%s/",
+				ErrSourceDrift, start, end,
+				strings.Join(weekFileNames(detailPattern, start, end), ", "), d.ListingBase, year)
 		}
 	}
 	return drift
