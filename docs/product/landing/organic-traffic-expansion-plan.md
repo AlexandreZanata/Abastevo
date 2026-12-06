@@ -136,7 +136,7 @@ for "nafta"), visitors, and people who compare fuel prices between countries.
 |-------|-------|-------|
 | ANP weekly station prices | Every imported week is kept in the database. The portal export carries 5 weeks (12 at most). | Fuel × city and fuel × state pages, weekly change, parity, history (SEO-29, SEO-42 to SEO-46). |
 | Sample sums per area and fuel | Computed in `enterpriseexport/analytics`, never rendered. | A mean labelled as Abastevo-derived (SEO-43). |
-| ANP weekly summary files | Downloaded by discovery. No parser; `official_summary_prices` is empty. | The official ANP mean (SEO-47). |
+| ANP weekly summary files | Published weekly and allowlisted. Discovery fetches only station files (the station importer cannot read summaries); no parser, and `official_summary_prices` is empty. | The official ANP mean (SEO-47). |
 | Weekly per-state bulletin | Built for the forum (`forum-official-mean-v1`). | Bulletin pages (SEO-14). |
 | ANP historical series | Published by ANP as semester files. No importer here. | Multi-year history pages (SEO-46). |
 | Station registry | About 49k stations. Bairro and coordinates are in the snapshot. Brand is parsed by the preparers but has no database column. | Brand hubs (SEO-50). |
@@ -199,7 +199,7 @@ test and link-graph check.
   1. Export a compact weekly series per area and fuel (count, minimum, maximum, sum) for every week in the database. Render 52 weeks on the fuel × area pages.
   2. Add an importer for the ANP semester historical files, with the same append-only rules as the weekly ingestion.
   3. Add `/precos/{fuel}/historico/` and `/precos/{fuel}/{uf}/historico/`, with yearly and monthly tables, and add a history CSV to `/dados/`.
-- **SEO-47 ANP official weekly summary (M).** Parse the `resumo_semanal` files that discovery already downloads into `official_summary_prices`, export them, and show "preço médio (ANP)" as the official figure beside the sample numbers. Until this lands, SEO-43 is the only mean on the page.
+- **SEO-47 ANP official weekly summary (M).** Add a summary job kind that discovery enqueues for `resumo_semanal` files, parse them into `official_summary_prices`, export them, and show "preço médio (ANP)" as the official figure beside the sample numbers. Until this lands, SEO-43 is the only mean on the page.
 - **SEO-14 Weekly bulletin (M, contract).** Reuse the per-state means of `forum-official-mean-v1`. Still `noindex` until an editor adds the summary.
 - **SEO-48 EV charging pages (L).**
   - Routes: `/eletropostos/`, `/eletropostos/{uf}/` and `/eletropostos/{uf}/{cidade}/`.

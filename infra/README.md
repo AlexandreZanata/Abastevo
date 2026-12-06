@@ -20,6 +20,7 @@ Staging runs on VPS 72.60.147.2 at https://abastevo.com.br, in k3s namespace
 | `caddy/portal-*.Caddyfile` | Loopback-only portal rehearsal and preview edges. |
 | `docker/Dockerfile` | Targets `api` (with `/ops`), `worker` (with Rust preparers), `migrate`, `station-load`; static binaries on distroless, user 65532. |
 | `db/runtime-role.sql` | Generated runtime-role grant inventory (see `backend/README.md`). |
+| `db/monitoring-role.sql` | Read-only login of the scheduled alert evaluator ([monitoring](../docs/operations/monitoring.md)). |
 | `k8s/staging/` | Staging manifests, render and diff tooling ([README](k8s/staging/README.md)). |
 | `k8s/registry-sync-cronjob.yaml` | Registry-sync CronJob template (`__REVISION__` placeholder). |
 | `deploy/agent/` | Signed pull deploy agent and its systemd units ([README](deploy/agent/README.md)). |

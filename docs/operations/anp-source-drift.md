@@ -17,7 +17,7 @@ silently skipped every new week.
 | App contract test | `data/.../AnpSourceContractTest.kt` | `AnpEndpoints` and `AnpPriceTableUrlParser` must match the contract. |
 | Worker contract test | `backend/.../official/adapters/jobs/source_contract_test.go` | `source.ANP*`, the allowlist and the discovery file names must match. |
 | Daily canary | [`.github/workflows/anp-source-canary.yml`](../../.github/workflows/anp-source-canary.yml), `scripts/anp-source-canary.py` | Opens (or updates) one `ANP source drift` issue and closes it when the source matches again. |
-| Worker drift error | `jobs.Discovery.MissingWeekGrace` (3 days) | The newest week ended more than 3 days ago is missing under every admitted name: `anp-discovery` fails with `ErrSourceDrift`, retries and goes dead, which raises `jobs_dead` ([monitoring](monitoring.md)). |
+| Worker drift error | `jobs.Discovery.MissingWeekGrace` (3 days) | The newest week ended more than 3 days ago is missing under every admitted station file name: `anp-discovery` fails with `ErrSourceDrift`, retries and goes dead, which raises `jobs_dead`; the scheduled evaluator pushes it to the operator ([monitoring](monitoring.md)). |
 | App resilience | `ResolveDeviceLocationUseCase` | Picking a city when no week is imported returns `SelectionRejected` and opens the manual picker; it never crashes. |
 
 The canary checks the following:
@@ -61,4 +61,6 @@ The canary checks the following:
    ```
 
    Then confirm the new `official_revisions` rows are `published`. Replay
-   the dead `anp-discovery` jobs only if their week is still missing.
+   the dead `anp-discovery` jobs only if their week is still missing;
+   otherwise acknowledge them so `jobs_dead` goes quiet
+   ([dead-job review](monitoring.md#dead-job-review)).

@@ -1,0 +1,131 @@
+{
+  "apiVersion": "batch/v1",
+  "kind": "CronJob",
+  "metadata": {
+    "labels": {
+      "app": "abastevo-monitoring"
+    },
+    "name": "abastevo-monitoring",
+    "namespace": "abastevo-temp"
+  },
+  "spec": {
+    "schedule": "*/5 * * * *",
+    "timeZone": "Etc/UTC",
+    "concurrencyPolicy": "Forbid",
+    "startingDeadlineSeconds": 240,
+    "successfulJobsHistoryLimit": 1,
+    "failedJobsHistoryLimit": 2,
+    "suspend": false,
+    "jobTemplate": {
+      "metadata": {
+        "labels": {
+          "app": "abastevo-monitoring"
+        }
+      },
+      "spec": {
+        "activeDeadlineSeconds": 180,
+        "backoffLimit": 0,
+        "ttlSecondsAfterFinished": 3600,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "abastevo-monitoring"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "enableServiceLinks": false,
+            "restartPolicy": "Never",
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65532,
+              "runAsGroup": 65532,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "terminationGracePeriodSeconds": 10,
+            "containers": [
+              {
+                "name": "monitoring",
+                "image": "${MONITORING_IMAGE}",
+                "imagePullPolicy": "IfNotPresent",
+                "command": [
+                  "/ops",
+                  "monitoring",
+                  "eval",
+                  "--state",
+                  "/state/alerts-ledger.json"
+                ],
+                "env": [
+                  {
+                    "name": "GOMAXPROCS",
+                    "value": "1"
+                  },
+                  {
+                    "name": "GOMEMLIMIT",
+                    "value": "48MiB"
+                  },
+                  {
+                    "name": "ANPFUEL_DATABASE_URL",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "abastevo-monitoring",
+                        "key": "ANPFUEL_DATABASE_URL"
+                      }
+                    }
+                  },
+                  {
+                    "name": "ANPFUEL_MONITORING_WEBHOOK",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "abastevo-monitoring",
+                        "key": "ANPFUEL_MONITORING_WEBHOOK"
+                      }
+                    }
+                  }
+                ],
+                "resources": {
+                  "limits": {
+                    "cpu": "200m",
+                    "memory": "64Mi"
+                  },
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "32Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/state",
+                    "name": "state"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "state",
+                "hostPath": {
+                  "path": "${MONITORING_STATE_PATH}",
+                  "type": "Directory"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
