@@ -32,16 +32,28 @@ type Entry struct {
 	Ports      []int
 }
 
+// Where the ANP weekly survey (LPC) lives on gov.br. The values are pinned by
+// the shared contract contracts/testdata/anp-source/source-v1.json, which the
+// Android app and scripts/anp-source-canary.py test against too. ANP moved
+// the survey from .../precos/ to .../arquivos-precos/ in late 2026; the old
+// root now answers 404.
+const (
+	ANPHost       = "www.gov.br"
+	ANPPriceRoot  = "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/"
+	ANPListingURL = "https://" + ANPHost + ANPPriceRoot + "levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas"
+	ANPFilesBase  = "https://" + ANPHost + ANPPriceRoot + "arquivos-lpc/"
+)
+
 // DefaultAllowlist mirrors docs/architecture/data-sources.md: the ANP price pages and
 // download patterns on www.gov.br. Nothing else is fetchable until an
 // explicit entry exists.
 func DefaultAllowlist() []Entry {
-	lpc := "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/"
+	lpc := ANPPriceRoot
 	return []Entry{
-		{ID: "anp-weekly-page", Host: "www.gov.br", PathPrefix: lpc, Kind: KindListing},
-		{ID: "anp-lpc-detail", Host: "www.gov.br", PathPrefix: lpc + "arquivos-lpc/",
+		{ID: "anp-weekly-page", Host: ANPHost, PathPrefix: lpc, Kind: KindListing},
+		{ID: "anp-lpc-detail", Host: ANPHost, PathPrefix: lpc + "arquivos-lpc/",
 			Kind: KindStationDetail, FileGlob: "revendas_lpc_*.xlsx"},
-		{ID: "anp-lpc-summary", Host: "www.gov.br", PathPrefix: lpc + "arquivos-lpc/",
+		{ID: "anp-lpc-summary", Host: ANPHost, PathPrefix: lpc + "arquivos-lpc/",
 			Kind: KindWeeklySummary, FileGlob: "resumo_semanal_lpc_*.xlsx"},
 		{ID: "anp-history-page", Host: "www.gov.br",
 			PathPrefix: "/anp/pt-br/centrais-de-conteudo/dados-abertos/",

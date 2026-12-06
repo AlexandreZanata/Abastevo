@@ -628,8 +628,11 @@ func run() error {
 		"payment-inbox":            composePaymentInbox(cfg, raw, time.Now),
 		"anp-discovery": officialjobs.Discovery{
 			Fetch:       &fetcher,
-			ListingBase: "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/",
+			ListingBase: source.ANPFilesBase,
 			Enqueue:     enqueueImport,
+			// ANP has published as late as the Tuesday after a survey week;
+			// a week still missing on Wednesday means its files moved.
+			MissingWeekGrace: 3 * 24 * time.Hour,
 		},
 		"anp-import":                         officialImport,
 		forumjobs.ForumBulletinGenerateKind:  forumjobs.BulletinGenerate{Generator: bulletinGenerator},
