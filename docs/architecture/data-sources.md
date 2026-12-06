@@ -2,25 +2,40 @@
 
 ## Official page
 
-https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas
+https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas
 
 Updated weekly. Each week publishes **two** XLSX files.
 
+The location and the observed file names are pinned in the shared contract
+[`contracts/testdata/anp-source/source-v1.json`](../../contracts/testdata/anp-source/source-v1.json):
+the Android data tests, the backend worker tests and the daily
+[ANP source canary](../operations/anp-source-drift.md) all read it. ANP moved
+the survey from `.../precos-e-defesa-da-concorrencia/precos/` to
+`.../arquivos-precos/` in late 2026 without a redirect; the old root answers
+404.
+
 ## Download URL pattern
 
-Base path: `https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/{YEAR}/`
+Base path: `https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/{YEAR}/`
 
-| PriceTableType | File name pattern | Example |
-|----------------|-------------------|---------|
-| `WEEKLY_SUMMARY` | `resumo_semanal_lpc_{start}_{end}.xlsx` | `resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx` |
-| `STATION_DETAIL` | `revendas_lpc_{start}_{end}.xlsx` | `revendas_lpc_2026-06-07_2026-06-13.xlsx` |
+| PriceTableType | Current file name (since 2026-10-11) | Earlier shape |
+|----------------|--------------------------------------|---------------|
+| `WEEKLY_SUMMARY` | `resumo_semanal_lpc_2026_11_29-2026_12_05.xlsx` | `resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx` |
+| `STATION_DETAIL` | `revendas_lpc_2026_11_29-2026_12_05.xlsx` | `revendas_lpc_2026-06-07_2026-06-13.xlsx` |
 
-Dates use ISO format `YYYY-MM-DD`. The ANP listing page must be scraped to discover URLs (no fixed permanent URL).
+ANP is not consistent: some weeks mix separators
+(`resumo_semanal_lpc_2026_11_15_2026-11-21.xlsx`), drop a zero
+(`2026-08-30-2026-09-5`) or add a `-1` duplicate suffix. The app parser accepts
+any `-`, `_` or `.` separator and unpadded days; the worker probes only the
+current and earlier shapes, so an irregular summary name is skipped while the
+station file still imports. There is no fixed permanent URL: the listing page
+is the index.
 
 ## Discovery strategy (for SyncJob)
 
 1. Fetch the ANP listing page HTML.
-2. Extract all `href` links matching `arquivos-lpc/{year}/(resumo_semanal|revendas)_lpc_*.xlsx`.
+2. Extract all `href` links matching `arquivos-lpc/{year}/(resumo_semanal|revendas)_lpc_*.xlsx`
+   and group them under the `dd/mm/yyyy a dd/mm/yyyy` week headers.
 3. Compare with locally stored `SurveyWeek` records.
 4. Download only missing or updated files.
 5. Parse and import in background (WorkManager, unmetered + charging optional).
