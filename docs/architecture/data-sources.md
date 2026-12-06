@@ -26,10 +26,10 @@ Base path: `https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrenci
 ANP is not consistent: some weeks mix separators
 (`resumo_semanal_lpc_2026_11_15_2026-11-21.xlsx`), drop a zero
 (`2026-08-30-2026-09-5`) or add a `-1` duplicate suffix. The app parser accepts
-any `-`, `_` or `.` separator and unpadded days; the worker probes only the
-current and earlier shapes, so an irregular summary name is skipped while the
-station file still imports. There is no fixed permanent URL: the listing page
-is the index.
+any `-`, `_` or `.` separator and unpadded days. The backend worker imports
+only the station file, under its current or earlier shape; it never fetches the
+summary (municipal aggregates, no station rows). There is no fixed permanent
+URL: the listing page is the index.
 
 ## Discovery strategy (for SyncJob)
 

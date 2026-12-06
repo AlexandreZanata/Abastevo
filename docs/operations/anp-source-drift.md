@@ -26,7 +26,8 @@ The canary checks the following:
 - every survey link sits under `files_base`;
 - the newest week is at most 14 days old;
 - the newest week has the `dd/mm/yyyy a dd/mm/yyyy` header the app groups by;
-- the newest week has a summary workbook;
+- the newest week has a summary workbook (the app reads it; the worker
+  imports station workbooks only);
 - the worker probes the newest station file name;
 - the newest station file itself answers.
 

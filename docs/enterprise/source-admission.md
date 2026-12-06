@@ -103,7 +103,9 @@ nearby station's value.
   check and Abastevo publication are separate. Stored coverage is measured; a new
   build does not refresh source age.
 - **Discovery/validators:** scheduled run covers the current and previous survey
-  week; the source is not assumed to expose a reliable ETag, so each file is
+  week and probes the station workbook only; no summary importer exists, so
+  the summary is not fetched (enqueueing it parked one dead import job a week).
+  The source is not assumed to expose a reliable ETag, so each file is
   content-hashed and the hash is the dedupe identity. A 404 means "not
   published", not "no prices", except that the newest week ended more than
   three days ago must exist under an admitted name or the job fails as source

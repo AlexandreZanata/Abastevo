@@ -78,10 +78,15 @@ def parse_file_name(name: str) -> tuple[str, dt.date, dt.date] | None:
 
 
 def backend_names(kind: str, start: dt.date, end: dt.date) -> list[str]:
-    """Mirrors jobs.weekFileNames: the names the worker probes for a week."""
-    prefix = "revendas_lpc" if kind == "station_detail" else "resumo_semanal_lpc"
+    """Mirrors jobs.weekFileNames: the names the worker probes for a week.
+
+    Discovery probes the station workbook only; it never imports the weekly
+    summary, so a summary name is never one the worker looks for.
+    """
+    if kind != "station_detail":
+        return []
     s, e = start.isoformat(), end.isoformat()
-    return [f"{prefix}_{s.replace('-', '_')}-{e.replace('-', '_')}.xlsx", f"{prefix}_{s}_{e}.xlsx"]
+    return [f"revendas_lpc_{s.replace('-', '_')}-{e.replace('-', '_')}.xlsx", f"revendas_lpc_{s}_{e}.xlsx"]
 
 
 class _Links(html.parser.HTMLParser):

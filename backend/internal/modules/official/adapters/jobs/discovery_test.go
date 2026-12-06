@@ -139,22 +139,42 @@ func TestDiscoveryAcceptsCurrentFilenameVariant(t *testing.T) {
 	server, srv := newDiscoveryServer(t, map[string]string{detail: "detail", summary: "summary"}, nil)
 	payloads, _ := runDiscovery(t, time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC), srv)
 
-	if len(payloads) != 2 {
-		t.Fatalf("enqueued %d, want detail plus summary", len(payloads))
+	if len(payloads) != 1 {
+		t.Fatalf("enqueued %d, want only the station workbook", len(payloads))
 	}
-	urls := map[string]bool{}
-	for _, p := range payloads {
-		urls[p.SourceURL] = true
-		if p.SurveyStart != "2026-10-11" || p.SurveyEnd != "2026-10-17" {
-			t.Errorf("survey window = %s..%s", p.SurveyStart, p.SurveyEnd)
-		}
-	}
-	if !urls[srv.URL+detail] || !urls[srv.URL+summary] {
-		t.Errorf("URLs = %v", urls)
+	if p := payloads[0]; p.SourceURL != srv.URL+detail || p.SurveyStart != "2026-10-11" || p.SurveyEnd != "2026-10-17" {
+		t.Errorf("payload = %+v", p)
 	}
 	legacy := base + "revendas_lpc_2026-10-11_2026-10-17.xlsx"
 	if server.requested(legacy) {
 		t.Error("legacy variant probed after the current variant succeeded")
+	}
+}
+
+// The weekly summary is a municipal aggregate without station rows. The
+// import job reads station workbooks only, so enqueueing the summary parked
+// one dead anp-import job every week ("essential columns not found") and kept
+// the jobs_dead alert permanently on. Discovery never probes it.
+func TestDiscoveryNeverEnqueuesTheWeeklySummary(t *testing.T) {
+	const base = "/arquivos-lpc/2026/"
+	summaries := []string{
+		base + "resumo_semanal_lpc_2026_10_11-2026_10_17.xlsx",
+		base + "resumo_semanal_lpc_2026-10-11_2026-10-17.xlsx",
+	}
+	bodies := map[string]string{}
+	for _, summary := range summaries {
+		bodies[summary] = "summary"
+	}
+	server, srv := newDiscoveryServer(t, bodies, nil)
+	payloads, _ := runDiscovery(t, time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC), srv)
+
+	if len(payloads) != 0 {
+		t.Fatalf("enqueued %+v, want nothing for a summary-only week", payloads)
+	}
+	for _, summary := range summaries {
+		if server.requested(summary) {
+			t.Errorf("probed summary %s", summary)
+		}
 	}
 }
 
@@ -277,12 +297,13 @@ var driftNow = time.Date(2026, 12, 9, 0, 0, 20, 0, time.UTC)
 
 func TestDiscoveryFailsWhenOverdueWeekIsMissingUnderEveryName(t *testing.T) {
 	// ANP published the week, but under a root or name discovery does not
-	// probe; only the summary is reachable. The summary still enqueues and
-	// the job fails so the dead-job alert names the drift.
-	summary := "/arquivos-lpc/2026/resumo_semanal_lpc_2026_11_29-2026_12_05.xlsx"
-	_, srv := newDiscoveryServer(t, map[string]string{summary: "summary"}, nil)
+	// probe; a correction sweep reaches only an older week. That week still
+	// enqueues and the job fails so the dead-job alert names the drift.
+	previous := "/arquivos-lpc/2026/revendas_lpc_2026_11_22-2026_11_28.xlsx"
+	_, srv := newDiscoveryServer(t, map[string]string{previous: "previous"}, nil)
 	var enqueued []ImportPayload
-	err := driftDiscovery(t, srv, driftNow, &enqueued).Handle(context.Background(), jobs.Job{})
+	err := driftDiscovery(t, srv, driftNow, &enqueued).
+		Handle(context.Background(), jobs.Job{Payload: []byte(`{"weeks":3}`)})
 
 	if !errors.Is(err, ErrSourceDrift) {
 		t.Fatalf("error = %v, want ErrSourceDrift", err)
@@ -291,8 +312,8 @@ func TestDiscoveryFailsWhenOverdueWeekIsMissingUnderEveryName(t *testing.T) {
 		!strings.Contains(err.Error(), "revendas_lpc_2026_11_29-2026_12_05.xlsx") {
 		t.Errorf("error %q does not name the week and the probed names", err)
 	}
-	if len(enqueued) != 1 || !strings.HasSuffix(enqueued[0].SourceURL, summary) {
-		t.Errorf("enqueued = %+v, want the reachable summary", enqueued)
+	if len(enqueued) != 1 || !strings.HasSuffix(enqueued[0].SourceURL, previous) {
+		t.Errorf("enqueued = %+v, want the reachable previous week", enqueued)
 	}
 }
 
