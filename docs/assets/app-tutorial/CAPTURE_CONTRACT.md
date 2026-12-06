@@ -32,7 +32,7 @@ enforces it.
 |---|---|
 | App | Debug build (`./gradlew :app:assembleDebug`), package `com.abastevo.debug`, default API origin `https://abastevo.com.br` |
 | AVD | `abastevo-tutorial-api36`: `system-images;android-36;google_apis;x86_64`, device `pixel_7`, 3072 MB RAM, `hw.keyboard=yes` |
-| Display | `wm size 1080x1920`, `wm density 420`, light theme |
+| Display | `wm size 1080x1920`, `wm density 420`, light theme, no cutout: the `com.android.{internal,systemui}.emulation.pixel_7` overlays that newer system images enable are disabled, so the status bar stays 63 px tall |
 | Locale | system `pt-BR` (root `setprop persist.sys.locale`), app `pt-BR` (`cmd locale set-app-locales`), time zone `America/Sao_Paulo` |
 | Status bar | System UI demo mode: 10:00, battery 100 %, Wi-Fi 4 bars, mobile and notifications hidden |
 | Network | emulator Wi-Fi `AndroidWifi`, mobile data off (map packs are Wi-Fi only) |
@@ -84,8 +84,8 @@ enforces it.
    ```
 
    Restart the emulator framework once after the first `setup` so the system
-   locale applies (`adb -s emulator-5590 shell 'stop; start'`), then run
-   `setup` again.
+   locale and the cutout overlays apply (`adb -s emulator-5590 shell 'stop;
+   start'`), then run `setup` again.
 
 5. **Reproduce the state** named in the step's `context`: city
    (`emulator.py gps sorriso-mt` and pick the city in the app), signed-in or
