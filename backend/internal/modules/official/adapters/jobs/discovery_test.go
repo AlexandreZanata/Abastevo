@@ -256,3 +256,71 @@ func TestDiscoveryRejectsBadPayload(t *testing.T) {
 		t.Fatal("bad payload accepted")
 	}
 }
+
+func driftDiscovery(t *testing.T, srv *httptest.Server, now time.Time, enqueued *[]ImportPayload) Discovery {
+	t.Helper()
+	return Discovery{
+		Fetch:       discoveryFetcher(t, srv.URL),
+		ListingBase: srv.URL + "/arquivos-lpc/",
+		Enqueue: func(_ context.Context, p ImportPayload, _ string) error {
+			*enqueued = append(*enqueued, p)
+			return nil
+		},
+		Now:              func() time.Time { return now },
+		MissingWeekGrace: 3 * 24 * time.Hour,
+	}
+}
+
+// Wednesday 00:00 UTC after the week of 2026-11-29..12-05 closed: three days
+// of grace have passed, so its station file must exist under a known name.
+var driftNow = time.Date(2026, 12, 9, 0, 0, 20, 0, time.UTC)
+
+func TestDiscoveryFailsWhenOverdueWeekIsMissingUnderEveryName(t *testing.T) {
+	// ANP published the week, but under a root or name discovery does not
+	// probe; only the summary is reachable. The summary still enqueues and
+	// the job fails so the dead-job alert names the drift.
+	summary := "/arquivos-lpc/2026/resumo_semanal_lpc_2026_11_29-2026_12_05.xlsx"
+	_, srv := newDiscoveryServer(t, map[string]string{summary: "summary"}, nil)
+	var enqueued []ImportPayload
+	err := driftDiscovery(t, srv, driftNow, &enqueued).Handle(context.Background(), jobs.Job{})
+
+	if !errors.Is(err, ErrSourceDrift) {
+		t.Fatalf("error = %v, want ErrSourceDrift", err)
+	}
+	if !strings.Contains(err.Error(), "2026-11-29..2026-12-05") ||
+		!strings.Contains(err.Error(), "revendas_lpc_2026_11_29-2026_12_05.xlsx") {
+		t.Errorf("error %q does not name the week and the probed names", err)
+	}
+	if len(enqueued) != 1 || !strings.HasSuffix(enqueued[0].SourceURL, summary) {
+		t.Errorf("enqueued = %+v, want the reachable summary", enqueued)
+	}
+}
+
+func TestDiscoveryAcceptsOverdueWeekUnderAnyAdmittedName(t *testing.T) {
+	for name, file := range map[string]string{
+		"current": "revendas_lpc_2026_11_29-2026_12_05.xlsx",
+		"legacy":  "revendas_lpc_2026-11-29_2026-12-05.xlsx",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, srv := newDiscoveryServer(t, map[string]string{"/arquivos-lpc/2026/" + file: "detail"}, nil)
+			var enqueued []ImportPayload
+			if err := driftDiscovery(t, srv, driftNow, &enqueued).Handle(context.Background(), jobs.Job{}); err != nil {
+				t.Fatalf("handle: %v", err)
+			}
+			if len(enqueued) != 1 {
+				t.Fatalf("enqueued %d, want the overdue week", len(enqueued))
+			}
+		})
+	}
+}
+
+func TestDiscoveryToleratesMissingWeekInsideGrace(t *testing.T) {
+	// Tuesday noon: ANP has published as late as the Tuesday after a week.
+	_, srv := newDiscoveryServer(t, nil, nil)
+	var enqueued []ImportPayload
+	err := driftDiscovery(t, srv, time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), &enqueued).
+		Handle(context.Background(), jobs.Job{})
+	if err != nil {
+		t.Fatalf("missing week inside grace failed the job: %v", err)
+	}
+}
