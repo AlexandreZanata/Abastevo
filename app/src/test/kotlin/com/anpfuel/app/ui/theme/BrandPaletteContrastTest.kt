@@ -133,6 +133,8 @@ class BrandPaletteContrastTest {
         // Text links and accent icons on screens and cards.
         screensAndCards.forEach { assertText(scheme.secondary, it, "accent link") }
         assertText(scheme.onSecondary, scheme.secondary, "accent label")
+        // Text buttons: the light outline that keeps the accent label inside a button.
+        screensAndCards.forEach { assertNonText(scheme.outline, it, "text button border") }
         // Tonal containers.
         assertText(scheme.onPrimaryContainer, scheme.primaryContainer, "primary container")
         assertText(scheme.onSecondaryContainer, scheme.secondaryContainer, "accent container")
@@ -165,6 +167,8 @@ class BrandPaletteContrastTest {
         assertText(chrome.content, chrome.hero, "hero title")
         assertText(chrome.contentMuted, chrome.hero, "hero secondary text")
         assertNonText(chrome.selected, chrome.hero, "hero action fill")
+        // Onboarding illustration: accent icon on the hero circle.
+        assertNonText(chrome.accent, chrome.hero, "onboarding hero icon")
     }
 
     /** Graphite and off-white may lean a few steps warm, never into a hue. */

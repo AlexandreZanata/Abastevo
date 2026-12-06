@@ -290,6 +290,11 @@
     <string name="onboarding_action_get_started">开始使用</string>
     <string name="onboarding_action_sync_now">立即同步</string>
     <string name="onboarding_action_skip">暂时跳过</string>
+    <string name="onboarding_title_prices">巴西全境燃油价格</string>
+    <string name="onboarding_title_map">地图上的加油站</string>
+    <string name="onboarding_body_map">查看附近加油站的价格、详情和路线选项。</string>
+    <string name="onboarding_action_skip_intro">跳过</string>
+    <string name="onboarding_step_counter">第 %1$d 步，共 %2$d 步</string>
     <string name="onboarding_location_prompt_title">自动查找您的城市？</string>
     <string name="onboarding_location_top_title">你的城市</string>
     <string name="onboarding_location_prompt_body">我们可以使用一次设备位置来推荐您的城市以查看油价。您也可以手动选择。</string>

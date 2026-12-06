@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.anpfuel.app.ui.designsystem.TextButton
 
 /**
  * Wide informational dialog: same AlertDialog semantics with the
@@ -40,7 +41,7 @@ fun AnpInfoDialog(
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text(confirmLabel)
             }
         },

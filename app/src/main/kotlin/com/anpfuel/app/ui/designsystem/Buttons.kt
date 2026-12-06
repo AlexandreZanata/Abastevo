@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.ui.theme.AbastevoShapeDefaults
 import com.anpfuel.app.ui.theme.AbastevoSpacing
@@ -19,13 +20,19 @@ import com.anpfuel.app.ui.theme.LocalAbastevoActionColors
 
 /**
  * Design-system buttons: the Material 3 buttons with the app defaults
- * (control radius, 48dp minimum height, black fill, accent text links).
+ * (control radius, 48dp minimum height, black fill, accent text actions).
  * Parameters match the Material components, so a caller can still override
  * any of them.
  */
 object AbastevoButtonDefaults {
 
     val OutlinedBorderWidth = 1.5.dp
+
+    /** Light border that keeps an accent text action inside a visible button. */
+    val TextBorderWidth: Dp = 1.dp
+
+    /** Room between the accent label and the light border. */
+    val TextContentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 
     /** Black fill on light screens, off-white fill on dark ones. */
     @Composable
@@ -45,10 +52,26 @@ object AbastevoButtonDefaults {
         ButtonDefaults.outlinedButtonBorder(enabled = false)
     }
 
-    /** Text links use the accent, so tappable text never reads as plain ink copy. */
+    /** Text actions use the accent, so tappable text never reads as plain ink copy. */
     @Composable
     fun textColors(): ButtonColors =
         ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.secondary)
+
+    /**
+     * Text action: a light outline over a transparent fill, so the accent
+     * label always sits inside a button instead of floating on the screen.
+     */
+    @Composable
+    fun textBorder(enabled: Boolean): BorderStroke = BorderStroke(
+        TextBorderWidth,
+        if (enabled) {
+            MaterialTheme.colorScheme.outline
+        } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = DisabledBorderAlpha)
+        },
+    )
+
+    private const val DisabledBorderAlpha = 0.12f
 }
 
 @Composable
@@ -113,14 +136,14 @@ fun TextButton(
     shape: Shape = AbastevoShapeDefaults.control,
     colors: ButtonColors = AbastevoButtonDefaults.textColors(),
     elevation: ButtonElevation? = null,
-    border: BorderStroke? = null,
-    contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
+    border: BorderStroke? = AbastevoButtonDefaults.textBorder(enabled),
+    contentPadding: PaddingValues = AbastevoButtonDefaults.TextContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     androidx.compose.material3.TextButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = AbastevoSpacing.controlMinHeight),
         enabled = enabled,
         shape = shape,
         colors = colors,

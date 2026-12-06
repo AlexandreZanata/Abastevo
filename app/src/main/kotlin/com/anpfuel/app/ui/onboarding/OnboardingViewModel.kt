@@ -37,6 +37,15 @@ enum class OnboardingStep {
     LOCATION_PROMPT,
 }
 
+/** Intro pages in display order; the last one leads to the survey week choice. */
+enum class OnboardingPage {
+    PRICES,
+    MAP,
+    OFFLINE,
+    CONTRIBUTE,
+    WEEK_CHOICE,
+}
+
 data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.INTRO,
     val pageIndex: Int = 0,
@@ -52,6 +61,9 @@ data class OnboardingUiState(
 ) {
     val isOnLastPage: Boolean
         get() = pageIndex == pageCount - 1
+
+    val page: OnboardingPage
+        get() = OnboardingPage.entries[pageIndex.coerceIn(0, OnboardingPage.entries.lastIndex)]
 }
 
 sealed interface OnboardingNavigation {
@@ -102,6 +114,11 @@ class OnboardingViewModel @Inject constructor(
 
     fun onPageSelected(index: Int) {
         _uiState.update { it.copy(pageIndex = index.coerceIn(0, it.pageCount - 1), error = null) }
+    }
+
+    /** Skips the remaining explanation pages; the week choice page still asks what to download. */
+    fun onSkipIntro() {
+        _uiState.update { it.copy(pageIndex = it.pageCount - 1, error = null) }
     }
 
     fun proceedToWeekPicker() {
@@ -382,6 +399,6 @@ class OnboardingViewModel @Inject constructor(
     }
 
     companion object {
-        const val PAGE_COUNT = 4
+        val PAGE_COUNT = OnboardingPage.entries.size
     }
 }

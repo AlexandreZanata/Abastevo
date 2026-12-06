@@ -1,6 +1,33 @@
 package com.anpfuel.app.ui.onboarding
 
 import android.Manifest
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.LocalGasStation
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.app.ui.theme.AbastevoSpacing
+import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +122,7 @@ fun OnboardingScreen(
         onNextPage = viewModel::onNextPage,
         onPreviousPage = viewModel::onPreviousPage,
         onPageSelected = viewModel::onPageSelected,
+        onSkipIntro = viewModel::onSkipIntro,
         onProceedToWeekPicker = viewModel::proceedToWeekPicker,
         onUseLatestWeekAndSync = viewModel::useLatestWeekAndSync,
         onSelectWeek = viewModel::selectWeekAndSync,
@@ -124,6 +152,7 @@ private fun OnboardingContent(
     onNextPage: () -> Unit,
     onPreviousPage: () -> Unit,
     onPageSelected: (Int) -> Unit,
+    onSkipIntro: () -> Unit,
     onProceedToWeekPicker: () -> Unit,
     onUseLatestWeekAndSync: () -> Unit,
     onSelectWeek: (SurveyWeekCatalogEntry) -> Unit,
@@ -195,6 +224,7 @@ private fun OnboardingContent(
                     onNextPage = onNextPage,
                     onPreviousPage = onPreviousPage,
                     onPageSelected = onPageSelected,
+                    onSkipIntro = onSkipIntro,
                     onProceedToWeekPicker = onProceedToWeekPicker,
                     onSkipSync = onSkipSync,
                     modifier = Modifier
@@ -223,6 +253,7 @@ private fun OnboardingIntroContent(
     onNextPage: () -> Unit,
     onPreviousPage: () -> Unit,
     onPageSelected: (Int) -> Unit,
+    onSkipIntro: () -> Unit,
     onProceedToWeekPicker: () -> Unit,
     onSkipSync: () -> Unit,
     modifier: Modifier = Modifier,
@@ -238,25 +269,40 @@ private fun OnboardingIntroContent(
         }
     }
 
+    // Settled page only: while Skip animates across several pages, the
+    // intermediate pages must not be reported back and cancel the jump.
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }
+        snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
             .collect(onPageSelected)
     }
 
     Column(
         modifier = modifier
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = AbastevoSpacing.xl, vertical = AbastevoSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.lg),
     ) {
+        OnboardingIntroHeader(
+            pageIndex = uiState.pageIndex,
+            pageCount = uiState.pageCount,
+            showSkip = !uiState.isOnLastPage,
+            onSkipIntro = onSkipIntro,
+        )
+
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
         ) { page ->
-            OnboardingPageContent(pageIndex = page)
+            OnboardingPageContent(page = OnboardingPage.entries[page])
         }
+
+        OnboardingPageIndicator(
+            pageIndex = uiState.pageIndex,
+            pageCount = uiState.pageCount,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
 
         OnboardingIntroActions(
             uiState = uiState,
@@ -268,36 +314,181 @@ private fun OnboardingIntroContent(
     }
 }
 
+/** Step counter on the left; on every page but the last, a bordered Skip on the right. */
 @Composable
-private fun OnboardingPageContent(pageIndex: Int) {
-    val (titleRes, bodyRes) = when (pageIndex) {
-        0 -> R.string.onboarding_title_welcome to R.string.onboarding_body_anp_source
-        1 -> R.string.onboarding_title_offline to R.string.onboarding_body_offline
-        2 -> R.string.onboarding_title_contribute to R.string.onboarding_body_contribute
-        else -> R.string.onboarding_title_ready to R.string.onboarding_body_ready
-    }
-
-    Column(
+private fun OnboardingIntroHeader(
+    pageIndex: Int,
+    pageCount: Int,
+    showSkip: Boolean,
+    onSkipIntro: () -> Unit,
+) {
+    Row(
         modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .fillMaxWidth()
+            .heightIn(min = AbastevoSpacing.controlMinHeight),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(titleRes),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.headingSemantics(),
-        )
-        Text(
-            text = stringResource(bodyRes),
-            style = MaterialTheme.typography.bodyLarge,
+            text = stringResource(R.string.onboarding_step_counter, pageIndex + 1, pageCount),
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp),
         )
+        if (showSkip) {
+            TextButton(
+                onClick = onSkipIntro,
+                modifier = Modifier.testTag("onboarding-skip-intro"),
+            ) {
+                Text(text = stringResource(R.string.onboarding_action_skip_intro))
+            }
+        }
+    }
+}
+
+private data class OnboardingPageCopy(
+    val icon: ImageVector,
+    @StringRes val title: Int,
+    @StringRes val body: Int,
+)
+
+private fun OnboardingPage.pageCopy(): OnboardingPageCopy = when (this) {
+    OnboardingPage.PRICES -> OnboardingPageCopy(
+        icon = Icons.Outlined.LocalGasStation,
+        title = R.string.onboarding_title_prices,
+        body = R.string.onboarding_body_anp_source,
+    )
+    OnboardingPage.MAP -> OnboardingPageCopy(
+        icon = Icons.Outlined.Map,
+        title = R.string.onboarding_title_map,
+        body = R.string.onboarding_body_map,
+    )
+    OnboardingPage.OFFLINE -> OnboardingPageCopy(
+        icon = Icons.Outlined.CloudOff,
+        title = R.string.onboarding_title_offline,
+        body = R.string.onboarding_body_offline,
+    )
+    OnboardingPage.CONTRIBUTE -> OnboardingPageCopy(
+        icon = Icons.Outlined.PhotoCamera,
+        title = R.string.onboarding_title_contribute,
+        body = R.string.onboarding_body_contribute,
+    )
+    OnboardingPage.WEEK_CHOICE -> OnboardingPageCopy(
+        icon = Icons.Outlined.CalendarMonth,
+        title = R.string.onboarding_title_ready,
+        body = R.string.onboarding_body_ready,
+    )
+}
+
+@Composable
+private fun OnboardingPageContent(page: OnboardingPage) {
+    val copy = page.pageCopy()
+    val title = stringResource(copy.title)
+    val body = stringResource(copy.body)
+    val titleStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center)
+    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val maxWidthPx = constraints.maxWidth
+        val textHeight = remember(title, body, titleStyle, bodyStyle, maxWidthPx, density) {
+            val textConstraints = Constraints(maxWidth = maxWidthPx)
+            val titleHeight = textMeasurer.measure(title, titleStyle, constraints = textConstraints).size.height
+            val bodyHeight = textMeasurer.measure(body, bodyStyle, constraints = textConstraints).size.height
+            with(density) { (titleHeight + bodyHeight).toDp() }
+        }
+        val ringSize = OnboardingHeroSizing.ringSize(available = maxHeight, textHeight = textHeight)
+
+        // Scrolling stays as the last resort for very large font scales.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.lg, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (ringSize != null) {
+                OnboardingHero(icon = copy.icon, ringSize = ringSize)
+            }
+            Text(
+                text = title,
+                style = titleStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .padding(top = AbastevoSpacing.sm)
+                    .headingSemantics(),
+            )
+            Text(
+                text = body,
+                style = bodyStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Page illustration: a white ring holding the brand hero circle with the
+ * chrome accent icon, the same black-and-green pairing as the header pin.
+ */
+@Composable
+private fun OnboardingHero(icon: ImageVector, ringSize: Dp) {
+    val chrome = LocalAbastevoChromeColors.current
+    val ringColor = MaterialTheme.colorScheme.surface
+    Box(
+        modifier = Modifier
+            .size(ringSize)
+            .border(AnpContainerDefaults.borderStroke(ringColor), CircleShape)
+            .background(ringColor, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(OnboardingHeroSizing.badgeSize(ringSize))
+                .background(chrome.hero, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = chrome.accent,
+                modifier = Modifier.size(OnboardingHeroSizing.iconSize(ringSize)),
+            )
+        }
+    }
+}
+
+/** Decorative dots: the step counter above already announces the position. */
+@Composable
+private fun OnboardingPageIndicator(
+    pageIndex: Int,
+    pageCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(pageCount) { index ->
+            val selected = index == pageIndex
+            val width by animateDpAsState(
+                targetValue = if (selected) OnboardingDotSelectedWidth else OnboardingDotSize,
+                label = "onboarding-dot-width",
+            )
+            Box(
+                modifier = Modifier
+                    .size(width = width, height = OnboardingDotSize)
+                    .background(
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                        },
+                        shape = CircleShape,
+                    ),
+            )
+        }
     }
 }
 
@@ -311,7 +502,7 @@ private fun OnboardingIntroActions(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
     ) {
         if (uiState.isOnLastPage) {
             Button(
@@ -329,7 +520,7 @@ private fun OnboardingIntroActions(
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
             ) {
                 if (uiState.pageIndex > 0) {
                     OutlinedButton(onClick = onPreviousPage, modifier = Modifier.weight(1f)) {
@@ -347,15 +538,19 @@ private fun OnboardingIntroActions(
     }
 }
 
+private val OnboardingDotSize = 8.dp
+private val OnboardingDotSelectedWidth = 24.dp
+
 @Preview(showBackground = true)
 @Composable
 private fun OnboardingIntroContentPreview() {
     AnpFuelTheme {
         OnboardingContent(
-            uiState = OnboardingUiState(pageIndex = 2),
+            uiState = OnboardingUiState(pageIndex = 1),
             onNextPage = {},
             onPreviousPage = {},
             onPageSelected = {},
+            onSkipIntro = {},
             onProceedToWeekPicker = {},
             onUseLatestWeekAndSync = {},
             onSelectWeek = {},
@@ -389,6 +584,7 @@ private fun OnboardingWeekPickerPreview() {
             onNextPage = {},
             onPreviousPage = {},
             onPageSelected = {},
+            onSkipIntro = {},
             onProceedToWeekPicker = {},
             onUseLatestWeekAndSync = {},
             onSelectWeek = {},
@@ -411,6 +607,7 @@ private fun OnboardingLocationPromptPreview() {
             onNextPage = {},
             onPreviousPage = {},
             onPageSelected = {},
+            onSkipIntro = {},
             onProceedToWeekPicker = {},
             onUseLatestWeekAndSync = {},
             onSelectWeek = {},

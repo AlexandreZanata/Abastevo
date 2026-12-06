@@ -74,8 +74,8 @@ Accent (`AbastevoAccent`, mapped to the Material `secondary` roles): green,
 `#0A7A46` on white screens and `#4ADE80` on black ones, with tonal containers
 `#DDF5E6` and `#12331F`.
 
-The accent marks text links (`TextButton`), the location pin and community
-elements. It is never the
+The accent marks text actions (`TextButton`, always inside a light outline),
+the location pin and community elements. It is never the
 fill of a primary button and never the color of a price.
 
 Business (`AbastevoBusiness`, `ui/theme/AbastevoBusinessColors.kt`): the
@@ -142,6 +142,17 @@ outlines and indicators.
   white bold title, muted white body and a light filled full-width action
   with navy text. Community and owner messages never use the green accent
   container as a card fill.
+- **Onboarding intro** (first run, `ui/onboarding/OnboardingScreen.kt`):
+  five swipeable pages (official ANP prices, stations on the map, offline,
+  honest contributions, survey week choice). Each page has a white ring with
+  the `hero` circle and a `chrome.accent` icon, a centered title and muted
+  body. The text always fits first: on short screens the ring shrinks into
+  the room left (down to 96dp) and below that it is dropped
+  (`OnboardingHeroSizing`). A "Step N of 5" counter sits top left with a bordered "Skip" text
+  action on the right that jumps to the last page; decorative dots (a black
+  pill for the current page, `outline` dots for the rest) sit above
+  Back/Next. The last page offers the filled "Get started" and the outlined
+  "Skip for now".
 - **Empty states** (`EmptyState`): a white outlined card with a black icon
   badge, the message as title, an optional hint and an optional outlined
   action that leads out of the empty state.
@@ -209,7 +220,7 @@ components and only change the defaults:
 | --- | --- |
 | `Button` | 12dp radius, 48dp minimum height, black fill (off-white fill in dark) |
 | `OutlinedButton` | 12dp radius, 48dp minimum height, 1.5dp black border |
-| `TextButton` | 12dp radius, accent label; inline links and dialog rows only (see Buttons below) |
+| `TextButton` | 12dp radius, 48dp minimum height, accent label inside a 1dp `outline` border over a transparent fill (see Buttons below) |
 | `FilterChip` | pill; selected: solid black with inverse label |
 | `AssistChip` | pill |
 
@@ -228,12 +239,16 @@ An action is always a button with a visible container, never bare text:
   it, swap the radius or drop the border.
 - A secondary action on its own (no filled button nearby) is an
   `OutlinedButton` too.
-- `TextButton` is allowed only for an inline link inside running text and for
-  the action row of a Material `AlertDialog`; it is never a standalone screen
-  or card action, and never an option stacked under a filled button
-  ("Choose manually", "Skip for now", "Back", "Open settings").
-
-Existing text-only actions are migrated whenever their screen is edited.
+- `TextButton` is the light text action: accent label inside a 1dp
+  `outline` border with a transparent fill, 48dp minimum height and 16dp
+  horizontal padding (owner request, 2026-12-05: green text never floats; it
+  always sits inside a button). It serves `AlertDialog` action rows, small
+  row actions and the onboarding "Skip". It is never an option stacked under
+  a filled button ("Choose manually", "Skip for now", "Back", "Open
+  settings"); those are `OutlinedButton`s of the same size.
+- Never pass `border = null` to a `TextButton` and never call the Material
+  `androidx.compose.material3.TextButton` directly: both bring back bare
+  floating text.
 
 Pair the map download dialog actions in one row. Split the available width
 evenly after horizontal margins and spacing. Use the taller label to size

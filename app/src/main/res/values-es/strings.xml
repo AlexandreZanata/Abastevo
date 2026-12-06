@@ -290,6 +290,11 @@
     <string name="onboarding_action_get_started">Comenzar</string>
     <string name="onboarding_action_sync_now">Sincronizar ahora</string>
     <string name="onboarding_action_skip">Omitir por ahora</string>
+    <string name="onboarding_title_prices">Precios de combustibles en todo Brasil</string>
+    <string name="onboarding_title_map">Estaciones en el mapa</string>
+    <string name="onboarding_body_map">Vea las estaciones cercanas con sus precios, detalles y opciones de ruta.</string>
+    <string name="onboarding_action_skip_intro">Omitir</string>
+    <string name="onboarding_step_counter">Paso %1$d de %2$d</string>
     <string name="onboarding_location_prompt_title">¿Encontrar su ciudad automáticamente?</string>
     <string name="onboarding_location_top_title">Tu ciudad</string>
     <string name="onboarding_location_prompt_body">Podemos usar la ubicación del dispositivo una vez para sugerir su ciudad en los precios. También puede elegir manualmente.</string>
