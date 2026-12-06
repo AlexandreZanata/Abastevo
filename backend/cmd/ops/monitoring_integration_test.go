@@ -1,0 +1,146 @@
+//go:build integration
+
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
+)
+
+// TestScheduledEvaluationOnTheReadOnlyRole drives `ops monitoring eval` the
+// way the CronJob does: the role from infra/db/monitoring-role.sql, a ledger
+// file and a webhook. A dead job pages once, stays quiet while it keeps
+// firing, and resolves once an operator acknowledges it.
+func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
+	f := orgtest.New(t)
+	ctx := t.Context()
+	script, err := os.ReadFile("../../../infra/db/monitoring-role.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := "mon_" + strings.ToLower(rand.Text())
+	secret := rand.Text()
+	name := pgx.Identifier{role}.Sanitize()
+	if _, err := f.Admin.Exec(ctx, "CREATE ROLE "+name+" LOGIN NOINHERIT PASSWORD '"+secret+"'"); err != nil {
+		t.Fatal("could not create disposable monitoring role")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if _, err := f.Admin.Exec(cleanup, "DROP OWNED BY "+name+"; DROP ROLE "+name); err != nil {
+			t.Error(err)
+		}
+	})
+	provision := strings.NewReplacer(`:'monitoring_role'`, "'"+role+"'", `:"monitoring_role"`, name).Replace(string(script))
+	for range 2 {
+		if _, err := f.Admin.Exec(ctx, provision); err != nil {
+			t.Fatal("provision:", err)
+		}
+	}
+
+	monitor := f.ScriptRuntimePool(t, role, secret, 2)
+	for _, stmt := range []string{
+		"SELECT payload FROM job_queue LIMIT 1",
+		"SELECT last_error FROM job_queue LIMIT 1",
+		"SELECT reason FROM job_dead_acknowledgements LIMIT 1",
+		"SELECT count(*) FROM organizations",
+		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
+		"UPDATE job_queue SET status = 'done'",
+		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
+	} {
+		if _, err := monitor.Exec(ctx, stmt); err == nil {
+			t.Errorf("monitoring role ran %q", stmt)
+		}
+	}
+
+	admin := platformjobs.NewQueue(f.Admin)
+	if _, err := platformjobs.Enqueue(ctx, f.Admin, "anp-import", []byte(`{}`), "", 1, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	job, err := admin.Claim(ctx, "anp-import", "w-1", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Fail(ctx, job.ID, job.LeaseToken, 0, "anp: essential columns not found"); err != nil {
+		t.Fatal(err)
+	}
+
+	var mu sync.Mutex
+	var delivered []alerts.Alert
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var a alerts.Alert
+		if err := json.Unmarshal(raw, &a); err != nil {
+			t.Errorf("webhook body %q: %v", raw, err)
+		}
+		mu.Lock()
+		delivered = append(delivered, a)
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer hook.Close()
+
+	dsn, err := url.Parse(f.AdminDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dsn.User = url.UserPassword(role, secret)
+	t.Setenv("ANPFUEL_ENV", "development")
+	t.Setenv("ANPFUEL_DATABASE_URL", dsn.String())
+	state := filepath.Join(t.TempDir(), "alerts-state.json")
+	env := func(key string) string {
+		switch key {
+		case "ANPFUEL_MONITORING_WEBHOOK":
+			return hook.URL
+		case "ANPFUEL_MONITORING_STATE":
+			return state
+		}
+		return ""
+	}
+	eval := func() error { return runMonitoring([]string{"eval"}, env) }
+	count := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(delivered)
+	}
+
+	if err := eval(); err == nil {
+		t.Fatal("dead job evaluated as quiet")
+	}
+	if count() != 1 || delivered[0].Name != "jobs_dead" || delivered[0].State != alerts.StateFiring || delivered[0].Detail != "dead=1" {
+		t.Fatalf("first run delivered %+v", delivered)
+	}
+	if err := eval(); err == nil || count() != 1 {
+		t.Fatalf("second run: err %v, %d notices; want still firing and silent", err, count())
+	}
+	if err := admin.AcknowledgeDead(ctx, job.ID, "weekly summary, never a station file", "ops-test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil {
+		t.Fatalf("acknowledged run = %v, want quiet", err)
+	}
+	if count() != 2 || delivered[1].Name != "jobs_dead" || delivered[1].State != alerts.StateResolved {
+		t.Fatalf("resolution delivered %+v", delivered)
+	}
+	info, err := os.Stat(state)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("ledger file = %v, %v", info, err)
+	}
+}

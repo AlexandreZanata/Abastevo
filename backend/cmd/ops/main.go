@@ -78,7 +78,7 @@ const usage = `usage:
   ops moderation block --case <id> --reason <text> [--operator <id>]
   ops privacy erase --contributor <id> --reason <text> [--client-key <k>] [--operator <id>]
   ops privacy replay --contributor <id> [--operator <id>]
-  ops monitoring eval [--webhook <url>] [--backup-manifest <path>]
+  ops monitoring eval [--webhook <url>] [--backup-manifest <path>] [--state <path>] [--repeat <duration>]
   ops jobs dead [--limit <n>]
   ops jobs ack-dead --reason <text> [--operator <id>] <job-uuid>...
   ops evidence-url --case <id> --evidence-id <id> [--operator <id>]

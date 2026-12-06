@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -13,16 +14,26 @@ import (
 )
 
 // Monitoring thresholds (INFRASTRUCTURE_PLAN budgets): oldest queued
-// job past 5 minutes warns, any dead-lettered job pages, backup
-// manifests older than 26 hours page.
+// job past 5 minutes warns, any unacknowledged dead job pages, backup
+// manifests older than 26 hours page. A rule that keeps firing reminds
+// once per repeat interval (default 4 hours) when a ledger is kept.
 const (
 	stuckJobThreshold = 5 * time.Minute
 	backupFreshHours  = 26
+	defaultRepeat     = 4 * time.Hour
+	evalFailedRule    = "eval_failed"
 )
+
+// errDBDown stops the database-backed checks once db_down fired in the
+// same run: db_down already pages, and the checks after it stay unknown
+// rather than green.
+var errDBDown = errors.New("database unreachable")
 
 type monitoringArgs struct {
 	webhook  string
 	manifest string
+	state    string
+	repeat   time.Duration
 }
 
 func parseMonitoringArgs(args []string) (monitoringArgs, error) {
@@ -30,8 +41,16 @@ func parseMonitoringArgs(args []string) (monitoringArgs, error) {
 	var m monitoringArgs
 	fs.StringVar(&m.webhook, "webhook", "", "operator webhook URL for fired alerts (optional)")
 	fs.StringVar(&m.manifest, "backup-manifest", "", "newest backup manifest for the freshness rule (optional)")
+	fs.StringVar(&m.state, "state", "", "ledger file shared by scheduled runs (optional)")
+	fs.DurationVar(&m.repeat, "repeat", defaultRepeat, "reminder interval for a rule that keeps firing")
 	if err := fs.Parse(args); err != nil {
 		return monitoringArgs{}, err
+	}
+	if fs.NArg() != 0 {
+		return monitoringArgs{}, fmt.Errorf("unexpected arguments %q", fs.Args())
+	}
+	if m.repeat < 5*time.Minute {
+		return monitoringArgs{}, errors.New("--repeat must be at least 5m")
 	}
 	return m, nil
 }
@@ -50,13 +69,25 @@ func runMonitoring(args []string, getenv func(string) string) error {
 	if v := getenv("ANPFUEL_BACKUP_MANIFEST"); parsed.manifest == "" && v != "" {
 		parsed.manifest = v
 	}
-	return monitoringEval(parsed, getenv)
+	if v := getenv("ANPFUEL_MONITORING_STATE"); parsed.state == "" && v != "" {
+		parsed.state = v
+	}
+	return monitoringEval(parsed)
 }
 
 // monitoringEval runs every monitoring rule once against live state and
-// notifies the operator route for new firings. Exit 0 when quiet, exit
-// 1 when anything fired (cron integration treats non-zero as page).
-func monitoringEval(m monitoringArgs, _ func(string) string) error {
+// notifies the operator route. Exit 0 when nothing is firing, exit 1 when
+// anything is (cron integration treats non-zero as page). With --state the
+// ledger file carries dedupe and resolution between scheduled runs.
+func monitoringEval(m monitoringArgs) error {
+	var ledger *alerts.Ledger
+	if m.state != "" {
+		loaded, err := alerts.LoadLedger(m.state)
+		if err != nil {
+			return err
+		}
+		ledger = loaded
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	pool, _, err := openPool(ctx)
@@ -66,48 +97,32 @@ func monitoringEval(m monitoringArgs, _ func(string) string) error {
 	defer pool.Close()
 	queue := platformjobs.NewQueue(pool.Underlying())
 
-	var notifier alerts.Notifier = alerts.LogNotifier{Log: func(msg string, args ...any) {
+	logRoute := alerts.LogNotifier{Log: func(msg string, args ...any) {
 		fmt.Fprintln(os.Stderr, msg, args)
 	}}
+	var notifier alerts.Notifier = logRoute
 	if m.webhook != "" {
-		notifier = multiNotifier{
-			Notifier: alerts.LogNotifier{Log: func(msg string, args ...any) {
-				fmt.Fprintln(os.Stderr, msg, args)
-			}},
-			extra: alerts.WebhookNotifier{URL: m.webhook},
+		notifier = multiNotifier{Notifier: logRoute, extra: alerts.WebhookNotifier{URL: m.webhook}}
+	}
+	dbDown := false
+	dbCheck := func(check func(context.Context) (bool, string, error)) func(context.Context) (bool, string, error) {
+		return func(ctx context.Context) (bool, string, error) {
+			if dbDown {
+				return false, "", errDBDown
+			}
+			return check(ctx)
 		}
 	}
-	rules := []alerts.Rule{
-		{
-			Name: "db_down", Severity: alerts.SeverityCritical,
-			Check: func(ctx context.Context) (bool, string, error) {
-				if err := pool.Ping(ctx); err != nil {
-					return true, "code=db_unreachable", nil
-				}
-				return false, "", nil
-			},
+	rules := []alerts.Rule{{
+		Name: "db_down", Severity: alerts.SeverityCritical,
+		Check: func(ctx context.Context) (bool, string, error) {
+			if err := pool.Ping(ctx); err != nil {
+				dbDown = true
+				return true, "code=db_unreachable", nil
+			}
+			return false, "", nil
 		},
-		{
-			Name: "jobs_dead", Severity: alerts.SeverityCritical,
-			Check: func(ctx context.Context) (bool, string, error) {
-				_, dead, _, err := queue.Backlog(ctx)
-				if err != nil {
-					return false, "", err
-				}
-				return deadRule(dead)
-			},
-		},
-		{
-			Name: "jobs_stuck", Severity: alerts.SeverityWarning,
-			Check: func(ctx context.Context) (bool, string, error) {
-				queued, _, oldest, err := queue.Backlog(ctx)
-				if err != nil {
-					return false, "", err
-				}
-				return stuckRule(queued, oldest, time.Now())
-			},
-		},
-	}
+	}}
 	if m.manifest != "" {
 		manifest := m.manifest
 		rules = append(rules, alerts.Rule{
@@ -117,19 +132,88 @@ func monitoringEval(m monitoringArgs, _ func(string) string) error {
 			},
 		})
 	}
-	ev := &alerts.Evaluator{Rules: rules, Notifier: notifier}
-	fired, err := ev.Eval(ctx)
-	if err != nil {
-		return err
+	rules = append(rules, alerts.Rule{
+		Name: "jobs_dead", Severity: alerts.SeverityCritical, RenotifyOnChange: true,
+		Check: dbCheck(func(ctx context.Context) (bool, string, error) {
+			_, dead, _, err := queue.Backlog(ctx)
+			if err != nil {
+				return false, "", err
+			}
+			return deadRule(dead)
+		}),
+	}, alerts.Rule{
+		Name: "jobs_stuck", Severity: alerts.SeverityWarning,
+		Check: dbCheck(func(ctx context.Context) (bool, string, error) {
+			queued, _, oldest, err := queue.Backlog(ctx)
+			if err != nil {
+				return false, "", err
+			}
+			return stuckRule(queued, oldest, time.Now())
+		}),
+	})
+
+	notices, firing, evalErr := runChecks(ctx, rules, notifier, ledger, m.repeat, time.Now)
+	for _, a := range notices {
+		fmt.Fprintf(os.Stdout, "%s name=%s severity=%s detail=%s\n", strings.ToUpper(a.State), a.Name, a.Severity, a.Detail)
 	}
-	for _, a := range fired {
-		fmt.Fprintf(os.Stdout, "FIRING name=%s severity=%s detail=%s\n", a.Name, a.Severity, a.Detail)
+	if ledger != nil {
+		if err := ledger.Save(m.state); err != nil {
+			return errors.Join(evalErr, err)
+		}
+		if names := ledger.Firing(); len(names) > 0 {
+			fmt.Fprintf(os.Stdout, "firing: %s\n", strings.Join(names, ","))
+		}
 	}
-	if len(fired) > 0 {
-		return fmt.Errorf("%d alert(s) firing", len(fired))
+	if evalErr != nil {
+		return evalErr
+	}
+	if firing {
+		return errors.New("alerts firing")
 	}
 	fmt.Fprintln(os.Stdout, "monitoring ok: no alerts firing")
 	return nil
+}
+
+// runChecks evaluates the rules, then the eval_failed meta-rule: it fires
+// when a check could not run (other than behind db_down) and resolves once
+// a full evaluation succeeds. Raw check errors go to the log only; the
+// notice carries the failing rule name as a code. It returns the notices
+// sent, whether anything is firing now, and the evaluation error.
+func runChecks(ctx context.Context, rules []alerts.Rule, notifier alerts.Notifier,
+	ledger *alerts.Ledger, repeat time.Duration, clock func() time.Time) ([]alerts.Alert, bool, error) {
+	for i := range rules {
+		rules[i].Cooldown = repeat
+	}
+	ev := &alerts.Evaluator{Rules: rules, Notifier: notifier, Ledger: ledger, Clock: clock}
+	notices, evalErr := ev.Eval(ctx)
+
+	var checkErr *alerts.CheckError
+	var meta *alerts.Rule
+	switch {
+	case evalErr == nil:
+		meta = &alerts.Rule{Check: func(context.Context) (bool, string, error) { return false, "", nil }}
+	case errors.As(evalErr, &checkErr) && !errors.Is(evalErr, errDBDown):
+		fmt.Fprintln(os.Stderr, "monitoring check failed:", evalErr)
+		detail := "code=check_failed rule=" + checkErr.Rule
+		meta = &alerts.Rule{Check: func(context.Context) (bool, string, error) { return true, detail, nil }}
+	}
+	if meta != nil {
+		meta.Name, meta.Severity, meta.Cooldown, meta.RenotifyOnChange = evalFailedRule, alerts.SeverityCritical, repeat, true
+		more, err := (&alerts.Evaluator{Rules: []alerts.Rule{*meta}, Notifier: notifier, Ledger: ledger, Clock: clock}).Eval(ctx)
+		notices = append(notices, more...)
+		if evalErr == nil {
+			evalErr = err
+		}
+	}
+	firing := false
+	if ledger != nil {
+		firing = len(ledger.Firing()) > 0
+	} else {
+		for _, a := range notices {
+			firing = firing || a.State == alerts.StateFiring
+		}
+	}
+	return notices, firing, evalErr
 }
 
 // deadRule fires when dead-lettered jobs await audited replay.

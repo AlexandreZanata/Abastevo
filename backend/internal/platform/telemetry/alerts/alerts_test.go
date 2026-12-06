@@ -120,7 +120,7 @@ func TestAlertPayloadIsFixedFields(t *testing.T) {
 	}
 	for field := range decoded {
 		switch field {
-		case "name", "severity", "detail", "fired_at":
+		case "name", "severity", "state", "detail", "fired_at":
 		default:
 			t.Errorf("payload leaks extra field %q", field)
 		}
