@@ -232,6 +232,20 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun rejectedCitySelectionNavigatesToLocationPicker() = runTest {
+        coEvery { resolveDeviceLocationUseCase(deviceLocation) } returns
+            ResolveDeviceLocationOutcome.SelectionRejected
+
+        viewModel.navigation.test {
+            viewModel.onResolveDeviceLocation(deviceLocation)
+            assertEquals(OnboardingNavigation.ToLocation, awaitItem())
+        }
+
+        assertFalse(viewModel.uiState.value.isResolvingLocation)
+        coVerify(exactly = 1) { completeLocationPromptUseCase.invoke() }
+    }
+
+    @Test
     fun onboardingLocationPromptIsTheSessionPromptForCityFollow() = runTest {
         val gate = com.anpfuel.app.location.DeviceCityFollowGate()
         every { locationPermissionHandler.hasLocationPermission() } returns false

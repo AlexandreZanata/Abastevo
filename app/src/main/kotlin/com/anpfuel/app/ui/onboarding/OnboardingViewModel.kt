@@ -281,6 +281,7 @@ class OnboardingViewModel @Inject constructor(
                 }
 
                 ResolveDeviceLocationOutcome.MunicipalityNotInCatalog,
+                ResolveDeviceLocationOutcome.SelectionRejected,
                 ResolveDeviceLocationOutcome.RateLimited,
                 ResolveDeviceLocationOutcome.NetworkError,
                 ResolveDeviceLocationOutcome.InvalidGeocodeResponse,

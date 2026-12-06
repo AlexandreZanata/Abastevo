@@ -4,14 +4,17 @@ import com.anpfuel.app.location.LocationPermissionHandler
 import com.anpfuel.application.usecase.location.CatalogMunicipalityItem
 import com.anpfuel.application.usecase.location.LocationMunicipalitiesResult
 import com.anpfuel.application.usecase.location.LocationStatesResult
+import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
 import com.anpfuel.application.usecase.location.SelectLocationUseCase
 import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
+import com.anpfuel.domain.valueobject.DeviceLocation
 import com.anpfuel.domain.valueobject.SurveyWeek
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -223,5 +226,27 @@ class LocationPickerViewModelTest {
         advanceUntilIdle()
 
         assertFalse(gate.isSuppressed)
+    }
+
+    @Test
+    fun rejectedDeviceCitySurfacesCurrentLocationFailure() = runTest {
+        // Play 3.1.1 crash: "use current location" without an imported week.
+        val fix = DeviceLocation.of(-23.5505, -46.6333)
+        every { locationPermissionHandler.hasLocationPermission() } returns true
+        every { locationPermissionHandler.getLastKnownLocation() } returns fix
+        coEvery { resolveDeviceLocationUseCase(fix) } returns
+            ResolveDeviceLocationOutcome.SelectionRejected
+        viewModel = LocationPickerViewModel(
+            selectLocationUseCase,
+            resolveDeviceLocationUseCase,
+            locationPermissionHandler,
+        )
+        advanceUntilIdle()
+
+        viewModel.onUseCurrentLocationClick()
+        advanceUntilIdle()
+
+        assertEquals("location_current_failed", viewModel.uiState.value.locationResolveError)
+        assertFalse(viewModel.uiState.value.isResolvingLocation)
     }
 }

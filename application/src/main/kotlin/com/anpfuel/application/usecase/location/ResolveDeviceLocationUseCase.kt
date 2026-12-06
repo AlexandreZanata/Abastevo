@@ -1,6 +1,7 @@
 package com.anpfuel.application.usecase.location
 
 import com.anpfuel.domain.event.DeviceLocationResolved
+import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.model.ReverseGeocodeResult
 import com.anpfuel.domain.repository.DomainEventPublisher
 import com.anpfuel.domain.repository.ReverseGeocodeOutcome
@@ -17,6 +18,13 @@ sealed interface ResolveDeviceLocationOutcome {
     ) : ResolveDeviceLocationOutcome
 
     data object MunicipalityNotInCatalog : ResolveDeviceLocationOutcome
+
+    /**
+     * The city was found but cannot become the preferred city, for example
+     * BR-006 (no imported survey week yet). Callers fall back to the manual
+     * picker; the rejection never escapes as an exception.
+     */
+    data object SelectionRejected : ResolveDeviceLocationOutcome
     data object RateLimited : ResolveDeviceLocationOutcome
     data object NetworkError : ResolveDeviceLocationOutcome
     data object InvalidGeocodeResponse : ResolveDeviceLocationOutcome
@@ -31,10 +39,14 @@ class ResolveDeviceLocationUseCase(
     suspend operator fun invoke(location: DeviceLocation): ResolveDeviceLocationOutcome {
         return when (val outcome = reverseGeocodeRepository.reverseGeocode(location)) {
             is ReverseGeocodeOutcome.Success -> {
-                val selectLocationResult = selectLocationUseCase.selectLocation(
-                    state = outcome.result.state,
-                    municipality = outcome.result.municipality,
-                )
+                val selectLocationResult = try {
+                    selectLocationUseCase.selectLocation(
+                        state = outcome.result.state,
+                        municipality = outcome.result.municipality,
+                    )
+                } catch (_: DomainException) {
+                    return ResolveDeviceLocationOutcome.SelectionRejected
+                }
                 eventPublisher.publish(
                     DeviceLocationResolved.create(
                         payload = DeviceLocationResolved.Payload(
