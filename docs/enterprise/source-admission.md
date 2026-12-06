@@ -105,7 +105,9 @@ nearby station's value.
 - **Discovery/validators:** scheduled run covers the current and previous survey
   week; the source is not assumed to expose a reliable ETag, so each file is
   content-hashed and the hash is the dedupe identity. A 404 means "not
-  published", not "no prices". An operator correction sweep may request up to
+  published", not "no prices", except that the newest week ended more than
+  three days ago must exist under an admitted name or the job fails as source
+  drift ([runbook](../operations/anp-source-drift.md)). An operator correction sweep may request up to
   five recent weeks in the job payload; older corrections use a controlled
   backfill.
 - **Correction window:** current and previous week on the schedule; a bounded

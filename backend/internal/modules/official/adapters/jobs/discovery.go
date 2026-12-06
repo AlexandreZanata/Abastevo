@@ -26,6 +26,12 @@ const (
 	maxRecentWeeks     = 5
 )
 
+// ErrSourceDrift marks an overdue survey week whose station file is missing
+// under every admitted name: ANP moved or renamed its files, or stopped
+// publishing. The job fails, retries and ends dead, which raises the
+// jobs_dead alert instead of discovery skipping the week forever.
+var ErrSourceDrift = errors.New("discovery: overdue ANP week missing under every admitted file name")
+
 // Discovery probes bounded recent survey weeks and enqueues one import job per
 // changed file content. Content hashing is intentional: the ANP source is not
 // assumed to expose a reliable validator, so a replaced file is detected even
@@ -36,6 +42,11 @@ type Discovery struct {
 	ListingBase string
 	Enqueue     func(ctx context.Context, payload ImportPayload, dedupe string) error
 	Now         func() time.Time
+	// MissingWeekGrace, when positive, is how long after a survey week ends
+	// (Saturday 24:00 UTC) its station file may still be missing. Past it,
+	// the most recent such week missing under every admitted name fails the
+	// job with ErrSourceDrift. Zero keeps every 404 quiet.
+	MissingWeekGrace time.Duration
 }
 
 // ImportPayload is the versioned import job envelope.
@@ -97,9 +108,11 @@ type discoveryPayload struct {
 // Handle probes recent survey weeks for both file kinds. The scheduled run
 // covers the current and previous week; an operator-triggered correction sweep
 // may request up to five weeks in the job payload. A 404 means the week (or
-// that filename variant) is not published and skips quietly; any other probe
-// failure fails the job for retry. The content hash is the dedupe identity, so
-// unchanged bytes converge and replaced bytes create one new job.
+// that filename variant) is not published and skips quietly, except that the
+// most recent week past MissingWeekGrace must exist under some admitted name
+// or the job fails with ErrSourceDrift after enqueueing what it found. Any
+// other probe failure fails the job for retry. The content hash is the dedupe
+// identity, so unchanged bytes converge and replaced bytes create one new job.
 func (d Discovery) Handle(ctx context.Context, job jobs.Job) error {
 	if d.Fetch == nil {
 		return fmt.Errorf("discovery: no fetcher configured")
@@ -121,20 +134,47 @@ func (d Discovery) Handle(ctx context.Context, job jobs.Job) error {
 		}
 	}
 	now := d.now()
+	var drift error
+	checkedOverdue := false
 	for week := 0; week < weeks; week++ {
 		ref := now.AddDate(0, 0, -7*week)
 		start, end := weekStrings(ref)
 		year := start[:4]
 		for _, pattern := range []string{detailPattern, summaryPattern} {
-			if err := d.probeWeekFile(ctx, pattern, year, start, end); err != nil {
+			found, err := d.probeWeekFile(ctx, pattern, year, start, end)
+			if err != nil {
 				return err
+			}
+			if pattern != detailPattern || checkedOverdue || !d.overdue(now, ref) {
+				continue
+			}
+			// Only the most recent overdue week decides: older weeks are
+			// corrections, and their absence was already reported.
+			checkedOverdue = true
+			if !found {
+				drift = fmt.Errorf("%w: %s..%s, probed %s under %s%s/",
+					ErrSourceDrift, start, end,
+					strings.Join(weekFileNames(pattern, start, end), ", "), d.ListingBase, year)
 			}
 		}
 	}
-	return nil
+	return drift
 }
 
-func (d Discovery) probeWeekFile(ctx context.Context, pattern, year, start, end string) error {
+// overdue reports whether the week containing ref ended more than
+// MissingWeekGrace ago.
+func (d Discovery) overdue(now, ref time.Time) bool {
+	if d.MissingWeekGrace <= 0 {
+		return false
+	}
+	weekEnd := WeekStart(ref).AddDate(0, 0, 7)
+	return now.After(weekEnd.Add(d.MissingWeekGrace))
+}
+
+// probeWeekFile probes the admitted names of one file in order and enqueues
+// the first one that exists with changed content. found reports whether any
+// admitted name exists, changed or not.
+func (d Discovery) probeWeekFile(ctx context.Context, pattern, year, start, end string) (found bool, err error) {
 	for _, name := range weekFileNames(pattern, start, end) {
 		rawURL := d.ListingBase + year + "/" + name
 		changed, _, _, sha, err := d.Fetch.ProbeContent(ctx, rawURL, "")
@@ -142,18 +182,18 @@ func (d Discovery) probeWeekFile(ctx context.Context, pattern, year, start, end 
 			if errors.Is(err, source.ErrNotFound) {
 				continue
 			}
-			return err
+			return false, err
 		}
 		if !changed || sha == "" {
-			continue
+			return true, nil
 		}
 		// The import fetches the bytes again and BeginRun treats an identical
 		// checksum as a no-op. Leaving ETag empty avoids a conditional 304
 		// hiding content that changed after this probe.
-		return d.Enqueue(ctx, ImportPayload{
+		return true, d.Enqueue(ctx, ImportPayload{
 			Version: 1, SourceURL: rawURL,
 			SurveyStart: start, SurveyEnd: end,
 		}, "anp-import:"+rawURL+":"+sha)
 	}
-	return nil
+	return false, nil
 }

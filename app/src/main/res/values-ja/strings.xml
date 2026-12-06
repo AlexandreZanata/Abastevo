@@ -290,6 +290,11 @@
     <string name="onboarding_action_get_started">始める</string>
     <string name="onboarding_action_sync_now">今すぐ同期</string>
     <string name="onboarding_action_skip">今はスキップ</string>
+    <string name="onboarding_title_prices">ブラジル全土の燃料価格</string>
+    <string name="onboarding_title_map">地図上のスタンド</string>
+    <string name="onboarding_body_map">近くのスタンドの価格、詳細、ルートを確認できます。</string>
+    <string name="onboarding_action_skip_intro">スキップ</string>
+    <string name="onboarding_step_counter">ステップ %1$d / %2$d</string>
     <string name="onboarding_location_prompt_title">市区町村を自動で見つけますか？</string>
     <string name="onboarding_location_top_title">お住まいの市</string>
     <string name="onboarding_location_prompt_body">価格表示のために、一度だけ端末の位置情報で市区町村を提案できます。手動で選ぶこともできます。</string>
@@ -492,7 +497,7 @@
     <string name="settings_clear_cache_confirm_action">すべて消去</string>
     <string name="settings_attribution_section">データソース</string>
     <string name="settings_anp_attribution_link">ANP公式ページを開く</string>
-    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
+    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
 
     <!-- Share -->
     <string name="settings_share_section">共有</string>

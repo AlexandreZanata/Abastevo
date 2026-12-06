@@ -2,6 +2,7 @@ package com.anpfuel.application.usecase.location
 
 import com.anpfuel.domain.event.CitySelected
 import com.anpfuel.domain.event.DeviceLocationResolved
+import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.model.ReverseGeocodeResult
 import com.anpfuel.domain.model.UserPreferences
 import com.anpfuel.domain.repository.DomainEventPublisher
@@ -82,6 +83,23 @@ class ResolveDeviceLocationUseCaseTest {
 
         assertEquals(ResolveDeviceLocationOutcome.MunicipalityNotInCatalog, outcome)
         coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+        coVerify(exactly = 0) { eventPublisher.publish(any()) }
+    }
+
+    @Test
+    fun returnsSelectionRejectedWhenNoSurveyWeekIsImported() = runTest {
+        // Play 3.1.1 crash: BR-006 escaped every caller's coroutine and killed the app.
+        coEvery { reverseGeocodeRepository.reverseGeocode(location) } returns
+            ReverseGeocodeOutcome.Success(
+                ReverseGeocodeResult(state = BrazilianState.PARANA, municipality = "CURITIBA"),
+            )
+        coEvery {
+            selectLocationUseCase.selectLocation(BrazilianState.PARANA, "CURITIBA")
+        } throws DomainException("BR-006: No successfully imported SurveyWeek is available")
+
+        val outcome = useCase.invoke(location)
+
+        assertEquals(ResolveDeviceLocationOutcome.SelectionRejected, outcome)
         coVerify(exactly = 0) { eventPublisher.publish(any()) }
     }
 

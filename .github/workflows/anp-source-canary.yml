@@ -1,0 +1,67 @@
+# Daily ANP source canary. ANP moved its weekly survey files and renamed them
+# without notice, and both the app and the worker silently stopped finding new
+# weeks. This job checks the live gov.br listing against the shared contract
+# (contracts/testdata/anp-source/source-v1.json) and keeps one open issue while
+# the source drifts, closing it once the source matches again.
+# Runbook: docs/operations/anp-source-drift.md.
+name: anp-source-canary
+
+on:
+  schedule:
+    # Daily at 10:23 UTC (07:23 in Brasília), after ANP's usual Friday
+    # publication has had a night to settle.
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: anp-source-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the live ANP listing against the contract
+        id: canary
+        run: |
+          set +e
+          python3 scripts/anp-source-canary.py --report "$RUNNER_TEMP/anp-canary.md"
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+      - name: Open, update or close the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXIT: ${{ steps.canary.outputs.exit }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="ANP source drift"
+          body="$RUNNER_TEMP/anp-canary.md"
+          printf '\nRun: %s\n' "$RUN_URL" >> "$body"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          case "$EXIT" in
+            0)
+              if [ -n "$open" ]; then
+                gh issue comment "$open" --body-file "$body"
+                gh issue close "$open" --reason completed
+              fi
+              ;;
+            1)
+              if [ -n "$open" ]; then
+                gh issue comment "$open" --body-file "$body"
+              else
+                gh issue create --title "$title" --body-file "$body"
+              fi
+              exit 1
+              ;;
+            *)
+              echo "canary usage error (exit $EXIT)"
+              exit 1
+              ;;
+          esac

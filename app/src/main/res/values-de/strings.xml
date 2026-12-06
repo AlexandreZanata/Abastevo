@@ -290,6 +290,11 @@
     <string name="onboarding_action_get_started">Loslegen</string>
     <string name="onboarding_action_sync_now">Jetzt synchronisieren</string>
     <string name="onboarding_action_skip">Vorerst überspringen</string>
+    <string name="onboarding_title_prices">Kraftstoffpreise in ganz Brasilien</string>
+    <string name="onboarding_title_map">Tankstellen auf der Karte</string>
+    <string name="onboarding_body_map">Sehen Sie Tankstellen in Ihrer Nähe mit Preisen, Details und Routenoptionen.</string>
+    <string name="onboarding_action_skip_intro">Überspringen</string>
+    <string name="onboarding_step_counter">Schritt %1$d von %2$d</string>
     <string name="onboarding_location_prompt_title">Ihre Stadt automatisch finden?</string>
     <string name="onboarding_location_top_title">Deine Stadt</string>
     <string name="onboarding_location_prompt_body">Wir können Ihren Standort einmalig nutzen, um Ihre Stadt für Preise vorzuschlagen. Sie können auch manuell wählen.</string>
@@ -492,7 +497,7 @@
     <string name="settings_clear_cache_confirm_action">Alles löschen</string>
     <string name="settings_attribution_section">Datenquelle</string>
     <string name="settings_anp_attribution_link">Offizielle ANP-Seite öffnen</string>
-    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
+    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
 
     <!-- Share -->
     <string name="settings_share_section">Teilen</string>

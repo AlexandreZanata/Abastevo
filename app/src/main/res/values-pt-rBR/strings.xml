@@ -411,6 +411,11 @@
     <string name="onboarding_action_get_started">Começar</string>
     <string name="onboarding_action_sync_now">Sincronizar agora</string>
     <string name="onboarding_action_skip">Pular por enquanto</string>
+    <string name="onboarding_title_prices">Preços de combustíveis em todo o Brasil</string>
+    <string name="onboarding_title_map">Postos no mapa</string>
+    <string name="onboarding_body_map">Veja os postos perto de você com preços, detalhes e opções de rota.</string>
+    <string name="onboarding_action_skip_intro">Pular</string>
+    <string name="onboarding_step_counter">Passo %1$d de %2$d</string>
     <string name="onboarding_location_prompt_title">Encontrar sua cidade automaticamente?</string>
     <string name="onboarding_location_top_title">Sua cidade</string>
     <string name="onboarding_location_prompt_body">Podemos usar a localização do dispositivo uma vez para sugerir sua cidade nos preços. Você também pode escolher manualmente.</string>
@@ -620,7 +625,7 @@
     <string name="settings_clear_cache_confirm_action">Limpar tudo</string>
     <string name="settings_attribution_section">Fonte dos dados</string>
     <string name="settings_anp_attribution_link">Abrir página oficial da ANP</string>
-    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
+    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
 
     <!-- Compartilhar -->
     <string name="settings_share_section">Compartilhar</string>

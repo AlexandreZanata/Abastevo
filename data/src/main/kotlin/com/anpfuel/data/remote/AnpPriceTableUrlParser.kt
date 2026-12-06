@@ -8,22 +8,21 @@ import java.util.UUID
 
 /**
  * Parses ANP XLSX URLs and file names into domain [PriceTable] metadata (BR-001, UC-001).
- * Supports canonical and legacy gov.br filename variants (Phase 12.2.5).
+ * Supports the current, legacy and irregular gov.br filename variants.
  */
 object AnpPriceTableUrlParser {
 
-    private val CANONICAL_PATTERN = Regex(
-        """arquivos-lpc/\d{4}/(resumo[_-]semanal|revendas)[_-]lpc[_-](\d{4}-\d{2}-\d{2})[-_](\d{4}-\d{2}-\d{2})(?:-\d+)?\.xlsx""",
-        RegexOption.IGNORE_CASE,
-    )
-
-    private val LEGACY_HYPHEN_PATTERN = Regex(
-        """arquivos-lpc/\d{4}/(resumo[_-]semanal|revendas)[_-]lpc[_-](\d{4}-\d{2}-\d{2})[-_](\d{4}-\d{2}-\d{2})\.xlsx""",
-        RegexOption.IGNORE_CASE,
-    )
-
-    private val DOT_DATE_PATTERN = Regex(
-        """arquivos-lpc/\d{4}/(resumo[_-]semanal|revendas)[_-]lpc[_-](\d{4})\.(\d{2})\.(\d{2})[_-](\d{4})\.(\d{2})\.(\d{2})\.xlsx""",
+    /**
+     * Year-month-day ranges with any of the separators ANP has used: ISO
+     * (`2026-06-07_2026-06-13`), underscore dates (`2026_11_29-2026_12_05`,
+     * the shape since 2026-10-11), mixed (`2026_11_15_2026-11-21`), dotted
+     * (`2024.12.22_2024.12.28`) and unpadded days (`2026-08-30-2026-09-5`),
+     * plus the duplicate-upload `-1` suffix. Observed names are pinned in
+     * `contracts/testdata/anp-source/source-v1.json`.
+     */
+    private val SEPARATED_DATE_PATTERN = Regex(
+        """arquivos-lpc/\d{4}/(resumo[_-]semanal|revendas)[_-]lpc[_-]""" +
+            """(\d{4})[-_.](\d{1,2})[-_.](\d{1,2})[-_](\d{4})[-_.](\d{1,2})[-_.](\d{1,2})(?:-\d+)?\.xlsx""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -38,9 +37,7 @@ object AnpPriceTableUrlParser {
     )
 
     fun isPriceTableUrl(url: String): Boolean =
-        CANONICAL_PATTERN.containsMatchIn(url) ||
-            LEGACY_HYPHEN_PATTERN.containsMatchIn(url) ||
-            DOT_DATE_PATTERN.containsMatchIn(url) ||
+        SEPARATED_DATE_PATTERN.containsMatchIn(url) ||
             COMPACT_DATE_PATTERN.containsMatchIn(url) ||
             LPC_FILE_PATTERN.containsMatchIn(url)
 
@@ -72,30 +69,13 @@ object AnpPriceTableUrlParser {
     }
 
     private fun parseUrlMetadata(sourceUrl: String): ParsedUrlMetadata? {
-        CANONICAL_PATTERN.find(sourceUrl)?.let { match ->
+        SEPARATED_DATE_PATTERN.find(sourceUrl)?.let { match ->
             val tableType = tableTypeFromToken(match.groupValues[1]) ?: return null
+            val group = match.groupValues
             return ParsedUrlMetadata(
                 tableType = tableType,
-                startDate = match.groupValues[2],
-                endDate = match.groupValues[3],
-            )
-        }
-
-        LEGACY_HYPHEN_PATTERN.find(sourceUrl)?.let { match ->
-            val tableType = tableTypeFromToken(match.groupValues[1]) ?: return null
-            return ParsedUrlMetadata(
-                tableType = tableType,
-                startDate = match.groupValues[2],
-                endDate = match.groupValues[3],
-            )
-        }
-
-        DOT_DATE_PATTERN.find(sourceUrl)?.let { match ->
-            val tableType = tableTypeFromToken(match.groupValues[1]) ?: return null
-            return ParsedUrlMetadata(
-                tableType = tableType,
-                startDate = "${match.groupValues[2]}-${match.groupValues[3]}-${match.groupValues[4]}",
-                endDate = "${match.groupValues[5]}-${match.groupValues[6]}-${match.groupValues[7]}",
+                startDate = isoDate(group[2], group[3], group[4]),
+                endDate = isoDate(group[5], group[6], group[7]),
             )
         }
 
@@ -110,6 +90,9 @@ object AnpPriceTableUrlParser {
 
         return null
     }
+
+    private fun isoDate(year: String, month: String, day: String): String =
+        "$year-${month.padStart(2, '0')}-${day.padStart(2, '0')}"
 
     private fun tableTypeFromToken(typeToken: String): PriceTableType? =
         when (typeToken.lowercase().replace("-", "_")) {

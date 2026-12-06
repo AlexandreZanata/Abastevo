@@ -290,6 +290,11 @@
     <string name="onboarding_action_get_started">Comenzar</string>
     <string name="onboarding_action_sync_now">Sincronizar ahora</string>
     <string name="onboarding_action_skip">Omitir por ahora</string>
+    <string name="onboarding_title_prices">Precios de combustibles en todo Brasil</string>
+    <string name="onboarding_title_map">Estaciones en el mapa</string>
+    <string name="onboarding_body_map">Vea las estaciones cercanas con sus precios, detalles y opciones de ruta.</string>
+    <string name="onboarding_action_skip_intro">Omitir</string>
+    <string name="onboarding_step_counter">Paso %1$d de %2$d</string>
     <string name="onboarding_location_prompt_title">¿Encontrar su ciudad automáticamente?</string>
     <string name="onboarding_location_top_title">Tu ciudad</string>
     <string name="onboarding_location_prompt_body">Podemos usar la ubicación del dispositivo una vez para sugerir su ciudad en los precios. También puede elegir manualmente.</string>
@@ -492,7 +497,7 @@
     <string name="settings_clear_cache_confirm_action">Borrar todo</string>
     <string name="settings_attribution_section">Fuente de datos</string>
     <string name="settings_anp_attribution_link">Abrir página oficial de la ANP</string>
-    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
+    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
 
     <!-- Share -->
     <string name="settings_share_section">Compartir</string>

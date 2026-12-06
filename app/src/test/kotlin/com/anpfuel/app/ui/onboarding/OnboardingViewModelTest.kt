@@ -95,21 +95,44 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun introPagesWalkFourStepsEndingOnWeekChoice() = runTest {
-        assertEquals(4, OnboardingViewModel.PAGE_COUNT)
+    fun introPagesWalkFiveStepsEndingOnWeekChoice() = runTest {
+        assertEquals(
+            listOf(
+                OnboardingPage.PRICES,
+                OnboardingPage.MAP,
+                OnboardingPage.OFFLINE,
+                OnboardingPage.CONTRIBUTE,
+                OnboardingPage.WEEK_CHOICE,
+            ),
+            OnboardingPage.entries,
+        )
+        assertEquals(OnboardingPage.entries.size, OnboardingViewModel.PAGE_COUNT)
 
-        viewModel.onNextPage()
-        viewModel.onNextPage()
-        viewModel.onNextPage()
-        assertEquals(3, viewModel.uiState.value.pageIndex)
+        repeat(4) { viewModel.onNextPage() }
+        assertEquals(4, viewModel.uiState.value.pageIndex)
+        assertEquals(OnboardingPage.WEEK_CHOICE, viewModel.uiState.value.page)
         assertTrue(viewModel.uiState.value.isOnLastPage)
 
         viewModel.onNextPage()
-        assertEquals(3, viewModel.uiState.value.pageIndex)
+        assertEquals(4, viewModel.uiState.value.pageIndex)
 
         viewModel.onPreviousPage()
-        assertEquals(2, viewModel.uiState.value.pageIndex)
+        assertEquals(3, viewModel.uiState.value.pageIndex)
         assertFalse(viewModel.uiState.value.isOnLastPage)
+    }
+
+    @Test
+    fun skipIntroJumpsToWeekChoiceWithoutLeavingTheIntro() = runTest {
+        viewModel.onNextPage()
+
+        viewModel.onSkipIntro()
+
+        val state = viewModel.uiState.value
+        assertEquals(OnboardingStep.INTRO, state.step)
+        assertEquals(OnboardingPage.WEEK_CHOICE, state.page)
+        assertTrue(state.isOnLastPage)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { completeOnboardingUseCase.skipSync() }
     }
 
     @Test
@@ -228,6 +251,20 @@ class OnboardingViewModelTest {
             assertEquals(OnboardingNavigation.ToLocation, awaitItem())
         }
 
+        coVerify(exactly = 1) { completeLocationPromptUseCase.invoke() }
+    }
+
+    @Test
+    fun rejectedCitySelectionNavigatesToLocationPicker() = runTest {
+        coEvery { resolveDeviceLocationUseCase(deviceLocation) } returns
+            ResolveDeviceLocationOutcome.SelectionRejected
+
+        viewModel.navigation.test {
+            viewModel.onResolveDeviceLocation(deviceLocation)
+            assertEquals(OnboardingNavigation.ToLocation, awaitItem())
+        }
+
+        assertFalse(viewModel.uiState.value.isResolvingLocation)
         coVerify(exactly = 1) { completeLocationPromptUseCase.invoke() }
     }
 

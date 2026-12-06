@@ -1,0 +1,98 @@
+package jobs
+
+import (
+	"encoding/json"
+	"os"
+	"slices"
+	"testing"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/source"
+)
+
+// anpSourceContract is the shared ANP source contract also read by the
+// Android data tests and scripts/anp-source-canary.py.
+const anpSourceContractPath = "../../../../../../contracts/testdata/anp-source/source-v1.json"
+
+type anpSourceContract struct {
+	FormatVersion int    `json:"format_version"`
+	Host          string `json:"host"`
+	PriceRoot     string `json:"price_root"`
+	ListingURL    string `json:"listing_url"`
+	FilesBase     string `json:"files_base"`
+	RetiredRoots  []struct {
+		Root string `json:"root"`
+	} `json:"retired_roots"`
+	FileNames []struct {
+		ID              string `json:"id"`
+		Year            string `json:"year"`
+		File            string `json:"file"`
+		Kind            string `json:"kind"`
+		Start           string `json:"start"`
+		End             string `json:"end"`
+		BackendPredicts bool   `json:"backend_predicts"`
+	} `json:"file_names"`
+}
+
+func loadANPSourceContract(t *testing.T) anpSourceContract {
+	t.Helper()
+	raw, err := os.ReadFile(anpSourceContractPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c anpSourceContract
+	if err := json.Unmarshal(raw, &c); err != nil {
+		t.Fatal(err)
+	}
+	if c.FormatVersion != 1 {
+		t.Fatalf("format_version = %d, want 1", c.FormatVersion)
+	}
+	return c
+}
+
+func TestANPSourceConstantsFollowContract(t *testing.T) {
+	c := loadANPSourceContract(t)
+	if source.ANPHost != c.Host || source.ANPPriceRoot != c.PriceRoot ||
+		source.ANPListingURL != c.ListingURL || source.ANPFilesBase != c.FilesBase {
+		t.Fatalf("source constants %q %q %q %q drifted from contract %q %q %q %q",
+			source.ANPHost, source.ANPPriceRoot, source.ANPListingURL, source.ANPFilesBase,
+			c.Host, c.PriceRoot, c.ListingURL, c.FilesBase)
+	}
+	allow := source.DefaultAllowlist()
+	if e, err := source.Match(allow, c.ListingURL); err != nil || e.Kind != source.KindListing {
+		t.Errorf("listing %q = %+v, %v; want listing entry", c.ListingURL, e, err)
+	}
+	for _, retired := range c.RetiredRoots {
+		raw := "https://" + c.Host + retired.Root + "arquivos-lpc/2026/revendas_lpc_2026-10-04_2026-10-10.xlsx"
+		if _, err := source.Match(allow, raw); err == nil {
+			t.Errorf("retired root still allowlisted: %s", retired.Root)
+		}
+	}
+}
+
+// Every file name the worker is expected to find must be allowlisted under
+// the right kind and be one of the names discovery actually probes for its
+// week; otherwise the week is silently missed.
+func TestDiscoveryPredictsContractFileNames(t *testing.T) {
+	c := loadANPSourceContract(t)
+	predicted := 0
+	for _, v := range c.FileNames {
+		if !v.BackendPredicts {
+			continue
+		}
+		predicted++
+		pattern, kind := detailPattern, source.KindStationDetail
+		if v.Kind == "weekly_summary" {
+			pattern, kind = summaryPattern, source.KindWeeklySummary
+		}
+		raw := c.FilesBase + v.Year + "/" + v.File
+		if e, err := source.Match(source.DefaultAllowlist(), raw); err != nil || e.Kind != kind {
+			t.Errorf("%s: %q = %+v, %v; want %s entry", v.ID, raw, e, err, kind)
+		}
+		if names := weekFileNames(pattern, v.Start, v.End); !slices.Contains(names, v.File) {
+			t.Errorf("%s: discovery probes %v, never %q", v.ID, names, v.File)
+		}
+	}
+	if predicted == 0 {
+		t.Fatal("contract lists no backend-predicted file names")
+	}
+}

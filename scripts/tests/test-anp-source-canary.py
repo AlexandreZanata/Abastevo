@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Offline checks for scripts/anp-source-canary.py (synthetic listings, no network)."""
+import contextlib
+import datetime as dt
+import importlib.util
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("canary", ROOT / "scripts/anp-source-canary.py")
+canary = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(canary)
+
+CONTRACT_PATH = ROOT / "contracts/testdata/anp-source/source-v1.json"
+CONTRACT = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+BASE = CONTRACT["files_base"]
+RETIRED_BASE = "https://www.gov.br" + CONTRACT["retired_roots"][0]["root"] + "arquivos-lpc/"
+TODAY = dt.date(2026, 12, 6)
+
+
+def listing(*weeks, base=BASE, header=True):
+    """A minimal gov.br-shaped listing: one header and two links per week."""
+    parts = ["<html><body>"]
+    for start, end, station, summary in weeks:
+        s, e = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+        if header:
+            parts.append(f"<h3>{s.day}/{s.month:02d}/{s.year} a {e.day}/{e.month}/{e.year}</h3>")
+        parts.append(f'<ul><li><a href="{base}{s.year}/{summary}">Preços médios semanais</a></li>')
+        parts.append(f'<li><a href="{base}{s.year}/{station}">Preços por posto revendedor</a></li></ul>')
+    parts.append("</body></html>")
+    return "\n".join(parts)
+
+
+CURRENT = ("2026-11-29", "2026-12-05",
+           "revendas_lpc_2026_11_29-2026_12_05.xlsx", "resumo_semanal_lpc_2026_11_29-2026_12_05.xlsx")
+PREVIOUS = ("2026-11-22", "2026-11-28",
+            "revendas_lpc_2026_11_22-2026_11_28.xlsx", "resumo_semanal_lpc_2026_11_22-2026_11_28.xlsx")
+
+
+def codes(findings):
+    return sorted(f.split(":", 1)[0] for f in findings)
+
+
+class ContractVectors(unittest.TestCase):
+    def test_parser_and_backend_names_agree_with_every_vector(self):
+        for vector in CONTRACT["file_names"]:
+            with self.subTest(vector["id"]):
+                kind, start, end = canary.parse_file_name(vector["file"])
+                self.assertEqual((kind, start.isoformat(), end.isoformat()),
+                                 (vector["kind"], vector["start"], vector["end"]))
+                predicted = vector["file"] in canary.backend_names(kind, start, end)
+                self.assertEqual(predicted, vector["backend_predicts"])
+
+    def test_rejects_non_week_ranges_and_foreign_names(self):
+        for name in ("revendas_lpc_2026-01-01_2026-01-31.xlsx", "resumo_semanal_triad_2022-09-18_2022-09-24.xlsx",
+                     "agendadirigentesate2020.xlsx", "revendas_lpc_2026-02-30_2026-03-06.xlsx"):
+            self.assertIsNone(canary.parse_file_name(name), name)
+
+
+class ListingChecks(unittest.TestCase):
+    def test_healthy_listing_has_no_findings(self):
+        findings, newest = canary.check(CONTRACT, listing(CURRENT, PREVIOUS), TODAY)
+        self.assertEqual(findings, [])
+        self.assertEqual(newest["end"], "2026-12-05")
+        self.assertTrue(newest["url"].endswith(CURRENT[2]))
+
+    def test_links_under_a_moved_root_are_drift(self):
+        findings, _ = canary.check(CONTRACT, listing(CURRENT, base=RETIRED_BASE), TODAY)
+        self.assertIn("OFF_ROOT", codes(findings))
+
+    def test_newest_week_with_unknown_name_shape_reads_as_stale(self):
+        renamed = ("2026-11-29", "2026-12-05", "revendas-lpc-29112026-05122026.xlsx", "resumo-lpc-29112026.xlsx")
+        old = ("2026-11-15", "2026-11-21",
+               "revendas_lpc_2026_11_15-2026_11_21.xlsx", "resumo_semanal_lpc_2026_11_15-2026_11_21.xlsx")
+        findings, newest = canary.check(CONTRACT, listing(renamed, old), dt.date(2026, 12, 6) + dt.timedelta(days=10))
+        self.assertIn("STALE", codes(findings))
+        self.assertEqual(newest["end"], "2026-11-21")
+
+    def test_parseable_name_the_worker_does_not_probe_is_a_backend_miss(self):
+        hyphens = ("2026-11-29", "2026-12-05",
+                   "revendas-lpc-2026-11-29-2026-12-05.xlsx", "resumo_semanal_lpc_2026_11_29-2026_12_05.xlsx")
+        findings, _ = canary.check(CONTRACT, listing(hyphens), TODAY)
+        self.assertEqual(codes(findings), ["BACKEND_MISS"])
+
+    def test_missing_week_header_breaks_the_app_week_picker(self):
+        findings, _ = canary.check(CONTRACT, listing(CURRENT, header=False), TODAY)
+        self.assertEqual(codes(findings), ["NO_WEEK_HEADER"])
+
+    def test_missing_summary_is_reported(self):
+        page = listing(CURRENT).replace(CURRENT[3], "outro_arquivo.xlsx")
+        findings, _ = canary.check(CONTRACT, page, TODAY)
+        self.assertEqual(codes(findings), ["NO_SUMMARY"])
+
+    def test_page_without_workbooks_is_drift(self):
+        findings, newest = canary.check(CONTRACT, "<html><body><p>Página não encontrada</p></body></html>", TODAY)
+        self.assertEqual(codes(findings), ["NO_FILES"])
+        self.assertIsNone(newest)
+
+    def test_relative_links_resolve_against_the_listing(self):
+        root = CONTRACT["price_root"]
+        page = listing(CURRENT).replace("https://www.gov.br" + root, root)
+        findings, _ = canary.check(CONTRACT, page, TODAY)
+        self.assertEqual(findings, [])
+
+
+class CommandLine(unittest.TestCase):
+    def run_main(self, page):
+        with tempfile.TemporaryDirectory() as tmp:
+            listing_file, report = Path(tmp, "listing.html"), Path(tmp, "report.md")
+            listing_file.write_text(page, encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = canary.main(["--listing-file", str(listing_file), "--today", TODAY.isoformat(),
+                                    "--report", str(report)])
+            return code, out.getvalue(), report.read_text(encoding="utf-8")
+
+    def test_exit_codes_and_report(self):
+        code, out, report = self.run_main(listing(CURRENT))
+        self.assertEqual(code, 0)
+        self.assertIn("source matches the contract", out)
+        self.assertTrue(report.startswith("## ANP source OK"))
+
+        code, out, report = self.run_main(listing(CURRENT, base=RETIRED_BASE))
+        self.assertEqual(code, 1)
+        self.assertIn("OFF_ROOT", out)
+        self.assertTrue(report.startswith("## ANP source drift"))
+        self.assertIn("source-v1.json", report)
+
+    def test_unreadable_contract_is_a_usage_error(self):
+        with contextlib.redirect_stdout(io.StringIO()), tempfile.TemporaryDirectory() as tmp:
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = canary.main(["--contract", str(Path(tmp, "missing.json")), "--listing-file", "x"])
+        self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

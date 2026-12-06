@@ -27,7 +27,7 @@ can change between visits.
 
 ## What the ANP price survey is
 
-The [ANP Fuel Price Survey](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/informacoes-levantamento-de-precos-de-combustiveis)
+The [ANP Fuel Price Survey](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/precos-revenda-e-de-distribuicao-combustiveis/informacoes-levantamento-de-precos-de-combustiveis)
 tracks the retail prices consumers pay. It covers automotive fuels including
 regular gasoline, gasoline with additives (gasolina aditivada), hydrous ethanol
 (E100), diesel and CNG (compressed natural gas for vehicles, called GNV in
@@ -41,7 +41,7 @@ survey visits a sample of those stations.
 
 - The survey selects locations based on factors such as income, population,
   vehicle fleet size and number of stations.
-- Under the [methodology published by ANP](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/arquivos-metodologia/metodologia-coleta.pdf),
+- Under the [methodology published by ANP](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/precos-revenda-e-de-distribuicao-combustiveis/arquivos-metodologia/metodologia-coleta.pdf),
   the survey team randomly chooses the stations to visit each week in each
   surveyed municipality, taking geographic coverage into account.
 
