@@ -40,6 +40,7 @@
 | Monitoring | [monitoring.md](monitoring.md) |
 | Edge cache | [edge-cache.md](edge-cache.md) |
 | Operator access | [operator-access.md](operator-access.md) |
+| ANP weekly survey source drift | [anp-source-drift.md](anp-source-drift.md) |
 | Daily station registry sync | [registry-daily-sync.md](registry-daily-sync.md), [registry-runs.md](registry-runs.md), [dou-editions.md](dou-editions.md) |
 | Moderation | [moderation-feedback.md](moderation-feedback.md), [moderation-profiles.md](moderation-profiles.md) |
 | Static map overlay | [map-static-overlay.md](map-static-overlay.md) |

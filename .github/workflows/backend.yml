@@ -20,6 +20,8 @@ on:
       - scripts/audit-anp-source-census.py
       - scripts/audit-enforcement-privacy.py
       - scripts/tests/test-anp-source-census.py
+      - scripts/anp-source-canary.py
+      - scripts/tests/test-anp-source-canary.py
       - scripts/tests/test-enforcement-privacy.py
       - .github/workflows/backend.yml
       - .github/workflows/release-staging.yml
@@ -66,6 +68,7 @@ jobs:
       - name: Synthetic source census and privacy regressions
         run: |
           python3 scripts/tests/test-anp-source-census.py
+          python3 scripts/tests/test-anp-source-canary.py
           python3 scripts/tests/test-enforcement-privacy.py
       - name: Integration legs cover every test exactly once
         run: python3 scripts/tests/test-backend-integration-shard.py
