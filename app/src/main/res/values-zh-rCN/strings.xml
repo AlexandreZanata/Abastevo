@@ -1543,7 +1543,7 @@
     <string name="auth_error_public_name">请输入 2 至 40 个字符，至少包含两个字母，最多包含四个数字。请选择非保留名称。</string>
     <string name="auth_error_address_linked">此电子邮箱已关联到账户。请使用密钥登录或恢复密钥。</string>
     <string name="auth_error_recovery_no_account">没有账户使用此恢复用电子邮箱。</string>
-    <string name="auth_error_provider_email_in_use">此 Google 电子邮箱已关联到 Abastevo 账户。请使用该账户的密钥登录或恢复密钥。</string>
+    <string name="auth_error_provider_email_in_use">此 Google 电子邮箱已关联到 Abastevo 账户。请使用该原账户的密钥登录或恢复密钥，然后在个人资料中关联 Google。</string>
     <string name="auth_error_fresh_login">请重新登录后再进行此更改。</string>
     <string name="auth_error_email_login_retired">请使用 Google 或账户密钥登录。</string>
     <string name="auth_error_google_unavailable">Google 登录暂不可用。请重试或使用密钥。</string>

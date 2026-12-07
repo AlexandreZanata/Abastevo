@@ -324,7 +324,7 @@ class AuthViewModel @Inject constructor(
 
     fun onGoogle(gateway: GoogleSignInGateway) {
         val state = _uiState.value
-        if (state.step !in setOf(AuthStep.ENTRY, AuthStep.REAUTHENTICATION, AuthStep.LINK_GOOGLE)) return
+        if (state.step !in setOf(AuthStep.ENTRY, AuthStep.SIGNUP_FORM, AuthStep.REAUTHENTICATION, AuthStep.LINK_GOOGLE)) return
         if (state.step == AuthStep.REAUTHENTICATION && !state.canReauthenticateWithGoogle) return
         AccountKeyUnlockSession.grant.reset()
         beginBusy(state)
@@ -362,7 +362,10 @@ class AuthViewModel @Inject constructor(
             is AuthApiResult.Err -> restore(state, mapError(result.verdict))
             is AuthApiResult.Ok -> {
                 if (!result.value.profileComplete && resumeAfterFreshProof == null) {
-                    _uiState.value = AuthUiState(step = AuthStep.CONFIRM_NAME, name = credential.displayName.orEmpty().take(256))
+                    _uiState.value = AuthUiState(
+                        step = AuthStep.CONFIRM_NAME,
+                        name = state.name.ifBlank { credential.displayName.orEmpty() }.take(256),
+                    )
                 } else finishSignIn(state)
             }
         }

@@ -1564,7 +1564,7 @@
     <string name="auth_error_public_name">Use 2–40 characters, with at least two letters and no more than four digits. Choose a non-reserved name.</string>
     <string name="auth_error_address_linked">This email is attached to an account. Sign in with your key or recover it.</string>
     <string name="auth_error_recovery_no_account">No account uses this recovery email.</string>
-    <string name="auth_error_provider_email_in_use">This Google email already belongs to an Abastevo account. Sign in with its key or recover the key.</string>
+    <string name="auth_error_provider_email_in_use">This Google email already belongs to an Abastevo account. Sign in to the original account with its key or recover it, then link Google from Profile.</string>
     <string name="auth_error_fresh_login">Sign in again before making this change.</string>
     <string name="auth_error_email_login_retired">Sign in with Google or with your account key.</string>
     <string name="auth_error_google_unavailable">Google sign-in is unavailable. Try again or use your key.</string>

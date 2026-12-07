@@ -2,27 +2,41 @@
 
 ## Google Auth Platform
 
-1. Set up Branding, Audience and Data Access for Abastevo in the same Google
-   Cloud project. Configure the app name, verified domain, support contact,
-   consent audience and privacy-policy URL. Add test users until the consent
-   screen is published and brand verification is complete.
+1. Configure Branding, Audience and Data Access for Abastevo in Google Cloud
+   project `abastevo-play-deploy`:
+   - App display name: `Abastevo`
+   - Authorized domain: `abastevo.com.br`
+   - Privacy policy URL: `https://abastevo.com.br/privacidade/`
+   - Support contact and external consent audience; add test users until the
+     consent screen is published and brand verification is complete.
 2. Create a Web application OAuth client for the backend audience. Set its
    client ID as `ANPFUEL_GOOGLE_NATIVE_AUDIENCE` on the API and as the GitHub
    Actions repository variable `ANPFUEL_GOOGLE_SERVER_CLIENT_ID`. The Android
-   release workflow passes it as `-PgoogleServerClientId` for Credential
-   Manager's server client ID. A local build can use the same Gradle property
-   or environment variable.
-3. Create Android OAuth clients for Play Store package `com.abastevo` with the
-   Play App Signing certificate SHA-1 and with the Play upload certificate
-   SHA-1, and for GitHub staging package `com.anpfuel.app` (plus `.debug`
-   variants such as `com.abastevo.debug` / `com.anpfuel.app.debug` using the
-   debug signing certificate SHA-1). Get the Play certificate from App
-   Integrity in Play Console and the local signing fingerprints with
-   `./gradlew :app:signingReport`. Put the Android client IDs in the API's
-   comma-separated `ANPFUEL_GOOGLE_AUTHORIZED_PARTIES` for the
-   authorized-party check. Keep the configured values out of Git. Verify the
-   installing channel's signing certificate when an emulator, locally signed
-   APK or Play build behaves differently.
+   Play deploy and staging release workflows pass it as
+   `-PgoogleServerClientId` for Credential Manager's server client ID. A local
+   build can use the same Gradle property or `ANPFUEL_GOOGLE_SERVER_CLIENT_ID`
+   environment variable.
+3. Create Android OAuth clients per package name and signing certificate SHA-1:
+   - Play Store package `com.abastevo` — current Play App Signing SHA-1:
+     `1E:CA:E9:2D:21:6A:14:2F:8D:7B:CE:1A:DB:1A:71:7C:80:6B:AD:B4`
+   - Play Store package `com.abastevo` — previous Play App Signing SHA-1:
+     `18:D0:3B:2C:B5:ED:B4:9B:68:90:20:84:E0:D8:15:E1:2B:97:12:8A`
+   - Play upload certificate SHA-1 (for internal/local Play-signed tests) and
+     GitHub staging package `com.anpfuel.app` (plus `.debug` variants such as
+     `com.abastevo.debug` / `com.anpfuel.app.debug` using the debug signing
+     certificate SHA-1 from `./gradlew :app:signingReport`).
+   Put the generated Android OAuth client IDs in the API's comma-separated
+   `ANPFUEL_GOOGLE_AUTHORIZED_PARTIES` for the authorized-party check.
+
+| Variable | Where configured | Value |
+|---|---|---|
+| `ANPFUEL_GOOGLE_SERVER_CLIENT_ID` | GitHub Actions repository variable (`vars.ANPFUEL_GOOGLE_SERVER_CLIENT_ID`) / local Gradle build | Web application OAuth client ID from `abastevo-play-deploy` |
+| `ANPFUEL_GOOGLE_NATIVE_AUDIENCE` | API environment secret (`abastevo-temp-secrets`) | Same Web application OAuth client ID |
+| `ANPFUEL_GOOGLE_AUTHORIZED_PARTIES` | API environment secret (`abastevo-temp-secrets`) | Comma-separated Android OAuth client IDs (`com.abastevo` Play signing/upload and any staging/debug clients) |
+
+Keep generated client IDs, client secrets and tokens out of Git and logs. Verify
+the installing channel's signing certificate when an emulator, locally signed
+APK or Play build behaves differently.
 
 [Credential Manager setup](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation) ·
 [Signing fingerprints](https://developers.google.com/android/guides/client-auth)
