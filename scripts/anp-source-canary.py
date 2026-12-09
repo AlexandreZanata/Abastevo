@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Daily canary for the ANP weekly survey (LPC) source on gov.br.
 
-ANP moved the survey from .../precos/ to .../arquivos-precos/ and changed its
-file names without notice; the Android app and the backend worker both
-stopped finding new weeks. This canary reads the live listing page and checks
-it against contracts/testdata/anp-source/source-v1.json, the contract the app
-and the worker are tested against:
+ANP moves the survey (such as between .../precos/ and .../arquivos-precos/)
+and renames files without notice; when the path or naming drifts, the Android
+app and the backend worker stop finding new weeks. This canary reads the live
+listing page and checks it against contracts/testdata/anp-source/source-v1.json,
+the contract the app and the worker are tested against:
 
 - the listing URL answers 200;
 - every survey file link sits under the contract's files_base;

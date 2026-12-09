@@ -13,9 +13,9 @@ func TestDefaultAllowlistMatchesDocumentedOrigins(t *testing.T) {
 		url  string
 		kind string
 	}{
-		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas", KindListing},
-		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx", KindStationDetail},
-		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx", KindWeeklySummary},
+		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas", KindListing},
+		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx", KindStationDetail},
+		{"https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx", KindWeeklySummary},
 		{"https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis", KindHistoricalCSV},
 	}
 	for _, c := range approved {
@@ -33,16 +33,16 @@ func TestDefaultAllowlistMatchesDocumentedOrigins(t *testing.T) {
 func TestAllowlistRefusals(t *testing.T) {
 	allow := DefaultAllowlist()
 	refused := map[string]string{
-		"subdomain":  "https://evil.www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx",
-		"plain http": "http://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx",
-		"userinfo":   "https://user:pass@www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx",
-		"port":       "https://www.gov.br:8443/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx",
-		"query":      "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx?x=1",
+		"subdomain":  "https://evil.www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx",
+		"plain http": "http://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx",
+		"userinfo":   "https://user:pass@www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx",
+		"port":       "https://www.gov.br:8443/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx",
+		"query":      "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx?x=1",
 		"wrong path": "https://www.gov.br/anp/pt-br/outro/lugar/file.xlsx",
-		"wrong name": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/pwned.exe",
+		"wrong name": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/pwned.exe",
 		"other host": "https://example.com/anp/file.xlsx",
 		"ip literal": "https://93.184.216.34/anp/file.xlsx",
-		"traversal":  "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/../../etc/passwd",
+		"traversal":  "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/../../etc/passwd",
 		"ftp":        "ftp://www.gov.br/anp/file.xlsx",
 		"empty":      "",
 		"garbage":    "://missing-scheme",

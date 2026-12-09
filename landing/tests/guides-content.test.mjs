@@ -90,7 +90,7 @@ test('fuel price and survey guides keep their primary citations in every locale'
       routes: ['/guias/pesquisa-anp/', '/en/guides/anp-weekly-price-survey/', '/es/guias/encuesta-semanal-anp/'],
       citations: [
         'https://www.gov.br/anp/pt-br/acesso-a-informacao/transparencia/rg/relatorio-gestao-2025.pdf',
-        'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/precos-revenda-e-de-distribuicao-combustiveis/arquivos-metodologia/metodologia-coleta.pdf',
+        'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/arquivos-metodologia/metodologia-coleta.pdf',
       ],
       obsolete: /amostragem probabilística estratificada|stratified probability sampling|muestreo probabilístico estratificado/,
     },

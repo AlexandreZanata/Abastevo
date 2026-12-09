@@ -2,21 +2,21 @@
 
 ## Official page
 
-https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas
+https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas
 
 Updated weekly. Each week publishes **two** XLSX files.
 
 The location and the observed file names are pinned in the shared contract
 [`contracts/testdata/anp-source/source-v1.json`](../../contracts/testdata/anp-source/source-v1.json):
 the Android data tests, the backend worker tests and the daily
-[ANP source canary](../operations/anp-source-drift.md) all read it. ANP moved
-the survey from `.../precos-e-defesa-da-concorrencia/precos/` to
-`.../arquivos-precos/` in late 2026 without a redirect; the old root answers
-404.
+[ANP source canary](../operations/anp-source-drift.md) all read it. ANP briefly
+moved the survey from `.../precos-e-defesa-da-concorrencia/precos/` to
+`.../arquivos-precos/` on 2026-12-05..06 without a redirect, then reverted it
+back to `.../precos/` by 2026-12-07 (`.../arquivos-precos/` now answers 404).
 
 ## Download URL pattern
 
-Base path: `https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/{YEAR}/`
+Base path: `https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/{YEAR}/`
 
 | PriceTableType | Current file name (since 2026-10-11) | Earlier shape |
 |----------------|--------------------------------------|---------------|

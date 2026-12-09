@@ -497,7 +497,7 @@
     <string name="settings_clear_cache_confirm_action">Удалить всё</string>
     <string name="settings_attribution_section">Источник данных</string>
     <string name="settings_anp_attribution_link">Открыть официальную страницу ANP</string>
-    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
+    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
 
     <!-- Share -->
     <string name="settings_share_section">Поделиться</string>

@@ -20,19 +20,19 @@ class AnpOriginPolicyTest {
     @Test
     fun refusesForeignPrivatePlaintextAndUserinfo() {
         val bad = listOf(
-            "https://example.com/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/a.xlsx",
-            "https://evil-gov-br.example.com/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/a.xlsx",
-            "https://www.gov.br.evil.com/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/a.xlsx",
-            "http://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/a.xlsx",
-            "https://user:pass@www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/a.xlsx",
-            "https://127.0.0.1/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/a.xlsx",
-            "https://10.0.0.5/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/a.xlsx",
-            "https://[::1]/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/a.xlsx",
+            "https://example.com/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/a.xlsx",
+            "https://evil-gov-br.example.com/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/a.xlsx",
+            "https://www.gov.br.evil.com/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/a.xlsx",
+            "http://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/a.xlsx",
+            "https://user:pass@www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/a.xlsx",
+            "https://127.0.0.1/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/a.xlsx",
+            "https://10.0.0.5/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/a.xlsx",
+            "https://[::1]/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/a.xlsx",
             "https://www.gov.br/other/path/a.xlsx",
             "https://www.gov.br/",
             "not a url",
             "",
-            "ftp://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/a.xlsx",
+            "ftp://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/a.xlsx",
         )
         for (url in bad) {
             assertFalse(AnpEndpoints.isApprovedUrl(url), "approved: $url")
