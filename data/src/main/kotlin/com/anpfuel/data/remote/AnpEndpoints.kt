@@ -6,8 +6,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * ANP public endpoints (UC-001 discovery).
  * See `docs/architecture/data-sources.md`. The values are pinned by the shared
  * source contract `contracts/testdata/anp-source/source-v1.json`
- * (`AnpSourceContractTest`); ANP moved the survey from `precos/` to
- * `arquivos-precos/` in late 2026 and the old root now answers 404.
+ * (`AnpSourceContractTest`); ANP briefly moved the survey from `precos/` to
+ * `arquivos-precos/` on 2026-12-05..06, then reverted back to `precos/` by
+ * 2026-12-07 (`arquivos-precos/` now answers 404).
  *
  * SEC06-A approved origins: only the gov.br ANP hierarchy may supply
  * listing/download bytes — HTTPS, exact host, path under the listing
@@ -20,17 +21,17 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 object AnpEndpoints {
 
     const val LISTING_PAGE_URL =
-        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/" +
+        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/" +
             "levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas"
 
     const val DOWNLOAD_BASE_PATH =
-        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/"
+        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/"
 
     val APPROVED_HOSTS: Set<String> = setOf("www.gov.br")
 
     /** Path prefixes (decoded) approved for listing and download fetches. */
     val APPROVED_PATH_PREFIXES: List<String> = listOf(
-        "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/",
+        "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/",
     )
 
     fun isApprovedUrl(rawUrl: String): Boolean {

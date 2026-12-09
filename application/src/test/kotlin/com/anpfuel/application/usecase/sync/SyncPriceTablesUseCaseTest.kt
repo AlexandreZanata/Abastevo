@@ -52,10 +52,10 @@ class SyncPriceTablesUseCaseTest {
 
     private val surveyWeek = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")
     private val summaryUrl =
-        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/" +
+        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/" +
             "arquivos-lpc/2026/resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx"
     private val stationUrl =
-        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/" +
+        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/" +
             "arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx"
 
     @BeforeEach
@@ -211,10 +211,10 @@ class SyncPriceTablesUseCaseTest {
     fun syncsTargetSurveyWeekWhenExplicitlyProvided() = runTest {
         val olderWeek = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
         val olderSummaryUrl =
-            "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/" +
+            "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/" +
                 "arquivos-lpc/2026/resumo_semanal_lpc_2026-05-31_2026-06-06.xlsx"
         val olderStationUrl =
-            "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/" +
+            "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/" +
                 "arquivos-lpc/2026/revendas_lpc_2026-05-31_2026-06-06.xlsx"
         val discovered = latestWeekTables() + listOf(
             PriceTable.create(
@@ -255,7 +255,7 @@ class SyncPriceTablesUseCaseTest {
     fun usesActiveSurveyWeekFromPreferencesWhenTargetNotProvided() = runTest {
         val olderWeek = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
         val olderSummaryUrl =
-            "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/" +
+            "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/" +
                 "arquivos-lpc/2026/resumo_semanal_lpc_2026-05-31_2026-06-06.xlsx"
         val olderSummary = PriceTable.create(
             surveyWeek = olderWeek,

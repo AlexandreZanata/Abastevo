@@ -1,13 +1,15 @@
 # ANP source drift
 
 ANP publishes the weekly fuel price survey (LPC) on gov.br and has moved and
-renamed it without notice. In late 2026 the survey moved from
+renamed it without notice. On 2026-12-05 the survey briefly moved from
 `.../precos-e-defesa-da-concorrencia/precos/` to `.../arquivos-precos/` with
 no redirect, after the file names had changed from ISO dates
 (`revendas_lpc_2026-10-04_2026-10-10.xlsx`) to underscore dates
-(`revendas_lpc_2026_10_11-2026_10_17.xlsx`). The Android app could no longer
-list weeks, and the worker's discovery job kept finishing as `done` while it
-silently skipped every new week.
+(`revendas_lpc_2026_10_11-2026_10_17.xlsx`); by 2026-12-07 ANP moved the
+survey back to `.../precos/` and `.../arquivos-precos/` began answering 404.
+Whenever the root or file names drift without a contract update, the Android
+app can no longer list weeks, and the worker's discovery job stops finding
+new weeks.
 
 ## What guards it
 

@@ -34,12 +34,13 @@ type Entry struct {
 
 // Where the ANP weekly survey (LPC) lives on gov.br. The values are pinned by
 // the shared contract contracts/testdata/anp-source/source-v1.json, which the
-// Android app and scripts/anp-source-canary.py test against too. ANP moved
-// the survey from .../precos/ to .../arquivos-precos/ in late 2026; the old
-// root now answers 404.
+// Android app and scripts/anp-source-canary.py test against too. ANP briefly
+// moved the survey from .../precos/ to .../arquivos-precos/ on 2026-12-05..06,
+// then reverted it back to .../precos/ by 2026-12-07 (arquivos-precos/ now
+// answers 404).
 const (
 	ANPHost       = "www.gov.br"
-	ANPPriceRoot  = "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/"
+	ANPPriceRoot  = "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/"
 	ANPListingURL = "https://" + ANPHost + ANPPriceRoot + "levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas"
 	ANPFilesBase  = "https://" + ANPHost + ANPPriceRoot + "arquivos-lpc/"
 )

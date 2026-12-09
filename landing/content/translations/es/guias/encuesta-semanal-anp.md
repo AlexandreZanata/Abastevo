@@ -27,7 +27,7 @@ pueden cambiar entre visitas.
 
 ## Qué es la encuesta de precios de la ANP
 
-La [Encuesta de Precios de Combustibles de la ANP](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/precos-revenda-e-de-distribuicao-combustiveis/informacoes-levantamento-de-precos-de-combustiveis)
+La [Encuesta de Precios de Combustibles de la ANP](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/informacoes-levantamento-de-precos-de-combustiveis)
 registra los precios de venta al público. Abarca combustibles automotores
 como la gasolina (nafta) regular y con aditivos, el etanol hidratado (E100),
 el diésel (gasoil) y el gas natural vehicular, GNV (GNC). Una empresa
@@ -41,7 +41,7 @@ Brasil. La encuesta semanal visita una muestra de esas estaciones.
 
 - Para seleccionar las localidades, se tienen en cuenta factores como los
   ingresos, la población, el parque vehicular y el número de estaciones.
-- Según la [metodología publicada por la ANP](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/precos-revenda-e-de-distribuicao-combustiveis/arquivos-metodologia/metodologia-coleta.pdf),
+- Según la [metodología publicada por la ANP](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/arquivos-metodologia/metodologia-coleta.pdf),
   el equipo de la encuesta sortea las estaciones que visitará cada semana en
   cada municipio encuestado, teniendo en cuenta la cobertura geográfica.
 

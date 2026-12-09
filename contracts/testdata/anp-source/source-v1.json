@@ -1,17 +1,17 @@
 {
   "format_version": 1,
   "provenance": "observed",
-  "observed_on": "2026-12-05",
+  "observed_on": "2026-12-09",
   "notes": "Where the ANP weekly survey (LPC) lives on gov.br and the file names it really publishes. The Android app (AnpEndpoints, AnpPriceTableUrlParser), the backend worker (source.ANPFilesBase, source.DefaultAllowlist, discovery file names) and scripts/anp-source-canary.py all test against this file. When ANP moves or renames again, update this contract first (add a new file name vector, move the old root to retired_roots) and let the failing tests point at every consumer. backend_predicts says whether the worker's discovery job must find that exact name; it probes station workbooks (revendas_lpc) only, never the weekly summary. No personal data.",
   "host": "www.gov.br",
-  "price_root": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/",
-  "listing_url": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas",
-  "files_base": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/",
+  "price_root": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/",
+  "listing_url": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas",
+  "files_base": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/",
   "retired_roots": [
     {
-      "root": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/",
-      "retired_by": "2026-12-05",
-      "note": "Returned 404 for the listing and every file after ANP moved the survey to arquivos-precos."
+      "root": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/",
+      "retired_by": "2026-12-07",
+      "note": "Returned 404 for the listing and subpages after ANP reverted the survey back to precos/ (verified live on precos/ 2026-12-09 after temporary move to arquivos-precos/ on 2026-12-05..2026-12-06)."
     }
   ],
   "max_latest_week_age_days": 14,

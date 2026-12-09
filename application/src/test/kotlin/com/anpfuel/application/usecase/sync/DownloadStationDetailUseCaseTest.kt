@@ -41,7 +41,7 @@ class DownloadStationDetailUseCaseTest {
     private val state = BrazilianState.SAO_PAULO
     private val municipality = "São Paulo"
     private val stationUrl =
-        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/" +
+        "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/" +
             "arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx"
 
     @BeforeEach

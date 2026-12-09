@@ -497,7 +497,7 @@
     <string name="settings_clear_cache_confirm_action">全部清除</string>
     <string name="settings_attribution_section">数据来源</string>
     <string name="settings_anp_attribution_link">打开 ANP 官方网站</string>
-    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
+    <string name="anp_official_url" translatable="false">https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas</string>
 
     <!-- Share -->
     <string name="settings_share_section">分享</string>
