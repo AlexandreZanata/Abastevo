@@ -57,6 +57,23 @@ func TestGoogleNativeHTTPProfileAndConflictContract(t *testing.T) {
 			t.Fatal("native sign-in response leaked a private claim")
 		}
 	}
+	res = f.call(t, "POST", path, body)
+	if res.Code != http.StatusUnauthorized || errorCode(t, res.Body.Bytes()) != "account.oidc-nonce-reused" {
+		t.Fatalf("replayed Google nonce must give 401: %d (%s)", res.Code, res.Body.String())
+	}
+	const secondNonce = "google-native-raw-http-003"
+	secondToken := f.googleNativeToken(t, "native-http-subject-first", email, secondNonce)
+	res = f.call(t, "POST", path, loginBody("google", secondToken, secondNonce))
+	var secondGot struct {
+		Account struct {
+			ID string `json:"account_id"`
+		} `json:"account"`
+		Created bool `json:"created"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &secondGot); err != nil || res.Code != http.StatusOK ||
+		secondGot.Created || secondGot.Account.ID != got.Account.ID {
+		t.Fatalf("returning Google sign-in must reopen same account: HTTP %d, decode=%v", res.Code, err)
+	}
 	const conflictNonce = "google-native-raw-http-002"
 	conflict := f.googleNativeToken(t, "native-http-subject-conflict", email, conflictNonce)
 	res = f.call(t, "POST", path, loginBody("google", conflict, conflictNonce))

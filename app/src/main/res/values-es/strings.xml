@@ -1545,7 +1545,7 @@
     <string name="auth_error_public_name">Usa de 2 a 40 caracteres, al menos dos letras y como máximo cuatro dígitos. Elige un nombre no reservado.</string>
     <string name="auth_error_address_linked">Este correo ya está vinculado a una cuenta. Entra con tu clave o recupérala.</string>
     <string name="auth_error_recovery_no_account">Ninguna cuenta usa este correo de recuperación.</string>
-    <string name="auth_error_provider_email_in_use">Este correo de Google ya pertenece a una cuenta de Abastevo. Entra con su clave o recupérala.</string>
+    <string name="auth_error_provider_email_in_use">Este correo de Google ya pertenece a una cuenta de Abastevo. Entra en la cuenta original con su clave o recupérala y vincula Google desde Perfil.</string>
     <string name="auth_error_fresh_login">Vuelve a iniciar sesión antes de hacer este cambio.</string>
     <string name="auth_error_email_login_retired">Inicia sesión con Google o con tu clave de cuenta.</string>
     <string name="auth_error_google_unavailable">El acceso con Google no está disponible. Inténtalo de nuevo o usa tu clave.</string>

@@ -1543,7 +1543,7 @@
     <string name="auth_error_public_name">2〜40文字で、文字を2つ以上、数字を4つ以下にしてください。予約されていない名前を選んでください。</string>
     <string name="auth_error_address_linked">このメールアドレスは既にアカウントに登録されています。キーでログインするか、キーを復旧してください。</string>
     <string name="auth_error_recovery_no_account">この復旧用メールを使うアカウントはありません。</string>
-    <string name="auth_error_provider_email_in_use">この Google メールは既に Abastevo アカウントで使用されています。アカウントキーでログインするか、復旧してください。</string>
+    <string name="auth_error_provider_email_in_use">この Google メールは既に Abastevo アカウントで使用されています。元のアカウントにキーでログインするか復旧し、プロフィールから Google を連携してください。</string>
     <string name="auth_error_fresh_login">変更する前に再度ログインしてください。</string>
     <string name="auth_error_email_login_retired">Google またはアカウントキーでログインしてください。</string>
     <string name="auth_error_google_unavailable">Google ログインを利用できません。再試行するか、キーを使用してください。</string>

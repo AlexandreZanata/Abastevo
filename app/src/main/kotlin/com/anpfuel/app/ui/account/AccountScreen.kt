@@ -59,6 +59,7 @@ import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.premium.PremiumEntryCard
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.application.portable.GoogleSignInGateway
 
 /**
  * Dedicated account management page: status, key backup (export) and
@@ -80,6 +81,8 @@ fun AccountScreen(
     onNavigateToLedgerSync: () -> Unit = {},
     onOpenBlockedUsers: () -> Unit = {},
     authViewModel: AuthViewModel = hiltViewModel(),
+    googleEnabled: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
+    googleGateway: GoogleSignInGateway? = null,
 ) {
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
     val signedIn = authState.formStep in setOf(AuthStep.AUTHENTICATED, AuthStep.OFFLINE_ACCOUNT)
@@ -119,7 +122,13 @@ fun AccountScreen(
                 return@Column
             }
             if (editing) {
-                AccountAuthForm(authState, authViewModel, onBack)
+                AccountAuthForm(
+                    state = authState,
+                    viewModel = authViewModel,
+                    onBack = onBack,
+                    googleEnabled = googleEnabled,
+                    googleGateway = googleGateway,
+                )
                 return@Column
             }
             if (!signedIn) {
@@ -195,6 +204,7 @@ fun AccountScreen(
                 state = authState,
                 viewModel = authViewModel,
                 onDelete = { showDeleteConfirm = true },
+                googleEnabled = googleEnabled,
             )
         }
     }
@@ -211,7 +221,12 @@ fun AccountScreen(
 
 /** Shared by account details and login completion; one source for their UI. */
 @Composable
-internal fun SignedInAccountContent(state: AuthUiState, viewModel: AuthViewModel, onDelete: () -> Unit) {
+internal fun SignedInAccountContent(
+    state: AuthUiState,
+    viewModel: AuthViewModel,
+    onDelete: () -> Unit,
+    googleEnabled: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
+) {
     Text(
         text = stringResource(R.string.profile_account_section),
         style = MaterialTheme.typography.titleSmall,
@@ -244,7 +259,7 @@ internal fun SignedInAccountContent(state: AuthUiState, viewModel: AuthViewModel
                 Text(stringResource(if (profile.recoveryEmailHint == null) R.string.auth_add_recovery_email else R.string.auth_change_email))
             }
             val linked = "google" in profile.providers
-            if (linked || BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank()) {
+            if (linked || googleEnabled) {
                 HorizontalDivider()
                 if (linked) Text(stringResource(R.string.auth_google_linked))
                 else TextButton(viewModel::beginGoogleLink) { Text(stringResource(R.string.auth_google)) }

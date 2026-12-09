@@ -1545,7 +1545,7 @@
     <string name="auth_error_public_name">Utilisez de 2 à 40 caractères, dont au moins deux lettres et au plus quatre chiffres. Choisissez un nom non réservé.</string>
     <string name="auth_error_address_linked">Cet e-mail est déjà associé à un compte. Connectez-vous avec votre clé ou récupérez-la.</string>
     <string name="auth_error_recovery_no_account">Aucun compte n’utilise cet e-mail de récupération.</string>
-    <string name="auth_error_provider_email_in_use">Cette adresse Google appartient déjà à un compte Abastevo. Connectez-vous avec sa clé ou récupérez-la.</string>
+    <string name="auth_error_provider_email_in_use">Cette adresse Google appartient déjà à un compte Abastevo. Connectez-vous au compte d’origine avec sa clé ou récupérez-la, puis associez Google depuis le Profil.</string>
     <string name="auth_error_fresh_login">Reconnectez-vous avant de faire ce changement.</string>
     <string name="auth_error_email_login_retired">Connectez-vous avec Google ou avec votre clé de compte.</string>
     <string name="auth_error_google_unavailable">La connexion Google est indisponible. Réessayez ou utilisez votre clé.</string>

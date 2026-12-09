@@ -1546,7 +1546,7 @@
     <string name="auth_error_public_name">Введите 2–40 символов, минимум две буквы и не более четырёх цифр. Выберите незарезервированное имя.</string>
     <string name="auth_error_address_linked">Этот адрес уже привязан к аккаунту. Войдите с ключом или восстановите его.</string>
     <string name="auth_error_recovery_no_account">Ни один аккаунт не использует этот адрес для восстановления.</string>
-    <string name="auth_error_provider_email_in_use">Этот адрес Google уже принадлежит аккаунту Abastevo. Войдите с его ключом или восстановите ключ.</string>
+    <string name="auth_error_provider_email_in_use">Этот адрес Google уже принадлежит аккаунту Abastevo. Войдите в исходный аккаунт с его ключом или восстановите ключ, а затем привяжите Google в Профиле.</string>
     <string name="auth_error_fresh_login">Войдите снова, чтобы внести это изменение.</string>
     <string name="auth_error_email_login_retired">Войдите через Google или с ключом аккаунта.</string>
     <string name="auth_error_google_unavailable">Вход через Google недоступен. Попробуйте снова или используйте ключ.</string>
