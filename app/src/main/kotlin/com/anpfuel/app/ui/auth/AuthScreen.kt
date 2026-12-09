@@ -21,6 +21,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -66,6 +67,7 @@ import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.application.portable.AuthFlow
+import com.anpfuel.application.portable.GoogleSignInGateway
 import com.anpfuel.domain.portable.PortableAuth
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,6 +77,8 @@ fun AuthRoute(
     modifier: Modifier = Modifier,
     viewModel: AuthViewModel = hiltViewModel(),
     requireFreshProof: Boolean = false,
+    googleEnabled: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
+    googleGateway: GoogleSignInGateway? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel, requireFreshProof) {
@@ -136,14 +140,25 @@ fun AuthRoute(
                     AuthError(state, viewModel::onDismissError)
                 }
                 AuthStep.AUTHENTICATED, AuthStep.OFFLINE_ACCOUNT -> {
-                    SignedInAccountContent(state, viewModel, onDelete = { showDeleteConfirm = true })
+                    SignedInAccountContent(
+                        state = state,
+                        viewModel = viewModel,
+                        onDelete = { showDeleteConfirm = true },
+                        googleEnabled = googleEnabled,
+                    )
                     Button(onClick = onNavigateBack, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.auth_continue))
                     }
                 }
                 else -> {
                     AbastevoBrandBanner()
-                    AccountAuthForm(state, viewModel, onBack = onBack)
+                    AccountAuthForm(
+                        state = state,
+                        viewModel = viewModel,
+                        onBack = onBack,
+                        googleEnabled = googleEnabled,
+                        googleGateway = googleGateway,
+                    )
                 }
             }
         }
@@ -169,13 +184,18 @@ internal val AuthUiState.editingProfile: Boolean
     ) || (formStep == AuthStep.CODE_SENT && purpose == PortableAuth.CodePurpose.ATTACH)
 
 @Composable
-internal fun AccountAuthForm(state: AuthUiState, viewModel: AuthViewModel, onBack: () -> Unit) {
+internal fun AccountAuthForm(
+    state: AuthUiState,
+    viewModel: AuthViewModel,
+    onBack: () -> Unit,
+    googleEnabled: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
+    googleGateway: GoogleSignInGateway? = null,
+) {
     val context = LocalContext.current
-    val gateway = remember(context) { CredentialManagerGoogleSignIn(context) }
+    val gateway = googleGateway ?: remember(context) { CredentialManagerGoogleSignIn(context) }
     val locale = LocalConfiguration.current.locales[0].toLanguageTag()
     val busy = state.step == AuthStep.BUSY
     val step = state.formStep
-    val googleEnabled = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank()
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     Card(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
@@ -227,6 +247,10 @@ internal fun AccountAuthForm(state: AuthUiState, viewModel: AuthViewModel, onBac
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !busy && state.email.isNotBlank() && (!signup || state.name.isNotBlank()),
                     ) { Text(stringResource(R.string.auth_send_code)) }
+                    if (signup && googleEnabled) {
+                        HorizontalDivider()
+                        GoogleSignInButton(!busy) { viewModel.onGoogle(gateway) }
+                    }
                 }
                 AuthStep.CODE_SENT -> {
                     AuthHeading(R.string.auth_email_verification_title)
@@ -304,7 +328,7 @@ internal fun AccountAuthForm(state: AuthUiState, viewModel: AuthViewModel, onBac
                 }
                 else -> Unit
             }
-            if (state.error == AuthUiError.ProviderEmailInUse && step == AuthStep.ENTRY) {
+            if (state.error == AuthUiError.ProviderEmailInUse && step in setOf(AuthStep.ENTRY, AuthStep.SIGNUP_FORM)) {
                 Text(
                     text = stringResource(R.string.auth_error_provider_email_in_use),
                     color = MaterialTheme.colorScheme.error,

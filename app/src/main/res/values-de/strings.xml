@@ -1544,7 +1544,7 @@
     <string name="auth_error_public_name">Verwende 2–40 Zeichen mit mindestens zwei Buchstaben und höchstens vier Ziffern. Wähle einen nicht reservierten Namen.</string>
     <string name="auth_error_address_linked">Diese E-Mail-Adresse ist bereits mit einem Konto verknüpft. Melde dich mit deinem Schlüssel an oder stelle ihn wieder her.</string>
     <string name="auth_error_recovery_no_account">Kein Konto nutzt diese Wiederherstellungsadresse.</string>
-    <string name="auth_error_provider_email_in_use">Diese Google-Adresse gehört bereits zu einem Abastevo-Konto. Melde dich mit seinem Schlüssel an oder stelle ihn wieder her.</string>
+    <string name="auth_error_provider_email_in_use">Diese Google-Adresse gehört bereits zu einem Abastevo-Konto. Melde dich mit seinem Schlüssel im ursprünglichen Konto an oder stelle ihn wieder her und verknüpfe Google über das Profil.</string>
     <string name="auth_error_fresh_login">Melde dich vor dieser Änderung erneut an.</string>
     <string name="auth_error_email_login_retired">Melde dich mit Google oder deinem Kontoschlüssel an.</string>
     <string name="auth_error_google_unavailable">Die Google-Anmeldung ist gerade nicht verfügbar. Versuche es erneut oder verwende deinen Schlüssel.</string>

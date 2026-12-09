@@ -193,4 +193,116 @@ class EmailAndGoogleAuthViewModelTest {
         assertEquals(AuthStep.CODE_SENT, vm.uiState.value.step)
         assertEquals("012345", vm.uiState.value.code)
     }
+
+    @Test
+    fun signupFormGoogleFirstAndReturningSignInConfirmNameOnceThenReopenAccount() = runTest(dispatcher) {
+        every { auth.loginWithGoogle("synthetic-id-token", any()) } returnsMany listOf(
+            AuthApiResult.Ok(GoogleLogin(session, true, false)),
+            AuthApiResult.Ok(GoogleLogin(session, false, true)),
+        )
+        every { auth.profile() } returns AuthApiResult.Ok(profile)
+        every { auth.updateName("Maria Exemplo") } returns AuthApiResult.Ok(profile)
+        val vm = viewModel()
+        runCurrent()
+        vm.beginSignUp()
+        vm.onNameChange("Maria Exemplo")
+        vm.onEmailChange(email)
+        vm.onGoogle(GoogleSignInGateway { GoogleSignInResult.Selected("synthetic-id-token", "Google Suggested") })
+        runCurrent()
+        assertEquals(AuthStep.CONFIRM_NAME, vm.uiState.value.step)
+        assertEquals("Maria Exemplo", vm.uiState.value.name)
+        vm.onSaveName()
+        runCurrent()
+        assertEquals(AuthStep.AUTHENTICATED, vm.uiState.value.step)
+
+        every { auth.logout() } returns AuthApiResult.Ok(Unit)
+        vm.onLogout()
+        runCurrent()
+        assertEquals(AuthStep.ENTRY, vm.uiState.value.step)
+
+        vm.beginSignUp()
+        vm.onGoogle(GoogleSignInGateway { GoogleSignInResult.Selected("synthetic-id-token", "Google Suggested") })
+        runCurrent()
+        assertEquals(AuthStep.AUTHENTICATED, vm.uiState.value.step)
+        assertEquals(profile, vm.uiState.value.profile)
+    }
+
+    @Test
+    fun signupFormGoogleCancellationAndFailuresPreserveFilledFields() = runTest(dispatcher) {
+        every { auth.loginWithGoogle("synthetic-id-token", any()) } returns AuthApiResult.Err("provider-email-in-use")
+        val vm = viewModel()
+        runCurrent()
+        vm.beginSignUp()
+        vm.onNameChange("Maria Exemplo")
+        vm.onEmailChange(email)
+
+        vm.onGoogle(GoogleSignInGateway { GoogleSignInResult.Cancelled })
+        runCurrent()
+        assertEquals(AuthStep.SIGNUP_FORM, vm.uiState.value.step)
+        assertEquals("Maria Exemplo", vm.uiState.value.name)
+        assertEquals(email, vm.uiState.value.email)
+        assertNull(vm.uiState.value.error)
+
+        vm.onGoogle(GoogleSignInGateway { GoogleSignInResult.Unavailable })
+        runCurrent()
+        assertEquals(AuthStep.SIGNUP_FORM, vm.uiState.value.step)
+        assertEquals("Maria Exemplo", vm.uiState.value.name)
+        assertEquals(email, vm.uiState.value.email)
+        assertEquals(AuthUiError.GoogleUnavailable, vm.uiState.value.error)
+
+        vm.onGoogle(GoogleSignInGateway { GoogleSignInResult.Selected("synthetic-id-token", null) })
+        runCurrent()
+        assertEquals(AuthStep.SIGNUP_FORM, vm.uiState.value.step)
+        assertEquals("Maria Exemplo", vm.uiState.value.name)
+        assertEquals(email, vm.uiState.value.email)
+        assertEquals(AuthUiError.ProviderEmailInUse, vm.uiState.value.error)
+    }
+
+    @Test
+    fun linkingGoogleFromProfileRequiresFreshProofAndPreservesAccountKeyBackup() = runTest(dispatcher) {
+        val unlinkedProfile = profile.copy(providers = emptySet())
+        val linkedProfile = profile.copy(providers = setOf("google"))
+        every { auth.rehydrate() } returns AuthFlow.AuthState.Active(session)
+        every { auth.currentKey() } returns backup
+        every { auth.profile() } returnsMany listOf(
+            AuthApiResult.Ok(unlinkedProfile),
+            AuthApiResult.Ok(linkedProfile),
+        )
+        every { auth.loginWithKey("synthetic-key", "account") } returns AuthApiResult.Ok(AuthFlow.Login(session, false))
+        every { auth.linkGoogle("synthetic-id-token", any()) } returnsMany listOf(
+            AuthApiResult.Err("reauthentication-required"),
+            AuthApiResult.Err("link-cross-account-refused"),
+            AuthApiResult.Ok(Unit),
+        )
+        val vm = viewModel()
+        runCurrent()
+        vm.beginGoogleLink()
+        assertEquals(AuthStep.REAUTHENTICATION, vm.uiState.value.step)
+
+        vm.onKeyChange("synthetic-key")
+        vm.onLoginWithKey()
+        runCurrent()
+        assertEquals(AuthStep.LINK_GOOGLE, vm.uiState.value.step)
+
+        vm.onGoogle(GoogleSignInGateway { GoogleSignInResult.Selected("synthetic-id-token", null) })
+        runCurrent()
+        assertEquals(AuthStep.REAUTHENTICATION, vm.uiState.value.step)
+        assertEquals(AuthUiError.ReauthenticationRequired, vm.uiState.value.error)
+
+        vm.onKeyChange("synthetic-key")
+        vm.onLoginWithKey()
+        runCurrent()
+        assertEquals(AuthStep.LINK_GOOGLE, vm.uiState.value.step)
+
+        vm.onGoogle(GoogleSignInGateway { GoogleSignInResult.Selected("synthetic-id-token", null) })
+        runCurrent()
+        assertEquals(AuthStep.LINK_GOOGLE, vm.uiState.value.step)
+        assertEquals(AuthUiError.ProviderDenied, vm.uiState.value.error)
+
+        vm.onGoogle(GoogleSignInGateway { GoogleSignInResult.Selected("synthetic-id-token", null) })
+        runCurrent()
+        assertEquals(AuthStep.AUTHENTICATED, vm.uiState.value.step)
+        assertEquals(backup, vm.uiState.value.keyBackup)
+        assertEquals(setOf("google"), vm.uiState.value.profile?.providers)
+    }
 }
