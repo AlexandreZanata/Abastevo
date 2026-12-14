@@ -2,19 +2,19 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-11-22"
+    "reviewedAt": "2026-12-14"
   },
   "home": {
     "title": "Fuel prices in Brazil by state and city",
     "description": "Check gasoline, ethanol and diesel prices in Brazil by state and city with visible source and collection date: weekly ANP survey and calculators.",
     "hero": {
-      "kicker": "Public code · ANP data · Community",
+      "kicker": "Fuel prices in Brazil",
       "title": "More information for life on the road.",
-      "lead": "Find fuel prices across Brazil, read weekly ANP reference data and use free calculators in your browser.",
+      "lead": "Find fuel prices, check the weekly ANP survey and see what other drivers report.",
       "artLabel": "Illustration: the abastevo mark among routes, map markers and price cards",
       "status": {
-        "prelaunch": "In development · Not yet on Google Play. Search works without an account or location access.",
-        "published": "Available on Google Play. Search works without an account or location access."
+        "prelaunch": "In development · Not yet on Google Play.",
+        "published": "Choose “Continue with Google” in the app to create your free account and join the forum."
       }
     },
     "search": {
@@ -22,7 +22,9 @@
       "state": "State",
       "statePrompt": "Choose a state",
       "query": "Station, CNPJ or brand",
-      "app": "Explore the app"
+      "app": "See the app",
+      "title": "Search the website",
+      "guest": "Search for free without an account or location access"
     },
     "explore": {
       "title": "Explore what you can do",
@@ -36,7 +38,7 @@
       },
       "contribute": {
         "title": "Contribute",
-        "body": "Photo of the price at the pump (planned)."
+        "body": "Use the app to share the price you saw at the pump."
       },
       "enforcement": {
         "title": "Enforcement",
@@ -56,7 +58,7 @@
       },
       "fleet": {
         "title": "Small fleet operator",
-        "body": "Keep track of fuel costs for a small fleet."
+        "body": "Compare prices by city to plan your fuel stops."
       },
       "tutorial": "See how to use the app",
       "guides": "Read the guides"
@@ -86,13 +88,13 @@
       "tutorial": "See the step-by-step app guide",
       "android": {
         "prelaunch": "Follow the Android test releases on GitHub. The app is not yet available on Google Play.",
-        "published": "The Android app is available on Google Play."
+        "published": "In the app, open Profile and tap “Sign in or create free account”. Choose “Continue with Google” if available or tap “Create account”."
       },
       "play": {
         "prelaunchTitle": "Coming soon to Google Play",
         "prelaunchDetail": "In development",
         "publishedTitle": "View on Google Play",
-        "publishedDetail": "Download the app"
+        "publishedDetail": "Download for Android"
       },
       "code": {
         "title": "Public source code",
@@ -147,8 +149,8 @@
         "answer": "Drivers and others report prices they recently saw at a specific station. ANP provides an official recurring statistical survey. Abastevo displays the two sources separately and always identifies the source."
       },
       "free": {
-        "question": "Will the app be free?",
-        "answer": "Yes. Looking up prices and participating in the community are free. Any future paid features or services will never give a reported price extra weight or credibility."
+        "question": "Do I need an account to check prices?",
+        "answer": "You can check prices on the website and in the app without an account. Create a free account in the app to post or reply in the forum. No payment can increase confidence in a price or improve a station’s ranking."
       }
     }
   },

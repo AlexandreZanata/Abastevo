@@ -1,5 +1,5 @@
 {
-  "lastmod": "2026-11-24",
+  "lastmod": "2026-12-14",
   "common": {
     "metaLabel": "Tutorial",
     "available": "Disponible",
@@ -24,7 +24,7 @@
     "context": "Lección",
     "stepCount": "{total} pasos",
     "describedCount": "{total} sin captura",
-    "portuguese": "Las capturas originales en portugués se tomaron el 17 de noviembre de 2026 en un emulador, con datos públicos de la ANP."
+    "portuguese": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con datos públicos de la ANP."
   },
   "hub": {
     "title": "Cómo usar la aplicación Abastevo",
@@ -51,7 +51,7 @@
       }
     ],
     "sourcesTitle": "Fuentes y contexto de las capturas",
-    "sources": "Las capturas originales en portugués se tomaron el 17 de noviembre de 2026 en un emulador, con ubicación simulada y datos públicos de la ANP. Muestran la encuesta del 8 al 14 de noviembre de 2026, salvo indicación en el paso, o un estado vacío declarado. Consulta la estación para saber el precio actual en el surtidor. Las pantallas protegidas o con fallos conocidos se describen en texto."
+    "sources": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con ubicación simulada y datos públicos de la ANP. Muestran la encuesta del 8 al 14 de noviembre de 2026, salvo indicación en el paso, o un estado vacío declarado. Consulta la estación para saber el precio actual en el surtidor. Las pantallas protegidas o con fallos conocidos se describen en texto."
   },
   "pending": {
     "TU01": {
@@ -126,10 +126,10 @@
       "steps": {
         "tu02-s1": {
           "title": "Elegir manualmente",
-          "instruction": "Al abrir la app por primera vez, verás “¿Encontrar su ciudad automáticamente?”. Toca “Usar mi ubicación” para detectarla una vez o “Elegir manualmente” para buscarla en la lista.",
+          "instruction": "Tras la primera sincronización, la aplicación pregunta “¿Encontrar su ciudad automáticamente?”. Toca “Usar mi ubicación” para detectarla una vez o “Elegir manualmente” para buscarla en la lista.",
           "expected": "“Elegir manualmente” abre “Seleccionar ubicación” con la lista de estados.",
           "recovery": "Si deniegas el permiso de ubicación, puedes elegir la ciudad manualmente.",
-          "visual": "Pregunta inicial con el botón “Usar mi ubicación” y el enlace “Elegir manualmente”."
+          "visual": "Pregunta inicial con los botones “Usar mi ubicación” y “Elegir manualmente”."
         },
         "tu02-s2": {
           "title": "Usar ubicación actual",
@@ -231,9 +231,9 @@
       "steps": {
         "tu06-s1": {
           "title": "Comenzar",
-          "instruction": "Al abrir la app por primera vez, “Elija la semana de encuesta” pregunta cuál quieres descargar. Toca “Comenzar” para elegir u “Omitir por ahora” para sincronizar después.",
-          "expected": "“Comenzar” abre la lista de semanas disponibles.",
-          "recovery": "Si omites este paso, puedes sincronizar desde el inicio o en Ajustes.",
+          "instruction": "En la primera pantalla, toca “Consultar precios”. Si prefieres hacer el recorrido, toca “Conocer la aplicación” y luego “Comenzar” en la última pantalla.",
+          "expected": "La aplicación descarga por defecto la última encuesta de la ANP. Si desactivaste la descarga automática, elige una semana de la lista.",
+          "recovery": "Para sincronizar más tarde, toca “Omitir” y luego “Omitir por ahora”.",
           "visual": "Pantalla inicial para elegir la semana, con “Comenzar” y “Omitir por ahora”."
         },
         "tu06-s2": {
@@ -493,7 +493,7 @@
     "TU13": {
       "slug": "cuenta-privacidad-y-eliminacion",
       "title": "Cuenta, privacidad y eliminación",
-      "description": "Acepta los términos de Abastevo, crea una cuenta gratuita con nombre público y correo de recuperación, revisa la privacidad y consulta cómo eliminar tu cuenta.",
+      "description": "Acepta los términos de Abastevo, crea una cuenta gratuita por correo o con Google cuando esté disponible, revisa la privacidad y consulta cómo eliminar tu cuenta.",
       "summary": "8 pasos, 2 descritos sin captura, sobre términos, cuenta gratuita, privacidad y eliminación.",
       "related": {
         "/privacidade/": "Política de privacidad",
@@ -521,14 +521,14 @@
           "title": "Iniciar sesión o crear cuenta gratuita",
           "instruction": "La consulta de precios funciona sin cuenta. En “Perfil”, el “Modo invitado” ofrece “Entrar o crear una cuenta gratuita” para calificar, comentar y votar.",
           "expected": "El botón abre “Cuenta gratuita”.",
-          "recovery": "Si ya tienes una cuenta, toca “Entrar con la clave”. Si perdiste la clave, toca “Perdí mi clave” para recibir un código en tu correo de recuperación y obtener una clave nueva.",
+          "recovery": "Si ya tienes una cuenta, usa el mismo método de acceso que antes. Si vinculaste Google, toca “Continuar con Google” y elige la misma cuenta.",
           "visual": "Perfil de invitado con botón de cuenta, panel del conductor, relatos privados y tema oscuro desactivado."
         },
         "tu13-s4": {
           "title": "Crear cuenta",
-          "instruction": "Toca “Crear cuenta”, completa “Nombre público” y “Correo electrónico” y toca “Enviar código”. Escribe el código de 6 dígitos que llegó a tu correo y toca “Verificar código”. Tu nombre aparece en el foro y en los comentarios; el correo es privado y solo sirve para verificar y recuperar la cuenta. No hay contraseña.",
-          "expected": "“Tu cuenta está lista” muestra la clave. Guárdala para entrar a la cuenta desde otro dispositivo.",
-          "recovery": "Si el nombre es rechazado, usa de 2 a 40 caracteres, con al menos dos letras y sin palabras reservadas como “Abastevo” o “Suporte”. Si pierdes la clave, toca “Perdí mi clave” con el mismo correo.",
+          "instruction": "Si ves “Continuar con Google”, elige tu Cuenta de Google y confirma tu nombre público la primera vez. Para usar el correo, toca “Crear cuenta por correo”, completa “Nombre público” y “Correo electrónico” y toca “Enviar código”. Escribe el código de 6 dígitos que recibiste y toca “Verificar código”.",
+          "expected": "Tu nombre aparece en el foro y en los comentarios. Tu correo es privado. Si la aplicación muestra la clave de la cuenta, guárdala en un lugar seguro.",
+          "recovery": "¿Ya tienes una clave? Usa “Entrar con la clave” primero y luego “Vincular Google” en Perfil. Si perdiste la clave, toca “Perdí mi clave” y escribe tu correo de recuperación. Al verificar el código, se reemplaza tu clave anterior y se cierra tu sesión en los demás dispositivos.",
           "visual": "Las pantallas de cuenta están protegidas para que la clave nunca aparezca en una captura."
         },
         "tu13-s5": {
@@ -758,8 +758,8 @@
         "tu26-s1": {
           "title": "Agregar vehículo",
           "instruction": "Abre “Vehículos” desde el acceso al final del inicio o “Mis vehículos” en “Perfil”. Toca “+” para agregar uno.",
-          "expected": "Se abre “Agregar vehículo”. Puedes registrar hasta 3 vehículos.",
-          "recovery": "Los vehículos se guardan en el dispositivo. Puedes hacerlo sin cuenta.",
+          "expected": "Se abre “Agregar vehículo”. El primer vehículo es gratis. Con Premium puedes registrar hasta 3 vehículos en este dispositivo.",
+          "recovery": "Para agregar un segundo o tercer vehículo, toca “Ver Premium”. Si ya tienes una suscripción, entra con la misma cuenta y usa “Restaurar compra”.",
           "visual": "Pantalla de Vehículos vacía con la indicación de hasta 3 vehículos y el botón para agregar."
         },
         "tu26-s2": {
@@ -946,8 +946,8 @@
       "steps": {
         "tu30-s1": {
           "title": "Aporta con honestidad",
-          "instruction": "En la bienvenida, “Aporta con honestidad” resume las reglas de contribución.",
-          "expected": "Fotografía carteles de precio solo desde lugares públicos seguros, mantén los valores legibles, elige la condición exacta y nunca inventes precios ni personas.",
+          "instruction": "En la primera pantalla, toca “Conocer la aplicación” y luego “Siguiente” para llegar a “Aporta con honestidad”.",
+          "expected": "Ayuda a otros conductores con precios reales. Fotografía solo el panel desde un lugar público y seguro. Comprueba que los precios sean legibles e indica la forma de pago. Nunca inventes precios.",
           "recovery": "El botón de volver te lleva a la pantalla anterior de bienvenida.",
           "visual": "Pantalla de bienvenida con reglas de contribución y botones de volver y avanzar."
         },

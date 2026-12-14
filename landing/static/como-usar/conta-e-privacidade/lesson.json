@@ -65,7 +65,7 @@
     {
       "stepId": "tu13-s3",
       "image": "/assets/app/account-01-guest-profile-720w.webp",
-      "imageSha256": "87a1d2308ea9daaf1e2d7b563e136ed17ed8bfb6147021669b8a6927262802e2",
+      "imageSha256": "8494a1c52daee8f5accea9d1ccca92315b914f0c417004c8061e2799ed7a0125",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Perfil em modo visitante",
@@ -73,11 +73,11 @@
       "instructionPtBr": "Consultar preços não exige conta. Na aba \"Perfil\", o \"Modo visitante\" oferece \"Entrar ou criar conta gratuita\" para quem quer avaliar, comentar e votar.",
       "controlLabelPtBr": "Entrar ou criar conta gratuita",
       "expectedPtBr": "O botão abre a tela \"Conta gratuita\".",
-      "recoveryPtBr": "Quem já tem conta usa \"Entrar com a chave\". Quem perdeu a chave usa \"Perdi minha chave\" e recebe um código no e-mail de recuperação para gerar uma chave nova.",
+      "recoveryPtBr": "Se você já tem uma conta, use a mesma forma de acesso de antes. Com o Google vinculado, toque em \"Continuar com o Google\" e escolha a mesma conta.",
       "altPtBr": "Aba “Perfil” em “Modo visitante” com o botão “Entrar ou criar conta gratuita”, as entradas “Central do motorista” e “Meus relatos privados” e a opção “Tema escuro” desativada.",
       "target": {
         "x": 74,
-        "y": 522,
+        "y": 568,
         "width": 930,
         "height": 144
       },
@@ -89,7 +89,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/safety/BlockedUsersScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -98,10 +98,10 @@
       "textOnly": true,
       "state": "Criação de conta",
       "prerequisite": "Tela \"Conta gratuita\" aberta.",
-      "instructionPtBr": "Toque em \"Criar conta\", preencha \"Nome público\" e \"E-mail\" e toque em \"Enviar código\". Digite o \"Código de 6 dígitos\" recebido por e-mail e toque em \"Verificar código\". O nome aparece no fórum e nos comentários; o e-mail é privado e serve só para verificar e recuperar a conta. Não há senha.",
-      "controlLabelPtBr": "Criar conta",
-      "expectedPtBr": "O app avisa \"Sua conta está pronta\" e mostra a chave da conta. Guarde a chave: é ela que dá acesso à conta em outro aparelho.",
-      "recoveryPtBr": "Se o nome for recusado, use de 2 a 40 caracteres, com ao menos duas letras e sem palavras reservadas como \"Abastevo\" ou \"Suporte\". Se perder a chave, use \"Perdi minha chave\" com o mesmo e-mail.",
+      "instructionPtBr": "Se aparecer \"Continuar com o Google\", escolha sua Conta Google e confirme o \"Nome público\" no primeiro acesso. Para usar e-mail, toque em \"Criar conta por e-mail\", informe \"Nome público\" e \"E-mail\" e toque em \"Enviar código\". Digite o código de 6 dígitos recebido e toque em \"Verificar código\".",
+      "controlLabelPtBr": "Criar conta por e-mail",
+      "expectedPtBr": "Seu nome aparece no fórum e nos comentários. Seu e-mail é privado. Se o app mostrar a chave da conta, guarde-a em local seguro.",
+      "recoveryPtBr": "Já tem uma chave? Use \"Entrar com a chave\" e depois \"Vincular Google\" pelo Perfil. Se perdeu a chave, toque em \"Perdi minha chave\" e informe seu e-mail de recuperação. Ao verificar o código, você substitui a chave antiga e encerra as sessões nos outros aparelhos.",
       "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura de tela, para que a chave da conta nunca apareça em imagens.",
       "availability": "Disponível",
       "claimClass": "text-only",

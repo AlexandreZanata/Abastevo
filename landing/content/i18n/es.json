@@ -2,19 +2,19 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-11-22"
+    "reviewedAt": "2026-12-14"
   },
   "home": {
     "title": "Precios de combustibles en Brasil por estado y ciudad",
     "description": "Consulta precios de gasolina (nafta), etanol y diésel (gasoil) en Brasil por estado y ciudad, con fuente y fecha: encuesta semanal de la ANP y calculadoras.",
     "hero": {
-      "kicker": "Código público · Datos de la ANP · Comunidad",
+      "kicker": "Precios de combustibles en Brasil",
       "title": "Más información para quien vive en la ruta.",
-      "lead": "Encuentra precios de combustibles en Brasil, consulta la referencia semanal de la ANP y usa las calculadoras gratuitas.",
+      "lead": "Consulta precios de combustibles, revisa la encuesta semanal de la ANP y descubre qué informan otros conductores.",
       "artLabel": "Ilustración: el símbolo de abastevo entre rutas, marcadores de mapa y tarjetas de precios",
       "status": {
-        "prelaunch": "En desarrollo · Aún no disponible en Google Play. Puedes consultar sin cuenta ni acceso a tu ubicación.",
-        "published": "Disponible en Google Play. Puedes consultar sin cuenta ni acceso a tu ubicación."
+        "prelaunch": "En desarrollo · Aún no disponible en Google Play.",
+        "published": "En la aplicación, elige «Continuar con Google» para crear tu cuenta gratuita y participar en el foro."
       }
     },
     "search": {
@@ -22,7 +22,9 @@
       "state": "Estado",
       "statePrompt": "Elige un estado",
       "query": "Estación de servicio, CNPJ o marca",
-      "app": "Conoce la aplicación"
+      "app": "Ver la aplicación",
+      "title": "Busca en el sitio",
+      "guest": "Consulta gratis, sin cuenta ni acceso a tu ubicación"
     },
     "explore": {
       "title": "Explora lo que puedes hacer",
@@ -36,7 +38,7 @@
       },
       "contribute": {
         "title": "Contribuir",
-        "body": "Foto del precio en el surtidor (función prevista)."
+        "body": "Comparte desde la aplicación el precio que viste en el surtidor."
       },
       "enforcement": {
         "title": "Fiscalización",
@@ -56,7 +58,7 @@
       },
       "fleet": {
         "title": "Responsable de una flota pequeña",
-        "body": "Organiza los gastos de combustible de unos pocos vehículos."
+        "body": "Compara precios por ciudad para planificar dónde cargar combustible."
       },
       "tutorial": "Mira cómo usar la aplicación",
       "guides": "Lee las guías"
@@ -86,13 +88,13 @@
       "tutorial": "Consulta la guía paso a paso de la aplicación",
       "android": {
         "prelaunch": "Sigue las versiones de prueba de Android en GitHub. La aplicación aún no está disponible en Google Play.",
-        "published": "La aplicación de Android está disponible en Google Play."
+        "published": "En la aplicación, abre Perfil y toca «Entrar o crear una cuenta gratuita». Elige «Continuar con Google» si está disponible o toca «Crear cuenta»."
       },
       "play": {
         "prelaunchTitle": "Próximamente en Google Play",
         "prelaunchDetail": "En desarrollo",
         "publishedTitle": "Ver en Google Play",
-        "publishedDetail": "Descargar la aplicación"
+        "publishedDetail": "Descargar para Android"
       },
       "code": {
         "title": "Código disponible",
@@ -147,8 +149,8 @@
         "answer": "Los conductores y otras personas informan los precios que vieron recientemente en una estación concreta. La ANP realiza una encuesta estadística oficial periódica. Abastevo muestra ambas fuentes por separado e identifica siempre el origen."
       },
       "free": {
-        "question": "¿La aplicación será gratuita?",
-        "answer": "Sí. Consultar precios y participar en la comunidad es gratuito. Las funciones o los servicios de pago que puedan incorporarse en el futuro jamás darán más peso ni credibilidad a un precio informado."
+        "question": "¿Necesito una cuenta para consultar precios?",
+        "answer": "Puedes consultar precios en el sitio y en la aplicación sin crear una cuenta. Para publicar o responder en el foro, crea una cuenta gratuita en la aplicación. Ningún pago aumenta la confianza en un precio ni mejora la posición de una estación de servicio."
       }
     }
   },

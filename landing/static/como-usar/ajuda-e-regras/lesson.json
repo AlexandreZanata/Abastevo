@@ -8,28 +8,28 @@
     {
       "stepId": "tu30-s1",
       "image": "/assets/app/first-open-05-community-rules-720w.webp",
-      "imageSha256": "91fadde14b3d2a3c7f9cc22567681b4dda865d9577de62aed3419935cb907157",
+      "imageSha256": "b1a06e1ee9c7a53508a25fb59349441e83326006b61699dc6a21585dfd4b1f7a",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Boas-vindas: regras de contribuição",
       "prerequisite": "Primeira abertura do app.",
-      "instructionPtBr": "Nas boas-vindas, a tela \"Colabore com honestidade\" resume as regras de contribuição.",
+      "instructionPtBr": "Na primeira tela, toque em \"Conhecer o app\" e depois em \"Avançar\" para chegar a \"Colabore com honestidade\".",
       "controlLabelPtBr": "Colabore com honestidade",
-      "expectedPtBr": "O texto pede: fotografar painéis de preço só de locais públicos seguros, manter os valores legíveis, escolher a condição exata e nunca inventar preços ou pessoas.",
+      "expectedPtBr": "Ajude outros motoristas com preços reais. Fotografe apenas o painel, de um local público e seguro. Confira a legibilidade e informe a condição de pagamento. Nunca invente preços.",
       "recoveryPtBr": "\"Voltar\" retorna à tela anterior das boas-vindas.",
       "altPtBr": "Tela de boas-vindas “Colabore com honestidade” com as regras de contribuição e os botões “Voltar” e “Avançar”.",
       "target": {
-        "x": 50,
-        "y": 722,
-        "width": 980,
-        "height": 344
+        "x": 31,
+        "y": 1010,
+        "width": 1018,
+        "height": 434
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },

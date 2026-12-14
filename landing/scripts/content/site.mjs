@@ -578,7 +578,8 @@ export function loadSite(root, options = {}) {
         title: home.title,
         description: home.description,
         summary: home.description,
-        lastmod: maxDate(localeEntries),
+        // Localized homes also use the shared home template and its controls.
+        lastmod: maxDate([registry.get('/'), ...localeEntries]),
         indexable: true,
         chrome: 'locale',
       });

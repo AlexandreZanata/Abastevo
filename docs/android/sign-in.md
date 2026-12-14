@@ -18,6 +18,16 @@ preserves the form. Provider errors are announced next to the Google
 button, with a separate dismiss action. Moving to a new form returns
 the scroll position to the top.
 
+The free account entry and sign-up forms use a compact Abastevo mark and
+wordmark in both themes. The email action explicitly creates an account.
+The key and lost-key actions share their own group. The key sign-in form
+also offers recovery, which clears any partially typed key. A recovery
+code requires an explicit request to the linked address. Before the user
+confirms the code, the app explains that recovery replaces the old key
+and signs out other devices. A failed delivery leaves the address editable.
+The app distinguishes a delivery failure from a server resend cooldown,
+and starts its own resend countdown only after an accepted request.
+
 Configure `googleServerClientId` as a Gradle property or
 `ANPFUEL_GOOGLE_SERVER_CLIENT_ID` as an environment variable. The Android
 release workflow supplies the GitHub repository variable. The value is the

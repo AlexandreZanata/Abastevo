@@ -8,21 +8,21 @@
     {
       "stepId": "tu06-s1",
       "image": "/assets/app/first-open-06-choose-survey-week-720w.webp",
-      "imageSha256": "51f2b823a1467de18255d97cda6cf5ab9de99daa721355768c8c2b9819c4a110",
+      "imageSha256": "3b0ee6cf5860b1eec9d52cb1ebee424d2c9776313aa2c27aefef9b07754f59a1",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Primeira abertura: escolha da semana",
       "prerequisite": "Termos aceitos; telas de boas-vindas em andamento.",
-      "instructionPtBr": "Na primeira abertura, a tela \"Escolha a semana de pesquisa\" pede qual semana da ANP baixar. Toque em \"Começar\" para escolher ou em \"Pular por enquanto\" para sincronizar depois.",
+      "instructionPtBr": "Na primeira tela, toque em \"Consultar preços\". Se preferir fazer o passeio, toque em \"Conhecer o app\" e depois em \"Começar\" na última etapa.",
       "controlLabelPtBr": "Começar",
-      "expectedPtBr": "Com \"Começar\", o app abre a lista de semanas disponíveis.",
-      "recoveryPtBr": "Se pular, a sincronização pode ser feita depois na tela inicial ou nas configurações.",
-      "altPtBr": "Tela de boas-vindas “Escolha a semana de pesquisa” com o botão “Começar” e o link “Pular por enquanto”.",
+      "expectedPtBr": "Por padrão, o app baixa a pesquisa mais recente da ANP. Se desativou o download automático, escolha uma semana na lista.",
+      "recoveryPtBr": "Para sincronizar mais tarde, toque em \"Pular\" e depois em \"Pular por enquanto\".",
+      "altPtBr": "Tela de boas-vindas “Escolha a semana de pesquisa” com os botões “Começar” e “Pular por enquanto”.",
       "target": {
-        "x": 54,
-        "y": 1348,
-        "width": 972,
-        "height": 144
+        "x": 34,
+        "y": 1359,
+        "width": 1012,
+        "height": 142
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -30,7 +30,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },

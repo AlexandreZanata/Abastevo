@@ -8,13 +8,13 @@
     "title": "Preços de combustíveis por estado e cidade, com dados da ANP",
     "description": "Consulte preços de combustíveis com fonte, data e condição à vista. ANP e comunidade em fontes separadas. Código com atribuição visível.",
     "hero": {
-      "kicker": "Código disponível · Dados da ANP · Comunidade",
+      "kicker": "Preços de combustíveis no Brasil",
       "title": "Mais informação para quem vive na estrada.",
       "lead": "Encontre preços de combustíveis, veja dados da ANP e conte com a comunidade de motoristas.",
       "artLabel": "Ilustração: o símbolo do abastevo entre rotas, marcadores de mapa e cartões de preço",
       "status": {
-        "prelaunch": "Em desenvolvimento · Google Play não publicado. Consultar não exige conta nem localização.",
-        "published": "Disponível no Google Play. Consultar não exige conta nem localização."
+        "prelaunch": "Em desenvolvimento · Google Play não publicado.",
+        "published": "No app, escolha “Continuar com o Google” para criar sua conta gratuita e participar do fórum."
       }
     },
     "search": {
@@ -22,7 +22,9 @@
       "state": "Estado",
       "statePrompt": "Escolha o estado",
       "query": "Posto, CNPJ ou marca",
-      "app": "Conheça o aplicativo"
+      "app": "Ver o app",
+      "title": "Pesquise no site",
+      "guest": "Consulta gratuita, sem conta nem acesso à localização"
     },
     "explore": {
       "title": "Explore o que dá para fazer",
@@ -36,7 +38,7 @@
       },
       "contribute": {
         "title": "Contribuir",
-        "body": "Foto do preço na bomba (planejado)."
+        "body": "Envie pelo app o preço que você viu na bomba."
       },
       "enforcement": {
         "title": "Fiscalização",
@@ -56,7 +58,7 @@
       },
       "fleet": {
         "title": "Pequeno frotista",
-        "body": "Quem cuida de poucos veículos e quer organizar o custo de abastecer."
+        "body": "Compare preços por cidade para planejar os abastecimentos."
       },
       "tutorial": "Ver como usar",
       "guides": "Ler os guias"
@@ -86,13 +88,13 @@
       "tutorial": "Ver o passo a passo de cada tela",
       "android": {
         "prelaunch": "Acompanhe as versões de teste do Android no GitHub. A publicação na Google Play ainda não está disponível.",
-        "published": "O aplicativo Android está disponível na Google Play."
+        "published": "No app, abra Perfil e toque em “Entrar ou criar conta gratuita”. Escolha “Continuar com o Google” se estiver disponível ou toque em “Criar conta”."
       },
       "play": {
         "prelaunchTitle": "Em breve no Google Play",
         "prelaunchDetail": "Em desenvolvimento",
         "publishedTitle": "Ver na Google Play",
-        "publishedDetail": "Baixar o aplicativo"
+        "publishedDetail": "Baixar para Android"
       },
       "code": {
         "title": "Código disponível",
@@ -147,8 +149,8 @@
         "answer": "O preço da comunidade é enviado por motoristas e pessoas que observaram o valor recentemente em um posto específico. A referência da ANP é um levantamento estatístico periódico oficial. No abastevo, ambos nunca se misturam: a fonte é sempre destacada."
       },
       "free": {
-        "question": "O aplicativo será gratuito?",
-        "answer": "Sim. A consulta e a participação comunitária são inteiramente gratuitas. Recursos adicionais ou eventuais serviços futuros pagos jamais conferem maior relevância ou peso artificial à confiança de um preço."
+        "question": "Preciso de conta para consultar preços?",
+        "answer": "Você pode consultar preços no site e no app sem criar uma conta. Para publicar ou responder no fórum, crie uma conta gratuita no app. Nenhum pagamento aumenta a confiança em um preço ou melhora a posição de um posto."
       }
     }
   },

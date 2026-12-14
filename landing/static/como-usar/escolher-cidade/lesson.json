@@ -8,21 +8,21 @@
     {
       "stepId": "tu02-s1",
       "image": "/assets/app/first-open-07-find-city-720w.webp",
-      "imageSha256": "d941b5a6727a54452762e5552ac0fb3e7086b1b1e14fa67c7b190b377724449b",
+      "imageSha256": "2d892499da53d86b51b05ee100f8f115e51bda694fc0aab94b4bd4613e615b79",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Primeira abertura: pergunta sobre a cidade",
-      "prerequisite": "Termos aceitos e telas de boas-vindas concluídas.",
-      "instructionPtBr": "Na primeira abertura, o app pergunta \"Encontrar sua cidade automaticamente?\". Toque em \"Usar minha localização\" para detectar a cidade uma única vez ou em \"Escolher manualmente\" para escolher na lista.",
+      "prerequisite": "Termos aceitos e primeira pesquisa sincronizada.",
+      "instructionPtBr": "Depois da primeira sincronização, o app pergunta \"Encontrar sua cidade automaticamente?\". Use \"Usar minha localização\" para detectar a cidade uma vez ou toque em \"Escolher manualmente\" para escolher na lista.",
       "controlLabelPtBr": "Escolher manualmente",
       "expectedPtBr": "Com \"Escolher manualmente\", abre a tela \"Selecionar localização\" com a lista de estados.",
       "recoveryPtBr": "Se você negar a permissão de localização, nada se perde: a escolha manual continua disponível.",
-      "altPtBr": "Tela “Encontrar sua cidade automaticamente?” com o botão “Usar minha localização” e o link “Escolher manualmente”.",
+      "altPtBr": "Tela “Encontrar sua cidade automaticamente?” com os botões “Usar minha localização” e “Escolher manualmente”.",
       "target": {
-        "x": 290,
-        "y": 1168,
-        "width": 500,
-        "height": 104
+        "x": 54,
+        "y": 1170,
+        "width": 972,
+        "height": 142
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -30,7 +30,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/LocationPromptStep.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },

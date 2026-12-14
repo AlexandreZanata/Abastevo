@@ -64,7 +64,7 @@ flowchart LR
 ### Journey steps (business language)
 
 1. **Launch** — App checks `activeSurveyWeek` preference and local database for imported `SurveyWeek` records (BR-018, BR-019).
-2. **Onboarding (first run)** — Five intro pages explain the data source (ANP), stations on the map, the offline model, honest contributions and the weekly cadence. **Skip** jumps to the last page, which still asks for the week. User **selects survey week** (UC-009) before first sync, or skips the sync and syncs later from Home.
+2. **Onboarding (first run)** — The first page offers a direct route to weekly ANP prices and city selection without an account. The optional tour explains station discovery on the map, offline averages, honest community contributions, the optional Premium vehicle limit and the survey week. **Skip** jumps to the final page. Starting from either end uses the same week selection (UC-009) and sync flow, including automatic latest-week download when enabled. Skipping the sync opens Home without recording a successful import. A completed onboarding is never reset by a tour update.
 3. **Week selection** — User picks **latest week** or a historical week from the gov.br catalog; optional operational notes shown per week block.
 4. **Sync** — Targeted download/import for the selected week only (UC-001 scoped); progress visible.
 5. **Home** — Show selected city (or prompt to select), **active week chip** (tap to change week), prices per `FuelProduct` with vector icons, and tank fill cost cards (UC-011).
