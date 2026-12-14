@@ -47,32 +47,56 @@ function authenticCapture (shot) {
   return url(path)
 }
 
-
+const backgrounds = join(here, 'abastevo-backdrops.png')
 const scenes = {
-  'precos-anp': ['PREÇOS DA ANP', '#83F6BB', '#0C231B', 115],
-  'posto-a-posto': ['COMPARAÇÃO', '#10231E', '#F8F6EC', 126],
-  'mapa-offline': ['MAPA OFFLINE', '#F2F0E7', '#091E18', 111],
-  tanque: ['CUSTO DO TANQUE', '#091A15', '#F9F8F2', 104],
-  historico: ['HISTÓRICO', '#83F6BB', '#0C231B', 117],
-  'veiculos-premium': ['ABASTEVO PREMIUM', '#121413', '#FFF9E8', 122]
+  'precos-anp': ['PREÇOS DA ANP', 0, 104],
+  'posto-a-posto': ['COMPARAÇÃO', 1, 112],
+  'mapa-offline': ['MAPA OFFLINE', 2, 100],
+  tanque: ['CUSTO DO TANQUE', 3, 95],
+  historico: ['HISTÓRICO', 4, 106],
+  'veiculos-premium': ['ABASTEVO PREMIUM', 5, 106]
 }
 
 function phoneScene (item) {
-  const [tag, base, ink, size] = scenes[item.name]
-  const dark = ink.startsWith('#F')
-  const accent = item.name === 'veiculos-premium' ? '#FFDA82' : dark ? '#83F6BB' : ink
+  const [tag, index, size] = scenes[item.name]
+  const accent = index === 5 ? '#FFDA82' : '#83F6BB'
   const href = authenticCapture(item.shot)
+  // Each photo occupies one cell of the 3 × 2 contact sheet. Inset the
+  // frame to leave a few pixels of bleed at each edge.
+  const x = -10 - (index % 3) * 1100
+  const y = -8 - Math.floor(index / 3) * 750.5
   return `
-    <rect width="1080" height="1920" fill="${base}"/>
-    <circle cx="960" cy="1500" r="798" stroke="${accent}" stroke-opacity=".2" stroke-width="3" fill="none"/>
-    <circle cx="960" cy="1500" r="888" stroke="${accent}" stroke-opacity=".2" stroke-width="3" fill="none"/>
-    <rect x="76" y="77" width="54" height="10" rx="5" fill="${accent}"/>
-    ${type(150, 94, 34, accent, tag, '0.09em')}
-    ${type(70, 236, size, ink, item.headline[0])}
-    ${type(70, 357, size, accent, item.headline[1])}
-    <clipPath id="screen"><rect x="67" y="456" width="946" height="1681.78" rx="72"/></clipPath>
-    <rect x="48" y="437" width="984" height="1720" rx="91" fill="#111412" stroke="#8d9992" stroke-width="4"/>
-    <image xlink:href="${href}" x="67" y="456" width="946" height="1681.78" clip-path="url(#screen)"/>`
+    <defs>
+      <clipPath id="background"><rect width="1080" height="728"/></clipPath>
+      <linearGradient id="shade" x1="0" x2="1">
+        <stop stop-color="#040909" stop-opacity=".93"/>
+        <stop offset=".48" stop-color="#040909" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#020705" stop-opacity=".05"/>
+      </linearGradient>
+      <linearGradient id="fade" x1="0" x2="0" y1="0" y2="1">
+        <stop stop-color="#080F0E" stop-opacity=".23"/>
+        <stop offset=".45" stop-color="#080F0E" stop-opacity="0"/>
+        <stop offset="1" stop-color="#080F0E"/>
+      </linearGradient>
+      <linearGradient id="rim">
+        <stop stop-color="#555C59"/><stop offset=".14" stop-color="#CBD8D3"/>
+        <stop offset=".38" stop-color="#535A56"/><stop offset=".89" stop-color="#B9C4BF"/>
+        <stop offset="1" stop-color="#4E504E"/>
+      </linearGradient>
+    </defs>
+    <rect width="1080" height="1920" fill="#080F0E"/>
+    <g clip-path="url(#background)">
+      <image xlink:href="${url(backgrounds)}" x="${x}" y="${y}" width="3300" height="1501"/>
+      <rect width="1080" height="728" fill="url(#shade)"/>
+      <rect width="1080" height="728" fill="url(#fade)"/>
+    </g>
+    <rect x="76" y="83" width="45" height="8" rx="4" fill="${accent}"/>
+    ${type(142, 98, 33, accent, tag, '0.09em')}
+    ${type(69, 246, size, '#FFFFFF', item.headline[0])}
+    ${type(69, 358, size, accent, item.headline[1])}
+    <clipPath id="screen"><rect x="92" y="538" width="896" height="1592.89" rx="67"/></clipPath>
+    <rect x="72" y="518" width="936" height="1633" rx="87" fill="#050605" stroke="url(#rim)" stroke-width="7"/>
+    <image xlink:href="${href}" x="92" y="538" width="896" height="1592.89" clip-path="url(#screen)"/>`
 }
 
 function cover (item) {

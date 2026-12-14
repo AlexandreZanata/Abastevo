@@ -27,7 +27,7 @@ real [Android tutorial capture](../assets/app-tutorial/README.md). The renderer
 checks the capture hashes against the tutorial manifest and uses the app's
 bundled Manrope ExtraBold and official mark. The [cover](cards/abastevo-station-dusk.png)
 is an AI-generated advertising scene with an unbranded car at a gas station
-at dusk. It depicts no particular station. The phone screens are authentic,
+at dusk. The [six backdrops](cards/abastevo-backdrops.png) are also AI-generated. They illustrate driving situations and do not depict particular stations. The phone screens are authentic,
 with the lower edge cropped in the device frame and no change in aspect ratio.
 The script checks dimensions, opaque RGB output, file sizes and alt-text lengths.
 
