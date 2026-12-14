@@ -9,8 +9,38 @@ App Store release.
 | APPLE_APP_STORE_ASSETS.md | App Store Connect screenshot, preview and icon specs (iOS is archived) |
 | [../play-store-listing.md](play-store-listing.md) | Listing text (pt-BR default, en-US), metadata, alt text, graphics map |
 | `screenshots/raw/` | Unedited emulator captures, opaque RGB PNG |
-| `cards/` | Card generator: `build_cards.py`, `cards.json` (captions/sources), `card.html`, `feature.html` |
-| `listing-assets/` | Upload-ready files: `icon-512.png`, `feature-graphic-1024x500.png`, `phone/`, `tablet-7in/`, `tablet-10in/` |
+| `cards/` | The photographic pt-BR phone kit and the earlier HTML templates for all device sizes |
+| `listing-assets/` | Earlier exports including the icon and the 7-inch and 10-inch tablet sets |
+
+## Photographic phone kit for Portuguese (Brazil)
+
+From the repository root, use Node.js, Fontconfig and Inkscape 1.2 or later on
+Linux. Rendering works offline. Choose a fresh output directory to keep earlier
+screenshots out of the upload.
+
+```sh
+node docs/store/cards/build_play_kit.mjs /tmp/abastevo-play-foto
+```
+
+The [captions and reading order](cards/play-pt-BR.json) pair each benefit with a
+real [Android tutorial capture](../assets/app-tutorial/README.md). The renderer
+checks the capture hashes against the tutorial manifest and uses the app's
+bundled Manrope ExtraBold and official mark. The [cover](cards/abastevo-station-dusk.png)
+is an AI-generated advertising scene with an unbranded car at a gas station
+at dusk. It depicts no particular station. The phone screens are authentic,
+with the lower edge cropped in the device frame and no change in aspect ratio.
+The script checks dimensions, opaque RGB output, file sizes and alt-text lengths.
+
+Review `preview.png` and compare the screens with the released app before
+submission. The final card describes
+[additional vehicles with Premium](../product/vehicle-registration.md). Use
+that card only in markets and releases where this feature is available.
+
+In the [main store listing](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)
+select Portuguese (Brazil). In Graphics, use `feature-graphic-1024x500.png` for
+the feature graphic and the numbered `phone/` files in order for phone screenshots.
+Copy the corresponding alt text from `pt-BR.json`. The preview and JSON are for
+review only. Keep the icon, tablet screenshots and other locales separate.
 
 ## Screenshots
 
@@ -31,7 +61,7 @@ The prices are real production data for the week 8–14 Nov 2026. Station names
 and addresses are public ANP records. No personal data, contributor location or
 photos of people appear. Recapture after visible UI changes.
 
-## Regenerating the cards
+## Regenerating the earlier cards
 
 ```bash
 python3 docs/store/cards/build_cards.py            # all sets + feature graphic + icon
