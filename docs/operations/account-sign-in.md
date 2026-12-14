@@ -58,6 +58,7 @@ provider permissions limited to the verification purpose.
 | `ANPFUEL_SMTP_USERNAME` | SMTP principal from the provider. |
 | `ANPFUEL_SMTP_PASSWORD_FILE` | Absolute path of the password file as seen by the API. |
 | `ANPFUEL_SMTP_FROM` | One authorized mailbox, such as `codes@example.invalid` in configuration examples. |
+| `ANPFUEL_SMTP_FROM_NAME` | Optional display name of up to 80 characters, with no controls. The envelope sender stays the authorized mailbox. |
 | `ANPFUEL_MAIL_MAX_CODES_PER_HOUR` | Default `200`, range `20`–`2000`. |
 
 Each client address may request 10 codes and make 5 account-creating

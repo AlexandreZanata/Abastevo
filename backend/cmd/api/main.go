@@ -485,7 +485,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	case "smtp":
 		accountMail, err = accountmail.NewSMTP(accountmail.SMTPConfig{
 			Host: cfg.SMTP.Host, Port: cfg.SMTP.Port, TLS: cfg.SMTP.TLS, Username: cfg.SMTP.Username,
-			Password: cfg.SMTP.Password, From: cfg.SMTP.From,
+			Password: cfg.SMTP.Password, From: cfg.SMTP.From, FromName: cfg.SMTP.FromName,
 		})
 		if err != nil {
 			return errors.New("api: account SMTP configuration unavailable")

@@ -21,6 +21,7 @@ const (
 	keySMTPUsername        = "ANPFUEL_SMTP_USERNAME"
 	keySMTPPasswordFile    = "ANPFUEL_SMTP_PASSWORD_FILE"
 	keySMTPFrom            = "ANPFUEL_SMTP_FROM"
+	keySMTPFromName        = "ANPFUEL_SMTP_FROM_NAME"
 	maxSMTPSecretBytes     = 4096
 )
 
@@ -32,6 +33,7 @@ type SMTPConfig struct {
 	Username string
 	Password string
 	From     string
+	FromName string
 }
 
 func loadMail(cfg *Config, getenv func(string) (string, bool)) error {
@@ -78,13 +80,17 @@ func loadMail(cfg *Config, getenv func(string) (string, bool)) error {
 	if !account.ValidEmail(values[keySMTPFrom]) {
 		return fmt.Errorf("%s must be one bare email address", keySMTPFrom)
 	}
+	fromName, _ := getenv(keySMTPFromName)
+	if !account.ValidSenderName(fromName) {
+		return fmt.Errorf("%s must be a valid display name up to 80 characters", keySMTPFromName)
+	}
 	password, err := readSMTPPassword(values[keySMTPPasswordFile])
 	if err != nil {
 		return err
 	}
 	cfg.SMTP = SMTPConfig{
 		Host: host, Port: port, TLS: tlsMode, Username: values[keySMTPUsername],
-		Password: password, From: strings.TrimSpace(values[keySMTPFrom]),
+		Password: password, From: strings.TrimSpace(values[keySMTPFrom]), FromName: strings.TrimSpace(fromName),
 	}
 	return nil
 }

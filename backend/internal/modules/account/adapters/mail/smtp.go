@@ -10,6 +10,7 @@ import (
 	"mime"
 	"mime/quotedprintable"
 	"net"
+	"net/mail"
 	"net/smtp"
 	"strconv"
 	"strings"
@@ -30,6 +31,7 @@ type SMTPConfig struct {
 	Username string
 	Password string
 	From     string
+	FromName string
 	RootCAs  *x509.CertPool
 }
 
@@ -43,10 +45,11 @@ func NewSMTP(config SMTPConfig) (*SMTP, error) {
 		strings.ContainsFunc(config.Host, unicode.IsControl) || config.Port < 1 || config.Port > 65535 ||
 		(config.TLS != "implicit" && config.TLS != "starttls") || config.Username == "" ||
 		config.Password == "" || !domain.ValidEmail(config.From) || strings.ContainsRune(config.Username, 0) ||
-		strings.ContainsRune(config.Password, 0) {
+		strings.ContainsRune(config.Password, 0) || !domain.ValidSenderName(config.FromName) {
 		return nil, domain.ErrMailDelivery
 	}
 	config.From = strings.TrimSpace(config.From)
+	config.FromName = strings.TrimSpace(config.FromName)
 	return &SMTP{config: config, timeout: smtpTimeout}, nil
 }
 
@@ -145,9 +148,13 @@ func (s *SMTP) message(address, code string, purpose domain.CodePurpose, locale 
 		return "", err
 	}
 	_, fromDomain, _ := strings.Cut(s.config.From, "@")
+	from := s.config.From
+	if s.config.FromName != "" {
+		from = (&mail.Address{Name: s.config.FromName, Address: from}).String()
+	}
 	var message strings.Builder
 	fmt.Fprintf(&message, "From: %s\r\nTo: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n",
-		s.config.From, address, time.Now().UTC().Format(time.RFC1123Z), hex.EncodeToString(randomID[:]), fromDomain,
+		from, address, time.Now().UTC().Format(time.RFC1123Z), hex.EncodeToString(randomID[:]), fromDomain,
 		mime.QEncoding.Encode("UTF-8", subject))
 	writer := quotedprintable.NewWriter(&message)
 	if _, err := writer.Write([]byte(body)); err != nil {
