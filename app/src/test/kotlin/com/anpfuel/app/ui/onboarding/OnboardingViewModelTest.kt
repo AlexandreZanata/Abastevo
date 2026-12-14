@@ -95,13 +95,13 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun introPagesWalkFiveStepsEndingOnWeekChoice() = runTest {
+    fun optionalTourExplainsFreePricesCommunityAndPremiumBeforeWeekChoice() = runTest {
         assertEquals(
             listOf(
                 OnboardingPage.PRICES,
-                OnboardingPage.MAP,
                 OnboardingPage.OFFLINE,
                 OnboardingPage.CONTRIBUTE,
+                OnboardingPage.PREMIUM,
                 OnboardingPage.WEEK_CHOICE,
             ),
             OnboardingPage.entries,
@@ -119,6 +119,33 @@ class OnboardingViewModelTest {
         viewModel.onPreviousPage()
         assertEquals(3, viewModel.uiState.value.pageIndex)
         assertFalse(viewModel.uiState.value.isOnLastPage)
+    }
+
+    @Test
+    fun startingFromTheFirstPageTwiceDoesNotDuplicateTheCatalogRequest() = runTest {
+        assertEquals(OnboardingPage.PRICES, viewModel.uiState.value.page)
+        viewModel.proceedToWeekPicker()
+        viewModel.proceedToWeekPicker()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { discoverSurveyWeekCatalogUseCase() }
+        assertEquals(OnboardingStep.WEEK_PICKER, viewModel.uiState.value.step)
+        assertEquals(listOf(catalogEntry), viewModel.uiState.value.catalog)
+        viewModel.backToIntro()
+        assertEquals(OnboardingPage.PRICES, viewModel.uiState.value.page)
+    }
+
+    @Test
+    fun skippingTheFreeTourAndSyncOpensHomeWithoutPermissionsOrDownloads() = runTest {
+        coEvery { completeOnboardingUseCase.skipSync() } returns CompleteOnboardingResult.Skipped
+        viewModel.navigation.test {
+            viewModel.onSkipIntro()
+            viewModel.skipSync()
+            assertEquals(OnboardingNavigation.ToHome, awaitItem())
+        }
+        coVerify(exactly = 0) { discoverSurveyWeekCatalogUseCase() }
+        coVerify(exactly = 0) { completeLocationPromptUseCase() }
+        coVerify(exactly = 0) { resolveDeviceLocationUseCase(any()) }
     }
 
     @Test

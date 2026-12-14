@@ -24,6 +24,7 @@ class AppendixA2FreshInstallTest {
   val composeRule = createAndroidComposeRule<MainActivity>()
 
   private lateinit var nextLabel: String
+  private lateinit var tourLabel: String
   private lateinit var getStartedLabel: String
   private lateinit var weekPickerTitle: String
   private lateinit var locationPromptTitle: String
@@ -32,6 +33,7 @@ class AppendixA2FreshInstallTest {
   fun prepareFreshInstall() {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     nextLabel = context.getString(R.string.action_next)
+    tourLabel = context.getString(R.string.onboarding_take_tour)
     getStartedLabel = context.getString(R.string.onboarding_action_get_started)
     weekPickerTitle = context.getString(R.string.week_picker_title)
     locationPromptTitle = context.getString(R.string.onboarding_location_prompt_title)
@@ -42,14 +44,16 @@ class AppendixA2FreshInstallTest {
 
   @Test
   fun freshInstall_autoSyncsLatestWeekThenPromptsLocation() {
-    // Every intro page (map and contributor pages included), then Get started.
+    // Take the optional tour through every page, then start the first sync.
     composeRule.waitUntil(120_000L) {
-      runCatching { composeRule.onNodeWithText(nextLabel).assertExists() }.isSuccess ||
+      runCatching { composeRule.onNodeWithText(tourLabel).assertExists() }.isSuccess ||
         runCatching { composeRule.onNodeWithText(weekPickerTitle).assertExists() }.isSuccess
     }
 
     if (runCatching { composeRule.onNodeWithText(weekPickerTitle).assertExists() }.isFailure) {
-      repeat(OnboardingViewModel.PAGE_COUNT - 1) {
+      composeRule.onNodeWithText(tourLabel).performClick()
+      composeRule.waitForIdle()
+      repeat(OnboardingViewModel.PAGE_COUNT - 2) {
         composeRule.onNodeWithText(nextLabel).performClick()
         composeRule.waitForIdle()
       }

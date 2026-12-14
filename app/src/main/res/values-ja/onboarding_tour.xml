@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_compare_title">給油前に価格を比較</string>
+    <string name="onboarding_compare_body">ANP の週間調査をダウンロードし、都市を選んで地図で給油所を探せます。無料で、アカウントも不要です。</string>
+    <string name="onboarding_view_prices">価格を見る</string>
+    <string name="onboarding_take_tour">アプリの使い方</string>
+    <string name="onboarding_community_body">正確な価格を共有して、ほかのドライバーの価格比較に役立てましょう。安全な公共の場所から価格表示板だけを撮影し、金額が読めることを確認して支払い条件を記入します。架空の価格を入力しないでください。</string>
+    <string name="onboarding_premium_title">車を複数お持ちですか？</string>
+    <string name="onboarding_premium_body">1 台目は無料です。任意の Premium プランでは、この端末で最大 3 台まで管理できます。プランはプロフィールで確認できます。</string>
+    <string name="onboarding_week_body">標準では ANP の最新調査をダウンロードします。カレンダーで別の週を選んだり、後でホームから同期したりできます。</string>
+</resources>

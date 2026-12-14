@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_compare_title">Compare fuel prices before you fill up</string>
+    <string name="onboarding_compare_body">Download the weekly ANP survey, choose your city and find stations on the map. It’s free, with no account required.</string>
+    <string name="onboarding_view_prices">Check local prices</string>
+    <string name="onboarding_take_tour">Take a tour</string>
+    <string name="onboarding_community_body">Help other drivers compare real prices. From a safe public place, photograph only the price board. Make sure the prices are legible and specify the payment terms. Never invent a price.</string>
+    <string name="onboarding_premium_title">More than one vehicle?</string>
+    <string name="onboarding_premium_body">Track your first vehicle for free. With optional Premium, manage up to 3 vehicles on this device. See plans in Profile.</string>
+    <string name="onboarding_week_body">By default, the app downloads the latest ANP survey. Choose another week from the calendar or sync later from Home.</string>
+</resources>

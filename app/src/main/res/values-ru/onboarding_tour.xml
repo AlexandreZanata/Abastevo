@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_compare_title">Сравните цены до заправки</string>
+    <string name="onboarding_compare_body">Скачайте недельный обзор ANP, выберите город и найдите АЗС на карте. Это бесплатно, регистрация не нужна.</string>
+    <string name="onboarding_view_prices">Посмотреть цены</string>
+    <string name="onboarding_take_tour">Знакомство с приложением</string>
+    <string name="onboarding_community_body">Помогите другим водителям сравнить реальные цены. Из безопасного общественного места сфотографируйте только табло. Проверьте, что цены читаются, и укажите условия оплаты. Не придумывайте цены.</string>
+    <string name="onboarding_premium_title">Несколько машин?</string>
+    <string name="onboarding_premium_body">Первая машина бесплатна. С необязательной подпиской Premium на этом устройстве можно вести учёт до 3 машин. Тарифы доступны в профиле.</string>
+    <string name="onboarding_week_body">По умолчанию загружается последний обзор ANP. Выберите другую неделю в календаре или выполните синхронизацию позже на главном экране.</string>
+</resources>

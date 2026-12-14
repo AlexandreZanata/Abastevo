@@ -50,6 +50,60 @@ class EmailAndGoogleAuthViewModelTest {
     private fun viewModel() = AuthViewModel(auth, erasure).also { it.ioDispatcher = dispatcher }
 
     @Test
+    fun recoveryFromTheKeyScreenClearsTheKeyAndDoesNotRequestACodeAutomatically() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.onGoToKeyEntry()
+        vm.onKeyChange("unfinished-key")
+        vm.beginRecovery()
+        assertEquals(AuthStep.RECOVERY_FORM, vm.uiState.value.step)
+        assertEquals(CodePurpose.RECOVERY, vm.uiState.value.purpose)
+        assertEquals("", vm.uiState.value.accountKey)
+        verify(exactly = 0) { auth.requestCode(any(), any(), any()) }
+    }
+
+    @Test
+    fun recoveryKeepsTheAddressOnDeliveryFailureAndAllowsOneExplicitRetry() = runTest(dispatcher) {
+        every { auth.requestCode(email, CodePurpose.RECOVERY, "pt-BR") } returnsMany listOf(
+            AuthApiResult.Err("mail-delivery-unavailable"), AuthApiResult.Ok(Unit),
+        )
+        val vm = viewModel()
+        runCurrent()
+        vm.beginRecovery()
+        vm.onEmailChange(email)
+        vm.onRequestCode("pt-BR")
+        vm.onRequestCode("pt-BR")
+        runCurrent()
+        assertEquals(AuthStep.RECOVERY_FORM, vm.uiState.value.step)
+        assertEquals(AuthUiError.MailDeliveryUnavailable, vm.uiState.value.error)
+        assertEquals(email, vm.uiState.value.email)
+        assertEquals(0, vm.uiState.value.resendSeconds)
+        vm.onRequestCode("pt-BR")
+        runCurrent()
+        assertEquals(AuthStep.CODE_SENT, vm.uiState.value.step)
+        assertNull(vm.uiState.value.error)
+        vm.onRequestCode("pt-BR")
+        runCurrent()
+        verify(exactly = 2) { auth.requestCode(email, CodePurpose.RECOVERY, "pt-BR") }
+        vm.onBackToEntry()
+    }
+
+    @Test
+    fun serverCooldownIsDistinctFromDeliveryFailureAndDoesNotIssueAKey() = runTest(dispatcher) {
+        every { auth.requestCode(email, CodePurpose.RECOVERY, "en") } returns AuthApiResult.Err("code-resend-cooldown")
+        val vm = viewModel()
+        runCurrent()
+        vm.beginRecovery()
+        vm.onEmailChange(email)
+        vm.onRequestCode("en")
+        runCurrent()
+        assertEquals(AuthUiError.CodeCooldown, vm.uiState.value.error)
+        assertEquals(AuthStep.RECOVERY_FORM, vm.uiState.value.step)
+        assertEquals("", vm.uiState.value.issuedKey)
+        verify(exactly = 0) { auth.recover(any(), any()) }
+    }
+
+    @Test
     fun signupAndRecoveryBothRetainTheIssuedKeyUntilAcknowledged() = runTest(dispatcher) {
         every { auth.requestCode(email, any(), "en") } returns AuthApiResult.Ok(Unit)
         every { auth.signUp("Public Person", email, "012345") } returns AuthApiResult.Ok(AuthFlow.NewKey(backup, true))

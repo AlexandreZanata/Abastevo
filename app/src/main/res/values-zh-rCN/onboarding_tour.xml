@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_compare_title">加油前先比价</string>
+    <string name="onboarding_compare_body">下载 ANP 每周调查，选择城市，在地图上查找加油站。免费查询，无需注册。</string>
+    <string name="onboarding_view_prices">查看价格</string>
+    <string name="onboarding_take_tour">了解应用</string>
+    <string name="onboarding_community_body">帮助其他司机比较真实价格。请在安全的公共场所仅拍摄价格牌，确保价格清晰可读，并注明付款条件。切勿编造价格。</string>
+    <string name="onboarding_premium_title">有多辆车？</string>
+    <string name="onboarding_premium_body">第一辆车免费。选择订阅 Premium 后，可在此设备上管理最多 3 辆车。请在个人资料中查看方案。</string>
+    <string name="onboarding_week_body">默认下载最新的 ANP 调查。您可以在日历中选择其他周，或稍后在首页同步。</string>
+</resources>

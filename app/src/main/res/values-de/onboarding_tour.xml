@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_compare_title">Vor dem Tanken vergleichen</string>
+    <string name="onboarding_compare_body">Laden Sie die wöchentliche ANP-Erhebung, wählen Sie Ihre Stadt und finden Sie Tankstellen auf der Karte. Kostenlos und ohne Konto.</string>
+    <string name="onboarding_view_prices">Preise ansehen</string>
+    <string name="onboarding_take_tour">App kennenlernen</string>
+    <string name="onboarding_community_body">Helfen Sie anderen mit echten Preisen. Fotografieren Sie nur die Preistafel von einem sicheren öffentlichen Ort aus. Achten Sie auf lesbare Preise und nennen Sie die Zahlungsbedingungen. Erfinden Sie keine Preise.</string>
+    <string name="onboarding_premium_title">Mehr als ein Fahrzeug?</string>
+    <string name="onboarding_premium_body">Das erste Fahrzeug ist kostenlos. Mit dem optionalen Premium-Abo verwalten Sie auf diesem Gerät bis zu 3 Fahrzeuge. Die Tarife finden Sie im Profil.</string>
+    <string name="onboarding_week_body">Standardmäßig lädt die App die neueste ANP-Erhebung. Wählen Sie eine andere Woche im Kalender oder synchronisieren Sie später auf der Startseite.</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_create_with_email">メールでアカウントを作成</string>
+    <string name="auth_entry_benefits">燃料価格を共有し、ガソリンスタンドを評価できます。</string>
+    <string name="auth_recovery_address_hint">アカウントに登録されている再設定用のメールアドレスを入力してください。</string>
+    <string name="auth_recovery_warning">コードを確認すると、以前のキーが新しいキーに置き換わり、他の端末からログアウトします。</string>
+    <string name="auth_error_mail_delivery">コードを送信できませんでした。後でもう一度お試しください。</string>
+    <string name="auth_error_code_cooldown">しばらく待ってから、新しいコードをリクエストしてください。</string>
+    <string name="auth_google_proof_unavailable">本人確認には、Google ログインに対応したバージョンのアプリをご利用ください。</string>
+</resources>

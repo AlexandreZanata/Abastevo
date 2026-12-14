@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_compare_title">Compare antes de abastecer</string>
+    <string name="onboarding_compare_body">Baixe a pesquisa semanal da ANP, escolha sua cidade e encontre postos no mapa. A consulta é grátis e dispensa cadastro.</string>
+    <string name="onboarding_view_prices">Consultar preços</string>
+    <string name="onboarding_take_tour">Conhecer o app</string>
+    <string name="onboarding_community_body">Ajude outros motoristas a comparar preços reais. De um lugar público e seguro, fotografe só o painel. Confira se os valores estão legíveis e informe a condição de pagamento. Nunca invente preços.</string>
+    <string name="onboarding_premium_title">Mais de um veículo?</string>
+    <string name="onboarding_premium_body">O primeiro veículo é grátis. Com o Premium opcional, acompanhe até 3 veículos neste aparelho. Consulte os planos em Perfil.</string>
+    <string name="onboarding_week_body">Por padrão, o app baixa a pesquisa mais recente da ANP. Escolha outra semana pelo calendário ou sincronize depois na tela inicial.</string>
+</resources>

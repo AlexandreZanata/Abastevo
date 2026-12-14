@@ -8,8 +8,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -80,7 +83,7 @@ class AuthAccountContinuityDeviceTest {
             }
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.ENTRY }
             fun field(resource: Int) = compose.onNodeWithText(compose.activity.getString(resource))
-            field(R.string.auth_create_account).performScrollTo().performClick()
+            field(R.string.auth_create_with_email).performScrollTo().performClick()
             field(R.string.auth_public_name).performScrollTo().performTextInput("Test Person")
             field(R.string.auth_email_label).performScrollTo().performTextInput("test@example.invalid")
             field(R.string.auth_send_code).performScrollTo().performClick()
@@ -102,6 +105,24 @@ class AuthAccountContinuityDeviceTest {
             assertNull(flow.currentKey())
             assertNull(flow.currentSession())
             assertEquals(AuthFlow.AuthState.LoggedOut, restoredFlow().rehydrate())
+
+            field(R.string.auth_key_login).performScrollTo().performClick()
+            field(R.string.auth_lost_key).performScrollTo().performClick()
+            field(R.string.auth_recovery_address_hint).performScrollTo().assertIsDisplayed()
+            field(R.string.auth_email_label).performScrollTo().performTextInput("test@example.invalid")
+            field(R.string.auth_send_code).performScrollTo().performClick()
+            compose.waitUntil(10_000L) { model.uiState.value.error == AuthUiError.MailDeliveryUnavailable }
+            field(R.string.auth_error_mail_delivery).performScrollTo().assertIsDisplayed()
+            field(R.string.auth_code_label).assertDoesNotExist()
+            field(R.string.auth_send_code).performScrollTo().performClick()
+            compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.CODE_SENT }
+            field(R.string.auth_recovery_warning).performScrollTo().assertIsDisplayed()
+            field(R.string.auth_code_label).performScrollTo().performTextInput("012345")
+            field(R.string.auth_verify_code).performScrollTo().performClick()
+            compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.KEY_ISSUED }
+            field(R.string.auth_new_key_title).performScrollTo().assertIsDisplayed()
+            assertEquals("new-synthetic-key", flow.currentKey()?.accountKey)
+            assertEquals(1, api.signupCalls)
         } finally {
             compose.runOnUiThread { holder.clear() }
             database.close()
@@ -173,7 +194,8 @@ class AuthAccountContinuityDeviceTest {
             fun text(resource: Int) = compose.activity.getString(resource)
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.ENTRY }
             assertTrue(compose.onAllNodesWithText(text(R.string.auth_continue_google)).fetchSemanticsNodes().isEmpty())
-            compose.onNodeWithText(text(R.string.auth_create_account)).performScrollTo().performClick()
+            compose.onNodeWithContentDescription(text(R.string.auth_brand_wordmark)).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.auth_create_with_email)).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.SIGNUP_FORM }
             assertTrue(compose.onAllNodesWithText(text(R.string.auth_continue_google)).fetchSemanticsNodes().isEmpty())
             compose.onNodeWithText(text(R.string.auth_signup_with_email)).assertDoesNotExist()
@@ -210,10 +232,28 @@ class AuthAccountContinuityDeviceTest {
             compose.onNodeWithText(text(R.string.auth_save_name)).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.AUTHENTICATED }
 
+            compose.runOnIdle {
+                googleEnabled = false
+                model.beginRecoveryEmailChange()
+            }
+            compose.onNodeWithText(text(R.string.auth_google_proof_unavailable)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.auth_continue_google)).assertDoesNotExist()
+            compose.onNodeWithTag("account-key-entry").assertDoesNotExist()
+            compose.runOnIdle {
+                model.onCancelProfileEdit()
+                googleEnabled = true
+            }
             compose.onNodeWithText(text(R.string.auth_logout)).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.ENTRY }
 
-            compose.onNodeWithText(text(R.string.auth_create_account)).performScrollTo().performClick()
+            val google = compose.onNode(hasText(text(R.string.auth_continue_google)) and hasClickAction())
+            val signup = compose.onNode(hasText(text(R.string.auth_create_with_email)) and hasClickAction())
+            val googleBounds = google.getUnclippedBoundsInRoot()
+            val signupBounds = signup.getUnclippedBoundsInRoot()
+            assertTrue(googleBounds.bottom <= signupBounds.top)
+            assertEquals(googleBounds.left, signupBounds.left)
+            assertEquals(googleBounds.right, signupBounds.right)
+            signup.performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.SIGNUP_FORM }
             compose.onNodeWithText(text(R.string.auth_continue_google)).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.AUTHENTICATED }
@@ -320,12 +360,21 @@ class AuthAccountContinuityDeviceTest {
     private class SyntheticAccountApi : AuthAccountApi {
         var loginCalls = 0
         var signupCalls = 0
+        private var recoveryRequests = 0
         private val session = PortableAuth.Session("family-test", "account-test", "access-test", "refresh-test", 1000L, 2000L)
         override fun createKeyAccount(username: String): AuthApiResult<AuthFlow.KeyIssued> = error("Unexpected legacy signup")
         override fun requestCode(email: String, purpose: PortableAuth.CodePurpose, locale: String): AuthApiResult<Unit> {
             assertEquals("test@example.invalid", email)
+            if (purpose == PortableAuth.CodePurpose.RECOVERY) {
+                return if (recoveryRequests++ == 0) AuthApiResult.Err("mail-delivery-unavailable") else AuthApiResult.Ok(Unit)
+            }
             assertEquals(PortableAuth.CodePurpose.SIGNUP, purpose)
             return AuthApiResult.Ok(Unit)
+        }
+        override fun recover(email: String, code: String): AuthApiResult<IssuedAccountKey> {
+            assertEquals("test@example.invalid", email)
+            assertEquals("012345", code)
+            return AuthApiResult.Ok(IssuedAccountKey(session, "Test Person", "new-synthetic-key"))
         }
         override fun signUp(name: String, email: String, code: String): AuthApiResult<IssuedAccountKey> {
             signupCalls++

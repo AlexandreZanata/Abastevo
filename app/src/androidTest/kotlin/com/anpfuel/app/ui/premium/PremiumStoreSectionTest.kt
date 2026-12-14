@@ -111,7 +111,7 @@ class PremiumStoreSectionTest {
         label(R.string.premium_capabilities_title).assertDoesNotExist()
         label(R.string.premium_vehicle_benefit).performScrollTo().assertIsDisplayed()
         val terms = compose.onNodeWithText(trial)
-        val subscribe = label(R.string.premium_store_subscribe)
+        val subscribe = compose.onNode(hasText(resources.getString(R.string.premium_store_subscribe)) and hasClickAction())
         terms.performScrollTo().assertIsDisplayed()
         assertTrue(terms.getUnclippedBoundsInRoot().bottom <= subscribe.getUnclippedBoundsInRoot().top)
         subscribe.performScrollTo().assertIsDisplayed().performClick()

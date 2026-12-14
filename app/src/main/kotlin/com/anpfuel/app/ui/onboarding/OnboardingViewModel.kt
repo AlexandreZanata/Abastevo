@@ -40,9 +40,9 @@ enum class OnboardingStep {
 /** Intro pages in display order; the last one leads to the survey week choice. */
 enum class OnboardingPage {
     PRICES,
-    MAP,
     OFFLINE,
     CONTRIBUTE,
+    PREMIUM,
     WEEK_CHOICE,
 }
 
@@ -126,16 +126,16 @@ class OnboardingViewModel @Inject constructor(
             return
         }
 
+        // Both entry points can be tapped again before the coroutine starts.
+        _uiState.update {
+            it.copy(
+                step = OnboardingStep.WEEK_PICKER,
+                isLoadingCatalog = true,
+                catalogError = null,
+                error = null,
+            )
+        }
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    step = OnboardingStep.WEEK_PICKER,
-                    isLoadingCatalog = true,
-                    catalogError = null,
-                    error = null,
-                )
-            }
-
             when (val outcome = discoverSurveyWeekCatalogUseCase()) {
                 is DiscoverSurveyWeekCatalogOutcome.Success -> {
                     val preferences = userPreferencesRepository.getPreferences()
