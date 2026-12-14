@@ -171,6 +171,7 @@ class VehicleEnergyViewModelTest {
         viewModel.load()
         advanceUntilIdle()
         viewModel.startAddVehicle()
+        advanceUntilIdle()
         assertTrue(viewModel.uiState.value.showPremiumRequired)
         assertFalse(viewModel.uiState.value.showForm)
         viewModel.dismissPremiumRequired()

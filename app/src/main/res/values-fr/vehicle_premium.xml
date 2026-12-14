@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_view_premium">Voir Premium</string>
+    <string name="vehicle_premium_extra_slots">Le premier véhicule est gratuit. Avec Premium, vous pouvez gérer jusqu’à 3 véhicules sur cet appareil. Vos véhicules enregistrés restent accessibles.</string>
+</resources>

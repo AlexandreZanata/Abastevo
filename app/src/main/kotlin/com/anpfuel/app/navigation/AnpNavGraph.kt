@@ -478,6 +478,7 @@ fun AnpNavGraph(
         composable(Routes.VEHICLES) {
             VehicleScreen(
                 onNavigateBack = { navController.popBackStack() },
+                onOpenPremium = { navController.navigate(Routes.PREMIUM) { launchSingleTop = true } },
                 onOpenEntries = { vehicleId ->
                     navController.navigate(Routes.vehicleEntries(vehicleId.value))
                 },

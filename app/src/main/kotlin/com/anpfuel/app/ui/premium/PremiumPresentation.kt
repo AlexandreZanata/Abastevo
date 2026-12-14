@@ -3,6 +3,12 @@ package com.anpfuel.app.ui.premium
 import com.anpfuel.app.R
 import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.StoreBillingPeriod
+import java.time.DateTimeException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * Presentation-only mapping for the verified Premium status.
@@ -44,6 +50,16 @@ fun premiumShowsAccessUntil(state: PremiumState?, validUntil: String?): Boolean 
         PremiumState.CANCELED,
         PremiumState.GRACE,
     )
+
+/** A UTC timestamp can refer to a different calendar day on the device. */
+internal fun premiumAccessDate(validUntil: String?, locale: Locale, zone: ZoneId = ZoneId.systemDefault()): String? {
+    if (validUntil.isNullOrBlank()) return null
+    return try {
+        Instant.parse(validUntil).atZone(zone).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+    } catch (_: DateTimeException) {
+        null
+    }
+}
 
 fun premiumCapabilityLabelRes(capability: String): Int? =
     capabilityLabelPairs.firstOrNull { it.first == capability }?.second

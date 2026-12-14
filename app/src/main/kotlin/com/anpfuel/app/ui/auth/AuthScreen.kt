@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,7 +61,7 @@ import com.anpfuel.app.BuildConfig
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.account.AccountStatusCard
 import com.anpfuel.app.ui.account.SignedInAccountContent
-import com.anpfuel.app.ui.components.AbastevoBrandBanner
+import com.anpfuel.app.ui.accessibility.liveRegionSemantics
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.SkeletonCard
@@ -115,7 +118,8 @@ fun AuthRoute(
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).imePadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                .verticalScroll(key(step) { rememberScrollState() })
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -151,7 +155,6 @@ fun AuthRoute(
                     }
                 }
                 else -> {
-                    AbastevoBrandBanner()
                     AccountAuthForm(
                         state = state,
                         viewModel = viewModel,
@@ -197,39 +200,74 @@ internal fun AccountAuthForm(
     val busy = state.step == AuthStep.BUSY
     val step = state.formStep
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
+    val focusManager = LocalFocusManager.current
+    val onGoogle = {
+        focusManager.clearFocus()
+        viewModel.onGoogle(gateway)
+    }
+    val showGoogleChoice = googleEnabled && (step == AuthStep.ENTRY || step == AuthStep.SIGNUP_FORM)
+    val googleError = showGoogleChoice && state.error in setOf(
+        AuthUiError.ProviderEmailInUse, AuthUiError.GoogleUnavailable, AuthUiError.ProviderDenied,
+    )
     Card(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
         shape = AnpContainerDefaults.containerShape(),
         colors = CardDefaults.cardColors(containerColor = fill),
         border = AnpContainerDefaults.borderStroke(fill),
     ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (step == AuthStep.ENTRY || step == AuthStep.SIGNUP_FORM) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painterResource(R.drawable.ic_abastevo_logo),
+                        contentDescription = null,
+                        modifier = Modifier.size(40.dp),
+                    )
+                    AuthHeading(if (step == AuthStep.ENTRY) R.string.auth_signup_heading else R.string.auth_create_account)
+                }
+            }
+            if (showGoogleChoice) {
+                GoogleSignInButton(enabled = !busy, onClick = onGoogle)
+                if (googleError) {
+                    AuthError(state, viewModel::onDismissError)
+                } else {
+                    Text(
+                        text = stringResource(R.string.auth_google_existing_key_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                HorizontalDivider()
+            }
             when (step) {
                 AuthStep.ENTRY -> {
-                    AuthHeading(R.string.auth_signup_heading)
-                    if (googleEnabled) {
-                        GoogleSignInButton(!busy) { viewModel.onGoogle(gateway) }
+                    Button(viewModel::beginSignUp, Modifier.fillMaxWidth(), enabled = !busy) {
+                        Text(stringResource(R.string.auth_create_account))
                     }
                     OutlinedButton(viewModel::onGoToKeyEntry, Modifier.fillMaxWidth(), enabled = !busy) {
                         Text(stringResource(R.string.auth_key_login))
                     }
-                    Button(viewModel::beginSignUp, Modifier.fillMaxWidth(), enabled = !busy) {
-                        Text(stringResource(R.string.auth_create_account))
-                    }
-                    TextButton(viewModel::beginRecovery, Modifier.align(Alignment.CenterHorizontally), enabled = !busy) {
+                    OutlinedButton(viewModel::beginRecovery, Modifier.fillMaxWidth(), enabled = !busy) {
                         Text(stringResource(R.string.auth_lost_key))
                     }
                 }
                 AuthStep.SIGNUP_FORM, AuthStep.RECOVERY_FORM, AuthStep.ATTACH_EMAIL -> {
                     val signup = step == AuthStep.SIGNUP_FORM
-                    AuthHeading(
-                        when (step) {
-                            AuthStep.SIGNUP_FORM -> R.string.auth_create_account
-                            AuthStep.ATTACH_EMAIL -> R.string.auth_recovery_email_title
-                            else -> R.string.auth_lost_key
-                        },
-                    )
-                    if (signup) PublicNameField(state.name, viewModel::onNameChange, !busy)
+                    if (signup) {
+                        if (showGoogleChoice) {
+                            Text(
+                                text = stringResource(R.string.auth_signup_with_email),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                        }
+                        PublicNameField(state.name, viewModel::onNameChange, !busy)
+                    } else {
+                        AuthHeading(if (step == AuthStep.ATTACH_EMAIL) R.string.auth_recovery_email_title else R.string.auth_lost_key)
+                    }
                     OutlinedTextField(
                         value = state.email,
                         onValueChange = viewModel::onEmailChange,
@@ -247,10 +285,6 @@ internal fun AccountAuthForm(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !busy && state.email.isNotBlank() && (!signup || state.name.isNotBlank()),
                     ) { Text(stringResource(R.string.auth_send_code)) }
-                    if (signup && googleEnabled) {
-                        HorizontalDivider()
-                        GoogleSignInButton(!busy) { viewModel.onGoogle(gateway) }
-                    }
                 }
                 AuthStep.CODE_SENT -> {
                     AuthHeading(R.string.auth_email_verification_title)
@@ -269,8 +303,9 @@ internal fun AccountAuthForm(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !busy && state.code.length == 6,
                     ) { Text(stringResource(R.string.auth_verify_code)) }
-                    TextButton(
+                    OutlinedButton(
                         onClick = { viewModel.onRequestCode(locale) },
+                        modifier = Modifier.fillMaxWidth(),
                         enabled = !busy && state.resendSeconds == 0,
                     ) {
                         Text(
@@ -278,7 +313,7 @@ internal fun AccountAuthForm(
                             else stringResource(R.string.auth_resend_after, state.resendSeconds),
                         )
                     }
-                    TextButton(onClick = viewModel::onChangeCodeEmail, enabled = !busy) {
+                    OutlinedButton(onClick = viewModel::onChangeCodeEmail, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
                         Text(stringResource(R.string.auth_change_email))
                     }
                 }
@@ -310,7 +345,7 @@ internal fun AccountAuthForm(
                         ) { Text(stringResource(R.string.auth_key_login)) }
                     }
                     if (reauth && googleEnabled && state.canReauthenticateWithGoogle) {
-                        GoogleSignInButton(!busy) { viewModel.onGoogle(gateway) }
+                        GoogleSignInButton(enabled = !busy, onClick = onGoogle)
                     }
                 }
                 AuthStep.CONFIRM_NAME, AuthStep.EDIT_NAME -> {
@@ -324,21 +359,14 @@ internal fun AccountAuthForm(
                 }
                 AuthStep.LINK_GOOGLE -> {
                     AuthHeading(R.string.auth_google)
-                    if (googleEnabled) GoogleSignInButton(!busy) { viewModel.onGoogle(gateway) }
+                    if (googleEnabled) GoogleSignInButton(enabled = !busy, onClick = onGoogle)
                 }
                 else -> Unit
             }
-            if (state.error == AuthUiError.ProviderEmailInUse && step in setOf(AuthStep.ENTRY, AuthStep.SIGNUP_FORM)) {
-                Text(
-                    text = stringResource(R.string.auth_error_provider_email_in_use),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            } else {
-                AuthError(state, viewModel::onDismissError)
-            }
+            if (!googleError) AuthError(state, viewModel::onDismissError)
             if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             if (!busy && step != AuthStep.ENTRY && step != AuthStep.CONFIRM_NAME) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
+                OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
             }
         }
     }
@@ -422,8 +450,14 @@ internal fun AuthError(state: AuthUiState, onDismiss: () -> Unit) {
             AuthUiError.EmailLoginRetired -> R.string.auth_error_email_login_retired
             AuthUiError.GoogleUnavailable -> R.string.auth_error_google_unavailable
         }
-        TextButton(onClick = onDismiss) {
-            Text(stringResource(resource), color = MaterialTheme.colorScheme.error)
+        Text(
+            text = stringResource(resource),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.liveRegionSemantics(),
+        )
+        OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.action_dismiss))
         }
     }
 }

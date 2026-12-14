@@ -3,6 +3,8 @@ package com.anpfuel.app.ui.premium
 import com.anpfuel.app.R
 import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.StoreBillingPeriod
+import java.time.ZoneId
+import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -33,6 +35,15 @@ class PremiumPresentationTest {
                 assertFalse(premiumShowsAccessUntil(state, date), "$state must not imply access")
             }
         assertFalse(premiumShowsAccessUntil(PremiumState.ACTIVE, null))
+    }
+
+    @Test
+    fun `paid through uses the local calendar day and suppresses invalid dates`() {
+        val locale = Locale.US
+        val zone = ZoneId.of("America/Cuiaba")
+        assertEquals("Nov 30, 2026", premiumAccessDate("2026-12-01T02:00:00Z", locale, zone))
+        assertEquals("Dec 1, 2026", premiumAccessDate("2026-12-01T04:00:00Z", locale, zone))
+        assertNull(premiumAccessDate("2026-12-09 invalid", locale, zone))
     }
 
     @Test

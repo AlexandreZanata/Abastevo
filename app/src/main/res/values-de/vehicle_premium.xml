@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_view_premium">Premium ansehen</string>
+    <string name="vehicle_premium_extra_slots">Das erste Fahrzeug ist kostenlos. Mit Premium kannst du auf diesem Gerät bis zu 3 Fahrzeuge verwalten. Gespeicherte Fahrzeuge bleiben verfügbar.</string>
+</resources>

@@ -7,7 +7,10 @@ import com.anpfuel.application.usecase.vehicle.DeleteVehicleUseCase
 import com.anpfuel.application.usecase.vehicle.GetVehicleAdmissionStatusUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
 import com.anpfuel.application.usecase.vehicle.SaveVehicleUseCase
+import com.anpfuel.application.usecase.vehicle.VehicleAdmissionStatus
 import com.anpfuel.domain.model.Vehicle
+import com.anpfuel.domain.premium.AdmissionOutcome
+import com.anpfuel.domain.premium.VehicleAdmissionRefused
 import com.anpfuel.domain.rule.MaxRegisteredVehiclesRule
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.FuelProduct
@@ -110,6 +113,67 @@ class VehicleViewModelTest {
         viewModel.startAddVehicle()
 
         assertFalse(viewModel.uiState.value.showForm)
+    }
+
+    @Test
+    fun premiumRoundTripRechecksAndOpensTheNewFormOnlyWhenGranted() = runTest(dispatcher) {
+        val vehicles = listOf(sampleVehicle("Gol"))
+        coEvery { listVehiclesUseCase.invoke() } returns vehicles
+        coEvery { admissionStatusUseCase.invoke() } returnsMany listOf(
+            VehicleAdmissionStatus(1, AdmissionOutcome.PREMIUM_REQUIRED),
+            VehicleAdmissionStatus(1, AdmissionOutcome.PREMIUM_REQUIRED),
+            VehicleAdmissionStatus(1, AdmissionOutcome.PREMIUM_REQUIRED),
+            VehicleAdmissionStatus(1, AdmissionOutcome.ACCEPT),
+        )
+        viewModel.load()
+        advanceUntilIdle()
+        coVerify(exactly = 0) { admissionStatusUseCase.invoke() }
+        viewModel.startAddVehicle()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showPremiumRequired)
+        viewModel.openPremiumForVehicle()
+        viewModel.load()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.showForm)
+        assertFalse(viewModel.uiState.value.showPremiumRequired)
+        viewModel.startAddVehicle()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showPremiumRequired)
+        viewModel.openPremiumForVehicle()
+        viewModel.load()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showForm)
+        assertEquals(vehicles, viewModel.uiState.value.vehicles)
+        coVerify(exactly = 0) { saveVehicleUseCase.invoke(any()) }
+    }
+
+    @Test
+    fun purchaseReturnResumesHeldDraftWithoutSubmittingOrClearingIt() = runTest(dispatcher) {
+        coEvery { listVehiclesUseCase.invoke() } returns listOf(sampleVehicle("Gol"))
+        coEvery { saveVehicleUseCase.invoke(any()) } throws VehicleAdmissionRefused(AdmissionOutcome.PREMIUM_REQUIRED)
+        every { vehiclePhotoStore.savePhoto(any(), any()) } returns "draft.jpg"
+        val photo = byteArrayOf(1, 2, 3)
+        viewModel.load()
+        advanceUntilIdle()
+        viewModel.startAddVehicle()
+        advanceUntilIdle()
+        viewModel.onDisplayNameChanged("Civic")
+        viewModel.onTankCapacityChanged("45")
+        viewModel.onPhotoPicked(photo)
+        viewModel.saveVehicle(Locale.US)
+        viewModel.saveVehicle(Locale.US)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showPremiumRequired)
+        coVerify(exactly = 1) { vehiclePhotoStore.deletePhoto(any()) }
+        viewModel.openPremiumForVehicle()
+        viewModel.load()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.showPremiumRequired)
+        assertTrue(viewModel.uiState.value.showForm)
+        assertEquals("Civic", viewModel.uiState.value.form.displayName)
+        assertEquals("45", viewModel.uiState.value.form.tankCapacityInput)
+        assertTrue(photo.contentEquals(viewModel.uiState.value.form.pendingPhotoBytes))
+        coVerify(exactly = 1) { saveVehicleUseCase.invoke(any()) }
     }
 
     @Test

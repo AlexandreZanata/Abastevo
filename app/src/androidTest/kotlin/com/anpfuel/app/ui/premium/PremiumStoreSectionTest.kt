@@ -1,21 +1,33 @@
 package com.anpfuel.app.ui.premium
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.PremiumStatus
+import com.anpfuel.domain.premium.StoreBillingPeriod
 import com.anpfuel.domain.premium.StoreOffer
+import com.anpfuel.domain.premium.StorePlan
 import com.anpfuel.domain.premium.StoreProduct
 import com.anpfuel.domain.premium.StoreProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,15 +37,14 @@ class PremiumStoreSectionTest {
     @get:Rule
     val compose = createComposeRule()
 
-    @Test
-    fun unavailableStoreShowsRetryWithoutPurchaseDetails() {
+    private fun eligibleStatus(): PremiumStatus {
         val offer = StoreOffer(
             provider = StoreProvider.PLAY,
             products = listOf(StoreProduct("abastevo_premium", listOf("monthly"))),
             accountBinding = "a".repeat(64),
             managementUrl = "https://play.google.com/store/account/subscriptions?package=com.abastevo",
         )
-        val status = PremiumStatus(
+        return PremiumStatus(
             policyVersion = 1,
             state = PremiumState.NONE,
             reason = "no-purchase",
@@ -44,6 +55,11 @@ class PremiumStoreSectionTest {
             managementUrl = PremiumStatus.MANAGEMENT_URL,
             storeOffers = listOf(offer),
         )
+    }
+
+    @Test
+    fun unavailableStoreShowsRetryWithoutPurchaseDetails() {
+        val status = eligibleStatus()
         var retries = 0
         compose.setContent {
             AnpFuelTheme {
@@ -59,9 +75,63 @@ class PremiumStoreSectionTest {
         compose.onNodeWithText(resources.getString(R.string.premium_store_plans_unavailable)).assertIsDisplayed()
         compose.onNodeWithText(resources.getString(R.string.premium_store_plans_retry_hint)).assertIsDisplayed()
         compose.onNodeWithText(resources.getString(R.string.premium_store_billing_note)).assertDoesNotExist()
+        compose.onNodeWithText(resources.getString(R.string.premium_vehicle_benefit)).assertDoesNotExist()
         compose.onNode(hasText(resources.getString(R.string.premium_store_subscribe)) and hasClickAction())
             .assertDoesNotExist()
         compose.onNodeWithText(resources.getString(R.string.action_retry)).performClick()
         compose.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test
+    fun smallScreenShowsBenefitAndEligibleTermsBeforePurchaseWithoutClaimingAccess() {
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val plan = StorePlan(
+            "abastevo_premium", "monthly", "test-offer", "R$ 10,00",
+            StoreBillingPeriod(StoreBillingPeriod.PeriodUnit.MONTH, 1), hasOneMonthFreeTrial = true,
+        )
+        val initial = PremiumUiState(signedOut = false, status = eligibleStatus(), plans = listOf(plan))
+        val state = mutableStateOf(initial)
+        var selected: StorePlan? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 2f)) {
+                AnpFuelTheme {
+                    PremiumContent(
+                        state = state.value,
+                        onBack = {}, onSignIn = {}, onManageSubscription = {}, onRefresh = {},
+                        onRestoreUnavailable = {}, onClearNotice = {}, onSubscribe = { selected = it },
+                        modifier = Modifier.width(300.dp),
+                    )
+                }
+            }
+        }
+        fun label(id: Int) = compose.onNodeWithText(resources.getString(id))
+        val price = resources.getString(R.string.premium_plan_price_month, plan.formattedPrice)
+        val trial = resources.getString(R.string.premium_store_trial_then, price)
+        label(R.string.premium_no_capabilities).assertDoesNotExist()
+        label(R.string.premium_capabilities_title).assertDoesNotExist()
+        label(R.string.premium_vehicle_benefit).performScrollTo().assertIsDisplayed()
+        val terms = compose.onNodeWithText(trial)
+        val subscribe = label(R.string.premium_store_subscribe)
+        terms.performScrollTo().assertIsDisplayed()
+        assertTrue(terms.getUnclippedBoundsInRoot().bottom <= subscribe.getUnclippedBoundsInRoot().top)
+        subscribe.performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(plan, selected)
+            state.value = initial.copy(plans = listOf(plan.copy(hasOneMonthFreeTrial = false)))
+        }
+        terms.assertDoesNotExist()
+        compose.onNodeWithText(price).performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { state.value = initial.copy(storePending = true) }
+        subscribe.assertDoesNotExist()
+        label(R.string.premium_vehicle_benefit).assertDoesNotExist()
+        label(R.string.premium_purchase_pending).performScrollTo().assertIsDisplayed()
+        compose.runOnIdle {
+            state.value = initial.copy(
+                status = eligibleStatus().copy(state = PremiumState.ACTIVE, capabilities = setOf("vehicles.multiple")),
+            )
+        }
+        label(R.string.premium_vehicle_benefit).assertDoesNotExist()
+        subscribe.assertDoesNotExist()
+        label(R.string.premium_capability_vehicles).performScrollTo().assertIsDisplayed()
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_signup_with_email">O regístrate con tu correo</string>
+    <string name="auth_google_existing_key_hint">¿Ya tienes una clave? Inicia sesión con ella y luego vincula Google desde tu perfil.</string>
+    <string name="premium_vehicle_benefit">Hasta 3 vehículos en este dispositivo</string>
+    <string name="premium_vehicle_benefit_detail">Controla los gastos de combustible de cada vehículo por separado. El primero es gratis.</string>
+</resources>

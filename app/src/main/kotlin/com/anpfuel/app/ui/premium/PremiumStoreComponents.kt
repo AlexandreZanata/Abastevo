@@ -2,7 +2,6 @@ package com.anpfuel.app.ui.premium
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -14,9 +13,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.accessibility.liveRegionSemantics
@@ -45,8 +45,9 @@ internal fun PremiumStoreSection(
         }
         state.eligibility == PurchaseEligibility.PENDING ||
             (state.eligibility == PurchaseEligibility.AVAILABLE && state.storePending) -> {
-            PremiumSectionTitle(stringResource(R.string.premium_store_section_title))
-            PremiumMessageCard(stringResource(R.string.premium_purchase_pending))
+            if (state.notice != PremiumNotice.PURCHASE_PENDING) {
+                PremiumMessageCard(stringResource(R.string.premium_purchase_pending))
+            }
         }
         state.eligibility == PurchaseEligibility.AVAILABLE -> {
             PremiumSectionTitle(stringResource(R.string.premium_store_section_title))
@@ -60,7 +61,7 @@ internal fun PremiumStoreSection(
 @Composable
 internal fun PremiumPurchaseProgress(phase: PremiumPurchasePhase) {
     val label = premiumPurchasePhaseRes(phase) ?: return
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = Modifier.liveRegionSemantics(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(
             text = stringResource(label),
@@ -122,9 +123,11 @@ private fun PremiumPlansCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
+                PremiumVehicleBenefit()
+                HorizontalDivider()
                 state.plans.forEachIndexed { index, plan ->
                     if (index > 0) HorizontalDivider()
-                    PremiumPlanRow(
+                    PremiumPlanOption(
                         plan = plan,
                         enabled = !state.purchaseBusy && !state.loading,
                         onSubscribe = { onSubscribe(plan) },
@@ -141,7 +144,23 @@ private fun PremiumPlansCard(
 }
 
 @Composable
-private fun PremiumPlanRow(plan: StorePlan, enabled: Boolean, onSubscribe: () -> Unit) {
+internal fun PremiumVehicleBenefit() {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.premium_vehicle_benefit),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.premium_vehicle_benefit_detail),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PremiumPlanOption(plan: StorePlan, enabled: Boolean, onSubscribe: () -> Unit) {
     val title = premiumPlanTitle(plan.billingPeriod)
     val price = premiumPlanPrice(plan.billingPeriod)
     val renewalPrice = if (price.count == null) {
@@ -149,27 +168,21 @@ private fun PremiumPlanRow(plan: StorePlan, enabled: Boolean, onSubscribe: () ->
     } else {
         stringResource(price.res, plan.formattedPrice, price.count)
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = if (title.count == null) stringResource(title.res) else stringResource(title.res, title.count),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = if (plan.hasOneMonthFreeTrial) {
-                    stringResource(R.string.premium_store_trial_then, renewalPrice)
-                } else {
-                    renewalPrice
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Button(onClick = onSubscribe, enabled = enabled) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = if (title.count == null) stringResource(title.res) else stringResource(title.res, title.count),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = if (plan.hasOneMonthFreeTrial) {
+                stringResource(R.string.premium_store_trial_then, renewalPrice)
+            } else {
+                renewalPrice
+            },
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Button(onClick = onSubscribe, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.premium_store_subscribe))
         }
     }

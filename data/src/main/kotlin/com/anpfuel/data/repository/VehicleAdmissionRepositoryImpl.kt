@@ -8,6 +8,7 @@ import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.premium.VehicleAdmissionResult
 import com.anpfuel.domain.premium.VehicleAdmissionRule
 import com.anpfuel.domain.premium.VehicleCapabilityLease
+import com.anpfuel.domain.repository.VehicleAdmissionGuard
 import com.anpfuel.domain.repository.VehicleAdmissionRepository
 import com.anpfuel.domain.valueobject.DomainId
 import java.time.Instant
@@ -25,12 +26,12 @@ class VehicleAdmissionRepositoryImpl @Inject constructor(
     override suspend fun findVehicle(id: DomainId): Vehicle? =
         vehicleDao.findById(id.value)?.let(VehicleMapper::toDomain)
 
-    override suspend fun admit(vehicle: Vehicle, hasPaidCapability: Boolean): VehicleAdmissionResult =
+    override suspend fun admit(vehicle: Vehicle, guard: VehicleAdmissionGuard?): VehicleAdmissionResult =
         vehicleDao.admit(
             VehicleMapper.toEntity(vehicle),
             VehicleAdmissionRule.FREE_LIMIT,
             VehicleAdmissionRule.TECHNICAL_CEILING,
-            hasPaidCapability,
+            guard,
         )
 
     override suspend fun loadLease(accountId: String, origin: String): VehicleCapabilityLease? =
@@ -49,6 +50,10 @@ class VehicleAdmissionRepositoryImpl @Inject constructor(
                 savedAtMillis = Instant.now().toEpochMilli(),
             ),
         )
+    }
+
+    override suspend fun clearLease(accountId: String, origin: String) {
+        leaseDao.clear(accountId, origin)
     }
 
     override suspend fun clearLeases(accountId: String) {

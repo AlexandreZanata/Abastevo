@@ -10,6 +10,14 @@ users can edit their name, add or change a recovery email after a fresh
 sign-in, or link Google. The forum topic form pre-fills the editable author
 name from the current account profile.
 
+When configured, Google appears at the top of both entry and sign-up,
+before the separate email form. It works with both form fields empty.
+Existing key users are prompted to sign in with their key first and link
+Google from Profile to keep the same account. Cancelling the selector
+preserves the form. Provider errors are announced next to the Google
+button, with a separate dismiss action. Moving to a new form returns
+the scroll position to the top.
+
 Configure `googleServerClientId` as a Gradle property or
 `ANPFUEL_GOOGLE_SERVER_CLIENT_ID` as an environment variable. The Android
 release workflow supplies the GitHub repository variable. The value is the

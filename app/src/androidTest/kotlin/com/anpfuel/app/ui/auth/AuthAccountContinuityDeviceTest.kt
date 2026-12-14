@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -175,9 +176,15 @@ class AuthAccountContinuityDeviceTest {
             compose.onNodeWithText(text(R.string.auth_create_account)).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.SIGNUP_FORM }
             assertTrue(compose.onAllNodesWithText(text(R.string.auth_continue_google)).fetchSemanticsNodes().isEmpty())
+            compose.onNodeWithText(text(R.string.auth_signup_with_email)).assertDoesNotExist()
 
             googleEnabled = true
             compose.waitForIdle()
+            val googleButton = compose.onNodeWithText(text(R.string.auth_continue_google)).getUnclippedBoundsInRoot()
+            val emailOption = compose.onNodeWithText(text(R.string.auth_signup_with_email)).getUnclippedBoundsInRoot()
+            val publicName = compose.onNodeWithText(text(R.string.auth_public_name)).getUnclippedBoundsInRoot()
+            assertTrue(googleButton.bottom <= emailOption.top)
+            assertTrue(emailOption.bottom <= publicName.top)
             compose.onNodeWithText(text(R.string.auth_send_code)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(text(R.string.auth_continue_google)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(text(R.string.auth_public_name)).performScrollTo().performTextInput("Maria Teste")

@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import java.io.ByteArrayOutputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -74,6 +76,7 @@ import com.anpfuel.domain.valueobject.VehiclePriceSourceMode
 @Composable
 fun VehicleScreen(
     onNavigateBack: () -> Unit,
+    onOpenPremium: () -> Unit,
     onOpenEntries: (DomainId) -> Unit = {},
     onOpenCharging: (DomainId) -> Unit = {},
     onOpenDriverHub: () -> Unit = {},
@@ -122,6 +125,10 @@ fun VehicleScreen(
         onConfirmDeleteVehicle = viewModel::confirmDeleteVehicle,
         onDismissDeleteConfirm = viewModel::dismissDeleteConfirm,
         onDismissPremiumRequired = viewModel::dismissPremiumRequired,
+        onOpenPremium = {
+            viewModel.openPremiumForVehicle()
+            onOpenPremium()
+        },
         onDismissForm = viewModel::dismissForm,
         onDisplayNameChanged = viewModel::onDisplayNameChanged,
         onTankCapacityChanged = viewModel::onTankCapacityChanged,
@@ -147,6 +154,7 @@ internal fun VehicleContent(
     uiState: VehicleUiState,
     locale: java.util.Locale,
     onNavigateBack: () -> Unit,
+    onOpenPremium: () -> Unit,
     onAddVehicle: () -> Unit,
     onOpenCharging: (DomainId) -> Unit,
     onOpenDriverHub: () -> Unit,
@@ -202,16 +210,19 @@ internal fun VehicleContent(
             },
         )
     }
-    // MEX-08 honest Premium entry: explains the capability requirement,
-    // preserves every held row, and offers no fake grant.
     if (uiState.showPremiumRequired) {
         AlertDialog(
             onDismissRequest = onDismissPremiumRequired,
             title = { Text(text = stringResource(R.string.vehicle_premium_required_title)) },
-            text = { Text(text = stringResource(R.string.vehicle_premium_required_message)) },
+            text = { Text(stringResource(R.string.vehicle_premium_extra_slots)) },
             confirmButton = {
-                TextButton(onClick = onDismissPremiumRequired) {
-                    Text(text = stringResource(R.string.vehicle_premium_required_dismiss))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onOpenPremium, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.vehicle_view_premium))
+                    }
+                    OutlinedButton(onClick = onDismissPremiumRequired, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
                 }
             },
         )
@@ -508,6 +519,7 @@ private fun VehicleListPreview() {
             onConfirmDeleteVehicle = {},
             onDismissDeleteConfirm = {},
             onDismissPremiumRequired = {},
+            onOpenPremium = {},
             onDismissForm = {},
             onDisplayNameChanged = {},
             onTankCapacityChanged = {},
@@ -544,6 +556,7 @@ private fun VehicleEmptyPreview() {
             onConfirmDeleteVehicle = {},
             onDismissDeleteConfirm = {},
             onDismissPremiumRequired = {},
+            onOpenPremium = {},
             onDismissForm = {},
             onDisplayNameChanged = {},
             onTankCapacityChanged = {},

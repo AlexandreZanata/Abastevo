@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_signup_with_email">Или зарегистрируйтесь по почте</string>
+    <string name="auth_google_existing_key_hint">Уже есть ключ аккаунта? Сначала войдите с его помощью, а затем привяжите Google в профиле.</string>
+    <string name="premium_vehicle_benefit">До 3 автомобилей на этом устройстве</string>
+    <string name="premium_vehicle_benefit_detail">Учитывайте расходы на топливо для каждого автомобиля отдельно. Первый автомобиль бесплатно.</string>
+</resources>

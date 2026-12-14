@@ -19,6 +19,9 @@ interface VehicleCapabilityLeaseDao {
     @Query("SELECT * FROM vehicle_capability_lease WHERE owner_account = :owner AND origin = :origin LIMIT 1")
     suspend fun find(owner: String, origin: String): VehicleCapabilityLeaseEntity?
 
+    @Query("DELETE FROM vehicle_capability_lease WHERE owner_account = :owner AND origin = :origin")
+    suspend fun clear(owner: String, origin: String)
+
     @Query("DELETE FROM vehicle_capability_lease WHERE owner_account = :owner")
     suspend fun clearOwner(owner: String)
 }

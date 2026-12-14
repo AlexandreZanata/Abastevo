@@ -30,8 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -165,9 +163,11 @@ internal fun PremiumContent(
                         )
                     }
                     PremiumStoreSection(state = state, onSubscribe = onSubscribe, onRetryPlans = onRetryPlans)
-                    state.status?.let { status ->
+                    val capabilities = state.status?.takeIf { it.canUsePaidCapabilities }
+                        ?.let { premiumCapabilityLabels(it.capabilities) }.orEmpty()
+                    if (capabilities.isNotEmpty()) {
                         PremiumSectionTitle(stringResource(R.string.premium_capabilities_title))
-                        PremiumCapabilitiesCard(status = status)
+                        PremiumCapabilitiesCard(capabilities)
                     }
                     PremiumSectionTitle(stringResource(R.string.premium_actions_section_title))
                     PremiumActionsCard(
@@ -211,39 +211,27 @@ private fun PremiumSkeletonSections(
 }
 
 @Composable
-private fun PremiumCapabilitiesCard(status: PremiumStatus, modifier: Modifier = Modifier) {
+private fun PremiumCapabilitiesCard(capabilities: List<Int>, modifier: Modifier = Modifier) {
     val palette = PremiumColors.current()
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    val capabilities = premiumCapabilityLabels(status.capabilities)
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = AnpContainerDefaults.containerShape(),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         border = AnpContainerDefaults.borderStroke(containerColor),
     ) {
-        if (capabilities.isEmpty()) {
-            Text(
-                text = stringResource(R.string.premium_no_capabilities),
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                capabilities.forEach { labelRes ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = palette.accent,
-                        )
-                        Text(
-                            text = stringResource(labelRes),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            capabilities.forEach { labelRes ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = palette.accent,
+                    )
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         }
@@ -315,11 +303,12 @@ private val previewOffer = StoreOffer(
 
 private val previewPlans = listOf(
     StorePlan(
-        "abastevo_premium", "monthly", "preview-monthly", "R$ 9,90",
+        "abastevo_premium", "monthly", "preview-monthly", "R$ 10,00",
         StoreBillingPeriod(StoreBillingPeriod.PeriodUnit.MONTH, 1),
+        hasOneMonthFreeTrial = true,
     ),
     StorePlan(
-        "abastevo_premium", "yearly", "preview-yearly", "R$ 99,00",
+        "abastevo_premium", "yearly", "preview-yearly", "R$ 100,00",
         StoreBillingPeriod(StoreBillingPeriod.PeriodUnit.YEAR, 1),
     ),
 )

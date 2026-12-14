@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_view_premium">Premium を見る</string>
+    <string name="vehicle_premium_extra_slots">最初の1台は無料です。Premium なら、この端末で最大3台の車両を管理できます。保存済みの車両は引き続き利用できます。</string>
+</resources>

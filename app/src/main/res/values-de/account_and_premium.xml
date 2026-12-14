@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_signup_with_email">Oder per E-Mail registrieren</string>
+    <string name="auth_google_existing_key_hint">Hast du schon einen Kontoschlüssel? Melde dich damit an und verknüpfe Google danach im Profil.</string>
+    <string name="premium_vehicle_benefit">Bis zu 3 Fahrzeuge auf diesem Gerät</string>
+    <string name="premium_vehicle_benefit_detail">Erfasse die Kraftstoffkosten für jedes Fahrzeug getrennt. Das erste Fahrzeug ist kostenlos.</string>
+</resources>

@@ -17,8 +17,10 @@ impossible.
 
 - Routes `premium` and `premium-management` with no navigation arguments.
 - `ui/premium/PremiumScreen.kt`: Premium title/back, verified status, paid-through
-  date only for states that keep paid access, known-capability labels, retained
-  data notice, Play plans, refresh, manage-subscription and restore.
+  date in the device time zone and app locale only for states that keep paid
+  access, retained data notice, Play plans, refresh, manage-subscription and
+  restore. The included features list appears only for known capabilities with
+  verified access. An empty list on a free account is omitted.
 - `ui/premium/PremiumManagementScreen.kt`: subscription state, store guidance,
   the offer's Play management page (the frozen Play URL when no offer is
   listed), restore and post-store refresh through a resume-scoped refresh
@@ -116,9 +118,11 @@ BUC-STORE-01/02/04). Code: `PremiumViewModel` (app), the store use cases in
    leaves the page as status only (fail closed). No web price or checkout link
    is ever shown.
 2. Plans: the server's `plan_ids` decide which base plans exist and their
-   order; Play's `ProductDetails` give the localized recurring price and
-   period. Developer offers (trials, introductory prices) and prepaid plans are
-   not presented.
+   order. A loaded offer describes the local vehicle allowance separately
+   from active account capabilities. The localized renewal terms from Play
+   sit above a full-width subscribe button, including on narrow screens.
+   The free month appears only for an eligible `mes-gratis` offer validated
+   by `selectStorePlans`. Other introductory and prepaid offers stay hidden.
 3. Subscribe opens the Play sheet with the offer's `account_binding` as
    `obfuscatedAccountId`. A purchased result is sent to
    `/v1/premium/purchases/verify`, signed by the device key bound to the
