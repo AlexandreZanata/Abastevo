@@ -40,9 +40,16 @@ Rules for every step:
    [API keys](https://docs.stripe.com/keys)
 3. **Product and Price.** In **Product catalogue**, add a Product and one
    recurring Price: currency BRL, billing period monthly, fixed amount. Set
-   `ANPFUEL_STRIPE_PRICE_ID` to its `price_…` ID. A company offer pins the same
-   Price ID, plan revision, merchant, mode, amount in centavos and monthly
-   term in `enterprise_billing_offers`.
+   `ANPFUEL_STRIPE_PRICE_ID` to its `price_…` ID. For the isolated personal
+   test catalog set `ANPFUEL_STRIPE_PRICE_CENTAVOS` to the exact positive
+   integer amount. Use a licensed, fixed monthly price without a trial or
+   volume adjustments. Set `app=com.abastevo` on Product and Price, plus
+   `offer_id=premium.monthly` and `abastevo_billing_scope=personal` on Price.
+   The service reads the authenticated Stripe account, Price with expanded
+   Product and Customer before checkout. Allow these reads on the restricted
+   server key. Company offers pin their own Price ID, revision, merchant,
+   mode, amount and monthly term in `enterprise_billing_offers`. Keep the
+   two catalogs separate.
    [Manage products and prices](https://docs.stripe.com/products-prices/manage-prices)
 4. **Webhook destination.** In **Developers → Webhooks**, add the endpoint
    `https://teste.abastevo.com.br/v1/payments/stripe/webhook` with API version

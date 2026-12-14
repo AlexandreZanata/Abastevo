@@ -32,7 +32,7 @@ func TestPAY21StripeRetryableFaultsStayAmbiguous(t *testing.T) {
 		"overloaded":   {503, `{"error":{"type":"api_error","message":"down"}}`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			provider := stripeCheckoutTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = w.Write([]byte(tc.body))
 			}))
@@ -48,7 +48,7 @@ func TestPAY21StripeRetryableFaultsStayAmbiguous(t *testing.T) {
 		})
 	}
 
-	hanging := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	hanging := stripeCheckoutTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 		case <-time.After(5 * time.Second):
@@ -69,7 +69,7 @@ func TestPAY21StripeRetryableFaultsStayAmbiguous(t *testing.T) {
 
 func TestPAY21StripeRevokedKeyIsUnauthorized(t *testing.T) {
 	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
-		provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		provider := stripeCheckoutTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(status)
 			_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{
 				"type": "invalid_request_error", "message": "revoked",
@@ -88,7 +88,7 @@ func TestPAY21StripeRevokedKeyIsUnauthorized(t *testing.T) {
 }
 
 func TestPAY21StripeDeclineNeverRetries(t *testing.T) {
-	provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	provider := stripeCheckoutTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusPaymentRequired)
 		_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{
 			"type": "card_error", "code": "card_declined", "message": "declined",
@@ -264,6 +264,7 @@ func TestStripeConstructorEmitsNoRawLogs(t *testing.T) {
 	// and the sandbox harness — not a pre-silenced test client.
 	provider := NewStripeProvider(syntheticSecret, domain.EnvironmentTest,
 		&http.Client{Transport: redirectTransport{target: server.URL, base: http.DefaultTransport}})
+	provider.Merchant = "acct_synthetic"
 
 	oldStdout, oldStderr := os.Stdout, os.Stderr
 	oldLog := log.Writer()
@@ -301,7 +302,7 @@ func TestStripeConstructorEmitsNoRawLogs(t *testing.T) {
 func TestSandboxCheckoutKeysArePerOperationOnTheWire(t *testing.T) {
 	var mu sync.Mutex
 	var keys []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(stripeCheckoutHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/checkout/sessions" || r.Method != http.MethodPost {
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -316,7 +317,7 @@ func TestSandboxCheckoutKeysArePerOperationOnTheWire(t *testing.T) {
 			"customer":     map[string]any{"id": "cus_synthetic", "object": "customer"},
 			"amount_total": 1234, "currency": "brl", "livemode": false,
 		})
-	}))
+	})))
 	t.Cleanup(server.Close)
 	provider := NewStripeProvider("sk_test_"+strings.Repeat("s", 24), domain.EnvironmentTest,
 		&http.Client{Transport: redirectTransport{target: server.URL, base: http.DefaultTransport}})

@@ -16,11 +16,17 @@ Stripe and Asaas screens, test cards, company charges and sandbox replay.
    `REPLACE_ME_*` placeholders with **test-mode** credentials only
    (`sk_test_*`/`rk_test_*`, `whsec_*`, `acct_*`, `price_*` for Stripe;
    sandbox API key, distinct webhook token, merchant UUID for Asaas).
-2. Catalog: `ANPFUEL_PAYMENTS_CATALOG_VERSION` stays `pay-catalog-v1`.
-   Production prices are unresolved (PAY-01): no offer is sellable and
-   checkout refuses with unknown-offer until the commercial catalog lands.
-3. Return origin: public `https://` origin of the billing return pages
-   (card checkout requires it; loopback `http://` is dev-only).
+2. Keep `ANPFUEL_PAYMENTS_CATALOG_VERSION=pay-catalog-v1`. The API and
+   worker can load one personal monthly card offer in isolated test mode.
+   Both require the same `ANPFUEL_STRIPE_PRICE_CENTAVOS` and Price ID.
+   Retain both when stopping sales so settlement can still resolve the
+   offer. The live personal catalog remains closed, even if the provider
+   has active prices or the general channel preflight passes.
+3. Configure `ANPFUEL_PAYMENTS_RETURN_ORIGIN` with the public HTTPS origin
+   serving `/billing/checkout/return/` and `/billing/checkout/cancel/`.
+   Both are static, unindexed instructions with no session identifiers.
+   Neither returning nor closing Checkout changes access or cancels an
+   existing subscription. Only verified settlement can grant access.
 4. Stripe Dashboard: register the webhook endpoint
    `https://<host>/v1/payments/stripe/webhook` for the pinned API version
    `2026-09-30.endive`, test mode, with invoice, subscription, checkout
@@ -57,6 +63,13 @@ writes and creates no provider resources. Release criteria:
 - Test/staging shows `test` modes only; `live`/`production` modes refuse
   outside production (`mode-mismatch`).
 - `NewSalesReady` is false on every channel until sandbox proof.
+
+Keep personal test payments on an isolated database. The app reads active
+grants from its own database. Do not connect a sandbox to public accounts.
+Do not publish a personal payment link. Before live checkout, authenticate
+the website account, bind the order to the original Stripe subscription
+and deduplicate renewals by verified invoice service period. A second
+settlement on one order currently follows the excess-payment path.
 
 ## Key rotation
 

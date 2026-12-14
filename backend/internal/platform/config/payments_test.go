@@ -23,6 +23,7 @@ func validPaymentEnv(env string) map[string]string {
 		keyStripeWebhook:          "whsec_" + strings.Repeat("w", 32),
 		keyStripeMerchant:         "acct_synthetic",
 		keyStripePrice:            "price_synthetic",
+		keyStripePriceCentavos:    "1000",
 		keyStripeNewSales:         "true",
 		keyAsaasMode:              "test",
 		keyAsaasAPIKey:            strings.Repeat("a", 32),
@@ -37,6 +38,23 @@ func validPaymentEnv(env string) map[string]string {
 		vars[keyAsaasMode] = "production"
 	}
 	return vars
+}
+
+func TestStripeTestCatalogRequiresExplicitIntegerCentavosAndKnownVersion(t *testing.T) {
+	for _, raw := range []string{"", "0", "-10", "+1000", "10.00", "1e3", "100000000001", "9223372036854775808"} {
+		vars := validPaymentEnv("staging")
+		vars[keyStripePriceCentavos] = raw
+		pre := paymentConfig(t, vars).Payments.Preflight()
+		if pre.Stripe.NewSalesReady || pre.Stripe.CatalogConfigured || !pre.Stripe.MaintenanceReady ||
+			pre.Stripe.Reason != PaymentReasonMissingCatalog || !pre.PixManual.NewSalesReady {
+			t.Fatalf("invalid centavos %q affected the wrong gates: %+v", raw, pre)
+		}
+	}
+	vars := validPaymentEnv("staging")
+	vars[keyPaymentsCatalogVersion] = "unreviewed"
+	if pre := paymentConfig(t, vars).Payments.Preflight(); pre.Stripe.NewSalesReady || !pre.Stripe.MaintenanceReady {
+		t.Fatalf("unexpected catalog admitted: %+v", pre.Stripe)
+	}
 }
 
 func paymentConfig(t *testing.T, vars map[string]string) Config {

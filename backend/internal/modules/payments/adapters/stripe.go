@@ -43,11 +43,18 @@ func (p *StripeProvider) EnsureCustomer(ctx context.Context, request app.Custome
 	if p == nil || p.Client == nil {
 		return app.Customer{}, domain.ErrUnavailable
 	}
+	if !domain.ValidID(request.AccountID) {
+		return app.Customer{}, domain.ErrBinding
+	}
+	if err := p.verifyPersonalMerchant(ctx, request.MerchantID, request.Environment); err != nil {
+		return app.Customer{}, err
+	}
 	params := &stripe.CustomerCreateParams{
 		Metadata: map[string]string{
-			"account_id":  request.AccountID,
-			"environment": string(request.Environment),
-			"merchant_id": request.MerchantID,
+			"abastevo_billing_scope": stripePersonalScope,
+			"account_id":             request.AccountID,
+			"environment":            string(request.Environment),
+			"merchant_id":            request.MerchantID,
 		},
 	}
 	params.SetIdempotencyKey("pay:customer:" + request.AccountID + ":" + string(request.Environment) + ":" + request.MerchantID)
@@ -55,8 +62,7 @@ func (p *StripeProvider) EnsureCustomer(ctx context.Context, request app.Custome
 	if err != nil {
 		return app.Customer{}, stripeError(err)
 	}
-	if customer == nil || customer.ID == "" || customer.Livemode != (p.Environment == domain.EnvironmentProduction) ||
-		customer.Metadata["account_id"] != request.AccountID {
+	if !personalCustomer(customer, request.AccountID, request.MerchantID, request.Environment) {
 		return app.Customer{}, domain.ErrBinding
 	}
 	return app.Customer{ID: customer.ID}, nil
@@ -66,18 +72,24 @@ func (p *StripeProvider) CreateCheckout(ctx context.Context, request app.Checkou
 	if p == nil || p.Client == nil {
 		return app.CheckoutSession{}, domain.ErrUnavailable
 	}
+	if err := p.verifyPersonalCheckout(ctx, request); err != nil {
+		return app.CheckoutSession{}, err
+	}
 	now := time.Now()
 	if p.Now != nil {
 		now = p.Now()
 	}
 	metadata := map[string]string{
-		"order_id":        request.Order.ID,
-		"account_id":      request.Order.AccountID,
-		"offer_id":        request.Order.OfferID,
-		"catalog_version": request.Order.CatalogVersion,
+		"abastevo_billing_scope": stripePersonalScope,
+		"order_id":               request.Order.ID,
+		"account_id":             request.Order.AccountID,
+		"offer_id":               request.Order.OfferID,
+		"catalog_version":        request.Order.CatalogVersion,
 	}
 	params := &stripe.CheckoutSessionCreateParams{
 		Mode:                      stripe.String("subscription"),
+		Currency:                  stripe.String(string(stripe.CurrencyBRL)),
+		AdaptivePricing:           &stripe.CheckoutSessionCreateAdaptivePricingParams{Enabled: stripe.Bool(false)},
 		Customer:                  stripe.String(request.CustomerID),
 		ClientReferenceID:         stripe.String(request.Order.ID),
 		SuccessURL:                stripe.String(request.SuccessURL),
