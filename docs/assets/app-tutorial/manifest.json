@@ -1448,6 +1448,7 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumPresentation.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumStoreComponents.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumTrialCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
           ],
           "context": {
@@ -1456,9 +1457,9 @@
             "emulatorArtifact": true,
             "notes": "Synthetic signed-in state rendered locally in the debug app on the tutorial emulator. No account, credentials or purchases."
           },
-          "sha256": "f240ce8e3f70325f0f1bfab9bab405fb7b89dced3e91afc50df0588f7159bdab",
+          "sha256": "61da718d2c3857aad070baa0c9de6b8a8ff5306c808162e321c8f90dfca6b3fa",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "cd6eadbfe511d3d31f883625bb4e79a414f013c5"
+          "appSourceCommit": "0bccb8ddb632b74350621f05097c52e9d474d5c7"
         },
         {
           "file": "04-project-contributors.png",
