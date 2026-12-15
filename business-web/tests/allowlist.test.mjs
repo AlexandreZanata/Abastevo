@@ -11,13 +11,16 @@ const csrf = 'abv_company_csrf_' + 'a'.repeat(64);
 const now = Date.parse('2026-11-28T18:00:00Z');
 const view = { account_id: uuid(1), authenticated_at: new Date(now).toISOString(), expires_at: new Date(now + 8 * 3600_000).toISOString() };
 const proof = { account: { account_id: uuid(1) }, session: { family_id: uuid(2), access_token: 'synthetic-access' } };
-async function signedIn() {
+async function signedIn(withOverview = false) {
   const calls = [];
   const api = new CompanyApi(async (path, init) => {
     calls.push(path);
     if (path.endsWith('/session/read') && init.headers['X-CSRF'] === undefined) return json({ error: { code: 'UNAUTHENTICATED' } }, 401);
     if (path.endsWith('/keys/login')) return json(proof);
     if (path.includes('/org-access/session/')) return json({ ...view, csrf_token: csrf });
+    if (withOverview && path.endsWith('/intelligence/kpis/overview')) {
+      return json({ data_mode: 'SYNTHETIC', overview: { dimension: 'ORG', include_pending: false, values: [] } });
+    }
     return json({});
   }, () => now);
   await api.signIn('synthetic-key');
@@ -62,7 +65,7 @@ test('near-miss management and agreement routes are refused before any request',
 });
 
 test('every IntelligenceApi and AgreementsApi call reaches the server through the allowlist', async () => {
-  const { api, calls } = await signedIn();
+  const { api, calls } = await signedIn(true);
   const intel = new IntelligenceApi(api), agreements = new AgreementsApi(api);
   await intel.kpiOverview(org, 'ORG', false); await intel.listFindings(org); await intel.decideFinding(org, {}); await intel.listAudit(org);
   await intel.listPlans(org); await intel.listWorkOrders(org); await intel.saveWorkOrder(org, {}); await intel.listTanks(org);

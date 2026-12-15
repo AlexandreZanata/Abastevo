@@ -151,3 +151,96 @@ test('KPI and audit lines use pt-BR values and labels, never raw codes or units'
   assert.doesNotMatch(coded, /member\.authorized|T15:04/);
   assert.match(auditLine({ action: 'settings.changed', reason: 'Ajuste do prazo de fechamento', occurredAt: '2026-11-28T15:04:05Z' }), /· Configurações · Ajuste do prazo de fechamento$/);
 });
+
+test('IND-001/008: an exact pending balance is never silently counted as approved', async () => {
+  const { IntelligenceApi } = await load('intelligence');
+  const indicator = { indicator_id: 'IND-008', status: 'COMPUTED', name_pt: 'Custo operacional total',
+    unit: 'centavos', approved_count: 2, pending_count: 1, excluded_count: 3,
+    display_value: '9007199254740993', pending_centavos: '1225', sample_small: false };
+  const response = { data_mode: 'SYNTHETIC', overview: { dimension: 'ORG', include_pending: false, values: [indicator] } };
+  const api = new IntelligenceApi({ privatePost: async () => response });
+  const read = () => api.kpiOverview('org', 'ORG', false);
+  const line = kpiLine((await read()).values[0]);
+  assert.match(line, /90\.071\.992\.547\.409,93/);
+  assert.match(line, /2 aprovados/);
+  assert.match(line, /1 pendente .*12,25/);
+  assert.match(line, /3 excluídos/);
+  for (const invalid of [{ pending_count: -1 }, { pending_centavos: '12.34' }, { display_value: 'NaN' },
+    { sample_small: 'false' }, { approved_count: 1.5 }]) {
+    response.overview.values = [{ ...indicator, ...invalid }];
+    await assert.rejects(read);
+  }
+  response.overview.values = [indicator];
+  response.overview.include_pending = true;
+  await assert.rejects(read);
+  response.overview.include_pending = false;
+  response.overview.dimension = 'ASSET';
+  await assert.rejects(read);
+});
+
+test('IND-003: retain hundredths and distinguish intervals from unreviewed evidence', () => {
+  const line = kpiLine({ indicatorId: 'IND-003', namePt: 'Consumo', status: 'COMPUTED', displayValue: '9.87',
+    unit: 'km/L', approvedCount: 1, excludedCount: 2, sampleSmall: true });
+  assert.match(line, /9,87 km\/L/);
+  assert.match(line, /1 intervalo fechado/);
+  assert.match(line, /2 excluídos/);
+});
+
+const fleetID = '00000000-0000-4000-8000-000000000030';
+const unitID = '00000000-0000-4000-8000-000000000031';
+
+test('a filtered overview requires an exact target and the same scope in the response', async () => {
+  const { IntelligenceApi } = await load('intelligence');
+  const calls = [];
+  const overview = { dimension: 'ASSET', dimension_id: fleetID, include_pending: false, values: [] };
+  const api = new IntelligenceApi({ privatePost: async (_url, payload) => {
+    calls.push(payload);
+    return { data_mode: 'SYNTHETIC', overview };
+  } });
+  await assert.rejects(api.kpiOverview('org', 'ASSET', false), ApiError);
+  await assert.rejects(api.kpiOverview('org', 'UNIT', false, 'invalid'), ApiError);
+  await assert.rejects(api.kpiOverview('org', 'ORG', false, fleetID), ApiError);
+  assert.equal(calls.length, 0);
+  await api.kpiOverview('org', 'ASSET', false, fleetID);
+  assert.deepEqual(calls, [{ dimension: 'ASSET', dimension_id: fleetID, include_pending: false }]);
+  overview.dimension_id = unitID;
+  await assert.rejects(api.kpiOverview('org', 'ASSET', false, fleetID), ApiError);
+  delete overview.dimension_id;
+  await assert.rejects(api.kpiOverview('org', 'ASSET', false, fleetID), ApiError);
+});
+
+test('scoping clears totals, paginates authorized choices and drops late reads across companies', async () => {
+  const calls = [], gate = deferred();
+  const ctrl = new IntelligenceController(stubSource({
+    async kpiOverview(org, dimension, pending, id) {
+      calls.push([dimension, id]);
+      return { values: [{ displayValue: dimension }] };
+    },
+    async targets(org, dimension, cursor, signal) {
+      calls.push([dimension, cursor]);
+      if (dimension === 'UNIT') { await gate.promise; assert.equal(signal.aborted, true); }
+      return { items: [{ id: cursor ? unitID : fleetID, name: 'Frota' }], nextCursor: cursor ? '' : 'next' };
+    },
+  }).source, () => {});
+  const next = () => new Promise(resolve => setImmediate(resolve));
+  ctrl.select(authority(['kpi.dashboard.read','fleet.asset.read','org.structure.manage']));
+  await next();
+  ctrl.setFilters('ASSET', false);
+  assert.deepEqual(ctrl.state.kpis, []);
+  await next();
+  assert.equal(ctrl.state.targets.length, 1);
+  await ctrl.moreTargets();
+  assert.equal(ctrl.state.targets.length, 2);
+  ctrl.setFilters('ASSET', true, fleetID);
+  await next();
+  assert.deepEqual(calls, [['ORG',''], ['ASSET',''], ['ASSET','next'], ['ASSET',fleetID]]);
+  assert.equal(ctrl.state.kpis[0].displayValue, 'ASSET');
+  ctrl.setFilters('UNIT', false);
+  ctrl.select(authority(['kpi.dashboard.read']));
+  gate.resolve();
+  await next();
+  ctrl.setFilters('UNIT', false);
+  assert.deepEqual(ctrl.state.targets, []);
+  assert.equal(ctrl.state.dimension, 'ORG');
+  assert.equal(calls.length, 6);
+});

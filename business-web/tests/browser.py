@@ -1207,6 +1207,22 @@ def employee_checks(browser, origin, dsn):
     page.locator("#overview-load").click()
     expect(page.locator("#overview-next")).to_have_text("Acompanhar missões em aberto")
     expect(page.locator("#overview-summary")).to_contain_text("Missões concluídas0")
+    # Each dimension must be backed by a server-confirmed target. No company
+    # totals may survive while switching from one dimension to another.
+    dimension = page.locator("#intel-dimension")
+    target = page.locator("#intel-target")
+    readings = page.locator("#intel-kpi-list")
+    expect(readings).to_contain_text("Gasto com combustível")
+    for scope, choice in [("UNIT", {"label": "Unidade de teste · SYN2"}), ("ASSET", {"value": asset})]:
+        dimension.select_option(scope)
+        expect(readings).to_contain_text("Selecione uma opção")
+        expect(readings).not_to_contain_text("Gasto com combustível")
+        target.select_option(**choice)
+        expect(readings).to_contain_text("Gasto com combustível")
+        expect(readings).to_contain_text("método de cálculo não disponível para este recorte")
+        expect(readings.locator("li")).to_have_count(20)
+    page.locator("#intel-include-pending").check()
+    expect(readings).to_contain_text("0 pendentes")
     with psycopg.connect(dsn) as db:
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (other_org,))
         assert db.execute("SELECT count(*) FROM org_assets WHERE org_id=%s", (other_org,)).fetchone() == (1,)
@@ -1228,6 +1244,8 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
     expect(page.locator("#fleet-detail")).to_be_hidden()
     expect(page.locator("#fleet-heading")).to_be_empty()
+    expect(target).to_be_hidden()
+    expect(target).not_to_contain_text("SYN-01")
     expect(page.locator("#overview-summary")).to_be_empty()
     expect(page.locator("#fleet-name")).to_have_value("")
     expect(page.locator("#mission-list")).to_be_empty()

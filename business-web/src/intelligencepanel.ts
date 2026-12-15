@@ -1,5 +1,5 @@
 import { type Authority } from './model.js';
-import { IntelligenceController, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState } from './intelligence.js';
+import { IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
 import { dateTime, kpiValue, money, product, quantity, toMilli } from './format.js';
 
 // Fixed pt-BR copy over the server's vocabulary; unknown codes are never echoed.
@@ -38,10 +38,19 @@ export const auditLine = (e: { action: string; reason: string; occurredAt: strin
 const UNAVAILABLE = 'Não foi possível consultar esta seção agora.';
 const WAITING = 'Aguardando a consulta ao servidor.';
 
-export function kpiLine(k: { namePt: string; status: string; displayValue: string; unit: string; sampleSmall: boolean; insufficiencyReason: string }): string {
+export function kpiLine(k: KpiValueItem): string {
   const name = k.namePt || 'Indicador';
-  if (k.status === 'COMPUTED') return `${name}: ${kpiValue(k.displayValue, k.unit)}${k.sampleSmall ? ' (amostra reduzida)' : ''}`;
-  return `${name}: sem dados suficientes — ${INSUFFICIENCY[k.insufficiencyReason] ?? 'dados insuficientes no período'}`;
+  const parts = [k.status === 'COMPUTED'
+    ? `${name}: ${kpiValue(k.displayValue, k.unit)}${k.sampleSmall ? ' (amostra reduzida)' : ''}`
+    : `${name}: sem dados suficientes — ${INSUFFICIENCY[k.insufficiencyReason] ?? 'dados insuficientes no período'}`];
+  if (k.pendingCentavos !== undefined) {
+    parts.push(k.approvedCount + (k.approvedCount === 1 ? ' aprovado' : ' aprovados'));
+    parts.push(k.pendingCount + (k.pendingCount === 1 ? ' pendente ' : ' pendentes ') + '(' + money(k.pendingCentavos) + ')');
+  } else if (['IND-003', 'IND-004', 'IND-006'].includes(k.indicatorId) && k.approvedCount > 0) {
+    parts.push(k.approvedCount + (k.approvedCount === 1 ? ' intervalo fechado' : ' intervalos fechados'));
+  }
+  if (k.excludedCount > 0) parts.push(k.excludedCount + (k.excludedCount === 1 ? ' excluído' : ' excluídos'));
+  return parts.join(' · ');
 }
 
 export function mountIntelligencePanel(doc: Document, browser: Window, source: IntelligenceSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void } {
@@ -50,6 +59,16 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     if (!node) throw new Error('Intelligence panel is incomplete');
     return node as T;
   };
+  const dimension = el<HTMLSelectElement>('intel-dimension');
+  const choice = doc.createElement('select');
+  choice.id = 'intel-target';
+  const label = doc.createElement('label');
+  label.htmlFor = choice.id;
+  const more = doc.createElement('button');
+  more.type = 'button';
+  more.className = 'button-quiet';
+  more.textContent = 'Mais opções';
+  dimension.after(label, choice, more);
   let identity = '';
   const controller = new IntelligenceController(source, render, sessionLost);
   const txt = (tag: 'li' | 'p', value: string): HTMLElement => {
@@ -76,7 +95,12 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     const open = state.phase !== 'closed';
     el('intel-body').hidden = !open;
     el('intel-load').hidden = !open;
-    if (!open) return;
+    if (!open) {
+      for (const list of root.querySelectorAll('ul,ol')) list.replaceChildren();
+      choice.replaceChildren();
+      root.removeAttribute('aria-busy');
+      return;
+    }
     root.setAttribute('aria-busy', String(state.phase === 'loading'));
     const access = intelligenceAccess(state.authority);
     const has = (key: IntelligenceSection): boolean => access.sections.includes(key);
@@ -89,10 +113,29 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     el('intel-stock-section').hidden = !has('tanks');
     el('intel-tank-create').hidden = !access.tanks;
     el('intel-audit-section').hidden = !has('audit');
-    el<HTMLSelectElement>('intel-dimension').value = state.dimension;
+    for (const option of dimension.options) option.disabled = !allowedDimension(state.authority, option.value);
+    dimension.value = state.dimension;
+    label.textContent = state.dimension === 'ASSET' ? 'Veículo ou máquina' : 'Unidade';
+    label.hidden = choice.hidden = state.dimension === 'ORG';
+    more.hidden = !state.nextCursor;
+    const placeholder = doc.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Selecione';
+    choice.replaceChildren(placeholder);
+    for (const target of state.targets) {
+      const option = doc.createElement('option');
+      option.value = target.id;
+      option.textContent = target.name;
+      choice.append(option);
+    }
+    choice.value = state.dimensionId;
     el<HTMLInputElement>('intel-include-pending').checked = state.includePending;
 
-    section(state, ['kpis'], 'intel-kpi-list', 'Nenhum indicador disponível neste recorte.', state.kpis.map(kpiLine));
+    if (state.dimension !== 'ORG' && !state.dimensionId) {
+      const message = state.phase === 'loading' ? WAITING : state.phase === 'failed' ? UNAVAILABLE :
+        state.targets.length ? 'Selecione uma opção para consultar os indicadores.' : 'Nenhuma opção disponível neste recorte.';
+      el('intel-kpi-list').replaceChildren(txt('li', message));
+    } else section(state, ['kpis'], 'intel-kpi-list', 'Nenhum indicador disponível neste recorte.', state.kpis.map(kpiLine));
     section(state, ['findings'], 'intel-finding-list', 'Nenhum achado registrado.', state.findings.map(f =>
       `${FINDING_TYPES[f.findingType] ?? 'Achado para conferência'} · ${SEVERITY[f.severity] ?? 'Prioridade não informada'} · ${FINDING_STATES[f.state] ?? 'Situação não confirmada'}${f.title ? ` · ${f.title}` : ''}${f.nonProofNote ? ` (${f.nonProofNote})` : ''}`));
     const maintenance = [
@@ -102,15 +145,19 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     section(state, (['plans', 'workOrders'] as IntelligenceSection[]).filter(has), 'intel-maint-list', 'Nenhum plano preventivo ou ordem de serviço ativa.', maintenance);
     section(state, ['tanks'], 'intel-stock-list', 'Nenhum tanque interno cadastrado.', state.tanks.map(t => `${t.name || 'Tanque'} · ${product(t.product)} · saldo ${quantity(t.quantityMilli, t.unit)} · valor em estoque ${money(t.valueCentavos)}`));
     section(state, ['audit'], 'intel-audit-list', 'Nenhum evento de auditoria recente.', state.auditEvents.map(auditLine));
-    for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) control.disabled = state.phase === 'loading';
+    for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) {
+      control.disabled = state.phase === 'loading' || (control === choice && !state.targets.length);
+    }
   }
 
   el('intel-load').addEventListener('click', () => { void controller.refresh(); });
   el('intel-detect-btn').addEventListener('click', () => {
     void controller.detectFindings(browser.crypto.randomUUID());
   });
-  const filters = (): void => controller.setFilters(el<HTMLSelectElement>('intel-dimension').value, el<HTMLInputElement>('intel-include-pending').checked);
-  el('intel-dimension').addEventListener('change', filters);
+  const filters = (): void => controller.setFilters(dimension.value, el<HTMLInputElement>('intel-include-pending').checked, choice.value);
+  dimension.addEventListener('change', () => { choice.value = ''; filters(); });
+  choice.addEventListener('change', filters);
+  more.addEventListener('click', () => { void controller.moreTargets(); });
   el('intel-include-pending').addEventListener('change', filters);
   el('intel-tank-form').addEventListener('submit', ev => {
     ev.preventDefault();
