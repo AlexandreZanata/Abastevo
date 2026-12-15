@@ -382,8 +382,9 @@
     <string name="vehicle_validation_battery_capacity">Enter a valid battery capacity in kWh</string>
     <string name="vehicle_battery_kwh_format">%1$s kWh</string>
 
-    <string name="home_empty_message">No fuel price data synced yet.</string>
-    <string name="home_empty_hint">Complete onboarding or sync to load ANP weekly tables.</string>
+    <string name="home_empty_message">See fuel prices in your city</string>
+    <string name="home_empty_hint">Choose a survey week, then your city. No account or payment required.</string>
+    <string name="home_choose_survey_week">Choose ANP week</string>
     <string name="home_fuel_products_preview">Fuel products (i18n preview)</string>
     <string name="home_navigation_preview">Screens (Phase 8)</string>
 

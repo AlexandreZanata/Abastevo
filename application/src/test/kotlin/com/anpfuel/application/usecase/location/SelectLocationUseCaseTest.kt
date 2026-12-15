@@ -219,9 +219,19 @@ class SelectLocationUseCaseTest {
         // the CitySelected event carries a surveyWeekId.
         coEvery { priceTableRepository.countImportedSurveyWeeks() } returns 0
 
-        assertThrows<DomainException> {
+        assertThrows<LocationSurveyWeekRequiredException> {
             useCase.selectLocation(state, municipality)
         }
+
+        coVerify(exactly = 0) { userPreferencesRepository.savePreferences(any()) }
+        coVerify(exactly = 0) { eventPublisher.publish(any()) }
+    }
+
+    @Test
+    fun aSurveyRemovedAfterTheCountStillRequiresAWeekBeforeSaving() = runTest {
+        coEvery { priceTableRepository.getImportedPriceSurveys() } returns emptyList()
+
+        assertThrows<LocationSurveyWeekRequiredException> { useCase.selectLocation(state, municipality) }
 
         coVerify(exactly = 0) { userPreferencesRepository.savePreferences(any()) }
         coVerify(exactly = 0) { eventPublisher.publish(any()) }
@@ -234,9 +244,10 @@ class SelectLocationUseCaseTest {
             municipalityCatalogRepository.findCatalogEntry(state, municipality)
         } returns null
 
-        assertThrows<DomainException> {
+        val error = assertThrows<DomainException> {
             useCase.selectLocation(state, municipality)
         }
+        assertTrue(error !is LocationSurveyWeekRequiredException)
 
         coVerify(exactly = 0) { userPreferencesRepository.savePreferences(any()) }
         coVerify(exactly = 0) { eventPublisher.publish(any()) }

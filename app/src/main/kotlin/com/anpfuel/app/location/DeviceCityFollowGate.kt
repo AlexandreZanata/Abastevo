@@ -19,10 +19,10 @@ class DeviceCityFollowGate @Inject constructor() {
     var isSuppressed: Boolean = false
         private set
 
-    /** True only for the first caller in this process. */
+    /** A deliberate manual choice also dismisses the first automatic prompt. */
     @Synchronized
     fun claimPermissionPrompt(): Boolean {
-        if (permissionPromptClaimed) return false
+        if (permissionPromptClaimed || isSuppressed) return false
         permissionPromptClaimed = true
         return true
     }
@@ -37,6 +37,7 @@ class DeviceCityFollowGate @Inject constructor() {
         return true
     }
 
+    @Synchronized
     fun suppressForSession() {
         isSuppressed = true
     }

@@ -1,9 +1,12 @@
 package com.anpfuel.app.ui.location
 
+import app.cash.turbine.test
+import com.anpfuel.app.location.DeviceCityFollowGate
 import com.anpfuel.app.location.LocationPermissionHandler
 import com.anpfuel.application.usecase.location.CatalogMunicipalityItem
 import com.anpfuel.application.usecase.location.LocationMunicipalitiesResult
 import com.anpfuel.application.usecase.location.LocationStatesResult
+import com.anpfuel.application.usecase.location.LocationSurveyWeekRequiredException
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
 import com.anpfuel.application.usecase.location.SelectLocationUseCase
@@ -16,8 +19,11 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -25,6 +31,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -75,6 +82,162 @@ class LocationPickerViewModelTest {
                 CatalogMunicipalityItem(it, DataAvailability.NEVER_IN_ANP)
             },
         )
+
+    private fun openMunicipalities(gate: DeviceCityFollowGate = DeviceCityFollowGate()) {
+        viewModel = LocationPickerViewModel(
+            selectLocationUseCase, resolveDeviceLocationUseCase, locationPermissionHandler, gate,
+        )
+        viewModel.onStateSelected(saoPaulo)
+    }
+
+    @Test
+    fun cityWithoutAnImportedSurveyDoesNotTryToSaveOrUseDeviceLocation() = runTest {
+        val gate = DeviceCityFollowGate()
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns
+            municipalitiesResult(saoPaulo, "São Paulo").copy(surveyWeek = null)
+        openMunicipalities(gate)
+        advanceUntilIdle()
+        viewModel.onMunicipalitySearchQueryChange("sao")
+
+        viewModel.onMunicipalitySelected("São Paulo")
+        advanceUntilIdle()
+
+        assertEquals("São Paulo", viewModel.uiState.value.municipalityAwaitingWeek)
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+        coVerify(exactly = 0) { resolveDeviceLocationUseCase(any()) }
+        verify(exactly = 0) { locationPermissionHandler.hasLocationPermission() }
+        assertFalse(gate.isSuppressed)
+        assertEquals("sao", viewModel.uiState.value.municipalitySearchQuery)
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.isSaving)
+    }
+
+    @Test
+    fun rapidMunicipalityTapsStartOnlyOneSave() = runTest {
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns
+            municipalitiesResult(saoPaulo, "São Paulo", "Campinas")
+        coEvery { selectLocationUseCase.selectLocation(any(), any()) } returns mockk()
+        openMunicipalities()
+        advanceUntilIdle()
+
+        viewModel.onMunicipalitySelected("São Paulo")
+        viewModel.onMunicipalitySelected("Campinas")
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { selectLocationUseCase.selectLocation(saoPaulo, "São Paulo") }
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(saoPaulo, "Campinas") }
+    }
+
+    @Test
+    fun dismissingTheWeekPickerKeepsTheSearchAndInvalidatesConfirmation() = runTest {
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns
+            municipalitiesResult(saoPaulo, "São Paulo", "Campinas").copy(surveyWeek = null)
+        openMunicipalities()
+        advanceUntilIdle()
+        viewModel.onMunicipalitySearchQueryChange("sao")
+        viewModel.onMunicipalitySelected("São Paulo")
+        viewModel.onMunicipalitySelected("Campinas")
+        assertEquals("São Paulo", viewModel.uiState.value.municipalityAwaitingWeek)
+
+        viewModel.onWeekPickerDismissed()
+        viewModel.onWeekSelected()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.municipalityAwaitingWeek)
+        assertEquals("sao", viewModel.uiState.value.municipalitySearchQuery)
+        assertEquals(2, viewModel.uiState.value.municipalities.size)
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+    }
+
+    @Test
+    fun aConfirmedWeekSavesOnlyThePendingCityOnceEvenWithoutCityCoverage() = runTest {
+        val gate = DeviceCityFollowGate()
+        val catalog = municipalitiesResult(saoPaulo, "São Paulo", "Campinas")
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returnsMany
+            listOf(catalog.copy(surveyWeek = null), catalog)
+        coEvery { selectLocationUseCase.selectLocation(saoPaulo, "São Paulo") } returns mockk()
+        openMunicipalities(gate)
+        advanceUntilIdle()
+        viewModel.onMunicipalitySearchQueryChange("sao")
+        viewModel.onMunicipalitySelected("São Paulo")
+        viewModel.onWeekSelected()
+        viewModel.onWeekSelected()
+        viewModel.onMunicipalitySelected("Campinas")
+        advanceUntilIdle()
+
+        // Rotation can briefly leave no collector when the save succeeds.
+        viewModel.navigation.test {
+            assertEquals(LocationPickerNavigation.ToHome, awaitItem())
+            expectNoEvents()
+        }
+        assertTrue(gate.isSuppressed)
+        assertNull(viewModel.uiState.value.municipalityAwaitingWeek)
+        assertFalse(viewModel.uiState.value.isSaving)
+        assertEquals("sao", viewModel.uiState.value.municipalitySearchQuery)
+        coVerify(exactly = 2) { selectLocationUseCase.getMunicipalities(saoPaulo) }
+        coVerify(exactly = 1) { selectLocationUseCase.selectLocation(saoPaulo, "São Paulo") }
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(saoPaulo, "Campinas") }
+    }
+
+    @Test
+    fun confirmationRequiresAnImportedSurveyAndTheSameCityAndState() = runTest {
+        val catalog = municipalitiesResult(saoPaulo, "São Paulo")
+        val missing = catalog.copy(surveyWeek = null)
+        for (refreshed in listOf(missing, catalog.copy(state = rio), municipalitiesResult(saoPaulo, "Campinas"))) {
+            coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returnsMany listOf(missing, refreshed)
+            openMunicipalities()
+            advanceUntilIdle()
+            viewModel.onMunicipalitySelected("São Paulo")
+            viewModel.onWeekSelected()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isSaving)
+            assertNull(viewModel.uiState.value.errorMessage)
+        }
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+    }
+
+    @Test
+    fun switchingStatesDuringRevalidationCannotSaveAnObsoleteCity() = runTest {
+        val catalog = municipalitiesResult(saoPaulo, "São Paulo")
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns catalog.copy(surveyWeek = null)
+        coEvery { selectLocationUseCase.getMunicipalities(rio) } returns municipalitiesResult(rio, "Rio")
+        openMunicipalities()
+        advanceUntilIdle()
+        viewModel.onMunicipalitySelected("São Paulo")
+        val response = CompletableDeferred<LocationMunicipalitiesResult>()
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } coAnswers {
+            withContext(NonCancellable) { response.await() }
+        }
+        viewModel.onWeekSelected()
+        runCurrent()
+        viewModel.onBackToStates()
+        viewModel.onStateSelected(rio)
+        response.complete(catalog)
+        advanceUntilIdle()
+
+        assertEquals(LocationPickerStep.MunicipalityList(rio), viewModel.uiState.value.step)
+        assertEquals("Rio", viewModel.uiState.value.municipalities.single().municipality)
+        assertNull(viewModel.uiState.value.municipalityAwaitingWeek)
+        assertFalse(viewModel.uiState.value.isSaving)
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+    }
+
+    @Test
+    fun surveyRemovedSinceLoadingTheListReopensWeekChoiceWithoutTechnicalError() = runTest {
+        val gate = DeviceCityFollowGate()
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns municipalitiesResult(saoPaulo, "São Paulo")
+        coEvery { selectLocationUseCase.selectLocation(saoPaulo, "São Paulo") } throws LocationSurveyWeekRequiredException()
+        openMunicipalities(gate)
+        advanceUntilIdle()
+        viewModel.onMunicipalitySelected("São Paulo")
+        advanceUntilIdle()
+
+        assertEquals("São Paulo", viewModel.uiState.value.municipalityAwaitingWeek)
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.isSaving)
+        assertFalse(gate.isSuppressed)
+    }
 
     @Test
     fun rapidStateTapsKeepOnlyLatestMunicipalities() = runTest {
@@ -167,7 +330,7 @@ class LocationPickerViewModelTest {
             municipalitiesResult(saoPaulo, "São Paulo")
         coEvery {
             selectLocationUseCase.selectLocation(saoPaulo, "São Paulo")
-        } throws DomainException("BR-006: No successfully imported SurveyWeek is available")
+        } throws DomainException("catalog unavailable")
         viewModel = LocationPickerViewModel(
             selectLocationUseCase,
             resolveDeviceLocationUseCase,
@@ -180,7 +343,8 @@ class LocationPickerViewModelTest {
         viewModel.onMunicipalitySelected("São Paulo")
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.errorMessage?.contains("BR-006") == true)
+        assertEquals("catalog unavailable", viewModel.uiState.value.errorMessage)
+        assertNull(viewModel.uiState.value.municipalityAwaitingWeek)
         assertFalse(viewModel.uiState.value.isSaving)
     }
 

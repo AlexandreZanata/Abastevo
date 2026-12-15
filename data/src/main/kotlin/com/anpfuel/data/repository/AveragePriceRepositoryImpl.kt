@@ -35,7 +35,7 @@ class AveragePriceRepositoryImpl @Inject constructor(
         return averagePriceDao.findByLocation(
             surveyWeekId = surveyWeekId,
             state = state.abbreviation,
-            municipality = normalizeMunicipality(municipality),
+            municipalities = storedSpellings(municipality),
         ).map { entity ->
             EntityDomainMapper.toAveragePrice(entity, surveyWeek)
         }
@@ -48,7 +48,7 @@ class AveragePriceRepositoryImpl @Inject constructor(
     ): List<AveragePrice> =
         averagePriceDao.findPriceHistory(
             state = state.abbreviation,
-            municipality = normalizeMunicipality(municipality),
+            municipalities = storedSpellings(municipality),
             fuelProduct = fuelProduct.name,
         ).map { entity ->
             val surveyWeekEntity = requireNotNull(
@@ -78,6 +78,6 @@ class AveragePriceRepositoryImpl @Inject constructor(
         )
     }
 
-    private fun normalizeMunicipality(municipality: String): String =
-        MunicipalitySearchTextNormalizer.normalize(municipality)
+    private fun storedSpellings(municipality: String): List<String> =
+        MunicipalitySearchTextNormalizer.storedSpellings(municipality)
 }

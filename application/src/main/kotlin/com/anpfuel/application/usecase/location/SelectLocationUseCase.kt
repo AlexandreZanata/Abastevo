@@ -44,6 +44,9 @@ data class SelectLocationResult(
     val preferences: UserPreferences,
 )
 
+/** A cached survey can disappear between browsing the catalog and choosing a city. */
+class LocationSurveyWeekRequiredException : DomainException("BR-006: No successfully imported SurveyWeek is available")
+
 class SelectLocationUseCase(
     private val municipalityCatalogRepository: MunicipalityCatalogRepository,
     private val priceTableRepository: PriceTableRepository,
@@ -111,8 +114,7 @@ class SelectLocationUseCase(
         municipality: String,
     ): SelectLocationResult {
         requireImportedData()
-        val surveyWeek = resolveDisplaySurveyWeek()
-            ?: throw DomainException("BR-006: No successfully imported SurveyWeek is available")
+        val surveyWeek = resolveDisplaySurveyWeek() ?: throw LocationSurveyWeekRequiredException()
         validateMunicipalitySelection(
             state = state,
             municipality = municipality,
@@ -145,7 +147,7 @@ class SelectLocationUseCase(
         // MEX-04: only week-bound writes (selection event) require imported
         // data. Discovery reads resolve a null week instead of throwing.
         if (priceTableRepository.countImportedSurveyWeeks() < 1) {
-            throw DomainException("BR-006: No successfully imported SurveyWeek is available")
+            throw LocationSurveyWeekRequiredException()
         }
     }
 

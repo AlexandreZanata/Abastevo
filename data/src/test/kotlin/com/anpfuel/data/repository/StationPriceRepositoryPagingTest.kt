@@ -36,7 +36,7 @@ class StationPriceRepositoryPagingTest {
             com.anpfuel.domain.discovery.ServerStation.create("00000000-0000-4000-8000-000000000001","New Trade",
                 com.anpfuel.domain.discovery.StationLocationQuality.UNKNOWN,null,null,"61602199002409","3550308","SP",null,
                 legalName="Current Legal")),null)
-        coEvery { dao.findByLocationAndProduct(surveyWeekId,"SP","SAO PAULO","GASOLINE_REGULAR") } returns listOf(entity())
+        coEvery { dao.findByLocationAndProduct(surveyWeekId,"SP", listOf("SAO PAULO"), "GASOLINE_REGULAR") } returns listOf(entity())
         val enriched=StationPriceRepositoryImpl(dao,weekDao,CanonicalStationNames(gateway,cache,catalog))
         val page=enriched.getStationPricesPage(BrazilianState.SAO_PAULO,"SAO PAULO",FuelProduct.GASOLINE_REGULAR,surveyWeek,
             "New Trade",DiscoverySort.PRICE_ASC,0,20)
@@ -75,10 +75,10 @@ class StationPriceRepositoryPagingTest {
     @Test
     fun `page routes price sort with match-all search`() = runTest {
         coEvery {
-            dao.findPageByPrice(surveyWeekId, "SP", "SAO PAULO", "GASOLINE_REGULAR", "", 20, 0)
+            dao.findPageByPrice(surveyWeekId, "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "", 20, 0)
         } returns listOf(entity())
         coEvery {
-            dao.countPage(surveyWeekId, "SP", "SAO PAULO", "GASOLINE_REGULAR", "")
+            dao.countPage(surveyWeekId, "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "")
         } returns 1
 
         val page = repository.getStationPricesPage(
@@ -101,10 +101,10 @@ class StationPriceRepositoryPagingTest {
     fun `short search matches everything and wildcards stay literal`() = runTest {
         val search = slot<String>()
         coEvery {
-            dao.findPageByPrice(surveyWeekId, "SP", "SAO PAULO", "GASOLINE_REGULAR", capture(search), 20, 0)
+            dao.findPageByPrice(surveyWeekId, "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", capture(search), 20, 0)
         } returns emptyList()
         coEvery {
-            dao.countPage(surveyWeekId, "SP", "SAO PAULO", "GASOLINE_REGULAR", any())
+            dao.countPage(surveyWeekId, "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", any())
         } returns 0
 
         repository.getStationPricesPage(
@@ -133,9 +133,24 @@ class StationPriceRepositoryPagingTest {
         )
 
         coVerify {
-            dao.findPageByRecency(surveyWeekId, "SP", "SAO PAULO", "GASOLINE_REGULAR", "", 20, 20)
+            dao.findPageByRecency(surveyWeekId, "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "", 20, 20)
         }
         assertTrue(page.items.isNotEmpty())
+    }
+
+    @Test
+    fun `a hyphenated city also reads the spelling published by ANP`() = runTest {
+        val spellings = listOf("JI PARANA", "JI-PARANA")
+        coEvery { dao.countByLocation(surveyWeekId, "RO", spellings) } returns 41
+        coEvery { dao.findPageByPrice(surveyWeekId, "RO", spellings, "GASOLINE_REGULAR", "", 20, 0) } returns listOf(entity())
+        coEvery { dao.countPage(surveyWeekId, "RO", spellings, "GASOLINE_REGULAR", "") } returns 1
+
+        assertTrue(repository.hasStationData(surveyWeek, BrazilianState.RONDONIA, "JI-PARANÁ"))
+        val page = repository.getStationPricesPage(
+            BrazilianState.RONDONIA, "JI-PARANÁ", FuelProduct.GASOLINE_REGULAR, surveyWeek,
+            search = null, sort = DiscoverySort.PRICE_ASC, page = 0, pageSize = 20,
+        )
+        assertEquals(1, page.totalCount)
     }
 
     @Test
@@ -179,7 +194,7 @@ class StationPriceRepositoryPagingTest {
     @Test
     fun `targeted lookup maps the row or null`() = runTest {
         coEvery {
-            dao.findByCnpj(surveyWeekId, "SP", "SAO PAULO", "GASOLINE_REGULAR", "61602199002409")
+            dao.findByCnpj(surveyWeekId, "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "61602199002409")
         } returns entity()
 
         val found: StationPrice? = repository.findStationPrice(

@@ -1,10 +1,12 @@
 package com.anpfuel.application.usecase.onboarding
 
 import com.anpfuel.application.usecase.sync.SyncPriceTablesResult
-import com.anpfuel.domain.model.UserPreferences
 import com.anpfuel.domain.repository.PriceTableRepository
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.rule.OnboardingCompletionRule
+import com.anpfuel.domain.valueobject.SurveyWeek
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 sealed class CompleteOnboardingResult {
     data object Completed : CompleteOnboardingResult()
@@ -18,19 +20,33 @@ class CompleteOnboardingUseCase(
     private val priceTableRepository: PriceTableRepository,
 ) {
 
-    suspend fun completeAfterSync(syncResult: SyncPriceTablesResult): CompleteOnboardingResult {
+    suspend fun completeAfterSync(
+        syncResult: SyncPriceTablesResult,
+        selectedWeek: SurveyWeek? = null,
+    ): CompleteOnboardingResult {
         val preferences = userPreferencesRepository.getPreferences()
         if (preferences.onboardingCompleted) {
             return CompleteOnboardingResult.AlreadyCompleted
         }
 
-        val hasImportedSummary = hasImportedSummaryData()
+        val hasImportedSummary = if (selectedWeek != null) {
+            if (preferences.activeSurveyWeek != selectedWeek) return CompleteOnboardingResult.NotReady
+            val survey = priceTableRepository.findPriceSurveyByWeek(selectedWeek)
+            survey != null && survey.surveyWeek == selectedWeek && survey.hasSummaryData
+        } else {
+            priceTableRepository.getImportedPriceSurveys().any { it.hasSummaryData }
+        }
         if (!OnboardingCompletionRule.canMarkComplete(syncResult.outcome, hasImportedSummary)) {
             return CompleteOnboardingResult.NotReady
         }
 
-        persistOnboardingCompleted(preferences)
-        return CompleteOnboardingResult.Completed
+        currentCoroutineContext().ensureActive()
+        // A city or another week may have been selected while the local summary was read.
+        return if (userPreferencesRepository.completeOnboarding(selectedWeek)) {
+            CompleteOnboardingResult.Completed
+        } else {
+            CompleteOnboardingResult.NotReady
+        }
     }
 
     suspend fun skipSync(): CompleteOnboardingResult {
@@ -40,14 +56,5 @@ class CompleteOnboardingUseCase(
         }
 
         return CompleteOnboardingResult.Skipped
-    }
-
-    private suspend fun hasImportedSummaryData(): Boolean =
-        priceTableRepository.getImportedPriceSurveys().any { it.hasSummaryData }
-
-    private suspend fun persistOnboardingCompleted(preferences: UserPreferences) {
-        userPreferencesRepository.savePreferences(
-            preferences.copy(onboardingCompleted = true),
-        )
     }
 }

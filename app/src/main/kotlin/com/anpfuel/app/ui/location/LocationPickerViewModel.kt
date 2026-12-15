@@ -5,22 +5,27 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.app.location.DeviceCityFollowGate
 import com.anpfuel.app.location.LocationPermissionHandler
 import com.anpfuel.application.usecase.location.CatalogMunicipalityItem
+import com.anpfuel.application.usecase.location.LocationSurveyWeekRequiredException
 import com.anpfuel.application.usecase.location.PreferredLocation
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
 import com.anpfuel.application.usecase.location.SelectLocationUseCase
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DeviceLocation
+import com.anpfuel.domain.valueobject.SurveyWeek
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -41,6 +46,8 @@ data class LocationPickerUiState(
     val isResolvingLocation: Boolean = false,
     val locationResolveError: String? = null,
     val errorMessage: String? = null,
+    val surveyWeek: SurveyWeek? = null,
+    val municipalityAwaitingWeek: String? = null,
 ) {
     val municipalitiesEmpty: Boolean
         get() = step is LocationPickerStep.MunicipalityList && municipalities.isEmpty() && !isLoading
@@ -61,8 +68,9 @@ class LocationPickerViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(LocationPickerUiState())
     val uiState: StateFlow<LocationPickerUiState> = _uiState.asStateFlow()
 
-    private val _navigation = MutableSharedFlow<LocationPickerNavigation>(extraBufferCapacity = 1)
-    val navigation: SharedFlow<LocationPickerNavigation> = _navigation.asSharedFlow()
+    // A pending city can finish saving while rotation replaces the screen collector.
+    private val navigationChannel = Channel<LocationPickerNavigation>(Channel.BUFFERED)
+    val navigation: Flow<LocationPickerNavigation> = navigationChannel.receiveAsFlow()
 
     private val _locationPermissionRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val locationPermissionRequest: SharedFlow<Unit> = _locationPermissionRequest.asSharedFlow()
@@ -74,6 +82,7 @@ class LocationPickerViewModel @Inject constructor(
      * errors; cancellation itself never becomes an error message.
      */
     private var loadJob: Job? = null
+    private var saveJob: Job? = null
     private var loadGeneration = 0
 
     init {
@@ -88,18 +97,32 @@ class LocationPickerViewModel @Inject constructor(
         _uiState.update { it.copy(municipalitySearchQuery = query) }
     }
 
-    fun loadStates() {
-        loadJob?.cancel()
+    private fun beginStep(
+        step: LocationPickerStep,
+        loading: Boolean = true,
+        retainSearch: Boolean = false,
+    ): Int {
         val ticket = ++loadGeneration
+        loadJob?.cancel()
+        saveJob?.cancel()
+        _uiState.update {
+            it.copy(
+                step = step,
+                isLoading = loading,
+                isSaving = false,
+                errorMessage = null,
+                municipalityAwaitingWeek = null,
+                surveyWeek = null,
+                municipalities = if (retainSearch) it.municipalities else emptyList(),
+                municipalitySearchQuery = if (retainSearch) it.municipalitySearchQuery else "",
+            )
+        }
+        return ticket
+    }
+
+    fun loadStates() {
+        val ticket = beginStep(LocationPickerStep.StateList)
         loadJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = true,
-                    errorMessage = null,
-                    step = LocationPickerStep.StateList,
-                    municipalitySearchQuery = "",
-                )
-            }
             runCatching {
                 val preferred = selectLocationUseCase.getPreferredLocation()
                 val result = selectLocationUseCase.getStatesWithData()
@@ -126,27 +149,39 @@ class LocationPickerViewModel @Inject constructor(
     }
 
     fun onStateSelected(state: BrazilianState) {
-        loadJob?.cancel()
-        val ticket = ++loadGeneration
+        loadMunicipalities(state)
+    }
+
+    fun onWeekPickerDismissed() {
+        _uiState.update { it.copy(municipalityAwaitingWeek = null) }
+    }
+
+    fun onWeekSelected() {
+        val current = _uiState.value
+        val state = (current.step as? LocationPickerStep.MunicipalityList)?.state ?: return
+        val pending = current.municipalityAwaitingWeek ?: return
+        // Confirm against the imported summary and the current catalog, never the sheet event alone.
+        loadMunicipalities(state, pending)
+    }
+
+    private fun loadMunicipalities(state: BrazilianState, pending: String? = null) {
+        val ticket = beginStep(LocationPickerStep.MunicipalityList(state), retainSearch = pending != null)
         loadJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = true,
-                    errorMessage = null,
-                    step = LocationPickerStep.MunicipalityList(state),
-                    municipalities = emptyList<CatalogMunicipalityItem>(),
-                    municipalitySearchQuery = "",
-                )
-            }
             runCatching {
                 val result = selectLocationUseCase.getMunicipalities(state)
                 if (ticket == loadGeneration) {
+                    if (result.state != state) {
+                        _uiState.update { it.copy(isLoading = false) }
+                        return@launch
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             municipalities = result.municipalities,
+                            surveyWeek = result.surveyWeek,
                         )
                     }
+                    if (pending != null) onMunicipalitySelected(pending)
                 }
             }.onFailure { error ->
                 if (error is CancellationException) {
@@ -162,41 +197,47 @@ class LocationPickerViewModel @Inject constructor(
     }
 
     fun onBackToStates() {
-        _uiState.update {
-            it.copy(
-                step = LocationPickerStep.StateList,
-                municipalities = emptyList<CatalogMunicipalityItem>(),
-                municipalitySearchQuery = "",
-                errorMessage = null,
-            )
-        }
+        beginStep(LocationPickerStep.StateList, loading = false)
     }
 
     fun onMunicipalitySelected(municipality: String) {
-        val state = (_uiState.value.step as? LocationPickerStep.MunicipalityList)?.state ?: return
-        if (_uiState.value.isSaving) {
+        val current = _uiState.value
+        val state = (current.step as? LocationPickerStep.MunicipalityList)?.state ?: return
+        if (current.isLoading || current.isSaving || current.municipalityAwaitingWeek != null ||
+            current.municipalities.none { it.municipality == municipality }
+        ) return
+        if (current.surveyWeek == null) {
+            awaitSurveyWeek(municipality)
             return
         }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
-            runCatching {
+        val ticket = loadGeneration
+        _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+        saveJob = viewModelScope.launch {
+            try {
                 selectLocationUseCase.selectLocation(state = state, municipality = municipality)
+                if (ticket != loadGeneration) return@launch
                 // B-BR-LOC-03: a city picked by hand is not overwritten by city follow this session.
                 cityFollowGate?.suppressForSession()
                 _uiState.update { it.copy(isSaving = false) }
-                _navigation.emit(LocationPickerNavigation.ToHome)
-            }.onFailure { error ->
-                if (error is CancellationException) {
-                    throw error
-                }
-                _uiState.update {
-                    it.copy(
-                        isSaving = false,
-                        errorMessage = error.message ?: error.javaClass.simpleName,
-                    )
+                navigationChannel.send(LocationPickerNavigation.ToHome)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: LocationSurveyWeekRequiredException) {
+                if (ticket == loadGeneration) awaitSurveyWeek(municipality)
+            } catch (error: Exception) {
+                if (ticket == loadGeneration) {
+                    _uiState.update {
+                        it.copy(isSaving = false, errorMessage = error.message ?: error.javaClass.simpleName)
+                    }
                 }
             }
+        }
+    }
+
+    private fun awaitSurveyWeek(municipality: String) {
+        _uiState.update {
+            it.copy(isSaving = false, errorMessage = null, surveyWeek = null, municipalityAwaitingWeek = municipality)
         }
     }
 
@@ -242,7 +283,7 @@ class LocationPickerViewModel @Inject constructor(
             when (resolveDeviceLocationUseCase(location)) {
                 is ResolveDeviceLocationOutcome.Success -> {
                     _uiState.update { it.copy(isResolvingLocation = false) }
-                    _navigation.emit(LocationPickerNavigation.ToHome)
+                    navigationChannel.send(LocationPickerNavigation.ToHome)
                 }
 
                 ResolveDeviceLocationOutcome.MunicipalityNotInCatalog,

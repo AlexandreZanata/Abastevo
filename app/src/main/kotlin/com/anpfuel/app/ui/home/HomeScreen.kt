@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Groups
@@ -306,6 +307,9 @@ internal fun HomeContent(
                 }
             }
 
+            val needsSurveySetup = uiState.priceSource == HomePriceSource.ANP &&
+                !uiState.isLoading && uiState.error == null &&
+                (!uiState.hasCachedData || !uiState.hasLocation)
             if (uiState.tankFillCostEstimates.isNotEmpty()) {
                 VehicleCarousel(
                     estimates = uiState.tankFillCostEstimates,
@@ -314,10 +318,10 @@ internal fun HomeContent(
                 )
             } else if (uiState.isLoading && uiState.hasVehicle) {
                 VehicleCarouselSkeleton()
-            } else {
+            } else if (!needsSurveySetup) {
                 HomeCommunityHero(onContribute = { onNavigate(Routes.CAPTURE) })
             }
-            if (uiState.showBenefits) {
+            if (uiState.showBenefits && !needsSurveySetup) {
                 HomeBenefits(onDismiss = onDismissBenefits)
             }
 
@@ -380,6 +384,9 @@ internal fun HomeContent(
                     EmptyState(
                         message = stringResource(R.string.home_empty_message),
                         hint = stringResource(R.string.home_empty_hint),
+                        icon = Icons.Outlined.CalendarMonth,
+                        actionLabel = stringResource(R.string.home_choose_survey_week),
+                        onAction = { onNavigate(Routes.WEEK_PICKER) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -388,6 +395,9 @@ internal fun HomeContent(
                     EmptyState(
                         message = stringResource(R.string.home_no_location_message),
                         hint = stringResource(R.string.home_no_location_hint),
+                        icon = Icons.Outlined.LocationOn,
+                        actionLabel = stringResource(R.string.onboarding_setup_manual),
+                        onAction = { onNavigate(Routes.LOCATION) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     RowActions(onNavigate = onNavigate)
@@ -434,6 +444,12 @@ internal fun HomeContent(
                     }
                     RowActions(onNavigate = onNavigate)
                 }
+            }
+            if (needsSurveySetup) {
+                if (uiState.tankFillCostEstimates.isEmpty()) {
+                    HomeCommunityHero(onContribute = { onNavigate(Routes.CAPTURE) })
+                }
+                if (uiState.showBenefits) HomeBenefits(onDismiss = onDismissBenefits)
             }
         }
     }
