@@ -240,7 +240,10 @@ type localizedCell struct {
 	Details []string
 }
 
-type localizedNote struct{ ID, Title, Body, Detail, SourceHref string }
+type localizedNote struct {
+	ID, Title, Body, Detail, SourceHref string
+	Calculator                          *moduleLink
+}
 
 type localizedPage struct {
 	pageBase

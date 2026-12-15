@@ -187,7 +187,7 @@ Landing pages: `/como-usar/veiculos/`, `/ferramentas/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`vehicles/01-no-vehicles.png`](vehicles/01-no-vehicles.png) | "Veículos" starts empty; the + button adds a vehicle. _(sorriso-mt)_ |
+| 01 | [`vehicles/01-no-vehicles.png`](vehicles/01-no-vehicles.png) | The empty garage explains the free vehicle and Premium limit. Tap "Adicionar veículo" to start. _(sorriso-mt)_ |
 | 02 | [`vehicles/02-name-and-tank.png`](vehicles/02-name-and-tank.png) | Give the vehicle a name, choose the propulsion and type the tank capacity in litres. _(sorriso-mt)_ |
 | 03 | [`vehicles/03-fuel-and-price-alert.png`](vehicles/03-fuel-and-price-alert.png) | Choose the fuel and the price reference, and switch on "Avisar quando o preço cair" for a local price-drop alert. _(sorriso-mt)_ |
 | 04 | [`vehicles/04-vehicle-saved.png`](vehicles/04-vehicle-saved.png) | The saved vehicle lists its fuel, tank size and price reference. _(sorriso-mt)_ |

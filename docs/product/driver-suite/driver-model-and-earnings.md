@@ -33,6 +33,10 @@ for a complete operating result. Modeled estimates form a separately labeled
 numerator; unknown/zero time or distance does not become a zero ratio. Weighted
 ratios divide compatible sums. Input totals outside the ceiling fail visibly.
 
+The Android vehicle summary includes only payouts for the current account,
+origin and selected vehicle. Unassigned rows stay saved. A change of account
+while saving must never redirect a payout to the next account.
+
 ## DRV-04 session clock and replay
 
 Pure local state machine: READY, RUNNING, PAUSED, CLOSED, RECOVERY_REQUIRED.
@@ -48,6 +52,15 @@ reviewed maximum checkpoint gap and wall-clock tolerance have no universal
 magic defaults. Reboot, rollback, excessive gap or restore of an active shift
 requires explicit gap review without adding missing work or restarting GPS.
 Online-time intervals are half-open and use union, not a sum across platforms.
+
+Android checks vehicle existence when starting a shift and refuses vehicle
+deletion while any local owner has an open shift on it. Both checks run in
+the write transaction. The message never identifies another owner. Closed
+shifts retain their original vehicle ID. If an earlier version removed a
+vehicle mid-shift, its owner can still open the shift from the driver hub,
+review gaps and close it with the final odometer reading. This works with
+an empty garage and without Premium. Recovery cannot resume tracking or
+record a new expense against the removed vehicle.
 
 ## DRV-05 distance
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_removed_heading">结束上个班次</string>
+    <string name="driver_removed_body">此车辆已移除。请核对缺失的时间记录并输入最终里程表读数，以结束班次。</string>
+    <string name="driver_removed_closed">班次已结束</string>
+    <string name="driver_removed_unavailable">此车辆已移除，没有未结束的班次。</string>
+    <string name="driver_removed_return">返回司机中心</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_hub_pending_shift">Service en attente</string>
+    <string name="driver_hub_review_shift">Vérifier et terminer le service</string>
+    <string name="driver_hub_review_shift_body">Le véhicule a été supprimé. Terminez ce service pour en commencer un autre.</string>
+</resources>

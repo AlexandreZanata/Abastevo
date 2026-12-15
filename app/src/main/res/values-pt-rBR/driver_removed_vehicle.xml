@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_removed_heading">Encerrar o turno anterior</string>
+    <string name="driver_removed_body">Este veículo foi removido. Revise as lacunas e informe a leitura final do hodômetro para encerrar o turno.</string>
+    <string name="driver_removed_closed">Turno encerrado</string>
+    <string name="driver_removed_unavailable">Não há turno aberto para este veículo removido.</string>
+    <string name="driver_removed_return">Voltar à Central do motorista</string>
+</resources>

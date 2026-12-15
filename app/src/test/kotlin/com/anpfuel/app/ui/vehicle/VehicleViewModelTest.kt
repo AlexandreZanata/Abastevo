@@ -11,6 +11,7 @@ import com.anpfuel.application.usecase.vehicle.VehicleAdmissionStatus
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.premium.AdmissionOutcome
 import com.anpfuel.domain.premium.VehicleAdmissionRefused
+import com.anpfuel.domain.repository.VehicleInUseByShift
 import com.anpfuel.domain.rule.MaxRegisteredVehiclesRule
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.FuelProduct
@@ -202,6 +203,33 @@ class VehicleViewModelTest {
         coVerify(exactly = 2) { listVehiclesUseCase.invoke() }
         assertFalse(viewModel.uiState.value.showForm)
         assertEquals(1, viewModel.uiState.value.vehicles.size)
+    }
+
+    @Test
+    fun deletingVehicleWithOpenShiftKeepsListAndPhotoAndExplainsHowToFinish() = runTest(dispatcher) {
+        val vehicle = sampleVehicle("Gol").withPhotoPath("photo.jpg")
+        coEvery { listVehiclesUseCase.invoke() } returns listOf(vehicle)
+        coEvery { deleteVehicleUseCase.invoke(vehicle.id) } throws VehicleInUseByShift()
+        viewModel.load()
+        advanceUntilIdle()
+        viewModel.requestDeleteVehicle(vehicle.id)
+        viewModel.confirmDeleteVehicle()
+        viewModel.confirmDeleteVehicle()
+        advanceUntilIdle()
+
+        val blocked = viewModel.uiState.value
+        assertTrue(blocked.deleteBlockedByShift)
+        assertFalse(blocked.showDeleteConfirm)
+        assertEquals(null, blocked.vehicleToDelete)
+        assertEquals(null, blocked.error)
+        assertEquals(null, blocked.errorMessage)
+        assertEquals(listOf(vehicle), blocked.vehicles)
+        coVerify(exactly = 0) { vehiclePhotoStore.deletePhoto(any()) }
+        viewModel.dismissDeleteConfirm()
+        assertFalse(viewModel.uiState.value.deleteBlockedByShift)
+        viewModel.confirmDeleteVehicle()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { deleteVehicleUseCase.invoke(vehicle.id) }
     }
 
     @Test

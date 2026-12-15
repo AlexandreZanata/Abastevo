@@ -134,6 +134,28 @@ func TestRatioPageListsOnlyAreasWithBothSamples(t *testing.T) {
 	}
 }
 
+func TestSampleCalculatorLinksUseOnlyDisplayedMeansAndSurveyEnd(t *testing.T) {
+	pages := portalPages(t, generatePricePortal(t, nil))
+	for _, locale := range []struct{ prices, tool string }{
+		{"precos/", "/ferramentas/etanol-ou-gasolina/"},
+		{"en/fuel-prices/", "/en/tools/ethanol-or-gasoline-calculator/"},
+		{"es/precios/", "/es/herramientas/calculadora-etanol-o-gasolina/"},
+	} {
+		for route, prices := range map[string]string{
+			"mt/": "4230,6230", "mt/cuiaba/": "4250,6250", "sp/sao-paulo/": "4500,6000",
+		} {
+			body := pages[locale.prices+route+"index.html"]
+			want := `class="sample-link" href="` + locale.tool + "#medias=" + prices + `,2026-10-17"`
+			if strings.Count(body, "#medias=") != 1 || !strings.Contains(body, want) {
+				t.Errorf("%s%s needs exactly one %s", locale.prices, route, want)
+			}
+		}
+		if strings.Contains(pages[locale.prices+"mt/varzea-grande/index.html"], "#medias=") {
+			t.Errorf("%s: insufficient sample must not prefill the tool", locale.prices)
+		}
+	}
+}
+
 func TestRatioLineAndLinksAppearOnlyWhereTheAreaHasARatio(t *testing.T) {
 	out := generatePricePortal(t, nil)
 	pages := portalPages(t, out)
@@ -212,6 +234,9 @@ func TestRatioPageWithoutALandingHasNoLandingLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := readPortal(t, out, "precos/etanol-ou-gasolina/index.html")
+	if strings.Contains(readPortal(t, out, "precos/mt/cuiaba/index.html"), "#medias=") {
+		t.Error("standalone exports cannot assume a calculator exists")
+	}
 	if strings.Contains(page, "calculadora de etanol ou gasolina") || strings.Contains(page, "/guias/") || strings.Contains(page, "/ferramentas/") {
 		t.Error("a build without a landing links landing pages from the ratio page")
 	}

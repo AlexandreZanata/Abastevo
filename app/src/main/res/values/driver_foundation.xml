@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="driver_hub_choose_vehicle">Choose a vehicle</string>
+    <string name="driver_hub_vehicle_position" translatable="false">%1$s · %2$d/%3$d</string>
     <string name="ledger_review_required">Confirm the unit of this older odometer reading before saving.</string>
     <string name="ledger_review_saved">Stored number (unit unverified): %1$d</string>
     <string name="ledger_review_metres">Confirm %1$s km (stored number was metres)</string>

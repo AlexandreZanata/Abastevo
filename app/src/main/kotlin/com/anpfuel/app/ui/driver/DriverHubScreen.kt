@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
@@ -27,12 +29,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -41,8 +44,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.FuelProductI18n
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.ErrorState
@@ -50,6 +56,9 @@ import com.anpfuel.app.ui.components.LoadingState
 import com.anpfuel.app.ui.components.ProfileActionRow
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.app.ui.vehicle.VehiclePhotoThumbnail
+import com.anpfuel.app.ui.vehicle.formatBatteryKwh
+import com.anpfuel.domain.valueobject.DomainId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,10 +76,19 @@ fun DriverHubScreen(
     viewModel: DriverHubViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    fun forCurrentVehicle(open: (String) -> Unit): (String) -> Unit = { id ->
+        if (viewModel.isCurrentVehicle(id)) open(id)
+    }
     DriverHubContent(
         state = state, onNavigateBack = onNavigateBack, onOpenVehicles = onOpenVehicles,
-        onOpenEntries = onOpenEntries, onOpenMonthly = onOpenMonthly, onOpenRefuel = onOpenRefuel, onOpenCharge = onOpenCharge, onOpenWork = onOpenWork,
+        onSelectVehicle = viewModel::selectVehicle,
+        onOpenEntries = forCurrentVehicle(onOpenEntries),
+        onOpenMonthly = forCurrentVehicle(onOpenMonthly),
+        onOpenRefuel = forCurrentVehicle(onOpenRefuel),
+        onOpenCharge = forCurrentVehicle(onOpenCharge),
+        onOpenWork = forCurrentVehicle(onOpenWork),
+        onReviewShift = { id -> if (viewModel.canReviewShift(id)) onOpenWork(id) },
         onOpenPremium = onOpenPremium, onSignIn = onSignIn, onRetry = viewModel::refresh, modifier = modifier,
     )
 }
@@ -79,6 +97,8 @@ fun DriverHubScreen(
 @Composable
 internal fun DriverHubContent(
     state: DriverHubUiState,
+    onReviewShift: (String) -> Unit,
+    onSelectVehicle: (DomainId) -> Unit,
     onNavigateBack: () -> Unit,
     onOpenVehicles: () -> Unit,
     onOpenEntries: (String) -> Unit,
@@ -122,9 +142,20 @@ internal fun DriverHubContent(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                state.removedShiftVehicleId?.let { id ->
+                    DriverActionGroup(R.string.driver_hub_pending_shift) {
+                        ProfileActionRow(
+                            icon = Icons.Default.Schedule,
+                            title = stringResource(R.string.driver_hub_review_shift),
+                            subtitle = stringResource(R.string.driver_hub_review_shift_body),
+                            onClick = { onReviewShift(id) },
+                            modifier = driverActionTarget,
+                        )
+                    }
+                }
                 AccessCard(state = state, onRetry = onRetry, onSignIn = onSignIn, onOpenPremium = onOpenPremium)
-                val vehicle = state.vehicles.firstOrNull()
-                if (vehicle == null) {
+                val vehicle = state.selectedVehicle
+                if (state.vehicles.isEmpty()) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AnpContainerDefaults.containerShape(),
@@ -139,6 +170,8 @@ internal fun DriverHubContent(
                             }
                         }
                     }
+                } else if (state.vehicles.size > 1 || vehicle == null) {
+                    VehiclePicker(state, onSelectVehicle)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -148,7 +181,9 @@ internal fun DriverHubContent(
                         )
                         Text(vehicle.displayName, style = MaterialTheme.typography.headlineSmall)
                     }
+                }
 
+                if (vehicle != null) {
                     DriverActionGroup(R.string.driver_hub_register_group) {
                         ProfileActionRow(
                             icon = Icons.Default.LocalGasStation,
@@ -194,7 +229,8 @@ internal fun DriverHubContent(
                             modifier = driverActionTarget,
                         )
                     }
-
+                }
+                if (state.vehicles.isNotEmpty()) {
                     DriverActionGroup(R.string.driver_hub_vehicle_group) {
                         ProfileActionRow(
                             icon = Icons.Default.DirectionsCar,
@@ -221,6 +257,66 @@ internal fun DriverHubContent(
 }
 
 private val driverActionTarget = Modifier.heightIn(min = 64.dp).semantics { role = Role.Button }
+
+@Composable
+private fun VehiclePicker(state: DriverHubUiState, onSelect: (DomainId) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val heading = if (state.selectedVehicle == null) {
+        R.string.driver_hub_choose_vehicle
+    } else {
+        R.string.driver_hub_current_vehicle
+    }
+    DriverActionGroup(heading) {
+        Column(Modifier.selectableGroup()) {
+            state.vehicles.forEachIndexed { index, vehicle ->
+                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                val selected = vehicle.id == state.selectedVehicleId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp)
+                        .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(vehicle.id) })
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    VehiclePhotoThumbnail(photoPath = vehicle.photoPath, size = 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        val repeated = state.vehicles.any {
+                            it.id != vehicle.id && it.displayName.equals(vehicle.displayName, ignoreCase = true)
+                        }
+                        Text(
+                            text = if (repeated) {
+                                stringResource(R.string.driver_hub_vehicle_position, vehicle.displayName, index + 1, state.vehicles.size)
+                            } else {
+                                vehicle.displayName
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        val fuel = vehicle.fuelProduct
+                        Text(
+                            text = if (fuel != null) {
+                                stringResource(
+                                    R.string.home_tank_fill_cost_liters_format,
+                                    stringResource(FuelProductI18n.toStringRes(fuel)),
+                                    vehicle.tankCapacity?.liters?.toInt() ?: 0,
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.vehicle_battery_kwh_format,
+                                    formatBatteryKwh(vehicle.batteryCapacity?.wattHours ?: 0, locale),
+                                )
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    RadioButton(selected = selected, onClick = null)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun DriverActionGroup(

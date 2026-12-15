@@ -10,6 +10,7 @@ import com.anpfuel.domain.premium.AdmissionOutcome
 import com.anpfuel.domain.premium.VehicleAdmissionRefused
 import com.anpfuel.domain.premium.VehicleAdmissionResult
 import com.anpfuel.domain.repository.VehicleAdmissionGuard
+import com.anpfuel.domain.repository.VehicleInUseByShift
 
 @Dao
 interface VehicleDao {
@@ -23,8 +24,20 @@ interface VehicleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(vehicle: VehicleEntity)
 
-    @Query("DELETE FROM vehicle WHERE id = :id")
-    suspend fun deleteById(id: String)
+    // A vehicle is shared on this device. Enforce the reference for every owner and
+    // origin inside the write, without reading another account's shift into the app.
+    @Query("""
+        DELETE FROM vehicle WHERE id = :id AND NOT EXISTS (
+            SELECT 1 FROM driver_shift WHERE vehicle_id = :id AND state <> 'CLOSED'
+        )
+    """)
+    suspend fun deleteIfUnused(id: String): Int
+
+    @Transaction
+    suspend fun deleteById(id: String) {
+        // A repeated delete of an already absent vehicle remains a no-op.
+        if (deleteIfUnused(id) == 0 && findById(id) != null) throw VehicleInUseByShift()
+    }
 
     @Query("SELECT COUNT(*) FROM vehicle")
     suspend fun count(): Int

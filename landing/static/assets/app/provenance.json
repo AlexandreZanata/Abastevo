@@ -1101,8 +1101,8 @@
       "master": "docs/assets/app-tutorial/vehicles/01-no-vehicles.png",
       "width": 360,
       "height": 640,
-      "bytes": 8302,
-      "sha256": "33f23102accb438fd72348146846b037ea4204f9249e2adf0d6530a58be47d1c",
+      "bytes": 9880,
+      "sha256": "eeaa0661768a118f20bb81a7a7abd66d2767c6a1f1f06a3c5f90e7a3a33a67f9",
       "date": "2026-12-14"
     },
     {
@@ -1110,8 +1110,8 @@
       "master": "docs/assets/app-tutorial/vehicles/01-no-vehicles.png",
       "width": 720,
       "height": 1280,
-      "bytes": 19772,
-      "sha256": "b2eee0721a13d459e212a826c2f6a4705c51c5956b7d768664a61c9d57d38b42",
+      "bytes": 23614,
+      "sha256": "f9f596d0381d80fed52aa5d58947aa45cdac309f2382e1bb9ae7a8ea7d9bbd7f",
       "date": "2026-12-14"
     },
     {
@@ -1119,8 +1119,8 @@
       "master": "docs/assets/app-tutorial/vehicles/01-no-vehicles.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 31426,
-      "sha256": "b5fe54fdfe30410716aa606b9e3c895b312d086d157e9c4abf458b916b52f183",
+      "bytes": 38464,
+      "sha256": "e77112eada148e8cfe06d7b4264a61866283db190d611315ae2a15555c0df362",
       "date": "2026-12-14"
     },
     {

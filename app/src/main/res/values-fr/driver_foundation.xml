@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="driver_hub_choose_vehicle">Choisissez un véhicule</string>
     <string name="ledger_review_required">Confirmez l’unité de cet ancien relevé avant de sauvegarder.</string>
     <string name="ledger_review_saved">Nombre enregistré (unité non vérifiée) : %1$d</string>
     <string name="ledger_review_metres">Confirmer %1$s km (nombre en mètres)</string>

@@ -1503,6 +1503,32 @@ a.store-pill {
 .tool-result p:last-child { margin-bottom: 0; }
 .tool-fallback, .tool-privacy { margin-top: 1rem; font-size: .9375rem; color: var(--muted); }
 .tool-fallback { margin-top: 0; }
+.tool-panel .tool-sample { margin: 0 0 1.25rem; color: var(--ink); font-size: .9375rem; line-height: 1.5; }
+.tool-sample time { font-weight: 700; white-space: nowrap; }
+
+.page-share { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; max-width: 48rem; margin-block: 1.5rem; }
+.page-share [hidden] { display: none; }
+.page-share :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: .625rem 1rem;
+  border: 1px solid var(--ink);
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--page);
+  font: 700 1rem/1.3 var(--display);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.page-share button[data-share-copy] { background: transparent; color: var(--ink); }
+.page-share :is(a, button):hover { background: var(--accent); color: var(--page); }
+.page-share :is(small, [role="status"]) { flex-basis: 100%; color: var(--muted); font-size: .9375rem; line-height: 1.5; }
+.page-share [role="status"]:empty { position: absolute; }
+.page-share input { width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--ink); border-radius: 10px; background: var(--page); color: var(--ink); padding-inline: .75rem; font: inherit; }
+@media (max-width: 28rem) { .page-share :is(a, button) { width: 100%; } }
 
 /* A static next step for readers who want to continue on Android. */
 .app-invite {

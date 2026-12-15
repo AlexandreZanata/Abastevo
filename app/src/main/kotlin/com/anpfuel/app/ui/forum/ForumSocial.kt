@@ -177,12 +177,20 @@ internal fun ForumIconAction(
     }
 }
 
-/** Shares a post through the system sheet: title and excerpt as plain text. */
+internal fun forumShareText(title: String, excerpt: String, forumName: String, appUrl: String): String {
+    val post = listOf(title, excerpt).filter { it.isNotBlank() }.joinToString("\n\n")
+    val source = if (appUrl in post) forumName else "$forumName · $appUrl"
+    return "$post\n\n$source"
+}
+
+/** Open the system chooser only after the reader asks to share a public post. */
 @Composable
 internal fun rememberForumShare(): (title: String, excerpt: String) -> Unit {
     val context = LocalContext.current
+    val forumName = stringResource(R.string.forum_screen_title)
+    val appUrl = stringResource(R.string.app_share_url)
     return { title, excerpt ->
-        val text = listOf(title, excerpt).filter { it.isNotBlank() }.joinToString("\n\n")
+        val text = forumShareText(title, excerpt, forumName, appUrl)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)

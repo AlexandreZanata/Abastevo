@@ -23,12 +23,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -38,6 +41,8 @@ data class DriverWorkState(
     val loading: Boolean = true,
     val shift: DriverShiftEntity? = null,
     val shiftBlocked: Boolean = false,
+    val vehicleRemoved: Boolean = false,
+    val removedShiftClosed: Boolean = false,
     val gaps: List<DriverShiftGapEntity> = emptyList(),
     val earnings: List<DriverEarningEntity> = emptyList(),
     val payouts: List<DriverPayoutEntity> = emptyList(),
@@ -62,27 +67,20 @@ class DriverWorkViewModel @Inject constructor(
     private val owner: String get() = sessions.load()?.accountId ?: "local"
 
     private var initializedOwner: String? = null
+    private var loadedVehicleId: String? = null
+    private var loadJob: Job? = null
+    private var transitionJob: Job? = null
     private var checkpointStarted = false
 
     fun load(vehicleId: String) {
         val ownerAtStart = owner
-        viewModelScope.launch {
+        loadJob?.cancel()
+        if (vehicleId != loadedVehicleId || initializedOwner != ownerAtStart) state.value = DriverWorkState()
+        loadedVehicleId = vehicleId
+        loadJob = viewModelScope.launch {
             try {
-                val shift = store.currentShiftChecked(ownerAtStart, origin)
-                check(owner == ownerAtStart)
-                if (initializedOwner != ownerAtStart && shift?.state == "RUNNING" && shift.vehicleId == vehicleId) {
-                    val gaps = store.listShiftGaps(ownerAtStart, origin, shift.shiftId)
-                    val (recovered, nextGaps) = DriverWorkShiftTransition.apply(
-                        shift, gaps, DriverShiftAction.RECOVER, clock(), UUID.randomUUID().toString(),
-                    )
-                    check(owner == ownerAtStart)
-                    store.updateShift(recovered, nextGaps, shift.version)
-                    DriverGpsService.stop(context)
-                }
-                check(owner == ownerAtStart)
-                initializedOwner = ownerAtStart.takeIf { shift == null || shift.vehicleId == vehicleId }
-                refresh(vehicleId, ownerAtStart)
-                if (!checkpointStarted) {
+                refresh(vehicleId, ownerAtStart, opening = true)
+                if (!checkpointStarted && !state.value.vehicleRemoved && !state.value.shiftBlocked) {
                     checkpointStarted = true
                     viewModelScope.launch {
                         while (true) {
@@ -91,8 +89,11 @@ class DriverWorkViewModel @Inject constructor(
                         }
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: RuntimeException) {
                 if (error !is IllegalStateException && error !is IllegalArgumentException) throw error
+                initializedOwner = null
                 state.value = DriverWorkState(loading = false, shiftBlocked = true, message = "Não foi possível recuperar o turno. Os dados permanecem salvos para revisão.")
             }
         }
@@ -103,19 +104,58 @@ class DriverWorkViewModel @Inject constructor(
         if (active.state == "RUNNING") transition(active.vehicleId, DriverShiftAction.CHECKPOINT)
     }
 
-    private suspend fun refresh(vehicleId: String, ownerAtStart: String = owner) {
-        check(owner == ownerAtStart)
-        val shift = store.currentShiftChecked(ownerAtStart, origin)
-        check(owner == ownerAtStart)
+    private suspend fun checkScope(vehicleId: String, ownerAtStart: String) {
+        currentCoroutineContext().ensureActive()
+        check(owner == ownerAtStart && vehicleId == loadedVehicleId)
+    }
+
+    private suspend fun refresh(
+        vehicleId: String,
+        ownerAtStart: String,
+        opening: Boolean = false,
+        closed: Boolean = false,
+    ) {
+        checkScope(vehicleId, ownerAtStart)
+        val removed = vehicleId.isBlank() || !store.vehicleExists(vehicleId)
+        checkScope(vehicleId, ownerAtStart)
+        var shift = store.currentShiftChecked(ownerAtStart, origin)
+        checkScope(vehicleId, ownerAtStart)
+        check(shift == null || (shift.ownerAccount == ownerAtStart && shift.origin == origin))
         if (shift != null && shift.vehicleId != vehicleId) {
+            initializedOwner = null
             state.value = DriverWorkState(loading = false, shiftBlocked = true, message = "Existe um turno ativo em outro veículo. Abra esse veículo para continuar.")
             return
         }
-        val gaps = shift?.let { store.listShiftGaps(ownerAtStart, origin, it.shiftId) }.orEmpty()
+        val shiftId = shift?.shiftId
+        var gaps = shiftId?.let { store.listShiftGaps(ownerAtStart, origin, it) }.orEmpty()
+        checkScope(vehicleId, ownerAtStart)
+        check(gaps.all { it.ownerAccount == ownerAtStart && it.origin == origin && it.shiftId == shiftId })
+        if (shift?.state == "RUNNING" && (removed || (opening && initializedOwner != ownerAtStart))) {
+            val (recovered, nextGaps) = DriverWorkShiftTransition.apply(
+                shift, gaps, DriverShiftAction.RECOVER, clock(), UUID.randomUUID().toString(),
+            )
+            checkScope(vehicleId, ownerAtStart)
+            store.updateShift(recovered, nextGaps, shift.version)
+            checkScope(vehicleId, ownerAtStart)
+            DriverGpsService.stop(context)
+            shift = recovered
+            gaps = nextGaps
+        }
+        initializedOwner = ownerAtStart
+        if (removed) {
+            // A historical shift is reviewable, but it is never a replacement vehicle.
+            state.value = DriverWorkState(
+                loading = false, shift = shift, gaps = gaps, shiftBlocked = shift == null,
+                vehicleRemoved = true, removedShiftClosed = shift == null && (closed || state.value.removedShiftClosed),
+                activeMillis = shift?.activeMillis ?: 0,
+            )
+            return
+        }
         val next = DriverWorkState(
             loading = false, shift = shift, gaps = gaps,
             earnings = store.listEarnings(ownerAtStart, origin, vehicleId),
-            payouts = store.listPayouts(ownerAtStart, origin),
+            // The store lists all vehicles for this owner and origin. Never assign an unlinked payout.
+            payouts = store.listPayouts(ownerAtStart, origin).filter { it.vehicleId.isNotBlank() && it.vehicleId == vehicleId },
             distances = store.listDistances(ownerAtStart, origin, vehicleId),
             cost = store.findCostSetting(ownerAtStart, origin, vehicleId),
             reconciliations = store.listReconciliations(ownerAtStart, origin, vehicleId),
@@ -123,9 +163,13 @@ class DriverWorkViewModel @Inject constructor(
             maintenance = store.listMaintenance(ownerAtStart, origin, vehicleId),
             activeMillis = shift?.activeMillis ?: 0,
         )
-        check(owner == ownerAtStart)
+        checkScope(vehicleId, ownerAtStart)
         state.value = next
     }
+
+    private fun canRecord(vehicleId: String, account: String): Boolean =
+        !state.value.loading && !state.value.shiftBlocked && !state.value.vehicleRemoved &&
+            loadedVehicleId == vehicleId && initializedOwner == account && owner == account
 
     private fun clock(): DriverClock = DriverClock(
         "boot-" + Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
@@ -135,9 +179,10 @@ class DriverWorkViewModel @Inject constructor(
     fun start(vehicleId: String, startKm: String) {
         val metres = parseKm(startKm)?.takeIf { it >= 0 } ?: return fail("Odômetro inicial inválido.")
         val ownerAtStart = owner
+        if (!canRecord(vehicleId, ownerAtStart)) return
         viewModelScope.launch {
             try {
-                check(owner == ownerAtStart)
+                if (!canRecord(vehicleId, ownerAtStart)) return@launch
                 val now = clock()
                 val id = UUID.randomUUID().toString()
                 val row = DriverShiftEntity(
@@ -170,21 +215,36 @@ class DriverWorkViewModel @Inject constructor(
 
     private fun transition(vehicleId: String, action: DriverShiftAction, endMetres: Long? = null, gapId: String? = null, reviewedWorkMillis: Long? = null) {
         val row = state.value.shift ?: return
+        if (row.origin != origin || row.vehicleId != vehicleId || loadedVehicleId != vehicleId) return
+        if (state.value.vehicleRemoved && action != DriverShiftAction.END && action != DriverShiftAction.REVIEW_GAP) return
+        if (transitionJob?.isActive == true) return
         val gaps = state.value.gaps
         val ownerAtStart = owner
-        viewModelScope.launch {
+        transitionJob = viewModelScope.launch {
             try {
-                check(row.ownerAccount == ownerAtStart && owner == ownerAtStart)
+                checkScope(vehicleId, ownerAtStart)
+                check(row.ownerAccount == ownerAtStart && initializedOwner == ownerAtStart)
                 val (candidate, nextGaps) = DriverWorkShiftTransition.apply(row, gaps, action, clock(), UUID.randomUUID().toString(), gapId, reviewedWorkMillis)
                 val updated = if (candidate.state == "CLOSED") candidate.copy(endOdometerMetres = endMetres) else candidate
-                check(owner == ownerAtStart)
+                checkScope(vehicleId, ownerAtStart)
                 store.updateShift(updated, nextGaps, row.version)
+                checkScope(vehicleId, ownerAtStart)
                 if (updated.state != "RUNNING") DriverGpsService.stop(context)
-                refresh(vehicleId, ownerAtStart)
+                refresh(vehicleId, ownerAtStart, closed = updated.state == "CLOSED")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: RuntimeException) {
                 if (error !is IllegalStateException && error !is IllegalArgumentException) throw error
+                if (loadedVehicleId != vehicleId || initializedOwner != row.ownerAccount) return@launch
                 if (row.ownerAccount == ownerAtStart && owner == ownerAtStart) {
-                    try { refresh(vehicleId, ownerAtStart) } catch (_: IllegalStateException) { }
+                    try {
+                        refresh(vehicleId, ownerAtStart)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: IllegalStateException) {
+                        initializedOwner = null
+                        state.value = DriverWorkState(loading = false, shiftBlocked = true)
+                    }
                 } else {
                     initializedOwner = null
                     state.value = DriverWorkState(loading = false, shiftBlocked = true)
@@ -196,7 +256,9 @@ class DriverWorkViewModel @Inject constructor(
 
     fun startGps() {
         val shift = state.value.shift ?: return fail("Inicie um turno antes do GPS.")
-        if (shift.ownerAccount != owner || shift.state != "RUNNING") return fail("O GPS exige um turno em andamento.")
+        if (shift.origin != origin || !canRecord(shift.vehicleId, shift.ownerAccount) || shift.state != "RUNNING") {
+            return fail("O GPS exige um turno em andamento.")
+        }
         DriverGpsService.start(context, shift.shiftId)
     }
     fun stopGps() = DriverGpsService.stop(context)
@@ -210,41 +272,63 @@ class DriverWorkViewModel @Inject constructor(
         transition(vehicleId, DriverShiftAction.REVIEW_GAP, gapId = gapId, reviewedWorkMillis = amount)
     }
 
+    private fun saveForVehicle(vehicleId: String, save: suspend (String) -> Boolean) {
+        val account = owner
+        if (!canRecord(vehicleId, account)) return
+        viewModelScope.launch {
+            if (!canRecord(vehicleId, account)) return@launch
+            if (!store.vehicleExists(vehicleId)) {
+                if (canRecord(vehicleId, account)) load(vehicleId)
+                return@launch
+            }
+            if (!canRecord(vehicleId, account)) return@launch
+            if (save(account) && canRecord(vehicleId, account)) load(vehicleId)
+        }
+    }
+
     fun saveEarning(vehicleId: String, platform: String, netInput: String, tipsInput: String, feesInput: String) {
         val net = parseMoney(netInput) ?: return fail("Ganho inválido.")
         val tips = tipsInput.takeIf { it.isNotBlank() }?.let { parseMoney(it) ?: return fail("Gorjeta inválida.") }
         val fees = feesInput.takeIf { it.isNotBlank() }?.let { parseMoney(it) ?: return fail("Taxa inválida.") }
-        viewModelScope.launch {
-            val now = Instant.now()
+        saveForVehicle(vehicleId) { account ->
             val day = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             val end = day + 86_400_000
-            if (store.overlapCount(owner, origin, vehicleId, platform, day, end) > 0) return@launch fail("Já existe ganho nessa janela.")
+            val overlap = store.overlapCount(account, origin, vehicleId, platform, day, end)
+            if (!canRecord(vehicleId, account)) return@saveForVehicle false
+            if (overlap > 0) {
+                fail("Já existe ganho nessa janela.")
+                return@saveForVehicle false
+            }
             val id = UUID.randomUUID().toString()
-            val revision = DriverEarningRevisionEntity(owner, origin, id, 1, "{}", "a".repeat(64), System.currentTimeMillis())
+            val revision = DriverEarningRevisionEntity(account, origin, id, 1, "{}", "a".repeat(64), System.currentTimeMillis())
             val earning = DriverEarningEntity(
-                owner, origin, id, vehicleId, platform, "SUMMARY", "BRL", day, end, ZoneId.systemDefault().id,
+                account, origin, id, vehicleId, platform, "SUMMARY", "BRL", day, end, ZoneId.systemDefault().id,
                 "DETAILED", null, fees, tips, null, null, net, 1, "a".repeat(64), System.currentTimeMillis(),
             )
-            val command = DriverLocalCommandEntity(owner, origin, UUID.randomUUID().toString(), "EARNING_SAVE", "a".repeat(64), 0, "PENDING", 0, 0, null, 0, System.currentTimeMillis())
+            val command = DriverLocalCommandEntity(account, origin, UUID.randomUUID().toString(), "EARNING_SAVE", "a".repeat(64), 0, "PENDING", 0, 0, null, 0, System.currentTimeMillis())
             store.saveEarning(earning, revision, command)
-            refresh(vehicleId)
+            true
         }
     }
 
     fun savePayout(vehicleId: String, amountInput: String, kind: String) {
+        if (vehicleId.isBlank()) return
         val amount = parseMoney(amountInput) ?: return fail("Repasse inválido.")
-        viewModelScope.launch {
-            store.savePayout(DriverPayoutEntity(owner, origin, UUID.randomUUID().toString(), vehicleId, System.currentTimeMillis(), amount, kind, "manual", null, System.currentTimeMillis()))
-            refresh(vehicleId)
+        saveForVehicle(vehicleId) { account ->
+            val now = System.currentTimeMillis()
+            store.savePayout(
+                DriverPayoutEntity(account, origin, UUID.randomUUID().toString(), vehicleId, now, amount, kind, "manual", null, now),
+            )
+            true
         }
     }
 
     fun saveCost(vehicleId: String, ownership: String, amountInput: String, personalInput: String) {
         val amount = amountInput.takeIf { it.isNotBlank() }?.let { parseMoney(it) ?: return fail("Custo inválido.") }
         val personal = personalInput.toIntOrNull()?.takeIf { it in 0..100 } ?: return fail("Fração pessoal inválida.")
-        viewModelScope.launch {
-            store.saveCostSetting(DriverCostSettingEntity(owner, origin, vehicleId, ownership, amount, personal, LocalDate.now().toString(), System.currentTimeMillis()))
-            refresh(vehicleId)
+        saveForVehicle(vehicleId) { account ->
+            store.saveCostSetting(DriverCostSettingEntity(account, origin, vehicleId, ownership, amount, personal, LocalDate.now().toString(), System.currentTimeMillis()))
+            true
         }
     }
 
@@ -255,20 +339,20 @@ class DriverWorkViewModel @Inject constructor(
         val paid = parseKm(paidKm) ?: return fail("Km pago inválido.")
         val personal = personalKm.takeIf { it.isNotBlank() }?.let { parseKm(it) ?: return fail("Km pessoal inválido.") }
         val empty = if (personal != null && paid <= odo && (paid + personal) <= odo) odo - paid - personal else null
-        viewModelScope.launch {
+        saveForVehicle(vehicleId) { account ->
             store.saveReconciliation(DriverReconciliationEntity(
-                owner, origin, vehicleId, LocalDate.now().toString(), basis, odo, gps, paid, empty, personal,
+                account, origin, vehicleId, LocalDate.now().toString(), basis, odo, gps, paid, empty, personal,
                 empty != null, System.currentTimeMillis(),
             ))
-            refresh(vehicleId)
+            true
         }
     }
 
     fun saveGoal(vehicleId: String, period: String, metric: String, targetInput: String) {
         val target = parseMoney(targetInput) ?: return fail("Meta inválida.")
-        viewModelScope.launch {
-            store.saveGoal(DriverGoalEntity(owner, origin, vehicleId, UUID.randomUUID().toString(), period, metric, target, true, System.currentTimeMillis()))
-            refresh(vehicleId)
+        saveForVehicle(vehicleId) { account ->
+            store.saveGoal(DriverGoalEntity(account, origin, vehicleId, UUID.randomUUID().toString(), period, metric, target, true, System.currentTimeMillis()))
+            true
         }
     }
 
@@ -278,25 +362,26 @@ class DriverWorkViewModel @Inject constructor(
         val baseline = baselineKmInput.takeIf { it.isNotBlank() }?.let { parseKm(it) ?: return fail("Base inválida.") }
         if (intervalKm == null && intervalDays == null) return fail("Informe km ou dias.")
         val today = LocalDate.now()
-        viewModelScope.launch {
+        saveForVehicle(vehicleId) { account ->
             store.saveMaintenance(DriverMaintenanceEntity(
-                owner, origin, vehicleId, UUID.randomUUID().toString(), kind, intervalKm, intervalDays,
+                account, origin, vehicleId, UUID.randomUUID().toString(), kind, intervalKm, intervalDays,
                 baseline, today.toString(), baseline?.let { intervalKm?.let { km -> it + km } }, intervalDays?.let { today.plusDays(it).toString() },
                 baseline, today.toString(), System.currentTimeMillis(),
             ))
-            refresh(vehicleId)
+            true
         }
     }
 
     fun markService(vehicleId: String, item: DriverMaintenanceEntity, kmInput: String) {
         val km = kmInput.takeIf { it.isNotBlank() }?.let { parseKm(it) } ?: item.lastServiceKm
         val today = LocalDate.now()
-        viewModelScope.launch {
+        saveForVehicle(vehicleId) { account ->
+            if (item.ownerAccount != account || item.origin != origin || item.vehicleId != vehicleId) return@saveForVehicle false
             store.saveMaintenance(item.copy(lastServiceKm = km ?: item.lastServiceKm, lastServiceDay = today.toString(),
                 nextDueKm = km?.let { v -> item.intervalKm?.let { v + it } } ?: item.nextDueKm,
                 nextDueDay = item.intervalDays?.let { today.plusDays(it).toString() } ?: item.nextDueDay,
                 updatedAtMillis = System.currentTimeMillis()))
-            refresh(vehicleId)
+            true
         }
     }
 

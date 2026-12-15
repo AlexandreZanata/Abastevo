@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="driver_hub_choose_vehicle">Выберите автомобиль</string>
     <string name="ledger_review_required">Перед сохранением подтвердите единицу старого показания.</string>
     <string name="ledger_review_saved">Сохранённое число (единица не проверена): %1$d</string>
     <string name="ledger_review_metres">Подтвердить %1$s км (число было в метрах)</string>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_delete_shift_title">Encerre o turno antes de excluir</string>
+    <string name="vehicle_delete_shift_body">O veículo e o histórico foram mantidos. Encerre o turno com a mesma conta que usou para iniciá-lo. Se começou como visitante, volte ao modo visitante.</string>
+</resources>
