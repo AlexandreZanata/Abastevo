@@ -235,3 +235,22 @@ extension AnpOfficialRulesTests {
         XCTAssertNil(restored.verification)
     }
 }
+
+extension AnpOfficialRulesTests {
+    func testSurveyPreferencesUseAndroidDefaultsAndKeepExplicitDetailAvailable() throws {
+        var snapshot = PersistedAppSnapshot()
+        var settings = snapshot.surveyPreferences
+        XCTAssertTrue(settings.autoDownloadLatest && settings.syncStations && settings.wifiOnly && settings.showHistory)
+        XCTAssertEqual(settings.scope(.MT, explicitDetail: false), .MT)
+        settings.syncStations = false
+        settings.autoDownloadLatest = false
+        settings.wifiOnly = false
+        settings.showHistory = false
+        XCTAssertNil(settings.scope(.MT, explicitDetail: false))
+        XCTAssertEqual(settings.scope(.MT, explicitDetail: true), .MT)
+        XCTAssertNil(settings.scope(nil, explicitDetail: true))
+        snapshot.anpPreferences = settings
+        let saved = try JSONEncoder().encode(snapshot)
+        XCTAssertEqual(try JSONDecoder().decode(PersistedAppSnapshot.self, from: saved).surveyPreferences, settings)
+    }
+}

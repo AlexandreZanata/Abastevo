@@ -90,10 +90,12 @@ public struct ProfileRootView: View {
                 viewModel.activeSheet = .driverHub
             }
             Divider()
-            profileNavRow(icon: "chart.line.uptrend.xyaxis", title: String(localized: "profile.history_alerts"), subtitle: String(localized: "profile.official_fuel_series")) {
-                viewModel.activeSheet = .priceHistory
+            if viewModel.snapshot.surveyPreferences.showHistory {
+                profileNavRow(icon: "chart.line.uptrend.xyaxis", title: String(localized: "profile.history_alerts"), subtitle: String(localized: "profile.official_fuel_series")) {
+                    viewModel.activeSheet = .priceHistory
+                }
+                Divider()
             }
-            Divider()
             profileNavRow(icon: "bell.badge", title: String(localized: "alerts.title"), subtitle: String(localized: "alerts.inbox")) {
                 viewModel.activeSheet = .advancedAlerts
             }
@@ -635,13 +637,7 @@ public struct SettingsSheetView: View {
     public var body: some View {
         NavigationStack {
             Form {
-                Section(String(localized: "android.settings_sync_section")) {
-                    Button {
-                        viewModel.activeSheet = .weekPicker
-                    } label: {
-                        Label(String(localized: "android.settings_change_survey_week"), systemImage: "calendar")
-                    }
-                }
+                SurveySettingsSections(app: viewModel, survey: viewModel.anpSurvey)
                 Section(String(localized: "android.settings_language")) {
                     #if os(iOS)
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -799,5 +795,54 @@ public struct HelpSheetView: View {
                 }
             }
         }
+    }
+}
+
+@MainActor
+private struct SurveySettingsSections: View {
+    @ObservedObject var app: AppStateViewModel
+    @ObservedObject var survey: AnpSurveyModel
+    @State private var failed = false
+
+    private var busy: Bool { survey.isSyncing || survey.isLoadingCatalog }
+
+    var body: some View {
+        Section(String(localized: "android.settings_sync_section")) {
+            AnpSyncStatusView(anp: survey, showVerification: true)
+            Button {
+                Task { await survey.manualSync() }
+            } label: {
+                Label(String(localized: "android.onboarding_action_sync_now"), systemImage: "arrow.triangle.2.circlepath")
+            }
+            .disabled(busy || app.isOfflineSimulation)
+            Button {
+                app.activeSheet = .weekPicker
+            } label: {
+                Label(String(localized: "android.settings_change_survey_week"), systemImage: "calendar")
+            }
+            .disabled(busy)
+        }
+        Section(String(localized: "android.settings_preferences_section")) {
+            Toggle(String(localized: "android.settings_sync_station_detail"), isOn: choice(\.syncStations))
+            Toggle(String(localized: "android.settings_auto_download_latest_week"), isOn: choice(\.autoDownloadLatest))
+            Toggle(String(localized: "android.settings_sync_wifi_only"), isOn: choice(\.wifiOnly))
+            Toggle(String(localized: "android.settings_show_price_history"), isOn: choice(\.showHistory))
+            if failed { Text(String(localized: "anp.error.save")).foregroundStyle(.secondary) }
+        }
+        .disabled(busy)
+    }
+
+    private func choice(_ key: WritableKeyPath<AnpPreferences, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { app.snapshot.surveyPreferences[keyPath: key] },
+            set: { value in
+                guard !busy else { return }
+                var next = app.snapshot
+                var settings = next.surveyPreferences
+                settings[keyPath: key] = value
+                next.anpPreferences = settings
+                failed = !app.saveSelection(next)
+            }
+        )
     }
 }

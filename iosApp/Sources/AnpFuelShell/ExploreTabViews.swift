@@ -138,8 +138,10 @@ public struct ExploreRootView: View {
 
     private var discoveryShortcutsGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            shortcutButton(title: String(localized: "android.nav_history"), icon: "chart.line.uptrend.xyaxis") {
-                viewModel.activeSheet = .priceHistory
+            if viewModel.snapshot.surveyPreferences.showHistory {
+                shortcutButton(title: String(localized: "android.nav_history"), icon: "chart.line.uptrend.xyaxis") {
+                    viewModel.activeSheet = .priceHistory
+                }
             }
             shortcutButton(title: String(localized: "ev.catalog.title"), icon: "bolt.car.fill") {
                 viewModel.activeSheet = .evExplore

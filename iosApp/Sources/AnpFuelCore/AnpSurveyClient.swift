@@ -47,9 +47,12 @@ public final class AnpSurveyClient: @unchecked Sendable {
     private let manualSession: URLSession
     private let automaticSession: URLSession
 
-    public init() {
+    public init(wifiOnly: Bool = true) {
         manualSession = URLSession(configuration: Self.configuration(automatic: false))
-        automaticSession = URLSession(configuration: Self.configuration(automatic: true))
+        let background = Self.configuration(automatic: true)
+        background.allowsCellularAccess = !wifiOnly
+        background.allowsExpensiveNetworkAccess = !wifiOnly
+        automaticSession = URLSession(configuration: background)
     }
 
     public static func isAcceptedContentType(_ contentType: String?) -> Bool {

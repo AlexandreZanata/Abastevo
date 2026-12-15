@@ -28,7 +28,7 @@ struct AnpCityAverageCard: View {
             AnpSyncStatusView(anp: anp)
             if anp.needsStationDetail, let city = app.selectedMunicipality {
                 Button {
-                    anp.loadStationDetail(for: city)
+                    anp.loadStationDetail(for: city, explicit: true)
                 } label: {
                     Label(String(localized: "android.onboarding_action_sync_now"), systemImage: "arrow.clockwise")
                 }
@@ -45,13 +45,15 @@ struct AnpCityAverageCard: View {
             }
             content
             HStack {
-                Button {
-                    app.activeSheet = .priceHistory
-                } label: {
-                    Label(String(localized: "android.nav_history"), systemImage: "chart.bar.xaxis")
-                        .font(.caption.bold())
+                if app.snapshot.surveyPreferences.showHistory {
+                    Button {
+                        app.activeSheet = .priceHistory
+                    } label: {
+                        Label(String(localized: "android.nav_history"), systemImage: "chart.bar.xaxis")
+                            .font(.caption.bold())
+                    }
+                    .disabled(anp.manifests.isEmpty)
                 }
-                .disabled(anp.manifests.isEmpty)
                 Spacer()
                 if let url = URL(string: OfficialAnpAverage.anpOfficialSourceUrl) {
                     Link(String(localized: "anp.week.source"), destination: url)
@@ -736,7 +738,7 @@ private struct OfficialStationList: View {
                         Section {
                             Text(String(localized: "android.stations_download_prompt"))
                             Button(String(localized: "android.stations_download_action")) {
-                                anp.loadStationDetail(for: city)
+                                anp.loadStationDetail(for: city, explicit: true)
                             }
                             .disabled(anp.isSyncing || anp.isLoadingCatalog || scope.offline)
                             if scope.offline { Text(String(localized: "anp.sync.offline")) }

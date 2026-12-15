@@ -37,7 +37,7 @@ public final class AnpSurveyModel: ObservableObject {
 
     let service: AnpSurveyService
     private weak var host: AppStateViewModel?
-    private var pendingDetail: (week: AnpSurveyWeekRef, city: Municipality)?
+    private var pendingDetail: (week: AnpSurveyWeekRef, city: Municipality, explicit: Bool)?
     private var syncTask: Task<Bool, Never>?
     private var noticeExpiry: Task<Void, Never>?
     @Published private(set) var readingStations = false
@@ -189,7 +189,14 @@ public final class AnpSurveyModel: ObservableObject {
 
     // MARK: - Catalog and downloads
 
-    public func loadCatalog() {
+    private var preferences: AnpPreferences { host?.snapshot.surveyPreferences ?? AnpPreferences() }
+
+    private func transferService(automatic: Bool) -> AnpSurveyService {
+        guard automatic, !preferences.wifiOnly else { return service }
+        return AnpSurveyService(store: service.store, client: AnpSurveyClient(wifiOnly: false))
+    }
+
+    public func loadCatalog(automatic: Bool = false) {
         guard let host, !isLoadingCatalog, !isSyncing else { return }
         guard !host.isOfflineSimulation else {
             catalogError = String(localized: "anp.catalog.offline")
@@ -197,10 +204,10 @@ public final class AnpSurveyModel: ObservableObject {
         }
         isLoadingCatalog = true
         catalogError = nil
-        let service = self.service
+        let service = transferService(automatic: automatic)
         Task { [weak self] in
             do {
-                let entries = try await service.discoverCatalog(automatic: false)
+                let entries = try await service.discoverCatalog(automatic: automatic)
                 guard let self else { return }
                 self.catalog = entries
                 self.isLoadingCatalog = false
@@ -208,7 +215,7 @@ public final class AnpSurveyModel: ObservableObject {
                 if let requested = self.pendingDetail {
                     self.pendingDetail = nil
                     guard self.displayWeek == requested.week, self.host?.selectedMunicipality == requested.city else { return }
-                    self.loadStationDetail(for: requested.city, refreshCatalog: false)
+                    self.loadStationDetail(for: requested.city, refreshCatalog: false, explicit: requested.explicit)
                 }
             } catch {
                 guard let self else { return }
@@ -259,19 +266,20 @@ public final class AnpSurveyModel: ObservableObject {
         return !manifest.hasStationData || manifest.stationScope != city.state
     }
 
-    func loadStationDetail(for city: Municipality, refreshCatalog: Bool = true) {
-        guard !isSyncing, host?.isOfflineSimulation == false, host?.selectedMunicipality == city,
+    func loadStationDetail(for city: Municipality, refreshCatalog: Bool = true, explicit: Bool = false) {
+        guard host?.hasAcceptedTerms == true, explicit || preferences.syncStations,
+              !isSyncing, host?.isOfflineSimulation == false, host?.selectedMunicipality == city,
               let week = displayWeek, needsStationDetail else { return }
         guard let entry = catalog.first(where: { $0.week == week }) else {
             guard refreshCatalog else {
                 syncError = String(localized: "anp.error.week")
                 return
             }
-            pendingDetail = (week, city)
-            loadCatalog()
+            pendingDetail = (week, city, explicit)
+            loadCatalog(automatic: !explicit)
             return
         }
-        runSync(entry, automatic: false, activateOnSuccess: false)
+        runSync(entry, automatic: !explicit, activateOnSuccess: false, explicitDetail: explicit)
     }
 
     /// Downloads in place without changing the active week (Android `downloadWeek`).
@@ -348,22 +356,23 @@ public final class AnpSurveyModel: ObservableObject {
         }
     }
 
-    /// Weekly automatic refresh on foreground, Wi-Fi only (Android periodic `SyncWorker`).
+    /// Weekly foreground check with the device network policy.
     public func automaticSyncIfDue(now: Date = Date()) {
         guard let host, !host.isOfflineSimulation, !isSyncing, !isLoadingCatalog,
-              host.hasAcceptedTerms, host.snapshot.onboardingCompleted, !manifests.isEmpty else { return }
+              host.hasAcceptedTerms, preferences.autoDownloadLatest, host.snapshot.onboardingCompleted, !manifests.isEmpty else { return }
         let state = service.store.loadState()
         guard AnpOfficialRules.shouldRunAutomaticCheck(
             lastCheckEpochSeconds: state.lastCatalogCheckEpochSeconds, nowEpochSeconds: Int64(now.timeIntervalSince1970)
         ) else { return }
         isCheckingLatest = true
-        let service = self.service
-        let scope = host.selectedMunicipality?.state
+        let service = transferService(automatic: true)
+        let scope = preferences.scope(host.selectedMunicipality?.state, explicitDetail: false)
         Task { [weak self] in
             let discovered = try? await service.discoverCatalog(automatic: true)
             guard let self else { return }
             self.isCheckingLatest = false
-            guard let entries = discovered, let latest = entries.first else { return }
+            guard self.host?.hasAcceptedTerms == true, self.host?.isOfflineSimulation == false,
+                  self.preferences.autoDownloadLatest, let entries = discovered, let latest = entries.first else { return }
             self.catalog = entries
             if service.isCurrent(latest, scope: scope) != nil {
                 self.reloadState()
@@ -374,17 +383,18 @@ public final class AnpSurveyModel: ObservableObject {
     }
 
     private func runSync(
-        _ entry: AnpSurveyCatalogEntry, automatic: Bool, activateOnSuccess: Bool, manualLatest: Bool = false
+        _ entry: AnpSurveyCatalogEntry, automatic: Bool, activateOnSuccess: Bool,
+        manualLatest: Bool = false, explicitDetail: Bool = false
     ) {
-        guard syncingWeekId == nil else { return }
-        let scope = host?.selectedMunicipality?.state
+        guard syncingWeekId == nil, host?.hasAcceptedTerms == true, host?.isOfflineSimulation == false else { return }
+        let scope = preferences.scope(host?.selectedMunicipality?.state, explicitDetail: explicitDetail)
         let latest = entry.week == catalog.first?.week
         manualSyncNeedsRetry = manualLatest
         notice = nil
         syncingWeekId = entry.week.id
         syncError = nil
         progress = AnpDownloadProgress(stage: .summary)
-        let service = self.service
+        let service = transferService(automatic: automatic)
         syncTask = Task { [weak self] in
             do {
                 let outcome = try await service.sync(entry: entry, scope: scope, automatic: automatic,

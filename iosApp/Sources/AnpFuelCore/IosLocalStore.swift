@@ -11,6 +11,8 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
     public var selectedWeekId: String
     /// Absent on legacy snapshots. Keep the existing selection until its mode is known.
     public var followsLatestSurvey: Bool?
+    public var anpPreferences: AnpPreferences?
+    public var surveyPreferences: AnpPreferences { anpPreferences ?? AnpPreferences() }
     public var selectedFuel: FuelProduct
     public var localeCode: String
     public var darkThemeEnabled: Bool?
@@ -307,5 +309,20 @@ public extension IosLocalStore {
         } catch {
             return false
         }
+    }
+}
+
+/// Absent on pre-preferences snapshots. Keys added later must also decode on their own.
+public struct AnpPreferences: Codable, Equatable, Sendable {
+    public var autoDownloadLatest = true
+    public var syncStations = true
+    public var wifiOnly = true
+    public var showHistory = true
+    public var retentionWeeks: Int?
+
+    public init() {}
+
+    public func scope(_ cityState: BrazilianState?, explicitDetail: Bool) -> BrazilianState? {
+        syncStations || explicitDetail ? cityState : nil
     }
 }
