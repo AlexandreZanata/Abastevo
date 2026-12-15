@@ -727,10 +727,12 @@ struct LedgerSyncView: View {
             if viewModel.currentAccountIdOrNil == nil {
                 Section {
                     Text(String(localized: "ledger.sync.signed_out"))
+                    deviceSwitch
                     Button(String(localized: "android.profile_action_sign_in")) { viewModel.activeSheet = .auth }
                 }
-            } else if let state = ledger.syncState {
+            } else if let state = ledger.syncState, state.scope == ledger.currentScope {
                 statusSection(state)
+                datasetSection(state)
                 pullSection(state)
                 if !state.conflicts.isEmpty {
                     Section(String(localized: "ledger.sync.conflicts_count", defaultValue: "Conflicts (\(state.conflicts.count.formatted()))")) {
@@ -740,6 +742,7 @@ struct LedgerSyncView: View {
                             } label: {
                                 Text(conflictTitle(conflict))
                             }
+                            .disabled(ledger.isWorking || !ledger.canResolve(conflict.dataset))
                         }
                     }
                 }
@@ -781,7 +784,7 @@ struct LedgerSyncView: View {
             Button(String(localized: "android.map_activate")) { ledger.setSyncEnabled(true) }
             Button(String(localized: "android.action_cancel"), role: .cancel) {}
         } message: {
-            Text(String(localized: "ledger.sync.enable_explanation", defaultValue: "Entries to upload to this account: \(viewModel.snapshot.ledgerEntries.count.formatted()). Photos and location are excluded. Premium (professional.write) is required. Deleting and exporting are still free."))
+            Text(String(localized: "ledger.sync.enable_explanation", defaultValue: "Entries to upload to this account: \(ledger.uploadCountIfEnabled.formatted()). Photos and location are excluded. Premium (professional.write) is required. Deleting and exporting are still free."))
         }
         .alert(String(localized: "ledger.sync.erase_prompt"), isPresented: $confirmErase) {
             Button(String(localized: "ledger.sync.erase_action"), role: .destructive) { ledger.eraseCloudLedger() }
@@ -791,10 +794,57 @@ struct LedgerSyncView: View {
         }
     }
 
+    private var deviceSwitch: some View {
+        Toggle(
+            String(localized: "android.ledger_sync_device"),
+            isOn: Binding(
+                get: { ledger.participation.deviceEnabled },
+                set: { ledger.setDeviceEnabled($0) }
+            )
+        )
+        .disabled(ledger.isWorking)
+    }
+
+    private func datasetSection(_ state: LedgerSyncState) -> some View {
+        Section {
+            ForEach(LedgerDataset.allCases, id: \.self) { dataset in
+                let pending = state.commands.filter { $0.dataset == dataset && $0.status == .pending }.count
+                let conflicts = state.conflicts.filter { $0.dataset == dataset }.count
+                VStack(alignment: .leading, spacing: 5) {
+                    Toggle(
+                        dataset.localizedLabel,
+                        isOn: Binding(
+                            get: { ledger.participation.datasets.contains(dataset) },
+                            set: { ledger.setDatasetEnabled(dataset, enabled: $0) }
+                        )
+                    )
+                    .disabled(ledger.isWorking)
+                    Text(String(
+                        format: String(localized: "android.ledger_sync_counts"), Int64(pending), Int64(conflicts)
+                    ))
+                    .font(.footnote)
+                    .privacySensitive()
+                    if let ack = state.latestAcknowledgement(for: dataset) {
+                        Text(String(
+                            format: String(localized: "android.ledger_sync_last_ack"),
+                            ack.revision, LedgerFormat.dateTime(millis: ack.atMillis, timeZone: .current)
+                        ))
+                        .font(.caption)
+                        .privacySensitive()
+                    } else {
+                        Text(String(localized: "android.ledger_sync_no_ack")).font(.caption)
+                    }
+                }
+            }
+        } footer: {
+            Text(String(localized: "ledger.scope.local_choices"))
+        }
+    }
+
     private func statusSection(_ state: LedgerSyncState) -> some View {
         Section(String(localized: "ledger.sync.section")) {
             Toggle(
-                String(localized: "ledger.sync.upload_toggle"),
+                String(localized: "android.ledger_sync_master"),
                 isOn: Binding(
                     get: { state.enabled },
                     set: { value in
@@ -807,7 +857,8 @@ struct LedgerSyncView: View {
                 )
             )
             .disabled(ledger.isWorking)
-            if state.enabled {
+            deviceSwitch
+            if state.enabled, !state.consentedDatasets.isEmpty {
                 Text(String(localized: "ledger.sync.consented_datasets", defaultValue: "Authorized datasets: \(state.consentedDatasets.map(\.localizedLabel).formatted(.list(type: .and)))"))
                     .font(.caption)
             }
@@ -825,7 +876,7 @@ struct LedgerSyncView: View {
                     .foregroundStyle(.secondary)
             }
             Button(ledger.isSyncing ? String(localized: "ledger.sync.syncing") : String(localized: "android.onboarding_action_sync_now")) { ledger.syncNow() }
-                .disabled(!state.enabled || ledger.isSyncing)
+                .disabled(ledger.participation.activeDatasets(in: state).isEmpty || ledger.isSyncing || ledger.isWorking)
             Text(String(localized: "ledger.sync.local_markers"))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -836,8 +887,11 @@ struct LedgerSyncView: View {
         Section(String(localized: "ledger.sync.pull_section")) {
             Text(String(localized: "android.ledger_sync_explanation"))
                 .font(.caption)
-            if !state.enabled || state.consentedDatasets.isEmpty || state.consentRevision == nil {
+            if !state.enabled {
                 Text(String(localized: "ledger.restore.participation"))
+                    .foregroundStyle(.secondary)
+            } else if ledger.participation.activeDatasets(in: state).isEmpty || state.consentRevision == nil {
+                Text(String(localized: "ledger.scope.restore_paused"))
                     .foregroundStyle(.secondary)
             } else if ledger.isPulling {
                 ProgressView(String(localized: "ledger.sync.downloading"))
@@ -940,14 +994,14 @@ struct LedgerConflictView: View {
                         ledger.resolveConflict(conflict, choice: .keepMine)
                         dismiss()
                     }
-                    .disabled(conflict.current.state != .present || conflict.current.voided)
+                    .disabled(!ledger.canResolve(conflict.dataset) || conflict.current.state != .present || conflict.current.voided)
                     Button(String(localized: "android.ledger_sync_take_server")) {
                         ledger.resolveConflict(conflict, choice: .takeServer)
                         dismiss()
                     }
-                    .disabled(conflict.current.state == .unknown)
+                    .disabled(!ledger.canResolve(conflict.dataset) || conflict.current.state == .unknown)
                     Button(String(localized: "ledger.conflict.refresh")) { ledger.refreshConflictCurrent(conflict) }
-                        .disabled(ledger.isWorking)
+                        .disabled(ledger.isWorking || !ledger.canResolve(conflict.dataset))
                     Button(String(localized: "ledger.conflict.decide_later")) { dismiss() }
                     Text(String(localized: "ledger.conflict.keep_explanation"))
                         .font(.caption2)

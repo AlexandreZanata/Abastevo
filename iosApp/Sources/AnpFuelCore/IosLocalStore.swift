@@ -17,6 +17,9 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
     public var apiEnvironment: ApiEnvironment
     public var vehicles: [VehicleRecord]
     public var ledgerEntries: [LedgerEntryRecord]
+    /// Both fields are optional on older snapshots. Neither belongs to the account export.
+    public var ledgerParticipation: LedgerParticipation?
+    var ledgerCommitID: UUID?
     public var driverShifts: [DriverShiftRecord]
     public var priceDropAlerts: [String]
     public var outboxCommands: [OutboxCommand]
@@ -104,6 +107,21 @@ public final class IosLocalStore {
         self.fileUrl = baseDir.appendingPathComponent("abastevo-state-v3.json")
     }
 
+    var ledgerSyncURL: URL {
+        fileUrl.deletingLastPathComponent().appendingPathComponent("ledger-sync-v1.json")
+    }
+
+    /// Missing files predate any commit. An unreadable file cannot decide a pending restore.
+    func committedLedgerID() throws -> UUID? {
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            return try JSONDecoder().decode(PersistedAppSnapshot.self, from: Data(contentsOf: fileUrl)).ledgerCommitID
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return nil
+        }
+    }
+
     public var savedMapDirectory: URL {
         fileUrl.deletingLastPathComponent().appendingPathComponent("saved-map", isDirectory: true)
     }
@@ -117,9 +135,18 @@ public final class IosLocalStore {
     public func load() -> PersistedAppSnapshot {
         lock.lock()
         defer { lock.unlock() }
-        guard let data = try? Data(contentsOf: fileUrl),
-              var decoded = try? JSONDecoder().decode(PersistedAppSnapshot.self, from: data) else {
+        var decoded: PersistedAppSnapshot
+        do {
+            decoded = try JSONDecoder().decode(PersistedAppSnapshot.self, from: Data(contentsOf: fileUrl))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             return PersistedAppSnapshot()
+        } catch {
+            // A damaged device preference must not silently re-enable queued private uploads.
+            var fallback = PersistedAppSnapshot()
+            var paused = LedgerParticipation()
+            paused.deviceEnabled = false
+            fallback.ledgerParticipation = paused
+            return fallback
         }
         decoded.savedPlaces.removeAll { $0.id == "sp-1" && $0.stationId == "st-3550308-001" }
         decoded.savedTrips.removeAll { $0.id == "trip-1" }
@@ -163,6 +190,7 @@ public final class IosLocalStore {
         snapshot.myContributions.removeAll()
         snapshot.driverShifts.removeAll()
         snapshot.ledgerEntries.removeAll()
+        snapshot.ledgerCommitID = nil
         if let accountId = ownerAccountId {
             snapshot.trainingConsentByOwner = snapshot.trainingConsentByOwner.filter { key, _ in
                 !key.hasPrefix("account:\(accountId):")

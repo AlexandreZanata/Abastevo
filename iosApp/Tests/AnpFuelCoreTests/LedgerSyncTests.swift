@@ -347,6 +347,138 @@ final class LedgerSyncTests: XCTestCase {
         XCTAssertEqual(gateway.submitted.last?.operationId, retried.operationId, "retries keep the operation id")
     }
 
+    // MARK: Restore interruption and local participation
+
+    func testRestoreJournalRollsBackOrCommitsByTheAtomicRecordSnapshot() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ledger-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let app = IosLocalStore(directory: directory)
+        let store = LedgerSyncStore(localStore: app)
+        var before = try enabledState([.refuel])
+        before.pullCursors["refuel"] = LedgerPullCursor(cursor: "previous", savedAtMillis: 1)
+        before.lastPullAtMillis = 1
+        let key = LedgerSyncKeys.key(.refuel, recordId)
+        before.acked[key] = LedgerAck(revision: 1, payloadJson: "old", atMillis: 1)
+        var after = before
+        after.lastPullAtMillis = 10
+        after.pullCursors = [:]
+        after.acked[key] = LedgerAck(revision: 3, payloadJson: try XCTUnwrap(LedgerWire.payloadJson(record())), atMillis: 10)
+        let token = UUID()
+        var prepared = after
+        prepared.restoreUndo = LedgerRestoreUndo(token: token, previous: before, next: after)
+        let file = directory.appendingPathComponent("ledger-sync-v1.json")
+        let preparedBytes = try JSONEncoder().encode([before.scope.key: prepared])
+        var old = PersistedAppSnapshot()
+        old.ledgerCommitID = UUID()
+        try app.saveChecked(old)
+        try preparedBytes.write(to: file)
+        XCTAssertEqual(LedgerSyncStore(directory: directory).load(scope: before.scope), before)
+        XCTAssertEqual(store.load(scope: before.scope), before)
+        XCTAssertTrue(app.load().ledgerEntries.isEmpty)
+        try preparedBytes.write(to: file)
+        var committed = old
+        committed.ledgerEntries = [record()]
+        committed.ledgerCommitID = token
+        try app.saveChecked(committed)
+        XCTAssertEqual(LedgerSyncStore(directory: directory).load(scope: before.scope), after)
+        XCTAssertEqual(store.load(scope: before.scope), after)
+        XCTAssertEqual(app.load().ledgerEntries, [record()])
+        XCTAssertTrue(LedgerSyncEngine.reconcile(after, records: [record()], nowMillis: 11).commands.isEmpty)
+        XCTAssertThrowsError(try store.commitRestore(after, replacing: before, snapshot: committed))
+    }
+
+    func testRestoreCannotOverwriteAnUnreadableDecisionFile() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ledger-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let app = IosLocalStore(directory: directory)
+        let store = LedgerSyncStore(localStore: app)
+        let state = try enabledState()
+        store.save(state)
+        let file = directory.appendingPathComponent("abastevo-state-v3.json")
+        let broken = Data("broken".utf8)
+        try broken.write(to: file)
+        var next = state
+        next.lastPullAtMillis = 12
+        XCTAssertThrowsError(try store.commitRestore(next, replacing: state, snapshot: PersistedAppSnapshot()))
+        XCTAssertEqual(try Data(contentsOf: file), broken)
+        XCTAssertEqual(app.load().ledgerParticipation?.deviceEnabled, false)
+        XCTAssertEqual(store.load(scope: state.scope), state)
+    }
+
+    func testRestoreWritesNewCommitIdentifierAndPreservesUnrelatedPreferences() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ledger-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let app = IosLocalStore(directory: directory)
+        let store = LedgerSyncStore(localStore: app)
+        let state = try enabledState([.refuel])
+        store.save(state)
+        var snapshot = PersistedAppSnapshot(localeCode: "ja")
+        try app.saveChecked(snapshot)
+        let read = LedgerRestoreRead(rows: [serverRow(revision: 2)], truncated: false)
+        let owner = try restoreOwner()
+        let preview = try LedgerRestorePreview(owner: owner, state: state, records: [], read: read, nowMillis: 1)
+        let result = try preview.confirm(owner: owner, state: state, records: [], read: read, nowMillis: 2)
+        snapshot.ledgerEntries = result.records
+        let saved = try store.commitRestore(result.state, replacing: state, snapshot: snapshot)
+        XCTAssertNotNil(saved.ledgerCommitID)
+        XCTAssertEqual(app.load().ledgerCommitID, saved.ledgerCommitID)
+        XCTAssertEqual(app.load().localeCode, "ja")
+        XCTAssertEqual(app.load().ledgerEntries, result.records)
+        XCTAssertEqual(store.load(scope: state.scope), result.state)
+    }
+
+    func testParticipationHoldsTheQueueAndSkipsDisabledHeadAndWake() throws {
+        var state = LedgerSyncEngine.reconcile(try enabledState(), records: [record()], nowMillis: 1)
+        let held = try XCTUnwrap(state.commands.first)
+        var choice = LedgerParticipation()
+        XCTAssertTrue(choice.deviceEnabled)
+        XCTAssertEqual(choice.datasets, LedgerDataset.allCases)
+        choice.setDataset(.refuel, enabled: false)
+        XCTAssertNil(LedgerSyncEngine.nextDispatchable(state, nowMillis: 2, participation: choice))
+        XCTAssertNil(LedgerSyncEngine.nextWakeMillis(state, participation: choice))
+        let second = LedgerQueuedCommand(
+            operationId: "55555555-5555-4555-8555-555555555555", dataset: .expense,
+            recordId: "66666666-6666-4666-8666-666666666666", expectedRevision: 1,
+            isDelete: true, payloadJson: "", createdAtMillis: 1
+        )
+        state.commands.append(second)
+        XCTAssertEqual(LedgerSyncEngine.nextDispatchable(state, nowMillis: 2, participation: choice), second)
+        choice.deviceEnabled = false
+        XCTAssertTrue(choice.activeDatasets(in: state).isEmpty)
+        XCTAssertNil(LedgerSyncEngine.nextDispatchable(state, nowMillis: 2, participation: choice))
+        XCTAssertNil(LedgerSyncEngine.nextWakeMillis(state, participation: choice))
+        state.consentedDatasets = [.expense]
+        XCTAssertEqual(LedgerSyncEngine.reconcile(state, records: [record()], nowMillis: 3).commands, [held, second])
+        XCTAssertEqual(try JSONDecoder().decode(LedgerParticipation.self, from: JSONEncoder().encode(choice)), choice)
+        XCTAssertNil(PersistedAppSnapshot().ledgerParticipation)
+    }
+
+    func testConsentRequiresEveryRequestedDatasetAndRejectsChangedScopeAtRestore() throws {
+        let status = LedgerConsentStatus(revision: 1, datasets: [.expense])
+        XCTAssertFalse(status.confirms([.refuel, .expense], enabled: true))
+        XCTAssertFalse(status.confirms([.refuel, .expense], enabled: false))
+        XCTAssertTrue(status.confirms([.expense], enabled: true))
+        XCTAssertTrue(status.confirms([.refuel], enabled: false))
+        XCTAssertFalse(status.confirms([], enabled: true))
+        let state = try enabledState()
+        let owner = try restoreOwner()
+        let read = LedgerRestoreRead(rows: [serverRow(revision: 2)], truncated: false)
+        let preview = try LedgerRestorePreview(owner: owner, state: state, records: [], read: read, nowMillis: 1)
+        var choice = LedgerParticipation()
+        choice.setDataset(.refuel, enabled: false)
+        XCTAssertThrowsError(try preview.confirm(
+            owner: owner, state: state, records: [], read: read, nowMillis: 2, participation: choice
+        ))
+        XCTAssertThrowsError(try LedgerRestorePreview(
+            owner: owner, state: state, records: [], read: read, nowMillis: 1, participation: choice
+        ))
+        choice.setDataset(.refuel, enabled: true)
+        choice.deviceEnabled = false
+        XCTAssertThrowsError(try preview.confirm(
+            owner: owner, state: state, records: [], read: read, nowMillis: 2, participation: choice
+        ))
+    }
+
     // MARK: Assisted restore
 
     private func restoreOwner(family: String? = nil) throws -> AccountDataExportScope {

@@ -176,7 +176,8 @@ public final class AppStateViewModel: ObservableObject {
     /// Vehicle ledger, monthly indicators, admission and private cloud sync (B-BR-IOS-VEHICLE).
     public lazy var ledger: LedgerCoordinator = LedgerCoordinator(
         host: self,
-        sessions: AuthFlowSessionSource(flow: authFlow)
+        sessions: AuthFlowSessionSource(flow: authFlow),
+        store: LedgerSyncStore(localStore: store)
     )
 
     public init(store: IosLocalStore = IosLocalStore()) {
