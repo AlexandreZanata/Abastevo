@@ -19,7 +19,7 @@ import (
 )
 
 func TestTripCostUpgradePreservesSignedReceiptAndRecovers(t *testing.T) {
-	const migration = "000308_organization_trip_costs.sql"
+	const migration = "000312_organization_trip_costs.sql"
 	previous := fstest.MapFS{}
 	entries, err := fs.ReadDir(migrations.Files, ".")
 	if err != nil {
@@ -73,7 +73,7 @@ func TestTripCostUpgradePreservesSignedReceiptAndRecovers(t *testing.T) {
 		t.Fatalf("forced failure did not occur after the migration: %v", err)
 	}
 	var untouched bool
-	if err := f.Admin.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version='000308')
+	if err := f.Admin.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version='000312')
  AND to_regclass('org_trip_cost_links') IS NULL AND to_regclass('org_trip_orphan_costs') IS NULL
  AND to_regprocedure('org_trip_cost_complete()') IS NULL`).Scan(&untouched); err != nil || !untouched {
 		t.Fatalf("failed migration changed the prior image: %v", err)
@@ -83,7 +83,7 @@ func TestTripCostUpgradePreservesSignedReceiptAndRecovers(t *testing.T) {
 		current[name] = file
 	}
 	current[migration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(ctx, location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000308" {
+	if applied, err := migrate.Apply(ctx, location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000312" {
 		t.Fatalf("populated migration recovery failed: %v %v", applied, err)
 	}
 	replay, err := x.processDirect(t, x.syncFixtureState, op)

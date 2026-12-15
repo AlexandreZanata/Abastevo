@@ -858,13 +858,13 @@ VALUES($1,$2,'DIRECT',$2,1,$3,$4,$5,$6,$7,$8,'TOLL',1250,1250,'EMPLOYEE',clock_t
 		t.Fatal("insert accepted without an organization setting", err)
 	}
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
-	// Document links (000257) and review entries (000306) reference
+	// Document links (000257) and review entries (000310) reference
 	// expenses. Grant every CASCADE target in this disposable fixture to
 	// exercise each append-only trigger independently of runtime grants.
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_expenses,org_document_links,org_expense_review_entries TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	// The 000308 link also references org_expenses. This disposable role
+	// The 000312 link also references org_expenses. This disposable role
 	// needs TRUNCATE on the dependent table to reach the retention guard.
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_trip_cost_links TO "+role); err != nil {
 		t.Fatal(err)

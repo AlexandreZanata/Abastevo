@@ -937,7 +937,7 @@ sql:
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000244_organization_expenses.sql
       - db/migrations/000257_organization_expense_document_links.sql
-      - db/migrations/000306_organization_expense_reviews.sql
+      - db/migrations/000310_organization_expense_reviews.sql
     gen:
       go:
         package: expense
@@ -969,8 +969,8 @@ sql:
       - db/migrations/000244_organization_expenses.sql
       - db/migrations/000257_organization_expense_document_links.sql
       - db/migrations/000279_organization_fueling_review_decisions.sql
-      - db/migrations/000306_organization_expense_reviews.sql
-      - db/migrations/000307_organization_budget_lines.sql
+      - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
     gen:
       go:
         package: budget
@@ -1007,7 +1007,7 @@ sql:
       - db/migrations/000251_organization_meter_segments.sql
       - db/migrations/000259_organization_f6_management_intelligence.sql
       - db/migrations/000279_organization_fueling_review_decisions.sql
-      - db/migrations/000306_organization_expense_reviews.sql
+      - db/migrations/000310_organization_expense_reviews.sql
     gen:
       go:
         package: intelligence
@@ -1043,7 +1043,7 @@ sql:
       - db/migrations/000233_organization_trip_lifecycle.sql
       - db/migrations/000235_organization_trip_closures.sql
       - db/migrations/000243_organization_trip_handovers.sql
-      - db/migrations/000308_organization_trip_costs.sql
+      - db/migrations/000312_organization_trip_costs.sql
     gen:
       go:
         package: trip

@@ -79,7 +79,7 @@ day. An authorized retry replays the stored result, including after period
 closure. Reusing an operation ID for changed input or judging a stale
 sequence fails without adding a decision or another expense.
 
-Migration 000306 adds an empty, organization-scoped decision log. The old
+Migration 000310 adds an empty, organization-scoped decision log. The old
 reader still sees exactly one signed expense per origin. Recovery rolls
 back a failed migration transaction and retries the same file. On an
 application rollback close review admission and retain all decisions and
