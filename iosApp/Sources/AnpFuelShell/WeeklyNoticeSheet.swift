@@ -115,7 +115,8 @@ struct WeeklyNoticeSheet: View {
             .foregroundStyle(AbastevoTheme.muted(scheme))
     }
 
-    private func row(_ product: FuelProduct, price: Int64, decrease: Int64?) -> some View {
+    /// The ANP may list a fuel without an average; the fuel then stays without a price.
+    private func row(_ product: FuelProduct, price: Int64?, decrease: Int64?) -> some View {
         HStack(spacing: 10) {
             FuelIcon(product, size: 32)
             VStack(alignment: .leading, spacing: 3) {
@@ -127,7 +128,9 @@ struct WeeklyNoticeSheet: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(String(format: unit(product), money(price))).font(.titleMediumBold)
+            if let price {
+                Text(String(format: unit(product), money(price))).font(.titleMediumBold)
+            }
         }
         .padding(14)
         .accessibilityElement(children: .combine)

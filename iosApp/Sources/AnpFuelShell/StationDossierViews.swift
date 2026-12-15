@@ -183,7 +183,6 @@ struct StationDossierPricesCard: View {
     }
 }
 
-@MainActor
 /// "Do you manage this station?" on the brand navy, and the guide it opens (Android `StationOwnerCard`).
 struct StationOwnerCard: View {
     @Environment(\.colorScheme) private var scheme
@@ -246,6 +245,7 @@ private struct StationOwnerGuide: View {
     }
 }
 
+@MainActor
 struct StationLinkedPlacesCard: View {
     let app: AppStateViewModel
     @ObservedObject var evCatalog: EvCatalogModel

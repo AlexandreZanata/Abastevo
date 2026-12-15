@@ -687,7 +687,7 @@ struct EvPlannerContent: View {
         guard let input = lastInput else { return }
         do {
             try app.saveRoutePlan(
-                name: String((input.origin.label.prefix(80) + " - " + input.destination.label.prefix(40)).prefix(120)),
+                name: String("\(input.origin.label.prefix(80)) - \(input.destination.label.prefix(40))".prefix(120)),
                 points: [input.origin, input.destination], roads: NavigationRoadChoices()
             )
             savedMessage = String(localized: "android.ev_saved")
