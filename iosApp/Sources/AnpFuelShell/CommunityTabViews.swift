@@ -2258,7 +2258,7 @@ public struct ForumFeedSheetView: View {
 
     private func rowLabel(_ post: ForumPublicPost) -> String {
         let category = categories.first { $0.code == post.category }?.name
-        return [postLabel(post.kind), category].compactMap { $0 }.joined(separator: " · ")
+        return [post.kind.label, category].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func loadPage(reset: Bool) async {
@@ -2334,15 +2334,6 @@ public struct ForumFeedSheetView: View {
 
     private func topicReferences(_ posts: [ForumPublicPost]) -> [CommunitySafetyReference] {
         posts.filter { $0.kind == .topic }.map { ForumDiscussionModel.postReference($0.id) }
-    }
-
-    private func postLabel(_ kind: ForumPublicPost.Kind) -> String {
-        switch kind {
-        case .editorial: return String(localized: "android.forum_kind_editorial")
-        case .news: return String(localized: "android.forum_kind_news")
-        case .topic: return String(localized: "android.source_badge_community")
-        case .bulletin: return String(localized: "android.forum_kind_bulletin")
-        }
     }
 }
 
@@ -2496,7 +2487,7 @@ public struct ForumPostDetailView: View {
                     ForumAvatar(author: author)
                     VStack(alignment: .leading, spacing: 2) {
                         ForumAuthorLine(author: author, publishedAt: post.firstPublishedAt)
-                        Text(kindLabel).font(.labelMedium).foregroundStyle(AbastevoTheme.muted(scheme))
+                        Text(post.kind.label).font(.labelMedium).foregroundStyle(AbastevoTheme.muted(scheme))
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -2541,15 +2532,6 @@ public struct ForumPostDetailView: View {
             }
         }
         .forumRow(scheme)
-    }
-
-    private var kindLabel: String {
-        switch post.kind {
-        case .editorial: return String(localized: "android.forum_kind_editorial")
-        case .news: return String(localized: "android.forum_kind_news")
-        case .topic: return String(localized: "android.source_badge_community")
-        case .bulletin: return String(localized: "android.forum_kind_bulletin")
-        }
     }
 
     private var discussionSection: some View {

@@ -3,6 +3,17 @@ import AnpFuelCore
 
 // The forum reads as a social feed: posts edge to edge on white with hairlines between them.
 
+extension ForumPublicPost.Kind {
+    var label: String {
+        switch self {
+        case .editorial: return String(localized: "android.forum_kind_editorial")
+        case .news: return String(localized: "android.forum_kind_news")
+        case .topic: return String(localized: "android.source_badge_community")
+        case .bulletin: return String(localized: "android.forum_kind_bulletin")
+        }
+    }
+}
+
 /// The public name on a post or comment, or the official account.
 struct ForumAuthor {
     let name: String
@@ -79,12 +90,11 @@ struct ForumAuthorLine: View {
 
     /// Relative for a week, then the date.
     private static func time(_ raw: String) -> String? {
-        guard let date = (try? Date(raw, strategy: .iso8601))
-                ?? (try? Date(raw, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) else { return nil }
+        let precise = ISO8601DateFormatter()
+        precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let date = precise.date(from: raw) ?? ISO8601DateFormatter().date(from: raw) else { return nil }
         guard date.timeIntervalSinceNow > -604_800 else { return date.formatted(date: .abbreviated, time: .omitted) }
-        var style = Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .wide)
-        style.capitalizationContext = .beginningOfSentence
-        return style.format(min(date, .now))
+        return min(date, .now).formatted(.relative(presentation: .numeric, unitsStyle: .wide))
     }
 }
 
