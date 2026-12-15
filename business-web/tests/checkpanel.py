@@ -170,7 +170,9 @@ def session(browser, origin, api, errors):
     expect(page.locator("#organization-select")).to_be_enabled()
     page.locator("#organization-select").select_option(ORG)
     page.locator("#organization-open").click()
-    expect(page.locator("#checks-panel")).to_be_visible()
+    expect(page.locator("#selected-company")).to_have_text("Synthetic organization")
+    if "check.incident.manage" in api.permissions:
+        expect(page.locator("#checks-panel")).to_be_visible()
     return context, page
 
 
@@ -183,7 +185,12 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             # A FLEET_MANAGER-like member without the content hint.
-            api = Synthetic(["idn.employee.read"])
+            denied = Synthetic(["idn.employee.read"])
+            context, page = session(browser, origin, denied, errors)
+            expect(page.locator("#checks-panel")).to_be_hidden()
+            assert not any("/checklists/" in c or "/incidents/" in c for c in denied.calls)
+            context.close()
+            api = Synthetic(["idn.employee.read", "check.incident.manage"])
             context, page = session(browser, origin, api, errors)
             panel = page.locator("#checks-panel")
             assert not any("/checklists/" in c or "/incidents/" in c for c in api.calls), "the panel read records before the member asked"
@@ -260,7 +267,7 @@ def main():
             context.close()
 
             # A member with the content hint saves a STORED photo through the audited path.
-            api = Synthetic(["idn.employee.read", "doc.document.view_content"])
+            api = Synthetic(["idn.employee.read", "check.incident.manage", "doc.document.view_content"])
             context, page = session(browser, origin, api, errors)
             page.locator("#checks-load").click()
             expect(page.locator("#checks-reports > li")).to_have_count(2)

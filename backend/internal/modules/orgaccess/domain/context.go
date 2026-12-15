@@ -46,7 +46,8 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	for _, permission := range []Permission{"doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read",
 		"kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record",
 		"gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage",
-		"org.structure.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "exp.expense.review"} {
+		"org.structure.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "exp.expense.review",
+		"check.template.manage", "check.incident.manage"} {
 		if _, e := CoveringRules(scope, member, assignments, permission, facts, now); e == nil {
 			permissions = append(permissions, permission)
 		}

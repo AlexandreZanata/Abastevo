@@ -42830,7 +42830,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 36
+          maxItems: 38
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -42865,6 +42865,8 @@ components:
             - trip.mission.manage
             - trip.trip.review
             - fuel.fueling.review
+            - check.template.manage
+            - check.incident.manage
             - exp.expense.review
             - exp.expense.read
             - exp.expense.record
