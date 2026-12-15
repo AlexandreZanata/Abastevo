@@ -5,7 +5,7 @@ the admin panel (`admin-web/`) and the company web app (`business-web/`). It
 owns the public `/v1` API, background jobs, the schema and the operator CLI;
 not the Android code, the web builds or the Rust preparers
 (`tools/station-prep/`), which it only invokes as trusted binaries. Stack: Go
-`go1.27.4` (`go.mod` toolchain), net/http + chi, pgx, sqlc, slog, PostgreSQL 18
+`go1.27.5` (`go.mod` toolchain), net/http + chi, pgx, sqlc, slog, PostgreSQL 18
 + PostGIS 3.6, private S3-compatible storage.
 
 ## Layout
