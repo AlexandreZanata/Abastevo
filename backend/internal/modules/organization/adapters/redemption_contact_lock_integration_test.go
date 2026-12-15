@@ -58,7 +58,7 @@ func TestRedemptionContactChangeWhileConfirmationWaitsForRoot(t *testing.T) {
 }
 
 func TestRedemptionContactLockUpgradeRollbackAndAccountOrigin(t *testing.T) {
-	const name = "000309_admission_reduction_account_lock.sql"
+	const name = "000306_admission_reduction_account_lock.sql"
 	ctx := t.Context()
 	previous := fstest.MapFS{}
 	files, err := fs.Glob(migrations.Files, "*.sql")
@@ -100,9 +100,9 @@ func TestRedemptionContactLockUpgradeRollbackAndAccountOrigin(t *testing.T) {
 	if guard() != before {
 		t.Fatal("failed migration changed the model guard")
 	}
-	invitationCount(t, fx, `SELECT count(*) FROM schema_migrations WHERE version='000309'`, 0)
+	invitationCount(t, fx, `SELECT count(*) FROM schema_migrations WHERE version='000306'`, 0)
 	upgrade[name].Data = raw
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, upgrade); err != nil || len(applied) != 1 || applied[0] != "000309" {
+	if applied, err := migrate.Apply(ctx, f.AdminDSN, upgrade); err != nil || len(applied) != 1 || applied[0] != "000306" {
 		t.Fatal("recover guard", applied, err)
 	}
 	if applied, err := migrate.Apply(ctx, f.AdminDSN, upgrade); err != nil || len(applied) != 0 {
