@@ -28,7 +28,7 @@ public enum AbastevoTheme {
     }
 
     public static func cardBorder(_ colorScheme: ColorScheme) -> Color {
-        return colorScheme == .dark ? Color(white: 0.22) : Color(red: 0.871, green: 0.871, blue: 0.847)
+        return colorScheme == .dark ? Color(white: 0.41) : Color(white: 0.67)
     }
 
     public static func accent(_ colorScheme: ColorScheme) -> Color {
@@ -76,6 +76,26 @@ public enum IosHaptics {
     }
 }
 
+extension View {
+    func abastevoCardOutline(_ color: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return clipShape(shape)
+            .overlay { shape.strokeBorder(color, lineWidth: 1).allowsHitTesting(false) }
+    }
+}
+
+struct AbastevoMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(decorative: "AbastevoMark")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .background(AbastevoTheme.paper, in: RoundedRectangle(cornerRadius: size / 4, style: .continuous))
+    }
+}
+
 public struct EnergiaCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     private let content: () -> Content
@@ -91,11 +111,31 @@ public struct EnergiaCard<Content: View>: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AbastevoTheme.cardBackground(colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AbastevoTheme.cardBorder(colorScheme), lineWidth: 1)
-        )
+        .abastevoCardOutline(AbastevoTheme.cardBorder(colorScheme))
+    }
+}
+
+/// Keep the main viewport usable when enlarged controls would stack over the content.
+private struct ChromeRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let spacing: CGFloat
+    let selection: AppTab?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: spacing, content: content)
+                        .onChange(of: selection, initial: true) { _, tab in
+                            if let tab { proxy.scrollTo(tab, anchor: .center) }
+                        }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            HStack(spacing: spacing, content: content)
+        }
     }
 }
 
@@ -114,50 +154,51 @@ public struct AbastevoTopChromeBar: View {
     public var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Text(verbatim: "A")
-                        .accessibilityHidden(true)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .foregroundStyle(AbastevoTheme.accentDark)
-                        .frame(width: 26, height: 26)
-                        .background(AbastevoTheme.chromeControl)
-                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    Text(String(localized: "brand.name"))
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        AbastevoMark(size: 34)
+                        Text(String(localized: "brand.name"))
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    AbastevoMark(size: 34)
                 }
-                Spacer()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(String(localized: "brand.name"))
+                Spacer(minLength: 0)
                 Button(action: onNotificationsTap) {
                     Image(systemName: "bell.fill")
                         .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(AbastevoTheme.chromeControl)
-                        .clipShape(Circle())
+                        .frame(minWidth: 34, minHeight: 34)
+                        .background(AbastevoTheme.chromeControl, in: Circle())
+                        .frame(minWidth: 48, minHeight: 48)
+                        .contentShape(Rectangle())
                 }
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
                 .accessibilityLabel(String(localized: "android.notifications_screen_title"))
 
                 Button(action: onProfileTap) {
-                    HStack(spacing: 5) {
-                        Image(systemName: signedInAlias == nil ? "person.crop.circle" : "person.crop.circle.fill")
-                            .foregroundStyle(signedInAlias == nil ? .white : AbastevoTheme.accentDark)
+                    let icon = Image(systemName: signedInAlias == nil ? "person.crop.circle" : "person.crop.circle.fill")
+                        .foregroundStyle(signedInAlias == nil ? .white : AbastevoTheme.accentDark)
+                    ViewThatFits(in: .horizontal) {
                         if let alias = signedInAlias {
-                            Text(alias)
-                                .font(.caption2.bold())
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
+                            HStack(spacing: 5) {
+                                icon
+                                Text(alias).font(.caption2.bold()).foregroundStyle(.white)
+                            }
                         }
+                        icon
                     }
-                    .padding(.horizontal, signedInAlias == nil ? 8 : 10)
-                    .frame(height: 34)
-                    .background(AbastevoTheme.chromeControl)
-                    .clipShape(Capsule())
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: 34)
+                    .background(AbastevoTheme.chromeControl, in: Capsule())
+                    .frame(minWidth: 48, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityLabel(String(localized: "android.nav_profile"))
+                .accessibilityValue(Text(signedInAlias ?? ""))
             }
 
-            HStack(spacing: 8) {
+            ChromeRow(spacing: 8, selection: nil) {
                 Button(action: onLocationTap) {
                     HStack(spacing: 6) {
                         Image(systemName: "mappin.and.ellipse")
@@ -165,17 +206,20 @@ public struct AbastevoTopChromeBar: View {
                         Text(locationLabel)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 2)
                         Image(systemName: "chevron.down")
                             .font(.caption2)
-                            .foregroundStyle(.gray)
+                            .foregroundStyle(Color(white: 0.75))
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(AbastevoTheme.chromeControl)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .frame(minWidth: 48, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(locationLabel))
 
                 Button(action: onWeekTap) {
                     HStack(spacing: 4) {
@@ -184,7 +228,7 @@ public struct AbastevoTopChromeBar: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(anp.weekLabel)
                                 .font(.caption.weight(.medium))
-                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                             if anp.isLatestAvailable {
                                 Text(anp.latestIsStale ? String(localized: "android.survey_week_chip_stale_suffix")
                                      : String(localized: "android.survey_week_chip_latest_suffix"))
@@ -198,6 +242,8 @@ public struct AbastevoTopChromeBar: View {
                     .padding(.vertical, 8)
                     .background(AbastevoTheme.chromeControl)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .frame(minWidth: 48, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityLabel(anp.weekAccessibilityLabel)
             }
@@ -206,6 +252,7 @@ public struct AbastevoTopChromeBar: View {
                 HStack(spacing: 6) {
                     Image(systemName: "wifi.slash")
                         .font(.caption2)
+                        .accessibilityHidden(true)
                     Text(String(localized: "network.offline_work"))
                         .font(.caption2)
                 }
@@ -261,7 +308,7 @@ public struct AbastevoBottomTabBar: View {
     let onSelectTab: (AppTab) -> Void
 
     public var body: some View {
-        HStack(spacing: 6) {
+        ChromeRow(spacing: 0, selection: selectedTab) {
             ForEach(AppTab.allCases) { tab in
                 let isSelected = tab == selectedTab
                 Button {
@@ -270,23 +317,27 @@ public struct AbastevoBottomTabBar: View {
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: isSelected ? tab.selectedSystemImage : tab.systemImage)
-                            .font(.system(size: 18, weight: isSelected ? .bold : .regular))
+                            .font(.headline.weight(isSelected ? .bold : .regular))
+                            .foregroundStyle(isSelected ? AbastevoTheme.ink : Color(white: 0.75))
+                            .frame(minWidth: 64, minHeight: 32)
+                            .background(isSelected ? AbastevoTheme.mist : Color.clear, in: Capsule())
                         Text(tab.title)
-                            .font(.system(size: 11, weight: isSelected ? .bold : .medium))
-                            .lineLimit(1)
+                            .font(.caption2.weight(isSelected ? .bold : .medium))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .foregroundStyle(isSelected ? AbastevoTheme.ink : Color(white: 0.75))
-                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(isSelected ? Color.white : Color(white: 0.75))
+                    .padding(.horizontal, 4)
+                    .frame(minWidth: 48, maxWidth: .infinity, minHeight: 48)
                     .padding(.vertical, 8)
-                    .background(isSelected ? AbastevoTheme.mist : Color.clear)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(tab.title))
                 .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                .id(tab)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
         .background(AbastevoTheme.ink)
     }
 }
@@ -319,9 +370,14 @@ public struct FuelProductChipsBar: View {
                         .background(isSelected ? (colorScheme == .dark ? AbastevoTheme.mist : AbastevoTheme.ink) : AbastevoTheme.cardBackground(colorScheme))
                         .clipShape(Capsule())
                         .overlay(
-                            Capsule().stroke(AbastevoTheme.cardBorder(colorScheme), lineWidth: isSelected ? 0 : 1)
+                            Capsule().strokeBorder(Color(white: 0.54), lineWidth: isSelected ? 0 : 1)
+                                .allowsHitTesting(false)
                         )
+                        .frame(minWidth: 48, minHeight: 48)
+                        .contentShape(Rectangle())
                     }
+                    .accessibilityLabel(Text(product.localizedName))
+                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                 }
             }
             .padding(.horizontal, 16)
@@ -330,8 +386,17 @@ public struct FuelProductChipsBar: View {
 }
 
 public struct SourceTrustBadge: View {
+    @Environment(\.colorScheme) private var scheme
     let isOfficial: Bool
     let label: String
+
+    private var tint: Color {
+        if isOfficial {
+            return scheme == .dark ? Color(red: 0.59, green: 0.79, blue: 1)
+                                   : Color(red: 0.086, green: 0.302, blue: 0.541)
+        }
+        return scheme == .dark ? AbastevoTheme.accentDark : Color(red: 0.03, green: 0.405, blue: 0.23)
+    }
 
     public var body: some View {
         HStack(spacing: 4) {
@@ -342,8 +407,9 @@ public struct SourceTrustBadge: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .foregroundStyle(isOfficial ? Color.blue : AbastevoTheme.accentLight)
-        .background((isOfficial ? Color.blue : AbastevoTheme.accentLight).opacity(0.14))
-        .clipShape(Capsule())
+        .foregroundStyle(tint)
+        .background(tint.opacity(0.12), in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
     }
 }

@@ -34,12 +34,7 @@ public struct TermsGateView: View {
     @ViewBuilder
     private var termsContent: some View {
         HStack(spacing: 12) {
-            Text(String(localized: "onboarding.brand_initial"))
-                .font(.system(size: 28, weight: .black, design: .rounded))
-                .foregroundStyle(AbastevoTheme.accentDark)
-                .frame(width: 48, height: 48)
-                .background(AbastevoTheme.ink)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            AbastevoMark(size: 48)
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(localized: "brand.name"))
                     .font(.title2.bold())
@@ -397,7 +392,7 @@ private struct FirstSurveyFlow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LinearGradient(colors: [AbastevoTheme.accentDark.opacity(0.14), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
         .background(scheme == .dark ? AbastevoTheme.darkElevated : AbastevoTheme.ink)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(.dark))
     }
 
     private func action(_ title: String, symbol: String, primary: Bool = false, inverted: Bool = false,

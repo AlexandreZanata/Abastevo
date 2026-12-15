@@ -463,9 +463,11 @@ struct PremiumEntryButton: View {
     let action: () -> Void
 
     var body: some View {
+        let accent = scheme == .dark ? Color(red: 1, green: 0.835, blue: 0.31) : Color(red: 0.478, green: 0.353, blue: 0)
+        let border = scheme == .dark ? Color(red: 0.69, green: 0.541, blue: 0.18) : Color(red: 0.69, green: 0.49, blue: 0)
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: "crown.fill").accessibilityHidden(true)
+                Image(systemName: "crown.fill").foregroundStyle(accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(compact ? String(localized: "premium.title") : String(localized: "android.premium_entry_title"))
                         .font(.headline)
@@ -478,11 +480,11 @@ struct PremiumEntryButton: View {
                 Spacer()
                 Image(systemName: "chevron.forward").accessibilityHidden(true)
             }
-            .foregroundStyle(scheme == .dark ? Color(red: 1, green: 0.835, blue: 0.31) : Color(red: 0.478, green: 0.353, blue: 0))
+            .foregroundStyle(scheme == .dark ? Color(red: 1, green: 0.902, blue: 0.639) : Color(red: 0.29, green: 0.212, blue: 0))
             .padding(14)
+            .frame(minHeight: 48)
             .background(scheme == .dark ? Color(red: 0.227, green: 0.18, blue: 0.039) : Color(red: 1, green: 0.965, blue: 0.839))
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(red: 0.69, green: 0.51, blue: 0.1)))
+            .abastevoCardOutline(border)
         }
         .buttonStyle(.plain)
     }
@@ -814,7 +816,6 @@ private struct PremiumPlanCard: View {
             colors: [plan.trial ? AbastevoTheme.accentDark.opacity(0.12) : Color.clear, Color.clear],
             startPoint: .topLeading, endPoint: .bottomTrailing
         ).background(background))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(AbastevoTheme.cardBorder(scheme)))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(plan.trial ? .dark : scheme))
     }
 }
