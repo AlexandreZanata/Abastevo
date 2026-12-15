@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_savings_overline">%1$s · %2$d L</string>
+    <string name="home_savings_amount">%1$s less</string>
+    <string name="home_savings_detail">At the lowest surveyed price (%1$s/L) instead of the city average (%2$s/L).</string>
+    <string name="home_savings_ethanol_ratio">Ethanol at %1$d%% of the gasoline price</string>
+    <string name="home_savings_ethanol_below" formatted="false">Below 70%, ethanol tends to pay off in a flex-fuel car.</string>
+    <string name="home_savings_ethanol_even" formatted="false">At 70%, the two tend to cost the same per km.</string>
+    <string name="home_savings_ethanol_above" formatted="false">Above 70%, gasoline tends to pay off in a flex-fuel car.</string>
+    <string name="home_savings_action">See stations by price</string>
+    <string name="home_savings_source">ANP survey, %1$s. Check the price at the pump.</string>
+    <string name="home_savings_share">Share this difference</string>
+    <string name="home_savings_share_text">%1$s in %2$s: %3$s/L at the lowest surveyed price and %4$s/L on the city average. That is %5$s less for %6$d L. ANP survey, %7$s.\n\nSee the stations on Abastevo: %8$s</string>
+</resources>

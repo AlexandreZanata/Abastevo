@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_savings_overline">%1$s · %2$d L</string>
+    <string name="home_savings_amount">%1$s weniger</string>
+    <string name="home_savings_detail">Zum niedrigsten erhobenen Preis (%1$s/L) statt zum Stadtdurchschnitt (%2$s/L).</string>
+    <string name="home_savings_ethanol_ratio">Ethanol bei %1$d %% des Benzinpreises</string>
+    <string name="home_savings_ethanol_below" formatted="false">Unter 70 % lohnt sich Ethanol im Flex-Fuel-Auto meist.</string>
+    <string name="home_savings_ethanol_even" formatted="false">Bei 70 % kosten beide pro km meist gleich viel.</string>
+    <string name="home_savings_ethanol_above" formatted="false">Über 70 % lohnt sich Benzin im Flex-Fuel-Auto meist.</string>
+    <string name="home_savings_action">Tankstellen nach Preis</string>
+    <string name="home_savings_source">ANP-Erhebung, %1$s. Preis an der Zapfsäule prüfen.</string>
+    <string name="home_savings_share">Diesen Unterschied teilen</string>
+    <string name="home_savings_share_text">%1$s in %2$s: %3$s/L beim niedrigsten erhobenen Preis und %4$s/L im Stadtdurchschnitt. Das sind %5$s weniger bei %6$d L. ANP-Erhebung, %7$s.\n\nTankstellen in Abastevo ansehen: %8$s</string>
+</resources>

@@ -1163,13 +1163,6 @@
     <string name="premium_status_none">Nenhum plano Premium</string>
     <string name="premium_status_hold">Premium em espera</string>
     <string name="premium_status_paused">Premium pausado</string>
-    <string name="premium_capability_vehicles">Veículos adicionais</string>
-    <string name="premium_capability_cloud_sync">Sincronização na nuvem</string>
-    <string name="premium_capability_cloud_backup">Backup na nuvem</string>
-    <string name="premium_capability_cloud_restore">Restauração na nuvem</string>
-    <string name="premium_capability_advanced_alerts">Alertas avançados</string>
-    <string name="premium_capability_professional_write">Registros profissionais</string>
-    <string name="premium_capability_professional_report">Relatórios profissionais</string>
     <string name="action_dismiss">Dispensar</string>
     <string name="map_filter_fuel_charging">Combustível e recarga</string>
     <string name="map_filter_fuel_product">Produto de combustível</string>

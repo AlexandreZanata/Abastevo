@@ -16,6 +16,12 @@ type Handler interface {
 	Handle(ctx context.Context, job Job) error
 }
 
+// Backoff is an optional Handler capability: the wait before the next retry
+// after the given attempt (the first is 1). Zero keeps the dispatcher default.
+type Backoff interface {
+	RetryDelay(attempts int32) time.Duration
+}
+
 // Dispatcher claims jobs and runs their registered handlers. Unknown kinds
 // and version mismatches fail toward DEAD with a reason; handler errors
 // retry with backoff until the cap, then park. Cancellation stops between
@@ -79,7 +85,13 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 	ackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	if handlerErr != nil {
-		if _, ferr := d.Queue.Fail(ackCtx, job.ID, job.LeaseToken, d.retryDelay(), handlerErr.Error()); ferr != nil {
+		delay := d.retryDelay()
+		if backoff, ok := handler.(Backoff); ok {
+			if own := backoff.RetryDelay(job.Attempts); own > 0 {
+				delay = own
+			}
+		}
+		if _, ferr := d.Queue.Fail(ackCtx, job.ID, job.LeaseToken, delay, handlerErr.Error()); ferr != nil {
 			return true, ferr
 		}
 		return true, nil

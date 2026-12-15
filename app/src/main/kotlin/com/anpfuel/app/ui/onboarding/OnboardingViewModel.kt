@@ -248,7 +248,7 @@ class OnboardingViewModel @Inject constructor(
         }
 
         if (locationPermissionHandler.hasLocationPermission()) {
-            onResolveDeviceLocation(locationPermissionHandler.getLastKnownLocation())
+            locateDevice()
         } else {
             // B-BR-LOC-03: this is the session's location prompt; Explorar does not ask again.
             cityFollowGate?.claimPermissionPrompt()
@@ -258,8 +258,18 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    fun onLocationPermissionGranted() {
-        onResolveDeviceLocation(locationPermissionHandler.getLastKnownLocation())
+    fun onLocationPermissionGranted() = locateDevice()
+
+    /** A phone without a cached position still gets one bounded fix before the manual list. */
+    private fun locateDevice() {
+        if (leaving || _uiState.value.isResolvingLocation) return
+        _uiState.update { it.copy(isResolvingLocation = true) }
+        viewModelScope.launch {
+            val location = locationPermissionHandler.getLastKnownLocation()
+                ?: locationPermissionHandler.getCurrentLocation()
+            _uiState.update { it.copy(isResolvingLocation = false) }
+            onResolveDeviceLocation(location)
+        }
     }
 
     fun onLocationPermissionDenied() = onChooseManualLocation()

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_savings_overline">%1$s · %2$d L</string>
+    <string name="home_savings_amount">%1$s a menos</string>
+    <string name="home_savings_detail">No menor preço pesquisado (%1$s/L), em vez da média da cidade (%2$s/L).</string>
+    <string name="home_savings_ethanol_ratio">Etanol a %1$d%% do preço da gasolina</string>
+    <string name="home_savings_ethanol_below" formatted="false">Abaixo de 70%, o etanol costuma compensar no carro flex.</string>
+    <string name="home_savings_ethanol_even" formatted="false">Em 70%, os dois costumam custar o mesmo por km.</string>
+    <string name="home_savings_ethanol_above" formatted="false">Acima de 70%, a gasolina costuma compensar no carro flex.</string>
+    <string name="home_savings_action">Ver postos por preço</string>
+    <string name="home_savings_source">Pesquisa ANP, %1$s. Confirme o preço na bomba.</string>
+    <string name="home_savings_share">Compartilhar esta diferença</string>
+    <string name="home_savings_share_text">%1$s em %2$s: %3$s/L no menor preço pesquisado e %4$s/L na média da cidade. São %5$s a menos em %6$d L. Pesquisa ANP, %7$s.\n\nVeja os postos no Abastevo: %8$s</string>
+</resources>

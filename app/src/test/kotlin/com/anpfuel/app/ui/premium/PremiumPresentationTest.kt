@@ -61,21 +61,19 @@ class PremiumPresentationTest {
     }
 
     @Test
-    fun `unknown capabilities never expose technical identifiers`() {
-        assertEquals(R.string.premium_capability_cloud_sync, premiumCapabilityLabelRes("cloud.sync"))
-        assertNull(premiumCapabilityLabelRes("invented.capability"))
-        assertNull(premiumCapabilityLabelRes(""))
+    fun `the plan lists only benefits this app delivers`() {
+        val bundle = setOf(
+            "vehicles.multiple", "cloud.sync", "cloud.backup", "cloud.restore",
+            "alerts.advanced", "professional.write", "professional.report",
+        )
+        assertEquals(listOf(R.string.premium_vehicle_benefit), premiumCapabilityLabels(bundle))
+        assertEquals(emptyList<Int>(), premiumCapabilityLabels(bundle - "vehicles.multiple"))
     }
 
     @Test
-    fun `known capabilities keep a deterministic presentation order`() {
-        assertEquals(
-            listOf(
-                R.string.premium_capability_vehicles,
-                R.string.premium_capability_cloud_sync,
-            ),
-            premiumCapabilityLabels(setOf("cloud.sync", "vehicles.multiple")),
-        )
+    fun `unknown capabilities never expose technical identifiers`() {
+        assertNull(premiumCapabilityLabelRes("invented.capability"))
+        assertNull(premiumCapabilityLabelRes(""))
     }
 
     @Test
