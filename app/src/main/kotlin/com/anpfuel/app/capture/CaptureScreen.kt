@@ -1,23 +1,12 @@
 package com.anpfuel.app.capture
 
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.Surface
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.BorderStroke
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,38 +15,38 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,17 +59,23 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
+import androidx.lifecycle.repeatOnLifecycle
 import com.anpfuel.app.R
-import com.anpfuel.application.port.ImagePriceOcr
+import com.anpfuel.app.location.openAppSettings
+import com.anpfuel.app.location.rememberLocationPermissionRequest
 import com.anpfuel.app.mapper.FuelProductI18n
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
@@ -88,26 +83,14 @@ import com.anpfuel.app.ui.components.FuelProductIcon
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.application.port.ImagePriceOcr
 import com.anpfuel.data.local.media.BoundedPhotoBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.text.style.TextAlign
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import com.anpfuel.app.location.openAppSettings
-import com.anpfuel.app.location.rememberLocationPermissionRequest
-import com.anpfuel.app.ui.accessibility.liveRegionSemantics
-import com.anpfuel.domain.discovery.NearbyServerStation
 import com.anpfuel.domain.valueobject.FuelProduct
 import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Photo-contribution screen: explicit nominal station selection,
@@ -131,7 +114,6 @@ fun CaptureScreen(
     val target by viewModel.target.collectAsStateWithLifecycle()
     val targetInvalid by viewModel.targetInvalid.collectAsStateWithLifecycle()
     val selectedStation by viewModel.selectedNominalStation.collectAsStateWithLifecycle()
-    val stationCity by viewModel.stationCity.collectAsStateWithLifecycle()
     val photoId by viewModel.photoId.collectAsStateWithLifecycle()
     val photoRefused by viewModel.photoRefused.collectAsStateWithLifecycle()
     val fuelAmounts by viewModel.fuelAmounts.collectAsStateWithLifecycle()
@@ -150,58 +132,28 @@ fun CaptureScreen(
     val defaultConfirmed by viewModel.defaultPriceConfirmed.collectAsStateWithLifecycle()
     val boardFrame by viewModel.boardFrame.collectAsStateWithLifecycle()
     val reviewPhotoUri = reviewUri?.let(Uri::parse)
-    // Same receipt check, private file and review for the in-app and the system camera.
+    var confirmChange by rememberSaveable(reviewUri) { mutableStateOf(false) }
+    // A rotation may cancel a composable between authorization, file creation and delivery.
+    // Persist the transition, never the bytes, and resume it in the new composition.
+    val phase by viewModel.cameraPhase.collectAsStateWithLifecycle()
+    val liveCamera = phase == CameraPhase.LIVE
     val finishCamera: (Boolean) -> Unit = { success ->
         val uri = viewModel.pendingUri()?.let(Uri::parse)
         if (success && uri != null) {
-            scope.launch {
-                val writtenAt = withContext(Dispatchers.IO) { files.writtenAt(uri) }
-                val bytes = withContext(Dispatchers.IO) { files.read(uri, viewModel.pendingCaptureStartedAtMillis) }
-                if (bytes != null) {
-                    val old = viewModel.reviewUri.value?.let(Uri::parse)
-                    if (viewModel.acceptCameraPhoto(bytes, "image/jpeg", uri.toString(), writtenAt)) {
-                        viewModel.rememberPendingUri(null)
-                        if (old != null && old != uri) withContext(Dispatchers.IO) { files.delete(old) }
-                    } else {
-                        withContext(Dispatchers.IO) { files.delete(uri) }
-                        viewModel.cameraCancelled()
-                    }
-                } else {
-                    withContext(Dispatchers.IO) { files.delete(uri) }
-                    viewModel.cameraCancelled()
-                }
-            }
+            viewModel.photoWritten()
         } else {
-            scope.launch { if (uri != null) withContext(Dispatchers.IO) { files.delete(uri) } }
             viewModel.cameraCancelled()
+            if (uri != null) scope.launch(Dispatchers.IO) { files.delete(uri) }
         }
     }
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), finishCamera)
-    var liveCamera by rememberSaveable { mutableStateOf(false) }
-    val systemCamera: (Uri) -> Unit = { uri ->
-        scope.launch {
-            if (!viewModel.prepareSystemCamera()) {
-                finishCamera(false)
-            } else {
-                try { takePicture.launch(uri) }
-                catch (_: Exception) { finishCamera(false) }
-            }
-        }
-    }
-    val launchCamera: () -> Unit = {
-        if (viewModel.beginCamera()) scope.launch {
-            val uri = withContext(Dispatchers.IO) { files.create(viewModel.pendingCaptureStartedAtMillis) }
-            viewModel.rememberPendingUri(uri.toString())
-            liveCamera = true
-        }
-    }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) viewModel.authorizeCamera(launchCamera) else viewModel.onEntryPermissions(false, true)
+        if (granted) viewModel.startCameraSession() else viewModel.onEntryPermissions(false, true)
     }
     val requestCamera: () -> Unit = {
         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            viewModel.authorizeCamera(launchCamera)
+            viewModel.startCameraSession()
         } else {
             viewModel.enterManualMode()
             cameraPermission.launch(android.Manifest.permission.CAMERA)
@@ -232,8 +184,43 @@ fun CaptureScreen(
         }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner, liveCamera, reviewUri) {
-        if (!liveCamera && reviewUri == null) {
+    LaunchedEffect(phase, lifecycleOwner) {
+        try {
+            when (phase) {
+                CameraPhase.OPENING -> {
+                    val uri = withContext(Dispatchers.IO) { files.create(viewModel.pendingCaptureStartedAtMillis) }
+                    viewModel.cameraOpened(uri.toString())
+                }
+                CameraPhase.FALLBACK -> lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    val uri = viewModel.pendingUri()?.let(Uri::parse)
+                    if (uri != null && viewModel.prepareSystemCamera()) {
+                        viewModel.externalLaunched()
+                        takePicture.launch(uri)
+                    } else finishCamera(false)
+                }
+                CameraPhase.READING -> {
+                    val uri = viewModel.pendingUri()?.let(Uri::parse)
+                    if (uri == null) {
+                        finishCamera(false)
+                        return@LaunchedEffect
+                    }
+                    val written = withContext(Dispatchers.IO) { files.writtenAt(uri) }
+                    val bytes = written?.let { withContext(Dispatchers.IO) { files.read(uri, it) } }
+                    val old = viewModel.reviewUri.value?.let(Uri::parse)
+                    if (bytes != null && viewModel.acceptCameraPhoto(bytes, "image/jpeg", uri.toString(), written)) {
+                        if (old != null && old != uri) scope.launch(Dispatchers.IO) { files.delete(old) }
+                    } else finishCamera(false)
+                }
+                else -> Unit
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            finishCamera(false)
+        }
+    }
+    LaunchedEffect(lifecycleOwner, phase, reviewUri) {
+        if (phase == CameraPhase.IDLE && reviewUri == null) {
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.watchStationPicker()
             }
@@ -301,26 +288,36 @@ fun CaptureScreen(
                             NominalStationPicker(viewModel, requestCamera, onChooseCity, useMyLocation)
 
                         } else {
-                            selectedStation?.let { station ->
-                                Text(station.displayName, style = MaterialTheme.typography.titleMedium)
-                                stationCity?.takeIf { it.code == station.municipalityCode &&
-                                    it.state.abbreviation.equals(station.state, ignoreCase = true)
-                                }?.let { Text("${it.name} · ${it.state.abbreviation}") }
-                                Text(station.choiceAddress(), style = MaterialTheme.typography.bodyMedium)
-                            }
-                            if (submit !is CaptureOcrViewModel.SubmitState.Queued &&
+                            val allowChange = !processing && !gateBusy &&
+                                submit !is CaptureOcrViewModel.SubmitState.Submitting &&
+                                submit !is CaptureOcrViewModel.SubmitState.Queued &&
                                 submit !is CaptureOcrViewModel.SubmitState.Sent &&
                                 submit !is CaptureOcrViewModel.SubmitState.Partial
-                            ) {
-                                OutlinedButton(
-                                    enabled = !processing && !gateBusy && submit !is CaptureOcrViewModel.SubmitState.Submitting,
-                                    onClick = {
+                            selectedStation?.let { station ->
+                                Surface(
+                                    shape = AnpContainerDefaults.containerShape(),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = AnpContainerDefaults.borderStroke(MaterialTheme.colorScheme.surfaceContainerLow),
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(station.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        Text(station.shortAddress(), style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                            if (allowChange) {
+                                OutlinedButton(onClick = { confirmChange = true }) {
+                                    Text(stringResource(R.string.capture_change_station))
+                                }
+                                if (confirmChange) {
+                                    DiscardSheet(onClose = { confirmChange = false }) {
+                                        confirmChange = false
                                         if (viewModel.discardReviewForStationChange()) {
                                             scope.launch { withContext(Dispatchers.IO) { files.delete(photoUri) } }
                                         }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text(stringResource(R.string.capture_discard_change_station)) }
+                                    }
+                                }
                             }
                             PhotoReviewContent(
                                 photoUri = photoUri,
@@ -337,6 +334,7 @@ fun CaptureScreen(
                                 onAssignUnassigned = viewModel::assignUnassigned,
                                 onDismissUnassigned = viewModel::dismissUnassigned,
                                 processing = processing,
+                                cameraBusy = gateBusy || phase != CameraPhase.IDLE,
                                 conditional = conditional,
                                 defaultPriceConfirmed = defaultConfirmed,
                                 onConfirmDefault = viewModel::confirmDefaultPrice,
@@ -360,14 +358,14 @@ fun CaptureScreen(
         if (liveCamera) {
             val pending = viewModel.pendingUri()?.let(Uri::parse)
             if (pending == null) {
-                LaunchedEffect(Unit) { liveCamera = false }
+                LaunchedEffect(Unit) { finishCamera(false) }
             } else {
                 LiveBoardCamera(
                     photo = pending,
                     beforeShot = viewModel::prepareShutter,
                     shotError = gateFailure?.let { stringResource(R.string.capture_retry_shot) },
-                    onDone = { written -> liveCamera = false; finishCamera(written) },
-                    onUnavailable = { liveCamera = false; systemCamera(pending) },
+                    onDone = finishCamera,
+                    onUnavailable = viewModel::fallbackRequested,
                 )
             }
         }
@@ -405,12 +403,16 @@ internal fun PhotoReviewContent(
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
     boardFrame: ImagePriceOcr.BoardFrame? = null,
+    cameraBusy: Boolean = false,
 ) {
     val fuels = FuelProduct.entries.filter { it in fuelAmounts && it !in removedFuels }
-    var addingFuel by remember { mutableStateOf(false) }
-    var assigningIndex by remember { mutableStateOf<Int?>(null) }
+    var addingFuel by rememberSaveable(photoUri) { mutableStateOf(false) }
+    var assigningIndex by rememberSaveable(photoUri, unassigned) { mutableStateOf<Int?>(null) }
+    val options = FuelProduct.entries.filter { it !in fuels }
     val filled = fuels.count { fuelAmounts[it].orEmpty().isNotBlank() }
-    val editable = !processing && submit !is CaptureOcrViewModel.SubmitState.Queued && submit !is CaptureOcrViewModel.SubmitState.Submitting && submit !is CaptureOcrViewModel.SubmitState.Sent
+    val editable = !cameraBusy && !processing && submit !is CaptureOcrViewModel.SubmitState.Queued &&
+        submit !is CaptureOcrViewModel.SubmitState.Submitting && submit !is CaptureOcrViewModel.SubmitState.Sent &&
+        submit !is CaptureOcrViewModel.SubmitState.Partial
     PhotoSubmissionFeedback(submit, onNavigateBack)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StaticCropPhoto(photoUri = photoUri, onCrop = onCrop, enabled = editable, boardFrame = boardFrame)
@@ -425,22 +427,17 @@ internal fun PhotoReviewContent(
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(stringResource(R.string.capture_recognizing))
         }
-        OutlinedButton(onClick = onReanalyze, enabled = editable, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.capture_reanalyze))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onReanalyze, Modifier.weight(1f), enabled = editable, contentPadding = PaddingValues(8.dp)) {
+                Text(stringResource(R.string.capture_read_again), textAlign = TextAlign.Center)
+            }
+            OutlinedButton(onRetake, Modifier.weight(1f), enabled = editable, contentPadding = PaddingValues(8.dp)) {
+                Text(stringResource(R.string.capture_retake), textAlign = TextAlign.Center)
+            }
         }
-        OutlinedButton(
-            onClick = onRetake,
-            enabled = !processing && submit !is CaptureOcrViewModel.SubmitState.Submitting,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(R.string.capture_retake)) }
-        if (photoAttached) {
-            Text(
-                text = stringResource(R.string.capture_photo_attached),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        photoRefused?.let { code ->
+        Text(stringResource(R.string.capture_review_prices), style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() })
+        photoRefused?.let {
             Text(
                 text = stringResource(R.string.capture_recognition_unavailable),
                 style = MaterialTheme.typography.bodySmall,
@@ -459,12 +456,17 @@ internal fun PhotoReviewContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FuelProductIcon(product, size = 24.dp, contentDescription = null)
                 OutlinedTextField(
                     value = raw,
                     onValueChange = { onAmount(product, it) },
                     label = { Text(stringResource(FuelProductI18n.toStringRes(product))) },
-                    placeholder = { Text("0,00") },
+                    placeholder = { Text("0,000") },
+                    prefix = { Text("R$ ") },
+                    suffix = { Text(when (product) {
+                        FuelProduct.CNG -> "/ m³"
+                        FuelProduct.LPG_P13 -> "/ 13 kg"
+                        else -> "/ L"
+                    }) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     enabled = editable,
@@ -481,45 +483,35 @@ internal fun PhotoReviewContent(
                 }
             }
         }
-        Box {
-            OutlinedButton(onClick = { addingFuel = true }, enabled = editable, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.capture_add_fuel))
-            }
-            DropdownMenu(expanded = addingFuel, onDismissRequest = { addingFuel = false }) {
-                FuelProduct.entries.filter { it !in fuels }.forEach { product ->
-                    DropdownMenuItem(text = { Text(stringResource(FuelProductI18n.toStringRes(product))) },
-                        onClick = { addingFuel = false; onAddFuel(product) })
-                }
-            }
-        }
         unassigned.forEachIndexed { index, amount ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = amount,
-                    style = MaterialTheme.typography.bodyLarge,
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { assigningIndex = index },
+                    enabled = editable && options.isNotEmpty(),
                     modifier = Modifier.weight(1f),
-                )
-                Box {
-                    OutlinedButton(
-                        onClick = { assigningIndex = index },
-                        enabled = editable && FuelProduct.entries.any { it !in fuels },
-                    ) {
+                ) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        Text("R$ $amount", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(stringResource(R.string.capture_choose_fuel))
-                    }
-                    DropdownMenu(expanded = assigningIndex == index, onDismissRequest = { assigningIndex = null }) {
-                        FuelProduct.entries.filter { it !in fuels }.forEach { product ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(FuelProductI18n.toStringRes(product))) },
-                                onClick = { assigningIndex = null; onAssignUnassigned(index, product) },
-                            )
-                        }
                     }
                 }
                 IconButton(onClick = { onDismissUnassigned(index) }, enabled = editable) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.capture_remove_fuel))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.capture_remove_fuel) + " " + amount)
+                }
+            }
+        }
+        if (options.isNotEmpty()) {
+            OutlinedButton(onClick = { addingFuel = true }, enabled = editable, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, null, Modifier.padding(end = 8.dp))
+                Text(stringResource(R.string.capture_add_fuel))
+            }
+            val index = assigningIndex
+            if (editable && (addingFuel || index != null)) {
+                val close = { addingFuel = false; assigningIndex = null }
+                FuelSelectionSheet(options, index?.let(unassigned::getOrNull), close) { product ->
+                    close()
+                    if (index == null) onAddFuel(product) else onAssignUnassigned(index, product)
                 }
             }
         }
@@ -527,12 +519,12 @@ internal fun PhotoReviewContent(
         if (conditional) {
             Text(stringResource(R.string.capture_conditional_warning), color = MaterialTheme.colorScheme.error)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = defaultPriceConfirmed, onCheckedChange = onConfirmDefault)
+                Checkbox(checked = defaultPriceConfirmed, onCheckedChange = onConfirmDefault, enabled = editable)
                 Text(stringResource(R.string.capture_default_confirmation), modifier = Modifier.weight(1f))
             }
         }
-        Button(onClick = onSubmit, enabled = filled > 0 && editable && (!conditional || defaultPriceConfirmed), modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.capture_send_prices, filled))
+        Button(onClick = onSubmit, enabled = photoAttached && filled > 0 && editable && (!conditional || defaultPriceConfirmed), modifier = Modifier.fillMaxWidth()) {
+            Text(if (filled == 1) stringResource(R.string.capture_single_price) else stringResource(R.string.capture_send_prices, filled))
         }
         when (submit) {
             CaptureOcrViewModel.SubmitState.Submitting -> Text(stringResource(R.string.capture_saving))
@@ -767,295 +759,47 @@ private fun cropToFrame(
     }
 }
 
-/**
- * Canonical nominal selection; station geometry is optional enrichment. With a
- * device fix the station the contributor stands at arrives pre-selected
- * (B-BR-LOC-01) and one action returns to the manual list.
- */
 @Composable
-private fun NominalStationPicker(
-    viewModel: CaptureOcrViewModel,
-    onCamera: () -> Unit,
-    onChooseCity: () -> Unit,
-    onUseMyLocation: () -> Unit,
+internal fun DiscardSheet(onClose: () -> Unit, onConfirm: () -> Unit) {
+    ContributionSheet(stringResource(R.string.capture_discard_title), onClose) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.capture_discard_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_cancel)) }
+            OutlinedButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth().testTag("discard-draft")) {
+                Text(stringResource(R.string.capture_discard_change_station), textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FuelSelectionSheet(
+    options: List<FuelProduct>,
+    amount: String?,
+    onClose: () -> Unit,
+    onPick: (FuelProduct) -> Unit,
 ) {
-    val city by viewModel.stationCity.collectAsStateWithLifecycle()
-    val query by viewModel.stationQuery.collectAsStateWithLifecycle()
-    val stations by viewModel.stationResults.collectAsStateWithLifecycle()
-    val selected by viewModel.selectedNominalStation.collectAsStateWithLifecycle()
-    val loading by viewModel.stationSearchBusy.collectAsStateWithLifecycle()
-    val failed by viewModel.stationSearchFailed.collectAsStateWithLifecycle()
-    val busy by viewModel.gateBusy.collectAsStateWithLifecycle()
-    val assist by viewModel.locationAssist.collectAsStateWithLifecycle()
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(stringResource(R.string.capture_pick_station), style = MaterialTheme.typography.titleLarge)
-        // City context: where the search runs, with an explicit change action.
-        val cityContainer = MaterialTheme.colorScheme.surfaceContainerLow
-        Surface(
-            shape = AnpContainerDefaults.containerShape(),
-            color = cityContainer,
-            border = AnpContainerDefaults.borderStroke(cityContainer),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(Icons.Default.LocationOn, null, tint = MaterialTheme.colorScheme.secondary)
-                Text(
-                    city?.let { "${it.name} · ${it.state.abbreviation}" }.orEmpty(),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedButton(
-                    onClick = { viewModel.changeNominalStation(); onChooseCity() },
-                    enabled = !busy,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+    ContributionSheet(stringResource(R.string.capture_choose_fuel), onClose) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 20.dp)) {
+            if (amount != null) item {
+                Text("R$ $amount", style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+            }
+            items(options, key = { it.name }) { fuel ->
+                Surface(
+                    onClick = { onPick(fuel) }, modifier = Modifier.fillMaxWidth().testTag("choose-${fuel.name}"),
+                    shape = AnpContainerDefaults.containerShape(), color = MaterialTheme.colorScheme.surface,
                 ) {
-                    Text(stringResource(R.string.capture_choose_city))
+                    Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        FuelProductIcon(fuel, size = 32.dp, contentDescription = null)
+                        Text(stringResource(FuelProductI18n.toStringRes(fuel)), modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium)
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-            }
-        }
-        val current = selected
-        if (current != null) {
-            val suggestion = (assist as? StationLocationAssist.Suggested)?.takeIf { it.stationId == current.stationId }
-            if (suggestion != null) NearYouLabel(suggestion.distanceMeters)
-            StationOptionCard(
-                name = current.displayName,
-                address = current.choiceAddress(),
-                selected = true,
-                enabled = !busy,
-                onClick = viewModel::changeNominalStation,
-                trailingLabel = if (suggestion == null) stringResource(R.string.capture_change_station) else null,
-            )
-            if (suggestion != null) {
-                OutlinedButton(
-                    onClick = viewModel::rejectSuggestedStation,
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.capture_not_this_station), textAlign = TextAlign.Center)
-                }
-            }
-            Button(onClick = onCamera, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Icon(Icons.Default.PhotoCamera, null, Modifier.padding(end = 8.dp))
-                Text(stringResource(R.string.capture_take_photo))
-            }
-        } else {
-            LocationAssistNotice(assist = assist, enabled = !busy, onUseMyLocation = onUseMyLocation)
-            OutlinedTextField(
-                value = query,
-                onValueChange = viewModel::searchStations,
-                placeholder = { Text(stringResource(R.string.capture_station_name)) },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                enabled = city != null && !busy,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (failed) Text(stringResource(R.string.capture_search_failed), color = MaterialTheme.colorScheme.error)
-            if (city != null && !loading && !failed && stations.isEmpty() && query.trim().length != 1) {
-                Text(stringResource(R.string.capture_search_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            stations.forEach { station ->
-                (assist as? StationLocationAssist.Choices)?.nearby
-                    ?.firstOrNull { it.station.stationId == station.stationId }
-                    ?.let { NearYouLabel(it.distanceMeters) }
-                StationOptionCard(
-                    name = station.displayName,
-                    address = station.choiceAddress(),
-                    selected = false,
-                    enabled = !busy,
-                    onClick = { viewModel.selectStation(station.stationId) },
-                )
-            }
-        }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    }
-}
-
-private fun com.anpfuel.domain.discovery.ServerStation.choiceAddress(): String =
-    listOfNotNull(addressLine.ifBlank { null }, secondaryLegalName, cnpjNormalized).joinToString(" · ")
-
-/** "Near you · 40 m" above a station pre-selected from the device fix. */
-@Composable
-private fun NearYouLabel(distanceMeters: Double) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Default.MyLocation,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            text = stringResource(R.string.capture_near_you_distance, distanceMeters.roundToInt().coerceAtLeast(0)),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-/** Location help while no station is selected: progress, permission offer or an honest miss. */
-@Composable
-private fun LocationAssistNotice(assist: StationLocationAssist, enabled: Boolean, onUseMyLocation: () -> Unit) {
-    when (assist) {
-        StationLocationAssist.Locating -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth().liveRegionSemantics(),
-        ) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            Text(
-                text = stringResource(R.string.capture_locating_station),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        is StationLocationAssist.PermissionDenied -> LocationAssistCard(
-            message = stringResource(R.string.capture_location_rationale),
-            action = stringResource(
-                if (assist.canAskAgain) R.string.capture_use_my_location else R.string.capture_open_location_settings,
-            ),
-            enabled = enabled,
-            onAction = onUseMyLocation,
-        )
-        StationLocationAssist.Unavailable -> LocationAssistCard(
-            message = stringResource(R.string.capture_location_unavailable),
-            action = stringResource(R.string.action_retry),
-            enabled = enabled,
-            onAction = onUseMyLocation,
-        )
-        is StationLocationAssist.Choices -> Text(
-            text = stringResource(R.string.capture_verify_station_city),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.liveRegionSemantics(),
-        )
-        StationLocationAssist.NoneNearby -> Text(
-            text = stringResource(R.string.capture_no_station_nearby),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        StationLocationAssist.Idle,
-        StationLocationAssist.Dismissed,
-        is StationLocationAssist.Suggested,
-        -> Unit
-    }
-}
-
-/**
- * Location help as a compact card: a black location badge, one short bold
- * line and a full-width filled action (the card's only action, so it is the
- * filled button of the design system, never bare text).
- */
-@Composable
-private fun LocationAssistCard(message: String, action: String, enabled: Boolean, onAction: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val containerColor = scheme.surfaceContainerLow
-    Surface(
-        shape = AnpContainerDefaults.containerShape(),
-        color = containerColor,
-        border = AnpContainerDefaults.borderStroke(containerColor),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = CircleShape, color = scheme.primary, contentColor = scheme.onPrimary, modifier = Modifier.size(40.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.MyLocation, null, Modifier.size(20.dp)) }
-                }
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Button(onClick = onAction, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                Text(action)
-            }
-        }
-    }
-}
-
-/**
- * One station choice in the Explorar card language: a white container, a pump
- * badge (black once selected, outlined otherwise), the name in bold and the
- * readable address. Selection is a 2dp ink outline, never a tinted fill.
- */
-@Composable
-private fun StationOptionCard(
-    name: String,
-    address: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    trailingLabel: String? = null,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val containerColor = scheme.surfaceContainerLow
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = AnpContainerDefaults.containerShape(),
-        color = containerColor,
-        border = if (selected) BorderStroke(2.dp, scheme.primary) else AnpContainerDefaults.borderStroke(containerColor),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = if (selected) scheme.primary else Color.Transparent,
-                contentColor = if (selected) scheme.onPrimary else scheme.onSurface,
-                border = if (selected) null else BorderStroke(1.dp, scheme.outlineVariant),
-                modifier = Modifier.size(40.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.LocalGasStation, null, modifier = Modifier.size(20.dp))
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (address.isNotBlank()) {
-                    Text(
-                        address,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
-            }
-            when {
-                trailingLabel != null -> Surface(
-                    shape = CircleShape,
-                    color = Color.Transparent,
-                    contentColor = scheme.onSurface,
-                    border = BorderStroke(1.dp, scheme.onSurface),
-                ) {
-                    Text(
-                        trailingLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                }
-                selected -> Icon(Icons.Default.CheckCircle, null, tint = scheme.primary)
-                else -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
             }
         }
     }

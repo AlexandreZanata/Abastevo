@@ -29,6 +29,9 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -155,6 +158,59 @@ class StationLocationAssistTest {
         assertNull(vm.pickedStationId.value)
         assertNull(vm.selectedNominalStation.value)
         assertEquals(StationLocationAssist.Unavailable, vm.locationAssist.value)
+    }
+
+    @Test
+    fun `resumed picker polls on movement and stops reads on manual mode`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        awaitListed(vm)
+        val moved = captureFix.copy(latitude = fix.latitude + 0.001, capturedAtMillis = 10_001)
+        coEvery { locations.getFreshStationFix() } returnsMany listOf(captureFix, captureFix, moved)
+        coEvery { follow.surroundings(any()) } returnsMany listOf(1, 2).map {
+            DeviceSurroundings(listOf(NearbyServerStation(station(it), 26.0)), home)
+        }
+        vm.beginLocationAssist()
+        idle()
+        val tracking = launch { vm.watchStationPicker() }
+        try {
+            runCurrent()
+            coVerify(exactly = 1) { follow.surroundings(any()) }
+            advanceTimeBy(5_001)
+            assertEquals(station(2).stationId, vm.pickedStationId.value)
+            vm.compareStations(nearby = false)
+            vm.filterComparison("x")
+            advanceTimeBy(15_000)
+            coVerify(exactly = 2) { follow.surroundings(any()) }
+            assertNull(vm.pickedStationId.value)
+        } finally {
+            tracking.cancel()
+        }
+    }
+
+    @Test
+    fun `browsing nearby branches keeps a manual pick until an explicit replacement`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        awaitListed(vm)
+        vm.selectStation(station(9).stationId)
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(
+            listOf(NearbyServerStation(station(2), 28.0)), home,
+        )
+        vm.compareStations(nearby = false)
+        vm.filterComparison("x")
+        assertEquals(station(9).stationId, vm.pickedStationId.value)
+        vm.compareStations(nearby = true)
+        idle()
+        assertEquals(station(9).stationId, vm.pickedStationId.value)
+        assertEquals(station(2).stationId, vm.stationResults.value.single().stationId)
+        vm.selectStation(station(2).stationId)
+        vm.locateNearestStation()
+        idle()
+        assertEquals(station(2).stationId, vm.pickedStationId.value)
+        assertEquals(StationLocationAssist.Dismissed, vm.locationAssist.value)
     }
 
     @Test
