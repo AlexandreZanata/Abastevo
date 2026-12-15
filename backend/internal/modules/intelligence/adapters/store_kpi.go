@@ -30,7 +30,11 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		totals, err := costTotals(ctx, tx, org, nil, w, q.IncludePending)
+		usage, err := readObservedUsage(ctx, queries, org, w)
+		if err != nil {
+			return app.KPIOverviewView{}, err
+		}
+		totals, err := costTotals(ctx, tx, org, nil, w, q.IncludePending, usage)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
@@ -44,11 +48,7 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 			totals["MAINTENANCE"].value("IND-011", "Custo de manutenção", q.IncludePending),
 		}
 		values = append(values, fuel...)
-		usage, err := usageIndicators(ctx, queries, org, w)
-		if err != nil {
-			return app.KPIOverviewView{}, err
-		}
-		values = append(values, usage...)
+		values = append(values, usage.indicators(totals["ALL"])...)
 		if w != (costWindow{}) {
 			return completeOverview(q, values, []app.PriceComparisonView{}, true), nil
 		}

@@ -9,7 +9,7 @@ SELECT e.id::text AS id,e.origin_kind,COALESCE(d.category,e.category)::text AS c
  COALESCE(e.asset_id::text,'')::text AS asset_id,e.reporting_day::text AS reporting_day,e.occurred_at,
  COALESCE(d.paid_centavos,e.paid_centavos)::bigint AS paid_centavos,
  COALESCE(d.company_centavos,e.company_centavos)::bigint AS company_centavos,
- COALESCE(d.state,f.state,e.review_state)::text AS review_state,COALESCE(e.unit_id::text,'')::text AS unit_id
+ COALESCE(d.state,f.state,e.review_state)::text AS review_state,COALESCE(e.unit_id::text,'')::text AS unit_id,e.occurred_submicro
 FROM params p JOIN org_expenses e ON e.org_id=p.org_id
 LEFT JOIN LATERAL (
  SELECT h.category,h.paid_centavos,h.company_centavos,h.state FROM org_expense_review_entries h
@@ -25,7 +25,7 @@ WHERE e.received_at<=p.cutoff AND e.occurred_at<=p.cutoff
  AND (p.first_day IS NULL OR e.reporting_day>=p.first_day) AND (p.last_day IS NULL OR e.reporting_day<=p.last_day)
 UNION ALL
 SELECT x.id::text,x.origin_kind,x.category,COALESCE(x.asset_id::text,'')::text,x.reporting_day::text,x.occurred_at,
- x.paid_centavos,x.company_centavos,x.review_state,COALESCE(x.unit_id::text,'')::text
+ x.paid_centavos,x.company_centavos,x.review_state,COALESCE(x.unit_id::text,'')::text,0::smallint
 FROM params p JOIN org_operating_cost_entries x ON x.org_id=p.org_id
 WHERE x.operating_cost AND x.created_at<=p.cutoff AND x.occurred_at<=p.cutoff
  AND (p.first_day IS NULL OR x.reporting_day>=p.first_day) AND (p.last_day IS NULL OR x.reporting_day<=p.last_day);

@@ -15,8 +15,9 @@ import (
 )
 
 type usagePanel struct {
-	read    func(map[string]any) map[string]map[string]any
-	approve func(string)
+	read           func(map[string]any) map[string]map[string]any
+	approve        func(string)
+	approveExpense func(string)
 }
 
 func meterUsagePanel(t *testing.T, fx deviceFixtureState) usagePanel {
@@ -30,6 +31,12 @@ func meterUsagePanel(t *testing.T, fx deviceFixtureState) usagePanel {
 	owner := matrixNewPerson(t, fx, router)
 	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
 	base := "/v1/orgs/" + fx.scope.OrgID().String()
+	approve := func(path string) {
+		t.Helper()
+		for i, decision := range []string{"OPEN", "APPROVE"} {
+			matrixCall(t, fx, router, owner, base+path+"/review/decide", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": i + 1, "reason": "", "decision": decision}, 200, "", "", nil)
+		}
+	}
 	return usagePanel{
 		read: func(query map[string]any) map[string]map[string]any {
 			t.Helper()
@@ -41,12 +48,8 @@ func meterUsagePanel(t *testing.T, fx deviceFixtureState) usagePanel {
 			}
 			return result
 		},
-		approve: func(id string) {
-			t.Helper()
-			for i, decision := range []string{"OPEN", "APPROVE"} {
-				matrixCall(t, fx, router, owner, base+"/fuelings/"+id+"/review/decide", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": i + 1, "reason": "", "decision": decision}, 200, "", "", nil)
-			}
-		},
+		approve:        func(id string) { approve("/fuelings/" + id) },
+		approveExpense: func(id string) { approve("/expenses/" + id) },
 	}
 }
 
@@ -83,6 +86,9 @@ func TestKPITracksMeterReplacementsAndGaps(t *testing.T) {
 	validationRecord(t, fx, store, after, base.Add(240*time.Hour), 100_000, readingStateRow{state: "VALID"})
 	if k := panel.read(query)["IND-017"]; k["status"] != "INSUFFICIENT_DATA" || k["insufficiency_reason"] != "METER_GAP" || k["display_value"] != nil {
 		t.Fatal("invented usage across a missing closing value", k)
+	}
+	if k := panel.read(query)["IND-009"]; k["insufficiency_reason"] != "METER_GAP" || k["display_value"] != nil {
+		t.Fatal("cost rate based on a missing closing value", k)
 	}
 	query["period_start"] = base.Add(216 * time.Hour).Format(time.DateOnly)
 	if k := panel.read(query)["IND-017"]; k["display_value"] != "100000" {
@@ -126,7 +132,7 @@ func TestKPIKeepsHoursSeparateByUnitAndApproval(t *testing.T) {
 	}
 	panel.approve(closing)
 	values := panel.read(query)
-	for id, want := range map[string][2]string{"IND-005": {"10.00", "L/h"}, "IND-007": {"6490", "centavos/h"}, "IND-018": {"10800", "s"}} {
+	for id, want := range map[string][2]string{"IND-010": {"17307", "centavos/h"}, "IND-005": {"10.00", "L/h"}, "IND-007": {"6490", "centavos/h"}, "IND-018": {"10800", "s"}} {
 		if k := values[id]; k["status"] != "COMPUTED" || k["display_value"] != want[0] || k["unit"] != want[1] {
 			t.Fatal("hour basis", id, k)
 		}
@@ -137,9 +143,58 @@ func TestKPIKeepsHoursSeparateByUnitAndApproval(t *testing.T) {
 	other := allocationUnit(t, x.legalFixtureState, "HOUR2")
 	query["dimension_id"] = other
 	otherValues := panel.read(query)
-	for _, id := range []string{"IND-005", "IND-007", "IND-017", "IND-018"} {
+	for _, id := range []string{"IND-005", "IND-007", "IND-009", "IND-010", "IND-017", "IND-018"} {
 		if k := otherValues[id]; k["status"] != "INSUFFICIENT_DATA" || k["display_value"] != nil {
 			t.Fatal("organization total shown for unrelated unit", id, k)
 		}
+	}
+}
+
+// The approved toll one nanosecond before the last observation counts.
+// The expense exactly at that instant and the closing fill belong only to
+// the broader operating total. Signed submissions preserve submicroseconds.
+func TestMatchedOperatingCostKeepsOnlyApprovedInsideObservedWindow(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
+	x := expenseFixture(t)
+	panel := meterUsagePanel(t, x.deviceFixtureState)
+	opening := x.declaredNow(t)
+	closing := x.declaredNow(t)
+	fill := func(at time.Time, reading string) {
+		t.Helper()
+		op := x.op(t, x.syncFixtureState, at, func(_, p map[string]any) {
+			p["reading"].(map[string]any)["value"] = reading
+			if at.Equal(closing) {
+				p["quantity"], p["paid_total"] = "30000", "19470"
+			}
+		})
+		ack, err := x.process(t, x.syncFixtureState, op)
+		x.accepted(t, op, ack, err, 0, 1)
+		panel.approve(op.Snapshot().Entity.ID)
+	}
+	fill(opening, "184190000")
+	fill(closing, "184490000")
+	toll := func(at time.Time, approve bool) {
+		t.Helper()
+		op := x.directOp(t, x.syncFixtureState, at, nil)
+		ack, err := x.processDirect(t, x.syncFixtureState, op)
+		x.directAccepted(t, op, ack, err)
+		if approve {
+			panel.approveExpense(op.Snapshot().Entity.ID)
+		}
+	}
+	toll(opening.Add(-time.Nanosecond), true)
+	toll(closing.Add(-time.Nanosecond), true)
+	toll(closing, true)
+	toll(opening, false)
+	query := map[string]any{"dimension": "UNIT", "dimension_id": x.unit, "include_pending": true}
+	values := panel.read(query)
+	if k := values["IND-008"]; k["display_value"] != "121820" || k["pending_centavos"] != "1250" {
+		t.Fatal("whole period cost", k)
+	}
+	if k := values["IND-009"]; k["status"] != "COMPUTED" || k["display_value"] != "329" || k["unit"] != "centavos/km" || k["numerator"] != float64(98600) || k["denominator"] != float64(300000) {
+		t.Fatal("unmatched numerator or denominator", k)
+	}
+	if k := values["IND-010"]; k["insufficiency_reason"] != "NO_HOUR_BASIS" || k["display_value"] != nil {
+		t.Fatal("distance was charged to hours", k)
 	}
 }

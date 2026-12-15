@@ -34,6 +34,8 @@ IND-017 and IND-018 use the current valid readings of the selected organization 
 
 IND-005 and IND-007 use the same approved full-fill rules as IND-003, with seconds from a single hour-meter segment. The server sends litres per hour with two decimals and centavos per hour as an integer. A missing, pending or incompatible purchase invalidates the span. Distance and operating time never share a denominator.
 
+IND-009 and IND-010 count the approved company share of each operating cost once in the same asset and assignment window as IND-017 and IND-018, respectively. As in `MatchedWindowCost`, the first instant is included and the last is excluded, preserving submicrosecond order. A pending amount can appear in the labeled IND-008 total but never enters a matched ratio. The server divides summed centavos by summed metres or seconds and scales once, rounding half up to whole centavos per kilometre or hour. Missing windows, an unknown replacement and a zero denominator have distinct reasons. A cost outside every observed window stays in IND-008.
+
 ## 1. Purpose
 
 Managers need to know what the fleet costs and consumes, where a record deserves a second look, and how to take the data out of the system. This module turns approved facts into figures with a stated method, raises differences for human review without accusing anyone, and produces files that say what they contain. The expected result is that every number can be traced to its records and its method, every missing input is shown as missing, and every finding ends with a justified human decision.

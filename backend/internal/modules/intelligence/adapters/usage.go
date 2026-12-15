@@ -12,7 +12,20 @@ import (
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 )
 
+// Each range comes from a different assignment or asset. At any instant
+// at most one range per asset and meter kind can contain an expense.
+type costRange struct {
+	Asset   string    `json:"asset"`
+	Start   time.Time `json:"first_at"`
+	StartNS int       `json:"first_ns"`
+	End     time.Time `json:"last_at"`
+	EndNS   int       `json:"last_ns"`
+}
+
+type observedUsage struct{ distance, hours usageTotal }
+
 type usageTotal struct {
+	ranges            []costRange
 	value             int64
 	windows, excluded int
 	gap               bool
@@ -32,6 +45,27 @@ func (u usageTotal) indicator(kind meter.Kind) app.KPIValueView {
 		v.Numerator, v.Denominator = u.value, 1
 		v.DisplayValue = strconv.FormatInt(u.value, 10)
 	}
+	return v
+}
+
+func (u usageTotal) rate(kind meter.Kind, cents int64) app.KPIValueView {
+	v := u.indicator(kind)
+	hours := kind == meter.HourMeter
+	v.IndicatorID, v.NamePT, v.Unit = "IND-009", "Custo operacional por km", "centavos/km"
+	if hours {
+		v.IndicatorID, v.NamePT, v.Unit = "IND-010", "Custo operacional por hora", "centavos/h"
+	}
+	if u.windows == 0 {
+		return v
+	}
+	text, reason := intel.OperatingRate(cents, u.value, hours)
+	if reason != "" {
+		v.Status, v.InsufficiencyReason, v.DisplayValue = "INSUFFICIENT_DATA", string(reason), ""
+		v.Numerator, v.Denominator = 0, 0
+		return v
+	}
+	v.DisplayValue, v.Numerator, v.Denominator = text, cents, u.value
+	v.SampleSmall = u.windows < 3
 	return v
 }
 
@@ -103,31 +137,42 @@ func (u *usageTotal) addAsset(rows []intelligence.ObservedMeterWindowsRow, byUni
 		if usage.Value < 0 || u.value > math.MaxInt64-usage.Value {
 			return app.ErrUnavailable
 		}
+		u.ranges = append(u.ranges, costRange{
+			Asset: rows[0].AssetID, Start: obs.first.Truncate(time.Microsecond), StartNS: obs.first.Nanosecond() % 1000,
+			End: obs.last.Truncate(time.Microsecond), EndNS: obs.last.Nanosecond() % 1000,
+		})
 		u.value += usage.Value
 		u.windows++
 	}
 	return nil
 }
 
-func usageIndicators(ctx context.Context, q *intelligence.Queries, org string, w costWindow) ([]app.KPIValueView, error) {
+func readObservedUsage(ctx context.Context, q *intelligence.Queries, org string, w costWindow) (observedUsage, error) {
 	rows, err := q.ObservedMeterWindows(ctx, intelligence.ObservedMeterWindowsParams{OrgID: org, AssetID: w.asset, UnitID: w.unit, FirstDay: w.start, LastDay: w.end})
 	if err != nil {
-		return nil, err
+		return observedUsage{}, err
 	}
-	var distance, hours usageTotal
+	var usage observedUsage
 	for len(rows) > 0 {
 		end := 1
 		for end < len(rows) && rows[end].AssetID == rows[0].AssetID && rows[end].MeterKind == rows[0].MeterKind {
 			end++
 		}
-		group := &distance
+		group := &usage.distance
 		if rows[0].MeterKind == string(meter.HourMeter) {
-			group = &hours
+			group = &usage.hours
 		}
 		if err := group.addAsset(rows[:end], w.unit != ""); err != nil {
-			return nil, err
+			return observedUsage{}, err
 		}
 		rows = rows[end:]
 	}
-	return []app.KPIValueView{distance.indicator(meter.Odometer), hours.indicator(meter.HourMeter)}, nil
+	return usage, nil
+}
+
+func (u observedUsage) indicators(total expenseTotal) []app.KPIValueView {
+	return []app.KPIValueView{
+		u.distance.indicator(meter.Odometer), u.hours.indicator(meter.HourMeter),
+		u.distance.rate(meter.Odometer, total.distanceCost), u.hours.rate(meter.HourMeter, total.hourCost),
+	}
 }

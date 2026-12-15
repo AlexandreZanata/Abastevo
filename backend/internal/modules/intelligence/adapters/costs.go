@@ -13,7 +13,7 @@ import (
 )
 
 type expenseTotal struct {
-	amount, pending                                           int64
+	amount, pending, distanceCost, hourCost                   int64
 	approvedCount, pendingCount, excludedCount, directPending int
 }
 
@@ -34,8 +34,16 @@ const summarizedCosts = `SELECT COALESCE(category,'ALL'),
  COUNT(*) FILTER(WHERE review_state='APPROVED'),
  COUNT(*) FILTER(WHERE review_state IN ('SUBMITTED','IN_REVIEW')),
  COUNT(*) FILTER(WHERE review_state NOT IN ('APPROVED','SUBMITTED','IN_REVIEW')),
- COUNT(*) FILTER(WHERE origin_kind IN ('FUELING','DIRECT') AND review_state IN ('SUBMITTED','IN_REVIEW'))
+ COUNT(*) FILTER(WHERE origin_kind IN ('FUELING','DIRECT') AND review_state IN ('SUBMITTED','IN_REVIEW')),
+ COALESCE(SUM(company_centavos) FILTER(WHERE review_state='APPROVED' AND d.asset IS NOT NULL),0),
+ COALESCE(SUM(company_centavos) FILTER(WHERE review_state='APPROVED' AND h.asset IS NOT NULL),0)
  FROM (` + intelligence.ReviewedCosts + `) costs
+ LEFT JOIN jsonb_to_recordset(NULLIF($8::jsonb,'null'::jsonb)) AS d(asset text,first_at timestamptz,first_ns smallint,last_at timestamptz,last_ns smallint)
+  ON d.asset=costs.asset_id AND (costs.occurred_at,costs.occurred_submicro)>=(d.first_at,d.first_ns)
+  AND (costs.occurred_at,costs.occurred_submicro)<(d.last_at,d.last_ns)
+ LEFT JOIN jsonb_to_recordset(NULLIF($9::jsonb,'null'::jsonb)) AS h(asset text,first_at timestamptz,first_ns smallint,last_at timestamptz,last_ns smallint)
+  ON h.asset=costs.asset_id AND (costs.occurred_at,costs.occurred_submicro)>=(h.first_at,h.first_ns)
+  AND (costs.occurred_at,costs.occurred_submicro)<(h.last_at,h.last_ns)
  WHERE ($6::text='' OR asset_id=$6) AND ($7::text='' OR unit_id=$7)
  GROUP BY GROUPING SETS ((category),())`
 
@@ -43,8 +51,27 @@ type costWindow struct {
 	start, end, asset, unit string
 }
 
+func (w costWindow) validateDates() error {
+	start, end := w.start, w.end
+	for _, day := range []string{start, end} {
+		if day != "" {
+			parsed, err := time.Parse(time.DateOnly, day)
+			if err != nil || parsed.Year() < 1 || parsed.Format(time.DateOnly) != day {
+				return app.ErrInvalid
+			}
+		}
+	}
+	if end != "" && start > end {
+		return app.ErrInvalid
+	}
+	return nil
+}
+
 func resolveWindow(ctx context.Context, queries *intelligence.Queries, org string, q app.KPIOverviewQuery) (costWindow, error) {
 	w := costWindow{start: q.PeriodStart, end: q.PeriodEnd}
+	if err := w.validateDates(); err != nil {
+		return w, err
+	}
 	switch q.Dimension {
 	case "ORG":
 		if q.DimensionID != "" {
@@ -71,20 +98,11 @@ func resolveWindow(ctx context.Context, queries *intelligence.Queries, org strin
 	return w, nil
 }
 
-func costTotals(ctx context.Context, tx pgx.Tx, org string, cutoff *time.Time, w costWindow, includePending bool) (map[string]expenseTotal, error) {
-	start, end := w.start, w.end
-	for _, day := range []string{start, end} {
-		if day != "" {
-			parsed, err := time.Parse(time.DateOnly, day)
-			if err != nil || parsed.Year() < 1 || parsed.Format(time.DateOnly) != day {
-				return nil, app.ErrInvalid
-			}
-		}
+func costTotals(ctx context.Context, tx pgx.Tx, org string, cutoff *time.Time, w costWindow, includePending bool, usage observedUsage) (map[string]expenseTotal, error) {
+	if err := w.validateDates(); err != nil {
+		return nil, err
 	}
-	if end != "" && start > end {
-		return nil, app.ErrInvalid
-	}
-	rows, err := tx.Query(ctx, summarizedCosts, org, cutoff, start, end, includePending, w.asset, w.unit)
+	rows, err := tx.Query(ctx, summarizedCosts, org, cutoff, w.start, w.end, includePending, w.asset, w.unit, usage.distance.ranges, usage.hours.ranges)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +111,7 @@ func costTotals(ctx context.Context, tx pgx.Tx, org string, cutoff *time.Time, w
 	for rows.Next() {
 		var value expenseTotal
 		var category string
-		if err := rows.Scan(&category, &value.amount, &value.pending, &value.approvedCount, &value.pendingCount, &value.excludedCount, &value.directPending); err != nil {
+		if err := rows.Scan(&category, &value.amount, &value.pending, &value.approvedCount, &value.pendingCount, &value.excludedCount, &value.directPending, &value.distanceCost, &value.hourCost); err != nil {
 			return nil, err
 		}
 		totals[category] = value

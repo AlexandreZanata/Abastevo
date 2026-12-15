@@ -400,7 +400,7 @@ func produceFuelingStatementPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sin
 func producePeriodSummaryPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID string, asOf time.Time, params map[string]any) error {
 	start, _ := params["period_start"].(string)
 	end, _ := params["period_end"].(string)
-	totals, err := costTotals(ctx, tx, org, &asOf, costWindow{start: start, end: end}, false)
+	totals, err := costTotals(ctx, tx, org, &asOf, costWindow{start: start, end: end}, false, observedUsage{})
 	if err != nil {
 		return err
 	}
