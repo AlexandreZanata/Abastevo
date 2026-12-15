@@ -125,8 +125,15 @@ outlines and indicators.
 - **Notifications** (header bell): white cards newest first, a round badge
   per kind (black while unread, outlined once read), bold title and a green
   unread dot while unread, body in muted text and the relative time. Top bar
-  actions: mark all as read and notification settings. Sign-in and
-  "not refreshed" notices are white rows with a text action.
+  actions: mark all as read and app settings. Sign-in and
+  "not refreshed" notices are white rows with a text action. When price
+  notifications are off, use a weekly alert card with a price badge and a
+  full-width action. It replaces the empty state or follows existing items
+  so that reading a notice never requires enabling Android delivery.
+  Weekly notices open a scrollable bottom sheet. Show the city, survey
+  dates, local averages and units together. Distinguish a decrease from the
+  current average with a labelled amount. Keep the close action reachable
+  with large fonts and offer retry for a failed local read.
 - **Station picker** (price photo): the city sits in a white card with the
   green pin and a "Choose city" link. Each station is a white card with an
   outlined pump badge, the name in bold and the address. The selected station

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_drop_heading">ANP · 均价下降</string>
+    <string name="notice_city_heading">ANP · 城市均价</string>
+    <string name="notice_compared">对比时段 %1$s</string>
+    <string name="notice_undated">此通知未记录调查日期。</string>
+    <string name="notice_decrease">下降 %1$s</string>
+    <string name="notice_litre">%1$s/升</string>
+    <string name="notice_cubic">%1$s/m³</string>
+    <string name="notice_cylinder">每瓶 %1$s</string>
+    <string name="notice_explanation">城市每周均价可能与各加油站的价格不同。</string>
+    <string name="notice_pick_city">请在首页选择城市，然后重新打开此通知。</string>
+    <string name="notice_unavailable">此设备上没有该调查数据。请在首页查看已下载的周数据。</string>
+    <string name="notice_error">无法读取已保存的价格，请重试。</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weekly_alert_title">価格のお知らせ</string>
+    <string name="weekly_alert_intro">ANPの最新データで、選択した都市の燃料の平均価格が下がると通知します。この許可はアカウントの通知にも適用されます。</string>
+    <string name="weekly_alert_allow">通知をオンにする</string>
+    <string name="weekly_alert_app_blocked">お知らせは引き続きここで確認できます。スマートフォンで受け取るには、Androidの設定でAbastevoの通知を許可してください。</string>
+    <string name="weekly_alert_channel_blocked">Androidで価格の通知がオフになっています。お知らせは引き続きここで確認できます。</string>
+    <string name="weekly_alert_settings">Androidの設定を開く</string>
+    <string name="weekly_alert_settings_missing">AndroidでAbastevoの設定を開き、「通知」をタップしてください。</string>
+    <string name="weekly_alert_ready">価格の通知はオンになっています。</string>
+    <string name="notifications_just_now">たった今</string>
+</resources>

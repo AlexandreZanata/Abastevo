@@ -16,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 
 /**
  * Enqueues periodic and manual UC-001 sync work (BR-014).
@@ -94,6 +95,8 @@ class SyncWorkScheduler @Inject constructor(
         const val FIRST_LAUNCH_SYNC_WORK_NAME = "anp_first_launch_sync"
         const val RETENTION_CLEANUP_WORK_NAME = "anp_retention_cleanup"
         const val PRICE_DROP_EVALUATION_WORK_NAME = "anp_price_drop_evaluation"
+        // Let an in-flight delivery finish writing its history and posting the notification.
+        internal val PRICE_DROP_EVALUATION_POLICY = ExistingWorkPolicy.APPEND_OR_REPLACE
         private const val PERIODIC_INTERVAL_DAYS = 7L
 
         fun scheduledInputData(): Data = workDataOf(
@@ -121,9 +124,20 @@ class SyncWorkScheduler @Inject constructor(
             val request = OneTimeWorkRequestBuilder<PriceDropEvaluationWorker>().build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 PRICE_DROP_EVALUATION_WORK_NAME,
-                ExistingWorkPolicy.REPLACE,
+                PRICE_DROP_EVALUATION_POLICY,
                 request,
             )
         }
+    }
+}
+
+/** A local alert scheduling failure must not undo an import or block week selection. */
+fun SyncWorkScheduler.tryEnqueuePriceDropEvaluation() {
+    try {
+        enqueuePriceDropEvaluation()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: RuntimeException) {
+        // WorkManager may be unavailable. A later import or explicit check will evaluate again.
     }
 }

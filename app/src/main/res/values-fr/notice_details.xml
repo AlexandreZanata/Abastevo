@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_drop_heading">ANP · Moyennes en baisse</string>
+    <string name="notice_city_heading">ANP · Moyennes de la ville</string>
+    <string name="notice_compared">Par rapport à la période du %1$s</string>
+    <string name="notice_undated">Cette alerte ne contient pas les dates des relevés.</string>
+    <string name="notice_decrease">Baisse de %1$s</string>
+    <string name="notice_litre">%1$s/L</string>
+    <string name="notice_cubic">%1$s/m³</string>
+    <string name="notice_cylinder">%1$s par bouteille</string>
+    <string name="notice_explanation">La moyenne hebdomadaire de la ville peut différer du prix affiché dans chaque station.</string>
+    <string name="notice_pick_city">Choisissez une ville sur l’écran d’accueil, puis rouvrez cette alerte.</string>
+    <string name="notice_unavailable">Ce relevé est indisponible sur cet appareil. Consultez les semaines téléchargées sur l’écran d’accueil.</string>
+    <string name="notice_error">Impossible de lire les prix enregistrés. Réessayez.</string>
+</resources>
