@@ -2,6 +2,8 @@ package com.anpfuel.domain.enterprise.fueling
 
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.EnterpriseTime
+import com.anpfuel.domain.enterprise.EnterpriseValueException
+import com.anpfuel.domain.enterprise.EnterpriseValues
 import com.anpfuel.domain.enterprise.TimeDeclaration
 import com.anpfuel.domain.enterprise.meter.MeterDomainException
 import com.anpfuel.domain.enterprise.meter.MeterEntryForm
@@ -155,6 +157,27 @@ private fun exact(value: SyncJson?, keys: Set<String>): SyncJson.Object {
     return obj
 }
 
+/** One schema 1 envelope of a fueling. Only a submission may carry the optional trip soft reference (EDR-396). */
+private fun seal(envelope: FuelingEnvelope, type: String, fuelingId: String, revision: Long?, payload: Map<String, SyncJson>): EnterpriseOperation = try {
+    val declared = envelope.declared
+    val root = SyncJson.Object(mapOf(
+        "schema_version" to SyncJson.Integer("1"), "operation_id" to text(envelope.operationId),
+        "owner_account_id" to text(envelope.binding.ownerAccountId), "api_origin" to text(envelope.binding.apiOrigin),
+        "org_id" to text(envelope.binding.organizationId), "membership_id" to text(envelope.membershipId),
+        "enrollment_id" to text(envelope.enrollmentId), "type" to text(type), "operation_schema" to SyncJson.Integer("1"),
+        "entity" to SyncJson.Object(mapOf("type" to text(ENTITY), "id" to text(fuelingId),
+            "expected_revision" to (revision?.let { SyncJson.Integer(it.toString()) } ?: SyncJson.Null))),
+        "occurred_at" to text(EnterpriseTime.formatInstant(declared.occurredAt)), "entry_zone" to text(declared.entryZone),
+        "device_offset_seconds" to SyncJson.Integer(declared.deviceOffsetSeconds.toString()),
+        "depends_on" to SyncJson.Array(emptyList()),
+        "soft_references" to SyncJson.Array(listOfNotNull(envelope.linkedTripId?.let { trip ->
+            SyncJson.Object(mapOf("type" to text("trip"), "id" to text(identity(trip))))
+        })),
+        "attachments" to SyncJson.Array(emptyList()), "payload" to SyncJson.Object(payload),
+    ))
+    EnterpriseOperation.seal(CanonicalJson.encode(root, CanonicalJson.MAX_OPERATION_DEPTH), envelope.binding)
+} catch (_: SyncProtocolException) { throw malformed() }
+
 object FuelingOperations {
     const val TYPE = "fueling.submit"
 
@@ -174,24 +197,7 @@ object FuelingOperations {
             "discount" to optional(input.discount), "unit_price" to optional(input.unitPrice), "unit_price_text" to optional(input.unitPriceText),
             "fill" to text(input.fill), "payer" to text(input.payer), "payment_method" to text(input.paymentMethod), "reading" to reading,
             "missing_reading_reason" to optional(reason), "place" to place, "trip_id" to SyncJson.Null, "contracted_supplier_id" to SyncJson.Null)
-        return try {
-            val declared = envelope.declared
-            val root = SyncJson.Object(mapOf(
-                "schema_version" to SyncJson.Integer("1"), "operation_id" to text(envelope.operationId),
-                "owner_account_id" to text(envelope.binding.ownerAccountId), "api_origin" to text(envelope.binding.apiOrigin),
-                "org_id" to text(envelope.binding.organizationId), "membership_id" to text(envelope.membershipId),
-                "enrollment_id" to text(envelope.enrollmentId), "type" to text(TYPE), "operation_schema" to SyncJson.Integer("1"),
-                "entity" to SyncJson.Object(mapOf("type" to text(ENTITY), "id" to text(id), "expected_revision" to SyncJson.Null)),
-                "occurred_at" to text(EnterpriseTime.formatInstant(declared.occurredAt)), "entry_zone" to text(declared.entryZone),
-                "device_offset_seconds" to SyncJson.Integer(declared.deviceOffsetSeconds.toString()),
-                "depends_on" to SyncJson.Array(emptyList()),
-                "soft_references" to SyncJson.Array(listOfNotNull(envelope.linkedTripId?.let { trip ->
-                    SyncJson.Object(mapOf("type" to text("trip"), "id" to text(identity(trip))))
-                })),
-                "attachments" to SyncJson.Array(emptyList()), "payload" to SyncJson.Object(payload),
-            ))
-            EnterpriseOperation.seal(CanonicalJson.encode(root, CanonicalJson.MAX_OPERATION_DEPTH), envelope.binding)
-        } catch (_: SyncProtocolException) { throw malformed() }
+        return seal(envelope, TYPE, id, null, payload)
     }
 
     /** Strict decode mirroring the Go intake parser; anything else is refused with its intake class. */
@@ -224,5 +230,66 @@ object FuelingOperations {
             throw unsupported()
         return FuelingFact(operation.operationId, operation.declaration, entity.reference.id, input.assetId, input.responsibleEmployeeId,
             checked.quantity, checked.amounts, checked.fill, checked.payer, checked.payment, checked.evidence, checked.placeName, link?.id)
+    }
+}
+
+/**
+ * The author's signed change of one fueling (UC-FUEL-03/04, B-BR-EMP-635). It never rewrites the original operation:
+ * [expectedRevision] is the company revision the author read, so a later decision keeps both versions for review.
+ */
+sealed class FuelingAuthorChange(val operationId: String, val declared: TimeDeclaration, val fuelingId: String, val expectedRevision: Long) {
+    class Correction internal constructor(operationId: String, declared: TimeDeclaration, fuelingId: String, expectedRevision: Long,
+        val quantity: Long, val paid: Long, val fill: FillLevel, val receiptDocumentId: String?) :
+        FuelingAuthorChange(operationId, declared, fuelingId, expectedRevision)
+    class Cancellation internal constructor(operationId: String, declared: TimeDeclaration, fuelingId: String, expectedRevision: Long,
+        val reason: String) : FuelingAuthorChange(operationId, declared, fuelingId, expectedRevision)
+    final override fun toString(): String = "EnterpriseFuelingAuthorChange(redacted)"
+}
+
+private val CORRECTION_KEYS = setOf("quantity", "paid_total", "fill", "receipt_document_id")
+private val CANCELLATION_KEYS = setOf("reason")
+
+object FuelingAuthorOperations {
+    const val CORRECT = "fueling.correct"
+    const val CANCEL = "fueling.cancel"
+    val TYPES = setOf(CORRECT, CANCEL)
+
+    /** Quantity and paid total in the original product's units; a null receipt keeps the evidence already sent. */
+    fun correct(envelope: FuelingEnvelope, fuelingId: String, revision: Long, quantity: String, paidTotal: String, fill: FillLevel,
+        receiptDocumentId: String? = null): EnterpriseOperation = change(envelope, CORRECT, fuelingId, revision,
+        mapOf("quantity" to text(quantity), "paid_total" to text(paidTotal), "fill" to text(fill.name), "receipt_document_id" to optional(receiptDocumentId)))
+
+    fun cancel(envelope: FuelingEnvelope, fuelingId: String, revision: Long, reason: String = ""): EnterpriseOperation =
+        change(envelope, CANCEL, fuelingId, revision, mapOf("reason" to text(reason)))
+
+    private fun change(envelope: FuelingEnvelope, type: String, fuelingId: String, revision: Long, payload: Map<String, SyncJson>): EnterpriseOperation {
+        if (envelope.linkedTripId != null || revision < 1) throw malformed()
+        return seal(envelope, type, identity(fuelingId), revision, payload).also(::read)
+    }
+
+    /** Strict decode mirroring the Go author parser. */
+    fun read(operation: EnterpriseOperation): FuelingAuthorChange {
+        val entity = operation.entity
+        val revision = entity.expectedRevision
+        if (!operation.supportsSchema || entity.reference.type != ENTITY || !canonical(entity.reference.id) || revision == null || revision < 1 ||
+            operation.attachments.isNotEmpty() || operation.dependsOn.isNotEmpty() || operation.softReferences.isNotEmpty()) throw malformed()
+        return when (operation.type) {
+            CANCEL -> {
+                val reason = required(exact(operation.payload, CANCELLATION_KEYS), "reason")
+                if (reason.isNotEmpty()) try { MeterPresence.missing(reason) } catch (_: MeterDomainException) { throw malformed() }
+                FuelingAuthorChange.Cancellation(operation.operationId, operation.declaration, entity.reference.id, revision, reason)
+            }
+            CORRECT -> {
+                val fields = exact(operation.payload, CORRECTION_KEYS)
+                val receipt = field(fields, "receipt_document_id")?.let(::identity)
+                try {
+                    FuelingAuthorChange.Correction(operation.operationId, operation.declaration, entity.reference.id, revision,
+                        EnterpriseValues.parseQuantityMilli(required(fields, "quantity")), EnterpriseValues.parseCentavos(required(fields, "paid_total")),
+                        FillLevel.parse(required(fields, "fill")), receipt)
+                } catch (_: EnterpriseValueException) { throw malformed() }
+                catch (_: FuelDomainException) { throw malformed() }
+            }
+            else -> throw malformed()
+        }
     }
 }

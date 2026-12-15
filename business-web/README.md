@@ -66,6 +66,15 @@ the resolution. Expect eleven accepted operations, three stored documents
 and exactly two incident transitions. The activation indicator counts
 only its nine eligible submissions in this scenario.
 
+For the author's own correction of a fueling, use
+`EMP_TRIP021_BROWSER=fueling` with every incident argument and add
+`-e enterpriseFuelingReview 1` from stage 4b onward. The driver types the
+same purchase twice by mistake. The manager returns the first one, and the
+driver signs 48 litres for BRL 311.52 and cancels the repeated entry. The
+manager receives version two beside the original 50 litres, no longer sees
+a duplicate and approves it. Expect fourteen accepted operations, one
+approved fueling cost and BRL 321.52 of approved operating costs.
+
 ## Layout
 
 | Path | Contents |

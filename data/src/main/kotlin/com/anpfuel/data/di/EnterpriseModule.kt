@@ -38,6 +38,7 @@ import com.anpfuel.application.enterprise.expense.EnterpriseExpenseStore
 import com.anpfuel.application.enterprise.expense.ExpenseFlow
 import com.anpfuel.application.enterprise.expense.ExpenseAuthorReviewGateway
 import com.anpfuel.application.enterprise.fueling.FuelingAuthorReviewGateway
+import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingAuthorProducer
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingProducer
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingService
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingStore
@@ -282,7 +283,7 @@ object EnterpriseModule {
         // EMP-FUEL-011 adds the `fueling.submit` producer (EDR-295), EMP-EXP-004 the `expense.submit` producer (EDR-336),
         // EMP-GPS-002 the `gps.session.*` producers (EDR-321); EMP-TRIP-021 the lifecycle producers (inside the trip producers)
         // and the `trip.mission.respond` producer delivered alone (EDR-343).
-        EnterpriseQueueRegistry(*EnterpriseTripProducers.all(hints), *EnterpriseChecklistProducers.all(), EnterpriseFuelingProducer(),
+        EnterpriseQueueRegistry(*EnterpriseTripProducers.all(hints), *EnterpriseChecklistProducers.all(), EnterpriseFuelingProducer(), *EnterpriseFuelingAuthorProducer.all(),
             EnterpriseExpenseProducer(), EnterpriseIncidentProducer(), *EnterpriseTrackingProducers.all(), *EnterpriseMissionProducers.all())
 
     /** The sealed trip book and the entries it names, never a plaintext table (EDR-242). */
@@ -327,7 +328,7 @@ object EnterpriseModule {
             delivery.dispatch(account, partition)
         }
 
-    /** EMP-FUEL-011: the partition's retained `fueling.submit` entries, never a plaintext table (EDR-295). */
+    /** EMP-FUEL-011: the partition's retained fuelings and their author changes, never a plaintext table (EDR-295). */
     @Provides
     @Singleton
     fun fuelingStore(store: ProtectedEnterprisePersistence): EnterpriseFuelingStore = ProtectedFuelingStore(store)

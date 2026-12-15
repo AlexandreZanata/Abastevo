@@ -55,7 +55,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * acceptance is only ever read from its own retained receipt; a receipt photo is a separate EMP-DOC-004 capture.
  */
 
-/** The partition's retained `fueling.submit` entries, read in one protected snapshot (EDR-295). */
+/** The partition's retained fuelings and the author's own changes of them, read in one protected snapshot (EDR-295, EDR-398). */
 fun interface EnterpriseFuelingStore {
     suspend fun read(attempt: EnterpriseQueueAttempt): List<EnterpriseQueueEntry>
 }
@@ -74,6 +74,31 @@ class EnterpriseFuelingProducer : EnterpriseQueueProducer {
         ack: OperationAcknowledgement) = Unit
     override fun toString(): String = "EnterpriseFuelingProducer(redacted)"
 }
+
+/** The signed author changes (UC-FUEL-03/04): each is queued alone and only its own receipt says what the company did. */
+class EnterpriseFuelingAuthorProducer private constructor(private val type: String) : EnterpriseQueueProducer {
+    override fun descriptor(): EnterpriseQueueProducerDescriptor = EnterpriseQueueProducerDescriptor(type)
+    override fun save(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt, operation: EnterpriseOperation) {
+        require(operation.type == type)
+        FuelingAuthorOperations.read(operation)
+    }
+    override fun acknowledge(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt, operation: EnterpriseOperation,
+        ack: OperationAcknowledgement) = Unit
+    override fun toString(): String = "EnterpriseFuelingAuthorProducer(redacted)"
+    companion object {
+        fun all(): Array<EnterpriseQueueProducer> = FuelingAuthorOperations.TYPES.map(::EnterpriseFuelingAuthorProducer).toTypedArray()
+    }
+}
+
+/** What the author signs about a fueling the company returned or has not opened. Values are as typed. */
+sealed class FuelingAuthorForm {
+    class Correction(val quantity: String, val paidTotal: String, val fill: FillLevel) : FuelingAuthorForm()
+    class Cancellation(val reason: String) : FuelingAuthorForm()
+    final override fun toString(): String = "FuelingAuthorForm(redacted)"
+}
+
+/** The decision on screen no longer allows this change; nothing was saved. */
+class FuelingChangeUnavailable : IllegalStateException("Fueling change unavailable")
 
 /** What the driver entered, as typed (EDR-296); the service converts it exactly or refuses it. */
 class FuelingForm(
@@ -176,6 +201,36 @@ class EnterpriseFuelingService(
         return FuelingSaved(operationId, fuelingId)
     }
 
+    /**
+     * Queues one signed correction or cancellation of the revision the author read (B-BR-EMP-635). The protected queue
+     * is read again first: an attempt still waiting for its answer, or an accepted one, never gets a second command.
+     */
+    suspend fun change(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary, decision: FuelingAuthorReview,
+        form: FuelingAuthorForm): String {
+        val partition = context.partition
+        val attempt = attempt(account, partition)
+        if (attempt.enrollment.target.membershipId != context.membershipId) throw EnterpriseLocalDenied()
+        val fueling = FuelingPresentation.views(store.read(attempt)).firstOrNull { it.fact.fuelingId == decision.fuelingId }
+        attempt.assertCurrent()
+        val allowed = when (form) {
+            is FuelingAuthorForm.Correction -> fueling?.canCorrect(decision)
+            is FuelingAuthorForm.Cancellation -> fueling?.canCancel(decision)
+        }
+        if (allowed != true) throw FuelingChangeUnavailable()
+        val operationId = newId()
+        val envelope = FuelingEnvelope(SyncBinding.of(partition.ownerAccount, partition.origin, partition.organizationId),
+            attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, operationId, TripDeclarations.at(wallMillis(), zone()))
+        val operation = try {
+            when (form) {
+                is FuelingAuthorForm.Correction -> FuelingAuthorOperations.correct(envelope, decision.fuelingId, decision.revision,
+                    FuelingEntry.quantity(form.quantity) ?: throw FuelingCaptureInvalid(), FuelingEntry.money(form.paidTotal) ?: throw FuelingCaptureInvalid(), form.fill)
+                is FuelingAuthorForm.Cancellation -> FuelingAuthorOperations.cancel(envelope, decision.fuelingId, decision.revision, form.reason.trim())
+            }
+        } catch (_: FuelingOperationException) { throw FuelingCaptureInvalid() }
+        save(partition, operation)
+        return operationId
+    }
+
     /** Arithmetic (BR-MONEY-005) and METER-003 against the readings of this device's own fuelings; never a refusal. */
     fun warnings(form: FuelingForm, previous: List<FuelingView>): FuelingWarnings {
         val quantity = FuelingEntry.quantity(form.quantity)?.toLong()
@@ -233,6 +288,10 @@ data class FuelingViewState(
     val responsibleUnknown: Boolean = false,
     /** The operation identifier of the latest durably saved fueling, for one polite announcement. */
     val lastSaved: String? = null,
+    /** The operation identifier of the latest durably saved correction or cancellation. */
+    val lastChange: String? = null,
+    /** The decision changed before the author signed; nothing was saved. */
+    val changeUnavailable: Boolean = false,
     val sendFailed: Boolean = false,
     val error: EnterpriseAccessError? = null,
     val unlockRequired: Boolean = false,
@@ -299,7 +358,7 @@ class FuelingFlow(
             val request = Owner(next(), before.context, before.epoch, before.background, before.account)
             owner = request
             mutable.value = mutable.value.copy(generation = request.token, busy = true, captureInvalid = false, saveFailed = false, tripUnavailable = false,
-                responsibleUnknown = false, lastSaved = null, sendFailed = false, reviewFailed = null, attachmentRefusal = null, receiptNotSaved = false, lastAttached = null)
+                responsibleUnknown = false, lastSaved = null, lastChange = null, changeUnavailable = false, sendFailed = false, reviewFailed = null, attachmentRefusal = null, receiptNotSaved = false, lastAttached = null)
             request
         }
     }
@@ -312,7 +371,7 @@ class FuelingFlow(
         return account
     }
 
-    private suspend fun publish(request: Owner, saved: String? = null, sendFailed: Boolean = false, attached: String? = null,
+    private suspend fun publish(request: Owner, saved: String? = null, changed: String? = null, sendFailed: Boolean = false, attached: String? = null,
         receiptNotSaved: Boolean = false, receiptRefusal: AttachmentLocalFailure? = null) {
         val lease = account(request)
         val fuelings = service.fuelings(lease, request.context.partition)
@@ -326,9 +385,11 @@ class FuelingFlow(
         if (!retained(request)) { invalidateIfStale(); return }
         synchronized(monitor) {
             if (owner !== request || !viewCurrent(request)) return
-            val open = mutable.value.openFuelingId?.takeIf { id -> fuelings.any { it.fact.fuelingId == id } }
-            mutable.value = mutable.value.copy(busy = false, loaded = true, fuelings = fuelings, openFuelingId = open, lastSaved = saved,
-                tripOptions = tripOptions, authorReview = mutable.value.authorReview?.takeIf { it.fuelingId == open },
+            val before = mutable.value.openFueling
+            val visible = fuelings.firstOrNull { it.fact.fuelingId == mutable.value.openFuelingId }
+            val open = visible?.fact?.fuelingId
+            mutable.value = mutable.value.copy(busy = false, loaded = true, fuelings = fuelings, openFuelingId = open, lastSaved = saved, lastChange = changed,
+                tripOptions = tripOptions, authorReview = mutable.value.authorReview?.takeIf { it.fuelingId == open && visible?.answered == before?.answered },
                 sendFailed = sendFailed, error = null, unlockRequired = false, unrecoverable = false, attachments = photos ?: emptyMap(),
                 attachmentsUnavailable = receipts?.enabled == true && photos == null, lastAttached = attached, receiptNotSaved = receiptNotSaved,
                 attachmentRefusal = receiptRefusal)
@@ -343,6 +404,7 @@ class FuelingFlow(
             mutable.value = when {
                 failure is EnterpriseLocalDenied || !sourceCurrent || !viewCurrent(request) -> { clearLocked(EnterpriseAccessError.STALE); return }
                 failure is TripCostUnavailable -> current.copy(busy = false, tripUnavailable = true, tripOptions = emptyList())
+                failure is FuelingChangeUnavailable -> current.copy(busy = false, changeUnavailable = true)
                 failure is FuelingCaptureInvalid -> current.copy(busy = false, captureInvalid = true)
                 failure is FuelingResponsibleUnknown -> current.copy(busy = false, responsibleUnknown = true)
                 failure is ReceiptSaveRefused -> current.copy(busy = false, attachmentRefusal = failure.failure)
@@ -406,6 +468,18 @@ class FuelingFlow(
         }
     }
 
+    /** UC-FUEL-03/04: signs the change of the decision on screen; it stays on this device until its own receipt arrives. */
+    suspend fun change(fuelingId: String, form: FuelingAuthorForm, renderedEpoch: Long, generation: Long) {
+        val screen = mutable.value
+        val decision = screen.authorReview?.takeIf { screen.openFuelingId == fuelingId && it.fuelingId == fuelingId } ?: return
+        val request = begin(renderedEpoch, generation) ?: return
+        perform(request, write = true) {
+            val saved = service.change(account(request), request.context, decision, form)
+            if (!retained(request)) { invalidateIfStale(); return@perform }
+            publish(request, changed = saved)
+        }
+    }
+
     /** EMP-DOC-004: a receipt added later to a saved fueling of the visible partition. */
     suspend fun attach(fuelingId: String, draft: ReceiptDraft, renderedEpoch: Long, generation: Long) {
         val request = begin(renderedEpoch, generation) ?: return
@@ -449,7 +523,7 @@ class FuelingFlow(
                 val previous = screen.authorReview
                 val visible = mutable.value.openFuelingId == fuelingId
                 val decision = (answer as? EnterpriseAccessResult.Ok)?.value?.takeIf {
-                    visible && it.fuelingId == fuelingId &&
+                    visible && open.current(it) == it &&
                         (previous == null || it == previous || it.sequence > previous.sequence && it.revision >= previous.revision)
                 }
                 val error = if (!visible || decision != null) null else

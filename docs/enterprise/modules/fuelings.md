@@ -261,6 +261,7 @@ The existing signed operation schema 1 binds the account, organization, membersh
 - `fueling.cancel` accepts a submitted or returned fueling with exactly `reason`, an optional explanation encoded as an empty string when absent. Cancellation is terminal and retains the reading with a check marker. Correcting a meter reading remains a fleet decision.
 - A changed revision or intervening decision retains the signed attempt for review with `STALE_REVISION`. A closed reporting month uses `PERIOD_LOCKED`. Neither changes costs or review state. Retries return the original receipt under current authority.
 - The author can request `include_values` on the existing private status read. The default response stays unchanged and contains no receipt identifiers. The optional values include product, unit, quantity, paid centavos and fill. Review history names each revision and keeps original evidence available to the authorized reviewer.
+- Android derives availability from the decision it just read: correction needs `RETURNED` with its values, cancellation needs `SUBMITTED` or `RETURNED`, and neither is offered while an earlier command of the same fueling waits for its answer. `contracts/testdata/enterprise/fueling/fueling-author-v1.psv` fixes the exact signed bytes for both languages.
 
 Rollback closes new author command admission while retaining every accepted revision and its review, receipt and expense. Keep revision-aware reads and posting checks installed.
 

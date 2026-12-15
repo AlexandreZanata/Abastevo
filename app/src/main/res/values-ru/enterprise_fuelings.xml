@@ -91,4 +91,25 @@
     <string name="enterprise_fuelings_review_rejected">Заправка отклонена</string>
     <string name="enterprise_fuelings_review_returned">Возвращено на доработку</string>
     <string name="enterprise_fuelings_review_cancelled">Заправка отменена</string>
+    <string name="enterprise_fuelings_change_correct">Исправить заправку</string>
+    <string name="enterprise_fuelings_change_cancel">Отменить заправку</string>
+    <string name="enterprise_fuelings_change_correction_title">Исправление заправки</string>
+    <string name="enterprise_fuelings_change_correction_copy">Проверьте количество, сумму и бак. Компания получит новую версию, а прежняя останется в истории.</string>
+    <string name="enterprise_fuelings_change_cancellation_title">Отменить эту заправку?</string>
+    <string name="enterprise_fuelings_change_cancellation_copy">Компания сохранит запись и показание счётчика в истории. Это действие нельзя отменить.</string>
+    <string name="enterprise_fuelings_change_cancellation_reason">Причина (необязательно)</string>
+    <string name="enterprise_fuelings_change_sign_correction">Подписать исправление</string>
+    <string name="enterprise_fuelings_change_sign_cancellation">Подписать отмену</string>
+    <string name="enterprise_fuelings_change_back">Вернуться без изменений</string>
+    <string name="enterprise_fuelings_change_saved">Подписано и сохранено на этом устройстве. Компания ещё не приняла решение.</string>
+    <string name="enterprise_fuelings_change_unavailable">Решение компании изменилось. Проверьте его снова перед изменением. Ничего не сохранено.</string>
+    <string name="enterprise_fuelings_change_company_values">Версия %1$d в компании: %2$s</string>
+    <string name="enterprise_fuelings_change_correction_label">Ваше исправление</string>
+    <string name="enterprise_fuelings_change_cancellation_label">Ваша отмена</string>
+    <string name="enterprise_fuelings_change_correction_waiting">Компания видит прежнюю версию, пока исправление не отправлено.</string>
+    <string name="enterprise_fuelings_change_correction_accepted">Компания получила исправление. Проверьте решение после новой проверки.</string>
+    <string name="enterprise_fuelings_change_cancellation_waiting">Компания видит эту заправку, пока отмена не отправлена.</string>
+    <string name="enterprise_fuelings_change_cancellation_accepted">Компания получила отмену.</string>
+    <string name="enterprise_fuelings_change_held">Запись не изменилась. Компания сравнит обе версии.</string>
+    <string name="enterprise_fuelings_change_refused">Компания не приняла это изменение. Запись не изменилась.</string>
 </resources>

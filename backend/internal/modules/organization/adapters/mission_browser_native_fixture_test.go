@@ -41,9 +41,10 @@ func planInBrowser(t *testing.T, x tripState, port int, der []byte, field, corre
 	employee, member := teamDriver(t, x.legalFixtureState, auth.Account.ID)
 	matrixAssign(t, x.deviceFixtureState, matrixPerson{member: member, employee: employee, account: auth.Account.ID}, "OWNER", "ORG", "ACTIVE")
 	org := x.scope.OrgID().String()
+	scenario := os.Getenv("EMP_TRIP021_BROWSER")
 	run := func(phase string) {
 		t.Helper()
-		in, err := json.Marshal(map[string]any{"phase": phase, "field": field, "correction": correction, "incident": os.Getenv("EMP_TRIP021_BROWSER") == "incident", "linked": os.Getenv("EMP_TRIP021_BROWSER") == "linked" || os.Getenv("EMP_TRIP021_BROWSER") == "incident", "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
+		in, err := json.Marshal(map[string]any{"phase": phase, "field": field, "correction": correction, "fueling": scenario == "fueling", "incident": scenario == "incident" || scenario == "fueling", "linked": scenario == "linked" || scenario == "incident" || scenario == "fueling", "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
 			"org": org, "asset": x.vehicle.AssetID, "employee": x.person.employee, "key": key.Key})
 		if err != nil {
 			t.Fatal("could not prepare synthetic manager")
@@ -99,6 +100,29 @@ func missionDocuments(t *testing.T, enabled bool) *mediapg.StorageConfig {
 	}
 	return &mediapg.StorageConfig{Endpoint: endpoint, Bucket: required("BUCKET"), Region: required("REGION"), AllowLoopback: true,
 		Credentials: storage.Credentials{AccessKeyID: required("ACCESS_KEY_ID"), SecretAccessKey: required("SECRET_ACCESS_KEY")}}
+}
+
+// verifyMissionFuelings checks that the corrected purchase keeps the original
+// fact, costs once and that the repeated entry ended without a cost.
+func verifyMissionFuelings(t *testing.T, x tripState) {
+	t.Helper()
+	var history string
+	var expenses int
+	err := x.f.Admin.QueryRow(t.Context(), `SELECT string_agg(h.line,' ' ORDER BY h.paid),
+	  (SELECT count(*) FROM org_expenses c WHERE c.org_id=$1 AND c.origin_kind='FUELING')
+	 FROM (SELECT f.paid_centavos AS paid, f.quantity||'/'||f.paid_centavos||'='||string_agg(e.kind||':'||e.revision||':'||COALESCE(e.corrected_quantity||'/'||e.corrected_paid_centavos,'-'),',' ORDER BY e.sequence) AS line
+	  FROM org_fuelings f JOIN org_fueling_review_entries e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
+	  WHERE f.org_id=$1 AND f.author_membership_id=$2 AND f.asset_id=$3 GROUP BY f.id,f.quantity,f.paid_centavos) h`,
+		x.scope.OrgID().String(), x.person.member, x.vehicle.AssetID).Scan(&history, &expenses)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "50000/32450=SUBMIT:1:-,OPEN:1:-,RETURN:1:-,RESUBMIT:2:48000/31152,OPEN:2:48000/31152,APPROVE:2:48000/31152 " +
+		"50000/34250=SUBMIT:1:-,CANCEL:1:-"
+	if history != want || expenses != 2 {
+		t.Fatalf("fueling history %q with %d cost rows", history, expenses)
+	}
+	t.Log("verified one corrected fueling cost and one cancelled entry")
 }
 
 func verifyMissionCosts(t *testing.T, x tripState, other string, correction, incident bool) {

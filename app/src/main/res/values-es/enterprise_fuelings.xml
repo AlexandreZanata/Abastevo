@@ -91,4 +91,25 @@
     <string name="enterprise_fuelings_review_rejected">Repostaje rechazado</string>
     <string name="enterprise_fuelings_review_returned">Devuelto para corrección</string>
     <string name="enterprise_fuelings_review_cancelled">Repostaje cancelado</string>
+    <string name="enterprise_fuelings_change_correct">Corregir repostaje</string>
+    <string name="enterprise_fuelings_change_cancel">Cancelar repostaje</string>
+    <string name="enterprise_fuelings_change_correction_title">Corrección del repostaje</string>
+    <string name="enterprise_fuelings_change_correction_copy">Revisa la cantidad, el total pagado y el tanque. La empresa recibe una nueva versión y la anterior queda en el historial.</string>
+    <string name="enterprise_fuelings_change_cancellation_title">¿Cancelar este repostaje?</string>
+    <string name="enterprise_fuelings_change_cancellation_copy">La empresa conserva el registro y la lectura del medidor en el historial. No se puede deshacer.</string>
+    <string name="enterprise_fuelings_change_cancellation_reason">Motivo (opcional)</string>
+    <string name="enterprise_fuelings_change_sign_correction">Firmar corrección</string>
+    <string name="enterprise_fuelings_change_sign_cancellation">Firmar cancelación</string>
+    <string name="enterprise_fuelings_change_back">Volver sin cambios</string>
+    <string name="enterprise_fuelings_change_saved">Firmado y guardado en este dispositivo. La empresa aún no ha decidido.</string>
+    <string name="enterprise_fuelings_change_unavailable">La decisión de la empresa cambió. Consúltala de nuevo antes de hacer cambios. No se guardó nada.</string>
+    <string name="enterprise_fuelings_change_company_values">Versión %1$d en la empresa: %2$s</string>
+    <string name="enterprise_fuelings_change_correction_label">Tu corrección</string>
+    <string name="enterprise_fuelings_change_cancellation_label">Tu cancelación</string>
+    <string name="enterprise_fuelings_change_correction_waiting">La empresa ve la versión anterior hasta que se envíe esta corrección.</string>
+    <string name="enterprise_fuelings_change_correction_accepted">La empresa recibió la corrección. Consulta la decisión después de la nueva revisión.</string>
+    <string name="enterprise_fuelings_change_cancellation_waiting">La empresa sigue viendo este repostaje hasta que se envíe la cancelación.</string>
+    <string name="enterprise_fuelings_change_cancellation_accepted">La empresa recibió la cancelación.</string>
+    <string name="enterprise_fuelings_change_held">El registro no cambió. La empresa comparará las dos versiones.</string>
+    <string name="enterprise_fuelings_change_refused">La empresa no aceptó este cambio. El registro no cambió.</string>
 </resources>

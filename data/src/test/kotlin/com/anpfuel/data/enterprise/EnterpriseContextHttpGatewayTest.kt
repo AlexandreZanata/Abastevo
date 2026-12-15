@@ -7,6 +7,9 @@ import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.expense.ExpenseCorrection
 import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
+import com.anpfuel.domain.enterprise.fueling.FillLevel
+import com.anpfuel.domain.enterprise.fueling.FuelProduct
+import com.anpfuel.domain.enterprise.fueling.FuelingRevisionValues
 import com.anpfuel.data.enterprise.expense.EnterpriseExpenseHttpGateway
 import com.anpfuel.data.enterprise.fueling.EnterpriseFuelingHttpGateway
 import com.anpfuel.domain.portable.PortableAuth
@@ -80,8 +83,9 @@ class EnterpriseContextHttpGatewayTest {
     private fun error(value: EnterpriseAccessError, result: EnterpriseAccessResult<*>) = assertEquals(EnterpriseAccessResult.Err(value), result)
 
     @Test fun `own fueling decisions only disclose the matching synthetic record with the company proof`() = runBlocking {
+        fun values() = JSONObject().put("product", "DIESEL_S10").put("unit", "L").put("quantity", "50000").put("paid_centavos", "32450").put("fill", "FULL")
         fun review() = JSONObject().put("fueling_id", c).put("sequence", 3).put("revision", 1).put("state", "RETURNED")
-            .put("reason", "Conferir os litros").put("recorded_at", "2026-11-15T16:00:00Z").put("data_mode", "SYNTHETIC")
+            .put("reason", "Conferir os litros").put("recorded_at", "2026-11-15T16:00:00Z").put("data_mode", "SYNTHETIC").put("values", values())
         var reply = review()
         var status = 200
         val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true)
@@ -94,7 +98,8 @@ class EnterpriseContextHttpGatewayTest {
         assertEquals("Conferir os litros", decision.reason)
         val request = fixture.requests.last()
         assertEquals("/v1/orgs/$a/fuelings/$c/mine/read", request.url.encodedPath)
-        assertEquals(0, body(request).length())
+        assertEquals("""{"include_values":true}""", body(request).toString())
+        assertEquals(FuelingRevisionValues(FuelProduct.DIESEL_S10, 50_000, 32_450, FillLevel.FULL), decision.values)
         assertNotNull(request.header("X-CSRF"))
         assertNotNull(request.header("Cookie"))
         assertNull(request.header("Authorization"))
@@ -103,7 +108,10 @@ class EnterpriseContextHttpGatewayTest {
             error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
         }
         for (bad in listOf(review().put("state", "APPROVED"), review().put("state", "OTHER"), review().put("reason", ""),
-            review().put("revision", 0), review().put("sequence", "3"), review().put("extra", a), review().put("recorded_at", "yesterday"))) {
+            review().put("revision", 0), review().put("sequence", "3"), review().put("extra", a), review().put("recorded_at", "yesterday"),
+            review().apply { remove("values") }, review().put("values", values().put("unit", "M3")), review().put("values", values().put("quantity", 50000)),
+            review().put("values", values().put("quantity", "0")), review().put("values", values().put("paid_centavos", "-1")),
+            review().put("values", values().put("fill", "HALF")), review().put("values", values().put("receipt_document_id", a)))) {
             reply = bad
             error(EnterpriseAccessError.UNAVAILABLE, gateway.read(summary(), c))
         }

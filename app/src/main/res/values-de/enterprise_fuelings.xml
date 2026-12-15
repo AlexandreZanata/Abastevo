@@ -91,4 +91,25 @@
     <string name="enterprise_fuelings_review_rejected">Tankvorgang abgelehnt</string>
     <string name="enterprise_fuelings_review_returned">Zur Korrektur zurückgegeben</string>
     <string name="enterprise_fuelings_review_cancelled">Tankvorgang storniert</string>
+    <string name="enterprise_fuelings_change_correct">Tankvorgang korrigieren</string>
+    <string name="enterprise_fuelings_change_cancel">Tankvorgang stornieren</string>
+    <string name="enterprise_fuelings_change_correction_title">Korrektur des Tankvorgangs</string>
+    <string name="enterprise_fuelings_change_correction_copy">Prüfen Sie Menge, Gesamtbetrag und Tank. Das Unternehmen erhält eine neue Version, die vorherige bleibt im Verlauf.</string>
+    <string name="enterprise_fuelings_change_cancellation_title">Diesen Tankvorgang stornieren?</string>
+    <string name="enterprise_fuelings_change_cancellation_copy">Das Unternehmen behält den Eintrag und den Zählerstand im Verlauf. Das lässt sich nicht rückgängig machen.</string>
+    <string name="enterprise_fuelings_change_cancellation_reason">Grund (optional)</string>
+    <string name="enterprise_fuelings_change_sign_correction">Korrektur signieren</string>
+    <string name="enterprise_fuelings_change_sign_cancellation">Stornierung signieren</string>
+    <string name="enterprise_fuelings_change_back">Ohne Änderung zurück</string>
+    <string name="enterprise_fuelings_change_saved">Signiert und auf diesem Gerät gespeichert. Das Unternehmen hat noch nicht entschieden.</string>
+    <string name="enterprise_fuelings_change_unavailable">Die Entscheidung des Unternehmens hat sich geändert. Rufen Sie sie vor einer Änderung erneut ab. Es wurde nichts gespeichert.</string>
+    <string name="enterprise_fuelings_change_company_values">Version %1$d im Unternehmen: %2$s</string>
+    <string name="enterprise_fuelings_change_correction_label">Ihre Korrektur</string>
+    <string name="enterprise_fuelings_change_cancellation_label">Ihre Stornierung</string>
+    <string name="enterprise_fuelings_change_correction_waiting">Das Unternehmen sieht die vorherige Version, bis diese Korrektur gesendet ist.</string>
+    <string name="enterprise_fuelings_change_correction_accepted">Das Unternehmen hat die Korrektur erhalten. Rufen Sie die Entscheidung nach der neuen Prüfung ab.</string>
+    <string name="enterprise_fuelings_change_cancellation_waiting">Das Unternehmen sieht diesen Tankvorgang, bis die Stornierung gesendet ist.</string>
+    <string name="enterprise_fuelings_change_cancellation_accepted">Das Unternehmen hat die Stornierung erhalten.</string>
+    <string name="enterprise_fuelings_change_held">Der Eintrag hat sich nicht geändert. Das Unternehmen vergleicht beide Versionen.</string>
+    <string name="enterprise_fuelings_change_refused">Das Unternehmen hat diese Änderung nicht angenommen. Der Eintrag hat sich nicht geändert.</string>
 </resources>

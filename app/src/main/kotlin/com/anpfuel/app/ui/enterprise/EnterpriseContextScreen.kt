@@ -451,6 +451,9 @@ fun EnterpriseContextScreen(
             onReview = { fueling ->
                 if (fuelingsMatch && currentGesture()) fuelingViewModel.review(fueling, renderedEpoch, fuelingState.generation)
             },
+            onChange = { fueling, form ->
+                if (fuelingsMatch && currentGesture()) fuelingViewModel.change(fueling, form, renderedEpoch, fuelingState.generation)
+            },
         ) else if (showTrips && resumed && renderedSelected != null && !choosing &&
             tripsFor?.partition == renderedSelected.partition && tripsFor?.membershipId == renderedSelected.membershipId) TripPanel(
             // A source loss clears the owner; keep only its safe message and withhold every trip fact.

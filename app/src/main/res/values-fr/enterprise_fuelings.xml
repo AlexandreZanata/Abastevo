@@ -91,4 +91,25 @@
     <string name="enterprise_fuelings_review_rejected">Plein refusé</string>
     <string name="enterprise_fuelings_review_returned">Renvoyé pour correction</string>
     <string name="enterprise_fuelings_review_cancelled">Plein annulé</string>
+    <string name="enterprise_fuelings_change_correct">Corriger le plein</string>
+    <string name="enterprise_fuelings_change_cancel">Annuler le plein</string>
+    <string name="enterprise_fuelings_change_correction_title">Correction du plein</string>
+    <string name="enterprise_fuelings_change_correction_copy">Vérifiez la quantité, le total payé et le réservoir. L’entreprise reçoit une nouvelle version et la précédente reste dans l’historique.</string>
+    <string name="enterprise_fuelings_change_cancellation_title">Annuler ce plein ?</string>
+    <string name="enterprise_fuelings_change_cancellation_copy">L’entreprise conserve l’enregistrement et le relevé du compteur dans l’historique. Cette action est irréversible.</string>
+    <string name="enterprise_fuelings_change_cancellation_reason">Motif (facultatif)</string>
+    <string name="enterprise_fuelings_change_sign_correction">Signer la correction</string>
+    <string name="enterprise_fuelings_change_sign_cancellation">Signer l’annulation</string>
+    <string name="enterprise_fuelings_change_back">Revenir sans modifier</string>
+    <string name="enterprise_fuelings_change_saved">Signé et enregistré sur cet appareil. L’entreprise n’a pas encore décidé.</string>
+    <string name="enterprise_fuelings_change_unavailable">La décision de l’entreprise a changé. Consultez-la avant de modifier. Rien n’a été enregistré.</string>
+    <string name="enterprise_fuelings_change_company_values">Version %1$d dans l’entreprise : %2$s</string>
+    <string name="enterprise_fuelings_change_correction_label">Votre correction</string>
+    <string name="enterprise_fuelings_change_cancellation_label">Votre annulation</string>
+    <string name="enterprise_fuelings_change_correction_waiting">L’entreprise voit la version précédente jusqu’à l’envoi de cette correction.</string>
+    <string name="enterprise_fuelings_change_correction_accepted">L’entreprise a reçu la correction. Consultez la décision après le nouvel examen.</string>
+    <string name="enterprise_fuelings_change_cancellation_waiting">L’entreprise voit encore ce plein jusqu’à l’envoi de l’annulation.</string>
+    <string name="enterprise_fuelings_change_cancellation_accepted">L’entreprise a reçu l’annulation.</string>
+    <string name="enterprise_fuelings_change_held">L’enregistrement n’a pas changé. L’entreprise comparera les deux versions.</string>
+    <string name="enterprise_fuelings_change_refused">L’entreprise n’a pas accepté cette modification. L’enregistrement n’a pas changé.</string>
 </resources>

@@ -91,4 +91,25 @@
     <string name="enterprise_fuelings_review_rejected">加油记录已拒绝</string>
     <string name="enterprise_fuelings_review_returned">已退回修改</string>
     <string name="enterprise_fuelings_review_cancelled">加油记录已取消</string>
+    <string name="enterprise_fuelings_change_correct">更正加油记录</string>
+    <string name="enterprise_fuelings_change_cancel">取消加油记录</string>
+    <string name="enterprise_fuelings_change_correction_title">加油记录更正</string>
+    <string name="enterprise_fuelings_change_correction_copy">请核对数量、支付总额和油箱。公司会收到新版本，原版本保留在历史记录中。</string>
+    <string name="enterprise_fuelings_change_cancellation_title">取消这条加油记录？</string>
+    <string name="enterprise_fuelings_change_cancellation_copy">公司会在历史记录中保留该记录和仪表读数。此操作无法撤销。</string>
+    <string name="enterprise_fuelings_change_cancellation_reason">原因（可选）</string>
+    <string name="enterprise_fuelings_change_sign_correction">签署更正</string>
+    <string name="enterprise_fuelings_change_sign_cancellation">签署取消</string>
+    <string name="enterprise_fuelings_change_back">不更改并返回</string>
+    <string name="enterprise_fuelings_change_saved">已签署并保存在此设备上。公司尚未作出决定。</string>
+    <string name="enterprise_fuelings_change_unavailable">公司的决定已变化。更改前请重新查看。未保存任何内容。</string>
+    <string name="enterprise_fuelings_change_company_values">公司的第 %1$d 版：%2$s</string>
+    <string name="enterprise_fuelings_change_correction_label">您的更正</string>
+    <string name="enterprise_fuelings_change_cancellation_label">您的取消</string>
+    <string name="enterprise_fuelings_change_correction_waiting">在此更正发送之前，公司看到的是原版本。</string>
+    <string name="enterprise_fuelings_change_correction_accepted">公司已收到更正。请在重新审核后查看决定。</string>
+    <string name="enterprise_fuelings_change_cancellation_waiting">在取消发送之前，公司仍会看到这条加油记录。</string>
+    <string name="enterprise_fuelings_change_cancellation_accepted">公司已收到取消。</string>
+    <string name="enterprise_fuelings_change_held">记录没有变化。公司将比较两个版本。</string>
+    <string name="enterprise_fuelings_change_refused">公司未接受此更改。记录没有变化。</string>
 </resources>

@@ -106,7 +106,8 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 	}
 	var first, reassigned string
 	scenario := os.Getenv("EMP_TRIP021_BROWSER")
-	incident := scenario == "incident"
+	refuel := scenario == "fueling"
+	incident := scenario == "incident" || refuel
 	correction := scenario == "correction" || scenario == "linked" || incident
 	field := correction || os.Getenv("EMP_TRIP021_BROWSER") == "field"
 	review := field || os.Getenv("EMP_TRIP021_BROWSER") == "review"
@@ -357,6 +358,12 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 				if incident {
 					want.operations++
 					want.acks++
+				}
+				if refuel {
+					// The repeated purchase, its cancellation and the correction, each accepted once.
+					want.operations += 3
+					want.acks += 3
+					verifyMissionFuelings(t, x)
 				}
 				verifyMissionCosts(t, x, orgB, correction, incident)
 			}

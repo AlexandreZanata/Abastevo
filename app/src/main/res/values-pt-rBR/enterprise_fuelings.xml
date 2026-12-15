@@ -91,4 +91,25 @@
     <string name="enterprise_fuelings_review_rejected">Abastecimento rejeitado</string>
     <string name="enterprise_fuelings_review_returned">Devolvido para correção</string>
     <string name="enterprise_fuelings_review_cancelled">Abastecimento cancelado</string>
+    <string name="enterprise_fuelings_change_correct">Corrigir abastecimento</string>
+    <string name="enterprise_fuelings_change_cancel">Cancelar abastecimento</string>
+    <string name="enterprise_fuelings_change_correction_title">Correção do abastecimento</string>
+    <string name="enterprise_fuelings_change_correction_copy">Confira a quantidade, o total pago e o tanque. A empresa recebe uma nova versão e a anterior fica no histórico.</string>
+    <string name="enterprise_fuelings_change_cancellation_title">Cancelar este abastecimento?</string>
+    <string name="enterprise_fuelings_change_cancellation_copy">A empresa mantém o registro e a leitura do medidor no histórico. Não é possível desfazer.</string>
+    <string name="enterprise_fuelings_change_cancellation_reason">Motivo (opcional)</string>
+    <string name="enterprise_fuelings_change_sign_correction">Assinar correção</string>
+    <string name="enterprise_fuelings_change_sign_cancellation">Assinar cancelamento</string>
+    <string name="enterprise_fuelings_change_back">Voltar sem alterar</string>
+    <string name="enterprise_fuelings_change_saved">Assinado e salvo neste aparelho. A empresa ainda não decidiu.</string>
+    <string name="enterprise_fuelings_change_unavailable">A decisão da empresa mudou. Consulte de novo antes de alterar. Nada foi salvo.</string>
+    <string name="enterprise_fuelings_change_company_values">Versão %1$d na empresa: %2$s</string>
+    <string name="enterprise_fuelings_change_correction_label">Sua correção</string>
+    <string name="enterprise_fuelings_change_cancellation_label">Seu cancelamento</string>
+    <string name="enterprise_fuelings_change_correction_waiting">A empresa vê a versão anterior até esta correção ser enviada.</string>
+    <string name="enterprise_fuelings_change_correction_accepted">A empresa recebeu a correção. Consulte a decisão depois da nova análise.</string>
+    <string name="enterprise_fuelings_change_cancellation_waiting">A empresa ainda vê este abastecimento até o cancelamento ser enviado.</string>
+    <string name="enterprise_fuelings_change_cancellation_accepted">A empresa recebeu o cancelamento.</string>
+    <string name="enterprise_fuelings_change_held">O registro não mudou. A empresa vai comparar as duas versões.</string>
+    <string name="enterprise_fuelings_change_refused">A empresa não aceitou esta alteração. O registro não mudou.</string>
 </resources>

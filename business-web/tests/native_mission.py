@@ -63,6 +63,26 @@ def return_expense(page):
     print("PASS web returned the first expense revision", flush=True)
 
 
+PUMP_REASON = "A bomba mostra 48 litros"
+
+
+def return_fueling(page):
+    page.locator("#fuels-load").click()
+    expect(page.locator("#fuels-list button")).to_have_count(2)
+    print("Web listed both purchases", flush=True)
+    page.locator("#fuels-list li").filter(has_text="324,50").locator("button").click()
+    expect(page.locator("#fuels-fields")).to_contain_text("50 L")
+    expect(page.locator("#fuels-fields")).to_contain_text("Possível duplicidade")
+    print("Web opened the first purchase as a possible duplicate", flush=True)
+    page.locator("#fuels-begin").click()
+    page.locator("#fuels-action").select_option("RETURN")
+    page.locator("#fuels-reason").fill(PUMP_REASON)
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#fuels-decision button").click()
+    expect(page.locator("#fuels-history")).to_contain_text(PUMP_REASON)
+    print("PASS web returned the first fueling revision", flush=True)
+
+
 def check_photo(page, selector):
     with page.expect_download() as downloaded:
         page.locator(selector).click()
@@ -72,7 +92,7 @@ def check_photo(page, selector):
     artifact.delete()
 
 
-def verify_field(page, correction, linked, incident):
+def verify_field(page, correction, linked, incident, fueling):
     page.locator("#checks-load").click()
     expect(page.locator("#checks-runs button")).to_have_count(1)
     page.locator("#checks-runs button").click()
@@ -95,7 +115,7 @@ def verify_field(page, correction, linked, incident):
         expect(page.locator("#checks-history")).to_contain_text("Reparo sintético conferido")
         expect(page.locator("#checks-decide-form")).to_be_hidden()
         print("PASS web checked the incident evidence and resolved the reported damage", flush=True)
-    for area, amount, decision in [("fuels", "324,50", "Aprovado"), ("expenses", "12,50", "Aprovada")]:
+    for area, amount, decision in [("fuels", "311,52" if fueling else "324,50", "Aprovado"), ("expenses", "12,50", "Aprovada")]:
         prefix = "#" + area + "-"
         page.locator(prefix + "load").click()
         expect(page.locator(prefix + "list button")).to_have_count(1)
@@ -106,6 +126,15 @@ def verify_field(page, correction, linked, incident):
             expect(page.locator("#expenses-fields")).to_contain_text("10,00")
             expect(page.locator("#expenses-history")).to_contain_text(TOLL_REASON)
             print("PASS web received the corrected company share for the same toll", flush=True)
+        if area == "fuels" and fueling:
+            expect(page.locator("#fuels-heading")).to_contain_text("versão 2")
+            expect(page.locator("#fuels-fields")).to_contain_text("48 L")
+            expect(page.locator("#fuels-fields")).to_contain_text("Sem suspeita pendente")
+            history = page.locator("#fuels-history li")
+            expect(history).to_have_count(4)
+            expect(history.first).to_contain_text("324,50")
+            expect(page.locator("#fuels-history")).to_contain_text(PUMP_REASON)
+            print("PASS web received the signed correction beside the original purchase", flush=True)
         print("Web opened", area, flush=True)
         check_photo(page, prefix + "attachments button")
         print("Web checked synthetic receipt", area, flush=True)
@@ -173,9 +202,11 @@ def main():
         if data["phase"] in ("return", "approve"):
             review(page, data["phase"])
             if data["field"] and data["phase"] == "approve":
-                verify_field(page, data["correction"], data["linked"], data["incident"])
+                verify_field(page, data["correction"], data["linked"], data["incident"], data["fueling"])
             if data["correction"] and data["phase"] == "return":
                 return_expense(page)
+                if data["fueling"]:
+                    return_fueling(page)
         elif data["phase"] == "plan":
             expect(page.locator("#mission-create")).to_be_visible()
             if data["field"]:
@@ -200,13 +231,14 @@ def main():
                 expect(activation).to_be_visible()
                 expect(activation).to_contain_text("Missões concluídas1 de 2 criadas")
                 expect(activation).to_contain_text("Da criação da empresa à primeira missão concluída")
-                # Only the nine eligible receipts count. The inspection and
-                # incident are outside the dashboard's sync allowlist.
-                expect(activation).to_contain_text("Envios aceitos9")
+                # Only the eligible submissions count. The inspection, incident,
+                # correction and cancellation are outside the sync allowlist.
+                expect(activation).to_contain_text("Envios aceitos" + ("10" if data["fueling"] else "9"))
                 print("PASS web verified server-confirmed activation metrics", flush=True)
-                approved = "334,50" if data["correction"] else "337,00"
+                fuel = "311,52" if data["fueling"] else "324,50"
+                approved = "321,52" if data["fueling"] else "334,50" if data["correction"] else "337,00"
                 totals = page.locator("#intel-kpi-list li")
-                expect(totals.filter(has_text="Gasto com combustível")).to_contain_text("324,50")
+                expect(totals.filter(has_text="Gasto com combustível")).to_contain_text(fuel)
                 expect(totals.filter(has_text="Custo operacional total")).to_contain_text(approved)
                 page.locator("#intel-dimension").select_option("ASSET")
                 expect(activation).to_be_hidden()

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.EnterpriseSessionFence
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
+import com.anpfuel.application.enterprise.fueling.FuelingAuthorForm
 import com.anpfuel.application.enterprise.fueling.FuelingFlow
 import com.anpfuel.application.enterprise.fueling.FuelingForm
 import com.anpfuel.application.enterprise.fueling.FuelingWarnings
@@ -70,6 +71,9 @@ class FuelingViewModel @Inject constructor(
     fun sendNow(renderedEpoch: Long, generation: Long) = action(renderedEpoch, generation, online = true) { flow.sendNow(renderedEpoch, generation) }
     fun review(fuelingId: String, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation, online = true) { flow.review(fuelingId, renderedEpoch, generation) }
+    /** UC-FUEL-03/04: signed and saved offline; the company answers later. */
+    fun change(fuelingId: String, form: FuelingAuthorForm, renderedEpoch: Long, generation: Long) =
+        action(renderedEpoch, generation) { flow.change(fuelingId, form, renderedEpoch, generation) }
     fun openFueling(fuelingId: String?, renderedEpoch: Long, generation: Long) {
         if (isCurrent(renderedEpoch, generation)) flow.openFueling(fuelingId, renderedEpoch, generation)
     }

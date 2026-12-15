@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,6 +30,7 @@ import com.anpfuel.application.enterprise.fleet.MyAssetsViewState
 import com.anpfuel.application.enterprise.fueling.FuelingForm
 import com.anpfuel.application.enterprise.fueling.FuelingViewState
 import com.anpfuel.application.enterprise.fueling.FuelingWarnings
+import com.anpfuel.application.enterprise.fueling.FuelingAuthorForm
 import com.anpfuel.data.local.ocr.MlKitImagePriceOcr
 import com.anpfuel.domain.enterprise.EnterpriseDeviceClock
 import com.anpfuel.domain.enterprise.EnterprisePartition
@@ -81,6 +84,7 @@ class EnterpriseFuelingPresentationDeviceTest {
     private class Calls {
         val saved = mutableListOf<Pair<FuelingForm, ReceiptDraft?>>()
         val reviews = mutableListOf<String>()
+        val changes = mutableListOf<Pair<String, FuelingAuthorForm>>()
         var sends = 0
     }
 
@@ -120,7 +124,7 @@ class EnterpriseFuelingPresentationDeviceTest {
                     FuelingPanel(current, connected, assets, {}, {}, {}, {}, { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
                         { _, form, draft -> calls.saved += form to draft },
                         { form -> FuelingWarnings(form.paidTotal == "970,00", emptyList()) }, { calls.sends++ },
-                        capture = capture, onReview = { calls.reviews += it })
+                        capture = capture, onReview = { calls.reviews += it }, onChange = { id, form -> calls.changes += id to form })
                 }
             }
         }
@@ -181,6 +185,91 @@ class EnterpriseFuelingPresentationDeviceTest {
         update(state())
         compose.onNodeWithTag("enterprise-fueling-review-refresh").assertDoesNotExist()
         assertTrue(calls.saved.isEmpty() && calls.sends == 0)
+    }
+
+    private fun decision(state: FuelingReviewState, revision: Long = 1, sequence: Long = 3, quantity: Long = 50_000, paid: Long = 32_450, fill: FillLevel = FillLevel.FULL) =
+        FuelingAuthorReview(id(110), state, revision, sequence, if (state == FuelingReviewState.RETURNED) "A bomba mostra 48 litros" else "",
+            Instant.parse("2026-11-15T17:00:00Z"), FuelingRevisionValues(FuelProduct.DIESEL_S10, quantity, paid, fill))
+    private fun change(operation: EnterpriseOperation, result: String? = null, code: String? = null): FuelingView {
+        val answer = result?.let { OperationAcknowledgement.parse(("""{"schema_version":1,"operation_id":"${operation.operationId}","payload_digest":"${operation.payloadDigest}",""" +
+            """"result":"$it","code":${code?.let { c -> "\"$c\"" } ?: "null"},"entity_revision":${if (it == "ACCEPTED") "2" else "null"},"received_at":"2026-11-15T17:30:00Z",""" +
+            """"review_item_id":${if (it == "ACCEPTED_FOR_REVIEW") "\"${id(108)}\"" else "null"},"warnings":[]}""").toByteArray(), operation) }
+        return FuelingPresentation.views(listOf(EnterpriseQueueEntry(this.operation, acknowledgement = ack()), EnterpriseQueueEntry(operation, acknowledgement = answer))).single()
+    }
+    private val envelope get() = FuelingEnvelope(SyncBinding.of(id(1), "https://example.invalid", id(2)), id(3), id(4), id(120),
+        TimeDeclaration(EnterpriseTime.parseInstant("2026-11-15T17:10:00Z"), "UTC", 0))
+
+    @Test fun aReturnedFuelingIsCorrectedOfflineFromTheCompanyValuesAndIsNotShownApproved() {
+        val returned = state(accepted = true).copy(authorReview = decision(FuelingReviewState.RETURNED))
+        val (calls, update) = render(returned, connected = false)
+        compose.onNodeWithTag("enterprise-fueling-correct").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("enterprise-fueling-correction-reason").assertTextContains("A bomba mostra 48 litros", substring = true)
+        compose.onNodeWithTag("enterprise-fueling-correction-quantity").assertTextContains("50")
+        compose.onNodeWithTag("enterprise-fueling-correction-paid").assertTextContains("324,5")
+        compose.onNodeWithTag("enterprise-fueling-correction-quantity").performScrollTo().performTextReplacement("48")
+        compose.onNodeWithTag("enterprise-fueling-correction-paid").performScrollTo().performTextReplacement("311,52")
+        compose.onNodeWithTag("enterprise-fueling-correction-fill-PARTIAL").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-fueling-correction-sign").performScrollTo().assertIsEnabled().performClick()
+        val (fueling, form) = calls.changes.single()
+        form as FuelingAuthorForm.Correction
+        assertEquals(listOf(id(110), "48", "311,52", "PARTIAL"), listOf(fueling, form.quantity, form.paidTotal, form.fill.name))
+
+        val operation = FuelingAuthorOperations.correct(envelope, id(110), 1, "48000", "31152", FillLevel.PARTIAL)
+        update(returned.copy(fuelings = listOf(change(operation)), lastChange = id(120)))
+        compose.onNodeWithTag("enterprise-fueling-correction").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-fueling-saved", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-fueling-feedback").assertTextContains("ainda não decidiu", substring = true)
+        compose.onNodeWithTag("enterprise-fueling-change-state").performScrollTo().assertTextContains("versão anterior", substring = true)
+        compose.onNodeWithTag("enterprise-fueling-correct").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-fueling-author-cancel").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-fueling-send").performScrollTo().assertIsNotEnabled()
+
+        update(returned.copy(fuelings = listOf(change(operation, "ACCEPTED"))))
+        compose.onNodeWithTag("enterprise-fueling-review").performScrollTo().assertTextEquals("Revisão: aguardando aprovação")
+        compose.onNodeWithTag("enterprise-fueling-change-state").performScrollTo().assertTextContains("recebeu a correção", substring = true)
+        compose.onAllNodesWithText("Abastecimento aprovado").assertCountEquals(0)
+        update(returned.copy(fuelings = listOf(change(operation, "ACCEPTED")), authorReview = decision(FuelingReviewState.APPROVED, 2, 6, 48_000, 31_152, FillLevel.PARTIAL)))
+        compose.onNodeWithTag("enterprise-fueling-review").performScrollTo().assertTextEquals("Abastecimento aprovado")
+        compose.onNodeWithTag("enterprise-fueling-review-values").assertTextContains("Versão 2 na empresa: 48 L · R$ 311,52", substring = true)
+        update(returned.copy(openFuelingId = null, authorReview = null, fuelings = listOf(change(operation, "ACCEPTED"))))
+        compose.onNodeWithText("48 L · R$ 311,52").assertExists()
+    }
+
+    @Test fun aStaleOrLockedCorrectionKeepsBothVersionsAndAsksForTheCurrentDecision() {
+        val operation = FuelingAuthorOperations.correct(envelope, id(110), 1, "48000", "31152", FillLevel.PARTIAL)
+        val base = state(accepted = true)
+        val (_, update) = render(base.copy(fuelings = listOf(change(operation, "ACCEPTED_FOR_REVIEW", "STALE_REVISION"))))
+        compose.onNodeWithTag("enterprise-fueling-detail-paid").assertTextEquals("Total pago: R$ 970")
+        compose.onNodeWithTag("enterprise-fueling-change").performScrollTo()
+        compose.onNodeWithText("48 L · R$ 311,52 · Parcial").assertExists()
+        compose.onNodeWithTag("enterprise-fueling-change-state").assertTextContains("O registro não mudou", substring = true)
+        compose.onNodeWithTag("enterprise-fueling-change-sync", useUnmergedTree = true).onChildren().assertAny(hasText("O registro mudou antes do recebimento", substring = true))
+        compose.onNodeWithTag("enterprise-fueling-correct").assertDoesNotExist()
+        update(base.copy(fuelings = listOf(change(operation, "ACCEPTED_FOR_REVIEW", "PERIOD_LOCKED"))))
+        compose.onNodeWithTag("enterprise-fueling-change-sync", useUnmergedTree = true).onChildren().assertAny(hasText("O período estava bloqueado", substring = true))
+        compose.onAllNodesWithText("Abastecimento aprovado").assertCountEquals(0)
+    }
+
+    @Test fun aCancellationNeedsItsOwnConfirmationAndEndsTheFueling() {
+        val submitted = state(accepted = true).copy(authorReview = decision(FuelingReviewState.SUBMITTED, sequence = 1))
+        val (calls, update) = render(submitted)
+        compose.onNodeWithTag("enterprise-fueling-correct").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-fueling-author-cancel").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-fueling-change-back").performScrollTo().performClick()
+        assertTrue(calls.changes.isEmpty())
+        compose.onNodeWithTag("enterprise-fueling-author-cancel").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-fueling-cancellation-reason").performScrollTo().performTextInput("Lançado no veículo errado")
+        update(submitted.copy(changeUnavailable = true))
+        compose.onNodeWithTag("enterprise-fueling-feedback").assertTextContains("Consulte de novo", substring = true)
+        compose.onNodeWithTag("enterprise-fueling-cancellation-sign").performScrollTo().performClick()
+        assertEquals("Lançado no veículo errado", (calls.changes.single().second as FuelingAuthorForm.Cancellation).reason)
+        val operation = FuelingAuthorOperations.cancel(envelope, id(110), 1, "Lançado no veículo errado")
+        update(submitted.copy(fuelings = listOf(change(operation, "ACCEPTED")), authorReview = null, lastChange = id(120)))
+        compose.onNodeWithTag("enterprise-fueling-review").performScrollTo().assertTextEquals("Abastecimento cancelado")
+        compose.onNodeWithTag("enterprise-fueling-review-refresh").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-fueling-author-cancel").assertDoesNotExist()
+        update(submitted.copy(authorReview = decision(FuelingReviewState.IN_REVIEW, sequence = 2)))
+        compose.onNodeWithTag("enterprise-fueling-author-cancel").assertDoesNotExist()
     }
 
     @Test fun acceptanceFollowsTheReceiptAndTheReceiptPhotoKeepsItsOwnProgress() {

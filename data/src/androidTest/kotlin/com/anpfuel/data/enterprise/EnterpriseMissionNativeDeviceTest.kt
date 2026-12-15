@@ -16,8 +16,10 @@ import com.anpfuel.application.enterprise.expense.ExpenseFlow
 import com.anpfuel.application.enterprise.expense.ExpenseForm
 import com.anpfuel.application.enterprise.expense.ExpensePayer
 import com.anpfuel.application.enterprise.fleet.EnterpriseReferenceService
+import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingAuthorProducer
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingProducer
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingService
+import com.anpfuel.application.enterprise.fueling.FuelingAuthorForm
 import com.anpfuel.application.enterprise.fueling.FuelingFlow
 import com.anpfuel.application.enterprise.fueling.FuelingForm
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueRegistry
@@ -47,7 +49,10 @@ import com.anpfuel.data.enterprise.fleet.EnterpriseReferenceHttpClient
 import com.anpfuel.data.enterprise.fleet.ProtectedReferenceCacheStore
 import com.anpfuel.data.enterprise.fueling.EnterpriseFuelingHttpGateway
 import com.anpfuel.data.enterprise.fueling.ProtectedFuelingStore
+import com.anpfuel.domain.enterprise.fueling.FuelingAuthorReview
+import com.anpfuel.domain.enterprise.fueling.FuelingReviewLine
 import com.anpfuel.domain.enterprise.fueling.FuelingReviewState
+import com.anpfuel.domain.enterprise.fueling.FuelingRevisionValues
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseQueue
 import com.anpfuel.data.enterprise.trip.EnterpriseMissionHttpGateway
 import com.anpfuel.data.enterprise.trip.ProtectedMissionStore
@@ -132,6 +137,8 @@ import org.junit.runner.RunWith
  * vehicle costs, each with a different synthetic JPEG. Both are reopened and delivered during stage 5.
  * Optional enterpriseIncident=1 reports one damage offline and adds a third, synthetic image after the report.
  * Optional enterpriseTripCosts=1 names the selected trip on both cost envelopes, including after a restart.
+ * Optional enterpriseFuelingReview=1 types the purchase a second time by mistake, then signs the correction the
+ * company asked for and cancels the repeated entry (B-BR-EMP-635) in stage 6 and checks both answers in stage 7.
  * Optional enterpriseExpenseReview=1 also checks the returned toll and its correction during stages 6 and 7.
  */
 @RunWith(AndroidJUnit4::class)
@@ -334,6 +341,7 @@ class EnterpriseMissionNativeDeviceTest {
                 check(withField)
                 graph.verifyExpense(a, correct = true)
             }
+            if (graph.withFuelingReview) graph.correctFueling(a, fixture.organizations.last())
             val original = graph.trip(a).trip
             val flow = graph.openReview(a, original.tripId)
             try {
@@ -448,7 +456,7 @@ class EnterpriseMissionNativeDeviceTest {
         private val hints = EnterpriseTripStartHints()
         val delivery = EnterpriseQueueService(source, queue, EnterpriseOperationHttpClient(http, source, signer, SyncLimits.DEFAULT),
             EnterpriseQueueRegistry(*EnterpriseTripProducers.all(hints), *EnterpriseMissionProducers.all(),
-                *EnterpriseChecklistProducers.all(), EnterpriseFuelingProducer(), EnterpriseExpenseProducer(), EnterpriseIncidentProducer()), clock::read,
+                *EnterpriseChecklistProducers.all(), EnterpriseFuelingProducer(), *EnterpriseFuelingAuthorProducer.all(), EnterpriseExpenseProducer(), EnterpriseIncidentProducer()), clock::read,
             entropy = { 0L }, retryPolicy = QueueRetryPolicy(2_000, 8_000))
         private val tripStore = ProtectedTripStore(persistence)
         private val missionStore = ProtectedMissionStore(persistence)
@@ -500,6 +508,7 @@ class EnterpriseMissionNativeDeviceTest {
             return ReceiptDraft(accepted.original, ReceiptLegibility.assess(sample))
         }
 
+        val withFuelingReview = InstrumentationRegistry.getArguments().getString("enterpriseFuelingReview") == "1"
         private val withIncident = InstrumentationRegistry.getArguments().getString("enterpriseIncident") == "1"
         private val fileCount = if (withIncident) 3 else 2
 
@@ -521,6 +530,12 @@ class EnterpriseMissionNativeDeviceTest {
                 fuels.record(choice, FuelingForm(FuelProduct.DIESEL_S10, "50", "324,50", null, "6,490", FillLevel.PARTIAL,
                     Payer.COMPANY, PaymentMethod.FUEL_CARD, reading, "Posto sintético", linkedTripId = selectedTrip), receipt(1), fence.epoch, fuels.state.value.generation)
                 assertNotNull("The fueling was not saved", fuels.state.value.lastSaved)
+                if (withFuelingReview) {
+                    val first = fuels.state.value.lastSaved
+                    fuels.record(choice, FuelingForm(FuelProduct.DIESEL_S10, "50", "342,50", null, null, FillLevel.PARTIAL,
+                        Payer.COMPANY, PaymentMethod.FUEL_CARD, reading, "Posto sintético"), null, fence.epoch, fuels.state.value.generation)
+                    assertTrue("The repeated entry was not saved", fuels.state.value.lastSaved != first)
+                }
                 expenses.open(a.context(fixture), fence.epoch)
                 if (selectedTrip != null) assertTrue(expenses.state.value.tripOptions.single { it.assetId == a.asset }.tripId == selectedTrip)
                 expenses.record(choice, ExpenseForm("TOLL", "12,50", "12,50", ExpensePayer.EMPLOYEE, linkedTripId = selectedTrip),
@@ -541,7 +556,10 @@ class EnterpriseMissionNativeDeviceTest {
         suspend fun checkCosts(a: Organization, b: Organization, stored: Boolean) {
             val expected = if (stored) EnterpriseSyncStatus.ACCEPTED else EnterpriseSyncStatus.SAVED_ON_DEVICE
             val partition = a.partition(fixture)
-            val fuel = fueling.fuelings(source.account(), partition).single()
+            val purchases = fueling.fuelings(source.account(), partition)
+            assertEquals(if (withFuelingReview) 2 else 1, purchases.size)
+            assertTrue(purchases.all { it.sync == expected })
+            val fuel = purchases.single { it.fact.amounts.paid == PAID }
             val toll = expense.expenses(source.account(), partition).single()
             assertTrue(fuel.fact.linkedTripId == selectedCostTrip() && toll.fact.linkedTripId == selectedCostTrip())
             assertEquals(expected, fuel.sync)
@@ -584,7 +602,7 @@ class EnterpriseMissionNativeDeviceTest {
         suspend fun deliverCosts(a: Organization) {
             val partition = a.partition(fixture)
             deliverUntil(a) {
-                fueling.fuelings(source.account(), partition).single().sync == EnterpriseSyncStatus.ACCEPTED &&
+                fueling.fuelings(source.account(), partition).all { it.sync == EnterpriseSyncStatus.ACCEPTED } &&
                     expense.expenses(source.account(), partition).single().sync == EnterpriseSyncStatus.ACCEPTED &&
                     (!withIncident || trips.incidents(source.account(), partition).single().sync == EnterpriseSyncStatus.ACCEPTED)
             }
@@ -597,21 +615,72 @@ class EnterpriseMissionNativeDeviceTest {
             throw AssertionError("The expected synthetic files were not stored")
         }
 
-        suspend fun verifyFueling(a: Organization) {
-            val flow = FuelingFlow(source, fueling, fence, receipts, EnterpriseFuelingHttpGateway(company)) { account, partition ->
-                delivery.dispatch(account, partition)
-            }
+        private fun fuelingFlow() = FuelingFlow(source, fueling, fence, receipts, EnterpriseFuelingHttpGateway(company)) { account, partition ->
+            delivery.dispatch(account, partition)
+        }
+        private suspend fun FuelingFlow.read(id: String): FuelingAuthorReview {
+            openFueling(id, fence.epoch, state.value.generation)
+            review(id, fence.epoch, state.value.generation)
+            assertNull("The author must be able to read the fueling", state.value.reviewFailed)
+            return requireNotNull(state.value.authorReview)
+        }
+
+        /** 50 L for R$ 324.50 becomes 48 L for R$ 311.52 and the repeated entry is cancelled, each signed once. */
+        suspend fun correctFueling(a: Organization, b: Organization) {
+            val partition = a.partition(fixture)
+            val flow = fuelingFlow()
             try {
                 flow.open(a.context(fixture), fence.epoch)
-                val fuel = flow.state.value.fuelings.single()
+                val original = flow.state.value.fuelings.single { it.fact.amounts.paid == PAID }.fact
+                val repeated = flow.state.value.fuelings.single { it.fact.amounts.paid != PAID }.fact
+                val returned = flow.read(original.fuelingId)
+                assertEquals(FuelingReviewState.RETURNED, returned.state)
+                assertEquals(listOf(1L, 3L), listOf(returned.revision, returned.sequence))
+                assertTrue("The fueling return must reach its author", returned.reason == "A bomba mostra 48 litros")
+                assertEquals(FuelingRevisionValues(FuelProduct.DIESEL_S10, 50_000, PAID, FillLevel.PARTIAL), returned.values)
+                val generation = flow.state.value.generation
+                repeat(2) { flow.change(original.fuelingId, FuelingAuthorForm.Correction("48", "311,52", FillLevel.PARTIAL), fence.epoch, generation) }
+                val waiting = requireNotNull(flow.state.value.openFueling).changes.single()
+                assertEquals(EnterpriseSyncStatus.SAVED_ON_DEVICE, waiting.sync)
+                assertProtectedSurfaces(listOf(original.fuelingId, waiting.change.operationId, "311,52"))
+
+                assertEquals(FuelingReviewState.SUBMITTED, flow.read(repeated.fuelingId).state)
+                flow.change(repeated.fuelingId, FuelingAuthorForm.Cancellation("Digitado duas vezes"), fence.epoch, flow.state.value.generation)
+                assertEquals(1, requireNotNull(flow.state.value.openFueling).changes.size)
+                deliverUntil(a) { fueling.fuelings(source.account(), partition).all { it.changes.single().accepted } }
+                // Another round after both receipts sends nothing again.
+                delivery.dispatch(source.deliveryAccount(), partition)
+                val after = fueling.fuelings(source.account(), partition)
+                assertEquals(CORRECTED, after.single { it.fact.fuelingId == original.fuelingId }.corrected?.paid)
+                assertEquals(PAID, after.single { it.fact.fuelingId == original.fuelingId }.fact.amounts.paid)
+                assertEquals(FuelingReviewLine.CANCELLED, after.single { it.fact.fuelingId == repeated.fuelingId }.review)
+                assertTrue(fueling.fuelings(source.account(), b.partition(fixture)).isEmpty())
+            } finally { flow.close() }
+        }
+
+        suspend fun verifyFueling(a: Organization) {
+            val flow = fuelingFlow()
+            try {
+                flow.open(a.context(fixture), fence.epoch)
+                if (withFuelingReview) {
+                    val repeated = flow.state.value.fuelings.single { it.fact.amounts.paid != PAID }
+                    assertEquals(FuelingReviewLine.CANCELLED, repeated.review)
+                    // The signed cancellation is final here: nothing is left to ask or change.
+                    flow.openFueling(repeated.fact.fuelingId, fence.epoch, flow.state.value.generation)
+                    flow.review(repeated.fact.fuelingId, fence.epoch, flow.state.value.generation)
+                    assertNull(flow.state.value.authorReview)
+                    flow.change(repeated.fact.fuelingId, FuelingAuthorForm.Cancellation("Outra vez"), fence.epoch, flow.state.value.generation)
+                    assertEquals(1, requireNotNull(flow.state.value.openFueling).changes.size)
+                }
+                val fuel = flow.state.value.fuelings.single { it.fact.amounts.paid == PAID }
                 assertEquals(EnterpriseSyncStatus.ACCEPTED, fuel.sync)
-                flow.openFueling(fuel.fact.fuelingId, fence.epoch, flow.state.value.generation)
-                flow.review(fuel.fact.fuelingId, fence.epoch, flow.state.value.generation)
-                assertNull("The author must be able to read the fueling", flow.state.value.reviewFailed)
-                val decision = requireNotNull(flow.state.value.authorReview)
+                val decision = flow.read(fuel.fact.fuelingId)
                 assertEquals(FuelingReviewState.APPROVED, decision.state)
-                assertEquals(1L, decision.revision)
-                assertEquals(3L, decision.sequence)
+                assertEquals(if (withFuelingReview) 2L else 1L, decision.revision)
+                assertEquals(if (withFuelingReview) 6L else 3L, decision.sequence)
+                assertEquals(if (withFuelingReview) FuelingRevisionValues(FuelProduct.DIESEL_S10, 48_000, CORRECTED, FillLevel.PARTIAL)
+                    else FuelingRevisionValues(FuelProduct.DIESEL_S10, 50_000, PAID, FillLevel.PARTIAL), decision.values)
+                assertFalse(fuel.canCorrect(decision) || fuel.canCancel(decision))
                 assertTrue(decision.reason.isEmpty())
                 assertEquals(EnterpriseSyncStatus.ACCEPTED, flow.state.value.openFueling?.sync)
             } finally { flow.close() }
@@ -737,6 +806,8 @@ class EnterpriseMissionNativeDeviceTest {
 
     companion object {
         private const val STAGE_FIELD = 44
+        private const val PAID = 32_450L
+        private const val CORRECTED = 31_152L
         private const val STAGE = "mission_stage_process"
         private const val STAGE_NUMBER = "mission_stage_number"
         private const val TRIP = "mission_trip"

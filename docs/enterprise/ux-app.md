@@ -415,10 +415,20 @@ form and asks the author to check it. The view and any unsent edits are withdraw
 **Fuelings.** In the accepted fueling detail, “Consultar decisão da empresa” retrieves the author’s
 current decision while online. It includes the revision, decision time and any return or rejection
 reason. Delivery and attachment status remain independent. Closing the record or losing the context
-withdraws the lookup. The app does not yet edit, resubmit or cancel a returned fueling.
+withdraws the lookup.
+
+A returned fueling offers “Corrigir abastecimento”, filled with the version the company holds. The author
+edits litres, total paid and tank level. Asset, product, reading, payer, trip and date stay as recorded,
+and a new receipt uses the existing attachment action. “Cancelar abastecimento” exists before analysis or
+after a return and asks for its own confirmation. Each command is signed once and works offline after the
+decision was read, because the decision itself is never stored: after process death the author checks it
+again before signing another command. The detail lists the signed command apart from the original entry,
+with its own delivery status. Accepted means received for review, never approved. When the record changed
+or the month closed first, the app keeps both versions, says that the record did not change and asks the
+author to check the current decision (B-BR-EMP-635, BUC-EMP-346).
 
 The trip action resubmits an existing record. The wider target below still covers editing trip fields,
-offline lookup and correction of expenses, fueling corrections, notifications and the home list of returned items.
+offline lookup and correction of expenses, notifications and the home list of returned items.
 
 Screens: [expenses-finance](modules/expenses-finance.md) (my submissions), plus the record's module. Offline (BR-REV-005).
 **Steps.** 1) A notification, or "Returned to me" on the home, opens the record with the reviewer's reason at the top. 2) The author edits the fields or adds the missing receipt. 3) "Reenviar" saves a new version on the device; the review state stays `RETURNED` until the server accepts it. 4) If the record changed meanwhile, it shows "Precisa de revisão" and both versions are kept.
