@@ -91,9 +91,14 @@ func (q *Queries) InsertTripClosure(ctx context.Context, arg InsertTripClosurePa
 const openTrips = `-- name: OpenTrips :many
 SELECT t.id::text AS id,t.asset_id::text AS asset_id,t.driver_employee_id::text AS driver_employee_id,t.author_membership_id::text AS author_membership_id,
  t.occurred_at,t.occurred_submicro,t.reporting_day::text AS reporting_day,m.state AS author_membership_state,
- t.state,org_trip_revision(t.org_id,t.id)::bigint AS revision
+ t.state,org_trip_revision(t.org_id,t.id)::bigint AS revision,
+ concat_ws(' · ',a.name,NULLIF(a.fleet_number,''),NULLIF(a.plate,''))::text AS asset_label,
+ r.id::text AS responsible_membership_id,COALESCE(p.display_name,'')::text AS responsible_name
 FROM org_trips t
 JOIN org_memberships m ON(m.org_id,m.id)=(t.org_id,t.author_membership_id)
+JOIN org_assets a ON(a.org_id,a.id)=(t.org_id,t.asset_id)
+JOIN org_memberships r ON r.org_id=t.org_id AND r.id=org_trip_responsible_member(t.org_id,t.id)
+LEFT JOIN org_employee_profiles p ON(p.org_id,p.employee_id)=(r.org_id,r.employee_id)
 WHERE t.org_id=CAST($1::text AS uuid) AND t.state IN('IN_PROGRESS','PAUSED')
  AND($2::text='' OR(t.occurred_at,t.occurred_submicro,t.id)>(SELECT a.occurred_at,a.occurred_submicro,a.id FROM org_trips a
   WHERE a.org_id=t.org_id AND a.id=CAST(NULLIF($2::text,'') AS uuid)))
@@ -108,16 +113,19 @@ type OpenTripsParams struct {
 }
 
 type OpenTripsRow struct {
-	ID                    string             `json:"id"`
-	AssetID               string             `json:"asset_id"`
-	DriverEmployeeID      string             `json:"driver_employee_id"`
-	AuthorMembershipID    string             `json:"author_membership_id"`
-	OccurredAt            pgtype.Timestamptz `json:"occurred_at"`
-	OccurredSubmicro      int16              `json:"occurred_submicro"`
-	ReportingDay          string             `json:"reporting_day"`
-	AuthorMembershipState string             `json:"author_membership_state"`
-	State                 string             `json:"state"`
-	Revision              int64              `json:"revision"`
+	ID                      string             `json:"id"`
+	AssetID                 string             `json:"asset_id"`
+	DriverEmployeeID        string             `json:"driver_employee_id"`
+	AuthorMembershipID      string             `json:"author_membership_id"`
+	OccurredAt              pgtype.Timestamptz `json:"occurred_at"`
+	OccurredSubmicro        int16              `json:"occurred_submicro"`
+	ReportingDay            string             `json:"reporting_day"`
+	AuthorMembershipState   string             `json:"author_membership_state"`
+	State                   string             `json:"state"`
+	Revision                int64              `json:"revision"`
+	AssetLabel              string             `json:"asset_label"`
+	ResponsibleMembershipID string             `json:"responsible_membership_id"`
+	ResponsibleName         string             `json:"responsible_name"`
 }
 
 // Open trips (IN_PROGRESS or PAUSED, EMP-TRIP-011) with their operational
@@ -144,6 +152,9 @@ func (q *Queries) OpenTrips(ctx context.Context, arg OpenTripsParams) ([]OpenTri
 			&i.AuthorMembershipState,
 			&i.State,
 			&i.Revision,
+			&i.AssetLabel,
+			&i.ResponsibleMembershipID,
+			&i.ResponsibleName,
 		); err != nil {
 			return nil, err
 		}

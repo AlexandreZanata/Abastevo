@@ -8,7 +8,7 @@ export const CAUSES = { PERMISSION_CHANGED: 'Mudança de permissão', ASSET_UNAV
   ACCESS_ENDED_BEFORE_RECEIPT: 'Vínculo encerrado antes do recebimento', ORG_SUSPENDED_GRACE: 'Empresa suspensa', PLAN_CHANGED: 'Mudança de plano' };
 const route = 'sync/reviews/meter-readings/';
 type Key = { id: string; operation: string; digest: string };
-function resolution(raw: unknown, key: Key) {
+export function resolution(raw: unknown, key: Key) {
   const v = record(raw);
   check(v.schema_version === 1 && v.review_item_id === key.id && v.operation_id === key.operation && v.payload_digest === key.digest &&
     v.review_revision === 2 && isUuid(v.resolution_id) && instant(v.resolved_at) && validReason(v.reason, v.outcome === 'REFUSED') &&

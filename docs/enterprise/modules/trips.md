@@ -34,7 +34,7 @@ returned revision. Acceptance advances it once. Later office amendments
 have a separate review and never authorize field resubmission. Keep reviewer
 identities, internal notes and correction evidence out of this projection.
 
-**UC-TRIP-03 — Hand over or close.** A currently permitted supervisor records the handover or justified closure of eligible open work. Missing final evidence remains missing and never becomes an invented distance.
+**UC-TRIP-03 — Hand over or close.** A currently permitted supervisor records the handover or justified closure of eligible open work. The panel offers only the people the server would accept as receivers and marks trips open for more than 30 hours. Missing final evidence remains missing and never becomes an invented distance (B-BR-EMP-636, BUC-EMP-347).
 
 ## 6. States and transitions
 

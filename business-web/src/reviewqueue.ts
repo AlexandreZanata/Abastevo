@@ -36,6 +36,27 @@ function initial<I, D>(): QueueState<I, D> {
   return { phase: 'closed', authority: null, items: [], cursor: '', history: false, listedAt: '', detail: null, message: '', vehicle: '', driver: '' };
 }
 
+// A name is optional help. A failed lookup falls back to the record's
+// reference; never expand the review permission to profile or vehicle access.
+export async function labels(api: CompanyTransport, authority: Authority | null, at: { asset: string; driver?: string }, signal: AbortSignal) {
+  const lookup = async (id: string, route: string) => {
+    try {
+      const view = await api.privatePost('/v1/orgs/' + authority!.organization.id + '/' + route + '/' + id + '/read', {}, signal);
+      check(view.id === id);
+      const fields = route === 'employees' ? [view.display_name] : [view.name, view.fleet_number];
+      return fields.filter(v => typeof v === 'string' && v.length <= 200 && v).join(' · ');
+    } catch (error) {
+      if (error instanceof ApiError && ['fresh', 'unauthenticated', 'denied'].includes(error.kind)) throw error;
+      return '';
+    }
+  };
+  const [vehicle, driver] = await Promise.all([
+    at.asset && authority?.permissions?.includes('fleet.asset.read') ? lookup(at.asset, 'fleet/assets') : '',
+    at.driver && authority?.permissions?.includes('idn.employee.read') ? lookup(at.driver, 'employees') : '',
+  ]);
+  return { vehicle, driver };
+}
+
 // One operation at a time per panel. Only losing the scope cancels an in-flight
 // command. Once an acknowledgement or conflict arrives, retry only the read.
 export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordRef> {
@@ -127,30 +148,9 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
       const items = this.state.items
         .filter(i => i.id !== id || this.state.history || this.relevant(detail.review))
         .map(i => i.id !== id ? i : this.refresh(i, detail));
-      const { vehicle, driver } = await this.labels(org, detail, signal);
+      const { vehicle, driver } = await labels(this.api, this.state.authority, detail, signal);
       if (!signal.aborted) this.show({ phase: 'ready', items, detail, vehicle, driver, message });
     });
-  }
-  // Labels are optional, independent reads. Keep only the name and fleet
-  // number; never expand the review permission to profile or vehicle access.
-  private async labels(org: string, detail: Detail, signal: AbortSignal) {
-    const permissions = this.state.authority?.permissions;
-    const lookup = async (id: string, route: string) => {
-      try {
-        const view = await this.api.privatePost('/v1/orgs/' + org + '/' + route + '/' + id + '/read', {}, signal);
-        check(view.id === id);
-        const fields = route === 'employees' ? [view.display_name] : [view.name, view.fleet_number];
-        return fields.filter(v => typeof v === 'string' && v.length <= 200 && v).join(' · ');
-      } catch (error) {
-        if (error instanceof ApiError && ['fresh', 'unauthenticated', 'denied'].includes(error.kind)) throw error;
-        return '';
-      }
-    };
-    const [vehicle, driver] = await Promise.all([
-      permissions?.includes('fleet.asset.read') ? lookup(detail.asset, 'fleet/assets') : '',
-      detail.driver && permissions?.includes('idn.employee.read') ? lookup(detail.driver, 'employees') : '',
-    ]);
-    return { vehicle, driver };
   }
   protected async send(tail: 'review/decide' | 'amendments/propose' | 'mine/resubmit', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
     const { detail } = this.state;

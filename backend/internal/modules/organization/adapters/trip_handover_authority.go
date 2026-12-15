@@ -45,6 +45,8 @@ func (g *TripHandoverAuthority) CheckTripHandoverTx(ctx context.Context, tx pgx.
 			return tripapp.Reviewer{}, tripapp.ErrUnavailable
 		}
 		return g.Review.check(ctx, tx, scope, actor, member, target, policy, false, TripStructure)
+	case tripapp.HandoverReceiversAction:
+		return g.Review.check(ctx, tx, scope, actor, member, target, policy, false, TripStructure)
 	case tripapp.OwnTripsAction:
 		if target != member {
 			return tripapp.Reviewer{}, tripapp.ErrUnavailable

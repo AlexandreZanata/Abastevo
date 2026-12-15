@@ -6958,7 +6958,8 @@ Evidence.
   resource that only `ORG` grants cover; open trips, `IN_PROGRESS` or
   `PAUSED`, oldest start first; trip, asset, driver employee, author
   membership, start instant, start reporting day, operational state
-  and revision only). A stale revision or a completed or cancelled trip is
+  and revision, with the vehicle label and the member responsible now,
+  B-BR-EMP-636). A stale revision or a completed or cancelled trip is
   `CONFLICT`; a missing or invalid reason `VALIDATION_FAILED`. The same
   operation and digest returns the first result with `replayed=true` and no
   second write or audit event; another digest is `OPERATION_ID_REUSED`. One
@@ -9775,3 +9776,25 @@ operator path; it does not enable anything by itself.
   the new values. A different actor cannot change the source. A previously
   approved item stays closed. The status read remains compatible with older
   devices. See [UC-FUEL-03 and UC-FUEL-04](modules/fuelings.md).
+
+### Open trips and held trip records in the company panel (JRN-01, JRN-04, JRN-07)
+
+- **B-BR-EMP-636 — Offer only people who can take the trip.**
+  `POST /v1/orgs/{org_id}/trips/{trip_id}/handover/receivers/list` needs
+  `trip.trip.close_for_other` over the trip, like the handover itself. It
+  scans active people assigned to the vehicle of an open trip and returns
+  the ones the handover would accept at that instant. It never returns the
+  responsible member or the reader. A completed or cancelled trip is
+  `CONFLICT`. The list is not an authorization. The handover decides again.
+  The open-trip list also names the vehicle and the member responsible now,
+  because a handover changes that person and keeps the starter as author.
+  The panel marks a trip open for more than 30 hours and asks the closer to
+  check with the driver. It never closes a trip by itself.
+- **BUC-EMP-347 — Settle trips the field could not finish.** A supervisor
+  opens "Viagens em andamento", sees a truck running for 31 hours whose
+  starter lost access, and closes it with both reasons. On another trip the
+  supervisor reads who can receive it, picks one driver and records the
+  shift change. The same person opens "Viagens retidas na sincronização",
+  compares a held start with the trip that already used the vehicle, and
+  refuses it with a reason. Only a held start can be accepted. The author of
+  a held record, and the person responsible for an open trip, get no action.

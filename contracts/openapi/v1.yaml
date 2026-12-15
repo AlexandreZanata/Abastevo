@@ -24040,6 +24040,70 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/trips/{trip_id}/handover/receivers/list:
+    post:
+      tags:
+      - enterprise-trips
+      operationId: enterpriseTripHandoverReceiverList
+      summary: List the people who can receive an open trip
+      description: Current company cookie and exact Origin/CSRF. Fixed trip.trip.close_for_other permission covering the trip, as the
+        handover itself. Lists exactly the people the handover would accept now - another ACTIVE membership with an ACTIVE,
+        unmerged employee, holding trip.trip.start for the trip as its own record and assigned to its vehicle - with the
+        membership identifier, display name and registration number (empty when the profile has none). The current responsible
+        member and the reader are never listed. A trip that is not IN_PROGRESS or PAUSED is CONFLICT. Pages scan candidates, so
+        a page may be empty while next_cursor is set; the handover decides eligibility again (B-BR-EMP-636).
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: trip.trip.close_for_other
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: trip_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseTripOpenListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Private current page of eligible receivers.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseTripHandoverReceiverPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/trips/handovers/list:
     post:
       tags:
@@ -30548,6 +30612,18 @@ components:
           - ACTIVE
           - SUSPENDED
           - ENDED
+        asset_label:
+          description: The vehicle's name, fleet number and plate, as recorded now.
+          type: string
+          minLength: 1
+          maxLength: 400
+        responsible_membership_id:
+          description: The member currently responsible for the trip; a handover changes it.
+          $ref: '#/components/schemas/EnterpriseUUID'
+        responsible_name:
+          description: The responsible member's display name; empty when the profile has none.
+          type: string
+          maxLength: 200
       required:
       - trip_id
       - asset_id
@@ -30558,6 +30634,9 @@ components:
       - operational_state
       - revision
       - author_membership_state
+      - asset_label
+      - responsible_membership_id
+      - responsible_name
     EnterpriseTripOpenPage:
       type: object
       additionalProperties: false
@@ -30588,6 +30667,9 @@ components:
           operational_state: IN_PROGRESS
           revision: 1
           author_membership_state: ENDED
+          asset_label: Caminhão 12 · FROTA-12 · ABC1D23
+          responsible_membership_id: 7b0e2a54-0000-4000-8000-000000008302
+          responsible_name: Bruno Sintético
         next_cursor: ''
         data_mode: SYNTHETIC
     EnterpriseTripCloseRequest:
@@ -30847,6 +30929,49 @@ components:
       - trip_id
       - asset_id
       - handover
+    EnterpriseTripHandoverReceiverPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseTripHandoverReceiver'
+        next_cursor:
+          type: string
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+      required:
+      - items
+      - next_cursor
+      - data_mode
+      example:
+        items:
+        - membership_id: 7b0e2a54-0000-4000-8000-000000009302
+          display_name: Bruno Sintético
+          registration_number: SYN-001
+        next_cursor: ''
+        data_mode: SYNTHETIC
+    EnterpriseTripHandoverReceiver:
+      type: object
+      additionalProperties: false
+      description: A person the handover would accept now; the handover decides again (B-BR-EMP-636).
+      properties:
+        membership_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        display_name:
+          type: string
+          maxLength: 200
+        registration_number:
+          type: string
+          maxLength: 64
+      required:
+      - membership_id
+      - display_name
+      - registration_number
     EnterpriseTripHandoverPage:
       type: object
       additionalProperties: false
@@ -43470,7 +43595,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 48
+          maxItems: 49
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -43520,6 +43645,7 @@ components:
             - fin.period.close
             - maint.workorder.review
             - back.support.approve
+            - trip.trip.close_for_other
             - rpt.export.run
             - import.batch.run
             - fin.period.reopen

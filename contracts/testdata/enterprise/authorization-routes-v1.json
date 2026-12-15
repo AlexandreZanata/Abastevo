@@ -856,7 +856,8 @@
     "POST /v1/orgs/{org_id}/trips/handovers/list",
     "POST /v1/orgs/{org_id}/trips/open/list",
     "POST /v1/orgs/{org_id}/trips/{trip_id}/close",
-    "POST /v1/orgs/{org_id}/trips/{trip_id}/handover"
+    "POST /v1/orgs/{org_id}/trips/{trip_id}/handover",
+    "POST /v1/orgs/{org_id}/trips/{trip_id}/handover/receivers/list"
    ],
    "reason": ""
   },

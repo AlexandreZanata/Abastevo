@@ -26,9 +26,14 @@ FROM org_trip_closures WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND ope
 -- ended or suspended member.
 SELECT t.id::text AS id,t.asset_id::text AS asset_id,t.driver_employee_id::text AS driver_employee_id,t.author_membership_id::text AS author_membership_id,
  t.occurred_at,t.occurred_submicro,t.reporting_day::text AS reporting_day,m.state AS author_membership_state,
- t.state,org_trip_revision(t.org_id,t.id)::bigint AS revision
+ t.state,org_trip_revision(t.org_id,t.id)::bigint AS revision,
+ concat_ws(' · ',a.name,NULLIF(a.fleet_number,''),NULLIF(a.plate,''))::text AS asset_label,
+ r.id::text AS responsible_membership_id,COALESCE(p.display_name,'')::text AS responsible_name
 FROM org_trips t
 JOIN org_memberships m ON(m.org_id,m.id)=(t.org_id,t.author_membership_id)
+JOIN org_assets a ON(a.org_id,a.id)=(t.org_id,t.asset_id)
+JOIN org_memberships r ON r.org_id=t.org_id AND r.id=org_trip_responsible_member(t.org_id,t.id)
+LEFT JOIN org_employee_profiles p ON(p.org_id,p.employee_id)=(r.org_id,r.employee_id)
 WHERE t.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND t.state IN('IN_PROGRESS','PAUSED')
  AND(sqlc.arg(after_id)::text='' OR(t.occurred_at,t.occurred_submicro,t.id)>(SELECT a.occurred_at,a.occurred_submicro,a.id FROM org_trips a
   WHERE a.org_id=t.org_id AND a.id=CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid)))
