@@ -120,6 +120,14 @@ export interface StationFacts {
   address_source?: string | null;
 }
 
+// The only scope a company can be asked for: counts of one card statement.
+const SUPPORT_SCOPE = {
+  schema_version: 1,
+  category: 'FUEL_CARD_IMPORT',
+  duration_minutes: 120,
+  reason: 'CARD_IMPORT_EXCEPTIONS',
+} as const;
+
 export class AdminApi {
   private csrfToken: string | null = null;
 
@@ -441,10 +449,30 @@ export class AdminApi {
     );
   }
 
+  // B-BR-EMP-634. The operation identifier becomes the request reference the
+  // company sees, so the caller owns it and repeats it after a lost answer.
+  async requestSupport(orgId: string, operationId: string): Promise<string> {
+    const body = await this.request<{ request_id?: unknown }>(
+      'POST',
+      `/v1/admin/organizations/${encodeURIComponent(orgId)}/support/request`,
+      { body: { ...SUPPORT_SCOPE, revision: 1 }, operationId },
+    );
+    return typeof body?.request_id === 'string' ? body.request_id : '';
+  }
+
+  // Every read spends a new receipt and is audited for the company.
+  async readSupport(orgId: string, requestId: string): Promise<unknown> {
+    return this.request<unknown>(
+      'POST',
+      `/v1/admin/organizations/${encodeURIComponent(orgId)}/support/read`,
+      { body: { ...SUPPORT_SCOPE, revision: 2, request_id: requestId } },
+    );
+  }
+
   private async request<T>(
     method: string,
     path: string,
-    options: { body?: unknown; mutate?: boolean; allowAnonymous?: boolean } = {},
+    options: { body?: unknown; mutate?: boolean; allowAnonymous?: boolean; operationId?: string } = {},
   ): Promise<T> {
     const mutate = options.mutate ?? method !== 'GET';
     const headers: Record<string, string> = {};
@@ -460,7 +488,7 @@ export class AdminApi {
       if (this.csrfToken !== null) {
         headers['X-Admin-CSRF'] = this.csrfToken;
       }
-      headers['Idempotency-Key'] = crypto.randomUUID();
+      headers['Idempotency-Key'] = options.operationId ?? crypto.randomUUID();
     }
     let response: Response;
     try {
@@ -760,6 +788,10 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'forum.invalid': 'Dados da publicação inválidos. Revise os campos.',
   'forum.disabled': 'O módulo de fórum está desativado nesta instância.',
   'forum.unavailable': 'Serviço de fórum indisponível. Tente mais tarde.',
+  'support.not-found': 'Acesso indisponível. Confira o código da empresa, a atribuição deste atendente e se a empresa autorizou e ainda mantém o acesso.',
+  'support.conflict': 'Este pedido mudou de situação. Confirme com a empresa e consulte de novo.',
+  'support.invalid': 'O pedido não corresponde ao acesso permitido.',
+  'support.unavailable': 'Suporte indisponível. Nenhum dado da empresa foi liberado.',
 };
 
 export function extraErrorMessage(code: string): string | null {

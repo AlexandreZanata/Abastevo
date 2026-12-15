@@ -56,7 +56,15 @@
     <string name="enterprise_trips_review_awaiting">审核：等待批准</string>
     <string name="enterprise_trips_review_needs">审核：提交需要审核</string>
     <string name="enterprise_trips_review_refused">审核：提交未被接受</string>
-    <string name="enterprise_trips_review_not_received">本设备尚未收到公司的决定。</string>
+    <string name="enterprise_trips_review_not_received">请联网查看公司的审核结果。</string>
+    <string name="enterprise_trips_review_approved">行程已批准</string>
+    <string name="enterprise_trips_review_returned">已退回修改</string>
+    <string name="enterprise_trips_review_rejected">行程已拒绝</string>
+    <string name="enterprise_trips_review_checking">审核中</string>
+    <string name="enterprise_trips_review_recorded">版本 %1$d · %2$s</string>
+    <string name="enterprise_trips_review_unavailable">未能确认审核结果。请检查网络连接和公司访问权限。</string>
+    <string name="enterprise_trips_review_resubmit">重新提交审核</string>
+    <string name="enterprise_trips_review_refresh">查看公司审核结果</string>
     <string name="enterprise_trips_waiting_start_review">此行程的其他记录正在等待公司对开始的审核。</string>
     <string name="enterprise_trips_start_refused_notice">公司未接受此开始。其他记录保留在本设备上。</string>
     <string name="enterprise_trips_send_now">立即发送</string>
@@ -76,4 +84,20 @@
     <string name="enterprise_trips_driver_unknown">开始行程前请再次确认公司。</string>
     <string name="enterprise_trips_record_status">发送：%1$s</string>
     <string name="enterprise_trips_reason">原因：%1$s</string>
+    <string name="enterprise_incident_new">报告问题</string>
+    <string name="enterprise_incident_damage">损坏</string>
+    <string name="enterprise_incident_breakdown">故障</string>
+    <string name="enterprise_incident_accident">事故</string>
+    <string name="enterprise_incident_theft">被盗</string>
+    <string name="enterprise_incident_fine">罚款通知</string>
+    <string name="enterprise_incident_other">其他事件</string>
+    <string name="enterprise_incident_privacy">仅描述车辆情况。请勿填写姓名、证件或健康信息。</string>
+    <string name="enterprise_incident_description">发生了什么？</string>
+    <string name="enterprise_incident_position">车辆部位（可选）</string>
+    <string name="enterprise_incident_question">车辆能否继续使用？</string>
+    <string name="enterprise_incident_yes">可以</string>
+    <string name="enterprise_incident_no">不可以</string>
+    <string name="enterprise_incident_save">保存报告</string>
+    <string name="enterprise_incident_photo">添加问题照片</string>
+    <string name="enterprise_incident_unavailable">无法读取报告，历史记录可能不完整。</string>
 </resources>

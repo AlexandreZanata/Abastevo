@@ -29,7 +29,7 @@
     <string name="enterprise_checklists_answer_not_ok">异常</string>
     <string name="enterprise_checklists_answer_na">不适用</string>
     <string name="enterprise_checklists_unanswered">未回答</string>
-    <string name="enterprise_checklists_note">备注（可选，最多 140 个字符）</string>
+    <string name="enterprise_checklists_note">备注（可选）</string>
     <string name="enterprise_checklists_save_note">保存备注</string>
     <string name="enterprise_checklists_photo_required">此项目异常时需要照片。本应用暂不支持检查清单照片，因此无法在此以“异常”完成。</string>
     <string name="enterprise_checklists_complete">完成检查清单</string>

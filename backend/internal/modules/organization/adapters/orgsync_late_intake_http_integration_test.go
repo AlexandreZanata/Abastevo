@@ -123,8 +123,8 @@ func (fx meterIntakeHTTPFixture) endPeriod(t *testing.T) time.Time {
 }
 
 // UC-OFFL-07 through the actual signed route and default runtime composition:
-// after offboarding the device delivers intake-only, resends replay, owners
-// without a held path stay unavailable, and nothing is readable.
+// after offboarding the device delivers intake-only, resends replay, an
+// incomplete fueling is refused instead of held, and nothing is readable.
 func TestLateIntakeSignedRouteHoldsAndRefusesThroughTheDefaultRuntime(t *testing.T) {
 	fx := meterIntakeHTTP(t)
 	accepted := fx.operation(t, "7", nil)
@@ -147,8 +147,8 @@ func TestLateIntakeSignedRouteHoldsAndRefusesThroughTheDefaultRuntime(t *testing
 	if acks[1].Result() != protocol.Rejected || acks[1].Code() != syncapp.LateMembershipEndedCode {
 		t.Fatal("post-end reading was not refused", acks[1].Code())
 	}
-	if acks[2].Result() != protocol.Retry || acks[2].Code() != "UNAVAILABLE" {
-		t.Fatal("a fueling without a held owner was not retained", acks[2].Result(), acks[2].Code())
+	if acks[2].Result() != protocol.Rejected || acks[2].Code() != "MALFORMED" {
+		t.Fatal("an incomplete late fueling was not refused", acks[2].Result(), acks[2].Code())
 	}
 	if acks[3].Result() != protocol.Rejected || acks[3].Code() != syncapp.LateMembershipEndedCode {
 		t.Fatal("a post-end fueling was not refused", acks[3].Code())
@@ -160,7 +160,7 @@ func TestLateIntakeSignedRouteHoldsAndRefusesThroughTheDefaultRuntime(t *testing
 	var intakeReadings, held, decisions, fuelings int
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM org_sync_operations WHERE org_id=$1 AND operation_id=$2),
  (SELECT count(*) FROM org_meter_readings r WHERE r.org_id=$1 AND EXISTS(SELECT 1 FROM org_sync_operations o WHERE o.org_id=r.org_id AND o.operation_id=r.operation_id)),
- (SELECT count(*) FROM org_meter_held_readings WHERE org_id=$1),(SELECT count(*) FROM org_sync_late_intakes WHERE org_id=$1),(SELECT count(*) FROM org_fuelings WHERE org_id=$1)`, fx.scope.OrgID().String(), fuelingPre.ID()).Scan(&claimed, &intakeReadings, &held, &decisions, &fuelings); err != nil || claimed || intakeReadings != 1 || held != 1 || decisions != 3 || fuelings != 0 {
+ (SELECT count(*) FROM org_meter_held_readings WHERE org_id=$1),(SELECT count(*) FROM org_sync_late_intakes WHERE org_id=$1),(SELECT count(*) FROM org_fuelings WHERE org_id=$1)`, fx.scope.OrgID().String(), fuelingPre.ID()).Scan(&claimed, &intakeReadings, &held, &decisions, &fuelings); err != nil || !claimed || intakeReadings != 1 || held != 1 || decisions != 4 || fuelings != 0 {
 		t.Fatal("late route stored an unexpected fact or claim", err, claimed, intakeReadings, held, decisions, fuelings)
 	}
 	_, again, _ := lateHTTPBatch(t, fx, 200, pre, after, fuelingPre, fuelingAfter, accepted)

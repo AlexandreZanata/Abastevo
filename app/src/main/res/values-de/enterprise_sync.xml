@@ -72,7 +72,7 @@
     <string name="enterprise_sync_reason_malformed">Das Format des Eintrags konnte nicht angenommen werden</string>
     <string name="enterprise_sync_reason_device">Die Unternehmensregistrierung dieses Geräts wurde widerrufen</string>
     <string name="enterprise_sync_reason_membership">Die Unternehmensmitgliedschaft wurde beendet</string>
-    <string name="enterprise_sync_reason_window">Das Empfangsfenster war geschlossen</string>
+    <string name="enterprise_sync_reason_window">Die Frist für den Empfang dieses Eintrags ist abgelaufen. Teilen Sie dem Unternehmen mit, was Sie erfasst haben</string>
     <string name="enterprise_sync_reason_forbidden">Die Quelle hat diesen Vorgang nicht autorisiert</string>
     <string name="enterprise_sync_reason_suspended">Das Unternehmen war gesperrt</string>
     <string name="enterprise_sync_review_accepted">Nach Prüfung durch das Unternehmen angenommen</string>

@@ -72,7 +72,7 @@
     <string name="enterprise_sync_reason_malformed">The record format could not be accepted</string>
     <string name="enterprise_sync_reason_device">This device’s company enrollment was revoked</string>
     <string name="enterprise_sync_reason_membership">The company membership ended</string>
-    <string name="enterprise_sync_reason_window">The receipt window had closed</string>
+    <string name="enterprise_sync_reason_window">The time limit to receive this record has passed. Tell the company what you recorded</string>
     <string name="enterprise_sync_reason_forbidden">The source did not authorize this operation</string>
     <string name="enterprise_sync_reason_suspended">The company was suspended</string>
     <string name="enterprise_sync_review_accepted">Accepted after company review</string>

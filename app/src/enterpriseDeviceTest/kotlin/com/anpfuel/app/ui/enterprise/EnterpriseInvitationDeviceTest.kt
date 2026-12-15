@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.enterprise
 
+import android.Manifest
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -31,6 +32,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import androidx.work.WorkManager
 import com.anpfuel.app.MainActivity
 import com.anpfuel.app.R
@@ -82,6 +84,9 @@ class EnterpriseInvitationDeviceTest {
     @Inject lateinit var database: AnpFuelDatabase
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
+    // Home asks for the location on its own; the system dialog would cover the company screens.
+    @get:Rule(order = -1) val location: GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
     @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
     @get:Rule(order = 1) val seed = object : TestWatcher() {
         override fun starting(description: Description) {
@@ -126,7 +131,7 @@ class EnterpriseInvitationDeviceTest {
         val label = compose.activity.getString(R.string.nav_profile)
         val tab = hasContentDescription(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         compose.waitUntil(30_000L) {
-            compose.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(tab).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         compose.onNode(tab).performClick()
         awaitTag("enterprise-invitation-entry")
@@ -173,8 +178,15 @@ class EnterpriseInvitationDeviceTest {
         compose.onNodeWithTag("enterprise-invitation-result").assertDoesNotExist()
         scenario.decisionHold!!.complete(Unit)
         result(R.string.enterprise_invitation_pending)
+        compose.onNodeWithTag("enterprise-invitation-contexts").performScrollTo().assertIsEnabled()
         compose.onNodeWithText(compose.activity.getString(R.string.enterprise_invitation_active)).assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-invitation-contexts").performClick()
+        awaitTag("enterprise-context-chooser")
+        compose.onNodeWithTag("enterprise-invitation-code").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-home").assertDoesNotExist()
+        assertEquals(1, scenario.accepts.get())
         assertTrue(sessions.load()?.accountId == EnterpriseDeviceScenario.ACCOUNT)
+        assertSecureWindow()
     }
 
     @Test

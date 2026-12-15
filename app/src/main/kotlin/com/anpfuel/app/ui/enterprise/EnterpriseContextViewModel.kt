@@ -19,12 +19,13 @@ import kotlinx.coroutines.launch
 class EnterpriseContextViewModel @Inject constructor(
     private val flow: EnterpriseContextFlow,
     @Named("enterpriseConnectivity") network: NetworkConnectivityGateway,
-    fence: EnterpriseSessionFence,
+    private val fence: EnterpriseSessionFence,
     private val contexts: com.anpfuel.application.enterprise.EnterpriseContextGateway? = null,
     private val membershipHints: com.anpfuel.application.enterprise.EnterpriseMembershipHints? = null,
 ) : ViewModel() {
     val state = flow.state
     val epochs = fence.epochs
+    internal val backgroundEpoch: Long get() = fence.backgroundEpoch
     private val mutableConnected = MutableStateFlow(false)
     val connected = mutableConnected.asStateFlow()
 

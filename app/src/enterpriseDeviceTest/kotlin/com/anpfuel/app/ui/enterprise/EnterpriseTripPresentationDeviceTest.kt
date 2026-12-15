@@ -1,33 +1,45 @@
 package com.anpfuel.app.ui.enterprise
 
 import android.content.res.Configuration
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.anpfuel.app.R
+import com.anpfuel.app.ui.components.AnpScaffold
+import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.enterprise.trip.TripPanel
+import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.fleet.MyAssetsViewState
 import com.anpfuel.application.enterprise.trip.TripCapture
 import com.anpfuel.application.enterprise.trip.TripViewState
 import com.anpfuel.domain.enterprise.EnterpriseDeviceClock
+import com.anpfuel.domain.enterprise.EnterpriseOrganizationState
+import com.anpfuel.domain.enterprise.EnterpriseOrganizationStatus
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.EnterpriseSuspensionReason
 import com.anpfuel.domain.enterprise.EnterpriseTime
 import com.anpfuel.domain.enterprise.TimeDeclaration
-import com.anpfuel.domain.enterprise.fleet.*
-import com.anpfuel.domain.enterprise.meter.ReadingFlag
-import com.anpfuel.domain.enterprise.sync.EnterpriseOperation
-import com.anpfuel.domain.enterprise.sync.EnterpriseQueueEntry
-import com.anpfuel.domain.enterprise.sync.OperationAcknowledgement
-import com.anpfuel.domain.enterprise.sync.SyncBinding
-import com.anpfuel.domain.enterprise.trip.*
 import com.anpfuel.domain.enterprise.attachment.AttachmentPresentation
 import com.anpfuel.domain.enterprise.attachment.AttachmentState
 import com.anpfuel.domain.enterprise.attachment.AttachmentTarget
@@ -36,10 +48,19 @@ import com.anpfuel.domain.enterprise.document.DocumentTargetKind
 import com.anpfuel.domain.enterprise.expense.ExpenseEnvelope
 import com.anpfuel.domain.enterprise.expense.ExpenseOperations
 import com.anpfuel.domain.enterprise.expense.ExpensePresentation
+import com.anpfuel.domain.enterprise.fleet.*
 import com.anpfuel.domain.enterprise.fueling.FuelingEnvelope
 import com.anpfuel.domain.enterprise.fueling.FuelingOperations
 import com.anpfuel.domain.enterprise.fueling.FuelingPresentation
 import com.anpfuel.domain.enterprise.fueling.FuelingSubmitInput
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentOperations
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentReport
+import com.anpfuel.domain.enterprise.meter.ReadingFlag
+import com.anpfuel.domain.enterprise.sync.EnterpriseOperation
+import com.anpfuel.domain.enterprise.sync.EnterpriseQueueEntry
+import com.anpfuel.domain.enterprise.sync.OperationAcknowledgement
+import com.anpfuel.domain.enterprise.sync.SyncBinding
+import com.anpfuel.domain.enterprise.trip.*
 import java.util.Locale
 import org.junit.Assert.*
 import org.junit.Rule
@@ -50,6 +71,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EnterpriseTripPresentationDeviceTest {
     @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 1) val review = EnterpriseScreenReview(compose)
     private fun id(n: Int) = "7b0e2a54-0000-4000-8000-" + n.toString().padStart(12, '0')
     private val partition = EnterprisePartition.of(id(1), "https://example.invalid", id(2))
     private val context = EnterpriseContextSummary(partition, id(3), "Synthetic company A", id(5))
@@ -93,13 +115,15 @@ class EnterpriseTripPresentationDeviceTest {
     private class Calls {
         val starts = mutableListOf<Pair<EnterpriseAssetChoice, TripCapture>>()
         val logs = mutableListOf<Triple<String, TripLogbookType, String?>>()
+        val incidents = mutableListOf<Pair<String, IncidentReport>>()
         val finishes = mutableListOf<TripCapture>()
         val ready = mutableListOf<String>()
+        val reviews = mutableListOf<Pair<String, Long?>>()
         var sends = 0
         val opened = mutableListOf<String?>()
     }
 
-    private fun render(initial: TripViewState, connected: Boolean = true, warnings: List<ReadingFlag> = emptyList()): Pair<Calls, (TripViewState) -> Unit> {
+    private fun render(initial: TripViewState, connected: Boolean = true, warnings: List<ReadingFlag> = emptyList(), framed: Boolean = false): Pair<Calls, (TripViewState) -> Unit> {
         val calls = Calls()
         var current by mutableStateOf(initial)
         val application = InstrumentationRegistry.getInstrumentation().targetContext
@@ -107,12 +131,15 @@ class EnterpriseTripPresentationDeviceTest {
         val localized = application.createConfigurationContext(configuration)
         compose.setContent {
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
-                MaterialTheme {
+                val panel: @Composable () -> Unit = {
                     TripPanel(current, connected, assets, {}, {}, { calls.opened += it }, {},
                         { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
                         { choice, _, capture -> calls.starts += choice to capture }, { trip, type, text -> calls.logs += Triple(trip, type, text) },
-                        { _, capture -> calls.finishes += capture }, { _, _ -> warnings }, { calls.ready += it }, { calls.sends++ })
+                        { _, capture -> calls.finishes += capture }, { _, _ -> warnings }, { calls.ready += it }, { calls.sends++ },
+                        onReview = { trip, revision -> calls.reviews += trip to revision },
+                        onIncident = { trip, report -> calls.incidents += trip to report })
                 }
+                if (framed) CompanyFrame(current.context, panel) else ReviewTheme(content = panel)
             }
         }
         return calls to { next -> current = next }
@@ -131,9 +158,9 @@ class EnterpriseTripPresentationDeviceTest {
             compose.onAllNodesWithText("Aceito pela empresa", substring = true).assertCountEquals(0)
         }
         // Occurrence order: the 12:30 note before the 13:00 stop, whatever the creation order.
-        val noteTop = compose.onNodeWithTag("enterprise-trip-record-event-${id(211)}").fetchSemanticsNode().positionInRoot.y
-        val stopTop = compose.onNodeWithTag("enterprise-trip-record-event-${id(210)}").fetchSemanticsNode().positionInRoot.y
-        assertTrue(noteTop < stopTop)
+        // The list's own index, since a small screen never composes both records at once.
+        val index = compose.onNodeWithTag("enterprise-trip-panel").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.IndexForKey]
+        assertTrue(index("record-" + note.operationId) in 0 until index("record-" + stop.operationId))
         scrollTo("enterprise-trip-send")
         compose.onNodeWithTag("enterprise-trip-send").assertIsNotEnabled()
         assertEquals(0, calls.sends)
@@ -147,12 +174,153 @@ class EnterpriseTripPresentationDeviceTest {
         scrollTo("enterprise-trip-sync-finish")
         compose.onNodeWithTag("enterprise-trip-sync-finish", useUnmergedTree = true).onChildren().assertAny(hasText("Salvo neste aparelho", substring = true))
         update(state(view(trip, listOf(start, stop, note, finish, submit).associateWith { ack(it, revision = if (it == finish) 2 else 1) }), open = id(10)))
+        scrollTo("enterprise-trip-review")
         compose.onNodeWithTag("enterprise-trip-review").assertTextEquals("Revisão: aguardando aprovação")
-        compose.onNodeWithText("A decisão da empresa ainda não é recebida neste aparelho.").assertExists()
+        compose.onNodeWithText("Consulte a decisão da empresa quando estiver online.").assertExists()
+        compose.onNodeWithTag("enterprise-trip-review-refresh").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf(id(10) to null), calls.reviews)
         compose.onAllNodesWithText("Aprovado", substring = true).assertCountEquals(0)
         scrollTo("enterprise-trip-send")
         compose.onNodeWithTag("enterprise-trip-send").assertIsEnabled().performClick()
         assertEquals(1, calls.sends)
+    }
+
+    @Test fun aReturnShowsItsOwnReasonAndRevisionAndApprovalRemovesTheResubmitAction() {
+        val accepted = state(view(book(), listOf(start, stop, note, finish, submit).associateWith { ack(it) }), open = id(10))
+        val returned = TripAuthorReview(id(10), TripReviewState.RETURNED, 1, 3,
+            "Conferir o encerramento da viagem", EnterpriseTime.parseInstant("2026-11-15T17:00:00Z"))
+        val (calls, update) = render(accepted.copy(authorReview = returned))
+        compose.onNodeWithTag("enterprise-trip-review").assertTextEquals("Devolvida para correção")
+        compose.onNodeWithTag("enterprise-trip-review-reason").assertTextEquals(returned.reason)
+        compose.onNodeWithTag("enterprise-trip-resubmit").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf(id(10) to 1L), calls.reviews)
+        update(accepted.copy(authorReview = returned.copy(state = TripReviewState.APPROVED, revision = 2, sequence = 6, reason = "")))
+        compose.onNodeWithTag("enterprise-trip-review").assertTextEquals("Viagem aprovada")
+        compose.onNodeWithTag("enterprise-trip-resubmit").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-trip-review-reason").assertDoesNotExist()
+    }
+
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    @Composable
+    private fun CompanyFrame(selected: EnterpriseContextSummary?, content: @Composable () -> Unit) {
+        AnpFuelTheme(darkTheme = isSystemInDarkTheme()) {
+            AnpScaffold(modifier = Modifier.fillMaxSize(), topBar = {
+                Column {
+                    AnpTopAppBar(title = { Text(stringResource(R.string.enterprise_context_home)) })
+                    selected?.let { EnterpriseOrganizationHeader(it) }
+                }
+            }) { padding -> Box(Modifier.fillMaxSize().padding(padding)) { content() } }
+        }
+    }
+
+    /** Explicit synthetic-component evidence only. Protected account screens never opt out of FLAG_SECURE. */
+    private fun evidence(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("enterpriseVisualEvidence") != "1") return
+        val runner = InstrumentationRegistry.getInstrumentation()
+        check(runner.targetContext.packageName == "com.anpfuel.app.enterprisevalidation")
+        compose.waitForIdle()
+        runner.waitForIdleSync()
+        // Compose can finish before the window opens or SurfaceFlinger presents a changed decision.
+        runner.uiAutomation.waitForIdle(450, 5_000)
+        var ready: android.graphics.Bitmap? = null
+        compose.waitUntil(10_000) {
+            val frame = requireNotNull(runner.uiAutomation.takeScreenshot())
+            // Skip the monochrome launch window, outside the system status and navigation bands.
+            val colors = mutableSetOf<Int>()
+            for (x in 1..40) for (y in 4..36) colors += frame.getPixel(frame.width * x / 41, frame.height * y / 40)
+            if (colors.size > 8) ready = frame else frame.recycle()
+            ready != null
+        }
+        val image = requireNotNull(ready)
+        try {
+            java.io.File(runner.targetContext.cacheDir, "enterprise-$name.png").outputStream().use {
+                check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally { image.recycle() }
+    }
+
+    @Test fun twoSyntheticCompaniesExposeDistinctAccessAndNamedActions() {
+        val a = context.copy(organizationName = "Empresa de teste A")
+        val b = EnterpriseContextSummary(EnterprisePartition.of(id(1), "https://example.invalid", id(8)),
+            id(9), "Empresa de teste B", status = EnterpriseOrganizationStatus(EnterpriseOrganizationState.SUSPENDED,
+                EnterpriseSuspensionReason.OWNER_REQUEST, EnterpriseTime.parseInstant("2026-11-15T18:00:00Z")))
+        val application = InstrumentationRegistry.getInstrumentation().targetContext
+        val configuration = Configuration(application.resources.configuration).apply { setLocale(Locale.forLanguageTag("pt-BR")) }
+        val localized = application.createConfigurationContext(configuration)
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
+                CompanyFrame(null) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(stringResource(R.string.enterprise_context_title), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.enterprise_context_intro))
+                        ContextOption(a, true) {}
+                        ContextOption(b, true) {}
+                        SuspendedAccess("Empresa de teste C")
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("enterprise-context-option-${a.partition.organizationId}").assertHasClickAction().assertIsEnabled()
+        compose.onNodeWithText("Empresa suspensa").assertExists()
+        evidence("companies")
+        compose.onNodeWithTag("enterprise-context-option-${b.partition.organizationId}").performScrollTo().assertIsDisplayed()
+            .assertHasClickAction().assertIsEnabled()
+        compose.onNodeWithTag("enterprise-context-suspended").performScrollTo().assertTextContains("Empresa de teste C")
+            .assertTextContains("Seu acesso a esta empresa está suspenso. Fale com a empresa.").assertHasNoClickAction()
+        evidence("suspension")
+    }
+
+    @Test fun theReturnedTripHasACompanyHeadingAReadableReasonAndAnAccessibleAction() {
+        val accepted = state(view(book(), listOf(start, stop, note, finish, submit).associateWith { ack(it) }), open = id(10))
+            .copy(context = context.copy(organizationName = "Empresa de teste A"))
+        val returned = TripAuthorReview(id(10), TripReviewState.RETURNED, 1, 3,
+            "Conferir o encerramento da viagem", EnterpriseTime.parseInstant("2026-11-15T17:00:00Z"))
+        val (_, update) = render(accepted.copy(authorReview = returned), framed = true)
+        compose.onNodeWithTag("enterprise-context-header-name").assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        compose.onNodeWithTag("enterprise-trip-review").assertTextEquals("Devolvida para correção")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNodeWithTag("enterprise-trip-review-reason").assertTextEquals(returned.reason)
+        evidence("returned")
+        compose.onNodeWithTag("enterprise-trip-resubmit").performScrollTo().assertIsDisplayed().assertHasClickAction().assertIsEnabled()
+        evidence("reason")
+        update(accepted.copy(authorReview = returned.copy(state = TripReviewState.APPROVED, revision = 2, sequence = 6, reason = "")))
+        compose.onNodeWithTag("enterprise-trip-review").performScrollTo().assertIsDisplayed().assertTextEquals("Viagem aprovada")
+        compose.onNodeWithTag("enterprise-trip-resubmit").assertDoesNotExist()
+        evidence("approved")
+    }
+
+    @Test fun androidAccessibilityReportsTheReasonAndTheKeyboardCanResubmitOnce() {
+        val accepted = state(view(book(), listOf(start, stop, note, finish, submit).associateWith { ack(it) }), open = id(10))
+        val returned = TripAuthorReview(id(10), TripReviewState.RETURNED, 1, 3,
+            "Conferir o encerramento da viagem", EnterpriseTime.parseInstant("2026-11-15T17:00:00Z"))
+        val (calls, _) = render(accepted.copy(authorReview = returned), framed = true)
+        val action = compose.onNodeWithTag("enterprise-trip-resubmit").performScrollTo()
+        action.assertIsDisplayed().assertHasClickAction()
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.waitForIdle(450, 5_000)
+        // Compose draws virtual accessibility descendants. Query their actual text and actions,
+        // including action labels inherited from children of a merged button.
+        fun AccessibilityNodeInfo.hasLabel(label: String, clickable: Boolean = false): Boolean {
+            val canClick = clickable || isEnabled && actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }
+            if (isVisibleToUser && (text?.contains(label) == true || contentDescription?.contains(label) == true) &&
+                (label == returned.reason || canClick)) return true
+            return (0 until childCount).any { getChild(it)?.hasLabel(label, canClick) == true }
+        }
+        compose.waitUntil(10_000) {
+            val window = automation.rootInActiveWindow
+            window != null && window.hasLabel(returned.reason) && window.hasLabel("Reenviar para revisão")
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // Use real Tab navigation so Android leaves touch mode and the user can reach this button.
+        for (step in 1..12) {
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
+            compose.waitForIdle()
+            if (compose.onAllNodes(hasTestTag("enterprise-trip-resubmit") and isFocused()).fetchSemanticsNodes().isNotEmpty()) break
+        }
+        action.assertIsFocused()
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ENTER)
+        compose.runOnIdle { assertEquals(listOf(id(10) to 1L), calls.reviews) }
     }
 
     @Test fun aHeldStartShowsNeedsReviewWithItsReasonAndItsWaitingChildren() {
@@ -171,12 +339,12 @@ class EnterpriseTripPresentationDeviceTest {
     @Test fun theStartUsesThePickerAndSavesOnlyACompleteEntry() {
         val (calls, update) = render(state())
         compose.onNodeWithTag("enterprise-trip-empty").assertExists()
-        compose.onNodeWithTag("enterprise-trip-start").performClick()
-        compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performClick()
+        compose.onNodeWithTag("enterprise-trip-start").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performScrollTo().performClick()
         compose.onNodeWithTag("enterprise-trip-chosen").assertTextContains("Caminhão sintético", substring = true)
         compose.onNodeWithTag("enterprise-trip-save-start").assertIsNotEnabled()
-        compose.onNodeWithTag("enterprise-trip-reading-value").performTextInput("184320,5")
-        compose.onNodeWithTag("enterprise-trip-save-start").performClick()
+        compose.onNodeWithTag("enterprise-trip-reading-value").performScrollTo().performTextInput("184320,5")
+        compose.onNodeWithTag("enterprise-trip-save-start").performScrollTo().performClick()
         val (choice, capture) = calls.starts.single()
         assertEquals(id(20), choice.assetId)
         assertEquals("184320.5", (capture as TripCapture.Reading).raw)
@@ -190,28 +358,54 @@ class EnterpriseTripPresentationDeviceTest {
         compose.onNodeWithTag("enterprise-trip-row-${id(10)}").assertExists()
     }
 
+    @Test fun anOfflineReportNeedsAUseDecisionAndKeepsFreeTextOutOfTheTimeline() {
+        val initial = state(view(book(finished = false, submitted = false)), open = id(10))
+        val (calls, update) = render(initial, connected = false)
+        scrollTo("enterprise-trip-report")
+        compose.onNodeWithTag("enterprise-trip-report").performClick()
+        compose.onNodeWithTag("enterprise-incident-DAMAGE").performScrollTo().performClick()
+        compose.onNodeWithText("informações de saúde", substring = true).assertExists()
+        compose.onNodeWithTag("enterprise-incident-description").performScrollTo().performTextInput("Risco superficial na porta")
+        compose.onNodeWithTag("enterprise-incident-save").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("enterprise-incident-yes").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-incident-save").performScrollTo().assertIsEnabled().performClick()
+        val (trip, report) = calls.incidents.single()
+        assertEquals(id(10), trip)
+        assertFalse(report.blocksUse)
+        assertTrue(calls.logs.isEmpty())
+        val operation = IncidentOperations.report(envelope(600, "2026-11-15T12:40:00Z"), id(601), id(20), trip, report)
+        val incident = IncidentOperations.view(EnterpriseQueueEntry(operation))
+        update(initial.copy(lastSaved = operation.operationId, incidents = listOf(incident)))
+        compose.waitForIdle()
+        scrollTo("enterprise-incident-sync")
+        compose.onNodeWithTag("enterprise-incident-sync").assertTextContains("Salvo neste aparelho", substring = true)
+        compose.onNodeWithText("Risco superficial na porta", substring = true).assertDoesNotExist()
+        update(state(view(book()), open = id(10)))
+        compose.onNodeWithTag("enterprise-trip-report").assertDoesNotExist()
+    }
+
     @Test fun eventsFinishAndReadyAreOfferedOnlyInTheirLocalState() {
         val open = book(finished = false, submitted = false)
         val (calls, update) = render(state(view(open), open = id(10)), warnings = listOf(ReadingFlag.READING_BELOW_PREVIOUS))
         compose.onNodeWithTag("enterprise-trip-ready").assertDoesNotExist()
         scrollTo("enterprise-trip-add-event")
-        compose.onNodeWithTag("enterprise-trip-add-event").performClick()
-        compose.onNodeWithTag("enterprise-trip-event-NOTE").performClick()
+        compose.onNodeWithTag("enterprise-trip-add-event").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-trip-event-NOTE").performScrollTo().performClick()
         compose.onNodeWithTag("enterprise-trip-save-event").assertIsNotEnabled()
-        compose.onNodeWithTag("enterprise-trip-event-text").performTextInput("Entrega conferida")
-        compose.onNodeWithTag("enterprise-trip-save-event").performClick()
+        compose.onNodeWithTag("enterprise-trip-event-text").performScrollTo().performTextInput("Entrega conferida")
+        compose.onNodeWithTag("enterprise-trip-save-event").performScrollTo().performClick()
         assertEquals(Triple(id(10), TripLogbookType.NOTE, "Entrega conferida"), calls.logs.single())
         update(state(view(open), open = id(10), saved = id(201)))
         scrollTo("enterprise-trip-finish")
-        compose.onNodeWithTag("enterprise-trip-finish").performClick()
-        compose.onNodeWithTag("enterprise-trip-reading-value").performTextInput("184000")
+        compose.onNodeWithTag("enterprise-trip-finish").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-trip-reading-value").performScrollTo().performTextInput("184000")
         compose.onNodeWithTag("enterprise-trip-warning").assertTextContains("menor que a de saída", substring = true)
-        compose.onNodeWithTag("enterprise-trip-save-finish").assertIsEnabled().performClick()
+        compose.onNodeWithTag("enterprise-trip-save-finish").performScrollTo().assertIsEnabled().performClick()
         assertEquals("184000", (calls.finishes.single() as TripCapture.Reading).raw)
         update(state(view(book(submitted = false)), open = id(10), saved = id(300)))
         scrollTo("enterprise-trip-ready")
         compose.onNodeWithTag("enterprise-trip-add-event").assertDoesNotExist()
-        compose.onNodeWithTag("enterprise-trip-ready").performClick()
+        compose.onNodeWithTag("enterprise-trip-ready").performScrollTo().performClick()
         assertEquals(listOf(id(10)), calls.ready)
     }
 
@@ -245,7 +439,7 @@ class EnterpriseTripPresentationDeviceTest {
         compose.onAllNodesWithText("válid", substring = true, ignoreCase = true).assertCountEquals(0)
         compose.onAllNodesWithText("Aprovad", substring = true).assertCountEquals(0)
         scrollTo("enterprise-trip-ready")
-        compose.onNodeWithTag("enterprise-trip-ready").performClick()
+        compose.onNodeWithTag("enterprise-trip-ready").performScrollTo().performClick()
         assertEquals(listOf(id(10)), calls.ready)
         // An unreadable attachment index is never shown as stored.
         update(ready.copy(attachmentsUnavailable = true, attachments = emptyMap()))

@@ -142,6 +142,45 @@ class EnterpriseContextFlowTest {
         }
     }
 
+    @Test fun `a new suspension survives an interrupted recheck and only an exact read can lift it`() = runTest {
+        val gateway = Gateway()
+        val flow = EnterpriseContextFlow(gateway, local(gateway, Memory()))
+        val suspended = summary().copy(status = com.anpfuel.domain.enterprise.EnterpriseOrganizationStatus(
+            com.anpfuel.domain.enterprise.EnterpriseOrganizationState.SUSPENDED,
+            com.anpfuel.domain.enterprise.EnterpriseSuspensionReason.SECURITY, java.time.Instant.EPOCH))
+        flow.refresh()
+        flow.select(summary())
+        gateway.page = EnterpriseAccessResult.Ok(EnterpriseContextPage(listOf(suspended, summary(b))))
+        gateway.readResult = EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
+        flow.refresh()
+        assertEquals(suspended, flow.state.value.selected)
+        assertFalse(flow.state.value.selectionConfirmed)
+        assertTrue(flow.state.value.contexts.last().offersNewWork)
+        gateway.page = EnterpriseAccessResult.Ok(EnterpriseContextPage(listOf(summary(), summary(b))))
+        flow.refresh()
+        assertEquals(suspended, flow.state.value.selected)
+        gateway.readResult = EnterpriseAccessResult.Ok(summary().copy(employeeId = c))
+        flow.select(suspended)
+        assertTrue(flow.state.value.selected!!.offersNewWork)
+        assertTrue(flow.state.value.contexts.first().offersNewWork)
+        assertNull(flow.state.value.contexts.first().employeeId)
+    }
+
+    @Test fun `only successful company reentry requests a pending delivery sweep`() = runTest {
+        val gateway = Gateway()
+        var requested = 0
+        val activity = com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity { requested++ }
+        val flow = EnterpriseContextFlow(gateway, local(gateway, Memory()), delivery = activity)
+        flow.refresh()
+        assertEquals(0, requested)
+        flow.select(summary())
+        assertEquals(1, requested)
+        flow.selectPersonal()
+        gateway.readResult = EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+        flow.select(summary(b))
+        assertEquals(1, requested)
+    }
+
     @Test fun `read denial foreign selectors and foreign acknowledgements never select a partition`(): Unit = runTest {
         val gateway = Gateway()
         val flow = EnterpriseContextFlow(gateway, local(gateway, Memory()))
@@ -180,6 +219,38 @@ class EnterpriseContextFlowTest {
         assertTrue(flow.state.value.selectionConfirmed)
         flow.selectPersonal()
         assertNull(flow.state.value.selected)
+    }
+
+    @Test fun `B-BR-EMP-ENTRY-01 an incomplete scan never erases a link or invents one`() = runTest {
+        val gateway = Gateway().apply { page = EnterpriseAccessResult.Ok(EnterpriseContextPage(emptyList(), a)) }
+        val flow = EnterpriseContextFlow(gateway, local(gateway, Memory()))
+        flow.refresh()
+        assertNull(CompanyModeEntryRule.linkToRecord(flow.state.value))
+        assertTrue(CompanyModeEntryRule.enabled(binding, true, flow.state.value))
+        assertFalse(CompanyModeEntryRule.enabled(binding, false, flow.state.value))
+        gateway.page = EnterpriseAccessResult.Ok(EnterpriseContextPage(listOf(summary(b)), b))
+        flow.loadMore()
+        assertEquals(true, CompanyModeEntryRule.linkToRecord(flow.state.value))
+        gateway.page = EnterpriseAccessResult.Ok(EnterpriseContextPage(emptyList()))
+        flow.loadMore()
+        assertTrue(flow.state.value.contexts.isEmpty(), "only the latest bounded page stays in memory")
+        assertEquals(true, CompanyModeEntryRule.linkToRecord(flow.state.value))
+        flow.refresh()
+        assertEquals(false, CompanyModeEntryRule.linkToRecord(flow.state.value))
+    }
+
+    @Test fun `a suspended access is named by the first page only and never becomes a context`() = runTest {
+        val gateway = Gateway().apply { page = EnterpriseAccessResult.Ok(EnterpriseContextPage(listOf(summary()), a, listOf("Synthetic company B"))) }
+        val flow = EnterpriseContextFlow(gateway, local(gateway, Memory()))
+        flow.refresh()
+        assertEquals(listOf("Synthetic company B"), flow.state.value.suspended)
+        gateway.page = EnterpriseAccessResult.Ok(EnterpriseContextPage(listOf(summary(b))))
+        flow.loadMore()
+        assertEquals(listOf(summary(b)) to listOf("Synthetic company B"), flow.state.value.contexts to flow.state.value.suspended)
+        flow.refresh()
+        assertTrue(flow.state.value.suspended.isEmpty())
+        assertFalse(flow.state.value.toString().contains("Synthetic"))
+        assertThrows(IllegalArgumentException::class.java) { EnterpriseContextPage(emptyList(), suspended = listOf(" ")) }
     }
 
     @Test fun `bounded pages continue empty scans and reject backward cursors without accumulating`(): Unit = runTest {

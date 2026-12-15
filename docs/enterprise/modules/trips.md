@@ -25,7 +25,16 @@ The organization owns mission, trip, leg, stop and typed logbook event. A trip r
 
 **UC-TRIP-02 — Submit and review.** The member checks related expense and document status and submits the current revision. An independent scoped reviewer approves, returns with a reason or rejects. Stale decisions fail and previous revisions remain.
 
-**UC-TRIP-03 — Hand over or close.** A currently permitted supervisor records the handover or justified closure of eligible open work. Missing final evidence remains missing and never becomes an invented distance.
+For EMP-APPR-007, the submitting membership can request the latest field
+decision with `POST /v1/orgs/{org_id}/trips/mine/{trip_id}/review/read`.
+The server checks the current own-trips permission and the original submission.
+An unsubmitted or foreign trip is indistinguishable from an unknown one.
+Only a return opens another field submission. Its expected revision is the
+returned revision. Acceptance advances it once. Later office amendments
+have a separate review and never authorize field resubmission. Keep reviewer
+identities, internal notes and correction evidence out of this projection.
+
+**UC-TRIP-03 — Hand over or close.** A currently permitted supervisor records the handover or justified closure of eligible open work. The panel offers only the people the server would accept as receivers and marks trips open for more than 30 hours. Missing final evidence remains missing and never becomes an invented distance (B-BR-EMP-636, BUC-EMP-347).
 
 ## 6. States and transitions
 

@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">No companies available in this lookup.</string>
     <string name="enterprise_context_unconfirmed">Information not confirmed. Connect and confirm access before continuing.</string>
     <string name="enterprise_context_confirmed">Access confirmed in this lookup.</string>
+    <string name="enterprise_context_reconnect">You are offline. Reconnect and choose a company. To resume saved work, select the same company you used before.</string>
     <string name="enterprise_context_offline">No connection. Selecting a company requires online confirmation.</string>
     <string name="enterprise_context_sign_in">Sign in with your account to view your companies.</string>
     <string name="enterprise_context_busy">Loading your companies…</string>
@@ -66,10 +67,26 @@
     <string name="enterprise_context_denied">This access is not available. Refresh your companies.</string>
     <string name="enterprise_context_home">Company mode</string>
     <string name="enterprise_context_current">You are in %1$s</string>
-    <string name="enterprise_context_empty_home">This company\'s activities will appear here when available.</string>
+    <string name="enterprise_context_suspended">Company suspended</string>
+    <string name="enterprise_context_access_suspended">Your access to this company is suspended. Talk to the company.</string>
+    <string name="enterprise_context_archived">Company archived</string>
+    <string name="enterprise_context_setup">Setup incomplete</string>
+    <string name="enterprise_context_reason_billing">Suspension reason: billing</string>
+    <string name="enterprise_context_reason_security">Suspension reason: security</string>
+    <string name="enterprise_context_reason_terms">Suspension reason: terms of use</string>
+    <string name="enterprise_context_reason_legal">Suspension reason: legal requirement</string>
+    <string name="enterprise_context_reason_owner">Suspension requested by the owner</string>
+    <string name="enterprise_context_finish">You can finish a trip started before the suspension.</string>
+    <string name="enterprise_context_pending_help">No new work. Check pending records under Sync or contact your manager.</string>
+    <string name="enterprise_context_checked">Last checked on this device: %1$s</string>
     <string name="enterprise_context_ownership">When you switch workspaces, records stay with the company where they were created.</string>
     <string name="enterprise_context_invitation">Accept an invite</string>
     <string name="enterprise_context_my_companies">View my companies</string>
     <string name="enterprise_context_close">Close selection</string>
     <string name="enterprise_context_reconfirm">Confirm access</string>
+    <string name="enterprise_cost_trip_choice">Link to trip started on %1$s</string>
+    <string name="enterprise_cost_trip_changed">Trip unavailable. Uncheck to save without a link.</string>
+    <string name="enterprise_cost_trip_finished">Link to trip from %1$s to %2$s</string>
+    <string name="enterprise_cost_trip_earlier">Choose a finished trip</string>
+    <string name="enterprise_cost_trip_requested">Trip link requested</string>
 </resources>

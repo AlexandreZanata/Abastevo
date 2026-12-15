@@ -1,6 +1,7 @@
 package com.anpfuel.application.enterprise
 
 import com.anpfuel.application.enterprise.queue.*
+import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
 import com.anpfuel.domain.enterprise.*
 import com.anpfuel.domain.enterprise.sync.*
 import kotlinx.coroutines.test.runTest
@@ -86,10 +87,98 @@ class EnterpriseOperationQueueTest {
             registry, { now }, { 0 })
     }
 
+    @Test fun `a new save signals a scoped pending reread once without claiming a send`(): Unit = runTest {
+        val fixture = Fixture()
+        var requests = 0
+        val activity = EnterpriseDeliveryActivity {
+            assertEquals(1, fixture.entries.size)
+            requests++
+            error("Synthetic unavailable scheduler")
+        }
+        val service = EnterpriseQueueService(fixture.source, fixture.queue, EnterpriseOperationTransport { _, _ ->
+            error("Saving must not call the server")
+        }, EnterpriseQueueRegistry(fixture.producer), { fixture.now }, { 0 }, activity = activity)
+        val original = op(10)
+        val before = activity.completionRevision(fixture.attempt)
+        assertTrue(service.save(partition, original))
+        assertTrue(activity.completedSince(fixture.attempt, before))
+        assertTrue(activity.current(fixture.attempt).isEmpty())
+        val saved = activity.changes.value
+        assertFalse(service.save(partition, original))
+        assertEquals(saved, activity.changes.value)
+        assertNull(fixture.entries.getValue(original.operationId).acknowledgement)
+        fixture.retained = false
+        val stale = runCatching { service.save(partition, op(11)) }
+        assertTrue(stale.exceptionOrNull() is EnterpriseLocalDenied)
+        assertEquals(1, requests)
+    }
+
     /** An operation of the entity [type]/[entity] naming other entities as soft references (EMP-OFFL-013). */
     private fun refOp(n: Int, type: String, entity: Int, refs: List<Pair<String, Int>> = emptyList(), kind: String = "validation.queue"): EnterpriseOperation {
         val references = refs.joinToString { (t, e) -> """{"type":"$t","id":"${id(e)}"}""" }
         return EnterpriseOperation.seal("""{"schema_version":1,"operation_id":"${id(n)}","owner_account_id":"${id(1)}","api_origin":"${partition.origin}","org_id":"${id(3)}","membership_id":"${id(4)}","enrollment_id":"${id(5)}","type":"$kind","operation_schema":1,"entity":{"type":"$type","id":"${id(entity)}","expected_revision":null},"occurred_at":"2026-11-13T00:00:00Z","entry_zone":"UTC","device_offset_seconds":0,"depends_on":[],"soft_references":[$references],"attachments":[],"payload":{"local_operation":"${id(n)}"}}""".toByteArray(), SyncBinding.of(id(1), partition.origin, id(3)))
+    }
+
+    @Test fun aDeniedIsolatedOperationDoesNotBlockAnUntriedReportWhenBothAreDue(): Unit = runTest {
+        val f = Fixture()
+        var now = f.now
+        val isolated = object : EnterpriseQueueProducer by f.producer {
+            override fun descriptor() = EnterpriseQueueProducerDescriptor("validation.queue", alone = true)
+        }
+        val reassigned = op(10)
+        val report = op(11)
+        val service = EnterpriseQueueService(f.source, f.queue, { _, ops ->
+            f.sent += ops.map { it.operationId }
+            val operation = ops.single()
+            if (operation.operationId == reassigned.operationId) throw EnterpriseQueueDeliveryFailure(revocationHint = true)
+            EnterpriseOperationDelivery(listOf(ack(operation)))
+        }, EnterpriseQueueRegistry(isolated), { now }, { 0 })
+        service.save(partition, reassigned)
+        val denied = service.dispatch(f.account, partition)
+        assertTrue(denied.revocationHint)
+        val pause = requireNotNull(denied.retryAfterMillis)
+        assertTrue(pause > 0)
+        assertEquals(0, service.dispatch(f.account, partition).attempted)
+        now = EnterpriseDeviceClock("boot", now.elapsedMillis + pause, now.wallMillis + pause)
+        service.save(partition, report)
+        val sent = service.dispatch(f.account, partition)
+        assertEquals(listOf(listOf(reassigned.operationId), listOf(report.operationId)), f.sent)
+        assertEquals(1, sent.completed)
+        assertEquals(0L, sent.retryAfterMillis)
+        val retried = service.dispatch(f.account, partition)
+        assertTrue(retried.revocationHint)
+        assertEquals(listOf(reassigned.operationId), f.sent.last())
+        assertEquals(2 * pause, retried.retryAfterMillis)
+        assertNull(f.entries.getValue(reassigned.operationId).acknowledgement)
+        assertNotNull(f.entries.getValue(report.operationId).acknowledgement)
+    }
+
+    @Test fun equalAttemptsKeepLocalOrderAndResumeAtTheRetryFloor(): Unit = runTest {
+        val f = Fixture()
+        var now = f.now
+        val isolated = object : EnterpriseQueueProducer by f.producer {
+            override fun descriptor() = EnterpriseQueueProducerDescriptor("validation.queue", alone = true)
+        }
+        val service = EnterpriseQueueService(f.source, f.queue, { _, ops ->
+            f.sent += ops.map { it.operationId }
+            if (f.sent.size <= 2) throw EnterpriseQueueDeliveryFailure(retryAfterMillis = 45_000, revocationHint = true)
+            EnterpriseOperationDelivery(listOf(ack(ops.single())))
+        }, EnterpriseQueueRegistry(isolated), { now }, { 0 })
+        val first = op(22)
+        val second = op(11)
+        service.save(partition, first)
+        service.save(partition, second)
+        repeat(2) { assertTrue(service.dispatch(f.account, partition).revocationHint) }
+        val order = listOf(listOf(first.operationId), listOf(second.operationId))
+        assertEquals(order, f.sent)
+        now = EnterpriseDeviceClock("boot", f.now.elapsedMillis + 44_999, f.now.wallMillis + 44_999)
+        val early = service.dispatch(f.account, partition)
+        assertEquals(0, early.attempted)
+        assertEquals(1L, early.retryAfterMillis)
+        now = EnterpriseDeviceClock("boot", f.now.elapsedMillis + 45_000, f.now.wallMillis + 45_000)
+        repeat(2) { assertEquals(1, service.dispatch(f.account, partition).completed) }
+        assertEquals(order + order, f.sent)
+        assertEquals(0, service.dispatch(f.account, partition).attempted)
     }
 
     // EMP-OFFL-013 (B-BR-EMP-541, EDR-352): the departure run in backoff is the start's local parent; the start is

@@ -5113,9 +5113,9 @@ Evidence.
   does not exist in the organization or a declaration outside the meter's
   service window is `REJECTED` `MALFORMED`. A held fact creates no reading,
   effect, cost or dependency readiness until a reviewer who is not the author
-  resolves it (OFFL-008). An owner without a held path answers eligible work
-  `RETRY`/`UNAVAILABLE` with no claim — fuelings until FUEL-003 (EDR-177) —
-  while its `MEMBERSHIP_ENDED`, `DEVICE_REVOKED` and `INTAKE_WINDOW_CLOSED`
+  resolves it (OFFL-008). Fuelings and direct expenses keep the signed
+  operation as a held cost (B-BR-EMP-637). An owner without a held path answers
+  eligible work `RETRY`/`UNAVAILABLE` with no claim, while its `MEMBERSHIP_ENDED`, `DEVICE_REVOKED` and `INTAKE_WINDOW_CLOSED`
   refusals are final. An eligible operation with unaccepted hard dependencies
   is `RETRY`/`DEPENDENCY_PENDING` with its claim kept (BR-OFFL-007).
 - **B-BR-EMP-305 — One recorded decision per late operation.** Every final
@@ -5188,8 +5188,9 @@ Evidence.
   membership, role or enrollment (BR-AUTH-009).
 - **B-BR-EMP-310 — State work is quarantined, recorded and replayed.** A held
   state decision uses the owner's typed held path (the meter's OFFL-008 review
-  with the given code); an owner without one answers `RETRY`/`UNAVAILABLE`
-  with no claim (fuelings until FUEL-003). Every final state acknowledgement
+  with the given code, the held cost of B-BR-EMP-637 for fuelings and direct
+  expenses); an owner without one answers `RETRY`/`UNAVAILABLE` with no claim.
+  Every final state acknowledgement
   commits with one immutable forced-RLS `org_sync_state_intakes` row
   (condition, its server instant, declaration, receipt, result and code); the
   database re-derives the condition from history and stores
@@ -6798,8 +6799,9 @@ Evidence.
 - **B-BR-EMP-407 — The held trip facts are a company review queue.** Every
   trip fact the intake keeps for review is listable and readable by a member
   holding `trip.trip.review`: a held `trip.start` (`ASSET_BUSY`,
-  `ASSET_UNAVAILABLE`, `PERMISSION_CHANGED`), a held `trip.finish`
-  (`TRIP_ALREADY_CLOSED`), a held `trip.event.record` (`TRIP_ALREADY_CLOSED`,
+  `ASSET_UNAVAILABLE`, `PERMISSION_CHANGED`, `ORPHAN_REFERENCE`), a held
+  `trip.finish` (`TRIP_ALREADY_CLOSED`, or `ACCESS_ENDED_BEFORE_RECEIPT` from
+  late intake, B-BR-EMP-406), a held `trip.event.record` (`TRIP_ALREADY_CLOSED`,
   `STALE_REVISION`), a held `trip.submit` (`STALE_REVISION`) and, since
   EMP-TRIP-011, a held `trip.pause`, `trip.resume` or `trip.cancel`
   (`TRIP_ALREADY_CLOSED`, `STALE_REVISION`). The queue is
@@ -6958,7 +6960,8 @@ Evidence.
   resource that only `ORG` grants cover; open trips, `IN_PROGRESS` or
   `PAUSED`, oldest start first; trip, asset, driver employee, author
   membership, start instant, start reporting day, operational state
-  and revision only). A stale revision or a completed or cancelled trip is
+  and revision, with the vehicle label and the member responsible now,
+  B-BR-EMP-636). A stale revision or a completed or cancelled trip is
   `CONFLICT`; a missing or invalid reason `VALIDATION_FAILED`. The same
   operation and digest returns the first result with `replayed=true` and no
   second write or audit event; another digest is `OPERATION_ID_REUSED`. One
@@ -7278,9 +7281,8 @@ Evidence.
   signed intake. Never covered (for example `AUDITOR`, or a `SELF` member on
   an asset never assigned to them) is `FORBIDDEN`; a missing or foreign
   asset is `NOT_FOUND`; both refuse the whole response with nothing stored.
-  Changed rights or a competence at or after the asset's disposal store
-  nothing and stay `RETRY`/`UNAVAILABLE` until a held-expense owner exists. A
-  receipt replay needs current `exp.expense.read` over the stored record
+  Changed rights or a competence at or after the asset's disposal hold the
+  expense for a company decision (B-BR-EMP-637). A receipt replay needs current `exp.expense.read` over the stored record
   (author, asset, stored unit and cost centre).
 - **B-BR-EMP-449 — Exact replay, isolation and history.** The same operation
   id and digest returns the stored ACK byte for byte and creates no second
@@ -7535,7 +7537,8 @@ Evidence.
   latest valid departure run of the chosen vehicle and disables the start
   while it is `BLOCKING` (the device effect of BR-CHECK-006). Items that
   require a photo when not OK cannot be completed `NOT_OK` until the
-  run-photo channel exists, and the screen says so. Strings exist in the
+  run-photo channel exists, and the screen says so. The company panel gives
+  the same limit under the photo option while a template is being written. Strings exist in the
   eight app locales; the visual direction is the app's (black solid header
   and bars, white containers, light by default, no grey fills).
 - **BUC-EMP-222 — Fill a departure checklist with no connection.** A driver
@@ -8012,8 +8015,9 @@ Evidence.
   fuelings; neither blocks saving. The fueling shows "Salvo no aparelho"
   until its own final receipt: "Aceito pela empresa" with the review line
   "Aguardando aprovação" only from an `ACCEPTED` receipt, "Precisa de
-  revisão" or "Não aceito" with the reason otherwise; a held fueling (changed
-  rights, after disposal) stays saved and retried (EDR-177). Nothing is shown
+  revisão" or "Não aceito" with the reason otherwise; a fueling whose rights changed
+  or that was declared after the asset's disposal is held for the company
+  (B-BR-EMP-637). Nothing is shown
   as accepted before its acknowledgement.
 - **B-BR-EMP-459 — The receipt is a separate, optional photo linked to the
   fueling.** In the form, "Comprovante (opcional)" uses the EMP-DOC-004 sheet
@@ -8605,11 +8609,12 @@ Evidence.
   fechamento": the trip's own departure and final readings and the
   fuelings and expenses saved on this device in the trip's organization
   (its own protected partition) for the trip's vehicle, declared between the
-  trip's start and its finish (since the start while it is open). This
-  grouping exists only on the device: no trip reference is sent with a
-  fueling or an expense (`trip_id` stays null and RETRY/UNAVAILABLE at the
-  intake), the server learns nothing new, and records of another vehicle,
-  organization or account, or outside the interval, never appear.
+  trip's start and its finish (since the start while it is open) or naming
+  this trip (B-BR-EMP-638). This
+  grouping exists only on the device. It sends no inferred trip reference
+  and never lists records of another vehicle, organization or account, or
+  outside the interval. B-BR-EMP-633 covers a separate explicit choice
+  when creating a cost. In either case the payload's `trip_id` stays null.
 - **B-BR-EMP-523 — Each item keeps its own record state.** A reading, fueling
   or expense shows only what its own retained receipt proves: "Salvo neste
   aparelho", "Enviando", "Aceito pela empresa", "Precisa de revisão" or "Não
@@ -9710,3 +9715,205 @@ operator path; it does not enable anything by itself.
 
 - **B-BR-EMP-630 — Meter stations from explicit company admissions (EMP-SUBS-009).** An operator-reviewed link names one company establishment, one station and the existing representation and operator revisions. Admission consumes one station slot under the current scoped plan and organization lock. The current meter counts admitted stations with a live review, representation, station operator, membership and matching establishment. Duplicate actions preserve one station. The station's public prices, rank and moderation keep their independent source rules.
 - **BUC-EMP-341 — Admit a reviewed station to the remaining company slot.** The accountable operator submits an approved association. One concurrent request can take the final slot. A foreign association, missing plan ceiling, ended grant or operator change cannot inflate the meter. The plan view displays the observed number of active admitted stations without returning establishment identifiers or representation credentials.
+
+## A driver explicitly associates a cost with a trip
+
+- **B-BR-EMP-633 — Optional trip reference on a field cost.** Under
+  BR-OFFL-007 and UC-FUEL-01, an author can choose their own trip for
+  the same asset when recording a fueling or direct expense. The signed
+  operation may carry one soft reference of type `trip`. The v1 payload
+  keeps `trip_id` null. The server checks the organization, membership,
+  employee, driver and asset under the existing cost authority. A missing,
+  refused or incompatible trip never reveals another record. Preserve the
+  operation for review with `ORPHAN_REFERENCE`, without linking a trip,
+  creating a cost or delivering a receipt file to an absent record.
+  B-BR-EMP-522 remains device-local. A time interval cannot create a link.
+- **BUC-EMP-344 — Record a cost for the chosen trip.** While working
+  offline, the driver explicitly chooses the current vehicle's trip,
+  records fuel and a toll and reconnects. After the trip start response,
+  each cost gets its own receipt. A valid link names one immutable cost
+  origin even after a retry or an expense correction. No reference leaves
+  the ordinary independent expense and fueling paths unchanged.
+
+- **B-BR-EMP-638 — Offer a finished trip for a cost remembered later.**
+  The form offers the author's open trip of the chosen vehicle and, behind one
+  action, the five trips of that vehicle that finished last on this device. A
+  cancelled trip and a trip whose start was refused or held are never offered,
+  and the protected write repeats the check. Nothing is selected for the
+  driver. The closing conference (B-BR-EMP-522) lists a cost that names a trip
+  only under that trip, whatever its time; a cost that names none keeps the
+  vehicle and interval rule.
+- **BUC-EMP-349 — Add the toll the supervisor asked for (JRN-01).** Marta
+  returns Bruno's trip because the toll is missing. Bruno is already on
+  another trip. He opens "Despesas", records R$ 12,50, chooses the finished
+  trip and resubmits it. The toll appears in that trip's conference and
+  reaches the company linked to it once.
+
+### Company-approved help with card import exceptions (JRN-13)
+
+- **B-BR-EMP-634 — Consent applies to one operator and one statement.**
+  The restricted operator must bind an active `support_agent` assignment to
+  the exact admin session and organization. The ordinary runtime cannot
+  provision that binding. A fresh admin request names only
+  `FUEL_CARD_IMPORT` and a two-hour duration. An active company with an
+  organization-wide `back.support.approve` member may deny the request or
+  approve one confirmed statement batch containing unmatched rows. A fresh
+  company decision can end access early. Every read checks the same live
+  admin session, staff assignment, binding, organization and unexpired
+  consent. Both audits must commit before any diagnostic leaves the service.
+  Only counts of linked and unmatched rows leave the company boundary.
+  Source identifiers, amounts, CSV data, credentials, documents, locations
+  and other batches remain outside the grant.
+- **BUC-EMP-345 — Inspect the exceptions of a synthetic card import.**
+  An operator requests help for the organization that reported a failed
+  reconciliation. An authorized company member compares the reference,
+  selects the specific batch and approves. The support agent can see the
+  number of rows requiring review. The company can see when access occurred
+  and revoke consent immediately. The end of the window is exclusive.
+  A different operator, a replacement session, concurrent denial, revocation,
+  audit failure and replay of an earlier diagnostic cannot release results.
+  A malformed file rejected before a batch exists remains outside this flow.
+
+### Signed corrections and cancellations of fuelings
+
+- **B-BR-EMP-635 — Keep the author's revision and one expense.**
+  The original account, membership and canonical employee must match a
+  signed author command under current authority. Serialize against reviewer
+  decisions and the reporting month. A correction of a returned fueling
+  increments the revision. Carry the original structural tags, product,
+  price terms, trip link and reading forward. The new quantity, paid total,
+  fill and optional stored receipt selection determine the next review.
+  Require warning evidence for that revision and preserve every prior
+  decision. Use its approved amount once in budgets, costs and reconciliation.
+  Cancellation before review or after return retains and flags the reading.
+  A locked month or stale command retains the sealed attempt only for review.
+- **BUC-EMP-346 — Resubmit a corrected fueling or cancel before approval.**
+  A driver reads the return reason, corrects the entered quantity and amount,
+  and signs a change using the current revision. A duplicate send returns
+  the original acknowledgement. A subsequent opening and decision refer to
+  the new values. A different actor cannot change the source. A previously
+  approved item stays closed. The status read remains compatible with older
+  devices. See [UC-FUEL-03 and UC-FUEL-04](modules/fuelings.md).
+
+### Open trips and held trip records in the company panel (JRN-01, JRN-04, JRN-07)
+
+- **B-BR-EMP-636 — Offer only people who can take the trip.**
+  `POST /v1/orgs/{org_id}/trips/{trip_id}/handover/receivers/list` needs
+  `trip.trip.close_for_other` over the trip, like the handover itself. It
+  scans active people assigned to the vehicle of an open trip and returns
+  the ones the handover would accept at that instant. It never returns the
+  responsible member or the reader. A completed or cancelled trip is
+  `CONFLICT`. The list is not an authorization. The handover decides again.
+  The open-trip list also names the vehicle and the member responsible now,
+  because a handover changes that person and keeps the starter as author.
+  The panel marks a trip open for more than 30 hours and asks the closer to
+  check with the driver. It never closes a trip by itself.
+- **BUC-EMP-347 — Settle trips the field could not finish.** A supervisor
+  opens "Viagens em andamento", sees a truck running for 31 hours whose
+  starter lost access, and closes it with both reasons. On another trip the
+  supervisor reads who can receive it, picks one driver and records the
+  shift change. The same person opens "Viagens retidas na sincronização",
+  compares a held start with the trip that already used the vehicle, and
+  refuses it with a reason. Only a held start can be accepted. The author of
+  a held record, and the person responsible for an open trip, get no action.
+
+### Held fuelings and expenses in the company panel (JRN-03, JRN-06, JRN-08)
+
+- **B-BR-EMP-637 — A held cost waits for one company decision.** A signed
+  `fueling.submit` or `expense.submit` that the company may still owe is held
+  with its exact operation instead of being retried until its window closes.
+  This covers work received after access ended inside the delivery window
+  (`ACCESS_ENDED_BEFORE_RECEIPT`), inside the suspension grace
+  (`ORG_SUSPENDED_GRACE`), after the plan lost the capability
+  (`PLAN_CHANGED`), after the author's rights changed
+  (`PERMISSION_CHANGED`), declared at or after the asset's disposal
+  (`ASSET_UNAVAILABLE`), and naming a trip that is not stored
+  (`ORPHAN_REFERENCE`). A held cost has no reading, expense, budget use or
+  review entry, and it reserves its identity.
+  A reviewer under `fuel.fueling.review` (fuelings and their held corrections
+  and cancellations) or `exp.expense.review` (direct expenses) lists, reads
+  and resolves the item once, naming its revision. The organization list needs
+  an organization grant. A read or a decision also accepts a grant that covers
+  the asset, its allocation at the declared instant, or a team of the author or
+  the responsible employee at the receipt. Nobody decides an item they signed
+  or are responsible for.
+  Accepting stores the original fueling or expense once, with its signed
+  values, author, device, declared instant and original receipt. It stores the
+  fueling's reading, and it links the trip when that trip is now stored. The
+  record enters the normal review as `SUBMITTED`; accepting never approves a
+  cost. An asset in draft, an identity already used, or a reading that no
+  longer fits its meter makes the item refusable only. A held correction or
+  cancellation is also refusable only, because the record moved on and its
+  author can send a new one. Refusing needs a reason and stores no cost. The
+  author's device reads either result through the shared resolution. The review
+  deadline escalates an item and never closes it: every held queue still
+  accepts or refuses an item after it passed.
+- **BUC-EMP-348 — Decide costs that arrived late.** A driver records 48 L
+  offline and loses access before the phone connects. The fueling arrives
+  inside the window, and the company sees it in "Abastecimentos e despesas
+  retidos" with the reason. The manager accepts it, and it appears once in the fueling review
+  list, still to be approved. A resend returns the same receipt and adds no
+  cost. A second item, a toll after the vehicle was sold, is refused with a
+  reason and never reaches the budget.
+- **B-BR-EMP-639 — An invitation link shows its code.** The link carries the
+  one-time code after `#`, so no server log receives it. The company page takes
+  the code out of the address at once, shows it once with the steps to accept it
+  in the app, and never stores or sends it. A value that is not an invitation
+  code is dropped. The page works with or without a company session and grants
+  nothing: the person still signs in and accepts in the app.
+- **BUC-EMP-350 — Open an invitation link.** Ana opens the link her manager
+  handed over. The page shows her code and three steps. She copies the code and
+  pastes it under "Entrar em uma empresa" in the app.
+- **B-BR-EMP-640 — Offer only settings that take effect.** The settings form
+  shows the time zone, late receipt window, invitation validity, invitation
+  confirmation and responsible people. The consumption display, review switches,
+  approval levels, closing period, clock difference, delegation limit and
+  activation time stay stored and are sent back unchanged. Each returns to the
+  form with the behavior that reads it.
+- **B-BR-EMP-641 — Open a trip's track and diary from its record.** A member
+  with `gps.track.read` opens them from the trip review, whether the trip is
+  running or finished. The diary names each event in the reader's language and
+  shows the driver's own words. A trip without stored positions shows its diary
+  and says that no position is available; it never shows a distance that was not
+  calculated. The distance from positions stays apart from the distance measured
+  by the meter.
+- **B-BR-EMP-642 — Warn above the tank limit (BR-FUEL-015).** The server
+  stores with each fueling the limit in force: the capacity of every tank of
+  the vehicle that accepts the product, plus the tolerance of the finding
+  settings (5 % by default), rounded down. A larger quantity stores
+  `OVER_CAPACITY`. The fueling is still accepted, and approving it needs a note
+  for the warning. A correction is measured against the same stored limit, so a
+  later change of the tank or of the tolerance applies only to later fuelings.
+  A product that no tank accepts has no limit. Fuelings stored before this rule
+  have no limit and no warning. The phone has no tank capacity and shows no
+  warning of its own.
+- **BUC-EMP-351 — Question a fueling larger than the tank (JRN-06).** A driver
+  records 215 L for a 200 L tank. The fueling arrives with the warning. The
+  manager opens it, sees that the quantity is above the tank, and returns it or
+  approves it with the reason.
+- **B-BR-EMP-643 — Record a reading apart from a trip.** The vehicle opened in
+  "Meus ativos" lets the member type the odometer in kilometres or the hour
+  meter in hours and save it offline. The record is one signed
+  `meter.reading.record` with the instant and the zone of the moment it is
+  typed, the author and the vehicle's meter in service. It has no trip and
+  changes no trip. A value that does not fit the meter saves nothing and stays
+  in the field. A value lower than the last reading kept on this device for the
+  same meter is a hint, never a refusal. The last five readings of that vehicle
+  on this device show their own sync state, and only their receipts prove
+  acceptance. A company that is not active offers no new reading.
+- **BUC-EMP-352 — Read the meter the next morning (JRN-07).** Ana ended the trip
+  without a final reading because the panel was off. The next morning she opens
+  the vehicle and records what the panel shows. The trip keeps its missing
+  reading and its review; the company receives a reading with Ana as author and
+  this morning's time.
+- **B-BR-EMP-644 — Name the company that suspended an access (JRN-03).** The
+  first page of the account's company list also returns the display names of the
+  companies where its membership is `SUSPENDED`, at most 20. A name is all it
+  returns: no identifier, role or record. The web panel and the phone show each
+  name with the reason and the person to contact, and offer nothing to open.
+  An ended membership and a closed company are not named. Another account, a
+  later page and a company that returned the access show no notice.
+- **BUC-EMP-353 — See why a company is missing.** Bruno works for companies A
+  and B, and B suspends his access. He opens the company list on the phone: A
+  still opens and B appears with "Seu acesso a esta empresa está suspenso" and
+  no action. When B returns the access, the notice disappears and B opens again.

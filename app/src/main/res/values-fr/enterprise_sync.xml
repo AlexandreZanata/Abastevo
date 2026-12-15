@@ -72,7 +72,7 @@
     <string name="enterprise_sync_reason_malformed">Le format de l’enregistrement n’a pas pu être accepté</string>
     <string name="enterprise_sync_reason_device">L’inscription de cet appareil dans l’entreprise a été révoquée</string>
     <string name="enterprise_sync_reason_membership">L’appartenance à l’entreprise a pris fin</string>
-    <string name="enterprise_sync_reason_window">Le délai de réception était clos</string>
+    <string name="enterprise_sync_reason_window">Le délai de réception de cet enregistrement est dépassé. Indiquez à l’entreprise ce que vous avez enregistré</string>
     <string name="enterprise_sync_reason_forbidden">La source n’a pas autorisé cette opération</string>
     <string name="enterprise_sync_reason_suspended">L’entreprise était suspendue</string>
     <string name="enterprise_sync_review_accepted">Accepté après examen par l’entreprise</string>

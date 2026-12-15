@@ -5,6 +5,7 @@ const DATE_TIME = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeSty
 const MOMENT = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
 const INTEGER = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const DECIMAL = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const CONSUMPTION = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const QUANTITY = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
 const MONEY = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const PRICE = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 3, maximumFractionDigits: 3 });
@@ -46,7 +47,18 @@ export function distance(metres: unknown): string {
 }
 export function speed(cmPerSecond: unknown): string { const n = finite(cmPerSecond); return n === null ? 'não informada' : `${DECIMAL.format(n * 0.036)} km/h`; }
 export function count(value: unknown): string { const n = finite(value); return n === null ? '—' : INTEGER.format(n); }
-export function money(centavos: unknown): string { const n = finite(centavos); return n === null ? '—' : MONEY.format(n / 100); }
+// The API encodes monetary totals as decimal strings. Splitting cents
+// before formatting also preserves amounts above Number.MAX_SAFE_INTEGER.
+export function money(centavos: unknown): string {
+  if (typeof centavos === 'number' && !Number.isSafeInteger(centavos)) return '—';
+  if (!['string', 'number', 'bigint'].includes(typeof centavos)) return '—';
+  const value = String(centavos);
+  if (!/^-?\d{1,19}$/.test(value)) return '—';
+  const cents = BigInt(value), whole = cents / 100n;
+  const fraction = String((cents < 0n ? -cents : cents) % 100n).padStart(2, '0');
+  return MONEY.formatToParts(whole === 0n && cents < 0n ? -0 : whole)
+    .map(part => part.type === 'fraction' ? fraction : part.value).join('');
+}
 export function pricePerUnit(milliBrl: unknown, unit = 'L'): string { const n = finite(milliBrl); return n === null ? '—' : `${PRICE.format(n / 1000)}/${UNITS[unit] ?? 'unidade'}`; }
 export function quantity(milli: unknown, unit = 'L'): string { const n = finite(milli); return n === null ? '—' : `${QUANTITY.format(n / 1000)} ${UNITS[unit] ?? 'unidades'}`; }
 export function product(code: string): string { return PRODUCTS[code] ?? 'Produto não identificado'; }
@@ -63,17 +75,17 @@ export function kpiValue(display: string, unit: string): string {
   const n = finite(display);
   if (n === null) return 'Valor indisponível';
   switch (unit) {
-    case 'centavos': return money(n);
-    case 'centavos/km': return `${money(n)}/km`;
-    case 'centavos/h': return `${money(n)}/h`;
+    case 'centavos': return money(display);
+    case 'centavos/km': return `${money(display)}/km`;
+    case 'centavos/h': return `${money(display)}/h`;
     case 'mL': case 'milli': return quantity(n, 'L');
     case 'm': return `${DECIMAL.format(n / 1000)} km`;
     case 's': return `${DECIMAL.format(n / 3600)} h`;
     case '%': return `${DECIMAL.format(n)}%`;
     case 'ratio': return `${DECIMAL.format(n * 100)}%`;
     case 'count': return INTEGER.format(n);
-    case 'km/L': case 'L/h': return `${DECIMAL.format(n)} ${unit}`;
-    case 'L/100km': return `${DECIMAL.format(n)} L/100 km`;
+    case 'km/L': case 'L/h': return `${CONSUMPTION.format(n)} ${unit}`;
+    case 'L/100km': return `${CONSUMPTION.format(n)} L/100 km`;
   }
   return DECIMAL.format(n);
 }

@@ -1,0 +1,185 @@
+//go:build integration
+
+package adapters_test
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/csv"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	accountpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
+	exportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/go-chi/chi/v5"
+)
+
+// B-BR-EMP-635, BUC-EMP-346. Fifty litres returned and corrected to 48 reach
+// the dashboards, files, statement and duplicate check as one cost. Nobody
+// else, in this company or in another one, can send the change.
+func TestCorrectedFuelingReachesEveryReaderOnceAndOnlyFromItsAuthor(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
+	x := expenseFixture(t)
+	fx, d := x.deviceFixtureState, x.syncFixtureState
+	outside := d
+	outside.deviceFixtureState = devicesFixtureOn(t, legalFixtureFor(t, fx.f, x.onboarding, x.actor, x.flags))
+	accounts := *fx.accounts
+	// The other company's sessions start later, under their own fixed clock.
+	accounts.Store, accounts.Clock = accountpg.NewPGStore(fx.f.Runtime), outside.accounts.Clock
+	opts := enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{48}, 32), Pool: fx.f.Runtime, Accounts: &accounts, ExportStorage: exportStorageConfig(t)}
+	router := chi.NewRouter()
+	if err := enterprisesuite.Register(router, opts); err != nil {
+		t.Fatal(err)
+	}
+	handlers, err := enterprisesuite.ExportHandlers(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active := map[string]jobs.Handler{}
+	for _, h := range handlers {
+		active[h.Kind()] = h
+	}
+	dispatcher := jobs.Dispatcher{Queue: jobs.NewQueue(fx.f.Runtime), Kind: exportpg.BuildKind, Handlers: active, WorkerID: "corrected-fueling-test", LeaseTTL: time.Minute, RetryDelay: time.Millisecond}
+	server := httptest.NewTLSServer(router)
+	t.Cleanup(server.Close)
+	server.Client().Timeout = 12 * time.Second
+	org := fx.scope.OrgID().String()
+	base := "/v1/orgs/" + org
+	signed := meterIntakeHTTPFixture{syncFixtureState: d, server: server, path: base + "/sync/operations"}
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	post := func(path string, body map[string]any, status int, code string) map[string]any {
+		t.Helper()
+		return matrixCall(t, fx, router, owner, base+path, body, status, code, "", nil)
+	}
+	now := x.declaredNow(t)
+	purchase := func(at time.Time, quantity, paid, reading string) string {
+		t.Helper()
+		op := x.op(t, d, at, func(_, p map[string]any) {
+			p["quantity"], p["paid_total"] = quantity, paid
+			p["reading"].(map[string]any)["value"] = reading
+		})
+		if ack := signed.dispatch(t, op, 200); ack.Result() != protocol.Accepted {
+			t.Fatal("purchase refused", ack.Result(), ack.Code())
+		}
+		return op.Snapshot().Entity.ID
+	}
+	decide := func(id, kind, reason string, sequence, status int, code string) {
+		t.Helper()
+		post("/fuelings/"+id+"/review/decide", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": sequence, "decision": kind, "reason": reason}, status, code)
+	}
+	change := func(from deviceFixtureState, enrollment, kind, id string, revision int, body map[string]any) protocol.Operation {
+		t.Helper()
+		return syncHTTPOperation(t, from, enrollment, func(raw map[string]any) {
+			raw["type"] = kind
+			raw["entity"] = map[string]any{"type": "fueling", "id": id, "expected_revision": revision}
+			raw["occurred_at"] = time.Now().UTC().Format(time.RFC3339Nano)
+			raw["payload"] = body
+		})
+	}
+	values := map[string]any{"quantity": "48000", "paid_total": "31152", "fill": "PARTIAL", "receipt_document_id": nil}
+	id := purchase(now, "50000", "32450", "184330000")
+	decide(id, "OPEN", "", 1, 200, "")
+	decide(id, "RETURN", "Synthetic pump photo shows 48 litres", 2, 200, "")
+
+	// A colleague of the same company and a member of another company hold
+	// valid sessions, devices and signatures, but not this fueling.
+	colleague := d
+	colleague.person = deviceNewPerson(t, fx)
+	colleague.source = meterHistoricalSource(t, fx, colleague.person)
+	intruder := meterIntakeHTTPFixture{syncFixtureState: colleague, server: server, path: base + "/sync/operations"}
+	outside.source = meterHistoricalSource(t, outside.deviceFixtureState, outside.person)
+	foreign := meterIntakeHTTPFixture{syncFixtureState: outside, server: server, path: "/v1/orgs/" + outside.scope.OrgID().String() + "/sync/operations"}
+	for _, kind := range []string{"fueling.correct", "fueling.cancel"} {
+		body := values
+		if kind == "fueling.cancel" {
+			body = map[string]any{"reason": "Synthetic intrusion"}
+		}
+		intruder.dispatch(t, change(colleague.deviceFixtureState, colleague.source.EnrollmentID, kind, id, 1, body), 404)
+		foreign.dispatch(t, change(outside.deviceFixtureState, outside.source.EnrollmentID, kind, id, 1, body), 404)
+	}
+
+	if ack := signed.dispatch(t, change(fx, d.source.EnrollmentID, "fueling.correct", id, 1, values), 200); ack.Result() != protocol.Accepted {
+		t.Fatal("correction refused", ack.Result(), ack.Code())
+	}
+	// The same day already has this quantity and amount. The check reads the
+	// corrected values, and the author's cancellation clears it.
+	twin := purchase(x.declaredNow(t), "48000", "31152", "184340000")
+	decide(id, "OPEN", "", 4, 200, "")
+	if view := post("/fuelings/"+id+"/review/read", map[string]any{}, 200, ""); view["suspected_duplicate"] != true || view["quantity"] != "48000" || len(view["warnings"].([]any)) != 0 {
+		t.Fatal("corrected values did not reach the duplicate and arithmetic checks")
+	}
+	decide(id, "APPROVE", "", 5, 409, "CONFLICT")
+	if ack := signed.dispatch(t, change(fx, d.source.EnrollmentID, "fueling.cancel", twin, 1, map[string]any{"reason": "Synthetic repeated entry"}), 200); ack.Result() != protocol.Accepted {
+		t.Fatal("cancellation refused", ack.Result(), ack.Code())
+	}
+	decide(id, "APPROVE", "", 5, 200, "")
+
+	kpis := map[string]map[string]any{}
+	overview := post("/intelligence/kpis/overview", map[string]any{"dimension": "ORG", "include_pending": true}, 200, "")["overview"].(map[string]any)
+	for _, entry := range overview["values"].([]any) {
+		item := entry.(map[string]any)
+		kpis[item["indicator_id"].(string)] = item
+	}
+	if kpis["IND-001"]["display_value"] != "31152" || kpis["IND-008"]["display_value"] != "31152" || kpis["IND-008"]["approved_count"] != float64(1) || kpis["IND-008"]["pending_count"] != float64(0) {
+		t.Fatal("dashboard kept the original, pending or cancelled amount", kpis["IND-001"], kpis["IND-008"])
+	}
+	download := func(kind string) []byte {
+		t.Helper()
+		request := post("/reports/exports/request", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": kind, "parameters": map[string]any{}}, 202, "")
+		if found, err := dispatcher.RunOnce(t.Context()); err != nil || !found {
+			t.Fatal("export worker", found, err)
+		}
+		path := "/reports/exports/" + request["export"].(map[string]any)["export_id"].(string)
+		grant := post(path+"/access", map[string]any{}, 200, "")
+		content := post(path+"/content", map[string]any{"capability": grant["capability"]}, 200, "")
+		data, err := base64.StdEncoding.DecodeString(content["content_base64"].(string))
+		if err != nil || len(data) == 0 {
+			t.Fatal("missing private file", err)
+		}
+		return data
+	}
+	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(download("fin.accounting_competence.csv")), "\ufeff"))).ReadAll()
+	if err != nil || len(rows) != 2 || rows[1][7] != "31152" || rows[1][8] != "31152" || rows[1][9] != "APPROVED" {
+		t.Fatal("accounting file repeated or lost the corrected cost", err, len(rows))
+	}
+	statement := download("rpt.fueling_statement.pdf")
+	if !bytes.Contains(statement, []byte("qty=48000")) || !bytes.Contains(statement, []byte("cents=31152 ")) || bytes.Contains(statement, []byte("qty=50000")) || bytes.Count(statement, []byte("cents=")) != 1 || bytes.Contains(statement, []byte(twin)) {
+		t.Fatal("statement file does not hold only the approved revision")
+	}
+	// The card charged the corrected amount. The original one finds no match.
+	source, approval, connection := onboardingID(t), onboardingID(t), onboardingID(t)
+	for _, stmt := range []string{
+		`INSERT INTO org_capabilities(org_id,capability,enabled) VALUES($1,'integrations',true)`,
+		`INSERT INTO org_connector_approvals(org_id,id,revision,kind,provider_code,resource_id,maximum_bytes,maximum_items,decision,decision_ref,ready_at)
+ SELECT $1,'` + approval + `',1,'FUEL_CARD_STATEMENT','synthetic-card','` + source + `',4096,3,'APPROVED','synthetic-statement-v1',clock_timestamp()`,
+	} {
+		if _, err := fx.f.Admin.Exec(t.Context(), stmt, org); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cards := "/integrations/connections/"
+	post(cards+"configure", map[string]any{"schema_version": 1, "operation_id": connection, "approval_id": approval, "approval_revision": 1, "label": "Synthetic cards"}, 200, "")
+	post(cards+connection+"/activate", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1}, 200, "")
+	for paid, want := range map[string]string{"31152": "LINKED", "32450": "REVIEW_REQUIRED"} {
+		preview := post(cards+connection+"/fuel-card/preview", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "source_account_id": source,
+			"csv": "transaction_id,fueling_id,occurred_at,currency,paid_centavos\n" + onboardingID(t) + "," + id + "," + now.Format(time.RFC3339Nano) + ",BRL," + paid + "\n"}, 200, "")
+		if status := preview["rows"].([]any)[0].(map[string]any)["status"]; status != want {
+			t.Fatal("statement compared the wrong revision", paid, status)
+		}
+	}
+	var once bool
+	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM org_expenses WHERE org_id=$1)=2
+ AND (SELECT count(*) FROM org_expenses WHERE org_id=$1 AND fueling_id=$2 AND paid_centavos=32450)=1
+ AND (SELECT count(*) FROM org_fuelings WHERE org_id=$1)=2
+ AND (SELECT count(*) FROM org_fueling_review_entries WHERE org_id=$1 AND fueling_id=$2)=6
+ AND NOT EXISTS (SELECT 1 FROM org_fuelings WHERE org_id=$3)
+ AND NOT EXISTS (SELECT 1 FROM org_sync_operations WHERE org_id=$3)`, org, id, outside.scope.OrgID().String()).Scan(&once); err != nil || !once {
+		t.Fatal("a correction, cancellation or refused attempt added a record", err)
+	}
+}

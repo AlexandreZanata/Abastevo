@@ -257,7 +257,7 @@ BUC-EMP-56/57 and OFFL-002 evidence.
 
 A driver reading whose assignment changed between its declared instant and its receipt is held `PERMISSION_CHANGED`; one declared at or after the asset's disposal is held `ASSET_UNAVAILABLE` (B-BR-EMP-261, EMP-METER-002).
 
-A fueling whose rights changed between its declared instant and its receipt, or declared at or after the asset's disposal, is not stored and stays `RETRY`/`UNAVAILABLE` until the held-fueling review owner exists (EMP-FUEL-002, EDR-177).
+A fueling or direct expense whose rights changed between its declared instant and its receipt is held `PERMISSION_CHANGED`; one declared at or after the asset's disposal is held `ASSET_UNAVAILABLE`. The company accepts or refuses it once (B-BR-EMP-637, EDR-401).
 
 A device whose exact sealed period was revoked `ACCESS_ENDED` delivers it intake-only: from server history only (end instant, window in force at it, receipt), late operations are held `ACCESS_ENDED_BEFORE_RECEIPT` when their owner has a held path, else `RETRY`/`UNAVAILABLE`, or refused `MEMBERSHIP_ENDED`/`DEVICE_REVOKED`/`INTAKE_WINDOW_CLOSED`; a key revoked lost or compromised is refused as a whole (EMP-OFFL-009, EDR-197..199).
 

@@ -25,8 +25,23 @@ func TestFuelingSubmitContractIsAnExplicitAtomicOwnerWithExactValues(t *testing.
 		t.Fatal("owners unreadable")
 	}
 	owner, ok := owners["fueling.submit"]
-	if !ok || owner.Schema != 1 || owner.Entity != "fueling" || owner.Payload.Ref != "#/components/schemas/EnterpriseFuelingSubmitPayload" || len(owner.Results) != 2 || owner.Results[0] != "ACCEPTED" || owner.Results[1] != "REJECTED" || len(owner.Followups) != 2 || owner.Followups["ACCEPTED"] != "NO_ASYNC_FOLLOWUP" || owner.Followups["REJECTED"] != "NO_ASYNC_FOLLOWUP" {
+	if !ok || owner.Schema != 1 || owner.Entity != "fueling" || owner.Payload.Ref != "#/components/schemas/EnterpriseFuelingSubmitPayload" || len(owner.Results) != 3 || owner.Results[2] != "ACCEPTED_FOR_REVIEW" || owner.Results[0] != "ACCEPTED" || owner.Results[1] != "REJECTED" || len(owner.Followups) != 3 || owner.Followups["ACCEPTED_FOR_REVIEW"] != "ATOMIC_REVIEW" || owner.Followups["ACCEPTED"] != "NO_ASYNC_FOLLOWUP" || owner.Followups["REJECTED"] != "NO_ASYNC_FOLLOWUP" {
 		t.Fatal("fueling owner/outcome drift")
+	}
+	for kind, name := range map[string]string{"fueling.correct": "EnterpriseFuelingCorrectPayload", "fueling.cancel": "EnterpriseFuelingCancelPayload"} {
+		change, ok := owners[kind]
+		if !ok || change.Schema != 1 || change.Entity != "fueling" || change.Payload.Ref != "#/components/schemas/"+name ||
+			len(change.Results) != 3 || len(change.Followups) != 3 || change.Followups["ACCEPTED_FOR_REVIEW"] != "ATOMIC_REVIEW" ||
+			change.Followups["ACCEPTED"] != "NO_ASYNC_FOLLOWUP" || change.Followups["REJECTED"] != "NO_ASYNC_FOLLOWUP" {
+			t.Fatal("missing author command", kind)
+		}
+		payload := doc.Components.Schemas[name].Value
+		if err := payload.VisitJSON(payload.Example); err != nil {
+			t.Fatal(kind, err)
+		}
+		if payload.VisitJSON(map[string]any{"reason": "", "org_id": "foreign"}) == nil {
+			t.Fatal("unknown field accepted", kind)
+		}
 	}
 	schema := doc.Components.Schemas["EnterpriseFuelingSubmitPayload"]
 	if schema == nil || schema.Value == nil || schema.Value.Example == nil {

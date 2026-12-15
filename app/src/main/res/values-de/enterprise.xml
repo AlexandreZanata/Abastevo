@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">Bei dieser Abfrage sind keine Unternehmen verfügbar.</string>
     <string name="enterprise_context_unconfirmed">Nicht bestätigte Informationen. Verbinden Sie sich mit dem Internet und bestätigen Sie den Zugriff, bevor Sie fortfahren.</string>
     <string name="enterprise_context_confirmed">Zugriff bei dieser Abfrage bestätigt.</string>
+    <string name="enterprise_context_reconnect">Du bist offline. Stelle die Verbindung wieder her und wähle ein Unternehmen. Wähle für gespeicherte Arbeit dasselbe Unternehmen wie zuvor.</string>
     <string name="enterprise_context_offline">Keine Verbindung. Die Unternehmensauswahl erfordert eine Online-Bestätigung.</string>
     <string name="enterprise_context_sign_in">Melden Sie sich mit Ihrem Konto an, um Ihre Unternehmen anzuzeigen.</string>
     <string name="enterprise_context_busy">Ihre Unternehmen werden abgefragt…</string>
@@ -66,10 +67,26 @@
     <string name="enterprise_context_denied">Dieser Zugriff ist nicht verfügbar. Aktualisieren Sie Ihre Unternehmen.</string>
     <string name="enterprise_context_home">Unternehmensmodus</string>
     <string name="enterprise_context_current">Sie befinden sich in %1$s</string>
-    <string name="enterprise_context_empty_home">Die Aktivitäten dieses Unternehmens erscheinen hier, sobald sie verfügbar sind.</string>
+    <string name="enterprise_context_suspended">Unternehmen gesperrt</string>
+    <string name="enterprise_context_access_suspended">Ihr Zugang zu diesem Unternehmen ist gesperrt. Wenden Sie sich an das Unternehmen.</string>
+    <string name="enterprise_context_archived">Unternehmen archiviert</string>
+    <string name="enterprise_context_setup">Einrichtung ausstehend</string>
+    <string name="enterprise_context_reason_billing">Sperrgrund: Abrechnung</string>
+    <string name="enterprise_context_reason_security">Sperrgrund: Sicherheit</string>
+    <string name="enterprise_context_reason_terms">Sperrgrund: Nutzungsbedingungen</string>
+    <string name="enterprise_context_reason_legal">Sperrgrund: rechtliche Vorgabe</string>
+    <string name="enterprise_context_reason_owner">Sperrung auf Wunsch des Inhabers</string>
+    <string name="enterprise_context_finish">Du kannst eine vor der Sperrung begonnene Fahrt abschließen.</string>
+    <string name="enterprise_context_pending_help">Keine neuen Aktivitäten möglich. Prüfe ausstehende Einträge unter Synchronisierung oder frage die zuständige Person.</string>
+    <string name="enterprise_context_checked">Zuletzt auf diesem Gerät geprüft: %1$s</string>
     <string name="enterprise_context_ownership">Beim Bereichswechsel bleiben Einträge in dem Unternehmen, in dem sie erstellt wurden.</string>
     <string name="enterprise_context_invitation">Eine Einladung annehmen</string>
     <string name="enterprise_context_my_companies">Meine Unternehmen anzeigen</string>
     <string name="enterprise_context_close">Auswahl schließen</string>
     <string name="enterprise_context_reconfirm">Zugriff bestätigen</string>
+    <string name="enterprise_cost_trip_choice">Mit der am %1$s begonnenen Fahrt verknüpfen</string>
+    <string name="enterprise_cost_trip_changed">Fahrt nicht verfügbar. Entfernen Sie das Häkchen, um ohne Verknüpfung zu speichern.</string>
+    <string name="enterprise_cost_trip_finished">Mit der Fahrt vom %1$s bis %2$s verknüpfen</string>
+    <string name="enterprise_cost_trip_earlier">Beendete Fahrt auswählen</string>
+    <string name="enterprise_cost_trip_requested">Verknüpfung mit der Fahrt angefordert</string>
 </resources>

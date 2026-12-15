@@ -59,6 +59,30 @@ class TripAssetLabel(val name: String, val fleetNumber: String, val plate: Strin
     override fun toString(): String = "EnterpriseTripAssetLabel(redacted)"
 }
 
+/** The operation identity and exact returned review revision. Never contains the manager's reason. */
+class TripResubmission(val operationId: String, val revision: Long) {
+    init {
+        EnterprisePartition.requireId(operationId)
+        require(revision in 1..TripOperations.MAX_REVIEW_REVISION)
+    }
+    override fun toString() = "TripResubmission(redacted)"
+}
+
+/** The last server answer for the author's open trip. No locally inferred financial decision. */
+data class TripAuthorReview(val tripId: String, val state: TripReviewState, val revision: Long,
+    val sequence: Long, val reason: String, val recordedAt: Instant) {
+    init {
+        EnterprisePartition.requireId(tripId)
+        require(revision in 1..TripOperations.MAX_REVIEW_REVISION && sequence >= 1)
+        require(state in setOf(TripReviewState.SUBMITTED, TripReviewState.IN_REVIEW, TripReviewState.RETURNED,
+            TripReviewState.REJECTED, TripReviewState.APPROVED))
+        val explained = state == TripReviewState.RETURNED || state == TripReviewState.REJECTED
+        require(if (explained) reason.isNotBlank() else reason.isEmpty())
+        require(reason.codePointCount(0, reason.length) <= 280 && reason.none { it.isISOControl() })
+    }
+    override fun toString() = "TripAuthorReview(redacted)"
+}
+
 /** One trip of the book: its asset, start instant and the identifiers of its operations. */
 class LocalTrip(
     val tripId: String,
@@ -75,7 +99,13 @@ class LocalTrip(
     /** The mission this trip executes (the start's EMP-TRIP-023 reference), absent for an ordinary trip. */
     val missionId: String? = null,
     lifecycle: List<TripLifecycleEntry> = emptyList(),
+    resubmissions: List<TripResubmission> = emptyList(),
 ) {
+    private val returned = resubmissions.toList()
+    val resubmissions: List<TripResubmission> get() = returned.toList()
+    /** SUBMIT opens review 1. Only RESUBMIT advances the revision. OPEN and RETURN advance the sequence. */
+    val reviewRevision: Long get() = 1L + returned.size
+    val lastSubmitId: String? get() = returned.lastOrNull()?.operationId ?: submitOperationId
     private val events = eventOperationIds.toList()
     val eventOperationIds: List<String> get() = events.toList()
     private val commands = lifecycle.toList()
@@ -93,6 +123,7 @@ class LocalTrip(
         } })
         require(events.size <= TripBook.MAX_EVENTS && (finishOperationId == null) == (finishedAt == null) &&
             (submitOperationId == null || finishOperationId != null) && (finishedAt == null || !finishedAt.isBefore(startedAt)))
+        require(returned.isEmpty() || submitOperationId != null && returned.withIndex().all { (index, item) -> item.revision == index + 1L })
         val ids = operationIds
         require(ids.distinct().size == ids.size)
         require(label.name.codePointCount(0, label.name.length) <= 80 && label.fleetNumber.codePointCount(0, label.fleetNumber.length) <= 40 &&
@@ -109,11 +140,11 @@ class LocalTrip(
     val open: Boolean get() = state == TripLocalState.IN_PROGRESS || state == TripLocalState.PAUSED
     /** Every operation identifier of the trip, start first. */
     val operationIds: List<String> get() = listOf(startOperationId) + events + commands.map { it.operationId } +
-        listOfNotNull(finishOperationId, submitOperationId)
+        listOfNotNull(finishOperationId, submitOperationId) + returned.map { it.operationId }
     internal fun copy(events: List<String> = this.events, finishOperationId: String? = this.finishOperationId, finishedAt: Instant? = this.finishedAt,
         submitOperationId: String? = this.submitOperationId, startRefused: Boolean = this.startRefused,
-        lifecycle: List<TripLifecycleEntry> = this.commands) = LocalTrip(tripId, assetId, label,
-        reviewWarningAccepted, startOperationId, startedAt, events, finishOperationId, finishedAt, submitOperationId, startRefused, missionId, lifecycle)
+        lifecycle: List<TripLifecycleEntry> = this.commands, resubmissions: List<TripResubmission> = this.returned) = LocalTrip(tripId, assetId, label,
+        reviewWarningAccepted, startOperationId, startedAt, events, finishOperationId, finishedAt, submitOperationId, startRefused, missionId, lifecycle, resubmissions)
     override fun toString(): String = "EnterpriseLocalTrip(redacted)"
 }
 
@@ -187,6 +218,16 @@ class TripBook private constructor(val membershipId: String, val enrollmentId: S
         if (operationCount >= MAX_OPERATIONS) throw TripLocalException(TripLocalFailure.FULL)
         return replace(trip.copy(submitOperationId = operationId))
     }
+    /** This check runs again inside the protected queue transaction, including after a process restart. */
+    fun withResubmission(tripId: String, operationId: String, revision: Long): TripBook {
+        val trip = trip(tripId) ?: throw TripLocalException(TripLocalFailure.UNKNOWN_TRIP)
+        if (known(operationId)) throw TripLocalException(TripLocalFailure.DUPLICATE)
+        if (trip.submitOperationId == null || trip.state != TripLocalState.FINISHED) throw TripLocalException(TripLocalFailure.NOT_FINISHED)
+        if (revision != trip.reviewRevision) throw TripLocalException(TripLocalFailure.ALREADY_SUBMITTED)
+        if (operationCount >= MAX_OPERATIONS) throw TripLocalException(TripLocalFailure.FULL)
+        return replace(trip.copy(resubmissions = trip.resubmissions + TripResubmission(operationId, revision)))
+    }
+
     /** The projection of a final REJECTED start receipt; idempotent. */
     fun withStartRefused(tripId: String, startOperationId: String): TripBook {
         val trip = trip(tripId)?.takeIf { it.startOperationId == startOperationId } ?: throw TripLocalException(TripLocalFailure.UNKNOWN_TRIP)
@@ -197,7 +238,8 @@ class TripBook private constructor(val membershipId: String, val enrollmentId: S
         if (membershipId != this.membershipId || enrollmentId != this.enrollmentId) throw TripLocalException(TripLocalFailure.FOREIGN)
         return this
     }
-    val canonicalBytes: ByteArray get() = encode(VERSION)
+    /** Ordinary trips keep the v2 spelling until a returned review actually needs the v3 history. */
+    val canonicalBytes: ByteArray get() = encode(if (values.any { it.resubmissions.isNotEmpty() }) VERSION_3 else VERSION)
     private fun encode(version: Long): ByteArray = CanonicalJson.encode(SyncJson.Object(mapOf(
         "format" to SyncJson.Text(FORMAT), "version" to SyncJson.Integer(version.toString()),
         "membership_id" to SyncJson.Text(membershipId), "enrollment_id" to SyncJson.Text(enrollmentId),
@@ -209,6 +251,7 @@ class TripBook private constructor(val membershipId: String, val enrollmentId: S
         const val FORMAT = "trip-book"
         /** Version 2 (EMP-TRIP-021, EDR-344) adds `mission_id` and `lifecycle`; version 1 is still read. */
         const val VERSION = 2L
+        private const val VERSION_3 = 3L
         private const val VERSION_1 = 1L
         const val MAX_TRIPS = 1000
         const val MAX_EVENTS = 500
@@ -224,13 +267,24 @@ class TripBook private constructor(val membershipId: String, val enrollmentId: S
         fun decode(raw: ByteArray): TripBook {
             val root = obj(CanonicalJson.parseLarge(raw, MAX_BYTES), setOf("format", "version", "membership_id", "enrollment_id", "trips"))
             val version = when ((root.fields["version"] as? SyncJson.Integer)?.lexeme) {
+                VERSION_3.toString() -> VERSION_3
                 VERSION.toString() -> VERSION
                 VERSION_1.toString() -> VERSION_1
                 else -> throw IllegalArgumentException("Invalid trip book")
             }
             require(text(root, "format") == FORMAT)
             val trips = (root.fields["trips"] as? SyncJson.Array ?: throw IllegalArgumentException()).values.map { item ->
-                val trip = obj(item, if (version == VERSION) TRIP_KEYS_V2 else TRIP_KEYS)
+                val trip = obj(item, when (version) {
+                    VERSION_3 -> TRIP_KEYS_V2 + "resubmissions"
+                    VERSION -> TRIP_KEYS_V2
+                    else -> TRIP_KEYS
+                })
+                val returned = if (version != VERSION_3) emptyList() else
+                    (trip.fields["resubmissions"] as? SyncJson.Array ?: throw IllegalArgumentException()).values.map {
+                        val entry = obj(it, setOf("operation_id", "revision"))
+                        val revision = (entry.fields["revision"] as? SyncJson.Integer)?.lexeme?.toLongOrNull() ?: throw IllegalArgumentException()
+                        TripResubmission(text(entry, "operation_id"), revision)
+                    }
                 val lifecycle = if (version == VERSION_1) emptyList() else
                     (trip.fields["lifecycle"] as? SyncJson.Array ?: throw IllegalArgumentException()).values.map {
                         val entry = obj(it, setOf("command", "operation_id"))
@@ -243,10 +297,11 @@ class TripBook private constructor(val membershipId: String, val enrollmentId: S
                     (trip.fields["event_operation_ids"] as? SyncJson.Array ?: throw IllegalArgumentException()).values.map {
                         (it as? SyncJson.Text)?.value ?: throw IllegalArgumentException() },
                     nullable(trip, "finish_operation_id"), nullable(trip, "finished_at")?.let(::instant), nullable(trip, "submit_operation_id"),
-                    bool(trip, "start_refused"), if (version == VERSION_1) null else nullable(trip, "mission_id"), lifecycle)
+                    bool(trip, "start_refused"), if (version == VERSION_1) null else nullable(trip, "mission_id"), lifecycle, returned)
             }
             val book = TripBook(text(root, "membership_id"), text(root, "enrollment_id"), trips)
             // Only the exact canonical spelling of its own version is a stored book.
+            require(version != VERSION_3 || trips.any { it.resubmissions.isNotEmpty() })
             require(book.encode(version).contentEquals(raw))
             return book
         }
@@ -277,7 +332,11 @@ class TripBook private constructor(val membershipId: String, val enrollmentId: S
             "finished_at" to optional(trip.finishedAt?.let(EnterpriseTime::formatInstant)),
             "submit_operation_id" to optional(trip.submitOperationId),
             "start_refused" to SyncJson.Bool(trip.startRefused),
-        ) + if (version == VERSION_1) emptyMap() else mapOf(
+        ) + (if (version != VERSION_3) emptyMap() else mapOf(
+            "resubmissions" to SyncJson.Array(trip.resubmissions.map {
+                SyncJson.Object(mapOf("operation_id" to SyncJson.Text(it.operationId), "revision" to SyncJson.Integer(it.revision.toString())))
+            }),
+        )) + if (version == VERSION_1) emptyMap() else mapOf(
             "mission_id" to optional(trip.missionId),
             "lifecycle" to SyncJson.Array(trip.lifecycle.map {
                 SyncJson.Object(mapOf("command" to SyncJson.Text(it.command.name), "operation_id" to SyncJson.Text(it.operationId)))

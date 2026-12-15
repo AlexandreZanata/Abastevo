@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 
+	qorg "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
 	intelapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	capability "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -62,4 +64,55 @@ func (g *ManagementAuthority) CheckManagementTx(ctx context.Context, tx pgx.Tx, 
 		return access.ErrSetupIncomplete
 	}
 	return nil
+}
+
+// ActivationPermissionsTx runs inside the KPI read transaction, under the
+// retained account, proof, membership and organization locks. The resource
+// is the whole organization. A structural grant cannot reveal a total.
+func (g *ManagementAuthority) ActivationPermissionsTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor intelapp.Actor, member string) (intelapp.ActivationPermissions, error) {
+	var allowed intelapp.ActivationPermissions
+	if g == nil || meterMissing(g.Roles) || meterMissing(tx) || scope.Validate() != nil || legalIdentity(scope, member) != nil {
+		return allowed, intelapp.ErrUnavailable
+	}
+	if err := database.ValidateOrgDBTX(ctx, tx, scope); err != nil {
+		return allowed, intelapp.ErrUnavailable
+	}
+	roles, err := g.Roles.CandidatesTx(ctx, tx, scope, member)
+	if err != nil {
+		return allowed, err
+	}
+	q := qorg.New(tx)
+	now, err := q.CurrentOnboardingTime(ctx)
+	if err != nil || !now.Valid {
+		return allowed, intelapp.ErrUnavailable
+	}
+	facts := permissions.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
+	covers := func(permission permissions.Permission) bool {
+		_, e := permissions.CoveringRules(scope, member, roles, permission, facts, now.Time)
+		return e == nil
+	}
+	if !covers(intelapp.KpiPolicy().Permission) {
+		return allowed, permissions.ErrPermissionDenied
+	}
+	allowed.Missions = covers("trip.mission.manage")
+	allowed.Trips = covers("trip.trip.review")
+	allowed.Meters = covers("meter.reading.correct")
+	allowed.Fuelings = covers("fuel.fueling.review")
+	allowed.Expenses = covers("exp.expense.review")
+	// Invitation reads additionally require fresh proof. Do not upgrade the
+	// shared root lock to re-run the invitation settings bootstrap.
+	if covers(members.InvitationPolicy(members.InvitationRead).Permission) {
+		proof := qorg.LockLegalProofParams{AccountID: actor.AccountID, SessionID: actor.SessionID, RequireFresh: true}
+		if _, err = q.LockLegalProof(ctx, proof); err == nil {
+			allowed.Invitations = true
+		} else if errors.Is(err, pgx.ErrNoRows) {
+			proof.RequireFresh = false
+			if _, err = q.LockLegalProof(ctx, proof); err != nil {
+				return intelapp.ActivationPermissions{}, intelapp.ErrUnauthenticated
+			}
+		} else {
+			return intelapp.ActivationPermissions{}, err
+		}
+	}
+	return allowed, nil
 }

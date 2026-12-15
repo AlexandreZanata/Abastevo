@@ -72,7 +72,7 @@
     <string name="enterprise_sync_reason_malformed">Формат записи не может быть принят</string>
     <string name="enterprise_sync_reason_device">Регистрация устройства в организации отозвана</string>
     <string name="enterprise_sync_reason_membership">Участие в организации завершено</string>
-    <string name="enterprise_sync_reason_window">Срок приёма закончился</string>
+    <string name="enterprise_sync_reason_window">Срок приёма этой записи истёк. Сообщите компании, что вы записали</string>
     <string name="enterprise_sync_reason_forbidden">Источник не разрешил эту операцию</string>
     <string name="enterprise_sync_reason_suspended">Организация была приостановлена</string>
     <string name="enterprise_sync_review_accepted">Принято после проверки компанией</string>

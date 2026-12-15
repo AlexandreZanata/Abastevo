@@ -22,6 +22,7 @@ import {
   type SnapshotContributor,
   type StaffAssignment,
 } from './api.js';
+import { SupportDesk, SupportFormatError, type SupportState } from './support.js';
 import {
   defaultEndDate,
   endDateError,
@@ -46,6 +47,7 @@ const CONTRIBUTORS_PATH = '/admin/contributors/';
 const FORUM_PATH = '/admin/forum/';
 const AUDIT_PATH = '/admin/audit/';
 const STATIONS_PATH = '/admin/stations/';
+const SUPPORT_PATH = '/admin/support/';
 let selectedForumPost: ForumPostDetail | null = null;
 let forumCursor = '';
 let forumCommentsCursor = '';
@@ -68,6 +70,8 @@ let selected: AccountDetail | null = null;
 const api = new AdminApi(sameOriginFetch, () => {
   goLogin();
 });
+
+const support = new SupportDesk(api, renderSupport, () => crypto.randomUUID());
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -132,7 +136,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -168,8 +172,13 @@ function route(): void {
   const path = window.location.pathname;
   ++stationLookupGeneration;
   clearStationResult();
+  leaveSupport();
   if (api.hasSession() && path === STATIONS_PATH) {
     showAuthed('view-stations');
+    return;
+  }
+  if (api.hasSession() && path === SUPPORT_PATH) {
+    showAuthed('view-support');
     return;
   }
   if (api.hasSession() && (path === ACCOUNTS_PATH || path === CONTRIBUTORS_PATH || path === FORUM_PATH || path === AUDIT_PATH)) {
@@ -244,6 +253,51 @@ function wireStationLookup(): void {
       }
     })();
   });
+}
+
+// Company data never outlives the view: every route change clears it.
+function leaveSupport(): void {
+  el<HTMLInputElement>('support-company').value = '';
+  support.clear();
+}
+
+const SUPPORT_NOTICES: Record<SupportState['notice'], string> = {
+  '': '',
+  REQUESTED: 'Pedido registrado. Informe a referência à empresa e consulte depois que ela autorizar.',
+  READ: 'Consulta registrada na auditoria da empresa.',
+  EXPIRED: 'O prazo autorizado terminou. As quantidades foram removidas.',
+};
+
+function renderSupport(state: SupportState): void {
+  const { counts } = state;
+  el<HTMLElement>('support-current').hidden = state.requestId === '';
+  el<HTMLElement>('support-reference').textContent = state.requestId;
+  el<HTMLElement>('support-scope').textContent = state.orgId;
+  el<HTMLButtonElement>('support-read').disabled = state.busy;
+  el<HTMLElement>('support-result').hidden = counts === null;
+  el<HTMLElement>('support-total').textContent = counts === null ? '' : String(counts.total);
+  el<HTMLElement>('support-linked').textContent = counts === null ? '' : String(counts.linked);
+  el<HTMLElement>('support-unmatched').textContent = counts === null ? '' : String(counts.unmatched);
+  el<HTMLElement>('support-expiry').textContent = counts === null ? '' : formatDateTime(counts.expiresAt);
+  el<HTMLElement>('support-status').textContent = state.busy ? 'Aguardando o servidor…' : SUPPORT_NOTICES[state.notice];
+  setAlert('support-error', state.error === null || isUnauthorized(state.error) ? ''
+    : state.error instanceof SupportFormatError ? 'Resposta inesperada. Nenhum dado foi exibido.'
+    : errorMessage(state.error));
+}
+
+function wireSupport(): void {
+  el<HTMLFormElement>('support-request').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!api.hasSession() || window.location.pathname !== SUPPORT_PATH) return;
+    const orgId = el<HTMLInputElement>('support-company').value.trim().toLowerCase();
+    if (!isUuid(orgId)) {
+      setAlert('support-error', 'Informe o código da empresa, no formato exibido no painel dela.');
+      return;
+    }
+    void support.request(orgId);
+  });
+  el<HTMLButtonElement>('support-read').addEventListener('click', () => { void support.read(); });
+  el<HTMLButtonElement>('support-end').addEventListener('click', leaveSupport);
 }
 
 async function refreshContributors(): Promise<void> {
@@ -516,6 +570,7 @@ function boot(): void {
   wireRoles();
   wireAudit();
   wireStationLookup();
+  wireSupport();
   wireForum();
   window.addEventListener('popstate', route);
   route();

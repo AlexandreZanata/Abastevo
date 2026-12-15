@@ -36,12 +36,17 @@ class EnterpriseFuelingFlowTest {
         val delivered = mutableListOf<String>()
         var hold = false
         var unavailable = false
+        var staleCode: String? = null
         fun answer(op: EnterpriseOperation): OperationAcknowledgement {
             delivered += op.operationId
-            FuelingOperations.read(op)
+            val revision = if (op.type == FuelingOperations.TYPE) { FuelingOperations.read(op); 1L } else FuelingAuthorOperations.read(op).let {
+                it.expectedRevision + if (it is FuelingAuthorChange.Correction) 1 else 0 }
+            val stale = staleCode?.takeIf { op.type != FuelingOperations.TYPE }
+            if (stale != null) return OperationAcknowledgement.parse(("""{"schema_version":1,"operation_id":"${op.operationId}","payload_digest":"${op.payloadDigest}",""" +
+                """"result":"ACCEPTED_FOR_REVIEW","code":"$stale","entity_revision":null,"received_at":"2026-11-15T18:10:00Z","review_item_id":"${fid(880)}","warnings":[]}""").toByteArray(), op)
             val result = if (hold) "RETRY" else "ACCEPTED"
             return OperationAcknowledgement.parse(("""{"schema_version":1,"operation_id":"${op.operationId}","payload_digest":"${op.payloadDigest}",""" +
-                """"result":"$result","code":${if (hold) "\"UNAVAILABLE\"" else "null"},"entity_revision":${if (hold) "null" else "1"},""" +
+                """"result":"$result","code":${if (hold) "\"UNAVAILABLE\"" else "null"},"entity_revision":${if (hold) "null" else "$revision"},""" +
                 """"received_at":${if (hold) "null" else "\"2026-11-15T18:00:00Z\""},"review_item_id":null,"warnings":[]}""").toByteArray(), op)
         }
     }
@@ -54,10 +59,10 @@ class EnterpriseFuelingFlowTest {
         val queueService = EnterpriseQueueService(trips.source, trips.queue, { _, operations ->
             if (server.unavailable) throw EnterpriseQueueDeliveryFailure()
             EnterpriseOperationDelivery(operations.map(server::answer))
-        }, EnterpriseQueueRegistry(EnterpriseFuelingProducer()), trips.clock, { 0 })
+        }, EnterpriseQueueRegistry(EnterpriseFuelingProducer(), *EnterpriseFuelingAuthorProducer.all()), trips.clock, { 0 })
         val store = EnterpriseFuelingStore { attempt ->
             attempt.assertCurrent()
-            trips.disk.of(attempt.partition).entries.values.filter { it.operation.type == FuelingOperations.TYPE }
+            trips.disk.of(attempt.partition).entries.values.filter { it.operation.type == FuelingOperations.TYPE || it.operation.type in FuelingAuthorOperations.TYPES }
         }
         private var ids = 300
         val service = EnterpriseFuelingService(trips.source, queueService::save, store, { ZoneId.of("America/Cuiaba") }, { trips.wall }, { fid(ids++) })
@@ -92,7 +97,7 @@ class EnterpriseFuelingFlowTest {
         val attachments = EnterpriseAttachmentService(trips.source, attachmentStore, transport, trips.clock, { Instant.parse("2026-11-15T12:00:00Z") },
             entropy = { 0L }, newId = { fid(ids++) }, enabled = receiptsEnabled)
         val receipts = EnterpriseReceipts(attachments, receiptsEnabled)
-        fun flow() = FuelingFlow(trips.source, service, trips.fence, receipts) { account, partition -> queueService.dispatch(account, partition) }
+        fun flow(reviews: FuelingAuthorReviewGateway? = null) = FuelingFlow(trips.source, service, trips.fence, receipts, reviews) { account, partition -> queueService.dispatch(account, partition) }
         val meter = ReferenceMeter(fid(60), ReferenceMeterKind.ODOMETER, null, fid(61), Instant.parse("2026-11-01T00:00:00Z"))
         fun choice(org: EnterpriseContextSummary = a) = EnterpriseAssetChoice(org.partition.organizationId, fid(70), 3, AssetKind.VEHICLE,
             UsageBasis.DISTANCE, listOf(meter), Instant.parse("2026-11-15T11:00:00Z"), false)
@@ -159,6 +164,165 @@ class EnterpriseFuelingFlowTest {
         wrong.record(x.choice(x.b), x.form(), null, x.trips.fence.epoch, wrong.state.value.generation)
         assertEquals(EnterpriseAccessError.STALE, wrong.state.value.error)
         assertTrue(x.entries().isEmpty())
+    }
+
+    @Test fun `a company decision belongs to one accepted fueling and a current account lease`() = runTest {
+        val x = Fixture()
+        val calls = mutableListOf<String>()
+        var foreign = false
+        var accessDenied = false
+        var beforeReply: () -> Unit = {}
+        val flow = x.flow(FuelingAuthorReviewGateway { context, id ->
+            assertEquals(x.a.partition, context.partition)
+            calls += id
+            beforeReply()
+            if (accessDenied) EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+            else EnterpriseAccessResult.Ok(FuelingAuthorReview(if (foreign) fid(999) else id, FuelingReviewState.RETURNED,
+                1, 3, "Conferir os litros", Instant.parse("2026-11-15T18:00:00Z")))
+        })
+        flow.open(x.a, 0)
+        flow.record(x.choice(), x.form(), null, 0, flow.state.value.generation)
+        val id = requireNotNull(flow.state.value.openFuelingId)
+        suspend fun check() = flow.review(id, 0, flow.state.value.generation)
+        check()
+        assertTrue(calls.isEmpty())
+        flow.sendNow(0, flow.state.value.generation)
+        check()
+        assertEquals(listOf(id), calls)
+        assertEquals("Conferir os litros", flow.state.value.authorReview?.reason)
+        assertEquals(EnterpriseSyncStatus.ACCEPTED, flow.state.value.openFueling?.sync)
+        assertFalse(flow.state.value.authorReview.toString().contains("Conferir"))
+        accessDenied = true
+        check()
+        assertNull(flow.state.value.authorReview)
+        assertEquals(EnterpriseAccessError.ACCESS_DENIED, flow.state.value.reviewFailed)
+        accessDenied = false
+        foreign = true
+        check()
+        assertNull(flow.state.value.authorReview)
+        foreign = false
+        beforeReply = { flow.openFueling(null, 0, flow.state.value.generation) }
+        check()
+        assertNull(flow.state.value.authorReview)
+        assertFalse(flow.state.value.busy)
+        flow.openFueling(id, 0, flow.state.value.generation)
+        beforeReply = { flow.withdraw() }
+        check()
+        assertNull(flow.state.value.authorReview)
+        assertNull(flow.state.value.context)
+    }
+
+    /** The company's answer to the author read; tests move it like a reviewer would. */
+    private class Company(val x: Fixture) {
+        var state = FuelingReviewState.SUBMITTED
+        var revision = 1L
+        var sequence = 1L
+        var values = FuelingRevisionValues(FuelProduct.DIESEL_S10, 50_000, 32_450, FillLevel.FULL)
+        fun move(next: FuelingReviewState, steps: Long) { state = next; sequence += steps }
+        val flow = x.flow(FuelingAuthorReviewGateway { _, id -> EnterpriseAccessResult.Ok(FuelingAuthorReview(id, state, revision, sequence,
+            if (state == FuelingReviewState.RETURNED) "A bomba mostra 48 litros" else "", Instant.parse("2026-11-15T18:00:00Z"), values)) })
+        val now get() = flow.state.value
+        suspend fun check() = flow.review(now.openFuelingId!!, 0, now.generation)
+        suspend fun change(form: FuelingAuthorForm) = flow.change(now.openFuelingId!!, form, 0, now.generation)
+        suspend fun send() = flow.sendNow(0, now.generation)
+        suspend fun accepted(): Company {
+            flow.open(x.a, 0)
+            flow.record(x.choice(), x.form(quantity = "50", paid = "324,50", price = "6,490"), null, 0, now.generation)
+            send(); check()
+            return this
+        }
+        val pending get() = x.entries().values.filter { it.acknowledgement == null }.map { it.operation }
+    }
+    private val fix = FuelingAuthorForm.Correction("48", "311,52", FillLevel.PARTIAL)
+
+    @Test fun `a returned fueling is corrected once from the revision the author read`() = runTest {
+        val c = Company(Fixture()).accepted()
+        c.change(fix)
+        assertTrue(c.now.changeUnavailable)
+        assertTrue(c.pending.isEmpty())
+        c.move(FuelingReviewState.RETURNED, 2)
+        c.check()
+        c.change(FuelingAuthorForm.Correction("48,0001", "311,52", FillLevel.PARTIAL))
+        assertTrue(c.now.captureInvalid)
+        c.change(FuelingAuthorForm.Correction("0", "311,52", FillLevel.PARTIAL))
+        assertTrue(c.now.captureInvalid)
+        c.x.trips.disk.let { assertTrue(c.pending.isEmpty()) }
+
+        c.change(fix)
+        val change = FuelingAuthorOperations.read(c.pending.single()) as FuelingAuthorChange.Correction
+        assertEquals(listOf(48_000L, 31_152L, 1L), listOf(change.quantity, change.paid, change.expectedRevision))
+        assertEquals(change.operationId, c.now.lastChange)
+        assertEquals(c.x.a.membershipId, c.pending.single().membershipId)
+        assertTrue(c.now.openFueling!!.changes.single().waiting)
+        assertEquals(FuelingReviewState.RETURNED, c.now.authorReview?.state)
+        // A second signature of the same revision is refused on the device while the first one waits.
+        c.change(FuelingAuthorForm.Cancellation("Duplicado"))
+        assertTrue(c.now.changeUnavailable)
+        assertEquals(1, c.pending.size)
+
+        // Process death keeps the signed command, and an uncertain delivery sends the same bytes again.
+        val bytes = c.pending.single().canonicalBytes
+        c.x.server.unavailable = true
+        c.send()
+        assertTrue(c.now.sendFailed || c.now.openFueling!!.changes.single().waiting)
+        val restarted = c.x.flow()
+        restarted.open(c.x.a, 0)
+        assertEquals(change.operationId, restarted.state.value.fuelings.single().changes.single().change.operationId)
+        c.x.server.unavailable = false
+        c.x.trips.later(60 * 7)
+        restarted.sendNow(0, restarted.state.value.generation)
+        assertArrayEquals(bytes, c.x.entries().getValue(change.operationId).operation.canonicalBytes)
+        assertEquals(1, c.x.server.delivered.count { it == change.operationId })
+        assertEquals(31_152L, restarted.state.value.fuelings.single().corrected?.paid)
+        assertEquals(FuelingReviewLine.AWAITING_APPROVAL, restarted.state.value.fuelings.single().review)
+        assertEquals(1, restarted.state.value.fuelings.size)
+
+        val other = opened(c.x, c.x.b)
+        assertTrue(other.state.value.fuelings.isEmpty())
+        assertTrue(c.x.entries(c.x.b.partition).isEmpty())
+    }
+
+    @Test fun `an answer makes the older decision obsolete and a held change is never an approval`() = runTest {
+        for (code in listOf("STALE_REVISION", "PERIOD_LOCKED")) {
+            val c = Company(Fixture()).accepted()
+            c.move(FuelingReviewState.RETURNED, 2)
+            c.check()
+            c.x.server.staleCode = code
+            c.change(fix)
+            c.send()
+            val view = c.now.openFueling!!
+            assertEquals(EnterpriseSyncStatus.NEEDS_REVIEW to code, view.changes.single().let { it.sync to it.code })
+            assertNull(view.corrected)
+            assertEquals(32_450L, view.fact.amounts.paid)
+            // The author has to read the decision again before signing another change.
+            assertNull(c.now.authorReview)
+            c.change(fix)
+            assertTrue(c.pending.isEmpty())
+            c.check()
+            assertTrue(view.canCorrect(c.now.authorReview))
+        }
+    }
+
+    @Test fun `a cancellation is possible before analysis or after a return and is final`() = runTest {
+        val c = Company(Fixture()).accepted()
+        c.move(FuelingReviewState.IN_REVIEW, 1)
+        c.check()
+        c.change(FuelingAuthorForm.Cancellation(""))
+        assertTrue(c.now.changeUnavailable)
+        c.move(FuelingReviewState.RETURNED, 1)
+        c.check()
+        c.change(FuelingAuthorForm.Cancellation("x".repeat(281)))
+        assertTrue(c.now.captureInvalid)
+        c.change(FuelingAuthorForm.Cancellation("  "))
+        assertEquals("", (FuelingAuthorOperations.read(c.pending.single()) as FuelingAuthorChange.Cancellation).reason)
+        assertEquals(FuelingReviewLine.AWAITING_APPROVAL, c.now.openFueling!!.review)
+        c.send()
+        assertEquals(FuelingReviewLine.CANCELLED, c.now.openFueling!!.review)
+        assertNull(c.now.authorReview)
+        c.change(fix)
+        c.check()
+        assertTrue(c.pending.isEmpty())
+        assertNull(c.now.authorReview)
     }
 
     @Test fun `acceptance follows only the fueling's own receipt`() = runTest {
@@ -256,6 +420,19 @@ class EnterpriseFuelingFlowTest {
         assertTrue(flow.warnings(x.form(reading = TripCapture.Absent("Painel apagado"))).reading.isEmpty())
         flow.record(x.choice(), x.form(reading = x.km("184500")), null, x.trips.fence.epoch, flow.state.value.generation)
         assertEquals(2, flow.state.value.fuelings.size)
+    }
+
+    @Test fun `an author producer refuses another operation type`() = runTest {
+        val producers = EnterpriseFuelingAuthorProducer.all()
+        assertEquals(FuelingAuthorOperations.TYPES, producers.map { it.descriptor().type }.toSet())
+        val x = Fixture()
+        opened(x).let { it.record(x.choice(), x.form(), null, 0, it.state.value.generation) }
+        val attempt = x.trips.source.attempt(x.trips.source.account(), x.a.partition)
+        val tx = object : EnterpriseQueueTransaction {
+            override fun record(id: String): EnterpriseLocalRecord? = null
+            override fun put(record: EnterpriseLocalRecord) { fail<Unit>("a change projects nothing") }
+        }
+        for (producer in producers) assertThrows(IllegalArgumentException::class.java) { producer.save(tx, attempt, x.entries().values.single().operation) }
     }
 
     @Test fun `the producer admits only an operation the decoder reads back`() = runTest {

@@ -81,24 +81,28 @@
   },
   {
    "permission": "back.support.approve",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Platform support-session approval routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/support/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/support/decide",
+    "POST /v1/orgs/{org_id}/support/list"
+   ]
   },
   {
    "permission": "budg.budget.manage",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Budget and hold routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/budgets/lines/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/budgets/lines/create",
+    "POST /v1/orgs/{org_id}/budgets/lines/list"
+   ]
   },
   {
    "permission": "budg.budget.read",
    "status": "NOT_YET_ROUTED",
    "representative_route": "",
    "routes": [],
-   "reason": "Budget and hold routes have not been delivered."
+   "reason": "The read-only key has no role grant. The administrative line list requires budg.budget.manage."
   },
   {
    "permission": "check.checklist.execute",
@@ -226,24 +230,33 @@
   },
   {
    "permission": "exp.expense.read",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Expense and expense-category routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/expenses/mine/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/expenses/mine/list",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/read"
+   ]
   },
   {
    "permission": "exp.expense.record",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Expense and expense-category routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/resubmit",
+   "routes": [
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/resubmit"
+   ]
   },
   {
    "permission": "exp.expense.review",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Expense and expense-category routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/expenses/review/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/expenses/review/list",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/decide",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/read",
+    "POST /v1/orgs/{org_id}/sync/reviews/expenses/list",
+    "POST /v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/read",
+    "POST /v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/resolve"
+   ]
   },
   {
    "permission": "fin.payable.read",
@@ -383,10 +396,11 @@
   },
   {
    "permission": "fuel.fueling.read",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Fueling operation and review routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read"
+   ]
   },
   {
    "permission": "fuel.fueling.record",
@@ -400,8 +414,12 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read",
    "routes": [
+    "POST /v1/orgs/{org_id}/fuelings/review/list",
     "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide",
-    "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read"
+    "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read",
+    "POST /v1/orgs/{org_id}/sync/reviews/fuelings/list",
+    "POST /v1/orgs/{org_id}/sync/reviews/fuelings/{review_item_id}/read",
+    "POST /v1/orgs/{org_id}/sync/reviews/fuelings/{review_item_id}/resolve"
    ],
    "reason": ""
   },
@@ -844,7 +862,8 @@
     "POST /v1/orgs/{org_id}/trips/handovers/list",
     "POST /v1/orgs/{org_id}/trips/open/list",
     "POST /v1/orgs/{org_id}/trips/{trip_id}/close",
-    "POST /v1/orgs/{org_id}/trips/{trip_id}/handover"
+    "POST /v1/orgs/{org_id}/trips/{trip_id}/handover",
+    "POST /v1/orgs/{org_id}/trips/{trip_id}/handover/receivers/list"
    ],
    "reason": ""
   },
@@ -877,6 +896,7 @@
     "POST /v1/orgs/{org_id}/missions/mine/list",
     "POST /v1/orgs/{org_id}/tracking/policy/mine",
     "POST /v1/orgs/{org_id}/trips/mine/list",
+    "POST /v1/orgs/{org_id}/trips/mine/{trip_id}/review/read",
     "POST /v1/orgs/{org_id}/trips/mine/{trip_id}/stops/read"
    ],
    "reason": ""

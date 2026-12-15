@@ -39,6 +39,17 @@ Use [stock permissions](../permissions.md), asset scope and current organization
 
 Field dispensing follows the approved offline matrix. Cached availability does not prove current stock. A late or conflicting fact stays for review. Transactions serialize the affected product stock and preserve movement idempotency. In-place edits to approved movements are prohibited.
 
+### Synthetic web operation
+
+The company panel requires both tank management and movement recording
+hints. A dispense also needs an active asset from the permitted fleet.
+Review the company, tank, quantity and applicable value or destination
+before confirming. A lost reply locks the fields and retains the exact
+command in memory for a retry in that context. If the page is closed or
+the company changes, consult tank history before entering a new command.
+This browser workflow requires connectivity. It does not certify offline
+field dispensing, a real inventory or a supplier payment.
+
 ## 9. Events, notifications and integrations
 
 The scoped stock module calls fueling and expense ports without crossing table ownership. Accepted movements notify projections through the existing job queue. Reports carry movement and method provenance. External purchasing and payment services are separate.

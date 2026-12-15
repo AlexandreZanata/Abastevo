@@ -9,7 +9,6 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,6 +63,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EnterpriseReceiptCapturePresentationDeviceTest {
     @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 1) val review = EnterpriseScreenReview(compose)
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun id(n: Int) = "7b0e2a54-0000-4000-8000-" + n.toString().padStart(12, '0')
     private val partition = EnterprisePartition.of(id(1), "https://example.invalid", id(2))
@@ -142,7 +142,7 @@ class EnterpriseReceiptCapturePresentationDeviceTest {
         compose.setContent {
             val receipt by controller.state.collectAsState()
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
-                MaterialTheme {
+                ReviewTheme {
                     TripPanel(current, false, MyAssetsViewState(), {}, {}, {}, {}, { _, _ -> null }, { _, _, _ -> }, { _, _, _ -> },
                         { _, _ -> }, { _, _ -> emptyList() }, {}, {},
                         capture = if (enabled) ReceiptCaptureUi(receipt, pickers, controller::reset) else null,
@@ -171,7 +171,7 @@ class EnterpriseReceiptCapturePresentationDeviceTest {
         compose.setContent {
             val capture by model.state.collectAsState()
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
-                MaterialTheme {
+                ReviewTheme {
                     ReceiptCaptureCard("Synthetic receipt", ReceiptCaptureUi(capture, rememberSystemReceiptPickers(model), model::reset),
                         busy = false, onSave = {}, onCancel = model::reset)
                 }

@@ -1,0 +1,126 @@
+import { isUuid, record } from './model.js';
+import { check, day, instant, known, positive, RESULT, REVIEW, ReceiptQueue, STEP, validReason, parseReceipts } from './reviewqueue.js';
+
+export const WARNING = {
+  ARITHMETIC_MISMATCH: 'O total informado diverge do cálculo pela quantidade e pelo preço unitário',
+  PRODUCT_NOT_ACCEPTED: 'O produto não consta entre os aceitos pelo veículo',
+  OVER_CAPACITY: 'A quantidade passa da capacidade do tanque do veículo, já com a tolerância',
+};
+const UNITS = { DIESEL_S10: 'L', DIESEL_S500: 'L', ETHANOL: 'L', GASOLINE_REGULAR: 'L', GASOLINE_ADDITIVED: 'L', GASOLINE_PREMIUM_GRADE: 'L',
+  ARLA_32: 'L', CNG: 'M3', ELECTRICITY: 'KWH' };
+const amount = (v: unknown, max: number): v is string => typeof v === 'string' && /^(0|[1-9]\d{0,12})$/.test(v) && Number(v) <= max;
+export const FILL = { FULL: 'Completo', PARTIAL: 'Parcial', UNKNOWN: 'Não informado' };
+export const PAYER = { COMPANY: 'Empresa', EMPLOYEE: 'Funcionário' };
+export const PAYMENT = { CASH: 'Dinheiro', PIX: 'Pix', DEBIT_CARD: 'Cartão de débito', CREDIT_CARD: 'Cartão de crédito', FUEL_CARD: 'Cartão combustível',
+  SUPPLIER_ACCOUNT: 'Conta no fornecedor', AGREEMENT_VOUCHER: 'Autorização de convênio', INTERNAL_STOCK: 'Estoque interno', OTHER: 'Outra forma' };
+export const FUEL_STEP = { ...STEP, CANCEL: 'Cancelamento' };
+const STATES = { ...REVIEW, CANCELLED: 'Cancelado' };
+function values(v: Record<string, unknown>, attachments: ReturnType<typeof parseReceipts>) {
+  check(positive(v.revision) && known(FILL, v.fill) && amount(v.quantity, 1_000_000_000) && v.quantity !== '0' &&
+    amount(v.paid_centavos, 1_000_000_000_000) && (v.reading_needs_check === undefined || typeof v.reading_needs_check === 'boolean'));
+  // A previously stored document can be replaced or removed after review.
+  // The attachment list governs current download eligibility.
+  const document = attachments.findIndex(a => a.id === v.receipt_document_id &&
+    (a.storage === 'STORED' || a.storage === 'REPLACED' || a.storage === 'DELETED' || a.storage === 'QUARANTINED')) + 1;
+  check(v.receipt_document_id === undefined || document > 0);
+  return { version: v.revision, quantity: v.quantity, paid: v.paid_centavos, fill: v.fill, document, checkReading: v.reading_needs_check === true };
+}
+type Values = ReturnType<typeof values>;
+function equal(a: Values, b: Values) {
+  return a.version === b.version && a.quantity === b.quantity && a.paid === b.paid && a.fill === b.fill && a.document === b.document;
+}
+function row(raw: unknown) {
+  const v = record(raw);
+  check(isUuid(v.fueling_id) && isUuid(v.asset_id) && (v.reporting_day === '' || day(v.reporting_day)) && known(UNITS, v.product) &&
+    typeof v.unit === 'string' && v.unit === UNITS[v.product] && amount(v.quantity, 1_000_000_000) && v.quantity !== '0' &&
+    amount(v.paid_centavos, 1_000_000_000_000) && known(STATES, v.state) && v.state !== 'DRAFT' && positive(v.sequence));
+  // The fueling endpoint names the append-only sequence as the command revision.
+  return { id: v.fueling_id, asset: v.asset_id, day: v.reporting_day, product: v.product, unit: v.unit, quantity: v.quantity, paid: v.paid_centavos,
+    review: v.state, revision: v.sequence };
+}
+export function parseFuel(raw: unknown, id: string) {
+  const v = record(raw), item = row(v);
+  check(item.id === id && typeof v.suspected_duplicate === 'boolean' && Array.isArray(v.history) && v.history.length === item.revision &&
+    Array.isArray(v.warnings));
+  const warnings = v.warnings.map(code => { check(known(WARNING, code)); return code; });
+  check(new Set(warnings).size === warnings.length);
+  const attachments = parseReceipts(v.attachments);
+  // Pre-correction servers only expose one version, without values in history.
+  const legacy = v.revision === undefined;
+  if (legacy) check(v.fill === undefined && v.receipt_document_id === undefined && v.reading_needs_check === undefined);
+  const latest: Values = legacy ? { version: 1, quantity: item.quantity, paid: item.paid, fill: 'UNKNOWN', document: 0, checkReading: false } : values(v, attachments);
+  let previous: Values | null = null, state: keyof typeof STATES = 'DRAFT', version = 1;
+  const history = v.history.map((value, i) => {
+    const e = record(value);
+    check(e.sequence === i + 1 && known(FUEL_STEP, e.kind) && instant(e.recorded_at) &&
+      validReason(e.reason, e.kind === 'RETURN' || e.kind === 'REJECT') &&
+      (e.kind === 'REJECT' ? typeof e.fuel_entered_tank === 'boolean' : e.fuel_entered_tank === null) &&
+      typeof e.warning_notes === 'object' && e.warning_notes !== null && !Array.isArray(e.warning_notes));
+    if (legacy) check(e.revision === undefined && e.fill === undefined && e.quantity === undefined && e.paid_centavos === undefined &&
+      e.receipt_document_id === undefined && e.reading_needs_check === undefined && e.kind !== 'CANCEL' && e.kind !== 'RESUBMIT');
+    const snapshot = legacy ? latest : values(e, attachments);
+    if (e.kind === 'SUBMIT' || e.kind === 'RESUBMIT') {
+      check(state === (e.kind === 'SUBMIT' ? 'DRAFT' : 'RETURNED') && e.reason === '');
+      if (e.kind === 'RESUBMIT') version++;
+      state = 'SUBMITTED';
+    } else {
+      check(previous && equal(previous, snapshot));
+      if (e.kind === 'CANCEL') {
+        check(state === 'SUBMITTED' || state === 'RETURNED');
+        state = 'CANCELLED';
+      } else {
+        check(known(RESULT, e.kind) && (state === 'SUBMITTED' ? e.kind === 'OPEN' && e.reason === '' : state === 'IN_REVIEW' && e.kind !== 'OPEN'));
+        state = RESULT[e.kind];
+      }
+    }
+    check(snapshot.version === version && e.state === state);
+    previous = snapshot;
+    const notes: Record<string, string> = {};
+    for (const [code, text] of Object.entries(record(e.warning_notes))) {
+      check(e.kind === 'APPROVE' && known(WARNING, code) && validReason(text));
+      notes[code] = text;
+    }
+    return { ...snapshot, kind: e.kind, state, at: e.recorded_at, reason: e.reason, notes, tank: e.fuel_entered_tank as boolean | null };
+  });
+  const current = history.at(-1);
+  check(current && current.state === item.review && equal(current, latest) && current.checkReading === latest.checkReading);
+  check(v.linked_to_trip === undefined || typeof v.linked_to_trip === 'boolean');
+  // Servers before this field return neither value.
+  check((v.payer === undefined) === (v.payment_method === undefined) && (v.payer === undefined || known(PAYER, v.payer)) &&
+    (v.payment_method === undefined || known(PAYMENT, v.payment_method)));
+  const payment = known(PAYER, v.payer) && known(PAYMENT, v.payment_method) ? { payer: v.payer, method: v.payment_method } : null;
+  return { ...item, ...latest, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
+}
+export type Fuel = ReturnType<typeof parseFuel>;
+type Item = ReturnType<typeof row>;
+
+export class FuelReviews extends ReceiptQueue<Item, Fuel> {
+  protected readonly permission = 'fuel.fueling.review';
+  protected readonly resource = 'fuelings';
+  protected parseRow = row;
+  protected parseDetail = parseFuel;
+  protected refresh(item: Item, detail: Fuel): Item {
+    return { ...super.refresh(item, detail), quantity: detail.quantity, paid: detail.paid };
+  }
+  async decide(decision: keyof typeof RESULT, reason: string, notes: Record<string, string> = {}, tank?: boolean): Promise<void> {
+    const { detail } = this.state;
+    if (this.locked || !detail?.day || !known(RESULT, decision) || (decision === 'OPEN' ? detail.review !== 'SUBMITTED' : detail.review !== 'IN_REVIEW')) return;
+    if (!validReason(reason, decision === 'RETURN' || decision === 'REJECT') || decision === 'OPEN' && reason !== '') {
+      this.show({ message: 'Informe o motivo em uma linha de até 280 caracteres.' }); return;
+    }
+    const fields: Record<string, unknown> = { decision, reason };
+    if (decision === 'REJECT') {
+      if (typeof tank !== 'boolean') { this.show({ message: 'Informe se o combustível entrou no tanque.' }); return; }
+      fields.fuel_entered_tank = tank;
+    }
+    if (decision === 'APPROVE') {
+      if (detail.duplicate) { this.show({ message: 'Verifique a possível duplicidade antes de aprovar.' }); return; }
+      if (detail.warnings.some(code => !validReason(notes[code]))) {
+        this.show({ message: 'Justifique cada alerta em uma linha de até 280 caracteres.' }); return;
+      }
+      fields.warning_notes = Object.fromEntries(detail.warnings.map(code => [code, notes[code]]));
+    }
+    await this.send('review/decide', fields, ack => ack.sequence === detail.revision + 1 && ack.state === RESULT[decision],
+      decision === 'OPEN' ? 'Análise iniciada. Confira os dados antes de decidir.' : 'Decisão registrada no servidor.');
+  }
+}

@@ -20,12 +20,13 @@ import (
 
 // EMP-TRIP-012 handover routes (EDR-255).
 const (
-	HandoverPath     = TripPrefix + "/{trip_id}/handover"
-	HandoverListPath = TripPrefix + "/handovers/list"
-	OwnTripsPath     = TripPrefix + "/mine/list"
+	HandoverPath          = TripPrefix + "/{trip_id}/handover"
+	HandoverListPath      = TripPrefix + "/handovers/list"
+	HandoverReceiversPath = TripPrefix + "/{trip_id}/handover/receivers/list"
+	OwnTripsPath          = TripPrefix + "/mine/list"
 )
 
-// HandoverRecords accepts only the three handover policies: the stored trip
+// HandoverRecords accepts only the handover policies: the stored trip
 // or the organization for trip.trip.close_for_other, the requesting
 // membership itself for its own open trips.
 type HandoverRecords struct{}
@@ -163,6 +164,42 @@ func RegisterHandover(router chi.Router, service app.HandoverService, cookies co
 			items = append(items, map[string]any{"trip_id": v.TripID, "asset_id": v.AssetID, "handover": projectHandover(v.Handover)})
 		}
 		return items, result.NextID, nil
+	}); err != nil {
+		return err
+	}
+	if err := guarded.Register(owned, HandoverReceiversPath, gateway, handoverRule(app.HandoverReceiversAction), authorization, app.HandoverPolicy(app.HandoverReceiversAction), tripResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input handoverListRequest) (any, error) {
+		actor, err := currentActor(ctx)
+		if err != nil {
+			return nil, err
+		}
+		tripID, err := tripPathID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		page, err := input.Page.Normalize()
+		if err != nil {
+			return nil, orgapi.Malformed
+		}
+		binding := fmt.Sprintf("trip.handover-receivers.v1:%s:%d", tripID, page.Limit)
+		filter := app.QueueFilter{Limit: page.Limit}
+		if filter.AfterID, err = gateway.OpenCursor(p, HandoverReceiversPath, binding, page.Cursor); err != nil || filter.Validate() != nil {
+			return nil, orgapi.Malformed
+		}
+		result, err := service.Receivers(ctx, p.Scope, actor, decision, tripID, filter)
+		if err != nil {
+			return nil, handoverMapped(err)
+		}
+		items := make([]map[string]any, 0, len(result.Receivers))
+		for _, v := range result.Receivers {
+			items = append(items, map[string]any{"membership_id": v.MembershipID, "display_name": v.DisplayName, "registration_number": v.RegistrationNumber})
+		}
+		next := ""
+		if result.NextID != "" {
+			if next, err = gateway.SealCursor(p, HandoverReceiversPath, binding, result.NextID); err != nil {
+				return nil, orgapi.Unavailable
+			}
+		}
+		return map[string]any{"items": items, "next_cursor": next, "data_mode": "SYNTHETIC"}, nil
 	}); err != nil {
 		return err
 	}

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
 	"net/http"
 
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
@@ -23,9 +25,25 @@ import (
 )
 
 const (
+	OwnReadPath     = "/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read"
+	ListReviewPath  = "/v1/orgs/{org_id}/fuelings/review/list"
 	ReadReviewPath  = "/v1/orgs/{org_id}/fuelings/{fueling_id}/review/read"
 	WriteReviewPath = "/v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide"
 )
+
+type ownRequest struct {
+	IncludeValues bool `json:"include_values,omitempty"`
+}
+
+func (ownRequest) Credentials() orgapi.Session { return orgapi.Session{} }
+func (r *ownRequest) UnmarshalJSON(raw []byte) error {
+	type plain ownRequest
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return orgapi.Malformed
+	}
+	return httpapi.DecodeJSON(raw, (*plain)(r))
+}
 
 type reviewRequest struct{}
 
@@ -48,10 +66,30 @@ type decisionRequest struct {
 	FuelEnteredTank *bool             `json:"fuel_entered_tank,omitempty"`
 }
 
-type reviewRecords struct{ policy access.Policy }
+type listRequest struct {
+	orgapi.Page
+	History bool `json:"history,omitempty"`
+}
 
-func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
-	id := chi.URLParamFromCtx(ctx, "fueling_id")
+func (listRequest) Credentials() orgapi.Session { return orgapi.Session{} }
+
+type reviewRecords struct {
+	policy access.Policy
+	queue  bool
+}
+
+func (r reviewRecords) target(ctx context.Context, scope kernel.OrgScope) string {
+	if r.queue {
+		return scope.OrgID().String()
+	}
+	return chi.URLParamFromCtx(ctx, "fueling_id")
+}
+
+func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, subject access.Subject) (permissions.ResourceFacts, error) {
+	if r.policy == app.Policy(app.ReadAction) {
+		return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: subject.MembershipID(), AssignedTo: subject.MembershipID()}, nil
+	}
+	id := r.target(ctx, scope)
 	if !audit.ValidID(id) {
 		return permissions.ResourceFacts{}, access.ErrNotFound
 	}
@@ -59,8 +97,9 @@ func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, _ acc
 }
 
 func (r reviewRecords) Check(ctx context.Context, scope kernel.OrgScope, subject access.Subject, policy access.Policy, facts permissions.ResourceFacts, rules []permissions.Rule) error {
-	if scope.Validate() != nil || scope != subject.Scope() || policy != r.policy ||
-		facts.OrgID != scope.OrgID() || facts.ID != chi.URLParamFromCtx(ctx, "fueling_id") || len(rules) == 0 {
+	expected, err := r.Resolve(ctx, scope, subject)
+	if err != nil || scope.Validate() != nil || scope != subject.Scope() || policy != r.policy ||
+		facts.OrgID != scope.OrgID() || facts.ID != expected.ID || facts.AssignedTo != expected.AssignedTo || len(rules) == 0 {
 		return access.ErrUnavailable
 	}
 	return nil
@@ -77,6 +116,45 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 	}
 	owned, gateway, err := organization.CompanyEntry(router, cookies, gateway)
 	if err != nil {
+		return err
+	}
+	if err := registerReview(owned, ListReviewPath, gateway, authorization, false,
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, _ string, input listRequest) (any, error) {
+			page, err := input.Page.Normalize()
+			if err != nil {
+				return nil, orgapi.Malformed
+			}
+			binding := fmt.Sprintf("fueling.review-queue.v1:%d:%t", page.Limit, input.History)
+			after, err := gateway.OpenCursor(p, ListReviewPath, binding, page.Cursor)
+			if err != nil || after != "" && !audit.ValidID(after) {
+				return nil, orgapi.Malformed
+			}
+			result, err := service.ListReviews(ctx, p.Scope, actor, p.MembershipID, app.ReviewFilter{AfterID: after, Limit: page.Limit, History: input.History})
+			if err != nil {
+				return nil, mapReviewError(err)
+			}
+			var next string
+			if result.NextID != "" {
+				next, err = gateway.SealCursor(p, ListReviewPath, binding, result.NextID)
+				if err != nil {
+					return nil, orgapi.Unavailable
+				}
+			}
+			return map[string]any{"items": result.Items, "next_cursor": next, "data_mode": "SYNTHETIC"}, nil
+		}); err != nil {
+		return err
+	}
+	if err := registerReview(owned, OwnReadPath, gateway, authorization, false,
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, input ownRequest) (any, error) {
+			view, err := service.ReadOwnReview(ctx, p.Scope, actor, p.MembershipID, id)
+			if errors.Is(err, permissions.ErrPermissionDenied) || errors.Is(err, review.ErrForbidden) {
+				return nil, orgapi.MissingPermission("fuel.fueling.read")
+			}
+			if !input.IncludeValues {
+				view.Values = nil
+			}
+			return view, mapReviewError(err)
+		}); err != nil {
 		return err
 	}
 	if err := registerReview(owned, ReadReviewPath, gateway, authorization, false,
@@ -99,7 +177,10 @@ func registerReview[T orgapi.Request](router chi.Router, path string, gateway or
 	write bool, serve func(context.Context, orgapi.Principal, orgapp.CompanyActor, string, T) (any, error),
 ) error {
 	policy := app.ReviewPolicy(write)
-	records := reviewRecords{policy: policy}
+	if path == OwnReadPath {
+		policy = app.Policy(app.ReadAction)
+	}
+	records := reviewRecords{policy: policy, queue: path == ListReviewPath}
 	authorization.Records = records
 	return guarded.Register(router, path, gateway, orgapi.Rule{
 		Permission: string(policy.Permission), Write: write, Fresh: policy.Fresh, RequireRevision: write, CompanyOnly: true, Success: http.StatusOK,
@@ -116,6 +197,10 @@ func mapReviewError(err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, budget.ErrExceeded):
+		return orgapi.BudgetExceeded
+	case errors.Is(err, app.ErrPeriodLocked):
+		return orgapi.PeriodLocked
 	case errors.Is(err, review.ErrSelfApproval):
 		return orgapi.SelfApproval
 	case errors.Is(err, review.ErrForbidden), errors.Is(err, permissions.ErrPermissionDenied):

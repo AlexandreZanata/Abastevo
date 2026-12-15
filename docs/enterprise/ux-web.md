@@ -26,6 +26,22 @@ mutations. Private responses are `no-store`.
   session and staff-role controls. Support content needs an organization-
   approved support session with the exact scope and validity.
 
+### Planning the first mission
+
+Keep the selected company visible when scrolling. The overview reads only
+permitted pages of invitations, assets and missions on request. A partial
+page is labelled as such. A failed request or unavailable count is never
+reported as zero. Start from the applicable next step, then check the
+vehicle, its meter and its driver before planning. The board refreshes its
+authorized choices before selecting a vehicle. The server rechecks the
+assignment and reservation on write.
+
+A manager can consult an individual trip or fueling, read its history and
+choose a decision. A return or rejection needs a reason. Reload after a
+revision conflict. On an ambiguous transport failure retry the original
+command with its original operation ID. Discard private drafts and ignore
+late replies on membership or company changes.
+
 ## 3. Shared screen states and accessibility
 
 Loading preserves the named context and gives a bounded progress indication.

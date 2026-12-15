@@ -1,7 +1,6 @@
 package com.anpfuel.app.ui.enterprise
 
 import android.content.res.Configuration
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +41,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EnterpriseMissionPresentationDeviceTest {
     @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 1) val review = EnterpriseScreenReview(compose)
     private fun id(n: Int) = "7b0e2a54-0000-4000-8000-" + n.toString().padStart(12, '0')
     private val partition = EnterprisePartition.of(id(1), "https://example.invalid", id(2))
     private val context = EnterpriseContextSummary(partition, id(3), "Synthetic company A", id(5))
@@ -87,7 +87,7 @@ class EnterpriseMissionPresentationDeviceTest {
         val localized = application.createConfigurationContext(configuration)
         compose.setContent {
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
-                MaterialTheme {
+                ReviewTheme {
                     TripPanel(current, connected, assets, {}, {}, {}, {},
                         { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
                         { _, _, _ -> }, { _, _, _ -> }, { _, _ -> }, { _, _ -> emptyList() }, {}, {},
@@ -121,6 +121,7 @@ class EnterpriseMissionPresentationDeviceTest {
         // With a connection the refresh is offered; a failure keeps the copy and says nothing was updated.
         update(state(MissionInboxPresentation.view(copy, emptyMap(), null, clock(hour)), failed = EnterpriseAccessError.UNAVAILABLE))
         compose.onNodeWithTag("enterprise-missions-refresh-failed").assertTextContains("lista anterior foi mantida", substring = true)
+        scrollTo("enterprise-mission-row-${id(70)}")
         compose.onNodeWithTag("enterprise-mission-row-${id(70)}").assertExists()
         update(state(MissionInboxPresentation.view(null, emptyMap(), null, clock(0))))
         compose.onNodeWithTag("enterprise-missions-never").assertTextContains("ainda não foram baixadas", substring = true)
@@ -130,9 +131,12 @@ class EnterpriseMissionPresentationDeviceTest {
         val accept = TripMissionOperations.respond(envelope(600, "2026-11-15T12:00:00Z"), id(70), 3, "ACCEPT", null)
         val copy = inbox(item(70))
         val (calls, update) = render(state(MissionInboxPresentation.view(copy, emptyMap(), null, clock(0))), connected = false)
-        compose.onNodeWithTag("enterprise-mission-open-${id(70)}").performClick()
+        scrollTo("enterprise-mission-open-${id(70)}")
+        compose.onNodeWithTag("enterprise-mission-open-${id(70)}").performScrollTo().performClick()
+        scrollTo("enterprise-mission-destination")
         compose.onNodeWithTag("enterprise-mission-destination").assertTextEquals("Destino: Cliente Norte, doca 3")
         compose.onNodeWithText("Passageiros: 4").assertExists()
+        scrollTo("enterprise-mission-accept")
         compose.onNodeWithTag("enterprise-mission-accept").assertIsEnabled().performClick()
         assertEquals(Triple(id(70), TripMissionResponse.ACCEPT, null), calls.answers.single())
         val saved = copy.withResponse(MissionResponseLine(id(70), id(600), 3, TripMissionResponse.ACCEPT))
@@ -154,11 +158,11 @@ class EnterpriseMissionPresentationDeviceTest {
     @Test fun aDeclineNeedsAReasonAndAnUnconfirmedAnswerIsExplainedAfterARefresh() {
         val copy = inbox(item(70), item(71))
         val (calls, update) = render(state(MissionInboxPresentation.view(copy, emptyMap(), null, clock(0))))
-        compose.onNodeWithTag("enterprise-mission-open-${id(70)}").performClick()
-        compose.onNodeWithTag("enterprise-mission-decline").performClick()
+        compose.onNodeWithTag("enterprise-mission-open-${id(70)}").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-mission-decline").performScrollTo().performClick()
         compose.onNodeWithTag("enterprise-mission-decline-form-save").assertIsNotEnabled()
-        compose.onNodeWithTag("enterprise-mission-decline-form-text").performTextInput("Estarei de folga")
-        compose.onNodeWithTag("enterprise-mission-decline-form-save").performClick()
+        compose.onNodeWithTag("enterprise-mission-decline-form-text").performScrollTo().performTextInput("Estarei de folga")
+        compose.onNodeWithTag("enterprise-mission-decline-form-save").performScrollTo().performClick()
         assertEquals(Triple(id(70), TripMissionResponse.DECLINE, "Estarei de folga"), calls.answers.single())
         val decline = TripMissionOperations.respond(envelope(601, "2026-11-15T12:00:00Z"), id(70), 3, "DECLINE", "Estarei de folga")
         val reassigned = copy.withResponse(MissionResponseLine(id(70), id(601), 3, TripMissionResponse.DECLINE))
@@ -168,7 +172,7 @@ class EnterpriseMissionPresentationDeviceTest {
         scrollTo("enterprise-mission-state-${id(70)}")
         compose.onNodeWithTag("enterprise-mission-state-${id(70)}", useUnmergedTree = true).onChildren()
             .assertAny(hasText("Resposta não confirmada: esta missão não está mais atribuída a você."))
-        compose.onNodeWithTag("enterprise-mission-open-${id(70)}").performClick()
+        compose.onNodeWithTag("enterprise-mission-open-${id(70)}").performScrollTo().performClick()
         compose.onNodeWithTag("enterprise-mission-accept").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-mission-decline").assertDoesNotExist()
     }
@@ -176,12 +180,12 @@ class EnterpriseMissionPresentationDeviceTest {
     @Test fun aPlannedStartOffersOnlyTheMissionsVehicle() {
         val copy = inbox(item(71, TripMissionState.ACCEPTED, 4, TripMissionResponse.ACCEPT))
         val (calls, update) = render(state(MissionInboxPresentation.view(copy, emptyMap(), TripBook.empty(id(3), id(4)), clock(0))))
-        compose.onNodeWithTag("enterprise-mission-open-${id(71)}").performClick()
-        compose.onNodeWithTag("enterprise-mission-start").performClick()
+        compose.onNodeWithTag("enterprise-mission-open-${id(71)}").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-mission-start").performScrollTo().performClick()
         compose.onNodeWithTag("enterprise-asset-picker-row-${id(21)}").assertDoesNotExist()
-        compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performClick()
-        compose.onNodeWithTag("enterprise-trip-reading-value").performTextInput("184320")
-        compose.onNodeWithTag("enterprise-trip-save-start").performClick()
+        compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-trip-reading-value").performScrollTo().performTextInput("184320")
+        compose.onNodeWithTag("enterprise-trip-save-start").performScrollTo().performClick()
         val (mission, choice) = calls.missionStarts.single()
         assertEquals(id(71), mission); assertEquals(id(20), choice.assetId)
         // A local refusal says why; nothing else changes.

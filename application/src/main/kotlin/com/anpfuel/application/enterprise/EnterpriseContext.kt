@@ -1,5 +1,6 @@
 package com.anpfuel.application.enterprise
 
+import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,10 @@ data class EnterpriseContextState(
     val confirmationTarget: EnterpriseContextSummary? = null,
     /** EMP-OFFL-011: the selection met an ACCESS_ENDED verdict; data stays locked, nothing removed yet. */
     val accessEndedLocked: Boolean = false,
+    /** A bounded list replaces each page, but an empty later page cannot disprove an earlier membership. */
+    val companySeenInScan: Boolean = false,
+    /** B-BR-EMP-644: companies that suspended this account's access, from the first page of the latest lookup. */
+    val suspended: List<String> = emptyList(),
 ) {
     override fun toString(): String = "EnterpriseContextState(busy=$busy,confirmed=$selectionConfirmed,redacted)"
 }
@@ -41,6 +46,7 @@ class EnterpriseContextFlow(
     private val localContext: EnterpriseLocalContext,
     private val protection: EnterpriseContextProtection? = null,
     private val fence: EnterpriseSessionFence? = null,
+    private val delivery: EnterpriseDeliveryActivity? = null,
 ) {
     private val monitor = Any()
     private var observed = current()
@@ -73,6 +79,7 @@ class EnterpriseContextFlow(
             signedIn = now != null,
             contexts = if (keep) mutable.value.contexts else emptyList(),
             selected = if (keep) mutable.value.selected else null,
+            suspended = if (keep) mutable.value.suspended else emptyList(),
             error = error,
         )
         if (!keep) cacheOwner = null
@@ -222,19 +229,27 @@ class EnterpriseContextFlow(
                     if (page.contexts.any { it.partition.organizationId <= cursor } ||
                         (next != null && next <= cursor)) {
                         failureLocked(EnterpriseAccessError.UNAVAILABLE)
-                    } else if (acceptPageLocked(attempt, page)) mutable.value = mutable.value.copy(busy = false)
+                    } else if (acceptPageLocked(attempt, page, later = true)) mutable.value = mutable.value.copy(busy = false)
                 }
             }
         }
     }
 
-    private fun acceptPageLocked(attempt: Attempt, page: EnterpriseContextPage): Boolean {
+    private fun acceptPageLocked(attempt: Attempt, page: EnterpriseContextPage, later: Boolean = false): Boolean {
         if (page.contexts.any { it.partition.ownerAccount != attempt.binding.accountId || it.partition.origin != attempt.binding.origin }) {
             failureLocked(EnterpriseAccessError.ACCESS_DENIED); return false
         }
         cacheOwner = attempt.binding
+        // A list can warn of a restriction even if the following detail request loses connectivity.
+        // Only an exact context read can remove it or supply the employee identity.
+        val selected = mutable.value.selected
+        val restricted = page.contexts.singleOrNull { it.partition == selected?.partition &&
+            it.membershipId == selected.membershipId && !it.offersNewWork }
         mutable.value = mutable.value.copy(contexts = page.contexts.toList(), catalogConfirmed = true,
-            nextAfterOrganizationId = page.nextAfterOrganizationId, error = null)
+            selected = if (restricted == null) selected else selected?.copy(status = restricted.status),
+            companySeenInScan = mutable.value.companySeenInScan || page.contexts.isNotEmpty(),
+            nextAfterOrganizationId = page.nextAfterOrganizationId, error = null,
+            suspended = if (later) mutable.value.suspended else page.suspended)
         return true
     }
 
@@ -265,8 +280,14 @@ class EnterpriseContextFlow(
             if (!retainedLocked(attempt)) return
             if (!handle.isCurrent()) { failureLocked(EnterpriseAccessError.STALE); return }
             cacheOwner = attempt.binding
-            mutable.value = mutable.value.copy(busy = false, selected = selected, selectionConfirmed = true, error = null)
+            val options = mutable.value.contexts.map { option ->
+                if (option.partition == selected.partition && option.membershipId == selected.membershipId)
+                    option.copy(status = selected.status) else option
+            }
+            mutable.value = mutable.value.copy(busy = false, contexts = options, selected = selected, selectionConfirmed = true, error = null)
         }
+        // A signed re-entry can unlock work retained across logout. No selector enters WorkManager.
+        delivery?.requestPendingDelivery()
     }
 
     suspend fun selectPersonal() {

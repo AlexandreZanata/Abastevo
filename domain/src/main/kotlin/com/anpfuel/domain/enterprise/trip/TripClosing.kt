@@ -10,8 +10,8 @@ import java.time.Instant
 /*
  * EMP-TRIP-020 — the closing conference (B-BR-EMP-522..526, EDR-339..341). Before the driver marks a finished trip
  * ready to send, it lists what this device recorded for that trip: the trip's own departure and final readings and
- * the fuelings and expenses saved on this device, in the trip's organization, for the trip's vehicle, between its
- * start and its finish. Each item keeps its own record state (from its own receipt) and its own evidence state (from
+ * the fuelings and expenses saved on this device, in the trip's organization, for the trip's vehicle, that name the
+ * trip or, when they name none, happened between its start and its finish. Each item keeps its own record state (from its own receipt) and its own evidence state (from
  * its own photos). Device-local only: nothing here is a server link, a cost total, an approval or a verification.
  */
 
@@ -80,14 +80,17 @@ object TripClosings {
 
     /**
      * The conference of [trip]. [attachments] are the partition's photos by owning operation, null when the index is
-     * unreadable; [fuelings] and [expenses] are the same partition's own records, null when unreadable. Records of
-     * another vehicle or outside the trip's interval are not this trip's; duplicates count once.
+     * unreadable; [fuelings] and [expenses] are the same partition's own records, null when unreadable. A record that
+     * names a trip belongs only to that trip, at any time; one that names none belongs to the trip of its vehicle and
+     * interval. Duplicates count once.
      */
     fun of(trip: TripView, attachments: Map<String, List<AttachmentView>>?, fuelings: List<FuelingView>?, expenses: List<ExpenseView>?): TripClosing {
         val local = trip.trip
         fun photos(operationId: String, recordId: String): List<AttachmentView>? =
             attachments?.let { byOwner -> byOwner[operationId].orEmpty().filter { it.attachment.target.id == recordId } }
         fun during(at: Instant): Boolean = !at.isBefore(local.startedAt) && (local.finishedAt == null || !at.isAfter(local.finishedAt))
+        fun own(assetId: String, linked: String?, at: Instant): Boolean =
+            assetId == local.assetId && if (linked == null) during(at) else linked == local.tripId
         val items = mutableListOf<ClosingItem>()
         fun reading(kind: ClosingItemKind, view: TripRecordView, operationId: String) {
             // A reading photo documents the reading record of that operation (EMP-DOC-004, METER_READING).
@@ -102,12 +105,12 @@ object TripClosings {
         }
         reading(ClosingItemKind.DEPARTURE_READING, trip.start, local.startOperationId)
         trip.finish?.let { reading(ClosingItemKind.FINAL_READING, it, requireNotNull(local.finishOperationId)) }
-        fuelings.orEmpty().filter { it.fact.assetId == local.assetId && during(it.fact.declared.occurredAt) }.distinctBy { it.fact.fuelingId }.forEach {
+        fuelings.orEmpty().filter { own(it.fact.assetId, it.fact.linkedTripId, it.fact.declared.occurredAt) }.distinctBy { it.fact.fuelingId }.forEach {
             val owned = photos(it.fact.operationId, it.fact.fuelingId)
             items += ClosingItem(ClosingItemKind.FUELING, it.fact.operationId, it.fact.fuelingId, it.fact.declared.occurredAt, record(it.sync), it.code,
                 evidence(owned), owned?.size ?: 0, it.fact.amounts.paid)
         }
-        expenses.orEmpty().filter { it.fact.assetId == local.assetId && during(it.fact.declared.occurredAt) }.distinctBy { it.fact.expenseId }.forEach {
+        expenses.orEmpty().filter { own(it.fact.assetId, it.fact.linkedTripId, it.fact.declared.occurredAt) }.distinctBy { it.fact.expenseId }.forEach {
             val owned = photos(it.fact.operationId, it.fact.expenseId)
             items += ClosingItem(ClosingItemKind.EXPENSE, it.fact.operationId, it.fact.expenseId, it.fact.declared.occurredAt, record(it.sync), it.code,
                 evidence(owned), owned?.size ?: 0, it.fact.paidCentavos)

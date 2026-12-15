@@ -229,8 +229,11 @@ enum class AttachmentOwnerGate { WAIT, DECLARE, REFUSE }
 
 /** Pure delivery decisions (EDR-268); the application service performs the I/O. */
 object AttachmentDelivery {
-    fun ownerGate(receipt: OperationAcknowledgement?): AttachmentOwnerGate = when {
+    fun ownerGate(receipt: OperationAcknowledgement?, target: DocumentTargetKind? = null): AttachmentOwnerGate = when {
         receipt == null || !receipt.isFinal -> AttachmentOwnerGate.WAIT
+        // B-BR-EMP-633. The review holds a signed operation, but the expense or fueling does not exist.
+        receipt.result == SyncResult.ACCEPTED_FOR_REVIEW && receipt.code == "ORPHAN_REFERENCE" &&
+            (target == DocumentTargetKind.EXPENSE || target == DocumentTargetKind.FUELING) -> AttachmentOwnerGate.WAIT
         receipt.result == SyncResult.REJECTED -> AttachmentOwnerGate.REFUSE
         else -> AttachmentOwnerGate.DECLARE
     }
@@ -268,7 +271,7 @@ object AttachmentPresentation {
                 item.retry.attempts >= ATTENTION_ATTEMPTS -> AttachmentLabel.NEEDS_ATTENTION
                 item.state == AttachmentState.RECEIVED -> AttachmentLabel.VERIFYING
                 item.state == AttachmentState.DECLARED -> AttachmentLabel.SENDING
-                AttachmentDelivery.ownerGate(ownerReceipt) == AttachmentOwnerGate.WAIT -> AttachmentLabel.SAVED_ON_DEVICE
+                AttachmentDelivery.ownerGate(ownerReceipt, item.target.kind) == AttachmentOwnerGate.WAIT -> AttachmentLabel.SAVED_ON_DEVICE
                 else -> AttachmentLabel.SENDING
             }
         }
