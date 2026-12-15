@@ -264,14 +264,14 @@ public final class SavedMapStore: @unchecked Sendable {
 
     /// Saving writes the trip before it removes the recording, so a failure never loses both.
     public func finishRecording(save: Bool, in scope: SavedMapScope) throws -> (inventory: SavedMapInventory, saved: Bool) {
-        guard let recording = try recording(in: scope) else { return (try inventory(in: scope), false) }
-        let saved = save && !recording.points.isEmpty
-        let inventory = try update(scope) { vault in
-            guard saved, !vault.inventory.trips.contains(where: { $0.id == recording.id }) else { return }
+        guard let track = try recording(in: scope) else { return (try inventory(in: scope), false) }
+        let saved = save && !track.points.isEmpty
+        let updated = try update(scope) { vault in
+            guard saved, !vault.inventory.trips.contains(where: { $0.id == track.id }) else { return }
             guard Self.tripCount(vault) < SavedMapBounds.trips else { throw SavedMapError.tripQuota }
             vault.inventory.trips.insert(try SavedMapTrip(
-                id: recording.id, kind: .recordedTrack, name: recording.name, points: recording.points,
-                createdAtMillis: recording.startedAtMillis
+                id: track.id, kind: .recordedTrack, name: track.name, points: track.points,
+                createdAtMillis: track.startedAtMillis
             ), at: 0)
         }
         lock.lock()
@@ -281,7 +281,7 @@ public final class SavedMapStore: @unchecked Sendable {
         } catch {
             throw SavedMapError.localStorage
         }
-        return (inventory, saved)
+        return (updated, saved)
     }
 
     private func recordingURL(_ scope: SavedMapScope) -> URL {

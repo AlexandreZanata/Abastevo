@@ -35,8 +35,15 @@ final class TripRecordingCoordinator {
 
     func start(name: String, in scope: SavedMapScope, guidanceActive: Bool, isCurrent: @escaping () -> Bool) {
         guard run == nil else { return }
-        problem = guidanceActive ? .guidanceActive : keptPoints != nil ? .recordingExists : nil
-        guard problem == nil else { return }
+        if guidanceActive {
+            problem = .guidanceActive
+            return
+        }
+        if keptPoints != nil {
+            problem = .recordingExists
+            return
+        }
+        problem = nil
         let started = Run(name: name, scope: scope, isCurrent: isCurrent)
         run = started
         location.start(consumer: .trip, activity: .otherNavigation) { [weak self] event in
