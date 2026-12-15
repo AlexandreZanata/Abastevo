@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.enterprise.CostTripPicker
+import com.anpfuel.app.ui.enterprise.rememberStepListState
 import com.anpfuel.application.enterprise.trip.TripCostOption
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
 import com.anpfuel.app.ui.enterprise.attachment.canSendRecord
@@ -148,7 +149,9 @@ internal fun ExpensePanel(
             modifier = modifier.testTag("enterprise-expense-picker"),
             accepts = { it.kind != AssetKind.IMPLEMENT },
         )
-        else -> LazyColumn(modifier.testTag("enterprise-expense-panel").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        else -> LazyColumn(modifier.testTag("enterprise-expense-panel").padding(16.dp),
+            state = rememberStepListState(current::class, state.openExpense?.fact?.expenseId, state.lastSaved, state.lastAttached),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val open = state.openExpense
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

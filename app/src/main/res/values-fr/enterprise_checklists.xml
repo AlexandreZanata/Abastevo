@@ -29,7 +29,7 @@
     <string name="enterprise_checklists_answer_not_ok">Pas OK</string>
     <string name="enterprise_checklists_answer_na">Sans objet</string>
     <string name="enterprise_checklists_unanswered">Sans réponse</string>
-    <string name="enterprise_checklists_note">Remarque (facultative, 140 caractères maximum)</string>
+    <string name="enterprise_checklists_note">Remarque (facultative)</string>
     <string name="enterprise_checklists_save_note">Enregistrer la remarque</string>
     <string name="enterprise_checklists_photo_required">Cet élément exige une photo lorsqu’il n’est pas OK. Les photos de liste ne sont pas encore disponibles dans cette app ; il ne peut donc pas être terminé comme Pas OK ici.</string>
     <string name="enterprise_checklists_complete">Terminer la liste</string>

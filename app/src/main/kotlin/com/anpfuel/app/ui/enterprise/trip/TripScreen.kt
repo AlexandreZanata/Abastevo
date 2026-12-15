@@ -51,6 +51,7 @@ import com.anpfuel.app.ui.enterprise.checklist.DepartureChecklistLine
 import com.anpfuel.app.ui.enterprise.checklist.departureBlocks
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
 import com.anpfuel.app.ui.enterprise.reasonText
+import com.anpfuel.app.ui.enterprise.rememberStepListState
 import com.anpfuel.app.ui.enterprise.statusText
 import com.anpfuel.app.ui.enterprise.tracking.TrackingCard
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
@@ -204,7 +205,9 @@ internal fun TripPanel(
         )
         is TripMode.Checklist -> if (departureContent != null) departureContent(current.start.choice.assetId, label(current.start.label)) { mode = current.start }
             else LaunchedEffect(current) { mode = current.start }
-        else -> LazyColumn(modifier.testTag("enterprise-trip-panel").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        else -> LazyColumn(modifier.testTag("enterprise-trip-panel").padding(16.dp),
+            state = rememberStepListState(current::class, state.openTripId, state.lastSaved, state.lastAttached, state.saveFailed, state.refusal, state.missionRefusal),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val open = state.openTrip
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

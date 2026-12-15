@@ -75,7 +75,9 @@ class EnterpriseRouteHandoffPresentationDeviceTest {
         val navigated = mutableListOf<String>()
         render(state(inbox(item(70, "Cliente Norte, doca 3"))), navigated)
         compose.onNodeWithTag("enterprise-mission-open-${id(70)}").performClick()
+        scrollTo("enterprise-route-notice")
         compose.onNodeWithTag("enterprise-route-notice").assertTextEquals("Esta navegação não é registrada na viagem e não envia sua posição.")
+        scrollTo("enterprise-route-navigate")
         compose.onNodeWithTag("enterprise-route-navigate").assertTextEquals("Navegar").performClick()
         assertEquals(listOf("Cliente Norte, doca 3"), navigated)
     }

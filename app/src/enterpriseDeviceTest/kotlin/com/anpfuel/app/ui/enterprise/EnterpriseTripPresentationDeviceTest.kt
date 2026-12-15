@@ -174,6 +174,7 @@ class EnterpriseTripPresentationDeviceTest {
         scrollTo("enterprise-trip-sync-finish")
         compose.onNodeWithTag("enterprise-trip-sync-finish", useUnmergedTree = true).onChildren().assertAny(hasText("Salvo neste aparelho", substring = true))
         update(state(view(trip, listOf(start, stop, note, finish, submit).associateWith { ack(it, revision = if (it == finish) 2 else 1) }), open = id(10)))
+        scrollTo("enterprise-trip-review")
         compose.onNodeWithTag("enterprise-trip-review").assertTextEquals("Revisão: aguardando aprovação")
         compose.onNodeWithText("Consulte a decisão da empresa quando estiver online.").assertExists()
         compose.onNodeWithTag("enterprise-trip-review-refresh").performScrollTo().assertIsEnabled().performClick()

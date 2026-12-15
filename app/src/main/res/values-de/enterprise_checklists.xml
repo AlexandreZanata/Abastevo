@@ -29,7 +29,7 @@
     <string name="enterprise_checklists_answer_not_ok">Nicht OK</string>
     <string name="enterprise_checklists_answer_na">Nicht zutreffend</string>
     <string name="enterprise_checklists_unanswered">Nicht beantwortet</string>
-    <string name="enterprise_checklists_note">Notiz (optional, bis zu 140 Zeichen)</string>
+    <string name="enterprise_checklists_note">Notiz (optional)</string>
     <string name="enterprise_checklists_save_note">Notiz speichern</string>
     <string name="enterprise_checklists_photo_required">Dieser Punkt braucht ein Foto, wenn er nicht OK ist. Checklisten-Fotos sind in dieser App noch nicht verfügbar, daher kann er hier nicht als Nicht OK abgeschlossen werden.</string>
     <string name="enterprise_checklists_complete">Checkliste abschließen</string>
