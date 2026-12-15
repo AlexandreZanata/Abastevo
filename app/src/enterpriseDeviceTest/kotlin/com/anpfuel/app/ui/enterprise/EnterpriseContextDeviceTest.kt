@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.enterprise
 
+import android.Manifest
 import android.content.Context
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -22,6 +23,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import androidx.work.WorkManager
 import com.anpfuel.app.MainActivity
 import com.anpfuel.app.R
@@ -72,6 +74,9 @@ class EnterpriseContextDeviceTest {
     @Inject lateinit var database: AnpFuelDatabase
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
+    // Home asks for the location on its own; the system dialog would cover the company screens.
+    @get:Rule(order = -1) val location: GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
     @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
     @get:Rule(order = 1) val seed = object : TestWatcher() {
         override fun starting(description: Description) {
