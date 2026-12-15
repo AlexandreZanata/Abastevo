@@ -204,6 +204,11 @@ type WorkOrderView struct {
 	State              string               `json:"state"`
 	RequesterID        string               `json:"requester_membership_id"`
 	ReviewerID         string               `json:"reviewer_membership_id,omitempty"`
+	SelectorID         string               `json:"selector_membership_id,omitempty"`
+	QuoteRequired      bool                 `json:"quote_required"`
+	Reason             string               `json:"reason,omitempty"`
+	InvoiceRequired    bool                 `json:"invoice_required"`
+	InvoiceDocumentID  string               `json:"invoice_document_id,omitempty"`
 	SelectedQuoteCents *int64               `json:"selected_quote_cents,omitempty"`
 	QuoteValidUntil    string               `json:"quote_valid_until,omitempty"`
 	ApprovedCents      *int64               `json:"approved_cents,omitempty"`

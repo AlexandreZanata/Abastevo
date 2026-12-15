@@ -998,6 +998,7 @@ sql:
       - db/migrations/000199_organization_meter_reviews.sql
       - db/migrations/000201_organization_asset_lifecycle.sql
       - db/migrations/000202_org_sensitive_access_events.sql
+      - db/migrations/000205_org_documents.sql
       - db/migrations/000206_organization_asset_allocation_history.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000226_organization_trip_reviews.sql

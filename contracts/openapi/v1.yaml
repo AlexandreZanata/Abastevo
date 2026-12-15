@@ -26926,7 +26926,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersList
       summary: List maintenance work orders
-      description: Lists organization work orders under maint.workorder.manage.
+      description: Lists organization work orders with the current quote selection, decision reason and invoice reference under maint.workorder.manage. Document content requires its own permission.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -26956,7 +26956,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/EnterpriseF6WorkOrderList'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -26979,7 +26979,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersSave
       summary: Create or advance a maintenance work order, component, or parts stock movement
-      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage.
+      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -27068,7 +27068,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/EnterpriseF6WorkOrderList'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -27091,7 +27091,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersReviewDecide
       summary: Approve, return, or reject a work order quote
-      description: Applies segregation-of-duties review decisions under fresh maint.workorder.review.
+      description: Requires fresh maint.workorder.review. A reviewer must differ from the requester and quote selector. Approval requires the current selected amount. A returned quote needs a new selection. Rejection requires a reason and a requested or quoted order.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -54403,6 +54403,53 @@ components:
         kind: {type: string}
         expiry_day: {type: string}
         is_cover_photo: {type: boolean}
+    EnterpriseF6WorkOrderList:
+      type: object
+      additionalProperties: false
+      required: [work_orders, data_mode]
+      properties:
+        data_mode: {type: string, enum: [SYNTHETIC]}
+        work_orders:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/EnterpriseF6WorkOrder'
+    EnterpriseF6WorkOrder:
+      type: object
+      additionalProperties: false
+      required: [id, number, asset_id, kind, origin_kind, description, state, requester_membership_id, quote_required, invoice_required, tolerance_percent, parts_cents, service_cents, discount_cents, arithmetic_mismatch, hold_open, after_the_fact, revision]
+      properties:
+        id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        number: {type: integer, minimum: 1}
+        asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        kind: {type: string}
+        origin_kind: {type: string}
+        origin_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        description: {type: string}
+        state: {type: string, enum: [DRAFT, REQUESTED, QUOTED, APPROVED, SCHEDULED, IN_EXECUTION, COMPLETED, CLOSED, REJECTED, CANCELLED]}
+        requester_membership_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        reviewer_membership_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        selector_membership_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        quote_required:
+          type: boolean
+          description: A valid selection for this revision is required before approval.
+        reason: {type: string}
+        invoice_required: {type: boolean}
+        invoice_document_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        selected_quote_cents: {type: integer}
+        quote_valid_until: {type: string, format: date}
+        approved_cents: {type: integer}
+        tolerance_percent: {type: integer}
+        parts_cents: {type: integer}
+        service_cents: {type: integer}
+        discount_cents: {type: integer}
+        paid_cents: {type: integer}
+        arithmetic_mismatch: {type: boolean}
+        expense_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        hold_open: {type: boolean}
+        after_the_fact: {type: boolean}
+        revision: {type: integer, minimum: 1}
+        lines: {type: array, items: {type: object}}
     EnterpriseF6WorkOrderSaveRequest:
       type: object
       additionalProperties: false
@@ -54421,7 +54468,7 @@ components:
         description: {type: string}
         selected_quote_cents: {type: integer}
         quote_valid_until: {type: string}
-        direct_limit_cents: {type: integer}
+        direct_limit_cents: {type: integer, deprecated: true, description: Cannot enable direct approval.}
         tolerance_percent: {type: integer}
         invoice_required: {type: boolean}
         invoice_document_id: {type: string}
@@ -54451,7 +54498,7 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {type: integer, minimum: 1}
         work_order_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        decision: {type: string}
+        decision: {type: string, enum: [APPROVE, RETURN, REJECT]}
         approved_cents: {type: integer}
         reason: {type: string}
     EnterpriseF6KPIOverviewRequest:
