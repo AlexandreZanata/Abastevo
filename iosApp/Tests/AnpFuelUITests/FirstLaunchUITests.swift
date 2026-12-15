@@ -134,7 +134,12 @@ final class FirstLaunchUITests: XCTestCase {
         page("sign-in", tab: "profile", ["android.profile_action_sign_in"], in: app)
         page("sign-up", tab: "profile", ["android.profile_action_sign_in", "android.auth_create_with_email"], in: app)
         page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
-        page("games", tab: "profile", ["android.games_title"], in: app)
+        page("games", tab: "profile", ["android.games_title"], in: app, parts: 2)
+        page("games-flight", tab: "profile", ["android.games_title", "Escolher Fuel Flight"], in: app)
+        page("games-run", tab: "profile", ["android.games_title", "Escolher Fuel Run"], in: app)
+        page("games-run-play", tab: "profile", ["android.games_title", "Escolher Fuel Run", "android.games_start"], in: app)
+        // Without a tap the drop falls in under a second.
+        page("games-finished", tab: "profile", ["android.games_title", "Escolher Fuel Flight", "android.games_start"], in: app)
         page("company", tab: "profile", ["android.enterprise_invitation_entry"], in: app)
         page("privacy", tab: "profile", ["android.profile_tool_privacy_title"], in: app)
         page("contributors", tab: "profile", ["android.contributors_entry_title"], in: app, parts: 2)

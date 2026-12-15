@@ -242,13 +242,6 @@ final class DomainAndFeaturesTests: XCTestCase {
         XCTAssertFalse(ForumSafeLinks.isAllowedHttpsLink("javascript:alert(1)"))
     }
 
-    func testArcadeGameStepAdvancesAndDetectsFuelDrain() {
-        var state = ArcadeState(fuelPercent: 1.0)
-        state.step(kind: .fuelRun, tick: 1)
-        state.step(kind: .fuelRun, tick: 2)
-        XCTAssertTrue(state.isGameOver)
-    }
-
     func testLegacySampleEnterpriseDataIsDiscardedWithoutLosingUserPreferences() throws {
         let encoder = JSONEncoder()
         let original = PersistedAppSnapshot(termsAccepted: true, localeCode: "es")

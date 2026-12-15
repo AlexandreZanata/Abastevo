@@ -575,7 +575,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         profile = (shell / "ProfileTabViews.swift").read_text(encoding="utf-8")
         driver = profile.split("public struct DriverHubSheetView: View {", 1)[1].split(
-            "public struct ArcadeGamesSheetView", 1
+            "public struct SettingsSheetView", 1
         )[0]
         self.assertIn("selection: $driverVehicleId", driver)
         self.assertIn("PortableMoney.parseBrlCentavos", driver)
