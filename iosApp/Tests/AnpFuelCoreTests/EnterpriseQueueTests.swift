@@ -214,7 +214,8 @@ final class EnterpriseQueueTests: XCTestCase {
         EnterpriseQueue.dismiss(id: second.id, in: &snapshot)
         XCTAssertEqual(snapshot.queue[1].dismissedFromQueue, true, "a refusal leaves the pending list and stays in the history")
         EnterpriseQueue.dismiss(id: first.id, in: &snapshot)
-        XCTAssertEqual(snapshot.queue.map { $0.id }, [second.id, third.id])
+        XCTAssertEqual(snapshot.queue[0].dismissedFromQueue, true, "an accepted expense stays, because its review is read from it")
+        XCTAssertEqual(snapshot.queue.map { $0.id }, [first.id, second.id, third.id])
     }
 
     func testOfflineDoesNotSpendAttemptsAndRetryAfterIsHonoredWithinTheCap() throws {

@@ -72,7 +72,7 @@ struct ForumFeedFilterSheet: View {
                     dismiss()
                 }
             }
-            .pageTitle(String(localized: "android.forum_filters_title", defaultValue: "Filter publications"))
+            .rootPageTitle(String(localized: "android.forum_filters_title", defaultValue: "Filter publications"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -247,7 +247,7 @@ struct ForumTopicEditSheet: View {
                     .disabled(discussion.isWriting || discussion.pendingNeedsReview
                               || !CommunityWire.isValidTopic(title: title, body: bodyText))
             }
-            .pageTitle(String(localized: "android.forum_edit_topic", defaultValue: "Edit topic"))
+            .rootPageTitle(String(localized: "android.forum_edit_topic", defaultValue: "Edit topic"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { if isChanged { confirmsDiscard = true } else { dismiss() } }

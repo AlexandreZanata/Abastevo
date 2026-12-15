@@ -82,7 +82,7 @@ struct StationsPageView: View {
                 await app.refreshCityData()
                 await anp.manualSync()
             }
-            .pageTitle(String(localized: "android.stations_title"))
+            .rootPageTitle(String(localized: "android.stations_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

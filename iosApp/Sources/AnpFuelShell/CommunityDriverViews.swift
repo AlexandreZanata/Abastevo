@@ -11,6 +11,7 @@ struct DriverRankingPage: View {
     var body: some View {
         NavigationStack {
             CommunityDriverRankingView(host: host)
+                .environment(\.isRootPage, true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
                 }

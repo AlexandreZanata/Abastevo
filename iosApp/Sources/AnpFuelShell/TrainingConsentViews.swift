@@ -22,7 +22,7 @@ public struct TrainingConsentSheetView: View {
                         .textSelection(.enabled)
                 }
             }
-            .pageTitle(String(localized: "privacy.ocr_training"))
+            .rootPageTitle(String(localized: "privacy.ocr_training"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -168,7 +168,7 @@ private struct TrainingTermsReader: View {
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
-            .pageTitle(String(localized: "android.privacy_read_terms"))
+            .rootPageTitle(String(localized: "android.privacy_read_terms"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

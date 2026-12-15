@@ -7,12 +7,15 @@ import Foundation
 /// offline one, so nothing here is sent or mixed with real data.
 public enum InterfaceTestData {
     public static let argument = "-AbastevoInterfaceTestData"
+    /// Starts as a first run, whatever the tests before it left on the simulator.
+    public static let firstRunArgument = "-AbastevoInterfaceTestFirstRun"
     private static let city = "5107925"
 
     public static func installIfRequested(arguments: [String] = ProcessInfo.processInfo.arguments, now: Date = Date()) {
-        guard arguments.contains(argument) else { return }
-        let directory = IosLocalStore.defaultDirectory()
-        try? FileManager.default.removeItem(at: directory)
+        let fills = arguments.contains(argument)
+        guard fills || arguments.contains(firstRunArgument) else { return }
+        try? FileManager.default.removeItem(at: IosLocalStore.defaultDirectory())
+        guard fills else { return }
         let store = IosLocalStore()
         _ = store.acceptTerms(ticked: true, nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
         var snapshot = PersistedAppSnapshot(

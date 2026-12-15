@@ -235,7 +235,7 @@ private struct StationOwnerGuide: View {
                     .foregroundStyle(AbastevoTheme.muted(scheme))
             }
             .font(.bodyMedium)
-            .pageTitle(String(localized: "android.station_page_guide_title"))
+            .rootPageTitle(String(localized: "android.station_page_guide_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

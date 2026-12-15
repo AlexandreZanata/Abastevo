@@ -581,7 +581,7 @@ public struct PrivacyDocumentSheet: View {
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(20)
             }
-            .pageTitle(String(localized: "privacy.policy_title"))
+            .rootPageTitle(String(localized: "privacy.policy_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

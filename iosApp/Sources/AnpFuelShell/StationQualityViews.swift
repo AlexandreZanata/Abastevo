@@ -336,7 +336,7 @@ private struct QualitySampleView: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .pageTitle(String(localized: "android.quality_sample_title"))
+        .rootPageTitle(String(localized: "android.quality_sample_title"))
         .toolbar {
                 ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
             }
@@ -378,7 +378,7 @@ private struct QualitySourceView: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .pageTitle(String(localized: "android.quality_source"))
+        .rootPageTitle(String(localized: "android.quality_source"))
         .toolbar {
                 ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
             }

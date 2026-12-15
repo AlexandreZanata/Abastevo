@@ -53,7 +53,7 @@ struct AdvancedAlertsView: View {
                 }
             }
             .privacySensitive()
-            .pageTitle(String(localized: "alerts.title"))
+            .rootPageTitle(String(localized: "alerts.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -317,7 +317,7 @@ private struct AdvancedAlertEditor: View {
                 if invalid { Text(String(localized: "alerts.invalid")).foregroundStyle(AbastevoTheme.errorRed) }
                 Button(String(localized: "alerts.save")) { commit() }.buttonStyle(.abastevoWideFilled)
             }
-            .pageTitle(existing == nil ? String(localized: "alerts.create") : String(localized: "alerts.edit"))
+            .rootPageTitle(existing == nil ? String(localized: "alerts.create") : String(localized: "alerts.edit"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }

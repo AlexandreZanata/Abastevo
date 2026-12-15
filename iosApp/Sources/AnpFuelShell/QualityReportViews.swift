@@ -16,6 +16,7 @@ struct QualityReportHistoryView: View {
     var body: some View {
         NavigationStack {
             QualityReportScreen(viewModel: viewModel, target: nil)
+                .environment(\.isRootPage, true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         PageBackButton { dismiss() }

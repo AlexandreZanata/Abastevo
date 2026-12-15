@@ -52,7 +52,7 @@ public struct ArcadeGamesSheetView: View {
                     ArcadeGameList(viewModel: viewModel) { play = ArcadePlay(game: $0) }
                 }
             }
-            .pageTitle(play?.session.game.title ?? String(localized: "android.games_title"))
+            .rootPageTitle(play?.session.game.title ?? String(localized: "android.games_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { PageBackButton { back() } }
             }

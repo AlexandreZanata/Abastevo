@@ -73,7 +73,7 @@ public struct MasterFaqSheetView: View {
                     .tint(AbastevoTheme.primary(scheme))
                 }
             }
-            .pageTitle(String(localized: "android.master_explore_open"))
+            .rootPageTitle(String(localized: "android.master_explore_open"))
             .navigationDestination(item: $submitted) { query in ExplorePriceResults(app: app, query: query) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

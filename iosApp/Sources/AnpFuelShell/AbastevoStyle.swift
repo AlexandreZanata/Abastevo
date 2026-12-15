@@ -119,12 +119,28 @@ extension View {
     /// An inner page: black top bar with a white title over the neutral page color.
     func pageTitle(_ title: String) -> some View { modifier(PageTitle(title: title)) }
 
+    /// The same bar for a page that covers others and brings its own `PageBackButton`.
+    func rootPageTitle(_ title: String) -> some View { pageTitle(title).environment(\.isRootPage, true) }
+
     /// Defaults every window and page shares.
     func abastevoDefaults() -> some View { modifier(AbastevoDefaults()) }
 }
 
+private struct RootPageKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The first page of a stack that covers other pages. It leaves by its own button, not by a pushed page's arrow.
+    var isRootPage: Bool {
+        get { self[RootPageKey.self] }
+        set { self[RootPageKey.self] = newValue }
+    }
+}
+
 private struct PageTitle: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.isRootPage) private var isRootPage
     let title: String
 
     func body(content: Content) -> some View {
@@ -135,8 +151,9 @@ private struct PageTitle: ViewModifier {
             .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            // The back button of a pushed page shows the arrow alone, as on Android.
-            .toolbarRole(.editor)
+            // The editor role shows the arrow of a pushed page alone, as on Android. A page that covers others would get a
+            // second arrow next to its own.
+            .toolbarRole(isRootPage ? .automatic : .editor)
             .toolbarBackground(AbastevoTheme.ink, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
@@ -261,6 +278,7 @@ private struct AbastevoDefaults: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(.bodyLarge)
+            .environment(\.isRootPage, false)
             .textFieldStyle(AbastevoFieldStyle())
             .toggleStyle(SwitchRowStyle())
     }

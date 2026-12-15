@@ -259,7 +259,8 @@ final class FirstLaunchUITests: XCTestCase {
     /// The company has no tab bar, as on Android, so its pages are left one by one.
     @MainActor
     private func returnToTabs(_ tab: String, in app: XCUIApplication) {
-        for _ in 0..<8 where !tabButton(tab, in: app).exists {
+        // A page that covers the tab bar still leaves it in the tree, so it must also be free to tap.
+        for _ in 0..<8 where !(tabButton(tab, in: app).exists && tabButton(tab, in: app).isHittable) {
             let back = app.navigationBars.buttons.element(boundBy: 0)
             guard back.waitForExistence(timeout: 5) else { return }
             back.tap()
@@ -289,7 +290,10 @@ final class FirstLaunchUITests: XCTestCase {
             }
             button.tap()
         }
-        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), name)
+        let bar = app.navigationBars.firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), name)
+        let leading = bar.buttons.allElementsBoundByIndex.filter { $0.frame.midX < bar.frame.width / 3 }
+        XCTAssertEqual(leading.count, 1, "\(name) must show one way back")
         captureWithScroll(app, name, parts: parts)
     }
 
@@ -310,7 +314,8 @@ final class FirstLaunchUITests: XCTestCase {
 
     @MainActor
     private func walk(language: String, dark: Bool, textSize: String) throws {
-        let app = try launch(language: language, prefix: "\(language)-\(dark ? "dark" : "light")", textSize: textSize)
+        let app = try launch(language: language, prefix: "\(language)-\(dark ? "dark" : "light")", textSize: textSize,
+                             extra: ["-AbastevoInterfaceTestFirstRun"])
 
         let prices = app.buttons[text("android.onboarding_view_prices")]
         let consent = app.switches[text("android.terms_gate_check")]

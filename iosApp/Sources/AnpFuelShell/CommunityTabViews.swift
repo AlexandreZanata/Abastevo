@@ -429,7 +429,7 @@ public struct CapturePriceSheetView: View {
                 }
             }
             .privacySensitive()
-            .pageTitle(String(localized: "android.capture_screen_title"))
+            .rootPageTitle(String(localized: "android.capture_screen_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton {
@@ -938,7 +938,7 @@ public struct CapturePriceSheetView: View {
                 }
             }
             .privacySensitive()
-            .pageTitle(String(localized: "capture.review"))
+            .rootPageTitle(String(localized: "capture.review"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { showReview = false }
@@ -1281,7 +1281,7 @@ private struct ResumeCaptureSheet: View {
                 }
             }
             .privacySensitive()
-            .pageTitle(String(localized: "capture.recover_title"))
+            .rootPageTitle(String(localized: "capture.recover_title"))
             .interactiveDismissDisabled()
             .task(id: retry) {
                 loading = true
@@ -1368,7 +1368,7 @@ private struct CaptureStationPicker: View {
             }
             .padding(16)
         }
-        .pageTitle(String(localized: "android.capture_choose_title"))
+        .rootPageTitle(String(localized: "android.capture_choose_title"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -1621,7 +1621,7 @@ private struct CaptureCropSheet: View {
                 .padding()
             }
             .privacySensitive()
-            .pageTitle(String(localized: "capture.crop"))
+            .rootPageTitle(String(localized: "capture.crop"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -2124,7 +2124,7 @@ public struct ForumFeedSheetView: View {
                     .accessibilityLabel(String(localized: "android.forum_new_topic"))
                 }
             }
-            .pageTitle(String(localized: "android.forum_screen_title"))
+            .rootPageTitle(String(localized: "android.forum_screen_title"))
             .searchable(text: $searchText, prompt: Text(String(localized: "forum.search.loaded_posts")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -2849,6 +2849,7 @@ public struct ForumPostDetailView: View {
 
 @MainActor
 private struct ForumEditCommentSheet: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var discussion: ForumDiscussionModel
@@ -2869,7 +2870,7 @@ private struct ForumEditCommentSheet: View {
             CardPage {
                 TextField(
                     String(localized: "android.forum_comment_composer_hint"), text: $text,
-                    prompt: Text(String(localized: "android.forum_comment_composer_hint")).foregroundStyle(.secondary), axis: .vertical
+                    prompt: Text(String(localized: "android.forum_comment_composer_hint")).foregroundStyle(AbastevoTheme.muted(scheme)), axis: .vertical
                 )
                 .lineLimit(3...8)
                 if let notice = discussion.actionNotice {
@@ -2905,7 +2906,7 @@ private struct ForumEditCommentSheet: View {
                 .disabled(target == nil || discussion.isWriting || discussion.pendingNeedsReview
                           || !PortableText.isValidComment(text))
             }
-            .pageTitle(String(localized: "android.forum_edit_dialog_title"))
+            .rootPageTitle(String(localized: "android.forum_edit_dialog_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -2982,7 +2983,7 @@ public struct ForumNewTopicSheetView: View {
                 uf = viewModel.selectedMunicipality?.state.rawValue
                 municipality = viewModel.selectedMunicipality?.ibgeCode ?? ""
             }
-            .pageTitle(String(localized: "android.forum_new_topic"))
+            .rootPageTitle(String(localized: "android.forum_new_topic"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { if hasDraft { confirmsDiscard = true } else { dismiss() } }
@@ -3049,7 +3050,7 @@ public struct MyContributionsSheetView: View {
                     }
                 }
             }
-            .pageTitle(String(localized: "android.profile_contributions_section"))
+            .rootPageTitle(String(localized: "android.profile_contributions_section"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

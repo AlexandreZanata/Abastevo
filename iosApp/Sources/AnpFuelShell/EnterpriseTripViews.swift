@@ -312,7 +312,7 @@ private struct EnterpriseTripPhotoSheet: View {
                         .buttonStyle(.abastevoWideText)
                 }
             }
-            .pageTitle(title)
+            .rootPageTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

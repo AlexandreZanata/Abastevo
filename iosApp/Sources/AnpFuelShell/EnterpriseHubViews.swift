@@ -19,7 +19,7 @@ public struct EnterpriseHubSheetView: View {
                 openSignIn: { viewModel.activeSheet = .auth },
                 usePersonal: { dismiss() }
             )
-            .pageTitle(String(localized: "enterprise.title"))
+            .rootPageTitle(String(localized: "enterprise.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -461,7 +461,7 @@ struct EnterpriseChecklistView: View {
                 .disabled(answered < answers.count || (warned && !acknowledged))
             Text(String(localized: "android.enterprise_checklists_company_rechecks")).font(.bodySmall)
         }
-        .pageTitle(EnterpriseLabels.checklistTitle(applicable.context))
+        .rootPageTitle(EnterpriseLabels.checklistTitle(applicable.context))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 PageBackButton { dismiss() }

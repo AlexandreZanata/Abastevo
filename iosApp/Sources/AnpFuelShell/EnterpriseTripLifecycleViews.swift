@@ -51,7 +51,7 @@ struct EnterpriseTripLifecycleControls: View {
                             Button(String(localized: "android.enterprise_trips_cancel")) { choice = nil }
                         }
                     }
-                    .pageTitle(String(localized: "android.enterprise_trips_title"))
+                    .rootPageTitle(String(localized: "android.enterprise_trips_title"))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             PageBackButton { choice = nil }

@@ -67,7 +67,7 @@ struct OfficialOccurrenceExplorerView: View {
                     currentResults
                 }
             }
-            .pageTitle(String(localized: "android.occurrence_title"))
+            .rootPageTitle(String(localized: "android.occurrence_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
             }
@@ -282,7 +282,7 @@ private struct OccurrenceFilterView: View {
                     .buttonStyle(.abastevoWideFilled)
                 }
             }
-            .pageTitle(String(localized: "android.occurrence_filter_type"))
+            .rootPageTitle(String(localized: "android.occurrence_filter_type"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

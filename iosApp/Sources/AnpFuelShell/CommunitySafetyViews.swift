@@ -107,6 +107,7 @@ private enum CommunityReportTarget: String, Identifiable {
 }
 
 private struct CommunityReportSheet: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var model: CommunitySafetyViewModel
     let reference: CommunitySafetyReference
@@ -154,7 +155,7 @@ private struct CommunityReportSheet: View {
                     }
                     TextField(
                         String(localized: "android.forum_report_detail_hint"), text: $detail,
-                        prompt: Text(String(localized: "android.forum_report_detail_hint")).foregroundStyle(.secondary), axis: .vertical
+                        prompt: Text(String(localized: "android.forum_report_detail_hint")).foregroundStyle(AbastevoTheme.muted(scheme)), axis: .vertical
                     )
                     .lineLimit(2...5)
                 case .station:
@@ -171,7 +172,7 @@ private struct CommunityReportSheet: View {
                 if submitting { ProgressView() }
             }
             .disabled(submitting)
-            .pageTitle(target.title)
+            .rootPageTitle(target.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }

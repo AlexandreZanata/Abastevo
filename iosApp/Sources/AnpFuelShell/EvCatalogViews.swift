@@ -11,7 +11,7 @@ public struct EvChargingExploreSheetView: View {
     public var body: some View {
         NavigationStack {
             EvExploreContent(app: viewModel, ev: viewModel.evCatalog)
-                .pageTitle(String(localized: "ev.catalog.title"))
+                .rootPageTitle(String(localized: "ev.catalog.title"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         PageBackButton { dismiss() }
@@ -311,6 +311,7 @@ struct EvPlaceDetailSheet: View {
     var body: some View {
         NavigationStack {
             EvPlaceDetailView(app: app, place: place, snapshot: snapshot, vehicleConnector: nil)
+                .environment(\.isRootPage, true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         PageBackButton { dismiss() }
@@ -418,7 +419,7 @@ public struct EvTripPlannerSheetView: View {
     public var body: some View {
         NavigationStack {
             EvPlannerContent(app: viewModel, ev: viewModel.evCatalog)
-                .pageTitle(String(localized: "ev.trip.title"))
+                .rootPageTitle(String(localized: "ev.trip.title"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         PageBackButton { dismiss() }

@@ -511,7 +511,7 @@ public struct StationDetailSheetView: View {
                 let station = displayStation
                 NativeRouteSheetView(viewModel: viewModel, station: station)
             }
-            .pageTitle(String(localized: "android.station_profile_title"))
+            .rootPageTitle(String(localized: "android.station_profile_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -707,7 +707,7 @@ public struct LocationPickerSheetView: View {
             .scrollDismissesKeyboard(.interactively)
             .pageCover(isPresented: $showWeeks) { WeekPickerSheetView(viewModel: viewModel) }
             .onDisappear { lookup?.cancel() }
-            .pageTitle(String(localized: "android.location_picker_title"))
+            .rootPageTitle(String(localized: "android.location_picker_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton {

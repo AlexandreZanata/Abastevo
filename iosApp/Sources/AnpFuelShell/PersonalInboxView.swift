@@ -402,7 +402,7 @@ struct PersonalInboxView: View {
                 }
             }
             .privacySensitive()
-            .pageTitle(String(localized: "android.notifications_screen_title"))
+            .rootPageTitle(String(localized: "android.notifications_screen_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

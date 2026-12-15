@@ -113,7 +113,7 @@ public struct MapRootView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .pageTitle(group.title)
+                    .rootPageTitle(group.title)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             PageBackButton { groupChoice = nil }

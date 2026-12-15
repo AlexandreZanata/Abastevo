@@ -193,7 +193,7 @@ struct LedgerHomeView: View {
                     .accessibilityLabel(String(localized: "android.vehicle_add"))
                 }
             }
-            .pageTitle(String(localized: "android.nav_vehicles"))
+            .rootPageTitle(String(localized: "android.nav_vehicles"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton(action: close)

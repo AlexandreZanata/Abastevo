@@ -80,7 +80,7 @@ public struct SavedPlacesSheetView: View {
                     }
                 }
             }
-            .pageTitle(String(localized: "android.map25_title"))
+            .rootPageTitle(String(localized: "android.map25_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

@@ -52,7 +52,7 @@ public struct ContributorsSheetView: View {
                         .buttonStyle(.abastevoWideOutlined)
                 }
             }
-            .pageTitle(String(localized: "android.contributors_screen_title"))
+            .rootPageTitle(String(localized: "android.contributors_screen_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

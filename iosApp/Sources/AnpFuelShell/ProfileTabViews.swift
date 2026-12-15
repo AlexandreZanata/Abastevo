@@ -223,7 +223,7 @@ public struct AuthSheetView: View {
                 }
             }
             .disabled(viewModel.isAuthWorking)
-            .pageTitle(String(localized: "android.auth_title"))
+            .rootPageTitle(String(localized: "android.auth_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -377,7 +377,7 @@ public struct AccountManagementSheetView: View {
                 }
             }
             .disabled(viewModel.isAuthWorking)
-            .pageTitle(String(localized: "android.account_screen_title"))
+            .rootPageTitle(String(localized: "android.account_screen_title"))
             .task(id: viewModel.currentAccountIdOrNil) {
                 viewModel.accountAccess.loadProfile()
                 keyBackup = viewModel.currentAccountIdOrNil == nil ? nil : viewModel.authFlow.currentKey()
@@ -446,7 +446,7 @@ public struct DriverHubSheetView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
-            .pageTitle(String(localized: "android.driver_hub_title"))
+            .rootPageTitle(String(localized: "android.driver_hub_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -809,7 +809,7 @@ public struct SettingsSheetView: View {
             } message: {
                 Text(String(localized: "settings.cache.scope"))
             }
-            .pageTitle(String(localized: "android.settings_title"))
+            .rootPageTitle(String(localized: "android.settings_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -1010,7 +1010,7 @@ public struct HelpSheetView: View {
                 }
                 .padding(16)
             }
-            .pageTitle(String(localized: "android.profile_tool_help_title"))
+            .rootPageTitle(String(localized: "android.profile_tool_help_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

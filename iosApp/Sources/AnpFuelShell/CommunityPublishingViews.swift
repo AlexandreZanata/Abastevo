@@ -267,6 +267,7 @@ public struct StationCommentVoteBar: View {
 
 /// Forum comment composer for one post (account session plus signed device proof; enters moderation).
 public struct ForumCommentComposer: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let postId: String
     @Binding var replyingTo: ForumPublicComment?
@@ -297,7 +298,7 @@ public struct ForumCommentComposer: View {
             }
             TextField(
                 String(localized: "android.forum_comment_composer_hint"), text: $text,
-                prompt: Text(String(localized: "android.forum_comment_composer_hint")).foregroundStyle(.secondary), axis: .vertical
+                prompt: Text(String(localized: "android.forum_comment_composer_hint")).foregroundStyle(AbastevoTheme.muted(scheme)), axis: .vertical
             )
             .lineLimit(2...5)
             .focused($composerFocused)

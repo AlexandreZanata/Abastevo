@@ -829,6 +829,16 @@ class IosAppIntegrityTests(unittest.TestCase):
         store = (IOS_ROOT / "Sources/AnpFuelCore/IosLocalStore.swift").read_text(encoding="utf-8")
         self.assertNotIn("downloadedMapRegions", store)
 
+    def test_pages_over_other_pages_show_one_back_arrow(self):
+        # The editor toolbar role adds an arrow to a covering page, which already brings its own.
+        title_then_back = re.compile(
+            r"\n( *)\.pageTitle\([^\n]*\n(?:\1 +[^\n]*\n|\1\)[^\n]*\n)*\1\.toolbar \{\n"
+            r"\s*ToolbarItem\(placement: \.cancellationAction\) \{\s*(?:PageBackButton|Button)"
+        )
+        for source in sorted((IOS_ROOT / "Sources/AnpFuelShell").glob("*.swift")):
+            with self.subTest(source=source.name):
+                self.assertNotRegex(source.read_text(encoding="utf-8"), title_then_back)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

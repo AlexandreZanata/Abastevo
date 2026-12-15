@@ -98,7 +98,7 @@ struct ActiveNavigationSheetView: View {
                     EmptyStateCard(icon: "location_on_outlined", message: String(localized: "map.route.destination_unverified"))
                 }
             }
-            .pageTitle(String(localized: "map.route.navigation"))
+            .rootPageTitle(String(localized: "map.route.navigation"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -444,7 +444,7 @@ private struct NavigationPointPicker: View {
                 }
                 .disabled(typed == nil)
             }
-            .pageTitle(title)
+            .rootPageTitle(title)
             .searchable(text: $query, prompt: String(localized: "map.active.search_origin"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

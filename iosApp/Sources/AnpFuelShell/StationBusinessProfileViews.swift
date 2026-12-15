@@ -555,7 +555,7 @@ private struct StationRepresentationSheet: View {
                     }
                 }
             }
-            .pageTitle(String(localized: "android.station_claim_title"))
+            .rootPageTitle(String(localized: "android.station_claim_title"))
             .navigationDestination(isPresented: $showManagement) { StationManagementView(model: model) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -574,7 +574,7 @@ struct PremiumGuestOverview: View {
                 }
                 .padding(16)
             }
-            .pageTitle(String(localized: "premium.title"))
+            .rootPageTitle(String(localized: "premium.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -625,7 +625,7 @@ public struct PremiumStoreSheetView: View {
                 }
                 .buttonStyle(.abastevoText)
             }
-            .pageTitle(String(localized: "premium.title"))
+            .rootPageTitle(String(localized: "premium.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

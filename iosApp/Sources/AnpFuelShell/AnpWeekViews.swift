@@ -182,7 +182,7 @@ public struct WeekPickerSheetView: View {
         } else {
             NavigationStack {
                 AnpWeekPickerContent(app: viewModel, anp: viewModel.anpSurvey)
-                    .pageTitle(String(localized: "android.week_picker_title"))
+                    .rootPageTitle(String(localized: "android.week_picker_title"))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
                         ToolbarItem(placement: .primaryAction) { refresh }
@@ -429,7 +429,7 @@ public struct PriceHistorySheetView: View {
     public var body: some View {
         NavigationStack {
             AnpHistoryContent(app: viewModel, anp: viewModel.anpSurvey)
-                .pageTitle(String(localized: "android.nav_history"))
+                .rootPageTitle(String(localized: "android.nav_history"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         PageBackButton { dismiss() }

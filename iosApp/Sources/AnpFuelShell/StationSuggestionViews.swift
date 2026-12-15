@@ -59,7 +59,7 @@ public struct SuggestStationSheetView: View {
                     requests
                 }
             }
-            .pageTitle(isChargingSite ? String(localized: "android.charging_add_site") : String(localized: "android.suggest_title"))
+            .rootPageTitle(isChargingSite ? String(localized: "android.charging_add_site") : String(localized: "android.suggest_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
@@ -439,7 +439,7 @@ private struct StationCorrectionForm: View {
                 }
             }
             .privacySensitive()
-            .pageTitle(String(localized: "android.station_correction_title"))
+            .rootPageTitle(String(localized: "android.station_correction_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

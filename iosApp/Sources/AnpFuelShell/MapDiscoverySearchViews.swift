@@ -144,7 +144,7 @@ struct MapDiscoverySearchSheet: View {
                     EmptyStateCard(icon: "search", message: String(localized: "android.search_min_chars_hint"))
                 }
             }
-            .pageTitle(String(localized: "android.map_search"))
+            .rootPageTitle(String(localized: "android.map_search"))
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: String(localized: "map.search_prompt"))
             .onSubmit(of: .search, submit)

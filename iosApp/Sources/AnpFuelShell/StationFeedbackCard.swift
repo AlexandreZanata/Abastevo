@@ -501,7 +501,7 @@ private struct StationFeedbackEditor: View {
                 FormField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
                     .lineLimit(3...8)
             }
-            .pageTitle(title)
+            .rootPageTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.map_cancel")) { dismiss() }

@@ -57,7 +57,7 @@ public struct MapDownloadsSheetView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .pageTitle(String(localized: "map.offline.title"))
+            .rootPageTitle(String(localized: "map.offline.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }

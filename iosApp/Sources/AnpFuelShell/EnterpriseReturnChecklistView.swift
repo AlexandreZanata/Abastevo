@@ -78,7 +78,7 @@ struct EnterpriseReturnChecklistView: View {
             }
         }
         .privacySensitive()
-        .pageTitle(String(localized: "enterprise.checklist.return_title"))
+        .rootPageTitle(String(localized: "enterprise.checklist.return_title"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 PageBackButton { dismiss() }
