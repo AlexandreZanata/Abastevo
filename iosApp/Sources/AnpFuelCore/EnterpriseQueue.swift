@@ -54,6 +54,14 @@ public struct EnterpriseQueueItem: Codable, Equatable, Sendable, Identifiable {
     public var receivedAt: String?
     public var entityRevision: Int64?
     public var dismissedFromQueue: Bool?
+    /// The server found a difference in this device's clock.
+    public var clockSkew: Bool?
+    /// The review item named by an ACCEPTED_FOR_REVIEW receipt, and the company's later decision on it.
+    public var reviewItemId: String?
+    public var resolution: EnterpriseReviewResolution?
+    /// Asking for the decision has its own pace, apart from delivery attempts.
+    public var reviewAttempts: Int?
+    public var nextReviewAtMillis: Int64?
 
     public var id: String { operation.operationId }
 
@@ -412,6 +420,7 @@ public enum EnterpriseQueue {
             }
             var item = snapshot.queue[index]
             if item.kind == .tripSubmission && item.status.isFinal { continue }
+            if ack.result != .retry { item.clockSkew = ack.warnings.contains("CLOCK_SKEW") ? true : nil }
             switch ack.result {
             case .accepted:
                 if item.kind == .tripSubmission {
@@ -429,6 +438,7 @@ public enum EnterpriseQueue {
                 item.status = .inReview
                 item.receivedAt = ack.receivedAt
                 item.lastCode = ack.code
+                item.reviewItemId = ack.reviewItemId
             case .rejected:
                 item.status = .rejected
                 item.receivedAt = ack.receivedAt
@@ -524,10 +534,11 @@ public enum EnterpriseQueue {
             default:
                 isOwnRecord = false
             }
-            if tripRecord || isOwnRecord || snapshot.queue[index].hasAcceptedExpenseReceipt {
+            if snapshot.missionInbox?.releaseDismissedAnswer(id) == false { return }
+            // A refusal only leaves the pending list: the record and its receipt stay in the local history (B-BR-EMP-167).
+            if tripRecord || isOwnRecord || snapshot.queue[index].isRefused || snapshot.queue[index].hasAcceptedExpenseReceipt {
                 snapshot.queue[index].dismissedFromQueue = true
             } else {
-                if snapshot.missionInbox?.releaseDismissedAnswer(id) == false { return }
                 snapshot.queue.remove(at: index)
             }
         }
@@ -539,6 +550,8 @@ public enum EnterpriseQueue {
     /// return checklist completion stays, and a mission answer stays while its inbox line still needs it.
     public static func canDismiss(_ item: EnterpriseQueueItem, in snapshot: EnterprisePartitionSnapshot) -> Bool {
         guard item.status.isFinal, item.dismissedFromQueue != true else { return false }
+        // Hiding a held record would also hide the decision it still waits for.
+        if item.awaitsDecision && item.reviewItemId != nil { return false }
         if item.holdsOrphanCost && snapshot.attachments.contains(where: {
             $0.ownerOperationId == item.id && $0.status != .delivered && $0.status != .refused
         }) { return false }

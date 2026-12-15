@@ -885,6 +885,29 @@ public struct EnterpriseSyncClient: Sendable {
         }
     }
 
+    /// Asks for the company's decision on this device's own held records. Nothing is delivered again.
+    public func reviewResults(partition: EnterprisePartition, enrollment: EnterpriseEnrollment,
+                              expected: [EnterpriseReviewExpectation]) async throws -> [EnterpriseReviewResolution?] {
+        let session = try await liveSession(for: partition)
+        let requestId = newId()
+        let body: Data
+        do {
+            body = try EnterpriseReviewWire.requestBody(
+                requestId: requestId, familyId: session.familyId, accessToken: session.accessToken, enrollment: enrollment, expected: expected
+            )
+        } catch {
+            throw EnterpriseSyncError.unavailable
+        }
+        let response = try await post("/v1/orgs/\(partition.organizationId)/sync/review-results", body: body)
+        do {
+            return try EnterpriseReviewWire.parseResponse(
+                response.body, requestId: requestId, partition: partition, enrollment: enrollment, expected: expected
+            )
+        } catch {
+            throw EnterpriseSyncError.invalidResponse
+        }
+    }
+
     /// Opens the signed attachment session for one saved receipt.
     public func openAttachment(partition: EnterprisePartition, enrollment: EnterpriseEnrollment, declarationId: String,
                                documentId: String, linkId: String, sha256: String, bytes: Int64, targetKind: String,

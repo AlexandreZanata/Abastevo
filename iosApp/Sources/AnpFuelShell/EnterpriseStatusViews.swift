@@ -98,14 +98,28 @@ struct EnterpriseSyncLines: View {
 }
 
 extension EnterpriseLabels {
-    /// The delivery words Android uses. An attempt that failed also says how many there were.
+    /// The delivery words Android uses. The company's decision on a held record names itself, and an attempt
+    /// that failed also says how many there were.
     @MainActor
     static func delivery(_ item: EnterpriseQueueItem) -> String {
-        switch item.status {
+        let code = EnterpriseCoordinator.codeLabel(item.lastCode)
+        switch (item.status, item.resolution?.outcome) {
+        case (_, .accepted?): return String(localized: "android.enterprise_sync_review_accepted")
+        case (_, .refused?): return String(localized: "android.enterprise_sync_review_refused")
+        case (.pending, _) where item.attempts > 0:
+            return String(localized: "enterprise.queue.waiting_retry", defaultValue: "Waiting to retry (attempts: \(item.attempts.formatted())) · \(code)")
+        case (.exhausted, _):
+            return String(localized: "enterprise.queue.paused", defaultValue: "Sending paused. Attempts: \(item.attempts.formatted()) · \(code)")
+        default: return group(item.status)
+        }
+    }
+
+    static func group(_ status: EnterpriseQueueStatus) -> String {
+        switch status {
+        case .pending, .exhausted: return String(localized: "android.enterprise_sync_saved")
         case .accepted: return String(localized: "android.enterprise_sync_accepted")
         case .inReview: return String(localized: "android.enterprise_sync_review")
         case .rejected: return String(localized: "android.enterprise_sync_rejected")
-        case .pending, .exhausted: return EnterpriseCoordinator.statusLabel(item)
         }
     }
 

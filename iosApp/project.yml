@@ -213,6 +213,8 @@ targets:
         buildPhase: resources
       - path: ../contracts/testdata/enterprise/trip/trip-operations-v3.psv
         buildPhase: resources
+      - path: ../contracts/testdata/enterprise/sync/review-v1.psv
+        buildPhase: resources
       - path: ../contracts/testdata/enterprise/checklist/run-v1.psv
         buildPhase: resources
       - path: ../contracts/testdata/enterprise/checklist/checklist-v1.psv

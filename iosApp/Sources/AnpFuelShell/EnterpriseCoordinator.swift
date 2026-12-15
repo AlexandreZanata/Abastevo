@@ -336,6 +336,10 @@ public final class EnterpriseCoordinator: ObservableObject {
             if store.save(past) { snapshot = past }
         }
         recordInterfaceTestTrip(partition, membershipId: enrollment.membershipId, kilometres: "125610", finishes: false)
+        if let held = snapshot {
+            let reviewed = InterfaceTestData.reviewed(held, nowMillis: now)
+            if store.save(reviewed) { snapshot = reviewed }
+        }
     }
 
     private func recordInterfaceTestTrip(_ partition: EnterprisePartition, membershipId: String, kilometres: String, finishes: Bool) {
@@ -1255,6 +1259,13 @@ public final class EnterpriseCoordinator: ObservableObject {
         deliverNow()
     }
 
+    /// Delivers what is due and asks for pending decisions. Waits already counted are not reset.
+    func checkNow() {
+        guard let current = active else { return }
+        mutate(current.partition) { EnterpriseQueue.askReviewsNow(in: &$0) }
+        deliverNow()
+    }
+
     public func dismiss(_ id: String) {
         guard let current = active else { return }
         mutate(current.partition) { EnterpriseQueue.dismiss(id: id, in: &$0) }
@@ -1349,6 +1360,7 @@ public final class EnterpriseCoordinator: ObservableObject {
             }
         }
         await deliverAttachments(current, token: token)
+        await askReviews(current, token: token)
         if askContact {
             await recheckDevice(current, token: token)
         }
@@ -1399,6 +1411,32 @@ public final class EnterpriseCoordinator: ObservableObject {
                     finishAttachment(item, partition: current.partition, storage: nil, refused: nil, failure: "UNAVAILABLE", retryAfter: nil)
                 }
             }
+        }
+    }
+
+    /// Held records wait for the company. Their decision is asked for once per turn, apart from delivery.
+    private func askReviews(_ current: EnterpriseActiveCompany, token: UUID) async {
+        guard attachmentDeliveryIsCurrent(current, token: token), let held = store.load(current.partition) else { return }
+        let expected = EnterpriseQueue.dueReviews(held, nowMillis: Self.nowMillis())
+        if expected.isEmpty { return }
+        var retryAfter: Int64?
+        var wasAsked = true
+        do {
+            let answers = try await syncClient.reviewResults(partition: current.partition, enrollment: current.enrollment, expected: expected)
+            guard attachmentDeliveryIsCurrent(current, token: token) else { return }
+            mutate(current.partition) { EnterpriseQueue.applyReviews(answers, for: expected, to: &$0, nowMillis: Self.nowMillis()) }
+            return
+        } catch {
+            guard attachmentDeliveryIsCurrent(current, token: token) else { return }
+            switch EnterpriseSyncError(errorValue: error) {
+            case .offline, .signInRequired: wasAsked = false
+            case .refused(_, _, let seconds): retryAfter = seconds.map { $0 * 1000 }
+            case .unavailable, .invalidResponse: break
+            }
+        }
+        mutate(current.partition) {
+            EnterpriseQueue.applyReviewFailure(expected, countsAttempt: wasAsked, to: &$0, nowMillis: Self.nowMillis(),
+                                               retryAfterMillis: retryAfter)
         }
     }
 
@@ -1458,7 +1496,8 @@ public final class EnterpriseCoordinator: ObservableObject {
     private func scheduleWake() {
         wakeTask?.cancel()
         wakeTask = nil
-        guard active != nil, let held = snapshot, let wake = EnterpriseQueue.nextWakeMillis(held) else { return }
+        guard active != nil, let held = snapshot,
+              let wake = [EnterpriseQueue.nextWakeMillis(held), EnterpriseQueue.nextReviewMillis(held)].compactMap({ $0 }).min() else { return }
         let delay = min(max(wake - Self.nowMillis(), 1_000), 300_000)
         wakeTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
@@ -1606,22 +1645,6 @@ public final class EnterpriseCoordinator: ObservableObject {
         accessMessage(accessError(error))
     }
 
-    public static func statusLabel(_ item: EnterpriseQueueItem) -> String {
-        switch item.status {
-        case .pending:
-            if item.attempts == 0 { return String(localized: "android.enterprise_sync_saved") }
-            return String(localized: "enterprise.queue.waiting_retry", defaultValue: "Waiting to retry (attempts: \(item.attempts.formatted())) · \(codeLabel(item.lastCode))")
-        case .accepted:
-            return String(localized: "enterprise.queue.accepted")
-        case .inReview:
-            return String(localized: "enterprise.queue.review", defaultValue: "Received · under company review (\(codeLabel(item.lastCode)))")
-        case .rejected:
-            return String(localized: "enterprise.queue.rejected", defaultValue: "Rejected by the server · \(codeLabel(item.lastCode))")
-        case .exhausted:
-            return String(localized: "enterprise.queue.paused", defaultValue: "Sending paused. Attempts: \(item.attempts.formatted()) · \(codeLabel(item.lastCode))")
-        }
-    }
-
     public static func attachmentLabel(_ item: EnterpriseAttachmentItem, orphan: Bool = false) -> String {
         if orphan && item.status != .delivered && item.status != .refused {
             return String(localized: "android.enterprise_receipts_label_saved")
@@ -1643,7 +1666,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         case "UNAVAILABLE": return String(localized: "enterprise.code.unavailable")
         case "DEPENDENCY_PENDING": return String(localized: "enterprise.code.dependency_pending")
         case "MALFORMED": return String(localized: "android.enterprise_sync_reason_malformed")
-        case "FORBIDDEN": return String(localized: "android.enterprise_assets_forbidden_title")
+        case "FORBIDDEN": return String(localized: "android.enterprise_sync_reason_forbidden")
         case "DEVICE_REVOKED": return String(localized: "android.enterprise_sync_reason_device")
         case "MEMBERSHIP_ENDED": return String(localized: "android.enterprise_sync_reason_membership")
         case "INTAKE_WINDOW_CLOSED": return String(localized: "android.enterprise_sync_reason_window")
@@ -1657,6 +1680,9 @@ public final class EnterpriseCoordinator: ObservableObject {
         case "PERIOD_LOCKED": return String(localized: "android.enterprise_sync_reason_period_locked")
         case "STALE_REVISION": return String(localized: "android.enterprise_sync_reason_revision")
         case "ORPHAN_REFERENCE": return String(localized: "android.enterprise_sync_reason_orphan")
+        case "ACCESS_ENDED_BEFORE_RECEIPT": return String(localized: "android.enterprise_sync_reason_access_ended")
+        case "ORG_SUSPENDED_GRACE": return String(localized: "android.enterprise_sync_reason_suspended_review")
+        case "PLAN_CHANGED": return String(localized: "android.enterprise_sync_reason_plan")
         case "OWNER_REJECTED": return String(localized: "android.enterprise_receipts_refusal_owner")
         case EnterpriseQueue.startRejectedCode: return String(localized: "enterprise.code.start_rejected")
         case "LOCAL_COPY_MISSING": return String(localized: "android.enterprise_sync_file_missing")

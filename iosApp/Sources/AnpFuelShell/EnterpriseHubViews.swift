@@ -168,19 +168,7 @@ struct EnterpriseCompanySections: View {
         if !active.locked {
             areas
         }
-        FormCard {
-            let unsent = enterprise.snapshot?.unsentCount ?? 0
-            Text(String(localized: "android.enterprise_sync_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
-            Text(String(localized: "android.enterprise_sync_local_scope"))
-            if enterprise.isDelivering {
-                ProgressView(String(localized: "enterprise.queue.sending"))
-            }
-            Text(String(localized: "android.enterprise_sync_pending_count", defaultValue: "Pending records on this device: \(unsent)"))
-            NavigationLink(String(localized: "android.enterprise_sync_open")) {
-                EnterpriseQueueView(enterprise: enterprise)
-            }
-            .buttonStyle(.abastevoWideFilled)
-        }
+        EnterpriseSyncHomeCard(enterprise: enterprise)
         Button(String(localized: "android.enterprise_context_switch")) {
             enterprise.leaveCompany()
             enterprise.refreshContexts()
@@ -551,78 +539,6 @@ enum EnterpriseReceiptEncoder {
             }
             return nil
         }.value
-    }
-}
-
-// MARK: - Queue
-
-struct EnterpriseQueueView: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-
-    var body: some View {
-        let snapshot = enterprise.snapshot
-        CardPage {
-            Text(String(localized: "enterprise.queue.offline_notice")).font(.bodySmall)
-            PageSection(String(localized: "enterprise.queue.records")) {
-                let items = (snapshot?.queue ?? []).reversed().filter { $0.dismissedFromQueue != true }
-                if items.isEmpty {
-                    Text(String(localized: "enterprise.queue.empty")).foregroundStyle(.secondary)
-                }
-                ForEach(Array(items)) { item in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.summary).font(.titleSmall)
-                        Text(EnterpriseCoordinator.statusLabel(item)).font(.bodySmall)
-                        if item.requestedCostTrip {
-                            Text(String(localized: "android.enterprise_cost_trip_requested")).font(.bodySmall)
-                        }
-                        Text(EnterpriseLabels.dateTime(millis: item.createdAtMillis)).font(.bodySmall).foregroundStyle(.secondary)
-                        if item.status == .exhausted || (item.status == .pending && item.attempts > 0) {
-                            Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(item.id) }
-                                .font(.bodySmall)
-                        }
-                        if let snapshot, EnterpriseQueue.canDismiss(item, in: snapshot) {
-                            Button(String(localized: "enterprise.queue.dismiss")) { enterprise.dismiss(item.id) }
-                                .font(.bodySmall)
-                        }
-                    }
-                }
-            }
-            let attachments = snapshot?.attachments ?? []
-            if !attachments.isEmpty {
-                PageSection(String(localized: "enterprise.queue.receipts")) {
-                    ForEach(attachments) { item in
-                        let orphan = snapshot?.queue.first(where: { $0.id == item.ownerOperationId })?.holdsOrphanCost == true
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(EnterpriseCoordinator.attachmentLabel(item, orphan: orphan)).font(.bodyMedium)
-                            if item.status == .exhausted && !orphan {
-                                Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(item.id) }.font(.bodySmall)
-                            }
-                            if item.status == .delivered || item.status == .refused {
-                                Button(String(localized: "enterprise.queue.dismiss")) { enterprise.dismiss(item.id) }.font(.bodySmall)
-                            }
-                        }
-                    }
-                }
-            }
-            let refusedTrips = (snapshot?.trips ?? []).filter { trip in
-                snapshot?.queue.first(where: { $0.id == trip.startOperationId })?.status == .rejected
-            }
-            if !refusedTrips.isEmpty {
-                PageSection(String(localized: "enterprise.queue.rejected_trips")) {
-                    ForEach(refusedTrips) { trip in
-                        HStack {
-                            Text(trip.assetLabel)
-                            Spacer()
-                            Button(String(localized: "enterprise.queue.remove")) { enterprise.dismissRefusedTrip(trip.id) }
-                        }
-                    }
-                }
-            }
-        }
-        .pageTitle(String(localized: "enterprise.queue.title"))
-        .refreshable {
-            enterprise.deliverNow()
-        }
     }
 }
 

@@ -99,6 +99,30 @@ public extension InterfaceTestData {
         )
     }
 
+    /// The company still holds the problem report, and refused the separate reading after its review.
+    static func reviewed(_ held: EnterprisePartitionSnapshot, nowMillis: Int64) -> EnterprisePartitionSnapshot {
+        guard let enrollment = held.enrollment else { return held }
+        var snapshot = held
+        let time = EnterpriseValues.formatInstant(epochMillis: nowMillis)
+        let receipts = held.queue.filter { $0.status == .pending && ($0.kind == .incident || $0.kind == .meterReading) }.map { item in
+            EnterpriseAcknowledgement(
+                operationId: item.id, payloadDigest: item.operation.payloadDigest, result: .acceptedForReview, code: "PERMISSION_CHANGED",
+                entityRevision: nil, receivedAt: time, reviewItemId: EnterpriseValues.newId(), warnings: []
+            )
+        }
+        EnterpriseQueue.apply(receipts, to: &snapshot, nowMillis: nowMillis)
+        let readings = snapshot.queue.filter { $0.kind == .meterReading }.compactMap { $0.reviewExpectation(enrollment) }
+        let answers = readings.map { reading -> EnterpriseReviewResolution? in
+            EnterpriseReviewResolution(
+                operationId: reading.operationId, payloadDigest: reading.payloadDigest, reviewItemId: reading.reviewItemId,
+                resolutionId: EnterpriseValues.newId(), outcome: .refused, reason: "O valor não confere com a foto do painel.",
+                resolvedAt: time, entityRevision: nil
+            )
+        }
+        EnterpriseQueue.applyReviews(answers, for: readings, to: &snapshot, nowMillis: nowMillis)
+        return snapshot
+    }
+
     /// A fueling the company returned, with the values it holds now.
     static func returnedFueling(_ fact: EnterpriseFuelingFact, nowMillis: Int64) -> EnterpriseFuelingAuthorReview {
         EnterpriseFuelingAuthorReview(

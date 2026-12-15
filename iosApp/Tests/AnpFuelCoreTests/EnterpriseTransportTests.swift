@@ -84,6 +84,44 @@ final class EnterpriseTransportTests: XCTestCase {
         XCTAssertEqual(exchange.requests.map { $0.url?.path ?? "" }.filter { $0.hasPrefix("/v1/accounts/bindings") }.count, 1)
     }
 
+    func testHeldRecordsAskForTheirDecisionSignedWithoutDeliveringAgain() async throws {
+        let home = try XCTUnwrap(EnterprisePartition(accountId: session.accountId, origin: origin, organizationId: org))
+        let sealed = try operation(home)
+        let device = EnterpriseEnrollment(
+            membershipId: "7b0e2a54-0000-4000-8000-0000000000c9", enrollmentId: "7b0e2a54-0000-4000-8000-00000000012d", revision: 1
+        )
+        let review = "7b0e2a54-0000-4000-8000-0000000001f1"
+        let expected = [EnterpriseReviewExpectation(operationId: sealed.operationId, payloadDigest: sealed.payloadDigest, reviewItemId: review)]
+        let record = #""operation_id":"\#(sealed.operationId)","payload_digest":"\#(sealed.payloadDigest)""#
+        let source = #""owner_account_id":"\#(session.accountId)","api_origin":"\#(origin)","org_id":"\#(org)""#
+        let owner = #""membership_id":"\#(device.membershipId)","enrollment_id":"\#(device.enrollmentId)""#
+        let decision = #"{"schema_version":1,\#(record),"review_item_id":"\#(review)","resolution_id":"7b0e2a54-0000-4000-8000-0000000001f2","review_revision":2,"outcome":"REFUSED","reason":"Synthetic decision","resolved_at":"2026-11-15T12:30:00Z","entity_revision":null}"#
+        for (request, isBound) in [("7b0e2a54-0000-4000-8000-000000000999", true), ("7b0e2a54-0000-4000-8000-000000000998", false)] {
+            let answer = #"{"schema_version":1,"request_id":"\#(request)",\#(source),\#(owner),"results":[{\#(record),"resolution":\#(decision)}]}"#
+            let exchange = ScriptedExchange { request in
+                FakeIdentityBackend.reply(request) { _ in ScriptedExchange.Reply(200, answer) }
+            }
+            let client = try makeClient(exchange, sessions: StaticSessions(session: session))
+            do {
+                let answers = try await client.reviewResults(partition: home, enrollment: device, expected: expected)
+                XCTAssertTrue(isBound, "an answer to another question decides nothing")
+                XCTAssertEqual(answers.map { $0?.outcome }, [.refused])
+            } catch let error as EnterpriseSyncError {
+                XCTAssertFalse(isBound)
+                XCTAssertEqual(error, .invalidResponse)
+            }
+            let question = try XCTUnwrap(exchange.requests.last)
+            XCTAssertEqual(question.url?.path, "/v1/orgs/\(org)/sync/review-results")
+            XCTAssertNotNil(question.value(forHTTPHeaderField: "Signature"))
+            XCTAssertNil(question.value(forHTTPHeaderField: "Cookie"))
+            let body = FakeIdentityBackend.json(question)
+            XCTAssertEqual(body["access_token"] as? String, session.accessToken)
+            XCTAssertNil(body["operations"])
+            let selectors = try XCTUnwrap(body["selectors"] as? [[String: String]])
+            XCTAssertEqual(selectors, [["operation_id": sealed.operationId, "payload_digest": sealed.payloadDigest]])
+        }
+    }
+
     func testServerRefusalsKeepTheirEnterpriseCode() async throws {
         let exchange = ScriptedExchange { request in
             FakeIdentityBackend.reply(request) { _ in

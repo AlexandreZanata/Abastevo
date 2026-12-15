@@ -234,6 +234,28 @@ final class EnterpriseTripLifecycleTests: XCTestCase {
         XCTAssertTrue(EnterpriseQueue.canDismiss(snapshot.queue[0], in: snapshot))
     }
 
+    func testCompanyRefusalOfAHeldStartAlsoRefusesItsUnsentSteps() throws {
+        var snapshot = try pausedAndResumed()
+        EnterpriseQueue.apply([acknowledgement(snapshot.queue[0], .acceptedForReview, code: "ASSET_BUSY")], to: &snapshot, nowMillis: 5_000)
+        let held = snapshot.queue[0]
+        let target = EnterpriseReviewExpectation(
+            operationId: held.id, payloadDigest: held.operation.payloadDigest, reviewItemId: try XCTUnwrap(held.reviewItemId)
+        )
+        let refusal = EnterpriseReviewResolution(
+            operationId: held.id, payloadDigest: held.operation.payloadDigest, reviewItemId: target.reviewItemId,
+            resolutionId: EnterpriseValues.newId(), outcome: .refused, reason: "Synthetic decision",
+            resolvedAt: "2026-11-15T12:30:00Z", entityRevision: nil
+        )
+        EnterpriseQueue.applyReviews([refusal], for: [target], to: &snapshot, nowMillis: 6_000)
+        XCTAssertEqual(snapshot.queue[0].lastCode, "ASSET_BUSY", "the original receipt stays")
+        for id in [operation, resume] {
+            let item = try XCTUnwrap(snapshot.queue.first { $0.id == id })
+            XCTAssertEqual(item.status, .rejected, id)
+            XCTAssertEqual(item.lastCode, EnterpriseQueue.startRejectedCode, id)
+        }
+        XCTAssertEqual(EnterpriseQueue.dueBatch(snapshot, nowMillis: 6_000).map(\.id), [asset])
+    }
+
     func testStartWaitsForItsDepartureChecklistAndOldSnapshotsStillDecode() throws {
         var snapshot = try pausedAndResumed()
         let run = "7b0e2a54-0000-4000-8000-000000009631"
