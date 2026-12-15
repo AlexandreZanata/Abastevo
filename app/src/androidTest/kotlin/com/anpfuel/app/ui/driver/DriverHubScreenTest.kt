@@ -195,4 +195,19 @@ class DriverHubScreenTest {
         assertTrue(signIn)
     }
 
+    @Test fun signedOutKeepsEveryToolOpen() {
+        val opened = mutableListOf<String>()
+        val record: (String) -> Unit = { opened.add(it) }
+        render(
+            DriverHubUiState(loading = false, access = DriverHubAccess.SIGNED_OUT, vehicles = listOf(vehicle)),
+            onWork = record, onEntries = record, onMonthly = record, onRefuel = record, onCharge = record,
+        )
+        compose.onNodeWithText(text(R.string.driver_hub_status_signed_out_title)).assertExists()
+        listOf(
+            R.string.driver_hub_quick_refuel, R.string.driver_hub_quick_charge, R.string.driver_hub_open_work,
+            R.string.driver_hub_open_entries, R.string.driver_hub_open_export,
+        ).forEach { compose.onNodeWithText(text(it)).performScrollTo().performClick() }
+        assertEquals(List(5) { vehicle.id.value }, opened)
+    }
+
 }

@@ -1145,7 +1145,7 @@
     <string name="premium_manage_in_store">ストアで管理</string>
     <string name="premium_store_failed">ストアを開けませんでした。もう一度お試しください。</string>
     <string name="premium_signed_out_title">Premium を表示するにはサインインしてください</string>
-    <string name="premium_signed_out_message">Premium のステータスはサインイン中のアカウントにのみ表示されます。</string>
+    <string name="premium_signed_out_message">Premium は無料の Abastevo アカウントに紐づきます。続けるには、サインインするかアカウントを作成してください。</string>
     <string name="premium_loading">Premium のステータスを確認しています…</string>
     <string name="premium_status_none">Premium プランなし</string>
     <string name="premium_status_hold">Premium 保留中</string>
@@ -1295,8 +1295,8 @@
     <string name="driver_hub_status_offline_body">ローカルデータの閲覧、修正、エクスポートは引き続き可能です。接続後にもう一度お試しください。</string>
     <string name="driver_hub_status_lapsed_title">サブスクリプションが有効ではありません</string>
     <string name="driver_hub_status_lapsed_body">1台目は無料です。Premium では、この端末で最大3台の車両の費用を管理できます。</string>
-    <string name="driver_hub_status_signed_out_title">センターを開くにはログインしてください</string>
-    <string name="driver_hub_status_signed_out_body">ログインして、定期購入の状況とアカウントの記録を確認できます。</string>
+    <string name="driver_hub_status_signed_out_title">センターはアカウントなしで使えます</string>
+    <string name="driver_hub_status_signed_out_body">記録はこの端末に保存されます。ログインすると、定期購入の状況とアカウントの記録を確認できます。</string>
     <string name="driver_hub_status_unavailable_title">確認を利用できません</string>
     <string name="driver_hub_status_unavailable_body">現在アクセスを確認できません。ローカルデータは保持されています。もう一度お試しください。</string>
     <string name="driver_hub_retry">もう一度試す</string>

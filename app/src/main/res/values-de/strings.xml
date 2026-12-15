@@ -1145,7 +1145,7 @@
     <string name="premium_manage_in_store">Im Store verwalten</string>
     <string name="premium_store_failed">Der Store konnte nicht geöffnet werden. Erneut versuchen.</string>
     <string name="premium_signed_out_title">Melden Sie sich an, um Premium zu sehen</string>
-    <string name="premium_signed_out_message">Der Premium-Status wird nur für das angemeldete Konto angezeigt.</string>
+    <string name="premium_signed_out_message">Premium gehört zu Ihrem Abastevo-Konto, das kostenlos ist. Melden Sie sich an oder erstellen Sie eines, um fortzufahren.</string>
     <string name="premium_loading">Premium-Status wird geprüft…</string>
     <string name="premium_status_none">Kein Premium-Tarif</string>
     <string name="premium_status_hold">Premium ausgesetzt</string>
@@ -1295,8 +1295,8 @@
     <string name="driver_hub_status_offline_body">Ihre lokalen Daten stehen weiterhin zum Lesen, Korrigieren und Exportieren zur Verfügung. Versuchen Sie es erneut, sobald eine Netzwerkverbindung besteht.</string>
     <string name="driver_hub_status_lapsed_title">Abonnement nicht aktiv</string>
     <string name="driver_hub_status_lapsed_body">Das erste Fahrzeug ist kostenlos. Mit Premium kannst du die Kosten für bis zu 3 Fahrzeuge auf diesem Gerät verfolgen.</string>
-    <string name="driver_hub_status_signed_out_title">Melden Sie sich an, um die Zentrale zu öffnen</string>
-    <string name="driver_hub_status_signed_out_body">Melde dich an, um dein Abo zu prüfen und die Einträge in deinem Konto zu sehen.</string>
+    <string name="driver_hub_status_signed_out_title">Die Zentrale funktioniert ohne Konto</string>
+    <string name="driver_hub_status_signed_out_body">Deine Einträge werden auf diesem Gerät gespeichert. Melde dich an, um dein Abo zu prüfen und die Einträge in deinem Konto zu sehen.</string>
     <string name="driver_hub_status_unavailable_title">Überprüfung nicht verfügbar</string>
     <string name="driver_hub_status_unavailable_body">Der Zugang konnte gerade nicht bestätigt werden. Ihre lokalen Daten bleiben erhalten; versuchen Sie es erneut.</string>
     <string name="driver_hub_retry">Erneut versuchen</string>

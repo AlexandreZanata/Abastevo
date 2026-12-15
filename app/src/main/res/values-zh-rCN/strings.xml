@@ -1145,7 +1145,7 @@
     <string name="premium_manage_in_store">在商店中管理</string>
     <string name="premium_store_failed">无法打开商店。请重试。</string>
     <string name="premium_signed_out_title">登录后查看 Premium</string>
-    <string name="premium_signed_out_message">Premium 状态仅对已登录账户显示。</string>
+    <string name="premium_signed_out_message">Premium 与您的免费 Abastevo 账户绑定。请登录或创建账户以继续。</string>
     <string name="premium_loading">正在验证 Premium 状态…</string>
     <string name="premium_status_none">无 Premium 方案</string>
     <string name="premium_status_hold">Premium 暂停</string>
@@ -1295,8 +1295,8 @@
     <string name="driver_hub_status_offline_body">您的本地数据仍可查看、修改和导出。请联网后重试。</string>
     <string name="driver_hub_status_lapsed_title">订阅未激活</string>
     <string name="driver_hub_status_lapsed_body">首辆车免费。使用 Premium 可在此设备上记录最多 3 辆车的开支。</string>
-    <string name="driver_hub_status_signed_out_title">登录以打开中心</string>
-    <string name="driver_hub_status_signed_out_body">登录后即可查看订阅状态和账号中的记录。</string>
+    <string name="driver_hub_status_signed_out_title">无需账号即可使用中心</string>
+    <string name="driver_hub_status_signed_out_body">记录保存在此设备上。登录后即可查看订阅状态和账号中的记录。</string>
     <string name="driver_hub_status_unavailable_title">暂时无法验证</string>
     <string name="driver_hub_status_unavailable_body">目前无法确认访问权限。您的本地数据仍被保留；请重试。</string>
     <string name="driver_hub_retry">重试</string>

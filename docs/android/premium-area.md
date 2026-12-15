@@ -30,7 +30,9 @@ impossible.
   one-off radius.
 - Profile shows the Premium entry below the guest or signed-in account card.
   Guests see the vehicle allowance in place of a management summary and
-  can choose free sign-in or registration from the benefit page.
+  can choose free sign-in or registration from the benefit page. That page says
+  why an account is needed: Premium belongs to it. It does not promise plans
+  after sign-in, because an account without a Play offer sees none (B-BR-STORE-10).
   The guest view makes no private status request and shows no account status,
   store offer, trial, purchase, restore or management controls.
 - Sign-in from Premium returns to Premium on completion. The page refreshes

@@ -1145,7 +1145,7 @@
     <string name="premium_manage_in_store">Gestionar en la tienda</string>
     <string name="premium_store_failed">No se pudo abrir la tienda. Inténtalo de nuevo.</string>
     <string name="premium_signed_out_title">Inicia sesión para ver Premium</string>
-    <string name="premium_signed_out_message">El estado de Premium solo se muestra para la cuenta conectada.</string>
+    <string name="premium_signed_out_message">Premium está vinculado a tu cuenta Abastevo, que es gratuita. Inicia sesión o crea una para continuar.</string>
     <string name="premium_loading">Verificando el estado de Premium…</string>
     <string name="premium_status_none">Sin plan Premium</string>
     <string name="premium_status_hold">Premium en espera</string>
@@ -1295,8 +1295,8 @@
     <string name="driver_hub_status_offline_body">Tus datos locales siguen disponibles para lectura, corrección y exportación. Inténtalo de nuevo cuando tengas conexión.</string>
     <string name="driver_hub_status_lapsed_title">Suscripción inactiva</string>
     <string name="driver_hub_status_lapsed_body">El primer vehículo es gratis. Con Premium, controla los gastos de hasta 3 vehículos en este dispositivo.</string>
-    <string name="driver_hub_status_signed_out_title">Inicia sesión para abrir el centro</string>
-    <string name="driver_hub_status_signed_out_body">Inicia sesión para comprobar tu suscripción y consultar los registros de tu cuenta.</string>
+    <string name="driver_hub_status_signed_out_title">El centro funciona sin cuenta</string>
+    <string name="driver_hub_status_signed_out_body">Tus registros se guardan en este dispositivo. Inicia sesión para comprobar tu suscripción y consultar los registros de tu cuenta.</string>
     <string name="driver_hub_status_unavailable_title">Verificación no disponible</string>
     <string name="driver_hub_status_unavailable_body">No se pudo confirmar el acceso ahora. Tus datos locales siguen conservados; inténtalo de nuevo.</string>
     <string name="driver_hub_retry">Intentar de nuevo</string>

@@ -1145,7 +1145,7 @@
     <string name="premium_manage_in_store">Gérer dans la boutique</string>
     <string name="premium_store_failed">Impossible d’ouvrir la boutique. Réessayez.</string>
     <string name="premium_signed_out_title">Connectez-vous pour voir Premium</string>
-    <string name="premium_signed_out_message">Le statut Premium est affiché uniquement pour le compte connecté.</string>
+    <string name="premium_signed_out_message">Premium est lié à votre compte Abastevo, qui est gratuit. Connectez-vous ou créez-en un pour continuer.</string>
     <string name="premium_loading">Vérification du statut Premium…</string>
     <string name="premium_status_none">Aucune offre Premium</string>
     <string name="premium_status_hold">Premium en attente</string>
@@ -1295,8 +1295,8 @@
     <string name="driver_hub_status_offline_body">Vos données locales restent accessibles pour consultation, correction et exportation. Réessayez lorsque vous serez connecté.</string>
     <string name="driver_hub_status_lapsed_title">Abonnement inactif</string>
     <string name="driver_hub_status_lapsed_body">Le premier véhicule est gratuit. Avec Premium, suivez les dépenses de 3 véhicules au maximum sur cet appareil.</string>
-    <string name="driver_hub_status_signed_out_title">Connectez-vous pour ouvrir cet espace</string>
-    <string name="driver_hub_status_signed_out_body">Connectez-vous pour vérifier votre abonnement et consulter les données de votre compte.</string>
+    <string name="driver_hub_status_signed_out_title">Cet espace fonctionne sans compte</string>
+    <string name="driver_hub_status_signed_out_body">Vos données sont enregistrées sur cet appareil. Connectez-vous pour vérifier votre abonnement et consulter les données de votre compte.</string>
     <string name="driver_hub_status_unavailable_title">Vérification indisponible</string>
     <string name="driver_hub_status_unavailable_body">Impossible de confirmer votre accès pour le moment. Vos données locales sont conservées ; réessayez.</string>
     <string name="driver_hub_retry">Réessayer</string>
