@@ -563,7 +563,9 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
 
     // MARK: Price observations and evidence
 
-    public func authorizePhotoCapture(stationId: String, clientCaptureId: String) async throws -> PhotoCaptureGrant {
+    public func authorizePhotoCapture(
+        stationId: String, clientCaptureId: String, expectedOwnerScope: String
+    ) async throws -> PhotoCaptureGrant {
         guard let body = CommunityWire.photoCaptureBody(clientCaptureId: clientCaptureId, stationId: stationId) else {
             throw CommunityWriteError.invalid("photo.capture-invalid")
         }
@@ -571,7 +573,8 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
             method: "POST",
             path: CommunityWire.photoCapturesPath,
             body: body,
-            idempotencyKey: clientCaptureId
+            idempotencyKey: clientCaptureId,
+            expectedOwnerScope: expectedOwnerScope
         )
         guard let grant = CommunityWire.decodePhotoCaptureGrant(response.body, stationId: stationId, nowMillis: nowMillis()) else {
             throw CommunityWriteError.invalidReceipt

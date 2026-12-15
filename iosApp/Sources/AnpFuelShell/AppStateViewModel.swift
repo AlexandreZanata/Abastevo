@@ -19,6 +19,11 @@ public struct AppValidationError: LocalizedError {
 public final class AppStateViewModel: ObservableObject {
     @Published public var snapshot: PersistedAppSnapshot
     @Published private(set) var skippedSetup = false
+    @Published private(set) var followedCity: Municipality?
+    private var previousCityCode: String?
+    private var suppressCityFollow = false
+    private var lastCityLookup: TimeInterval?
+    private var cityChoiceGeneration = UUID()
     public let municipalityCatalog: MunicipalityCatalog
     @Published public var selectedTab: AppTab = .explore
     @Published public var activeSheet: AppModalSheet?
@@ -331,6 +336,7 @@ public final class AppStateViewModel: ObservableObject {
     func skipSetup() {
         selectedTab = .explore
         skippedSetup = true
+        suppressCityFollow = true
     }
 
     func finishSetup(openPicker: Bool = false, city: Municipality? = nil) -> Bool {
@@ -342,6 +348,8 @@ public final class AppStateViewModel: ObservableObject {
         guard saveSelection(next) else { return false }
         selectedTab = .explore
         if openPicker { activeSheet = .locationPicker }
+        if openPicker { suppressCityFollow = true }
+        lastCityLookup = ProcessInfo.processInfo.systemUptime
         if let city {
             reloadCityData()
             anpSurvey.loadStationDetail(for: city)
@@ -349,27 +357,94 @@ public final class AppStateViewModel: ObservableObject {
         return true
     }
 
-    /// This lookup does not populate the shared map coordinate or any persistent cache.
-    func deviceCity() async -> Municipality? {
+    /// A single foreground reading. Only the resulting station rows leave this method.
+    private func nearbyDirectory() async -> (matches: [NearbyStationMatch], accuracy: Double)? {
         let origin = snapshot.apiEnvironment
-        let previous = snapshot.selectedMunicipalityCode
-        guard !isOfflineSimulation, anpSurvey.displayWeek != nil,
-              let point = await requestRouteOrigin(), !Task.isCancelled,
-              snapshot.apiEnvironment == origin, !isOfflineSimulation,
-              let nearby = try? await httpClient.nearbyStations(latitude: point.latitude, longitude: point.longitude),
-              !Task.isCancelled, snapshot.apiEnvironment == origin,
-              snapshot.selectedMunicipalityCode == previous else { return nil }
-        for match in nearby {
+        let choice = cityChoiceGeneration
+        guard !isOfflineSimulation, origin == .staging else { return nil }
+        let (reading, point) = await locationManager.requestOneShotFix()
+        guard !Task.isCancelled, !reading.simulated, reading.permissionGranted, reading.hasAccuracy,
+              reading.accuracyMeters.isFinite, reading.accuracyMeters >= 0,
+              let age = reading.fixAgeSeconds, age >= 0, age <= PortableLocation.maxFixAgeSeconds,
+              let point, CLLocationCoordinate2DIsValid(point),
+              choice == cityChoiceGeneration, snapshot.apiEnvironment == origin, !isOfflineSimulation else { return nil }
+        // Capture the origin before suspension. Do not let a settings change redirect this fix.
+        let client = AbastevoHttpClient(environment: origin)
+        guard let matches = try? await client.nearbyStations(latitude: point.latitude, longitude: point.longitude),
+              !Task.isCancelled, snapshot.apiEnvironment == origin, !isOfflineSimulation,
+              choice == cityChoiceGeneration else { return nil }
+        return (matches, reading.accuracyMeters)
+    }
+
+    private func nearestCity(_ matches: [NearbyStationMatch]) -> Municipality? {
+        for match in matches {
             if let code = match.municipalityCode, let city = municipalityCatalog.municipality(code: code),
                city.state == match.state { return city }
         }
         return nil
     }
 
+    func deviceCity() async -> Municipality? {
+        guard anpSurvey.displayWeek != nil, let result = await nearbyDirectory() else { return nil }
+        return nearestCity(result.matches)
+    }
+
+    func followCityIfDue() async {
+        guard !suppressCityFollow, snapshot.onboardingCompleted, anpSurvey.displayWeek != nil,
+              activeSheet == nil, selectedTab == .explore, !isOfflineSimulation else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let lastCityLookup, now - lastCityLookup < 15 * 60 { return }
+        lastCityLookup = now
+        guard let result = await nearbyDirectory(), !Task.isCancelled,
+              selectedTab == .explore, activeSheet == nil else { return }
+        follow(nearestCity(result.matches))
+    }
+
+    private func follow(_ city: Municipality?) {
+        guard let city, !suppressCityFollow, city != selectedMunicipality else { return }
+        let previous = snapshot.selectedMunicipalityCode
+        guard storeMunicipality(city) else { return }
+        previousCityCode = previous
+        followedCity = city
+    }
+
+    func undoCityFollow() {
+        guard let previousCityCode, let followedCity, selectedMunicipality == followedCity else { return }
+        var next = snapshot
+        next.selectedMunicipalityCode = previousCityCode
+        guard saveSelection(next) else { return }
+        stopCityFollow()
+        reloadCityData()
+        if let city = selectedMunicipality { anpSurvey.loadStationDetail(for: city) }
+    }
+
+    func captureStationChoices() async -> PhotoStationChoices? {
+        guard let result = await nearbyDirectory() else { return nil }
+        let deviceCity = nearestCity(result.matches)
+        if anpSurvey.displayWeek != nil {
+            lastCityLookup = ProcessInfo.processInfo.systemUptime
+            follow(deviceCity)
+        }
+        return PhotoStationChoices(matches: result.matches, accuracy: result.accuracy, city: selectedMunicipality)
+    }
+
+    private func stopCityFollow() {
+        suppressCityFollow = true
+        cityChoiceGeneration = UUID()
+        followedCity = nil
+        previousCityCode = nil
+    }
+
     // MARK: - Preferences & Catalog
 
     @discardableResult
     public func selectMunicipality(_ city: Municipality) -> Bool {
+        guard storeMunicipality(city) else { return false }
+        stopCityFollow()
+        return true
+    }
+
+    private func storeMunicipality(_ city: Municipality) -> Bool {
         guard let week = anpSurvey.displayWeek,
               anpSurvey.service.store.averages(weekId: week.id)?.isEmpty == false else {
             anpSurvey.reloadLocal()
@@ -613,7 +688,7 @@ public final class AppStateViewModel: ObservableObject {
 
     // MARK: - One-shot Core Location (no polling / no background)
 
-    public func requestOneShotDeviceLocation() async {
+    public func requestOneShotDeviceLocation(forMap: Bool = true) async {
         let (reading, coord) = await locationManager.requestOneShotFix()
         let risk = PortableLocation.classify(
             PortableLocation.FixInput(
@@ -628,7 +703,7 @@ public final class AppStateViewModel: ObservableObject {
             )
         )
         self.lastLocationRisk = risk
-        self.lastDeviceCoordinate = coord
+        if forMap { self.lastDeviceCoordinate = coord }
     }
 
     // MARK: - Auth & Account Management

@@ -10348,6 +10348,276 @@
       },
       "comment": "Android resource: capture_conditional_warning"
     },
+    "android.capture_locating_station": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding the station you're at…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurando o posto onde você está…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando la estación donde estás…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstelle an deinem Standort wird gesucht…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche de la station où vous êtes…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在地の給油所を探しています…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ищем АЗС, на которой вы находитесь…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在查找你所在的加油站…"
+          }
+        }
+      },
+      "comment": "Android resource: capture_locating_station"
+    },
+    "android.capture_location_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't find your location."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não encontramos sua localização."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No encontramos tu ubicación."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standort nicht gefunden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position introuvable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在地を取得できませんでした。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось определить местоположение."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法获取你的位置。"
+          }
+        }
+      },
+      "comment": "Android resource: capture_location_unavailable"
+    },
+    "android.capture_nearby_distance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "~%1$@ m away"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a ~%1$@ m"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ~%1$@ m"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "~%1$@ m entfernt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À ~%1$@ m"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "約%1$@ m先"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На расстоянии ~%1$@ м"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距离约%1$@米"
+          }
+        }
+      },
+      "comment": "Android resource: capture_nearby_distance"
+    },
+    "android.capture_no_station_nearby": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No station right next to you. Choose it below."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum posto bem perto de você. Escolha abaixo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay ninguna estación justo a tu lado. Elígela abajo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Tankstelle direkt in deiner Nähe. Wähle sie unten aus."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune station juste à côté de vous. Choisissez-la ci-dessous."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すぐ近くに給油所がありません。下から選んでください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рядом с вами нет АЗС. Выберите ее ниже."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你附近没有加油站。请在下方选择。"
+          }
+        }
+      },
+      "comment": "Android resource: capture_no_station_nearby"
+    },
+    "android.capture_not_this_station": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not this station? Choose manually"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é este posto? Escolher manualmente"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿No es esta estación? Elegir manualmente"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht diese Tankstelle? Manuell wählen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas cette station ? Choisir manuellement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この給油所ではありませんか？手動で選ぶ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не эта АЗС? Выбрать вручную"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不是这个加油站？手动选择"
+          }
+        }
+      },
+      "comment": "Android resource: capture_not_this_station"
+    },
     "android.capture_screen_title": {
       "extractionState": "manual",
       "localizations": {
@@ -10455,6 +10725,60 @@
         }
       },
       "comment": "Android resource: capture_take_photo"
+    },
+    "android.capture_use_my_location": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use my location"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar minha localização"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar mi ubicación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meinen Standort verwenden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser ma position"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在地を使う"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать мое местоположение"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用我的位置"
+          }
+        }
+      },
+      "comment": "Android resource: capture_use_my_location"
     },
     "android.charging_add_site": {
       "extractionState": "manual",
@@ -32308,6 +32632,114 @@
         }
       },
       "comment": "Android resource: history_title"
+    },
+    "android.home_city_followed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing %1$@, %2$@, where you are now"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrando %1$@, %2$@, onde você está agora"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrando %1$@, %2$@, donde estás ahora"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeige für %1$@, %2$@, wo du gerade bist"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage de %1$@, %2$@, où vous êtes maintenant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在地の %1$@, %2$@ を表示しています"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показан город %1$@, %2$@, где вы сейчас"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在显示你当前所在的 %1$@, %2$@"
+          }
+        }
+      },
+      "comment": "Android resource: home_city_followed"
+    },
+    "android.home_city_followed_undo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desfazer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshacer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rückgängig"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元に戻す"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销"
+          }
+        }
+      },
+      "comment": "Android resource: home_city_followed_undo"
     },
     "android.home_community_empty": {
       "extractionState": "manual",
@@ -62155,59 +62587,6 @@
         }
       }
     },
-    "capture.board_association": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prices recognized on the board: %1$@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Associação da placa: %1$@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Precios reconocidos en el cartel: %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erkannte Preise auf der Tafel: %1$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prix reconnus sur le panneau : %1$@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "表示板から読み取った価格：%1$@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цены, распознанные на табло: %1$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从价格牌识别出的价格：%1$@"
-          }
-        }
-      }
-    },
     "capture.board_photo": {
       "extractionState": "manual",
       "localizations": {
@@ -62314,55 +62693,214 @@
         }
       }
     },
-    "capture.candidates": {
+    "capture.camera_unavailable": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suggested prices in board order. Select one or enter a price."
+            "value": "Camera unavailable. You can enter the price manually."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preços sugeridos na ordem da placa. Selecione ou digite um preço."
+            "value": "Câmera indisponível. Você pode digitar o preço."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Precios sugeridos en el orden del cartel. Elige uno o introduce un precio."
+            "value": "Cámara no disponible. Puedes escribir el precio."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preisvorschläge in der Reihenfolge der Tafel. Wähle einen aus oder gib einen Preis ein."
+            "value": "Kamera nicht verfügbar. Du kannst den Preis manuell eingeben."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prix proposés dans l’ordre du panneau. Sélectionnez-en un ou saisissez un prix."
+            "value": "Caméra indisponible. Vous pouvez saisir le prix."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "表示板の順に並んだ価格候補です。価格を選ぶか入力してください。"
+            "value": "カメラが使えません。価格を手入力できます。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Предлагаемые цены в порядке табло. Выберите цену или введите её."
+            "value": "Камера недоступна. Можно ввести цену вручную."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "价格建议按价格牌上的顺序排列。请选择或输入价格。"
+            "value": "相机不可用。你可以手动输入价格。"
+          }
+        }
+      }
+    },
+    "capture.change_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo and edited prices will be discarded. You will need a new photo for the other station."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você perderá esta foto e os preços editados. Será preciso tirar outra foto no novo posto."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se descartarán la foto y los precios editados. Necesitarás otra foto de la nueva estación."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto und bearbeitete Preise werden verworfen. Für die andere Tankstelle brauchst du ein neues Foto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La photo et les prix modifiés seront supprimés. Il faudra prendre une nouvelle photo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真と編集した価格が破棄されます。新しいスタンドで撮影し直してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото и изменённые цены будут удалены. На другой АЗС нужно сделать новое фото."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片和已编辑的价格将丢失。需要在新加油站重新拍照。"
+          }
+        }
+      }
+    },
+    "capture.change_station": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trocar posto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar estación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstelle wechseln"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer de station"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "給油所を変更"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить АЗС"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更换加油站"
+          }
+        }
+      }
+    },
+    "capture.change_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change station?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trocar de posto?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cambiar de estación?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstelle wechseln?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer de station ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スタンドを変更しますか？"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить АЗС?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更换加油站？"
           }
         }
       }
@@ -62416,6 +62954,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "价格条件"
+          }
+        }
+      }
+    },
+    "capture.discard_change": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard photo and change station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar foto e trocar posto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar foto y cambiar de estación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto verwerfen und Tankstelle wechseln"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer la photo et changer de station"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を破棄して給油所を変更"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить фото и сменить АЗС"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "丢弃照片并更换加油站"
           }
         }
       }
@@ -62628,6 +63219,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "照片图库"
+          }
+        }
+      }
+    },
+    "capture.local_only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take photo for local recognition only"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografar só para leitura neste aparelho"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomar foto solo para lectura en este dispositivo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur für die Erkennung auf diesem Gerät aufnehmen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prendre une photo pour lecture locale uniquement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末での読み取り専用に撮影"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять только для распознавания на устройстве"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拍照仅用于本机识别"
           }
         }
       }
@@ -63162,55 +63806,161 @@
         }
       }
     },
-    "capture.observed_price": {
+    "capture.no_grant": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Observed price (decimal comma)"
+            "value": "Photo upload could not be authorized. Try again or use the camera for local recognition only."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preço observado (vírgula decimal)"
+            "value": "Não foi possível autorizar o envio da foto. Tente de novo ou use a câmera só para leitura neste aparelho."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Precio observado (coma decimal)"
+            "value": "No se pudo autorizar el envío de la foto. Inténtalo de nuevo o usa solo la lectura local."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beobachteter Preis (Dezimalkomma)"
+            "value": "Der Foto-Upload konnte nicht freigegeben werden. Versuche es erneut oder nutze nur die lokale Erkennung."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prix observé (virgule décimale)"
+            "value": "Envoi de photo non autorisé. Réessayez ou utilisez la lecture locale uniquement."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認した価格（小数点にはコンマ）"
+            "value": "写真の送信を許可できませんでした。もう一度試すか、端末上でのみ読み取ってください。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Наблюдаемая цена (десятичная запятая)"
+            "value": "Не удалось разрешить отправку фото. Повторите попытку или распознайте цену на устройстве."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "观测价格（以逗号作小数点）"
+            "value": "无法获取照片上传授权。请重试，或仅在本机识别。"
+          }
+        }
+      }
+    },
+    "capture.no_upload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photo will be sent"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma foto será enviada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se enviará ninguna foto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wird kein Foto gesendet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune photo ne sera envoyée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真は送信されません"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото не будет отправлено"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不会发送照片"
+          }
+        }
+      }
+    },
+    "capture.photo_tip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the fuel names and prices in the frame. You can check each price before sending."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enquadre os combustíveis e os preços. Você poderá revisar cada valor antes de enviar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encuadra los combustibles y precios. Podrás revisar cada valor antes de enviarlo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kraftstoffnamen und Preise im Bild halten. Vor dem Senden kannst du die Preise prüfen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cadrez les carburants et les prix. Vous pourrez vérifier chaque prix avant l’envoi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "燃料名と価格が入るよう撮影します。送信前に価格を確認できます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поместите топливо и цены в кадр. Перед отправкой можно проверить цены."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请将燃料名称和价格放入画面内。发送前可以核对每个价格。"
           }
         }
       }
@@ -63268,55 +64018,267 @@
         }
       }
     },
-    "capture.simulate_ocr": {
+    "capture.read_failed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Simulate text recognition"
+            "value": "No prices could be read. Try another photo or enter the price manually."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Simular OCR"
+            "value": "Não foi possível ler os preços. Tente outra foto ou digite o preço."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Simular el reconocimiento de texto"
+            "value": "No se pudieron leer los precios. Prueba con otra foto o escribe el precio."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Texterkennung simulieren"
+            "value": "Keine Preise erkannt. Versuche ein anderes Foto oder gib den Preis ein."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Simuler la reconnaissance de texte"
+            "value": "Aucun prix détecté. Essayez une autre photo ou saisissez le prix."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "文字認識をシミュレート"
+            "value": "価格を読み取れませんでした。別の写真を試すか価格を手入力してください。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Смоделировать распознавание текста"
+            "value": "Не удалось распознать цены. Попробуйте другое фото или введите цену вручную."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "模拟文字识别"
+            "value": "未能识别价格。请换一张照片或手动输入价格。"
+          }
+        }
+      }
+    },
+    "capture.reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading prices…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lendo preços…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo precios…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preise werden erkannt…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture des prix…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "価格を読み取り中…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Распознаём цены…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在识别价格…"
+          }
+        }
+      }
+    },
+    "capture.retry_shot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not take the photo. Try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível tirar a foto. Tente de novo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo tomar la foto. Inténtalo de nuevo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme fehlgeschlagen. Versuche es erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de prendre la photo. Réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を撮れませんでした。もう一度お試しください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сделать снимок. Повторите попытку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法拍照。请重试。"
+          }
+        }
+      }
+    },
+    "capture.review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review price"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conferir preço"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar precio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preis prüfen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier le prix"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "価格を確認"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить цену"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对价格"
+          }
+        }
+      }
+    },
+    "capture.search_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter at least 2 characters."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite pelo menos 2 caracteres."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe al menos 2 caracteres."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mindestens 2 Zeichen eingeben."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez au moins 2 caractères."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2文字以上入力してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите не менее 2 символов."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入至少2个字符。"
           }
         }
       }
@@ -63374,59 +64336,6 @@
         }
       }
     },
-    "capture.station_fuel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Station and fuel"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Posto e combustível"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estación y combustible"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tankstelle und Kraftstoff"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Station et carburant"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "給油所と燃料"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "АЗС и топливо"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加油站和燃料"
-          }
-        }
-      }
-    },
     "capture.submit": {
       "extractionState": "manual",
       "localizations": {
@@ -63476,6 +64385,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "发送贡献"
+          }
+        }
+      }
+    },
+    "capture.suggestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a reading to edit or enter the price below."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma leitura para editar ou digite o preço abaixo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una lectura para editarla o escribe el precio abajo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle einen erkannten Wert zum Bearbeiten oder gib den Preis unten ein."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez une valeur à modifier ou saisissez le prix ci-dessous."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み取り結果を選んで編集するか、下に価格を入力してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите значение для исправления или введите цену ниже."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择识别结果进行编辑，或在下方输入价格。"
+          }
+        }
+      }
+    },
+    "capture.unassigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the fuel and conditions for these prices."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira o combustível e as condições destes preços."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba el combustible y las condiciones de estos precios."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe Kraftstoff und Bedingungen für diese Preise."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez le carburant et les conditions de ces prix."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの価格の燃料と条件を確認してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уточните топливо и условия для этих цен."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请核对这些价格对应的燃料和适用条件。"
           }
         }
       }
@@ -63794,6 +64809,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "已验证"
+          }
+        }
+      }
+    },
+    "capture.verify_station": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the city and state, then choose the station by address."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira a cidade e a UF. Escolha o posto pelo endereço."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba la ciudad y el estado. Elige la estación por su dirección."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe Stadt und Bundesstaat. Wähle die Tankstelle anhand der Adresse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez la ville et l’État. Choisissez la station selon son adresse."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "市と州を確認し、住所で給油所を選択してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте город и штат. Выберите АЗС по адресу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请核对城市和州，然后按地址选择加油站。"
+          }
+        }
+      }
+    },
+    "capture.with_photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send with photo evidence"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar com a foto como comprovante"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar con la foto como comprobante"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Foto als Nachweis senden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer avec la photo comme justificatif"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "証拠写真を添えて送信"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить с подтверждающим фото"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送并附上照片凭证"
           }
         }
       }

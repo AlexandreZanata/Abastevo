@@ -63,6 +63,28 @@ final class AnpOfficialRulesTests: XCTestCase {
         XCTAssertEqual(matches.first?.state, city.state)
     }
 
+    func testPhotoSuggestionRequiresUniqueBranchAccurateRadiusAndSameCity() throws {
+        func station(_ id: String, _ meters: Double, quality: String = "reviewed", state: String = "MT") throws -> NearbyStationMatch {
+            let json = """
+            {"items":[{"station_id":"\(id)","display_name":"Fixture","location_quality":"\(quality)",
+            "coordinates":{"lat":0,"lon":0},"state":"\(state)","municipality_code":"5107925","distance_m":\(meters)}]}
+            """
+            return try XCTUnwrap(AbastevoHttpClient.decodeNearby(Data(json.utf8)).first)
+        }
+        let id = "11111111-1111-4111-8111-111111111111"
+        let branch = try station(id, 50)
+        let other = try station("22222222-2222-4222-8222-222222222222", 150, state: "SP")
+        func suggestion(_ rows: [NearbyStationMatch], _ accuracy: Double) -> String? {
+            PhotoStationChoices(matches: rows, accuracy: accuracy, city: city).suggestion?.stationId
+        }
+        XCTAssertEqual(suggestion([branch, branch], 50), id)
+        XCTAssertNil(suggestion([branch, other], 50))
+        XCTAssertNil(suggestion([try station(id, 51)], 50))
+        XCTAssertNil(suggestion([try station(id, 2, state: "SP")], 1))
+        XCTAssertNil(suggestion([try station(id, 2, quality: "city-centroid")], 1))
+        for invalid in [Double.nan, .infinity, 0, -1, 51] { XCTAssertNil(suggestion([branch], invalid)) }
+    }
+
     private func average(_ product: FuelProduct, avg: Int64?, min: Int64? = nil, municipality: String = "SORRISO") -> AnpMunicipalityAverage {
         AnpMunicipalityAverage(state: .MT, municipality: municipality, product: product, stationCount: 5, unit: "R$/l", averageMilli: avg, minimumMilli: min, maximumMilli: nil)
     }

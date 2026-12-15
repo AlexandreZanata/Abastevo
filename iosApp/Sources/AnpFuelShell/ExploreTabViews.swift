@@ -13,6 +13,14 @@ public struct ExploreRootView: View {
         NavigationStack(path: $viewModel.explorePath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    if let city = viewModel.followedCity {
+                        EnergiaCard {
+                            Text(String(localized: "android.home_city_followed", defaultValue: "Showing \(city.name), \(city.state.rawValue), where you are now"))
+                            Button(String(localized: "android.home_city_followed_undo")) { viewModel.undoCityFollow() }
+                                .buttonStyle(.bordered)
+                        }
+                        .padding(.horizontal, 16)
+                    }
                     FuelProductChipsBar(
                         selectedFuel: viewModel.snapshot.selectedFuel,
                         onSelect: { viewModel.selectFuel($0) }
@@ -37,6 +45,7 @@ public struct ExploreRootView: View {
                 }
                 .padding(.vertical, 12)
             }
+            .task { await viewModel.followCityIfDue() }
             .refreshable {
                 await viewModel.refreshCityData()
                 if !stationSearchScope.query.isEmpty {
@@ -333,6 +342,7 @@ public struct StationDetailSheetView: View {
     @StateObject private var dossier = StationDossierModel()
     @State private var readAttempt = 0
     @State private var showRoute = false
+    @State private var captureTarget: StationRecord?
 
     private struct ReadScope: Hashable {
         let stationId: String
@@ -385,6 +395,9 @@ public struct StationDetailSheetView: View {
             }
             .task(id: read) {
                 await dossier.load(station, on: viewModel)
+            }
+            .sheet(item: $captureTarget) { target in
+                CapturePriceSheetView(viewModel: viewModel, station: target)
             }
             .sheet(isPresented: $showRoute) {
                 let station = displayStation
@@ -445,7 +458,7 @@ public struct StationDetailSheetView: View {
             }
             HStack(spacing: 10) {
                 Button {
-                    viewModel.activeSheet = .capturePrice
+                    captureTarget = displayStation
                 } label: {
                     Label(String(localized: "explore.capture_photo"), systemImage: "camera.fill")
                         .frame(maxWidth: .infinity)

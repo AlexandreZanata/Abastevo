@@ -126,7 +126,7 @@ public enum OcrFuelProduct: String, CaseIterable, Codable, Equatable, Hashable, 
 }
 
 public enum FuelBoardOcr {
-    public struct Token: Equatable, Hashable {
+    public struct Token: Equatable, Hashable, Sendable {
         public let text: String
         public let left: Int
         public let top: Int
@@ -148,7 +148,7 @@ public enum FuelBoardOcr {
         }
     }
 
-    public struct Row: Equatable, Hashable {
+    public struct Row: Equatable, Hashable, Sendable {
         public let product: OcrFuelProduct
         public let amountMilli: Int64
 
@@ -158,25 +158,28 @@ public enum FuelBoardOcr {
         }
     }
 
-    public struct Result: Equatable {
+    public struct Result: Equatable, Sendable {
         public let rows: [Row]
         public let conditional: Bool
         public let unresolved: Bool
         public let orphans: [Int64]
         public let conflictingProducts: Set<OcrFuelProduct>
+        public let competingAmounts: [OcrFuelProduct: Set<Int64>]
 
         public init(
             rows: [Row],
             conditional: Bool,
             unresolved: Bool,
             orphans: [Int64] = [],
-            conflictingProducts: Set<OcrFuelProduct> = []
+            conflictingProducts: Set<OcrFuelProduct> = [],
+            competingAmounts: [OcrFuelProduct: Set<Int64>] = [:]
         ) {
             self.rows = rows
             self.conditional = conditional
             self.unresolved = unresolved
             self.orphans = orphans
             self.conflictingProducts = conflictingProducts
+            self.competingAmounts = competingAmounts
         }
     }
 
@@ -184,44 +187,115 @@ public enum FuelBoardOcr {
     public static let maxViews = 4
     private static let maxSuggestedUnitPriceMilli: Int64 = 15_000
 
-    private static let conditionalWords = [
-        "VISTA", "CARTAO", "CREDITO", "DEBITO", "PIX", "APP", "CLUBE", "FIDELIDADE", "PROMOCAO"
-    ]
+    private static let paymentHint = #"\b(VISTA|AVISTA|DINHEIRO|CARTAO|CARTOES|CREDITO|DEBITO|PIX|APP|CLUBE|FIDELIDADE|PROMOCAO|DESCONTOS?|CASHBACK)\b"#
+    private static let nonPrice = #"\b(TOTAL|VOLUME|LITROS|TEL|TELEFONE|FONE|WHATSAPP|CONTATO|DATA|VALIDADE|DESCONTOS?|ECONOMIZE|ECONOMIA|CASHBACK)\b|\d\s*(?:%|L(?:ITROS?)?\b)|\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b"#
+
+    private static func aligned(_ a: Token, _ b: Token) -> Bool {
+        abs(a.cy - b.cy) <= Double(max(a.height, b.height)) * 0.5
+    }
+
+    private static func normalizedPriceText(_ text: String) -> String {
+        var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: #"(?<=\d)\s*([.,])\s*(?=\d)"#, with: "$1", options: .regularExpression)
+        let raised: [Character] = Array("⁰¹²³⁴⁵⁶⁷⁸⁹")
+        if let digit = value.last, let number = raised.firstIndex(of: digit),
+           value.dropLast().range(of: #"\d[.,]\d\d$"#, options: .regularExpression) != nil {
+            value = String(value.dropLast()) + String(number)
+        }
+        return value.replacingOccurrences(of: #"(?i)(?<=\d)\s*/\s*L(?:ITRO)?\b"#, with: "", options: .regularExpression)
+    }
+
+    /// Apply context before matching or framing so a crop cannot turn a discount into a price.
+    fileprivate static func boardTokens(_ input: [Token]) -> [Token] {
+        var seen = Set<Token>()
+        let tokens = input.prefix(512).compactMap { token -> Token? in
+            guard token.text.count <= 256, token.right > token.left, token.bottom > token.top else { return nil }
+            let normalized = Token(text: normalizedPriceText(token.text), left: token.left, top: token.top,
+                                   right: token.right, bottom: token.bottom, angle: token.angle)
+            return seen.insert(normalized).inserted ? normalized : nil
+        }
+        let excluded = tokens.filter { normalizeFuelText($0.text).range(of: nonPrice, options: .regularExpression) != nil }
+        let headings = excluded.filter { !$0.text.contains(where: \.isNumber) }
+        let suffixes = tokens.filter { ["%", "L", "LITRO", "LITROS"].contains(normalizeFuelText($0.text)) }
+        let fuels = tokens.filter { isFuelLabel($0.text) }
+        let clean = tokens.filter { value in
+            guard value.text.contains(where: \.isNumber) else { return true }
+            if excluded.contains(where: {
+                $0.left <= value.left + 2 && $0.top <= value.top + 2 &&
+                    $0.right >= value.right - 2 && $0.bottom >= value.bottom - 2
+            }) { return false }
+            if suffixes.contains(where: { (0...value.height).contains($0.left - value.right) && aligned(value, $0) }) { return false }
+            guard let heading = headings.filter({ $0.right <= value.left && aligned($0, value) })
+                .max(by: { $0.right < $1.right }) else { return true }
+            return fuels.contains { $0.left >= heading.right && $0.right <= value.left && aligned($0, value) }
+        }
+
+        // Rejoin a detached diesel grade before considering separator-less LED prices.
+        let prefixes = clean.filter { normalizeFuelText($0.text).range(of: #"^(?:DIESEL\s*)?S\s*-?$"#, options: .regularExpression) != nil }
+        let digits = clean.filter { $0.text.count == 1 && $0.text.first?.isNumber == true }
+        return clean.compactMap { value in
+            if value.text.range(of: #"^[0-9]{1,3}$"#, options: .regularExpression) != nil,
+               let prefix = prefixes.filter({ (0...value.height).contains(value.left - $0.right) && aligned($0, value) })
+                .max(by: { $0.right < $1.right }) {
+                return Token(text: "S" + value.text, left: prefix.left, top: value.top, right: value.right,
+                             bottom: value.bottom, angle: value.angle)
+            }
+            if value.text.count == 3, value.text.allSatisfy(\.isNumber), clean.contains(where: { parent in
+                parent != value && parent.left <= value.left + 2 && parent.right >= value.right - 2 &&
+                    parent.top <= value.top + 2 && parent.bottom >= value.bottom - 2 &&
+                    PortablePriceOcr.parseCandidates(parent.text).contains { $0.raw.hasSuffix(value.text) }
+            }) { return nil }
+            guard value.text.range(of: #"^(?:R\$\s*)?\d{1,2}[.,]\d{2}$"#, options: .regularExpression) != nil else { return value }
+            let raised = digits.filter { digit in
+                let h = Double(value.height)
+                return (0...(value.height / 4)).contains(digit.left - value.right) &&
+                    (0.3...0.7).contains(Double(digit.height) / h) &&
+                    Double(abs(digit.top - value.top)) <= h * 0.2 && digit.bottom < value.bottom
+            }
+            guard raised.count == 1, let digit = raised.first else { return value }
+            return Token(text: value.text + digit.text, left: value.left, top: value.top, right: digit.right,
+                         bottom: value.bottom, angle: value.angle)
+        }
+    }
+
+    fileprivate static func boardAngle(_ tokens: [Token]) -> Double {
+        let degrees = tokens.map(\.angle).filter {
+            (FuelBoardFraming.minSkewDegrees...FuelBoardFraming.maxSkewDegrees).contains(abs($0))
+        }.sorted()
+        guard degrees.count >= 2 else { return 0 }
+        let median = degrees[degrees.count / 2]
+        return degrees.filter { abs($0 - median) <= FuelBoardFraming.minSkewDegrees }.count > degrees.count / 2 ? median : 0
+    }
 
     public static func associate(tokens input: [Token]) -> Result {
-        var seen: Set<Token> = []
-        var original: [Token] = []
-        for token in input.prefix(512) {
-            if token.text.count <= 256 && token.right > token.left && token.bottom > token.top && !seen.contains(token) {
-                seen.insert(token)
-                original.append(token)
-            }
-        }
-        let conditional = original.contains { token in
-            let upper = normalizeFuelText(token.text)
-            return conditionalWords.contains { word in
-                upper.range(of: "\\b\(word)\\b", options: .regularExpression) != nil
-            }
+        let original = boardTokens(input)
+        let slope = tan(boardAngle(original) * .pi / 180)
+        let conditional = input.prefix(512).contains {
+            $0.text.count <= 256 && normalizeFuelText($0.text).range(of: paymentHint, options: .regularExpression) != nil
         }
 
+        let grades = original.filter {
+            normalizeFuelText($0.text).range(of: #"^S[ -]?\d{1,3}$"#, options: .regularExpression) != nil
+        }
         let labels = original.compactMap { token -> (Token, OcrFuelProduct)? in
-            guard let product = classifyProduct(normalizeFuelText(token.text)) else { return nil }
+            var name = normalizeFuelText(token.text)
+            if name == "DIESEL", let grade = grades.filter({ aligned(token, $0) && $0.left >= token.right })
+                .min(by: { $0.left < $1.left }) {
+                name += " " + normalizeFuelText(grade.text)
+            }
+            guard let product = classifyProduct(name) else { return nil }
             return (token, product)
         }
 
         var rawPrices: [(Token, Int64)] = []
         for token in original {
-            let trimmed = token.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.range(of: "^(?:R\\$ ?)?0?0[.,] ?0{2,3}$", options: .regularExpression) != nil {
-                continue
-            }
-            let candidates = PortablePriceOcr.parseCandidates(trimmed)
+            let candidates = PortablePriceOcr.parseCandidates(token.text)
             if !candidates.isEmpty {
                 for candidate in candidates {
                     rawPrices.append((token, candidate.priceMilli))
                 }
-            } else if trimmed.count == 3 && trimmed.allSatisfy({ $0 >= "0" && $0 <= "9" }) {
-                let recovered = "\(trimmed.prefix(1)),\(trimmed.dropFirst())"
+            } else if !labels.isEmpty, token.text.count == 3, token.text.allSatisfy({ $0 >= "0" && $0 <= "9" }) {
+                let recovered = "\(token.text.prefix(1)),\(token.text.dropFirst())"
                 if let milli = try? PortableMoney.parse(recovered) {
                     rawPrices.append((token, milli))
                 }
@@ -236,9 +310,6 @@ public enum FuelBoardOcr {
         for (valueToken, amount) in rawPrices {
             if !plausible(amount) {
                 unresolved = true
-                if !orphans.contains(amount) && orphans.count < maxOrphans {
-                    orphans.append(amount)
-                }
                 continue
             }
             var bestScore = Double.greatestFiniteMagnitude
@@ -250,13 +321,14 @@ public enum FuelBoardOcr {
                     bestProduct = product
                     break
                 }
-                let sameRow = abs(labelToken.cy - valueToken.cy) / h <= 0.75 && Double(valueToken.left) >= Double(labelToken.right) - h
+                let rowOffset = abs(valueToken.cy - labelToken.cy - slope * (valueToken.cx - labelToken.cx)) / h
+                let sameRow = rowOffset <= 0.75 && Double(valueToken.left) >= Double(labelToken.right) - h
                 let below = Double(valueToken.top) >= Double(labelToken.bottom) - h * 0.2
                     && (Double(valueToken.top) - Double(labelToken.bottom)) / h <= 2.0
                     && abs(labelToken.cx - valueToken.cx) <= Double(max(labelToken.right - labelToken.left, valueToken.right - valueToken.left)) * 0.75
                 let score: Double?
                 if sameRow {
-                    score = abs(labelToken.cy - valueToken.cy) / h + max(0.0, Double(valueToken.left - labelToken.right)) / (h * 20.0)
+                    score = rowOffset + max(0.0, Double(valueToken.left - labelToken.right)) / (h * 20.0)
                 } else if below {
                     score = 1.0 + max(0.0, Double(valueToken.top - labelToken.bottom)) / h + abs(labelToken.cx - valueToken.cx) / (h * 10.0)
                 } else {
@@ -280,13 +352,14 @@ public enum FuelBoardOcr {
         }
 
         var conflicts: Set<OcrFuelProduct> = []
-        for (fuel, amounts) in assignedByFuel {
+        for fuel in assignedByFuel.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            let amounts = assignedByFuel[fuel] ?? []
             if amounts.count == 1, let single = amounts.first {
                 rows.append(Row(product: fuel, amountMilli: single))
             } else {
                 unresolved = true
                 conflicts.insert(fuel)
-                for amount in amounts {
+                for amount in rawPrices.map({ $0.1 }) where amounts.contains(amount) {
                     if !orphans.contains(amount) && orphans.count < maxOrphans {
                         orphans.append(amount)
                     }
@@ -299,7 +372,67 @@ public enum FuelBoardOcr {
             conditional: conditional,
             unresolved: unresolved,
             orphans: orphans,
-            conflictingProducts: conflicts
+            conflictingProducts: conflicts,
+            competingAmounts: assignedByFuel.filter { conflicts.contains($0.key) }
+        )
+    }
+
+    /// Each view casts at most one vote per product. Never infer trust from repeated reads.
+    public static func reconcile(_ views: [Result]) -> Result {
+        guard (1...maxViews).contains(views.count) else {
+            return Result(rows: [], conditional: views.contains { $0.conditional }, unresolved: true)
+        }
+        let assigned = views.flatMap(\.rows)
+        let counts = Dictionary(grouping: assigned, by: { $0 }).mapValues(\.count)
+        let doubted = Set(views.flatMap(\.conflictingProducts))
+        var competing: [OcrFuelProduct: Set<Int64>] = [:]
+        for view in views {
+            for (fuel, values) in view.competingAmounts {
+                competing[fuel, default: []].formUnion(values)
+            }
+        }
+        var manual = views.flatMap(\.orphans)
+        var rows: [Row] = []
+        var conflicts: Set<OcrFuelProduct> = []
+        var visited: Set<OcrFuelProduct> = []
+        for fuel in assigned.map(\.product) + doubted.sorted(by: { $0.rawValue < $1.rawValue })
+            where visited.insert(fuel).inserted {
+            let amounts = views.compactMap { view -> Int64? in
+                let matches = view.rows.filter { $0.product == fuel }
+                return matches.count == 1 ? matches.first?.amountMilli : nil
+            }
+            let votes = Dictionary(grouping: amounts, by: { $0 }).mapValues(\.count)
+            if let winner = votes.max(by: { $0.value < $1.value }),
+               votes.values.filter({ $0 == winner.value }).count == 1, plausible(winner.key) {
+                let explained = (competing[fuel] ?? []).allSatisfy { rival in
+                    rival == winner.key || counts.contains { row, count in
+                        count >= 2 && row.product != fuel && row.amountMilli == rival
+                    }
+                }
+                let lone = winner.value == 1 && votes.count == 1 && !doubted.contains(fuel)
+                if lone || (winner.value >= 2 && explained) {
+                    rows.append(Row(product: fuel, amountMilli: winner.key))
+                    continue
+                }
+            }
+            conflicts.insert(fuel)
+            manual += amounts
+        }
+        for row in rows where rows.contains(where: { other in
+            row.product != other.product && row.amountMilli == other.amountMilli &&
+                !views.contains { $0.rows.contains(row) && $0.rows.contains(other) }
+        }) {
+            conflicts.insert(row.product)
+            manual.append(row.amountMilli)
+        }
+        var seen: Set<Int64> = []
+        return Result(
+            rows: rows.filter { !conflicts.contains($0.product) },
+            conditional: views.contains { $0.conditional },
+            unresolved: !conflicts.isEmpty || views.contains { $0.unresolved },
+            orphans: Array(manual.filter { seen.insert($0).inserted }.prefix(maxOrphans)),
+            conflictingProducts: conflicts,
+            competingAmounts: competing.filter { conflicts.contains($0.key) }
         )
     }
 
@@ -312,10 +445,9 @@ public enum FuelBoardOcr {
             return .ethanol
         }
         if normalized.contains("DIESEL") {
-            if normalized.contains("S10") || normalized.contains("S 10") || normalized.contains("S-10") {
-                return .dieselS10
-            }
-            return .dieselS500
+            if normalized.range(of: #"\bS[ -]?10\b"#, options: .regularExpression) != nil { return .dieselS10 }
+            if normalized.range(of: #"\bS[ -]?500\b"#, options: .regularExpression) != nil { return .dieselS500 }
+            return normalized.range(of: #"\bS[ -]?\d+"#, options: .regularExpression) == nil ? .dieselS500 : nil
         }
         if normalized.contains("GNV") || normalized.contains("GAS NATURAL") {
             return .cng
@@ -374,12 +506,25 @@ public enum FuelBoardFraming {
 
     public static func locate(tokens: [FuelBoardOcr.Token], width: Int, height: Int) -> Frame? {
         if width <= 0 || height <= 0 { return nil }
-        let usable = tokens.prefix(512).filter { $0.right > $0.left && $0.bottom > $0.top && $0.text.count <= 256 }
-        let prices = usable.filter { !PortablePriceOcr.parseCandidates($0.text).isEmpty }
-        if prices.isEmpty { return nil }
+        let usable = FuelBoardOcr.boardTokens(tokens)
         let labels = usable.filter { FuelBoardOcr.isFuelLabel($0.text) }
-        if labels.isEmpty && prices.count < 2 { return nil }
-        let box = prices + labels
+        let prices = usable.filter { token in
+            if PortablePriceOcr.parseCandidates(token.text).contains(where: { (1_000..<15_000).contains($0.priceMilli) }) {
+                return true
+            }
+            return token.text.count == 3 && token.text.allSatisfy(\.isNumber) && labels.contains { label in
+                token.left >= label.left && abs(label.cy - token.cy) <= Double(max(label.height, token.height)) * 1.5
+            }
+        }
+        guard !prices.isEmpty else { return nil }
+        let near = labels.filter { label in
+            prices.contains { abs(label.cy - $0.cy) <= Double(max(label.height, $0.height)) * 3 &&
+                abs(label.cx - $0.cx) <= Double(width) * 0.65 }
+        }
+        if near.isEmpty && !prices.contains(where: { a in prices.contains { b in a.right <= b.left || a.bottom <= b.top } }) {
+            return nil
+        }
+        let box = prices + near
         let left = max(0, box.map { $0.left }.min() ?? 0)
         let top = max(0, box.map { $0.top }.min() ?? 0)
         let right = min(width, box.map { $0.right }.max() ?? width)
@@ -393,15 +538,18 @@ public enum FuelBoardFraming {
             right: right,
             bottom: bottom,
             priceHeight: medianHeight,
-            angleDegrees: 0.0,
-            labeled: !labels.isEmpty
+            angleDegrees: FuelBoardOcr.boardAngle(usable),
+            labeled: !near.isEmpty
         )
     }
 
     public static func zoomFor(frame: Frame, maxSide: Int = 2048, digitHeight: Int = targetPriceHeight) -> Double {
         let floorVal = digitHeight >= targetPriceHeight ? 1.0 : minZoom
         let wanted = min(maxZoom, max(floorVal, Double(digitHeight) / Double(max(1, frame.priceHeight))))
-        let fit = Double(maxSide) / Double(max(1, max(frame.width, frame.height)))
+        let radians = frame.angleDegrees * .pi / 180
+        let uprightWidth = Double(frame.width) * abs(cos(radians)) + Double(frame.height) * abs(sin(radians))
+        let uprightHeight = Double(frame.height) * abs(cos(radians)) + Double(frame.width) * abs(sin(radians))
+        let fit = Double(maxSide) / max(1, uprightWidth, uprightHeight)
         return min(wanted, fit)
     }
 }
@@ -436,11 +584,13 @@ public enum LiveBoardZoom {
         public let ratio: Double
         public let seen: Int
         public let missed: Int
+        public let previous: Board?
 
-        public init(ratio: Double, seen: Int = 0, missed: Int = 0) {
+        public init(ratio: Double, seen: Int = 0, missed: Int = 0, previous: Board? = nil) {
             self.ratio = ratio
             self.seen = seen
             self.missed = missed
+            self.previous = previous
         }
     }
 
@@ -451,21 +601,24 @@ public enum LiveBoardZoom {
             let missed = min(state.missed + 1, releaseAnalyses)
             return State(ratio: missed >= releaseAnalyses ? wide : state.ratio, seen: 0, missed: missed)
         }
-        let seen = min(state.seen + 1, confirmAnalyses)
-        if seen < confirmAnalyses {
-            return State(ratio: state.ratio, seen: seen, missed: 0)
-        }
-        let fill = max(board.right - board.left, board.bottom - board.top)
-        let extent = 2.0 * max(
-            abs(board.left - 0.5),
-            abs(board.right - 0.5),
-            abs(board.top - 0.5),
-            abs(board.bottom - 0.5)
-        )
+        let first = State(ratio: state.ratio, seen: 1, previous: board)
+        guard let previous = state.previous, previous.left < board.right, previous.right > board.left,
+              previous.top < board.bottom, previous.bottom > board.top else { return first }
+
+        // Compare only overlapping sightings at this zoom. A missed edge must not crop away another price.
+        let held = State(ratio: state.ratio, seen: min(state.seen + 1, confirmAnalyses), previous: board)
+        guard held.seen >= confirmAnalyses else { return held }
+        let left = min(previous.left, board.left)
+        let right = max(previous.right, board.right)
+        let top = min(previous.top, board.top)
+        let bottom = max(previous.bottom, board.bottom)
+        let fill = max(right - left, bottom - top)
+        let extent = 2.0 * max(abs(left - 0.5), abs(right - 0.5), abs(top - 0.5), abs(bottom - 0.5))
         let rawTarget = state.ratio * min(targetFill / max(0.01, fill), edgeLimit / max(0.01, extent))
         let target = min(ceiling, max(wide, rawTarget))
         let atBound = target == wide || target == ceiling
-        let moves = abs(target - state.ratio) / max(0.01, state.ratio) > hysteresis || (atBound && target != state.ratio)
-        return State(ratio: moves ? target : state.ratio, seen: seen, missed: 0)
+        let restoresMargin = extent > edgeLimit && target < state.ratio
+        let moves = abs(target - state.ratio) / max(0.01, state.ratio) > hysteresis || atBound || restoresMargin
+        return moves && target != state.ratio ? State(ratio: target) : held
     }
 }

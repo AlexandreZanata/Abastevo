@@ -2,6 +2,29 @@ import XCTest
 @testable import AnpFuelCore
 
 final class PortableOcrAndFramingTests: XCTestCase {
+    func testReconcileRequiresIndependentAssignmentsAndUnambiguousAmounts() {
+        let gas = FuelBoardOcr.Row(product: .gasolineRegular, amountMilli: 5990)
+        let other = FuelBoardOcr.Row(product: .gasolineRegular, amountMilli: 5890)
+        let ethanol = FuelBoardOcr.Row(product: .ethanol, amountMilli: 5890)
+        func reading(_ rows: [FuelBoardOcr.Row]) -> FuelBoardOcr.Result {
+            .init(rows: rows, conditional: false, unresolved: false)
+        }
+        let tied = FuelBoardOcr.reconcile([reading([gas]), reading([other])])
+        XCTAssertTrue(tied.rows.isEmpty)
+        XCTAssertEqual(tied.orphans, [5990, 5890])
+        XCTAssertTrue(FuelBoardOcr.reconcile([reading([other]), reading([ethanol])]).rows.isEmpty)
+        let ambiguous = FuelBoardOcr.Result(
+            rows: [], conditional: true, unresolved: true, conflictingProducts: [.gasolineRegular],
+            competingAmounts: [.gasolineRegular: [5990, 5890]]
+        )
+        XCTAssertTrue(FuelBoardOcr.reconcile([reading([gas]), reading([gas]), ambiguous]).rows.isEmpty)
+        let both = reading([gas, ethanol])
+        let result = FuelBoardOcr.reconcile([both, both, ambiguous])
+        XCTAssertEqual(result.rows, [gas, ethanol])
+        XCTAssertTrue(result.conditional)
+        XCTAssertTrue(result.unresolved)
+    }
+
     func testPriceOcrPreservesOrderWithoutAutoMinimum() {
         let text = "GASOLINA R$ 6,199\nETANOL 4,090\nDIESEL S10 R$ 6,299"
         let candidates = PortablePriceOcr.parseCandidates(text)
@@ -42,5 +65,92 @@ final class PortableOcrAndFramingTests: XCTestCase {
             let s2 = LiveBoardZoom.next(state: s1, board: board, minRatio: 1.0, maxRatio: 5.0)
             XCTAssertGreaterThan(s2.ratio, 1.0)
         }
+    }
+}
+
+extension PortableOcrAndFramingTests {
+    private func box(_ text: String, _ x: Int, _ y: Int = 0, height: Int = 32, angle: Double = 0) -> FuelBoardOcr.Token {
+        FuelBoardOcr.Token(text: text, left: x, top: y, right: x + 100, bottom: y + height, angle: angle)
+    }
+
+    func testDisplayedThousandthsUseOnlyVisibleDigits() {
+        let cases: [([FuelBoardOcr.Token], Int64)] = [
+            ([box("5,99⁹", 180)], 5999),
+            ([box("6.11²", 180)], 6112),
+            ([box("5,98", 180), box("7", 282, height: 19)], 5987),
+            ([box("5,98", 180), box("7", 282)], 5980),
+            ([box("6 , 387/L", 180)], 6387),
+        ]
+        for (parts, amount) in cases {
+            let result = FuelBoardOcr.associate(tokens: [box("Gasolina", 0)] + parts)
+            XCTAssertEqual(result.rows, [.init(product: .gasolineRegular, amountMilli: amount)])
+            XCTAssertTrue(result.orphans.isEmpty)
+        }
+    }
+
+    func testTotalsDatesDiscountsAndVolumesCannotBecomeSuggestionsOrCrops() {
+        let cases = [
+            [box("VALOR TOTAL 7,20", 120)], [box("09.12.2026", 120)],
+            [box("FONE", 120), box("5.999", 240)], [box("4,50%", 120)],
+            [box("VOLUME", 120), box("6,25", 240)], [box("5,10 L", 120)],
+            [box("2,50", 120), box("%", 225)], [box("Desconto R$ 1,50", 120)],
+            [box("6,9999", 120)], [box("6,15 litros", 120)]
+        ]
+        for parts in cases {
+            let tokens = [box("Gasolina", 0)] + parts
+            let result = FuelBoardOcr.associate(tokens: tokens)
+            XCTAssertTrue(result.rows.isEmpty && result.orphans.isEmpty)
+            XCTAssertNil(FuelBoardFraming.locate(tokens: tokens, width: 640, height: 360))
+        }
+        let mixed = FuelBoardOcr.associate(tokens: [box("Desconto", 0), box("1,40", 110), box("Etanol", 240), box("4,50", 360)])
+        XCTAssertTrue(mixed.conditional)
+        XCTAssertEqual(mixed.rows, [.init(product: .ethanol, amountMilli: 4500)])
+    }
+
+    func testMeasuredTextAnglePreventsAValueMovingToAnAdjacentFuel() {
+        let tokens = [
+            box("ETANOL", 10, 90, angle: -9), box("4,30", 350, 36, angle: -9),
+            box("GASOLINA", 10, 150, angle: -9), box("5,99", 350, 96, angle: -9)
+        ]
+        let result = FuelBoardOcr.associate(tokens: tokens)
+        XCTAssertEqual(result.rows, [.init(product: .ethanol, amountMilli: 4300), .init(product: .gasolineRegular, amountMilli: 5990)])
+        XCTAssertEqual(FuelBoardFraming.locate(tokens: tokens, width: 600, height: 300)?.angleDegrees, -9)
+    }
+
+    func testDieselGradeIsNotAPriceAndAnUnknownGradeStaysManual() {
+        for (grade, fuel) in [("10", OcrFuelProduct.dieselS10), ("500", .dieselS500)] {
+            let tokens = [box("DIESEL", 0), box("S", 110), box(grade, 220), box("6,55", 340)]
+            XCTAssertEqual(FuelBoardOcr.associate(tokens: tokens).rows, [.init(product: fuel, amountMilli: 6550)])
+        }
+        XCTAssertTrue(FuelBoardOcr.associate(tokens: [box("DIESEL S50", 0), box("6,55", 140)]).rows.isEmpty)
+        XCTAssertTrue(FuelBoardOcr.associate(tokens: [box("379", 190)]).orphans.isEmpty)
+    }
+
+    func testCompetingPricesNeverPickTheCheapestOrAnImplausibleValue() {
+        let result = FuelBoardOcr.associate(tokens: [
+            box("ETANOL", 0), box("DINHEIRO", 120), box("3,99", 235), box("CARTÃO", 360), box("4.100", 475),
+            box("17,57", 600)
+        ])
+        XCTAssertTrue(result.rows.isEmpty && result.conditional && result.unresolved)
+        XCTAssertEqual(result.conflictingProducts, [.ethanol])
+        XCTAssertEqual(Set(result.orphans), [3990, 4100])
+    }
+}
+
+extension PortableOcrAndFramingTests {
+    func testZoomHoldsAcrossDisjointSightingsAndResetsAfterChangingTheLens() throws {
+        let first = try XCTUnwrap(LiveBoardZoom.Board(left: 0.2, top: 0.2, right: 0.3, bottom: 0.3))
+        let second = try XCTUnwrap(LiveBoardZoom.Board(left: 0.5, top: 0.5, right: 0.6, bottom: 0.6))
+        let start = LiveBoardZoom.next(state: .init(ratio: 1), board: first, minRatio: 1, maxRatio: 5)
+        let held = LiveBoardZoom.next(state: start, board: second, minRatio: 1, maxRatio: 5)
+        XCTAssertEqual(held.ratio, 1)
+        let zoomed = LiveBoardZoom.next(state: held, board: second, minRatio: 1, maxRatio: 5)
+        XCTAssertGreaterThan(zoomed.ratio, 1)
+        XCTAssertEqual(zoomed.seen, 0)
+        XCTAssertNil(zoomed.previous)
+        let wide = (0..<LiveBoardZoom.releaseAnalyses).reduce(zoomed) { state, _ in
+            LiveBoardZoom.next(state: state, board: nil, minRatio: 1, maxRatio: 5)
+        }
+        XCTAssertEqual(wide.ratio, 1)
     }
 }

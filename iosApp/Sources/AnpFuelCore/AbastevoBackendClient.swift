@@ -186,7 +186,32 @@ public struct NearbyStationMatch: Sendable {
     public let municipalityCode: String?
     public let state: BrazilianState?
     public let distanceMeters: Double
-    public let hasMapPin: Bool
+    public let station: StationRecord
+    public var hasMapPin: Bool { station.pinTier.allowsMapPin }
+}
+
+/// B-BR-LOC-01. Count plausible branches across municipal borders before
+/// filtering by city. Same-name stations with distinct identifiers stay distinct.
+public struct PhotoStationChoices: Sendable {
+    public let candidates: [NearbyStationMatch]
+    public let suggestion: NearbyStationMatch?
+
+    public init(matches: [NearbyStationMatch], accuracy: Double, city: Municipality?) {
+        let margin = accuracy.isFinite && accuracy > 0 ? accuracy : 0
+        var seen: Set<String> = []
+        let pinned = matches.filter { $0.hasMapPin && (0...(250 + margin)).contains($0.distanceMeters) }
+            .sorted { $0.distanceMeters < $1.distanceMeters }
+            .filter { seen.insert($0.stationId.lowercased()).inserted }
+        let plausible = pinned.filter { $0.distanceMeters <= 100 + margin }
+        let local = pinned.filter { city != nil && $0.state == city?.state && $0.municipalityCode == city?.ibgeCode }
+        candidates = local
+        if margin > 0, margin <= 50, plausible.count == 1, let nearest = plausible.first,
+           nearest.distanceMeters + margin <= 100, local.first?.stationId == nearest.stationId {
+            suggestion = nearest
+        } else {
+            suggestion = nil
+        }
+    }
 }
 
 public struct StationDirectoryPage: Sendable {
@@ -458,11 +483,10 @@ public final class AbastevoHttpClient: AuthAccountApi {
                   let distance = row.distanceM, (0...15000).contains(distance) else {
                 throw HttpClientError.invalidJson
             }
-            let hasPoint = row.coordinates.map { (-90...90).contains($0.lat) && (-180...180).contains($0.lon) } ?? false
             return NearbyStationMatch(
                 stationId: row.stationId, municipalityCode: row.municipalityCode,
                 state: row.state.flatMap { BrazilianState(rawValue: $0) }, distanceMeters: distance,
-                hasMapPin: hasPoint && CoordinatePinTier(rawValue: row.locationQuality)?.allowsMapPin == true
+                station: Self.stationRecord(row, municipalityCode: row.municipalityCode ?? "")
             )
         }.sorted { $0.distanceMeters < $1.distanceMeters }
     }
@@ -812,29 +836,33 @@ extension AbastevoHttpClient {
                   row.municipalityCode == municipality.ibgeCode, row.state == municipality.state.rawValue else {
                 throw HttpClientError.invalidJson
             }
-            let coordinates = row.coordinates.flatMap { point in
-                (-90...90).contains(point.lat) && (-180...180).contains(point.lon) ? point : nil
-            }
-            let tier = CoordinatePinTier(rawValue: row.locationQuality)
-            let pin = tier?.allowsMapPin == true ? coordinates : nil
-            let address = [row.address?.street, row.address?.number].compactMap { $0 }.joined(separator: ", ")
-            return StationRecord(
-                id: row.stationId,
-                cnpj: row.cnpjNormalized ?? "",
-                name: row.displayName,
-                brand: "",
-                address: address,
-                neighborhood: row.address?.district ?? "",
-                municipalityCode: municipality.ibgeCode,
-                latitude: pin?.lat ?? 0,
-                longitude: pin?.lon ?? 0,
-                pinTier: pin == nil ? .cityCentroid : tier ?? .cityCentroid,
-                officialPricesMilli: [:],
-                officialDateLabel: "",
-                communityObservations: []
-            )
+            return Self.stationRecord(row, municipalityCode: municipality.ibgeCode)
         }
         return StationDirectoryPage(stations: stations, nextCursor: page.nextCursor)
+    }
+
+    private static func stationRecord(_ row: StationWire, municipalityCode: String) -> StationRecord {
+        let coordinates = row.coordinates.flatMap { point in
+            (-90...90).contains(point.lat) && (-180...180).contains(point.lon) ? point : nil
+        }
+        let tier = CoordinatePinTier(rawValue: row.locationQuality)
+        let pin = tier?.allowsMapPin == true ? coordinates : nil
+        let address = [row.address?.street, row.address?.number].compactMap { $0 }.joined(separator: ", ")
+        return StationRecord(
+            id: row.stationId,
+            cnpj: row.cnpjNormalized ?? "",
+            name: row.displayName,
+            brand: "",
+            address: address,
+            neighborhood: row.address?.district ?? "",
+            municipalityCode: municipalityCode,
+            latitude: pin?.lat ?? 0,
+            longitude: pin?.lon ?? 0,
+            pinTier: pin == nil ? .cityCentroid : tier ?? .cityCentroid,
+            officialPricesMilli: [:],
+            officialDateLabel: "",
+            communityObservations: []
+        )
     }
 
     static func decodeOfficialPrices(_ data: Data, stationId: String) throws -> [OfficialStationPrice] {

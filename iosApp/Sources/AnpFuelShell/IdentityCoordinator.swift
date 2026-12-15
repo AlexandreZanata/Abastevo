@@ -379,12 +379,15 @@ public final class IdentityCoordinator: ObservableObject {
 
     /// Requests a two-minute camera window for evidence; nil keeps the photo as local OCR input only.
     public func authorizePhotoCapture(stationId: String) async -> PhotoCaptureGrant? {
-        guard !isOfflineProbe(), CommunityWire.isUuid(stationId) else { return nil }
+        guard !isOfflineProbe(), CommunityWire.isUuid(stationId), let owner = transport.ownerScope() else { return nil }
+        let currentOrigin = origin
         do {
             let grant = try await client.authorizePhotoCapture(
                 stationId: stationId,
-                clientCaptureId: UUID().uuidString.lowercased()
+                clientCaptureId: UUID().uuidString.lowercased(),
+                expectedOwnerScope: owner
             )
+            guard origin == currentOrigin, owner == transport.ownerScope() else { return nil }
             identityNotice = nil
             return grant
         } catch {

@@ -1,10 +1,23 @@
 import SwiftUI
+import Foundation
+import Combine
+import CoreGraphics
 import AnpFuelCore
 #if canImport(PhotosUI)
 import PhotosUI
+import CoreTransferable
+import UniformTypeIdentifiers
 #endif
 #if canImport(Vision)
 import Vision
+#endif
+#if canImport(ImageIO)
+import ImageIO
+#endif
+#if os(iOS) && canImport(AVFoundation)
+import AVFoundation
+import CoreMedia
+import CoreVideo
 #endif
 #if os(iOS) && canImport(UIKit)
 import UIKit
@@ -207,216 +220,469 @@ public struct CommunityRootView: View {
     }
 }
 
+@MainActor
 public struct CapturePriceSheetView: View {
+    @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
 
-    @State private var selectedStationId: String = ""
-    @State private var selectedFuel: FuelProduct = .gasolineRegular
-    @State private var selectedCondition: PriceConditionKind = .standard
-    @State private var priceInputText: String = ""
-    @State private var rawPhotoData: Data?
-    @State private var photoMime: String = "image/jpeg"
-    @State private var ocrCandidates: [PortablePriceOcr.OcrCandidate] = []
-    @State private var ocrAssociationSummary: String?
-    @State private var statusBanner: String?
-    @State private var draftSaved = false
-    @State private var showCameraPicker = false
-    @State private var photoGrant: PhotoCaptureGrant?
-    @State private var photoCapturedAtMillis: Int64?
-    @State private var photoIsEvidence = false
-    @State private var isAuthorizingCamera = false
-    @State private var zoomState = LiveBoardZoom.State(ratio: 1.0)
+    @State private var target: StationRecord?
+    @State private var candidates: [NearbyStationMatch] = []
+    @State private var suggestion: NearbyStationMatch?
+    @State private var locating = false
+    @State private var manualChoice = false
+    @State private var didTryLocation = false
+    @State private var lookup: Task<Void, Never>?
+    @State private var selectedFuel: FuelProduct
+    @State private var condition: PriceConditionKind = .standard
+    @State private var price = ""
+    @State private var evidence: Evidence?
+    @State private var suggestions: FuelBoardOcr.Result?
+    @State private var analyzing = false
+    @State private var generation = UUID()
+    @State private var showCamera = false
+    @State private var showCity = false
+    @State private var showChange = false
+    @State private var showReview = false
+    @State private var notice: String?
+    @State private var saved: CommunityOutboxItem?
     #if canImport(PhotosUI)
-    @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var photoItem: PhotosPickerItem?
+    #endif
+    #if canImport(ImageIO)
+    @State private var preview: CGImage?
     #endif
 
+    private struct Evidence {
+        let bytes: Data
+        let capturedAt: Int64
+        let grant: PhotoCaptureGrant
+        let owner: String
+        let origin: String
+    }
+
+    public init(viewModel: AppStateViewModel, station: StationRecord? = nil) {
+        self.viewModel = viewModel
+        _target = State(initialValue: station.flatMap { CommunityWire.isUuid($0.id) ? $0 : nil })
+        _selectedFuel = State(initialValue: viewModel.snapshot.selectedFuel)
+    }
+
     public var body: some View {
-        let cityStations = viewModel.stations
         NavigationStack {
             Form {
-                Section(String(localized: "capture.station_fuel")) {
-                    Picker(String(localized: "capture.station"), selection: $selectedStationId) {
-                        ForEach(cityStations) { st in
-                            Text(st.name).tag(st.id)
-                        }
-                    }
-                    Picker(String(localized: "android.map_filter_fuel"), selection: $selectedFuel) {
-                        ForEach(FuelProduct.allCases) { fuel in
-                            Text(fuel.localizedName).tag(fuel)
-                        }
-                    }
-                    Picker(String(localized: "capture.condition"), selection: $selectedCondition) {
-                        ForEach(PriceConditionKind.allCases) { cond in
-                            Text(cond.localizedLabel).tag(cond)
-                        }
-                    }
-                }
-
-                Section(String(localized: "capture.board_photo")) {
-                    HStack(spacing: 10) {
-                        #if os(iOS)
-                        Button {
-                            openEvidenceCamera()
-                        } label: {
-                            Label(isAuthorizingCamera ? String(localized: "capture.authorizing") : String(localized: "capture.camera"), systemImage: "camera.fill")
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(isAuthorizingCamera || selectedStationId.isEmpty)
-                        #endif
-
-                        #if canImport(PhotosUI)
-                        PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                            Label(String(localized: "capture.gallery"), systemImage: "photo.on.rectangle")
-                        }
-                        .buttonStyle(.bordered)
-                        .onChange(of: selectedPhotoItem) { _, newItem in
-                            guard let newItem = newItem else { return }
-                            Task {
-                                if let data = try? await newItem.loadTransferable(type: Data.self) {
-                                    await processPhotoBytes(data, mime: "image/jpeg", fromCamera: false)
-                                }
-                            }
-                        }
-                        #endif
-
-                        Button(String(localized: "capture.simulate_ocr")) {
-                            let sampleBoard = "GASOLINA COMUM R$ 5,899\nETANOL R$ 3,890\nDIESEL S10 R$ 6,149"
-                            runTextOcr(sampleBoard)
-                        }
-                        .buttonStyle(.bordered)
-                    }
-
-                    if let data = rawPhotoData {
-                        if photoIsEvidence {
-                            Text(String(localized: "capture.evidence_photo", defaultValue: "Photo authorized as evidence (\((data.count / 1024).formatted()) KiB). It will be compressed without metadata and expires after 24 hours."))
-                                .font(.caption)
-                                .foregroundStyle(AbastevoTheme.accentLight)
-                        } else {
-                            Text(String(localized: "capture.local_photo"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if let notice = viewModel.identity.identityNotice, photoGrant == nil, rawPhotoData != nil {
-                        Text(notice)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    if !ocrCandidates.isEmpty {
-                        Text(String(localized: "capture.candidates"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack {
-                                ForEach(ocrCandidates) { cand in
-                                    Button(AbastevoTheme.formatBrlMilli(cand.priceMilli)) {
-                                        priceInputText = priceInputValue(cand.priceMilli)
-                                    }
-                                    .buttonStyle(.bordered)
-                                }
-                            }
-                        }
-                    }
-                    if let summary = ocrAssociationSummary {
-                        Text(summary).font(.caption2).foregroundStyle(.secondary)
-                    }
-                }
-
-                Section(String(localized: "capture.observed_price")) {
-                    TextField(String(localized: "capture.price_example", defaultValue: "For example: \(priceInputValue(5_899))"), text: $priceInputText)
-                        #if os(iOS)
-                        .keyboardType(.decimalPad)
-                        #endif
-                    let code = PortableMoney.code(of: PortableMoney.canonicalUserInput(priceInputText))
-                    Text(priceValidationLabel(code))
-                        .font(.caption)
-                        .foregroundStyle(code == "ok" ? AbastevoTheme.accentLight : .secondary)
-                }
-
-                Section(String(localized: "capture.location_check")) {
-                    Button {
-                        Task { await viewModel.requestOneShotDeviceLocation() }
-                    } label: {
-                        Label(String(localized: "capture.location_request"), systemImage: "location.fill")
-                    }
-                    if let risk = viewModel.lastLocationRisk {
-                        Text(String(localized: "capture.location_status", defaultValue: "Status: \(locationLabel(risk.verdict)) · Accuracy: \(locationLabel(risk.accuracy)) · Freshness: \(locationLabel(risk.freshness))"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                if let banner = statusBanner {
+                stationSection
+                if target != nil && saved == nil {
+                    photoSection
+                    priceSection
+                    locationSection
                     Section {
-                        Text(banner).font(.subheadline.bold())
+                        Button {
+                            showReview = true
+                        } label: {
+                            Text(String(localized: "capture.review"))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AbastevoTheme.ink)
+                        .disabled(!ready)
                     }
                 }
-
-                Section {
-                    Button {
-                        guard let st = cityStations.first(where: { $0.id == selectedStationId }) ?? cityStations.first else {
-                            return
-                        }
-                        switch viewModel.submitPriceContribution(
-                            station: st,
-                            product: selectedFuel,
-                            priceText: priceInputText,
-                            condition: selectedCondition,
-                            evidencePhoto: photoIsEvidence ? rawPhotoData : nil,
-                            photoMime: photoMime,
-                            photoCapturedAtMillis: photoCapturedAtMillis,
-                            photoGrant: photoGrant
-                        ) {
-                        case .success(let item):
-                            IosHaptics.success()
-                            statusBanner = IdentityCoordinator.statusLabel(for: item)
-                            rawPhotoData = nil
-                            photoIsEvidence = false
-                            photoGrant = nil
-                            draftSaved = true
-                        case .failure(let errorMsg):
-                            IosHaptics.warning()
-                            statusBanner = errorMsg.localizedDescription
-                        }
-                    } label: {
-                        Text(String(localized: "capture.submit"))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.accentLight)
-                    .disabled(draftSaved || cityStations.isEmpty)
+                if let item = saved {
+                    let latest = viewModel.identity.outboxItems.first { $0.id == item.id } ?? item
+                    Section { Text(IdentityCoordinator.statusLabel(for: latest)).font(.headline) }
+                } else if let notice {
+                    Section { Text(notice).foregroundStyle(.secondary) }
                 }
             }
+            .privacySensitive()
             .navigationTitle(String(localized: "android.capture_screen_title"))
-            .onAppear {
-                if selectedStationId.isEmpty, let first = cityStations.first {
-                    selectedStationId = first.id
-                }
-                selectedFuel = viewModel.snapshot.selectedFuel
-            }
-            .onChange(of: selectedStationId) { _, newStation in
-                if let grant = photoGrant, grant.stationId.lowercased() != newStation.lowercased() {
-                    photoIsEvidence = false
-                }
-            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    Button(String(localized: "android.feed_close")) {
+                        generation = UUID()
+                        dismiss()
+                    }
                 }
             }
-            #if os(iOS) && canImport(UIKit)
-            .sheet(isPresented: $showCameraPicker) {
-                IosCameraCaptureView { imageData in
-                    Task { await processPhotoBytes(imageData, mime: "image/jpeg", fromCamera: true) }
+            .sheet(isPresented: $showCity) {
+                LocationPickerSheetView(viewModel: viewModel)
+            }
+            #if os(iOS) && canImport(AVFoundation)
+            .fullScreenCover(isPresented: $showCamera) {
+                if let target {
+                    let token = generation
+                    BoardCameraView(viewModel: viewModel, station: target) { data, instant, grant, owner, origin in
+                        guard generation == token, self.target?.id == target.id,
+                              origin == viewModel.snapshot.apiEnvironment.origin,
+                              owner == viewModel.identity.signedTransport.ownerScope() else { return }
+                        clearReading()
+                        if let grant, let owner, grant.admits(stationId: target.id, capturedAtMillis: instant) {
+                            evidence = Evidence(bytes: data, capturedAt: instant, grant: grant, owner: owner, origin: origin)
+                        }
+                        analyze(data, token: generation)
+                    }
                 }
             }
+            #endif
+            .onAppear {
+                if !didTryLocation && target == nil {
+                    didTryLocation = true
+                    locate()
+                }
+            }
+            .onDisappear { cancelLookup() }
+            .onChange(of: viewModel.snapshot.selectedMunicipalityCode) { _, code in
+                if target?.municipalityCode == code || (target == nil && (locating || candidates.first?.municipalityCode == code)) { return }
+                changeStation()
+            }
+            .onChange(of: viewModel.snapshot.apiEnvironment.origin) { _, _ in changeStation() }
+            .onChange(of: viewModel.currentAccountIdOrNil) { _, _ in changeStation() }
+            .alert(String(localized: "capture.change_title"), isPresented: $showChange) {
+                Button(String(localized: "capture.discard_change"), role: .destructive) { changeStation() }
+                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            } message: {
+                Text(String(localized: "capture.change_body"))
+            }
+            .alert(String(localized: "capture.review"), isPresented: $showReview) {
+                Button(String(localized: "capture.submit")) { submit() }
+                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            } message: {
+                Text(reviewSummary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var stationSection: some View {
+        Section(String(localized: "capture.station")) {
+            if let target {
+                CaptureStationLabel(station: target)
+                if let suggestion, saved == nil {
+                    distance(suggestion)
+                }
+                if saved == nil {
+                    Button {
+                        if hasPhoto || !price.isEmpty { showChange = true } else { changeStation() }
+                    } label: {
+                        Label(suggestion == nil ? String(localized: "capture.change_station") : String(localized: "android.capture_not_this_station"), systemImage: "pencil")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            } else {
+                if locating {
+                    ProgressView(String(localized: "android.capture_locating_station"))
+                } else if !manualChoice {
+                    Button { locate() } label: {
+                        Label(String(localized: "android.capture_use_my_location"), systemImage: "location")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(viewModel.isOfflineSimulation)
+                }
+                ForEach(candidates, id: \.stationId) { match in
+                    Button {
+                        selectStation(match.station)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            CaptureStationLabel(station: match.station)
+                            distance(match)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                }
+                Button {
+                    cancelLookup()
+                    showCity = true
+                } label: {
+                    Label(viewModel.municipalityLabel, systemImage: "mappin.and.ellipse")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                if viewModel.selectedMunicipality != nil {
+                    NavigationLink {
+                        CaptureStationPicker(viewModel: viewModel, select: selectStation)
+                            .onAppear { cancelLookup() }
+                    } label: {
+                        Label(String(localized: "android.quality_reports_choose_station"), systemImage: "fuelpump.fill")
+                    }
+                }
+            }
+        }
+    }
+
+    private func distance(_ match: NearbyStationMatch) -> some View {
+        Text(String(localized: "android.capture_nearby_distance", defaultValue: "~\(Int(match.distanceMeters.rounded()).formatted()) m away"))
+            .font(.footnote)
+    }
+
+    private func cancelLookup() {
+        lookup?.cancel()
+        lookup = nil
+        locating = false
+    }
+
+    private func selectStation(_ station: StationRecord) {
+        guard CommunityWire.isUuid(station.id), station.municipalityCode == viewModel.selectedMunicipality?.ibgeCode else { return }
+        cancelLookup()
+        manualChoice = true
+        candidates = []
+        suggestion = nil
+        notice = nil
+        target = station
+    }
+
+    private func locate() {
+        guard target == nil, !manualChoice, !locating, !viewModel.isOfflineSimulation else { return }
+        let token = generation
+        locating = true
+        notice = nil
+        lookup = Task {
+            let choices = await viewModel.captureStationChoices()
+            guard !Task.isCancelled, token == generation, !manualChoice, target == nil else { return }
+            locating = false
+            guard let choices else {
+                notice = String(localized: "android.capture_location_unavailable")
+                return
+            }
+            candidates = choices.candidates
+            if let match = choices.suggestion {
+                suggestion = match
+                target = match.station
+            } else if candidates.isEmpty {
+                notice = String(localized: "android.capture_no_station_nearby")
+            }
+        }
+    }
+
+    private var hasPhoto: Bool {
+        #if canImport(ImageIO)
+        if preview != nil { return true }
+        #endif
+        return analyzing || evidence != nil || suggestions != nil
+    }
+
+    @ViewBuilder
+    private var photoSection: some View {
+        Section(String(localized: "capture.board_photo")) {
+            Text(String(localized: "capture.photo_tip")).font(.footnote).foregroundStyle(.secondary)
+            #if os(iOS) && canImport(AVFoundation)
+            Button {
+                showCamera = true
+            } label: {
+                Label(String(localized: "capture.camera"), systemImage: "camera.fill")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(analyzing)
+            #endif
+            #if canImport(PhotosUI) && canImport(Vision) && canImport(ImageIO)
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                Label(String(localized: "capture.gallery"), systemImage: "photo.on.rectangle")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .disabled(analyzing)
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                clearReading()
+                analyzing = true
+                let token = generation
+                Task {
+                    let reading = try? await item.loadTransferable(type: BoardVision.Reading.self)
+                    guard token == generation else { return }
+                    photoItem = nil
+                    showReading(reading)
+                }
+            }
+            #endif
+            if analyzing { ProgressView(String(localized: "capture.reading")) }
+            #if canImport(ImageIO)
+            if let preview, phase == .active {
+                Image(preview, scale: 1, label: Text(String(localized: "capture.board_photo")))
+                    .resizable().scaledToFit().frame(maxHeight: 260)
+            }
+            #endif
+            if let evidence {
+                Text(String(localized: "capture.evidence_photo", defaultValue: "Photo authorized as evidence (\((evidence.bytes.count / 1024).formatted()) KiB). It will be compressed without metadata and expires after 24 hours."))
+                    .font(.footnote)
+            } else if hasPhoto {
+                Text(String(localized: "capture.local_photo")).font(.footnote)
+            }
+            if hasPhoto {
+                Button(String(localized: "android.vehicle_remove_photo"), role: .destructive) { clearReading(keepPrice: true) }
+                    .buttonStyle(.bordered)
+            }
+            if let suggestions {
+                if suggestions.conditional {
+                    Label(String(localized: "android.capture_conditional_warning"), systemImage: "exclamationmark.triangle")
+                }
+                if !suggestions.rows.isEmpty || !suggestions.orphans.isEmpty {
+                    Text(String(localized: "capture.suggestions")).font(.footnote)
+                    ForEach(suggestions.rows, id: \.product) { row in
+                        let product = FuelProduct.fromOcr(row.product)
+                        Button {
+                            selectedFuel = product
+                            price = input(row.amountMilli)
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(product.localizedName).font(.headline)
+                                Text(AbastevoTheme.formatBrlMilli(row.amountMilli))
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    if !suggestions.orphans.isEmpty {
+                        Text(String(localized: "capture.unassigned")).font(.footnote)
+                        ForEach(suggestions.orphans, id: \.self) { value in
+                            Button(AbastevoTheme.formatBrlMilli(value)) { price = input(value) }
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                } else {
+                    Text(String(localized: "capture.read_failed")).font(.footnote)
+                }
+            }
+        }
+    }
+
+    private var priceCode: String { PortableMoney.code(of: PortableMoney.canonicalUserInput(price)) }
+
+    private var ready: Bool {
+        guard let target, CommunityWire.isUuid(target.id), !viewModel.isAuthWorking, !analyzing,
+              saved == nil, priceCode == "ok", CommunityWire.conditionWire(condition) != nil else { return false }
+        return evidence == nil || condition == .standard
+    }
+
+    @ViewBuilder
+    private var priceSection: some View {
+        Section(String(localized: "capture.review")) {
+            Picker(String(localized: "android.map_filter_fuel"), selection: $selectedFuel) {
+                ForEach(FuelProduct.allCases) { fuel in Text(fuel.localizedName).tag(fuel) }
+            }
+            Picker(String(localized: "capture.condition"), selection: $condition) {
+                ForEach(PriceConditionKind.allCases) { kind in Text(kind.localizedLabel).tag(kind) }
+            }
+            if CommunityWire.conditionWire(condition) == nil {
+                Text(String(localized: "community.price.pixUnavailable"))
+            } else if evidence != nil && condition != .standard {
+                Text(String(localized: "android.capture_conditional_warning"))
+            }
+            TextField(String(localized: "capture.price_example", defaultValue: "For example: \(input(5_899))"), text: $price)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+            Text(priceValidationLabel(priceCode))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var locationSection: some View {
+        Section(String(localized: "capture.location_check")) {
+            Button {
+                Task { await viewModel.requestOneShotDeviceLocation(forMap: false) }
+            } label: {
+                Label(String(localized: "capture.location_request"), systemImage: "location.fill")
+            }
+            .buttonStyle(.bordered)
+            if let risk = viewModel.lastLocationRisk {
+                Text(String(localized: "capture.location_status", defaultValue: "Status: \(locationLabel(risk.verdict)) · Accuracy: \(locationLabel(risk.accuracy)) · Freshness: \(locationLabel(risk.freshness))"))
+                    .font(.caption)
+            }
+        }
+    }
+
+    private var reviewSummary: String {
+        guard let target, let milli = try? PortableMoney.parse(PortableMoney.canonicalUserInput(price)) else { return "" }
+        let attachment = evidence == nil ? String(localized: "capture.no_upload") : String(localized: "capture.with_photo")
+        return [target.name, target.address, selectedFuel.localizedName, AbastevoTheme.formatBrlMilli(milli),
+                condition.localizedLabel, attachment].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    private func submit() {
+        guard ready, let target else { return }
+        if let evidence {
+            guard evidence.origin == viewModel.snapshot.apiEnvironment.origin,
+                  evidence.owner == viewModel.identity.signedTransport.ownerScope(),
+                  evidence.grant.admits(stationId: target.id, capturedAtMillis: evidence.capturedAt),
+                  Int64(Date().timeIntervalSince1970 * 1000) < evidence.grant.expiresAtMillis else {
+                notice = String(localized: "community.photo.grantInvalid")
+                return
+            }
+        }
+        switch viewModel.submitPriceContribution(
+            station: target, product: selectedFuel, priceText: price, condition: condition,
+            evidencePhoto: evidence?.bytes, photoMime: PortablePhoto.wireMime,
+            photoCapturedAtMillis: evidence?.capturedAt, photoGrant: evidence?.grant
+        ) {
+        case .success(let item):
+            IosHaptics.success()
+            saved = item
+            clearReading()
+        case .failure(let error):
+            IosHaptics.warning()
+            notice = error.localizedDescription
+        }
+    }
+
+    private func changeStation() {
+        cancelLookup()
+        manualChoice = true
+        suggestion = nil
+        candidates = []
+        clearReading()
+        showCamera = false
+        showReview = false
+        #if canImport(PhotosUI)
+        photoItem = nil
+        #endif
+        saved = nil
+        target = nil
+        condition = .standard
+        selectedFuel = viewModel.snapshot.selectedFuel
+    }
+
+    private func clearReading(keepPrice: Bool = false) {
+        generation = UUID()
+        if !keepPrice { price = "" }
+        evidence = nil
+        suggestions = nil
+        notice = nil
+        analyzing = false
+        #if canImport(ImageIO)
+        preview = nil
+        #endif
+    }
+
+    private func analyze(_ data: Data, token: UUID) {
+        analyzing = true
+        Task {
+            #if canImport(Vision) && canImport(ImageIO)
+            let reading = await Task.detached(priority: .userInitiated) { BoardVision.read(data) }.value
+            guard token == generation else { return }
+            showReading(reading)
+            #else
+            notice = String(localized: "capture.read_failed")
+            analyzing = false
             #endif
         }
     }
 
-    private func priceInputValue(_ milli: Int64) -> String {
+    #if canImport(Vision) && canImport(ImageIO)
+    private func showReading(_ reading: BoardVision.Reading?) {
+        analyzing = false
+        preview = reading?.preview
+        suggestions = reading?.result
+        if reading == nil {
+            evidence = nil
+            notice = String(localized: "capture.read_failed")
+        }
+    }
+    #endif
+
+    private func input(_ milli: Int64) -> String {
         (Decimal(milli) / 1_000).formatted(.number.precision(.fractionLength(3)).grouping(.never))
     }
 
@@ -445,120 +711,496 @@ public struct CapturePriceSheetView: View {
         default: return String(localized: "capture.location_unknown")
         }
     }
-
-    private func runTextOcr(_ text: String) {
-        self.ocrCandidates = PortablePriceOcr.parseCandidates(text)
-        let lines = text.split(separator: "\n")
-        var tokens: [FuelBoardOcr.Token] = []
-        for (idx, line) in lines.enumerated() {
-            let y = idx * 80
-            tokens.append(FuelBoardOcr.Token(text: String(line), left: 20, top: y + 10, right: 600, bottom: y + 60))
-        }
-        let result = FuelBoardOcr.associate(tokens: tokens)
-        if !result.rows.isEmpty {
-            let names = result.rows.map { "\(FuelProduct.fromOcr($0.product).localizedName): \(AbastevoTheme.formatBrlMilli($0.amountMilli))" }
-            ocrAssociationSummary = String(localized: "capture.board_association", defaultValue: "Prices recognized on the board: \(names.joined(separator: " | "))")
-        }
-    }
-
-    /// Requests a camera window for evidence first; without it the photo only feeds local OCR.
-    private func openEvidenceCamera() {
-        #if os(iOS) && canImport(UIKit)
-        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
-            photoGrant = nil
-            showCameraPicker = true
-            return
-        }
-        #endif
-        isAuthorizingCamera = true
-        let stationId = selectedStationId
-        Task {
-            photoGrant = await viewModel.identity.authorizePhotoCapture(stationId: stationId)
-            isAuthorizingCamera = false
-            showCameraPicker = true
-        }
-    }
-
-    private func processPhotoBytes(_ data: Data, mime: String, fromCamera: Bool) async {
-        self.rawPhotoData = data
-        self.photoMime = mime
-        let capturedAt = Int64(Date().timeIntervalSince1970 * 1000)
-        self.photoCapturedAtMillis = capturedAt
-        if fromCamera, let grant = photoGrant {
-            self.photoIsEvidence = grant.admits(stationId: selectedStationId, capturedAtMillis: capturedAt)
-        } else {
-            self.photoIsEvidence = false
-        }
-        if let board = LiveBoardZoom.Board(left: 0.15, top: 0.20, right: 0.85, bottom: 0.80) {
-            self.zoomState = LiveBoardZoom.next(state: zoomState, board: board, minRatio: 1.0, maxRatio: 5.0)
-        }
-        #if canImport(Vision)
-        let recognized = await recognizeTextWithVision(imageData: data)
-        if !recognized.isEmpty {
-            runTextOcr(recognized)
-        }
-        #endif
-    }
-
-    #if canImport(Vision)
-    private func recognizeTextWithVision(imageData: Data) async -> String {
-        return await withCheckedContinuation { continuation in
-            let request = VNRecognizeTextRequest { req, _ in
-                let observations = req.results as? [VNRecognizedTextObservation] ?? []
-                let lines = observations.compactMap { $0.topCandidates(1).first?.string }
-                continuation.resume(returning: lines.joined(separator: "\n"))
-            }
-            request.recognitionLanguages = ["pt-BR", "en-US"]
-            request.recognitionLevel = .accurate
-            let handler = VNImageRequestHandler(data: imageData, options: [:])
-            do {
-                try handler.perform([request])
-            } catch {
-                continuation.resume(returning: "")
-            }
-        }
-    }
-    #endif
 }
 
-#if os(iOS) && canImport(UIKit)
-struct IosCameraCaptureView: UIViewControllerRepresentable {
-    let onCapture: (Data) -> Void
-    @Environment(\.dismiss) private var dismiss
+private struct CaptureStationLabel: View {
+    let station: StationRecord
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onCapture: onCapture, dismiss: dismiss)
-    }
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = UIImagePickerController.isSourceTypeAvailable(.camera) ? .camera : .photoLibrary
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
-
-    final class Coordinator: NSObject, UINavigationControllerDelegate, UIImagePickerControllerDelegate {
-        let onCapture: (Data) -> Void
-        let dismiss: DismissAction
-
-        init(onCapture: @escaping (Data) -> Void, dismiss: DismissAction) {
-            self.onCapture = onCapture
-            self.dismiss = dismiss
-        }
-
-        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let image = info[.originalImage] as? UIImage,
-               let data = image.jpegData(compressionQuality: 0.85) {
-                onCapture(data)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(station.name).font(.headline)
+            if !station.address.isEmpty { Text(station.address).font(.subheadline) }
+            if !station.neighborhood.isEmpty { Text(station.neighborhood).font(.footnote) }
+            if let cnpj = BrazilianCNPJ.normalized(station.cnpj) {
+                Text(String(localized: "station.price.tax_id", defaultValue: "CNPJ: \(cnpj)")).font(.caption)
             }
-            dismiss()
         }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
 
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            dismiss()
+@MainActor
+private struct CaptureStationPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var viewModel: AppStateViewModel
+    let select: (StationRecord) -> Void
+    @StateObject private var search = StationCatalogSearchModel()
+    @State private var query = ""
+
+    var body: some View {
+        let scope = search.activeScope(for: query, on: viewModel)
+        let searching = !scope.query.isEmpty
+        let tooShort = query.trimmingCharacters(in: .whitespacesAndNewlines).count == 1
+        let current = search.isCurrent(scope)
+        let rows = searching ? (current ? search.rows : []) : viewModel.stations
+        let stations = rows.filter { CommunityWire.isUuid($0.id) && $0.municipalityCode == scope.municipalityCode }
+        List {
+            Text(viewModel.municipalityLabel).font(.headline)
+            Text(String(localized: "capture.verify_station")).font(.footnote)
+            if tooShort {
+                Text(String(localized: "capture.search_short"))
+            } else if searching {
+                if !current || search.isLoading {
+                    ProgressView()
+                } else if let error = search.failure {
+                    Text(search.showsLoadedFallback ? String(localized: "station.directory.loaded_matches") :
+                            String(localized: "explore.stations.unavailable"))
+                    Button(String(localized: "android.feed_retry")) {
+                        let restart = error == .httpStatus(400, "station.bad-cursor") || search.cursor == nil
+                        Task { await search.load(scope, host: viewModel, reset: restart) }
+                    }
+                    .buttonStyle(.bordered)
+                } else if stations.isEmpty {
+                    Text(String(localized: "explore.stations.no_match"))
+                }
+            } else if viewModel.stationReadState == .loading {
+                ProgressView()
+            } else if viewModel.stationReadState == .unavailable {
+                Text(String(localized: "explore.stations.unavailable"))
+                Button(String(localized: "android.feed_retry")) { viewModel.reloadCityData() }
+                    .buttonStyle(.bordered)
+            } else if stations.isEmpty {
+                Text(String(localized: "explore.stations.no_match"))
+            } else if let cached = viewModel.directoryCachedAt {
+                Text(viewModel.cachedLabel(cached)).font(.footnote)
+            }
+            ForEach(tooShort ? [] : stations) { station in
+                Button {
+                    guard scope == search.activeScope(for: query, on: viewModel) else { return }
+                    select(station)
+                    dismiss()
+                } label: { CaptureStationLabel(station: station) }
+                .buttonStyle(.bordered)
+            }
+            if searching, !tooShort, current, !search.isLoading, search.failure == nil, search.cursor != nil {
+                Button(String(localized: "explore.stations.load_more")) {
+                    Task { await search.load(scope, host: viewModel, reset: false) }
+                }
+                .buttonStyle(.bordered)
+            } else if !searching && !tooShort {
+                if viewModel.stationPageUnavailable { Text(String(localized: "explore.stations.next_failed")) }
+                if viewModel.isLoadingMoreStations {
+                    ProgressView()
+                } else if viewModel.nextStationCursor != nil {
+                    Button(String(localized: "explore.stations.load_more")) {
+                        Task { await viewModel.loadMoreStations() }
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
         }
+        .navigationTitle(String(localized: "android.quality_reports_choose_station"))
+        .searchable(text: $query, prompt: String(localized: "explore.stations.filter"))
+        .task(id: scope) {
+            if searching && !tooShort { await search.load(scope, host: viewModel, reset: true, debounce: true) }
+            else { search.cancel() }
+        }
+    }
+}
+
+#if canImport(Vision) && canImport(ImageIO)
+private enum BoardVision {
+    struct Reading: Sendable {
+        let preview: CGImage
+        let result: FuelBoardOcr.Result
+    }
+
+    static func read(_ data: Data) -> Reading? {
+        guard !data.isEmpty, Int64(data.count) <= PortablePhoto.workingMemoryHypothesisBytes,
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return read(source)
+    }
+
+    static func read(_ source: CGImageSource) -> Reading? {
+        guard CGImageSourceGetCount(source) == 1,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0, width <= 100_000_000 / height else { return nil }
+        let longSide = max(width, height)
+        let shortSide = min(width, height)
+        // Leave one pixel for ImageIO's short-side rounding and bound the size even for a square photo.
+        let fit = sqrt(Double(PortablePhoto.maxPixels) * Double(longSide) / Double(shortSide))
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: min(longSide, PortablePhoto.maxEdgePixels, Int(fit) - 1)
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              Int64(image.width) * Int64(image.height) <= PortablePhoto.maxPixels else { return nil }
+        let handler = VNImageRequestHandler(cgImage: image, options: [:])
+        let tokens = scan(handler, width: image.width, height: image.height, live: false)
+        var views = [FuelBoardOcr.associate(tokens: tokens)]
+        if let frame = FuelBoardFraming.locate(tokens: tokens, width: image.width, height: image.height),
+           frame.labeled, frame.width > 0, frame.height > 0,
+           frame.width < image.width || frame.height < image.height,
+           let crop = image.cropping(to: CGRect(x: frame.left, y: frame.top, width: frame.width, height: frame.height)) {
+            let second = VNImageRequestHandler(cgImage: crop, options: [:])
+            views.append(FuelBoardOcr.associate(tokens: scan(second, width: crop.width, height: crop.height, live: false)))
+        }
+        return Reading(preview: image, result: FuelBoardOcr.reconcile(views))
+    }
+
+    /// Vision coordinates have their origin at the bottom left. Use pixel units for angles and row spacing.
+    static func scan(_ handler: VNImageRequestHandler, width: Int, height: Int, live: Bool) -> [FuelBoardOcr.Token] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = live ? .fast : .accurate
+        request.usesLanguageCorrection = false
+        if !live { request.recognitionLanguages = ["pt-BR", "en-US"] }
+        do {
+            try handler.perform([request])
+        } catch {
+            return []
+        }
+        let w = Double(width)
+        let h = Double(height)
+        return (request.results ?? []).prefix(512).compactMap { observation in
+            guard let text = observation.topCandidates(1).first?.string, text.count <= 256 else { return nil }
+            let rect = observation.boundingBox.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard !rect.isNull, !rect.isEmpty else { return nil }
+            let dx = Double(observation.bottomRight.x - observation.bottomLeft.x) * w
+            let dy = Double(observation.bottomLeft.y - observation.bottomRight.y) * h
+            return FuelBoardOcr.Token(
+                text: text, left: Int(Double(rect.minX) * w), top: Int((1 - Double(rect.maxY)) * h),
+                right: Int(Double(rect.maxX) * w), bottom: Int((1 - Double(rect.minY)) * h),
+                angle: atan2(dy, dx) * 180 / .pi
+            )
+        }
+    }
+}
+
+#if canImport(PhotosUI)
+extension BoardVision.Reading: Transferable {
+    // Decode a bounded thumbnail while the system-owned file is valid. Never retain an original library file.
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation<Self>(importedContentType: .image) { item in
+            guard let source = CGImageSourceCreateWithURL(item.file as CFURL, nil),
+                  let reading = BoardVision.read(source) else { throw CocoaError(.fileReadCorruptFile) }
+            return reading
+        }
+    }
+}
+#endif
+#endif
+
+#if os(iOS) && canImport(AVFoundation)
+@MainActor
+private struct BoardCameraView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @ObservedObject var viewModel: AppStateViewModel
+    let station: StationRecord
+    let accept: (Data, Int64, PhotoCaptureGrant?, String?, String) -> Void
+    @StateObject private var camera = BoardCameraSession()
+    @State private var busy = false
+    @State private var generation = UUID()
+    @State private var localOption = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text(station.name).font(.headline)
+                Spacer()
+                Button(String(localized: "android.action_cancel")) {
+                    invalidate()
+                    dismiss()
+                }
+                .buttonStyle(.bordered)
+            }
+            switch camera.state {
+            case .preparing:
+                ProgressView().frame(maxHeight: .infinity)
+            case .denied, .unavailable:
+                ContentUnavailableView(String(localized: "capture.camera_unavailable"), systemImage: "camera")
+                if camera.state == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
+                    Link(String(localized: "map.active.open_settings"), destination: settings)
+                        .buttonStyle(.bordered)
+                }
+            case .ready:
+                BoardCameraPreview(camera: camera)
+                    .opacity(phase == .active ? 1 : 0)
+                    .privacySensitive()
+                    .accessibilityLabel(String(localized: "capture.photo_tip"))
+                ScrollView {
+                    VStack(spacing: 8) {
+                        if let error { Text(error).font(.footnote) }
+                        Button {
+                            takePhoto(localOnly: false)
+                        } label: {
+                            Label(busy ? String(localized: "capture.authorizing") : String(localized: "android.capture_take_photo"), systemImage: "camera.fill")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        if localOption {
+                            Button(String(localized: "capture.local_only")) { takePhoto(localOnly: true) }
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                    .disabled(busy)
+                }
+                .frame(maxHeight: localOption ? 205 : 128)
+            }
+        }
+        .padding()
+        .interactiveDismissDisabled(busy)
+        .task(id: phase) {
+            if phase == .active { await camera.start() }
+            else { invalidate() }
+        }
+        .onDisappear { invalidate() }
+    }
+
+    private func invalidate() {
+        generation = UUID()
+        busy = false
+        camera.stop()
+    }
+
+    /// Authorize a single shutter action. An unavailable grant never silently downgrades an upload.
+    private func takePhoto(localOnly: Bool) {
+        guard !busy, !viewModel.isAuthWorking, phase == .active else { return }
+        let token = generation
+        let origin = viewModel.snapshot.apiEnvironment.origin
+        let owner = viewModel.identity.signedTransport.ownerScope()
+        busy = true
+        error = nil
+        Task {
+            let grant = localOnly ? nil : await viewModel.identity.authorizePhotoCapture(stationId: station.id)
+            guard token == generation else { return }
+            guard phase == .active, origin == viewModel.snapshot.apiEnvironment.origin,
+                  !viewModel.isAuthWorking, owner == viewModel.identity.signedTransport.ownerScope() else {
+                invalidate()
+                dismiss()
+                return
+            }
+            if !localOnly && (owner == nil || grant == nil) {
+                localOption = true
+                error = String(localized: "capture.no_grant")
+                busy = false
+                return
+            }
+            camera.capture { data, instant in
+                guard token == generation else { return }
+                busy = false
+                guard let data, let instant else {
+                    error = String(localized: "capture.retry_shot")
+                    return
+                }
+                guard localOnly || grant?.admits(stationId: station.id, capturedAtMillis: instant) == true else {
+                    error = String(localized: "community.photo.grantInvalid")
+                    return
+                }
+                accept(data, instant, grant, owner, origin)
+                dismiss()
+            }
+        }
+    }
+}
+
+private struct BoardCameraPreview: UIViewRepresentable {
+    let camera: BoardCameraSession
+
+    func makeUIView(context: Context) -> Preview {
+        let view = Preview()
+        view.previewLayer?.videoGravity = .resizeAspect
+        view.previewLayer?.session = camera.session
+        view.camera = camera
+        return view
+    }
+
+    func updateUIView(_ uiView: Preview, context: Context) {}
+
+    final class Preview: UIView {
+        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+        var previewLayer: AVCaptureVideoPreviewLayer? { layer as? AVCaptureVideoPreviewLayer }
+        weak var camera: BoardCameraSession?
+        private var lastAngle: CGFloat?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let orientation = window?.windowScene?.interfaceOrientation else { return }
+            let angle: CGFloat
+            switch orientation {
+            case .landscapeLeft: angle = 180
+            case .landscapeRight: angle = 0
+            case .portraitUpsideDown: angle = 270
+            default: angle = 90
+            }
+            guard lastAngle != angle, let connection = previewLayer?.connection,
+                  connection.isVideoRotationAngleSupported(angle) else { return }
+            lastAngle = angle
+            if connection.videoRotationAngle != angle { connection.videoRotationAngle = angle }
+            camera?.rotate(to: angle)
+        }
+    }
+}
+
+/// All mutable capture state lives on the session queue. Only the published state and UI callback use the main queue.
+private final class BoardCameraSession: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCapturePhotoCaptureDelegate {
+    enum State { case preparing, ready, denied, unavailable }
+    @Published private(set) var state = State.preparing
+    let session = AVCaptureSession()
+    private let queue = DispatchQueue(label: "com.anpfuel.board.camera", qos: .userInitiated)
+    private let video = AVCaptureVideoDataOutput()
+    private let photo = AVCapturePhotoOutput()
+    private var device: AVCaptureDevice?
+    private var lastFrame = 0.0
+    private var zoom = LiveBoardZoom.State(ratio: 1)
+    private var shutterMillis: Int64?
+    private var processedJPEG: Data?
+    private var rotation: CGFloat?
+    private var shotId: Int64?
+    private var completion: (@MainActor (Data?, Int64?) -> Void)?
+
+    @MainActor
+    func start() async {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        let granted = status == .notDetermined ? await AVCaptureDevice.requestAccess(for: .video) : status == .authorized
+        guard !Task.isCancelled else { return }
+        guard granted else { state = .denied; return }
+        state = .preparing
+        queue.async {
+            if self.device == nil { self.configure() }
+            if self.device != nil && !self.session.isRunning {
+                self.applyRotation(self.rotation ?? 90)
+                self.session.startRunning()
+            }
+            let ready = self.session.isRunning
+            DispatchQueue.main.async { self.state = ready ? .ready : .unavailable }
+        }
+    }
+
+    private func configure() {
+        guard let lens = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+              let input = try? AVCaptureDeviceInput(device: lens), session.canAddInput(input) else { return }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.addInput(input)
+        if session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 }
+        guard session.canAddOutput(photo) else {
+            session.removeInput(input)
+            return
+        }
+        session.addOutput(photo)
+        if session.canAddOutput(video) {
+            video.alwaysDiscardsLateVideoFrames = true
+            video.setSampleBufferDelegate(self, queue: queue)
+            session.addOutput(video)
+        }
+        device = lens
+    }
+
+    func rotate(to angle: CGFloat) {
+        queue.async { self.applyRotation(angle) }
+    }
+
+    private func applyRotation(_ angle: CGFloat) {
+        guard rotation != angle else { return }
+        rotation = angle
+        zoom = .init(ratio: zoom.ratio)
+        for connection in [video.connection(with: .video), photo.connection(with: .video)].compactMap({ $0 }) {
+            if connection.isVideoRotationAngleSupported(angle), connection.videoRotationAngle != angle {
+                connection.videoRotationAngle = angle
+            }
+        }
+    }
+
+    func stop() {
+        queue.async {
+            self.resetShot()
+            if self.session.isRunning { self.session.stopRunning() }
+        }
+    }
+
+    private func resetShot() {
+        completion = nil
+        processedJPEG = nil
+        shutterMillis = nil
+        shotId = nil
+    }
+
+    func capture(_ handler: @escaping @MainActor (Data?, Int64?) -> Void) {
+        queue.async {
+            guard self.session.isRunning, self.completion == nil, self.photo.connection(with: .video)?.isActive == true,
+                  self.photo.availablePhotoCodecTypes.contains(.jpeg) else {
+                DispatchQueue.main.async { handler(nil, nil) }
+                return
+            }
+            let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+            self.shotId = settings.uniqueID
+            self.shutterMillis = nil
+            self.processedJPEG = nil
+            self.completion = handler
+            self.photo.capturePhoto(with: settings, delegate: self)
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, willCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings) {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let id = resolvedSettings.uniqueID
+        queue.async {
+            if self.shotId == id { self.shutterMillis = now }
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        let id = photo.resolvedSettings.uniqueID
+        let bytes = error == nil ? photo.fileDataRepresentation() : nil
+        queue.async {
+            guard id == self.shotId, let bytes, !bytes.isEmpty,
+                  Int64(bytes.count) <= PortablePhoto.workingMemoryHypothesisBytes else { return }
+            self.processedJPEG = bytes
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {
+        let id = resolvedSettings.uniqueID
+        let succeeded = error == nil
+        queue.async {
+            guard id == self.shotId, let handler = self.completion else { return }
+            let instant = self.shutterMillis
+            let bytes = succeeded ? self.processedJPEG : nil
+            self.resetShot()
+            DispatchQueue.main.async { handler(bytes, instant) }
+        }
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastFrame >= 0.6, completion == nil, let device, !device.isRampingVideoZoom,
+              let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        lastFrame = now
+        let width = CVPixelBufferGetWidth(buffer)
+        let height = CVPixelBufferGetHeight(buffer)
+        let handler = VNImageRequestHandler(cvPixelBuffer: buffer, options: [:])
+        let tokens = BoardVision.scan(handler, width: width, height: height, live: true)
+        let board = FuelBoardFraming.locate(tokens: tokens, width: width, height: height).flatMap {
+            LiveBoardZoom.Board(left: Double($0.left) / Double(width), top: Double($0.top) / Double(height),
+                                right: Double($0.right) / Double(width), bottom: Double($0.bottom) / Double(height))
+        }
+        let next = LiveBoardZoom.next(state: zoom, board: board, minRatio: Double(device.minAvailableVideoZoomFactor),
+                                      maxRatio: Double(device.maxAvailableVideoZoomFactor))
+        if next.ratio != zoom.ratio {
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                device.ramp(toVideoZoomFactor: CGFloat(next.ratio), withRate: 2)
+            } catch { return }
+        }
+        zoom = next
     }
 }
 #endif
