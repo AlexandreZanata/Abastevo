@@ -751,7 +751,7 @@ private struct StationMapPanel: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(String(localized: "android.home_tank_fill_cost_title")).font(.subheadline.bold())
                     let capacity = (Decimal(vehicle.tankCapacityMilliLiters) / 1_000).formatted()
-                    Text(vehicle.name + " · " + capacity + " L")
+                    Text(String(format: String(localized: "android.home_tank_fill_cost_vehicle_format"), vehicle.name, capacity))
                     Text((Decimal(total) / 1_000).formatted(.currency(code: "BRL").precision(.fractionLength(3))))
                         .font(.headline.monospacedDigit())
                 }

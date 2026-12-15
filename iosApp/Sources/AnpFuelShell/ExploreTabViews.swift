@@ -819,7 +819,9 @@ private struct VehicleTankCarousel: View {
             if row.details?.preference.stationCNPJ != nil, estimate.source != .specific {
                 Text(String(localized: "tank.vehicle.preferred_missing")).font(.footnote)
             }
-            Text(sourceLabel(estimate.source) + " · " + AbastevoTheme.formatBrlMilli(estimate.unitMilli) + "/L")
+            Text(sourceLabel(estimate.source) + " · " + String(
+                format: String(localized: "tank.vehicle.unit_price"), AbastevoTheme.formatBrlMilli(estimate.unitMilli)
+            ))
                 .font(.footnote)
             if let station = estimate.station {
                 Text(String(format: String(localized: "android.home_tank_fill_cost_station_name"), station.displayName))

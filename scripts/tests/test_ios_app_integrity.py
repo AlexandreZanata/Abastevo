@@ -202,7 +202,8 @@ class IosAppIntegrityTests(unittest.TestCase):
 
     def test_swift_files_have_balanced_braces_and_parens(self):
         for swift in sorted((IOS_ROOT / "Sources").rglob("*.swift")) + sorted((IOS_ROOT / "Tests").rglob("*.swift")):
-            text = swift.read_text(encoding="utf-8")
+            # Quotes and URLs inside multi-line literals are content, not delimiters.
+            text = re.sub(r'"""[\s\S]*?"""', '""', swift.read_text(encoding="utf-8"))
             braces = 0
             parens = 0
             in_str = False
