@@ -254,6 +254,19 @@ public final class AnpSurveyService: @unchecked Sendable {
         entry: AnpSurveyCatalogEntry,
         scope: BrazilianState?,
         automatic: Bool,
+        manualLatest: Bool = false,
+        progress: @escaping @Sendable (AnpDownloadProgress) -> Void
+    ) async throws -> AnpSyncOutcome {
+        let outcome = try await importWeek(entry: entry, scope: scope, automatic: automatic, progress: progress)
+        if manualLatest && !automatic {
+            try Task.checkCancellation()
+            try store.confirmManualWeek(entry.week, checkedAt: Int64(Date().timeIntervalSince1970))
+        }
+        return outcome
+    }
+
+    private func importWeek(
+        entry: AnpSurveyCatalogEntry, scope: BrazilianState?, automatic: Bool,
         progress: @escaping @Sendable (AnpDownloadProgress) -> Void
     ) async throws -> AnpSyncOutcome {
         if let existing = isCurrent(entry, scope: scope), store.averages(weekId: entry.id)?.isEmpty == false {

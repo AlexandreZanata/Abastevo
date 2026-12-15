@@ -101,7 +101,7 @@ public struct EnergiaCard<Content: View>: View {
 
 public struct AbastevoTopChromeBar: View {
     let locationLabel: String
-    let weekLabel: String
+    @ObservedObject var anp: AnpSurveyModel
     let isOffline: Bool
     let signedInAlias: String?
     let onLocationTap: UnitAction
@@ -181,9 +181,17 @@ public struct AbastevoTopChromeBar: View {
                     HStack(spacing: 4) {
                         Image(systemName: "calendar")
                             .font(.caption)
-                        Text(weekLabel)
-                            .font(.caption.weight(.medium))
-                            .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(anp.weekLabel)
+                                .font(.caption.weight(.medium))
+                                .lineLimit(2)
+                            if anp.isLatestAvailable {
+                                Text(anp.latestIsStale ? String(localized: "android.survey_week_chip_stale_suffix")
+                                     : String(localized: "android.survey_week_chip_latest_suffix"))
+                                    .font(.caption2.weight(.semibold))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
@@ -191,6 +199,7 @@ public struct AbastevoTopChromeBar: View {
                     .background(AbastevoTheme.chromeControl)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
+                .accessibilityLabel(anp.weekAccessibilityLabel)
             }
 
             if isOffline {

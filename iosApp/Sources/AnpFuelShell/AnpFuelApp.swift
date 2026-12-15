@@ -87,7 +87,7 @@ public struct AbastevoRootView: View {
         VStack(spacing: 0) {
             AbastevoTopChromeBar(
                 locationLabel: viewModel.municipalityLabel,
-                weekLabel: viewModel.surveyWeekLabel,
+                anp: viewModel.anpSurvey,
                 isOffline: viewModel.isOfflineSimulation,
                 signedInAlias: viewModel.signedInAlias,
                 onLocationTap: { viewModel.activeSheet = .locationPicker },

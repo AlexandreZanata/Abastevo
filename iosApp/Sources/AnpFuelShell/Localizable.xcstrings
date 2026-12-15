@@ -6838,6 +6838,165 @@
         }
       }
     },
+    "android.a11y_survey_week_chip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active survey week: %1$@. Tap to change."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana de pesquisa ativa: %1$@. Toque para alterar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana de encuesta activa: %1$@. Toque para cambiar."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktive Erhebungswoche: %1$@. Tippen zum Ändern."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semaine d'enquête active : %1$@. Appuyez pour modifier."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有効な調査週：%1$@。タップして変更。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активная неделя опроса: %1$@. Нажмите, чтобы изменить."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前调查周：%1$@。点按以更改。"
+          }
+        }
+      }
+    },
+    "android.a11y_survey_week_chip_latest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active survey week: %1$@ (latest). Tap to change."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana de pesquisa ativa: %1$@ (mais recente). Toque para alterar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana de encuesta activa: %1$@ (más reciente). Toque para cambiar."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktive Erhebungswoche: %1$@ (neueste). Tippen zum Ändern."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semaine d'enquête active : %1$@ (plus récente). Appuyez pour modifier."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有効な調査週：%1$@（最新）。タップして変更。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активная неделя опроса: %1$@ (последняя). Нажмите, чтобы изменить."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前调查周：%1$@（最新）。点按以更改。"
+          }
+        }
+      }
+    },
+    "android.a11y_survey_week_chip_stale_latest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active survey week: %1$@ (latest available, may be outdated). Tap to change."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana de pesquisa ativa: %1$@ (última disponível, pode estar desatualizada). Toque para alterar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana de encuesta activa: %1$@ (última disponible, puede estar desactualizada). Toque para cambiar."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktive Erhebungswoche: %1$@ (neueste verfügbar, möglicherweise veraltet). Tippen zum Ändern."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semaine d'enquête active : %1$@ (dernière disponible, peut être obsolète). Appuyez pour modifier."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有効な調査週：%1$@（利用可能な最新、古い可能性あり）。タップして変更。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активная неделя опроса: %1$@ (последняя доступная, может быть устаревшей). Нажмите, чтобы изменить."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前调查周：%1$@（最新可用，可能已过期）。点按以更改。"
+          }
+        }
+      }
+    },
     "android.account_screen_title": {
       "extractionState": "manual",
       "localizations": {
@@ -35608,6 +35767,59 @@
       },
       "comment": "Android resource: home_source_community"
     },
+    "android.home_stale_verified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked %1$@ — ANP hasn't published a newer week yet. Showing %2$@ (latest available)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificado em %1$@ — ANP ainda não publicou semana nova. Exibindo %2$@ (última disponível)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificado %1$@ — ANP aún no publicó semana nueva. Mostrando %2$@ (última disponible)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geprüft %1$@ — ANP hat noch keine neuere Woche veröffentlicht. Anzeige %2$@ (neueste verfügbar)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifié %1$@ — l'ANP n'a pas encore publié de semaine plus récente. Affichage %2$@ (dernière disponible)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に確認 — ANPはまだ新しい週を公開していません。%2$@を表示中（利用可能な最新）。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверено %1$@ — ANP пока не опубликовал новую неделю. Показана %2$@ (последняя доступная)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已于%1$@检查 — ANP尚未发布更新的周。当前显示%2$@（最新可用）。"
+          }
+        }
+      }
+    },
     "android.home_tank_fill_cost_title": {
       "extractionState": "manual",
       "localizations": {
@@ -60002,6 +60214,165 @@
       },
       "comment": "Android resource: suggest_title"
     },
+    "android.survey_week_chip_latest_suffix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atual"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más reciente"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neueste"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus récente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последняя"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新"
+          }
+        }
+      }
+    },
+    "android.survey_week_chip_stale_suffix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest available"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última disponível"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última disponible"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neueste verfügbar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière disponible"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新の利用可能"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последняя доступная"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新可用"
+          }
+        }
+      }
+    },
+    "android.sync_completed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync completed"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronização concluída"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronización completada"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisierung abgeschlossen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisation terminée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期が完了しました"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация завершена"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步完成"
+          }
+        }
+      }
+    },
     "android.sync_progress_importing": {
       "extractionState": "manual",
       "localizations": {
@@ -66612,59 +66983,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已确认：%1$@ 是 ANP 的最新一周。"
-          }
-        }
-      }
-    },
-    "anp.week.verified_no_update": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checked %1$@. ANP has not published a newer week."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verificado %1$@. A ANP ainda não publicou uma semana mais nova."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprobado %1$@. La ANP todavía no ha publicado una semana más reciente."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geprüft %1$@. Die ANP hat keine neuere Woche veröffentlicht."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérification %1$@. L’ANP n’a pas publié de semaine plus récente."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "確認：%1$@。ANPは新しい週のデータをまだ公開していません。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверено %1$@. ANP ещё не опубликовала данные за новую неделю."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已检查：%1$@。ANP 尚未发布更新一周的数据。"
           }
         }
       }

@@ -205,3 +205,33 @@ final class AnpOfficialRulesTests: XCTestCase {
         XCTAssertEqual(prices.first?.surveyEnd, "2026-11-15")
     }
 }
+
+extension AnpOfficialRulesTests {
+    func testManualCheckBelongsToTheLatestExactDatePairOnly() throws {
+        let selected = week("2026-11-09", "2026-11-15")
+        let other = week("2026-11-16", "2026-11-22")
+        let saved = AnpManualVerification(weekId: selected.id, verifiedAtEpochSeconds: 1_800_000_000)
+        let restored = try JSONDecoder().decode(AnpManualVerification.self, from: JSONEncoder().encode(saved))
+        XCTAssertTrue(restored.applies(displayed: selected, imported: selected, listed: nil, now: 1_800_000_001))
+        XCTAssertTrue(restored.applies(displayed: selected, imported: selected, listed: selected, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: selected, imported: other, listed: nil, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: other, imported: other, listed: other, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: selected, imported: selected, listed: other, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: nil, imported: nil, listed: nil, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: selected, imported: selected, listed: nil, now: 1_799_999_999))
+        let invalid = AnpManualVerification(weekId: selected.id, verifiedAtEpochSeconds: 0)
+        XCTAssertFalse(invalid.applies(displayed: selected, imported: selected, listed: nil, now: 1_800_000_001))
+    }
+
+    func testMalformedOptionalCheckDoesNotDropDownloadedSurveysOrAlertHistory() throws {
+        let selected = week("2026-11-09", "2026-11-15")
+        let state = AnpStoreState(manifests: [manifest(selected)], notifiedWeekByAlert: ["fixture": selected.id])
+        let data = try JSONEncoder().encode(state)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object["verification"] = ["weekId": selected.id, "verifiedAtEpochSeconds": "invalid"]
+        let restored = try JSONDecoder().decode(AnpStoreState.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(restored.manifests, state.manifests)
+        XCTAssertEqual(restored.notifiedWeekByAlert, state.notifiedWeekByAlert)
+        XCTAssertNil(restored.verification)
+    }
+}

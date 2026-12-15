@@ -21,6 +21,7 @@ struct AnpCityAverageCard: View {
                         .font(.caption.bold())
                 }
                 .buttonStyle(.bordered)
+                .accessibilityLabel(anp.weekAccessibilityLabel)
             }
             AnpSyncStatusView(anp: anp)
             if anp.needsStationDetail, let city = app.selectedMunicipality {
@@ -151,6 +152,7 @@ struct AnpAverageRow: View {
 /// Download progress, readiness, verification and messages shared by the card and the picker.
 struct AnpSyncStatusView: View {
     @ObservedObject var anp: AnpSurveyModel
+    var showVerification = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -175,19 +177,25 @@ struct AnpSyncStatusView: View {
             }
             if let week = anp.displayWeek {
                 if anp.isStaleVerified, let verification = anp.verification {
-                    Text(String(localized: "anp.week.verified_no_update", defaultValue: "Checked \(AnpWeekText.age(since: Date(timeIntervalSince1970: TimeInterval(verification.verifiedAtEpochSeconds)))). ANP has not published a newer week."))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Button(String(localized: "android.action_verify_again")) {
-                        Task { await anp.manualSync() }
+                    if showVerification && anp.notice == nil && anp.syncError == nil && !anp.isSyncing {
+                        Text(checkedLabel(week, epoch: verification.verifiedAtEpochSeconds))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Button(String(localized: "android.action_verify_again")) {
+                            Task { await anp.manualSync() }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(anp.isLoadingCatalog)
                     }
-                    .buttonStyle(.bordered)
-                    .disabled(anp.isSyncing)
-                } else if anp.isStale {
+                } else if anp.isDisplayingLatest && (anp.isStale || anp.latestIsStale) && anp.syncError == nil && !anp.isSyncing {
                     Text(String(localized: "anp.week.stale", defaultValue: "Data for \(AnpWeekText.range(week)) is out of date. Pull to refresh."))
                         .font(.caption2)
                         .foregroundStyle(.orange)
-                } else if anp.readiness == .partial {
+                    Button(String(localized: "android.onboarding_action_sync_now")) { Task { await anp.manualSync() } }
+                        .buttonStyle(.bordered)
+                        .disabled(anp.isLoadingCatalog)
+                }
+                if anp.readiness == .partial {
                     Text(String(localized: "anp.week.partial_state"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -203,10 +211,15 @@ struct AnpSyncStatusView: View {
                     .font(.caption)
                     .foregroundStyle(AbastevoTheme.accentLight)
             }
-            if let error = anp.syncError {
+            if let error = anp.syncError, !anp.isSyncing {
                 Text(error)
                     .font(.caption)
                     .foregroundStyle(.orange)
+                if anp.manualSyncNeedsRetry && anp.displayWeek != nil {
+                    Button(String(localized: "android.action_retry")) { Task { await anp.manualSync() } }
+                        .buttonStyle(.bordered)
+                        .disabled(anp.isLoadingCatalog)
+                }
             }
         }
     }
@@ -224,11 +237,19 @@ struct AnpSyncStatusView: View {
         }
     }
 
+    private func checkedLabel(_ week: AnpSurveyWeekRef, epoch: Int64) -> String {
+        let local = Date(timeIntervalSince1970: TimeInterval(epoch)).formatted(date: .abbreviated, time: .shortened)
+        return String(format: String(localized: "android.home_stale_verified"), local, AnpWeekText.range(week))
+    }
+
     private func noticeText(_ notice: AnpSurveyModel.Notice) -> String {
         switch notice {
         case .updated(let week): return String(localized: "anp.week.downloaded", defaultValue: "Week \(week) downloaded and verified.")
         case .partial(let week): return String(localized: "anp.week.partial_retry", defaultValue: "Week \(week) downloaded without station prices. Try again later.")
-        case .verifiedNoNewWeek(let week): return String(localized: "anp.week.verified_latest", defaultValue: "Confirmed: \(week) is the latest ANP week.")
+        case .completed: return String(localized: "android.sync_completed")
+        case .verifiedNoNewWeek(let week, let epoch):
+            if anp.displayWeek == week && anp.isLatestAvailable { return checkedLabel(week, epoch: epoch) }
+            return String(localized: "anp.week.verified_latest", defaultValue: "Confirmed: \(AnpWeekText.compact(week)) is the latest ANP week.")
         case .alreadyDownloaded(let week): return String(localized: "anp.week.already_local", defaultValue: "Week \(week) is already on this device.")
         }
     }
@@ -260,6 +281,11 @@ public struct WeekPickerSheetView: View {
 }
 
 struct AnpWeekPickerContent: View {
+    private var activeWeekStatus: String {
+        if anp.latestIsStale { return String(localized: "android.survey_week_chip_stale_suffix") }
+        return anp.isDisplayingLatest ? String(localized: "anp.week.latest_downloaded") : String(localized: "anp.week.selected")
+    }
+
     @State private var pending: AnpSurveyCatalogEntry?
     @State private var downloadOnly = false
     @ObservedObject var app: AppStateViewModel
@@ -270,13 +296,13 @@ struct AnpWeekPickerContent: View {
             Section(String(localized: "anp.week.active")) {
                 if let week = anp.displayWeek {
                     Text(AnpWeekText.range(week)).font(.headline)
-                    Text(anp.isDisplayingLatest ? String(localized: "anp.week.latest_downloaded") : String(localized: "anp.week.selected"))
+                    Text(activeWeekStatus)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
                     Text(String(localized: "anp.week.no_downloads")).foregroundStyle(.secondary)
                 }
-                AnpSyncStatusView(anp: anp)
+                AnpSyncStatusView(anp: anp, showVerification: true)
                 if let latest = anp.catalog.first {
                     Button(String(localized: "anp.week.use_latest", defaultValue: "Use the latest week (\(AnpWeekText.compact(latest.week)))")) { anp.select(latest) }
                         .disabled(anp.isSyncing)

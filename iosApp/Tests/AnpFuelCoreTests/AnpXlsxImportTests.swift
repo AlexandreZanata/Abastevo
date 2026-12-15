@@ -268,6 +268,13 @@ final class AnpXlsxImportTests: XCTestCase {
             week: try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-02-01", endIso: "2026-02-07")),
             summaryUrl: entry.summaryUrl, stationUrl: entry.stationUrl
         )
+        XCTAssertThrowsError(try store.confirmManualWeek(missing.week, checkedAt: 1_800_000_003))
+        XCTAssertThrowsError(try store.confirmManualWeek(entry.week, checkedAt: 0))
+        XCTAssertNil(store.loadState().verification)
+        try store.confirmManualWeek(entry.week, checkedAt: 1_800_000_003)
+        let reopened = AnpDownloadStore(directory: directory)
+        XCTAssertEqual(reopened.loadState().verification,
+                       AnpManualVerification(weekId: entry.week.id, verifiedAtEpochSeconds: 1_800_000_003))
         let stationSource = try XCTUnwrap(manifest.stationSource)
         let detail = AnpStationImport(stations: [station], quarantinedRows: 0)
         XCTAssertThrowsError(try store.addStationDetail(week: missing.week, detail: detail, source: stationSource, scope: .MT))
@@ -277,6 +284,8 @@ final class AnpXlsxImportTests: XCTestCase {
             entry: entry, summary: AnpSummaryImport(week: entry.week, averages: [average], quarantinedRows: 1),
             summarySource: manifest.summarySource, stations: nil, stationSource: nil, scope: nil
         )
+        try store.confirmManualWeek(entry.week, checkedAt: 1_800_000_004)
+        XCTAssertEqual(reopened.loadState().verification?.verifiedAtEpochSeconds, 1_800_000_004)
         let enriched = try store.addStationDetail(week: entry.week, detail: detail, source: stationSource, scope: .MT)
         XCTAssertEqual(enriched.summarySource, manifest.summarySource)
         XCTAssertEqual(store.averages(weekId: entry.week.id), [average])
@@ -292,9 +301,12 @@ final class AnpXlsxImportTests: XCTestCase {
         XCTAssertEqual(store.manifests(), [swapped])
 
         let averagesFile = directory.appendingPathComponent("\(entry.week.id).averages.json")
+        XCTAssertEqual(reopened.loadState().verification?.weekId, entry.week.id)
         try Data("[]".utf8).write(to: averagesFile)
+        XCTAssertThrowsError(try store.confirmManualWeek(entry.week, checkedAt: 1_800_000_005))
         XCTAssertNil(store.averages(weekId: entry.week.id), "tampered rows fail closed")
         XCTAssertTrue(store.manifests().isEmpty, "a corrupt week is dropped")
+        XCTAssertNil(reopened.loadState().verification)
 
         try Data(#"{"manifests":[]}"#.utf8).write(to: directory.appendingPathComponent("anp-state-v1.json"))
         let state = store.loadState()

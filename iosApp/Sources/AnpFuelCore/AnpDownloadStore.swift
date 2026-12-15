@@ -69,6 +69,15 @@ public struct AnpManualVerification: Codable, Equatable, Sendable {
         self.weekId = weekId
         self.verifiedAtEpochSeconds = verifiedAtEpochSeconds
     }
+
+    /// One national listing check covers every city. A historical selection never inherits it.
+    public func applies(
+        displayed: AnpSurveyWeekRef?, imported: AnpSurveyWeekRef?, listed: AnpSurveyWeekRef?, now: Int64
+    ) -> Bool {
+        guard verifiedAtEpochSeconds > 0, verifiedAtEpochSeconds <= now, let displayed,
+              displayed == imported, listed == nil || displayed == listed else { return false }
+        return weekId == displayed.id
+    }
 }
 
 public struct AnpStoreState: Codable, Equatable, Sendable {
@@ -101,7 +110,8 @@ public struct AnpStoreState: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         manifests = try values.decodeIfPresent([AnpWeekManifest].self, forKey: .manifests) ?? []
         lastCatalogCheckEpochSeconds = try values.decodeIfPresent(Int64.self, forKey: .lastCatalogCheckEpochSeconds)
-        verification = try values.decodeIfPresent(AnpManualVerification.self, forKey: .verification)
+        // A malformed optional timestamp must not invalidate the price index and notification history.
+        verification = try? values.decode(AnpManualVerification.self, forKey: .verification)
         notifiedWeekByAlert = try values.decodeIfPresent([String: String].self, forKey: .notifiedWeekByAlert) ?? [:]
     }
 }
@@ -139,6 +149,29 @@ public final class AnpDownloadStore: @unchecked Sendable {
         change(&state)
         writeStateLocked(state)
         return state
+    }
+
+    /// Called off the main actor only after a manual listing and a complete or partial import.
+    /// Inspect the exact durable file and read back the update before presenting a positive result.
+    func confirmManualWeek(_ week: AnpSurveyWeekRef, checkedAt: Int64) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        var state = readStateLocked()
+        guard checkedAt > 0, AnpOfficialRules.latestWeek(state.manifests) == week,
+              let manifest = state.manifests.first(where: { $0.week == week }),
+              manifest.averageRowCount > 0,
+              let data = verifiedLocked(averagesUrl(week.id), sha256: manifest.averagesFileSha256,
+                                        bytes: manifest.averagesFileBytes),
+              let rows = try? JSONDecoder().decode([AnpMunicipalityAverage].self, from: data),
+              rows.count == manifest.averageRowCount else { throw AnpStoreError.writeFailed }
+        let check = AnpManualVerification(weekId: week.id, verifiedAtEpochSeconds: checkedAt)
+        state.verification = check
+        do {
+            try write(JSONEncoder().encode(state), to: stateUrl())
+            guard readStateLocked().verification == check else { throw AnpStoreError.writeFailed }
+        } catch {
+            throw AnpStoreError.writeFailed
+        }
     }
 
     /// Downloaded weeks, newest first.
@@ -200,6 +233,9 @@ public final class AnpDownloadStore: @unchecked Sendable {
         var state = readStateLocked()
         state.manifests.removeAll { $0.week.id == weekId }
         state.manifests.append(manifest)
+        if state.verification?.weekId != AnpOfficialRules.latestWeek(state.manifests)?.id {
+            state.verification = nil
+        }
         do {
             try write(encoder.encode(state), to: stateUrl())
         } catch {
