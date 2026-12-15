@@ -93,22 +93,23 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 	expenses := &expensepg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
 	fuelingAuthority := (*orgpg.FuelingAuthority)(meterAuthority)
 	fuelingStore := &fuelpg.Store{Allocations: assets}
+	tripStore := &trippg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
+	links := trippg.CostLinks{Store: tripStore}
 	var fuelingHandler app.Handler
 	if o.BillingEnabled {
-		fuelingHandler, err = fuelpg.NewPlanAwareIntakeHandler(fuelingAuthority, meters, fuelingStore, expenses, jobs.NewUUIDv4)
+		fuelingHandler, err = fuelpg.NewPlanAwareIntakeHandler(fuelingAuthority, meters, fuelingStore, expenses, jobs.NewUUIDv4, links)
 	} else {
-		fuelingHandler, err = fuelpg.NewIntakeHandler(fuelingAuthority, meters, fuelingStore, expenses)
+		fuelingHandler, err = fuelpg.NewIntakeHandler(fuelingAuthority, meters, fuelingStore, expenses, links)
 	}
 	if err != nil {
 		return err
 	}
-	expenseHandler, err := expensepg.NewIntakeHandler((*orgpg.ExpenseAuthority)(meterAuthority), meters, expenses)
+	expenseHandler, err := expensepg.NewIntakeHandler((*orgpg.ExpenseAuthority)(meterAuthority), meters, expenses, links)
 	if err != nil {
 		return err
 	}
 	// EMP-TRIP-002: the trip owners share the same authority sources, fleet
 	// readings and allocation port; held facts use the OFFL-008 review items.
-	tripStore := &trippg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
 	// EMP-TRIP-019: the checklist gate reads the CHECK-001/002 tables.
 	checklistGate := maintpg.TripChecklistGate{}
 	tripStart, err := trippg.NewStartHandler((*orgpg.TripAuthority)(meterAuthority), meters, assets, checklistGate, tripStore)
@@ -209,15 +210,13 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 		return app.ErrUnavailable
 	}
 	noAsync[fuelingKey] = map[string]app.FollowupMode{protocol.Accepted: app.NoAsyncFollowup, protocol.Rejected: app.NoAsyncFollowup}
-	if o.BillingEnabled {
-		noAsync[fuelingKey][protocol.AcceptedForReview] = app.AtomicReview
-	}
-	// EMP-EXP-002 (EDR-289): a direct expense has no consumer and no held path.
+	noAsync[fuelingKey][protocol.AcceptedForReview] = app.AtomicReview
+	// EDR-396: direct and fueling costs hold orphan trip references atomically.
 	expenseKey := app.OperationKey{Type: expenseapp.OperationType, Schema: 1}
 	if _, exists := noAsync[expenseKey]; exists {
 		return app.ErrUnavailable
 	}
-	noAsync[expenseKey] = map[string]app.FollowupMode{protocol.Accepted: app.NoAsyncFollowup, protocol.Rejected: app.NoAsyncFollowup}
+	noAsync[expenseKey] = map[string]app.FollowupMode{protocol.Accepted: app.NoAsyncFollowup, protocol.Rejected: app.NoAsyncFollowup, protocol.AcceptedForReview: app.AtomicReview}
 	// EMP-TRIP-002/003/011 (B-BR-EMP-319, EDR-209, EDR-253): no trip consumer
 	// exists yet; held facts are same-transaction review items.
 	for _, kind := range append([]string{tripapp.StartOperationType, tripapp.FinishOperationType, tripapp.EventOperationType}, tripapp.LifecycleOperationTypes...) {

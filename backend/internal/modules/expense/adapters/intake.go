@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	trip "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/application"
 	"reflect"
 
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/application"
@@ -16,6 +17,7 @@ import (
 )
 
 type intakeHandler struct {
+	trips     trip.CostLinks
 	authority app.Authority
 	lifecycle app.Lifecycle
 	store     app.Store
@@ -34,18 +36,30 @@ func absent(value any) bool {
 }
 
 // NewIntakeHandler composes the expense.submit owner from real ports only.
-func NewIntakeHandler(authority app.Authority, lifecycle app.Lifecycle, store app.Store) (syncapp.Handler, error) {
+func NewIntakeHandler(authority app.Authority, lifecycle app.Lifecycle, store app.Store, links ...trip.CostLinks) (syncapp.Handler, error) {
 	if absent(authority) || absent(lifecycle) || absent(store) {
 		return nil, syncapp.ErrUnavailable
 	}
-	return &intakeHandler{authority: authority, lifecycle: lifecycle, store: store}, nil
+	var trips trip.CostLinks
+	if len(links) > 1 || len(links) == 1 && absent(links[0]) {
+		return nil, syncapp.ErrUnavailable
+	}
+	if len(links) == 1 {
+		trips = links[0]
+	}
+	return &intakeHandler{trips: trips, authority: authority, lifecycle: lifecycle, store: store}, nil
 }
 
-// Descriptor declares no ACCEPTED_FOR_REVIEW: held expenses stay retained
-// (EDR-289) and never produce a review receipt here.
-func (*intakeHandler) Descriptor() syncapp.Descriptor {
-	return syncapp.Descriptor{Type: app.OperationType, Schema: 1, WritePolicy: app.Policy(app.RecordAction), ReadPolicy: app.Policy(app.ReadAction), TerminalResults: []string{protocol.Accepted, protocol.Rejected}}
+// Only an installed trip owner can hold a direct cost (EDR-396).
+func (h *intakeHandler) Descriptor() syncapp.Descriptor {
+	d := syncapp.Descriptor{Type: app.OperationType, Schema: 1, WritePolicy: app.Policy(app.RecordAction), ReadPolicy: app.Policy(app.ReadAction), TerminalResults: []string{protocol.Accepted, protocol.Rejected}}
+	if h != nil && h.trips != nil {
+		d.TerminalResults = append(d.TerminalResults, protocol.AcceptedForReview)
+	}
+	return d
 }
+
+func (h *intakeHandler) ReviewProof() syncapp.ReviewProof { return h.trips }
 
 // denied maps a current-source answer to a bounded transport refusal; an
 // unknown cause stays an unavailable (503) source denial.
@@ -84,6 +98,9 @@ func (h *intakeHandler) request(ctx context.Context, db syncapp.DBTX, source syn
 	v := op.Snapshot()
 	if source.Validate() != nil || v.Type != app.OperationType || v.OwnerAccountID != source.Actor.AccountID || v.OrgID != source.Scope.OrgID().String() || v.APIOrigin != source.Origin || v.MembershipID != source.MembershipID || v.EnrollmentID != source.EnrollmentID {
 		return app.Command{}, syncapp.SourceDenied(orgapi.NotFound)
+	}
+	if h.trips != nil {
+		return app.ParseOperationWithTrip(op)
 	}
 	return app.ParseOperation(op)
 }
@@ -212,6 +229,15 @@ func (h *intakeHandler) Apply(ctx context.Context, db syncapp.DBTX, source synca
 	if disposition != app.Apply || disposed != nil && !v.Declared.OccurredAt.Before(*disposed) {
 		return syncapp.Outcome{}, syncapp.ErrUnavailable
 	}
+	if h.trips != nil && len(op.Snapshot().SoftReferences) > 0 {
+		held, err := h.trips.LinkOrHoldTx(ctx, syncapp.Borrow(db), source, op, v.AssetID)
+		if err != nil {
+			return syncapp.Outcome{}, syncapp.ErrUnavailable
+		}
+		if held != nil {
+			return *held, nil
+		}
+	}
 	if err := h.store.InsertDirectTx(ctx, syncapp.Borrow(db), scope, source, command, prepared); err != nil {
 		return syncapp.Outcome{}, syncapp.ErrUnavailable
 	}
@@ -238,7 +264,8 @@ func stored(source syncapp.Source, v app.CommandInput, record app.Record) bool {
 
 func (h *intakeHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syncapp.Source, op protocol.Operation, mode syncapp.Mode, outcome syncapp.Outcome) error {
 	command, err := h.request(ctx, db, source, op, mode)
-	if err == nil && outcome.Result != protocol.Accepted && outcome.Result != protocol.Rejected {
+	orphan := h.trips != nil && outcome.Result == protocol.AcceptedForReview && outcome.Code == trip.OrphanReference && len(op.Snapshot().SoftReferences) == 1
+	if err == nil && !orphan && outcome.Result != protocol.Accepted && outcome.Result != protocol.Rejected {
 		return syncapp.ErrUnavailable
 	}
 	switch {
@@ -261,7 +288,7 @@ func (h *intakeHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syn
 	}
 	if mode == syncapp.Write {
 		disposition, err := h.classify(ctx, db, source, v)
-		if err != nil || outcome.Result != protocol.Accepted {
+		if err != nil || (outcome.Result != protocol.Accepted && !orphan) {
 			return err
 		}
 		if disposition != app.Apply {
@@ -279,6 +306,11 @@ func (h *intakeHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syn
 	}
 	if outcome.Result != protocol.Accepted {
 		return nil
+	}
+	if h.trips != nil && len(op.Snapshot().SoftReferences) > 0 {
+		if err := h.trips.CheckLinkTx(ctx, syncapp.Borrow(db), source, op); err != nil {
+			return syncapp.ErrUnavailable
+		}
 	}
 	if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || len(outcome.Warnings) != 0 || record == nil || !stored(source, v, *record) {
 		return syncapp.ErrUnavailable

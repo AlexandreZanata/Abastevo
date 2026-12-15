@@ -72,6 +72,16 @@ func expenseGrants(t *testing.T, fx legalFixtureState) {
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_expenses') IS NOT NULL`).Scan(&installed); err != nil {
 		t.Fatal(err)
 	}
+	var heldSchema bool
+	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
+	if err := fx.f.Admin.QueryRow(t.Context(), "SELECT to_regclass('public.org_trip_orphan_costs') IS NOT NULL").Scan(&heldSchema); err != nil {
+		t.Fatal(err)
+	}
+	if heldSchema {
+		if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_trip_orphan_costs TO "+role); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if installed {
 		if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_expenses TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
 			t.Fatal(err)
@@ -630,7 +640,7 @@ func TestFuelingSchemaIsForcedRLSAndInsertOnly(t *testing.T) {
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_fuelings,org_fueling_warnings,org_fueling_review_entries,org_expenses,org_document_links,org_expense_review_entries TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_card_statement_lines TO "+role); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_card_statement_lines,org_trip_cost_links TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{`UPDATE org_fuelings SET paid_centavos=97350`, `DELETE FROM org_fuelings`, `TRUNCATE org_fuelings CASCADE`, `UPDATE org_fueling_review_entries SET state='SUBMITTED'`, `DELETE FROM org_fueling_warnings`, `TRUNCATE org_fueling_review_entries`} {

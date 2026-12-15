@@ -9710,3 +9710,22 @@ operator path; it does not enable anything by itself.
 
 - **B-BR-EMP-630 — Meter stations from explicit company admissions (EMP-SUBS-009).** An operator-reviewed link names one company establishment, one station and the existing representation and operator revisions. Admission consumes one station slot under the current scoped plan and organization lock. The current meter counts admitted stations with a live review, representation, station operator, membership and matching establishment. Duplicate actions preserve one station. The station's public prices, rank and moderation keep their independent source rules.
 - **BUC-EMP-341 — Admit a reviewed station to the remaining company slot.** The accountable operator submits an approved association. One concurrent request can take the final slot. A foreign association, missing plan ceiling, ended grant or operator change cannot inflate the meter. The plan view displays the observed number of active admitted stations without returning establishment identifiers or representation credentials.
+
+## A driver explicitly associates a cost with a trip
+
+- **B-BR-EMP-633 — Optional trip reference on a field cost.** Under
+  BR-OFFL-007 and UC-FUEL-01, an author can choose their own trip for
+  the same asset when recording a fueling or direct expense. The signed
+  operation may carry one soft reference of type `trip`. The v1 payload
+  keeps `trip_id` null. The server checks the organization, membership,
+  employee, driver and asset under the existing cost authority. A missing,
+  refused or incompatible trip never reveals another record. Preserve the
+  operation for review with `ORPHAN_REFERENCE`, without linking a trip,
+  creating a cost or delivering a receipt file to an absent record.
+  B-BR-EMP-522 remains device-local. A time interval cannot create a link.
+- **BUC-EMP-344 — Record a cost for the chosen trip.** While working
+  offline, the driver explicitly chooses the current vehicle's trip,
+  records fuel and a toll and reconnects. After the trip start response,
+  each cost gets its own receipt. A valid link names one immutable cost
+  origin even after a retry or an expense correction. No reference leaves
+  the ordinary independent expense and fueling paths unchanged.

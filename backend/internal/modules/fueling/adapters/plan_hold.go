@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	trip "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/application"
 	"time"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fueling"
@@ -29,18 +30,20 @@ type planAwareIntake struct {
 }
 
 func NewPlanAwareIntakeHandler(authority planHoldAuthority, readings app.Readings, store *Store, costs app.CostProjection,
-	newID func() (string, error),
+	newID func() (string, error), links ...trip.CostLinks,
 ) (syncapp.Handler, error) {
-	intake, err := newIntakeHandler(authority, readings, store, costs)
+	intake, err := newIntakeHandler(authority, readings, store, costs, links...)
 	if err != nil || newID == nil || store == nil || absent(store.Allocations) {
 		return nil, syncapp.ErrUnavailable
 	}
-	return &planAwareIntake{intakeHandler: intake, authority: authority, proof: planHoldProof{store: store}, newID: newID}, nil
+	return &planAwareIntake{intakeHandler: intake, authority: authority, proof: planHoldProof{store: store, trips: intake.trips}, newID: newID}, nil
 }
 
 func (h *planAwareIntake) Descriptor() syncapp.Descriptor {
 	d := h.intakeHandler.Descriptor()
-	d.TerminalResults = append(d.TerminalResults, protocol.AcceptedForReview)
+	if h.trips == nil {
+		d.TerminalResults = append(d.TerminalResults, protocol.AcceptedForReview)
+	}
 	return d
 }
 
@@ -126,7 +129,10 @@ func (h *planAwareIntake) HoldLate(ctx context.Context, db syncapp.DBTX, source 
 	return syncapp.Outcome{Result: protocol.AcceptedForReview, Code: code, ReviewItemID: id}, nil
 }
 
-type planHoldProof struct{ store *Store }
+type planHoldProof struct {
+	store *Store
+	trips trip.CostLinks
+}
 
 func (p planHoldProof) row(ctx context.Context, db syncapp.DBTX, source syncapp.Source, op protocol.Operation) (q.GetHeldFuelingRow, error) {
 	if source.Validate() != nil || op.Snapshot().Type != app.OperationType {
@@ -159,6 +165,9 @@ func verifyPlanHeldReceipt(row q.GetHeldFuelingRow, op protocol.Operation) error
 }
 
 func (p planHoldProof) CheckHeldTx(ctx context.Context, db syncapp.DBTX, source syncapp.Source, op protocol.Operation, outcome syncapp.Outcome) error {
+	if outcome.Code == trip.OrphanReference && p.trips != nil {
+		return p.trips.CheckHeldTx(ctx, db, source, op, outcome)
+	}
 	row, err := p.row(ctx, db, source, op)
 	if err != nil || outcome.Result != protocol.AcceptedForReview || outcome.Code != syncapp.StatePlanCode ||
 		outcome.ReviewItemID != row.ReviewID || outcome.EntityRevision != nil {
