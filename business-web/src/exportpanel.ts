@@ -139,7 +139,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     hint.textContent = known(FORMATS, kind) ? help[kind] : '';
     switch (kind) {
       case 'fleet.asset_list.csv':
-        dropdown(fields, 'exports-state', 'Situação do ativo', all(STATES));
+        dropdown(fields, 'exports-state', 'Situação do ativo', { '': 'Todos, exceto arquivados', ...STATES });
         dropdown(fields, 'exports-kind-filter', 'Tipo de ativo', all(KINDS));
         break;
       case 'fleet.meter_reading_list.csv':
