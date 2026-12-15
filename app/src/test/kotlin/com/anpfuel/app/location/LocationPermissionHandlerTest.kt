@@ -91,6 +91,10 @@ class LocationPermissionHandlerTest {
         every { location.provider } returns "gps"
         every { location.isFromMockProvider } returns false
         every { location.isMock } returns false
+        org.junit.jupiter.api.Assertions.assertNull(handler.getFreshStationFix())
+        every { manager.getProviders(true) } returns listOf("gps")
+        org.junit.jupiter.api.Assertions.assertEquals(now, handler.getFreshStationFix()?.capturedAtMillis)
+        every { manager.getProviders(true) } returns emptyList()
         val fix = handler.getFreshCaptureFix()!!
         org.junit.jupiter.api.Assertions.assertEquals(now, fix.capturedAtMillis)
         org.junit.jupiter.api.Assertions.assertEquals(12.0, fix.accuracyMeters)

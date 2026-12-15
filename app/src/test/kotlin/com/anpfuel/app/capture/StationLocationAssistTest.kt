@@ -61,7 +61,7 @@ class StationLocationAssistTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         every { locations.hasLocationPermission() } returns true
-        coEvery { locations.getFreshCaptureFix() } returns captureFix
+        coEvery { locations.getFreshStationFix() } returns captureFix
         coEvery { gateway.search(any(), any(), any()) } returns ServerStationPage(listOf(station(9, "Listed")), null)
         coEvery { follow.follow(any()) } returns CityFollowOutcome.AlreadyThere
         coEvery { gateway.detail(any()) } answers { station(5) }
@@ -148,8 +148,8 @@ class StationLocationAssistTest {
         awaitAssist(vm) { it is StationLocationAssist.Suggested }
         vm.locateNearestStation()
         idle()
-        assertEquals(station(2), vm.selectedNominalStation.value)
-        coEvery { locations.getFreshCaptureFix() } returns null
+        assertEquals(station(2).stationId, vm.selectedNominalStation.value?.stationId)
+        coEvery { locations.getFreshStationFix() } returns null
         vm.locateNearestStation()
         idle()
         assertNull(vm.pickedStationId.value)
@@ -236,14 +236,14 @@ class StationLocationAssistTest {
 
     @Test
     fun `no fix or a failed lookup is reported as unavailable`() = runTest(dispatcher) {
-        coEvery { locations.getFreshCaptureFix() } returns null
+        coEvery { locations.getFreshStationFix() } returns null
         val vm = viewModel()
         vm.loadStationSearch()
         idle()
         vm.beginLocationAssist()
         awaitAssist(vm) { it == StationLocationAssist.Unavailable }
 
-        coEvery { locations.getFreshCaptureFix() } returns captureFix
+        coEvery { locations.getFreshStationFix() } returns captureFix
         coEvery { follow.surroundings(fix) } returns null
         vm.locateNearestStation()
         awaitAssist(vm) { it == StationLocationAssist.Unavailable }
@@ -275,7 +275,7 @@ class StationLocationAssistTest {
         vm.loadStationSearch()
 
         assertEquals(LocationAssistStart.SKIPPED, vm.beginLocationAssist())
-        coVerify(exactly = 0) { locations.getFreshCaptureFix() }
+        coVerify(exactly = 0) { locations.getFreshStationFix() }
     }
 
     @Test

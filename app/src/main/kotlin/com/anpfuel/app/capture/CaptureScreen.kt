@@ -153,13 +153,14 @@ fun CaptureScreen(
     // Same receipt check, private file and review for the in-app and the system camera.
     val finishCamera: (Boolean) -> Unit = { success ->
         val uri = viewModel.pendingUri()?.let(Uri::parse)
-        viewModel.rememberPendingUri(null)
         if (success && uri != null) {
             scope.launch {
+                val writtenAt = withContext(Dispatchers.IO) { files.writtenAt(uri) }
                 val bytes = withContext(Dispatchers.IO) { files.read(uri, viewModel.pendingCaptureStartedAtMillis) }
                 if (bytes != null) {
                     val old = viewModel.reviewUri.value?.let(Uri::parse)
-                    if (viewModel.acceptCameraPhoto(bytes, "image/jpeg", uri.toString())) {
+                    if (viewModel.acceptCameraPhoto(bytes, "image/jpeg", uri.toString(), writtenAt)) {
+                        viewModel.rememberPendingUri(null)
                         if (old != null && old != uri) withContext(Dispatchers.IO) { files.delete(old) }
                     } else {
                         withContext(Dispatchers.IO) { files.delete(uri) }
@@ -178,10 +179,13 @@ fun CaptureScreen(
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), finishCamera)
     var liveCamera by rememberSaveable { mutableStateOf(false) }
     val systemCamera: (Uri) -> Unit = { uri ->
-        try { takePicture.launch(uri) }
-        catch (_: Exception) {
-            scope.launch { withContext(Dispatchers.IO) { files.delete(uri) } }
-            viewModel.cameraCancelled()
+        scope.launch {
+            if (!viewModel.prepareSystemCamera()) {
+                finishCamera(false)
+            } else {
+                try { takePicture.launch(uri) }
+                catch (_: Exception) { finishCamera(false) }
+            }
         }
     }
     val launchCamera: () -> Unit = {
@@ -192,13 +196,15 @@ fun CaptureScreen(
         }
     }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchCamera() else viewModel.onEntryPermissions(false, true)
+        if (granted) viewModel.authorizeCamera(launchCamera) else viewModel.onEntryPermissions(false, true)
     }
     val requestCamera: () -> Unit = {
-        viewModel.authorizeCamera {
-            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                launchCamera()
-            } else cameraPermission.launch(android.Manifest.permission.CAMERA)
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            viewModel.authorizeCamera(launchCamera)
+        } else {
+            viewModel.enterManualMode()
+            cameraPermission.launch(android.Manifest.permission.CAMERA)
         }
     }
     // B-BR-LOC-01: the context-free picker asks for location once per visit.
@@ -358,6 +364,8 @@ fun CaptureScreen(
             } else {
                 LiveBoardCamera(
                     photo = pending,
+                    beforeShot = viewModel::prepareShutter,
+                    shotError = gateFailure?.let { stringResource(R.string.capture_retry_shot) },
                     onDone = { written -> liveCamera = false; finishCamera(written) },
                     onUnavailable = { liveCamera = false; systemCamera(pending) },
                 )

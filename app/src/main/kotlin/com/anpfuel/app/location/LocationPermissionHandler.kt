@@ -79,10 +79,10 @@ class LocationPermissionHandler @Inject constructor(
         return DeviceLocation.of(location.latitude, location.longitude)
     }
 
-    /** Price camera eligibility keeps accuracy/time/mock metadata in one transient snapshot. */
+    /** Only an active provider can suggest a station in the foreground. */
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
-    suspend fun getFreshCaptureFix(): CaptureFix? {
+    suspend fun getFreshStationFix(): CaptureFix? {
         if (!hasLocationPermission()) return null
         val manager = context.getSystemService(LocationManager::class.java)
         val enabled = manager.getProviders(true).filterNot { it == LocationManager.PASSIVE_PROVIDER }
@@ -93,6 +93,23 @@ class LocationPermissionHandler @Inject constructor(
         val location = lastKnownLocationCandidates(manager).filter(::usable).minByOrNull { it.accuracy }
             ?: withTimeoutOrNull(DEFAULT_FIX_TIMEOUT_MILLIS) { awaitSingleFix(manager) }?.takeIf(::usable)
             ?: return null
+        return CaptureFix(
+            location.latitude,location.longitude,location.accuracy.toDouble(),location.time,
+            hasLocationPermission(),!location.provider.isNullOrBlank(),
+            if(Build.VERSION.SDK_INT>=31) location.isMock else location.isFromMockProvider,
+        )
+    }
+
+    /** Price camera eligibility keeps accuracy/time/mock metadata in one transient snapshot. */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    suspend fun getFreshCaptureFix(): CaptureFix? {
+        if (!hasLocationPermission()) return null
+        val manager=context.getSystemService(LocationManager::class.java)
+        val location=lastKnownLocationCandidates(manager).filter { isFresh(it) }.maxByOrNull { it.time }
+            ?: withTimeoutOrNull(DEFAULT_FIX_TIMEOUT_MILLIS) { awaitSingleFix(manager) }
+            ?: return null
+        if (!isFresh(location) || !location.hasAccuracy()) return null
         return CaptureFix(
             location.latitude,location.longitude,location.accuracy.toDouble(),location.time,
             hasLocationPermission(),!location.provider.isNullOrBlank(),

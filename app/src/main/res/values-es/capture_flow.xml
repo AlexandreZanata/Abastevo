@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_station_ready">Estación elegida</string>
+    <string name="capture_around">Cerca</string>
+    <string name="capture_by_name">Por nombre</string>
+    <string name="capture_search_hint">Nombre de la estación</string>
+    <string name="capture_all_stations">Ver todas las estaciones</string>
+    <string name="capture_photo_tip">Encuadra los combustibles y precios. Podrás revisar cada valor antes de enviarlo.</string>
+    <string name="capture_review_prices">Revisa los precios</string>
+    <string name="capture_discard_title">¿Cambiar de estación?</string>
+    <string name="capture_discard_body">Se descartarán la foto y los precios editados. Necesitarás otra foto de la nueva estación.</string>
+    <string name="capture_single_price">Enviar 1 precio</string>
+    <string name="capture_read_again">Volver a leer</string>
+    <string name="capture_station_details">Datos de la estación</string>
+    <string name="capture_gps_live">La ubicación se actualiza mientras eliges.</string>
+    <string name="capture_choose_title">Elegir estación</string>
+    <string name="capture_search_short">Escribe al menos 2 caracteres.</string>
+    <string name="capture_retry_shot">Verifica la conexión y vuelve a tomar la foto.</string>
+    <string name="capture_station_none">No hay estaciones cercanas. Busca por nombre o elige en la lista de la ciudad.</string>
+</resources>

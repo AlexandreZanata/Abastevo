@@ -136,7 +136,29 @@ class CaptureOcrViewModel @Inject constructor(
     private var entryTargetBound = false
     private var entryHadTarget = false
     fun bindEntryTarget(stationId: String?, fuel: String?) {
-        if (!entryTargetBound) { bindTarget(stationId, fuel); entryTargetBound = true; entryHadTarget = stationId != null }
+        if (entryTargetBound) return
+        entryTargetBound = true
+        entryHadTarget = stationId != null
+        val recovered = pendingReceipt?.takeIf { pendingUri() != null } ?: receipt?.takeIf { _reviewUri.value != null }
+        if (stationId == null && recovered != null) {
+            _pickedStationId.value = recovered.stationId
+            _locationAssist.value = StationLocationAssist.Dismissed
+            normalSearchActive = true
+        } else {
+            bindTarget(stationId, fuel)
+        }
+        if (recovered != null && recovered.stationId == (_target.value?.stationId ?: _pickedStationId.value)) {
+            viewModelScope.launch {
+                try {
+                    val station = withContext(Dispatchers.IO) { stationGateway.detail(recovered.stationId) }
+                    if (station?.stationId == recovered.stationId &&
+                        recovered.stationId == (_target.value?.stationId ?: _pickedStationId.value)) {
+                        _selectedNominalStation.value = station
+                    }
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { /* Recovery of the private draft does not depend on a directory read. */ }
+            }
+        }
     }
     private val _selectedNominalStation = MutableStateFlow<com.anpfuel.domain.discovery.ServerStation?>(null)
     val selectedNominalStation = _selectedNominalStation.asStateFlow()
@@ -167,7 +189,7 @@ class CaptureOcrViewModel @Inject constructor(
     }
 
     fun changeNominalStation() {
-        if (_reviewUri.value != null || _gateBusy.value || submitting) return
+        if (pendingReceipt != null || _reviewUri.value != null || _gateBusy.value || submitting) return
         enterManualMode()
         entryHadTarget = false
         bindTarget(null, null); pickStation(null); _selectedNominalStation.value = null
@@ -182,7 +204,7 @@ class CaptureOcrViewModel @Inject constructor(
      * more input because the server requires 2..100 characters for `q`.
      */
     fun searchStations(query: String) {
-        if (!normalSearchActive || _reviewUri.value != null || _gateBusy.value || submitting) return
+        if (!normalSearchActive || pendingReceipt != null || _reviewUri.value != null || _gateBusy.value || submitting) return
         if (query.isNotBlank()) enterManualMode()
         _stationQuery.value = query.take(100); _stationResults.value = emptyList(); pickStation(null); _selectedNominalStation.value = null
         val ticket = ++searchGeneration
@@ -208,7 +230,7 @@ class CaptureOcrViewModel @Inject constructor(
     }
 
     fun selectStation(id: String) {
-        if (normalSearchActive && _reviewUri.value == null && !_gateBusy.value && !submitting) {
+        if (normalSearchActive && pendingReceipt == null && _reviewUri.value == null && !_gateBusy.value && !submitting) {
             val station = _stationResults.value.firstOrNull { it.stationId == id } ?: return
             enterManualMode()
             bindTarget(null, null)
@@ -315,7 +337,7 @@ class CaptureOcrViewModel @Inject constructor(
             _locationAssist.value == StationLocationAssist.Idle)) _locationAssist.value = StationLocationAssist.Locating
         locateJob = viewModelScope.launch {
             try {
-                val fix = locationHandler.getFreshCaptureFix()?.takeIf { it.permissionGranted }
+                val fix = locationHandler.getFreshStationFix()?.takeIf { it.permissionGranted }
                 ensureActive()
                 if (!locationAssistAllowed()) return@launch
                 if (refresh && fix != null && sameLookup(fix)) return@launch
@@ -507,9 +529,71 @@ class CaptureOcrViewModel @Inject constructor(
     private fun receiptCameraWindowOpen(now: Long, issuedAtMillis: Long, cameraExpiresAtMillis: Long): Boolean =
         now >= issuedAtMillis - PhotoCaptureHttpClient.ISSUED_AT_LEEWAY_MILLIS && now < cameraExpiresAtMillis
 
+    internal var captureClock: () -> Long = System::currentTimeMillis
+
+    private fun storePending(permission: PhotoCapturePermission) {
+        pendingReceipt = permission
+        savedState.remove<Long>("shutterTime")
+        savedState["pendingReceipt"] = arrayListOf(
+            permission.captureId, permission.stationId, permission.issuedAtMillis.toString(),
+            permission.cameraExpiresAtMillis.toString(), permission.expiresAtMillis.toString(),
+            permission.ownerScope, permission.origin, permission.developmentPreview.toString(),
+        )
+    }
+
+    /** Only the in-app shutter can renew before capture. The external camera needs its own window at launch. */
+    suspend fun prepareShutter(): Boolean = admitCamera(system = false)
+    suspend fun prepareSystemCamera(): Boolean = admitCamera(system = true)
+
+    private suspend fun admitCamera(system: Boolean): Boolean {
+        val previous = pendingReceipt ?: return false
+        if (_gateBusy.value || submitting || !flagProvider.isEnabled()) return false
+        val ticket = generation
+        val station = previous.stationId
+        fun stillHere() = ticket == generation && pendingReceipt === previous &&
+            station == (_target.value?.stationId ?: _pickedStationId.value)
+        fun refused(reason: String): Boolean {
+            if (stillHere()) _gateFailure.value = reason
+            return false
+        }
+        _gateBusy.value = true
+        _gateFailure.value = null
+        savedState.remove<Long>("shutterTime")
+        try {
+            if (!stillHere() || !captureGate.isCurrent(previous)) return refused("photo.permission-expired")
+            val renew = system || previous.cameraExpiresAtMillis - captureClock() <= 10_000
+            val permission = if (renew) {
+                val key = java.util.UUID.randomUUID().toString()
+                if (system) captureGate.authorizeSystemCamera(station, key)
+                else captureGate.authorizeCommunity(station, key)
+            } else previous
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val now = captureClock()
+            if (!stillHere() || permission.developmentPreview || permission.stationId != station ||
+                permission.ownerScope != previous.ownerScope || permission.origin != previous.origin ||
+                (renew && permission.captureId == previous.captureId) || !captureGate.isCurrent(permission) ||
+                !receiptCameraWindowOpen(now, permission.issuedAtMillis, permission.cameraExpiresAtMillis)) {
+                return refused("photo.permission-expired")
+            }
+            storePending(permission)
+            pendingCaptureStartedAtMillis = now
+            savedState["pendingCapturedAt"] = now
+            if (!system) savedState["shutterTime"] = now
+            return true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: com.anpfuel.data.remote.PhotoCapturePolicyUnavailable) {
+            return refused("photo.policy-unavailable")
+        } catch (_: Exception) {
+            return refused("photo.authorization-unavailable")
+        } finally {
+            if (ticket == generation) _gateBusy.value = false
+        }
+    }
+
     /** No camera callback is delivered on a refused receipt or changed owner/target; GPS is optional. */
     fun authorizeCamera(onAuthorized: () -> Unit) {
-        if (submitting) return
+        if (submitting || pendingUri() != null) return
         if (_gateBusy.value || !flagProvider.isEnabled() || _targetInvalid.value) return
         val station = _target.value?.stationId ?: _pickedStationId.value
         if (station == null) { _gateFailure.value = "photo.station-required"; return }
@@ -523,13 +607,11 @@ class CaptureOcrViewModel @Inject constructor(
                 if (permission.developmentPreview) { _gateFailure.value = "photo.permission-invalid"; return@launch }
                 if (ticket != generation || station != (_target.value?.stationId ?: _pickedStationId.value)) return@launch
                 if (permission.stationId != station || !captureGate.isCurrent(permission) ||
-                    !receiptCameraWindowOpen(System.currentTimeMillis(), permission.issuedAtMillis, permission.cameraExpiresAtMillis)) {
+                    !receiptCameraWindowOpen(captureClock(), permission.issuedAtMillis, permission.cameraExpiresAtMillis)) {
                     _gateFailure.value = "photo.permission-expired"
                     return@launch
                 }
-                pendingReceipt = permission
-                savedState["pendingReceipt"] = arrayListOf(permission.captureId, permission.stationId, permission.issuedAtMillis.toString(),
-                    permission.cameraExpiresAtMillis.toString(), permission.expiresAtMillis.toString(), permission.ownerScope, permission.origin, permission.developmentPreview.toString())
+                storePending(permission)
                 onAuthorized()
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: com.anpfuel.data.remote.PhotoCapturePolicyUnavailable) { if (ticket == generation) _gateFailure.value = "photo.policy-unavailable" }
@@ -541,7 +623,7 @@ class CaptureOcrViewModel @Inject constructor(
     /** Recheck after Android's permission dialog; permission delay cannot extend the receipt. */
     fun beginCamera(): Boolean {
         val permission = pendingReceipt ?: return false
-        val now = System.currentTimeMillis()
+        val now = captureClock()
         if (!captureGate.isCurrent(permission) || !receiptCameraWindowOpen(now, permission.issuedAtMillis, permission.cameraExpiresAtMillis) ||
             permission.stationId != (_target.value?.stationId ?: _pickedStationId.value)) {
             _gateFailure.value = "photo.permission-expired"
@@ -552,10 +634,12 @@ class CaptureOcrViewModel @Inject constructor(
         return true
     }
 
-    fun acceptCameraPhoto(bytes: ByteArray, mime: String, uri: String): Boolean {
+    fun acceptCameraPhoto(bytes: ByteArray, mime: String, uri: String, writtenAt: Long? = null): Boolean {
         val permission = pendingReceipt ?: return false
-        val now = System.currentTimeMillis()
+        val returnedAt = captureClock()
+        val now = savedState.remove<Long>("shutterTime") ?: writtenAt ?: returnedAt
         if (permission.stationId != (_target.value?.stationId ?: _pickedStationId.value) ||
+            now > returnedAt || now < pendingCaptureStartedAtMillis || returnedAt >= permission.expiresAtMillis ||
             !captureGate.isCurrent(permission) || !receiptCameraWindowOpen(now, permission.issuedAtMillis, permission.cameraExpiresAtMillis)) {
             _gateFailure.value = "photo.permission-expired"
             return false
@@ -624,6 +708,8 @@ class CaptureOcrViewModel @Inject constructor(
         recognition?.cancel()
         _processing.value = false
         savedState["pendingUri"] = null
+        savedState.remove<Long>("shutterTime")
+        _gateBusy.value = false
         pendingReceipt = null
         savedState.remove<ArrayList<String>>("pendingReceipt")
         _state.value = if (_reviewUri.value == null) CaptureOcrUiState.Cancelled else CaptureOcrUiState.NeedsConfirmation(emptyList(), true)
