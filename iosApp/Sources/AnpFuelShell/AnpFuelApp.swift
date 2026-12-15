@@ -12,6 +12,11 @@ struct AnpFuelApp: App {
             AbastevoRootView(viewModel: viewModel)
                 .preferredColorScheme(viewModel.preferredColorScheme)
         }
+        #if os(iOS)
+        .backgroundTask(.appRefresh(PersonalInboxModel.refreshIdentifier)) {
+            await viewModel.personalInbox.runScheduledRefresh(on: viewModel)
+        }
+        #endif
     }
 }
 
@@ -52,6 +57,9 @@ public struct AbastevoRootView: View {
                 viewModel.trainingConsent.foregrounded()
                 viewModel.anpSurvey.automaticSyncIfDue()
             } else {
+                #if os(iOS)
+                if phase == .background { viewModel.personalInbox.schedule(on: viewModel) }
+                #endif
                 viewModel.trainingConsent.backgrounded()
                 viewModel.driverAccounting.backgrounded()
             }
@@ -74,7 +82,7 @@ public struct AbastevoRootView: View {
                 signedInAlias: viewModel.signedInAlias,
                 onLocationTap: { viewModel.activeSheet = .locationPicker },
                 onWeekTap: { viewModel.activeSheet = .weekPicker },
-                onSettingsTap: { viewModel.activeSheet = .settings },
+                onNotificationsTap: { viewModel.activeSheet = .personalInbox },
                 onProfileTap: { viewModel.selectTab(.profile) }
             )
 
@@ -140,6 +148,8 @@ public struct AbastevoRootView: View {
             PremiumStoreSheetView(model: viewModel.premiumStore)
         case .vehiclesLedger:
             VehiclesAndLedgerSheetView(viewModel: viewModel)
+        case .personalInbox:
+            PersonalInboxView(host: viewModel, model: viewModel.personalInbox)
         case .advancedAlerts:
             AdvancedAlertsView(viewModel: viewModel)
         case .driverHub:

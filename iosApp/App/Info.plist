@@ -68,10 +68,15 @@
 	<string>Abastevo uses your location when you request it to center the map, sort stations by distance, and calculate routes. Navigation can continue while the screen is locked during a route you start. Optional driver distance uses location only during a GPS-enabled shift.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select photos of fuel station signs to recognize prices on your device (OCR).</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.anpfuel.app.personal-inbox</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
 		<string>audio</string>
+		<string>fetch</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

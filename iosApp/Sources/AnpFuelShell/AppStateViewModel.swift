@@ -113,11 +113,14 @@ public final class AppStateViewModel: ObservableObject {
     public let trainingConsent = TrainingConsentModel()
     public var communityGateway: CommunityWriteClient { identity.communityGateway }
     let advancedAlerts = AdvancedAlertsModel()
+    let personalInbox = PersonalInboxModel()
     var accountDataExportScope: AccountDataExportScope? {
         isOfflineSimulation ? nil : advancedAlertScope
     }
 
-    var advancedAlertScope: AccountDataExportScope? {
+    var advancedAlertScope: AccountDataExportScope? { privateAccountScope }
+
+    var privateAccountScope: AccountDataExportScope? {
         guard snapshot.apiEnvironment != .preview, !isAuthWorking else { return nil }
         let session: PortableAuth.Session
         switch authFlow.rehydrate() {
@@ -495,6 +498,7 @@ public final class AppStateViewModel: ObservableObject {
         qualityPublicCache.purge()
         qualityReportJournal.purge()
         advancedAlerts.purge()
+        personalInbox.purge()
         let previousDriverOrigin = snapshot.apiEnvironment.origin
         snapshot.driverShifts.removeAll { $0.ownerApiOrigin == nil || $0.ownerApiOrigin == previousDriverOrigin }
         premiumStore.invalidate()
@@ -884,6 +888,7 @@ public final class AppStateViewModel: ObservableObject {
         qualityPublicCache.purge()
         qualityReportJournal.purge()
         advancedAlerts.purge()
+        personalInbox.purge()
         communitySafety.clear()
         photoCache.purgeAll()
         identity.purgeOwnedData()
@@ -927,6 +932,7 @@ public final class AppStateViewModel: ObservableObject {
         qualityPublicCache.purge()
         qualityReportJournal.purge()
         advancedAlerts.purge()
+        personalInbox.purge()
         communitySafety.clear()
         proofSigner.resetKey()
         identity.forgetDeviceIdentity()
@@ -1453,6 +1459,7 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     public func clearOfflineCache() {
+        personalInbox.purge()
         photoCache.purgeAll()
         publicReadCache.clear()
         qualityPublicCache.purge()
@@ -1503,6 +1510,7 @@ public enum AppModalSheet: String, Identifiable {
     case accountManagement
     case premium
     case vehiclesLedger
+    case personalInbox
     case advancedAlerts
     case driverHub
     case enterpriseHub

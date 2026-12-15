@@ -204,6 +204,7 @@ public final class AnpSurveyModel: ObservableObject {
         let shouldFollow = catalog.first.map { $0.week == week } ?? (week.id == activeWeekId && followsLatest)
         guard setActiveWeek(week.id, followsLatest: shouldFollow) else { return }
         notice = .alreadyDownloaded(AnpWeekText.compact(week))
+        Task { [weak self] in await self?.evaluatePriceDrops() }
         if let city = host?.selectedMunicipality { loadStationDetail(for: city) }
     }
 
@@ -345,10 +346,10 @@ public final class AnpSurveyModel: ObservableObject {
                     let label = AnpWeekText.compact(entry.week)
                     self.notice = stationsFailed ? .partial(label) : .updated(label)
                     self.reloadLocal()
-                    await self.evaluatePriceDrops()
                 case .alreadyDownloaded:
                     self.reloadLocal()
                 }
+                await self.evaluatePriceDrops()
                 if let city = self.host?.selectedMunicipality, city.state != scope {
                     self.loadStationDetail(for: city)
                 }
@@ -434,19 +435,32 @@ public final class AnpSurveyModel: ObservableObject {
     }
 
     func evaluatePriceDrops() async {
-        guard !isEvaluatingPriceDrops, let host, let city = host.selectedMunicipality, let current = displayWeek else { return }
+        guard !isEvaluatingPriceDrops, let host, let newest = latestDownloadedWeek else { return }
+        isEvaluatingPriceDrops = true
+        defer { isEvaluatingPriceDrops = false }
         let context = host.vehicleEditorContext
+        host.personalInbox.record(on: host) { state, now in state.recordWeek(newest, now: now) }
+        guard let city = host.selectedMunicipality, let current = displayWeek else { return }
+        let store = service.store
+        if let prior = AnpOfficialRules.previousWeek(current: newest, weeks: manifests.map(\.week)) {
+            let prices = await Task.detached(priority: .utility) {
+                (AnpWeekRows(week: newest, averages: store.averages(weekId: newest.id) ?? []),
+                 AnpWeekRows(week: prior, averages: store.averages(weekId: prior.id) ?? []))
+            }.value
+            guard priceDropScopeIsCurrent(host, context: context, city: city, current: current),
+                  latestDownloadedWeek == newest else { return }
+            host.personalInbox.record(on: host) { state, now in
+                state.recordCity(city, current: prices.0, previous: prices.1, now: now)
+            }
+        }
         let products = host.snapshot.priceDropAlerts.compactMap { FuelProduct(rawValue: $0) }
         let vehicles = host.snapshot.vehicles.filter { $0.propulsion.supportsFuel }
         guard !products.isEmpty || !vehicles.isEmpty else { return }
-        isEvaluatingPriceDrops = true
-        defer { isEvaluatingPriceDrops = false }
 
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+        let canPost = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
         guard let previous = AnpOfficialRules.previousWeek(current: current, weeks: manifests.map(\.week)) else { return }
-        let store = service.store
         let rows = await Task.detached(priority: .utility) { () -> (AnpWeekRows, AnpWeekRows) in
             (AnpWeekRows(week: current, averages: store.averages(weekId: current.id) ?? [], stations: store.stations(weekId: current.id) ?? []),
              AnpWeekRows(week: previous, averages: store.averages(weekId: previous.id) ?? [], stations: store.stations(weekId: previous.id) ?? []))
@@ -456,7 +470,7 @@ public final class AnpSurveyModel: ObservableObject {
             products: products, city: city, current: rows.0, previous: rows.1,
             notifiedWeekByAlert: store.loadState().notifiedWeekByAlert
         )
-        for drop in drops {
+        for drop in drops where canPost {
             let content = UNMutableNotificationContent()
             content.title = String(localized: "anp.alert.drop", defaultValue: "Price drop: \(drop.product.localizedName)")
             content.body = String(localized: "anp.alert.survey_price", defaultValue: "\(city.displayTitle): \(AnpPriceRounding.formatBrl(milli: drop.currentMilli, locale: .current)) in the \(AnpWeekText.compact(current)) ANP survey (previously \(AnpPriceRounding.formatBrl(milli: drop.previousMilli, locale: .current))).")
@@ -470,19 +484,23 @@ public final class AnpSurveyModel: ObservableObject {
         }
         for vehicle in vehicles {
             guard priceDropScopeIsCurrent(host, context: context, city: city, current: current) else { return }
-            await notifyVehiclePriceDrop(vehicle, host: host, context: context, city: city, current: rows.0, previous: rows.1, center: center)
+            await notifyVehiclePriceDrop(vehicle, host: host, context: context, city: city, current: rows.0, previous: rows.1, center: center, canPost: canPost)
         }
     }
 
     private func notifyVehiclePriceDrop(
         _ vehicle: VehicleRecord, host: AppStateViewModel, context: VehicleEditorContext, city: Municipality,
-        current: AnpWeekRows, previous: AnpWeekRows, center: UNUserNotificationCenter
+        current: AnpWeekRows, previous: AnpWeekRows, center: UNUserNotificationCenter, canPost: Bool
     ) async {
         guard host.snapshot.vehicles.contains(vehicle),
               let details = try? host.vehicleDetails.load(id: vehicle.id, scope: context.scope),
               let drop = VehiclePriceDropRule.detect(vehicle: vehicle, details: details, city: city, current: current, previous: previous) else {
             return
         }
+        host.personalInbox.record(on: host) { state, now in
+            state.recordVehicle(key: "\(vehicle.id):\(current.week.id)", name: vehicle.name, price: drop.currentMilli, now: now)
+        }
+        guard canPost else { return }
         let price = AnpPriceRounding.formatBrl(milli: drop.currentMilli, locale: .current)
         let content = UNMutableNotificationContent()
         content.title = String(localized: "vehicle.price_drop_title")

@@ -106,7 +106,7 @@ public struct AbastevoTopChromeBar: View {
     let signedInAlias: String?
     let onLocationTap: UnitAction
     let onWeekTap: UnitAction
-    let onSettingsTap: UnitAction
+    let onNotificationsTap: UnitAction
     let onProfileTap: UnitAction
 
     public typealias UnitAction = () -> Void
@@ -127,14 +127,16 @@ public struct AbastevoTopChromeBar: View {
                         .foregroundStyle(.white)
                 }
                 Spacer()
-                Button(action: onSettingsTap) {
-                    Image(systemName: "gearshape.fill")
+                Button(action: onNotificationsTap) {
+                    Image(systemName: "bell.fill")
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                         .background(AbastevoTheme.chromeControl)
                         .clipShape(Circle())
                 }
-                .accessibilityLabel(String(localized: "android.nav_settings"))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+                .accessibilityLabel(String(localized: "android.notifications_screen_title"))
 
                 Button(action: onProfileTap) {
                     HStack(spacing: 5) {
