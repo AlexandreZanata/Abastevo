@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -413,7 +414,7 @@ fun MapScreen(
     val routeVisible = routeOnMap || guidanceUi.active || guidanceUi.starting || guidanceUi.arrived
     val station = activeMarker?.takeIf { it.fuel && !routeVisible && mapReady }
     var surface by remember { mutableStateOf(IntSize.Zero) }
-    var panelHeight by remember(station?.uuid) { mutableStateOf(0) }
+    var panelHeight by remember(station?.uuid) { mutableIntStateOf(0) }
     val topInset = WindowInsets.statusBars.getTop(density)
     val visible = IntRect(0, topInset, surface.width, (surface.height - panelHeight).coerceAtLeast(topInset))
     val labelVisible = discUi?.stationFocused == true && visible.width >= 100 && visible.height >= 100

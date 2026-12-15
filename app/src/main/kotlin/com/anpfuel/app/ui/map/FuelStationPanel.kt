@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -93,7 +94,7 @@ internal fun FuelStationPanel(
     var expanded by rememberSaveable(marker.uuid) { mutableStateOf(!marker.canRouteByCoordinates) }
     val scroll = rememberScrollState()
     val dragThreshold = with(LocalDensity.current) { 24.dp.toPx() }
-    var drag by remember { mutableStateOf(0f) }
+    var drag by remember { mutableFloatStateOf(0f) }
     BackHandler {
         if (expanded && marker.canRouteByCoordinates) expanded = false else onDismiss()
     }
