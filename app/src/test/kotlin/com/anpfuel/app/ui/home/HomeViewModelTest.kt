@@ -107,6 +107,64 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun offersTheAlertAfterAStationVisitUntilTheDriverAnswers() = runTest(dispatcher) {
+        val engagement = FakeEngagement()
+        val home = homeViewModel(engagement.store)
+        assertFalse(home.uiState.value.alertOfferDue)
+
+        engagement.engagement = engagement.engagement.copy(visitDays = 1)
+        home.refreshAlertOffer()
+        assertTrue(home.uiState.value.alertOfferDue)
+
+        home.onAlertAnswered(granted = true)
+        assertFalse(home.uiState.value.alertOfferDue)
+        assertTrue(home.uiState.value.alertsEnabledNotice)
+        home.onAlertNoticeShown()
+        assertFalse(home.uiState.value.alertsEnabledNotice)
+
+        home.refreshAlertOffer()
+        assertFalse(home.uiState.value.alertOfferDue)
+    }
+
+    @Test
+    fun closingTheAlertOfferShowsNoConfirmation() = runTest(dispatcher) {
+        val engagement = FakeEngagement(com.anpfuel.domain.rule.DriverEngagement(visitDays = 1))
+        val home = homeViewModel(engagement.store)
+        assertTrue(home.uiState.value.alertOfferDue)
+
+        home.closeAlertOffer()
+
+        assertFalse(home.uiState.value.alertOfferDue)
+        assertFalse(home.uiState.value.alertsEnabledNotice)
+    }
+
+    private class FakeEngagement(var engagement: com.anpfuel.domain.rule.DriverEngagement = com.anpfuel.domain.rule.DriverEngagement()) {
+        var visitPending = false
+        val store = mockk<com.anpfuel.data.local.preferences.DriverEngagementStore>().also { store ->
+            every { store.get() } answers { engagement }
+            every { store.takeStationVisit() } answers { visitPending.also { visitPending = false } }
+            every { store.closeAlertOffer() } answers { engagement = engagement.copy(alertOfferClosed = true) }
+            every { store.recordReviewRequest(any()) } answers { engagement = engagement.copy(reviewRequestedOn = java.time.LocalDate.now()) }
+        }
+    }
+
+    private fun homeViewModel(engagement: com.anpfuel.data.local.preferences.DriverEngagementStore) = HomeViewModel(
+        getDataReadinessUseCase = getDataReadinessUseCase,
+        getMunicipalityPricesUseCase = getMunicipalityPricesUseCase,
+        selectLocationUseCase = selectLocationUseCase,
+        syncPriceTablesUseCase = syncPriceTablesUseCase,
+        listVehiclesUseCase = listVehiclesUseCase,
+        getTankFillCostEstimatesUseCase = getTankFillCostEstimatesUseCase,
+        homeVehiclePresenceStore = homeVehiclePresenceStore,
+        homeBenefitsVisibilityStore = homeBenefitsVisibilityStore,
+        manualSyncVerificationStore = manualSyncVerificationStore,
+        observeNetworkConnectivityUseCase = observeNetworkConnectivityUseCase,
+        communitySummary = communitySummary,
+        communitySnapshot = communitySnapshot,
+        driverEngagement = engagement,
+    )
+
+    @Test
     fun loadLeavesTankFillEstimatesEmptyWhenNoVehicles() = runTest(dispatcher) {
         stubReadyHome(vehicles = emptyList(), tankItems = emptyList())
 

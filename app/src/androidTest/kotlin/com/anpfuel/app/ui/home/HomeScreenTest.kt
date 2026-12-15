@@ -326,9 +326,40 @@ class HomeScreenTest {
         composeTestRule.onNodeWithText("R$ 3,42").performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    fun alertOfferTakesTheBenefitsPlaceAndAnswersBothActions() {
+        var enabled = 0
+        var dismissed = 0
+        showCommercialHome(fontScale = 2f, alertOfferDue = true, canAskForAlerts = true,
+            onEnableAlerts = { enabled++ }, onCloseAlertOffer = { dismissed++ })
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+        composeTestRule.onNodeWithText(context.getString(R.string.home_alert_offer_title, "Curitiba"))
+            .performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.home_benefit_trust)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.weekly_alert_allow)).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("home_alert_offer_dismiss").performScrollTo().performClick()
+
+        assertEquals(1, enabled)
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun alertOfferStaysHiddenWhenAndroidCannotAsk() {
+        showCommercialHome(alertOfferDue = true, canAskForAlerts = false)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+        composeTestRule.onNodeWithTag("home_alert_offer").assertDoesNotExist()
+        composeTestRule.onAllNodesWithText(context.getString(R.string.home_benefit_trust)).onFirst().assertExists()
+    }
+
     private fun showCommercialHome(
         darkTheme: Boolean = false,
         fontScale: Float = 1f,
+        alertOfferDue: Boolean = false,
+        canAskForAlerts: Boolean = false,
+        onEnableAlerts: () -> Unit = {},
+        onCloseAlertOffer: () -> Unit = {},
         onNavigate: (String) -> Unit = {},
     ) {
         composeTestRule.setContent {
@@ -351,7 +382,11 @@ class HomeScreenTest {
                                 maximumFormatted = "R$ 3,80",
                                 stationCount = 42,
                             )),
+                            alertOfferDue = alertOfferDue,
                         ),
+                        canAskForAlerts = canAskForAlerts,
+                        onEnableAlerts = onEnableAlerts,
+                        onCloseAlertOffer = onCloseAlertOffer,
                         darkTheme = darkTheme,
                         onNavigate = onNavigate,
                         onRefresh = {},

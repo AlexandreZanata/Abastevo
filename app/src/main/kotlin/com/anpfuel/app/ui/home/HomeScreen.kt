@@ -126,9 +126,12 @@ fun HomeScreen(
     val requestLocationPermission = rememberLocationPermissionRequest { granted, _ ->
         if (granted) viewModel.followDeviceCity(locale)
     }
+    val alertPermission = rememberHomeAlertPermission(onAnswered = viewModel::onAlertAnswered)
     LaunchedEffect(lifecycleOwner, locale) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            if (viewModel.shouldAskLocationPermission()) requestLocationPermission() else viewModel.followDeviceCity(locale)
+            val asksLocation = viewModel.shouldAskLocationPermission()
+            if (asksLocation) requestLocationPermission() else viewModel.followDeviceCity(locale)
+            viewModel.refreshAlertOffer()
         }
     }
 
@@ -161,6 +164,10 @@ fun HomeScreen(
         onWeekChanged = { viewModel.load(locale, showLoadingIndicator = true) },
         onPriceSortChanged = viewModel::onPriceSortChanged,
         onDismissBenefits = viewModel::dismissBenefits,
+        canAskForAlerts = alertPermission.canAsk,
+        onEnableAlerts = alertPermission.ask,
+        onCloseAlertOffer = viewModel::closeAlertOffer,
+        onAlertNoticeShown = viewModel::onAlertNoticeShown,
         onPriceSourceChanged = { viewModel.selectPriceSource(it, locale) },
         onSyncNoticeShown = viewModel::onSyncNoticeShown,
         onUndoCityFollow = { viewModel.undoCityFollow(locale) },
@@ -183,6 +190,10 @@ internal fun HomeContent(
     includeSurveyWeekChip: Boolean = true,
     onPriceSortChanged: (HomePriceSortOrder) -> Unit = {},
     onDismissBenefits: () -> Unit = {},
+    canAskForAlerts: Boolean = false,
+    onEnableAlerts: () -> Unit = {},
+    onCloseAlertOffer: () -> Unit = {},
+    onAlertNoticeShown: () -> Unit = {},
     onPriceSourceChanged: (HomePriceSource) -> Unit = {},
     onSyncNoticeShown: () -> Unit = {},
     onUndoCityFollow: () -> Unit = {},
@@ -196,6 +207,13 @@ internal fun HomeContent(
             // Read once, then gone: a verified week leaves nothing on screen.
             snackbarHostState.showSnackbar(noticeText, duration = SnackbarDuration.Long)
             onSyncNoticeShown()
+        }
+    }
+    val alertsEnabledText = stringResource(R.string.weekly_alert_ready)
+    LaunchedEffect(uiState.alertsEnabledNotice) {
+        if (uiState.alertsEnabledNotice) {
+            snackbarHostState.showSnackbar(alertsEnabledText)
+            onAlertNoticeShown()
         }
     }
     val cityFollowNotice = uiState.cityFollowNotice
@@ -335,7 +353,13 @@ internal fun HomeContent(
                     HomeCommunityHero(onContribute = { onNavigate(Routes.CAPTURE) })
                 }
             }
-            if (uiState.showBenefits && !needsSurveySetup) {
+            val alertCity = uiState.municipality?.takeIf {
+                uiState.alertOfferDue && canAskForAlerts && uiState.priceSource == HomePriceSource.ANP &&
+                    !uiState.isLoading && uiState.error == null && uiState.prices.isNotEmpty()
+            }
+            if (alertCity != null) {
+                HomeAlertOfferCard(savingsCityLabel(alertCity, null), onEnable = onEnableAlerts, onDismiss = onCloseAlertOffer)
+            } else if (uiState.showBenefits && !needsSurveySetup) {
                 HomeBenefits(onDismiss = onDismissBenefits)
             }
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_alert_offer_title">Quer saber quando baixar em %1$s?</string>
+    <string name="home_alert_offer_later">Agora não</string>
+</resources>

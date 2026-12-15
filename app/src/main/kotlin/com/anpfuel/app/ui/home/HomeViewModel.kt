@@ -16,6 +16,7 @@ import com.anpfuel.application.usecase.readiness.GetDataReadinessUseCase
 import com.anpfuel.application.usecase.sync.SyncPriceTablesUseCase
 import com.anpfuel.application.usecase.vehicle.GetTankFillCostEstimatesUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
+import com.anpfuel.data.local.preferences.DriverEngagementStore
 import com.anpfuel.data.local.preferences.HomeBenefitsVisibilityStore
 import com.anpfuel.data.local.preferences.HomeVehiclePresenceStore
 import com.anpfuel.data.local.preferences.ManualSyncVerificationStore
@@ -25,6 +26,7 @@ import com.anpfuel.app.ui.model.TankFillCostEstimateUiModel
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.exception.DomainException
+import com.anpfuel.domain.rule.DriverEngagementRule
 import com.anpfuel.domain.state.DataReadinessState
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
@@ -65,6 +67,10 @@ data class HomeUiState(
     val priceSort: HomePriceSortOrder = HomePriceSortOrder.DEFAULT,
     val hasVehicle: Boolean = false,
     val showBenefits: Boolean = true,
+    /** B-BR-NOTIF-06; Android decides separately whether its question can still be shown. */
+    val alertOfferDue: Boolean = false,
+    /** The driver has just turned the alerts on; shown once. */
+    val alertsEnabledNotice: Boolean = false,
     val hasLocation: Boolean = false,
     val hasCachedData: Boolean = false,
     val isEmptyMunicipality: Boolean = false,
@@ -118,12 +124,14 @@ class HomeViewModel @Inject constructor(
     private val locationHandler: LocationPermissionHandler? = null,
     private val followDeviceCity: FollowDeviceCityUseCase? = null,
     private val cityFollowGate: DeviceCityFollowGate? = null,
+    private val driverEngagement: DriverEngagementStore? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         HomeUiState(
             hasVehicle = homeVehiclePresenceStore.hasVehicle(),
             showBenefits = homeBenefitsVisibilityStore.isVisible(),
+            alertOfferDue = isAlertOfferDue(),
         ),
     )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -489,6 +497,25 @@ class HomeViewModel @Inject constructor(
     fun dismissBenefits() {
         homeBenefitsVisibilityStore.setVisible(false)
         _uiState.update { it.copy(showBenefits = false) }
+    }
+
+    private fun isAlertOfferDue(): Boolean =
+        driverEngagement?.let { DriverEngagementRule.offersAlert(it.get()) } == true
+
+    /** The driver may come back from a station list that made the offer due. */
+    fun refreshAlertOffer() {
+        _uiState.update { it.copy(alertOfferDue = isAlertOfferDue()) }
+    }
+
+    fun closeAlertOffer() = onAlertAnswered(granted = false)
+
+    fun onAlertAnswered(granted: Boolean) {
+        driverEngagement?.closeAlertOffer()
+        _uiState.update { it.copy(alertOfferDue = false, alertsEnabledNotice = granted) }
+    }
+
+    fun onAlertNoticeShown() {
+        _uiState.update { it.copy(alertsEnabledNotice = false) }
     }
 
     fun refresh(locale: Locale) {

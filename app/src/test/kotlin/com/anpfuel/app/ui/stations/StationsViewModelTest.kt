@@ -27,6 +27,7 @@ import java.util.Locale
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -59,6 +60,8 @@ class StationsViewModelTest {
     private val selectLocationUseCase = mockk<SelectLocationUseCase>()
     private val observeNetworkConnectivityUseCase = mockk<ObserveNetworkConnectivityUseCase>()
 
+    private val driverEngagement = mockk<com.anpfuel.data.local.preferences.DriverEngagementStore>(relaxed = true)
+
     private lateinit var viewModel: StationsViewModel
 
     private val deviceLocation = DeviceLocation.of(-25.4284, -49.2733)
@@ -88,6 +91,7 @@ class StationsViewModelTest {
             selectLocationUseCase = selectLocationUseCase,
             observeNetworkConnectivityUseCase = observeNetworkConnectivityUseCase,
             savedStateHandle = SavedStateHandle(mapOf("fuelProduct" to FuelProduct.ETHANOL.name)),
+            driverEngagement = driverEngagement,
         )
     }
 
@@ -187,6 +191,25 @@ class StationsViewModelTest {
             totalCount = totalCount,
         ),
     )
+
+    @Test
+    fun onlyAListWithPricesCountsAsAStationVisit() = runTest(dispatcher) {
+        val week = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")
+        coEvery { selectLocationUseCase.getPreferredLocation() } returns PreferredLocation(
+            state = BrazilianState.PARANA,
+            municipality = "Curitiba",
+        )
+        coEvery { getStationPricesUseCase.page(any(), any(), any(), any(), any(), any(), any(), any()) } returns pageOf(week)
+        viewModel.load(Locale.US)
+        advanceUntilIdle()
+        verify(exactly = 0) { driverEngagement.recordStationVisit(any()) }
+
+        coEvery { getStationPricesUseCase.page(any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            pageOf(week, stationPrice("POSTO CENTRO", "5.19", week))
+        viewModel.load(Locale.US)
+        advanceUntilIdle()
+        verify(exactly = 1) { driverEngagement.recordStationVisit(any()) }
+    }
 
     @Test
     fun failedRefreshKeepsStations() = runTest(dispatcher) {

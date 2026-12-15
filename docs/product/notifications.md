@@ -121,5 +121,19 @@ contract does not need any push SDK.
   permission, in the existing price-alert channel.
 - Read state of local alerts is device-local.
 
+## B-BR-NOTIF-06 Alert offer on Explorar
+
+- Explorar offers the city price alert of B-BR-NOTIF-05 once the driver has
+  seen a station list with prices. It shows with ANP prices for the selected
+  city, only while Android can still show its permission question, so never
+  when alerts are already on, after a refusal or before Android 13.
+- The card uses the inbox text, including that the permission covers account
+  notices. Only its button opens the Android question. Closing the card or
+  answering the question ends the offer for good, and so does leaving it
+  unanswered on three days with a station visit; the inbox keeps the same
+  choice.
+- It takes the place of the three benefit shortcuts while it shows, so
+  Explorar never grows by a card.
+
 Code: backend module `notifications` (`backend/internal/modules/notifications`),
 Android `ui/notifications`, local inbox in `data/local/notifications`.

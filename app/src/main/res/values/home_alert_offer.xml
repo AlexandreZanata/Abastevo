@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_alert_offer_title">Want to know when it drops in %1$s?</string>
+    <string name="home_alert_offer_later">Not now</string>
+</resources>
