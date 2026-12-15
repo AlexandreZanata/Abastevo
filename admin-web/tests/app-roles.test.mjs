@@ -1,5 +1,6 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
@@ -69,6 +70,49 @@ async function assignRoleTo(page) {
   page.byId('role-form').dispatch('submit');
   await settle();
 }
+
+test('account details: a store subscription can be a trial and does not prove payment', () => {
+  const shell = readFileSync(path.join(root, 'static/app/index.html'), 'utf8');
+  assert.match(shell, /<dt>Assinatura na loja<\/dt>/);
+  assert.doesNotMatch(shell, /<dt>Pagante<\/dt>/);
+  assert.match(shell, /testes e períodos gratuitos/i);
+  assert.match(shell, /não comprova pagamento/i);
+});
+
+test('account details: localize the store summary and clear the previous validity on account change', async () => {
+  const until = '2027-01-17T18:00:00-03:00';
+  const { page, pick } = await openAccounts((input, init) => {
+    if (input === `/v1/admin/accounts/${ACCOUNT_A}`) {
+      return jsonResponse(200, { ...detail(ACCOUNT_A, 'alpha'), paid: { state: 'ACTIVE', valid_until: until } });
+    }
+    return handler(input, init);
+  });
+  await pick('alpha');
+  assert.equal(page.byId('detail-paid').textContent, `Ativa até ${new Date(until).toLocaleString('pt-BR')}`);
+  await pick('bravo');
+  assert.equal(page.byId('detail-paid').textContent, 'Sem confirmação de assinatura ativa');
+});
+
+test('account details: missing or invalid validity never implies unlimited access or exposes raw data', async () => {
+  let paid;
+  const { page, pick } = await openAccounts((input, init) => {
+    if (input === `/v1/admin/accounts/${ACCOUNT_A}`) {
+      return jsonResponse(200, { ...detail(ACCOUNT_A, 'alpha'), paid });
+    }
+    return handler(input, init);
+  });
+  for (const valid_until of [null, undefined, '', 'invalid', '2027-02-30T12:00:00Z']) {
+    paid = { state: 'ACTIVE', valid_until };
+    await pick('alpha');
+    assert.equal(page.byId('detail-paid').textContent, 'Ativa · validade não confirmada');
+  }
+  for (paid of [null, undefined, { state: 'UNKNOWN', valid_until: '2027-01-17T18:00:00Z' }]) {
+    await pick('alpha');
+    assert.equal(page.byId('detail-paid').textContent, 'Status indisponível');
+    assert.equal(page.byId('detail-error').textContent, '');
+    assert.equal(page.byId('grants').textContent, 'Nenhum benefício concedido.');
+  }
+});
 
 test('roles: opening another account clears the previous account role events and revoke form', async () => {
   const { page, pick } = await openAccounts();

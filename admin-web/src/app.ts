@@ -288,6 +288,23 @@ function renderResults(items: AccountSummary[]): void {
   }
 }
 
+function storeSubscriptionLabel(summary: AccountDetail['paid']): string {
+  if (summary?.state === 'NONE') return 'Sem confirmação de assinatura ativa';
+  if (summary?.state !== 'ACTIVE') return 'Status indisponível';
+
+  const until = summary.valid_until;
+  const missingValidity = 'Ativa · validade não confirmada';
+  if (typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(until)) {
+    return missingValidity;
+  }
+  // Date.parse can silently roll an impossible date into the following month.
+  const day = until.slice(0, 10);
+  if (Number.isNaN(Date.parse(until)) || new Date(day).toISOString().slice(0, 10) !== day) {
+    return missingValidity;
+  }
+  return `Ativa até ${formatDateTime(until)}`;
+}
+
 function renderDetail(detail: AccountDetail): void {
   // Role events belong to one account: their revoke buttons act on that
   // account's assignments, so they must not survive a switch.
@@ -300,10 +317,7 @@ function renderDetail(detail: AccountDetail): void {
     : detail.alias;
   el<HTMLElement>('detail-status').textContent = detail.status;
   el<HTMLElement>('detail-created').textContent = formatDateTime(detail.created_at);
-  el<HTMLElement>('detail-paid').textContent =
-    detail.paid.valid_until === null || detail.paid.valid_until === ''
-      ? detail.paid.state
-      : `${detail.paid.state} até ${formatDateTime(detail.paid.valid_until)}`;
+  el<HTMLElement>('detail-paid').textContent = storeSubscriptionLabel(detail.paid);
   const grants = el<HTMLUListElement>('grants');
   clearChildren(grants);
   if (detail.grants.length === 0) {
