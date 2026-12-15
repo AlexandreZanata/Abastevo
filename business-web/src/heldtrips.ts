@@ -8,7 +8,8 @@ import { check, instant, known, labels, validReason } from './reviewqueue.js';
 export const FACTS = { 'trip.start': 'Início de viagem', 'trip.finish': 'Encerramento de viagem', 'trip.event.record': 'Ocorrência da viagem', 'trip.submit': 'Envio para análise',
   'trip.pause': 'Pausa', 'trip.resume': 'Retomada', 'trip.cancel': 'Cancelamento' };
 export const REASONS = { ASSET_BUSY: 'O veículo já estava em outra viagem', ASSET_UNAVAILABLE: 'O veículo não estava disponível',
-  PERMISSION_CHANGED: 'O acesso do motorista mudou', TRIP_ALREADY_CLOSED: 'A viagem já estava encerrada', STALE_REVISION: 'A viagem mudou antes do recebimento' };
+  PERMISSION_CHANGED: 'O acesso do motorista mudou', TRIP_ALREADY_CLOSED: 'A viagem já estava encerrada', ORPHAN_REFERENCE: 'A missão ou o checklist da viagem não foi encontrado',
+  ACCESS_ENDED_BEFORE_RECEIPT: 'O acesso do motorista terminou antes do envio', STALE_REVISION: 'A viagem mudou antes do recebimento' };
 export const TRIP_STATE = { IN_PROGRESS: 'Em andamento', PAUSED: 'Pausada', COMPLETED: 'Encerrada', CANCELLED: 'Cancelada' };
 const ROOT = 'sync/reviews/trips/', REVIEW = 'trip.trip.review';
 const text = (v: unknown): v is string | null => v === null || validReason(v);

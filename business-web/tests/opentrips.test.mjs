@@ -4,7 +4,7 @@ import { compile, uuid, deferred, json } from './support.mjs';
 const { load, cleanup } = compile(); process.on('exit', cleanup);
 const { CompanyApi, ApiError } = await load('api');
 const { OpenTrips } = await load('opentrips');
-const { HeldTrips } = await load('heldtrips');
+const { HeldTrips, parseHeldTrip } = await load('heldtrips');
 const org = uuid(1), member = uuid(2), trip = uuid(3), driver = uuid(4), receiver = uuid(5), held = uuid(6), started = '2026-11-14T08:00:00Z';
 const authority = { accountId: uuid(9), organization: { id: org, name: 'Transportes Exemplo', membershipId: member, state: 'ACTIVE' },
   permissions: ['trip.trip.close_for_other', 'trip.trip.review'] };
@@ -127,4 +127,11 @@ test('other held facts are only refused, with a reason, and never by their autho
   }
   const busy = fixture(HeldTrips, path => { if (path.endsWith('/list')) return page([item]); if (path.endsWith('/read')) return { ...mode, ...item }; throw new ApiError('conflict', 'CONFLICT'); });
   await busy.c.list(); await busy.c.open(held); await busy.c.resolve('ACCEPT', ''); assert.ok(!busy.c.retryable); assert.match(busy.c.state.message, /outra viagem/);
+});
+
+test('a late finish and a missing reference stay readable in the held trips queue', () => {
+  const late = { ...item, operation_type: 'trip.finish', code: 'ACCESS_ENDED_BEFORE_RECEIPT', fact: { ...item.fact, asset_id: null, driver_employee_id: null } };
+  assert.equal(parseHeldTrip(late, authority).code, 'ACCESS_ENDED_BEFORE_RECEIPT');
+  assert.equal(parseHeldTrip({ ...item, code: 'ORPHAN_REFERENCE' }, authority).code, 'ORPHAN_REFERENCE');
+  assert.throws(() => parseHeldTrip({ ...item, code: 'SOMETHING_NEW' }, authority));
 });

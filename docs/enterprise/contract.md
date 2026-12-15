@@ -6798,8 +6798,9 @@ Evidence.
 - **B-BR-EMP-407 — The held trip facts are a company review queue.** Every
   trip fact the intake keeps for review is listable and readable by a member
   holding `trip.trip.review`: a held `trip.start` (`ASSET_BUSY`,
-  `ASSET_UNAVAILABLE`, `PERMISSION_CHANGED`), a held `trip.finish`
-  (`TRIP_ALREADY_CLOSED`), a held `trip.event.record` (`TRIP_ALREADY_CLOSED`,
+  `ASSET_UNAVAILABLE`, `PERMISSION_CHANGED`, `ORPHAN_REFERENCE`), a held
+  `trip.finish` (`TRIP_ALREADY_CLOSED`, or `ACCESS_ENDED_BEFORE_RECEIPT` from
+  late intake, B-BR-EMP-406), a held `trip.event.record` (`TRIP_ALREADY_CLOSED`,
   `STALE_REVISION`), a held `trip.submit` (`STALE_REVISION`) and, since
   EMP-TRIP-011, a held `trip.pause`, `trip.resume` or `trip.cancel`
   (`TRIP_ALREADY_CLOSED`, `STALE_REVISION`). The queue is

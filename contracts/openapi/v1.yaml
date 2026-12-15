@@ -21597,7 +21597,7 @@ paths:
       operationId: enterpriseTripConflictList
       summary: List held trip facts awaiting or after a resolution
       description: EMP-TRIP-007. The organization queue of held trip.start (ASSET_BUSY, ASSET_UNAVAILABLE,
-        PERMISSION_CHANGED), trip.finish (TRIP_ALREADY_CLOSED), trip.event.record (TRIP_ALREADY_CLOSED, STALE_REVISION),
+        PERMISSION_CHANGED, ORPHAN_REFERENCE), trip.finish (TRIP_ALREADY_CLOSED, ACCESS_ENDED_BEFORE_RECEIPT), trip.event.record (TRIP_ALREADY_CLOSED, STALE_REVISION),
         trip.submit (STALE_REVISION) and the EMP-TRIP-011 trip.pause, trip.resume and trip.cancel (TRIP_ALREADY_CLOSED,
         STALE_REVISION) items in item order, filtered by state (expiry is the elapsed 60-day
         review-expiry-v1 period). Current company cookie and exact Origin/CSRF; trip.trip.review read; the queue is
