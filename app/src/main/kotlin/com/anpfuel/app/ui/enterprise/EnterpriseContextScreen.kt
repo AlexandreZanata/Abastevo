@@ -62,6 +62,8 @@ import com.anpfuel.app.ui.enterprise.checklist.ChecklistRunPanel
 import com.anpfuel.app.ui.enterprise.checklist.ChecklistViewModel
 import com.anpfuel.app.ui.enterprise.checklist.ChecklistsHomeCard
 import com.anpfuel.app.ui.enterprise.checklist.departureRun
+import com.anpfuel.app.ui.enterprise.fleet.MeterReadingCard
+import com.anpfuel.app.ui.enterprise.fleet.MeterReadingViewModel
 import com.anpfuel.app.ui.enterprise.fleet.MyAssetsHomeCard
 import com.anpfuel.app.ui.enterprise.expense.ExpensePanel
 import com.anpfuel.app.ui.enterprise.expense.ExpenseViewModel
@@ -85,6 +87,7 @@ import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.EnterpriseContextState
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.checklist.ChecklistViewState
+import com.anpfuel.application.enterprise.fleet.MeterReadingViewState
 import com.anpfuel.domain.enterprise.EnterpriseOrganizationState
 import com.anpfuel.domain.enterprise.EnterpriseOrganizationStatus
 import com.anpfuel.domain.enterprise.EnterpriseSuspensionReason
@@ -112,6 +115,8 @@ fun EnterpriseContextScreen(
     onNavigateTripStop: (MapRouteTarget) -> Unit = {},
     /** EMP-GPS-015: the tracking indicator and "Meu rastreamento"; last, so positional callers stay valid. */
     trackingViewModel: MyTrackingViewModel = hiltViewModel(),
+    /** B-BR-EMP-643: readings taken apart from a trip, inside "Meus ativos". */
+    readingViewModel: MeterReadingViewModel = hiltViewModel(),
 ) {
     // These are cheap local invalidation flows; keep private presentation current
     // while stopped rather than briefly resuming an earlier confirmed context.
@@ -119,6 +124,7 @@ fun EnterpriseContextScreen(
     val connected by viewModel.connected.collectAsState()
     val syncState by syncViewModel.state.collectAsState()
     val assetsState by assetsViewModel.state.collectAsState()
+    val readingState by readingViewModel.state.collectAsState()
     var showAssets by remember { mutableStateOf(false) }
     var assetsFor by remember { mutableStateOf<EnterpriseContextSummary?>(null) }
     val tripState by tripViewModel.state.collectAsState()
@@ -175,6 +181,7 @@ fun EnterpriseContextScreen(
         viewModel.state.value.selected == renderedSelected
     fun closeAssets() {
         assetsViewModel.withdraw()
+        readingViewModel.withdraw()
         showAssets = false
         assetsFor = null
     }
@@ -282,12 +289,12 @@ fun EnterpriseContextScreen(
         onSend = { if (checklistMatch) checklistViewModel.sendNow(renderedEpoch, checklistState.generation) },
     )
     SecureAccountWindow()
-    DisposableEffect(viewModel, syncViewModel, assetsViewModel, tripViewModel, fuelingViewModel, checklistViewModel, expenseViewModel, receiptViewModel) {
-        onDispose { syncViewModel.withdraw(); assetsViewModel.withdraw(); tripViewModel.withdraw(); fuelingViewModel.withdraw()
+    DisposableEffect(viewModel, syncViewModel, assetsViewModel, tripViewModel, fuelingViewModel, checklistViewModel, expenseViewModel, receiptViewModel, readingViewModel) {
+        onDispose { syncViewModel.withdraw(); assetsViewModel.withdraw(); readingViewModel.withdraw(); tripViewModel.withdraw(); fuelingViewModel.withdraw()
             checklistViewModel.withdraw(); expenseViewModel.withdraw(); discardReceipt(); trackingViewModel.withdraw(); viewModel.unconfirm() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        resumed = true; syncViewModel.invalidateIfStale(); assetsViewModel.invalidateIfStale(); tripViewModel.invalidateIfStale()
+        resumed = true; syncViewModel.invalidateIfStale(); assetsViewModel.invalidateIfStale(); readingViewModel.invalidateIfStale(); tripViewModel.invalidateIfStale()
         fuelingViewModel.invalidateIfStale(); checklistViewModel.invalidateIfStale(); expenseViewModel.invalidateIfStale(); viewModel.invalidateIfStale()
         if (receiptReturn.waiting) {
             val selected = viewModel.state.value.selected
@@ -531,9 +538,19 @@ fun EnterpriseContextScreen(
                 else closeAssets()
             },
             onRefresh = { if (assetsMatches) assetsViewModel.refresh(renderedEpoch, assetsState.generation) },
-            onRetry = { assetsViewModel.open(renderedSelected, renderedEpoch) },
+            onRetry = { assetsViewModel.open(renderedSelected, renderedEpoch); readingViewModel.open(renderedSelected, renderedEpoch) },
             onOpen = { id -> if (assetsMatches) assetsViewModel.detail(id, renderedEpoch, assetsState.generation) },
             modifier = Modifier.fillMaxSize().padding(padding),
+            record = { row ->
+                val readingsMatch = assetsMatches && readingState.epoch == renderedEpoch && readingState.context == renderedSelected
+                // A source loss withholds every kept reading, like the vehicle itself.
+                MeterReadingCard(if (readingsMatch) readingState else MeterReadingViewState(error = readingState.error), row.asset, row.reviewWarning, connected,
+                    onSave = { meter, raw ->
+                        if (readingsMatch && currentGesture()) assetsViewModel.choose(row.asset.id, row.reviewWarning, renderedEpoch, assetsState.generation)
+                            ?.let { readingViewModel.record(it, meter, raw, renderedEpoch, readingState.generation) }
+                    },
+                    onSend = { if (readingsMatch) readingViewModel.sendNow(renderedEpoch, readingState.generation) })
+            },
         ) else if (showSync && resumed && renderedSelected != null && !choosing &&
             openedFor?.partition == renderedSelected.partition && openedFor?.membershipId == renderedSelected.membershipId) EnterpriseSyncPanel(
             // A source loss can intentionally clear the flow owner. Keep its safe
@@ -619,6 +636,7 @@ fun EnterpriseContextScreen(
                     if (BuildConfig.ENTERPRISE_FLEET_UI_ENABLED) MyAssetsHomeCard(onOpen = {
                         if (currentGesture() && !viewModel.state.value.busy) {
                             assetsViewModel.open(selected, renderedEpoch)
+                            readingViewModel.open(selected, renderedEpoch)
                             assetsFor = selected
                             showAssets = true
                         }

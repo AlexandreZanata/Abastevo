@@ -124,3 +124,12 @@ corpus is not a replacement for those independent adversarial/property cases.
 The frozen corpus has261 rows: VALUE99, METER14, OPEN_SET8, READING54,
 PRESENCE11, HISTORY56, USAGE19. Initial SHA256:
 `578b99a926e5591aea9bcf5ed98d6e7529301c672c51e6353d87c09f3f55147a`.
+
+## Signed reading bytes
+
+`meter-reading-record-v1.psv` (B-BR-EMP-643) holds the exact
+`meter.reading.record` operations of the Android producer. Its header is
+`id|args|expected|bytes_hex`. An `OK` row is the complete signed operation: the
+Kotlin builder produces it and the Go intake reads the row's fields from it.
+`MALFORMED` and `UNSUPPORTED` rows are envelopes without a digest that both
+sides refuse. All identifiers are synthetic.

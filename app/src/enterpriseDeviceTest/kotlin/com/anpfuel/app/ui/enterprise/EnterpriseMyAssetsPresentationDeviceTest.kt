@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
+import com.anpfuel.app.ui.enterprise.fleet.MeterReadingCard
 import com.anpfuel.app.ui.enterprise.fleet.MyAssetsPanel
 import com.anpfuel.application.enterprise.*
 import com.anpfuel.domain.enterprise.EnterpriseContextSummary
@@ -27,6 +28,9 @@ import com.anpfuel.application.enterprise.fleet.*
 import com.anpfuel.application.enterprise.queue.*
 import com.anpfuel.domain.enterprise.*
 import com.anpfuel.domain.enterprise.fleet.*
+import com.anpfuel.domain.enterprise.meter.*
+import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
+import java.time.Instant
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
@@ -119,10 +123,51 @@ class EnterpriseMyAssetsPresentationDeviceTest {
         val meters = """[{"id":"${id(31)}","kind":"ODOMETER","modulus":null,"segment_id":"${id(32)}","installed_at":"2026-11-01T08:00:00Z"}]"""
         panel(state(cache(asset(30, "Caminhão 30", meters = meters, products = "[\"DIESEL_S10\",\"ARLA_32\"]")), detail = id(30)))
         scrollTo("enterprise-assets-detail")
-        for (text in listOf("Diesel S10", "AdBlue", "Odometer installed on", "Readings and tank capacity are not part"))
+        for (text in listOf("Diesel S10", "AdBlue", "Odometer installed on", "latest reading and the tank capacity are not part"))
             compose.onNodeWithTag("enterprise-assets-detail").assert(hasAnyDescendant(hasText(text, substring = true)))
         compose.onAllNodes(hasTestTag("enterprise-assets-refresh")).assertCountEquals(0)
         compose.onNodeWithTag("enterprise-assets-back").assertTextContains("Back to my assets")
+    }
+
+    @Test fun aReadingIsTypedInTheVehicleKeepsTheRefusedValueAndShowsItsOwnSyncState() {
+        val meters = """[{"id":"${id(31)}","kind":"ODOMETER","modulus":null,"segment_id":"${id(32)}","installed_at":"2026-11-01T08:00:00Z"},{"id":"${id(33)}","kind":"HOUR_METER","modulus":null,"segment_id":"${id(34)}","installed_at":"2026-11-01T08:00:00Z"}]"""
+        val vehicle = state(cache(asset(30, "Caminhão 30", meters = meters)), detail = id(30))
+        fun reading(n: Int, units: Long, sync: EnterpriseSyncStatus, code: String? = null) = MeterReadingView(MeterReadingFact(id(n), TimeDeclaration(
+            Instant.parse("2026-12-15T10:00:00Z"), "America/Cuiaba", -14_400), id(n + 100), id(30), id(31), id(32), MeterValue.of(MeterKind.ODOMETER, units)), sync, code)
+        var readings by mutableStateOf(MeterReadingViewState(generation = 2, epoch = 0, context = context, loaded = true))
+        val saved = mutableListOf<Pair<String, String>>()
+        val sent = AtomicInteger()
+        localized { MyAssetsPanel(vehicle, true, {}, {}, {}, {}, record = { row ->
+            MeterReadingCard(readings, row.asset, row.reviewWarning, true, { meter, raw -> saved += meter to raw }, { sent.incrementAndGet() })
+        }) }
+        scrollTo("enterprise-reading-card")
+        compose.onNodeWithTag("enterprise-reading-save").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("enterprise-reading-value").performTextInput("123.456,7")
+        compose.onNodeWithTag("enterprise-reading-save").performScrollTo().performClick()
+        assertEquals(listOf(id(31) to "123.456,7"), saved)
+        compose.runOnIdle { readings = readings.copy(generation = 3, invalid = true) }
+        compose.onNodeWithTag("enterprise-reading-feedback").assertTextContains("Nothing was saved", substring = true)
+        compose.onNodeWithTag("enterprise-reading-value").assertTextContains("123.456,7")
+        compose.runOnIdle { readings = readings.copy(generation = 4, invalid = false, lastSaved = id(60),
+            readings = listOf(reading(60, 123_456_700, EnterpriseSyncStatus.SAVED_ON_DEVICE), reading(61, 120_000_000, EnterpriseSyncStatus.REJECTED, "FORBIDDEN"))) }
+        compose.onNodeWithTag("enterprise-reading-feedback").performScrollTo().assertTextContains("Reading saved on this device.")
+        scrollTo("enterprise-reading-card")
+        compose.onNodeWithTag("enterprise-reading-value").performScrollTo().performTextInput("100")
+        compose.onNodeWithTag("enterprise-reading-below").assertTextContains("lower than your last one", substring = true)
+        compose.onNodeWithTag("enterprise-reading-row-${id(160)}").performScrollTo().assertTextContains("123456,7 km").assertTextContains("Saved", substring = true)
+        compose.onNodeWithTag("enterprise-reading-row-${id(161)}").performScrollTo().assertTextContains("Reason", substring = true)
+        compose.onNodeWithTag("enterprise-reading-send").performScrollTo().performClick()
+        assertEquals(1, sent.get())
+        compose.onNodeWithTag("enterprise-reading-meter-1").performScrollTo().performClick()
+        compose.onAllNodes(hasTestTag("enterprise-reading-below")).assertCountEquals(0)
+        compose.onNodeWithTag("enterprise-reading-save").performScrollTo().performClick()
+        assertEquals(id(33) to "100", saved.last())
+        val kept = readings
+        compose.runOnIdle { readings = MeterReadingViewState(error = EnterpriseAccessError.UNAVAILABLE) }
+        compose.onAllNodes(hasTestTag("enterprise-reading-value")).assertCountEquals(0)
+        compose.runOnIdle { readings = kept }
+        compose.onNodeWithTag("enterprise-reading-value").performScrollTo().performTextInput("123.470,2")
+        scrollTo("enterprise-reading-card")
     }
 
     @Test fun pickerReturnsTheAssetToTheCallingScreenWithNoNetworkAndWarnsFirstWhenNeeded(): Unit = runBlocking {

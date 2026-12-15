@@ -17,9 +17,12 @@ import com.anpfuel.application.enterprise.checklist.EnterpriseChecklistGateway
 import com.anpfuel.application.enterprise.checklist.EnterpriseChecklistProducers
 import com.anpfuel.application.enterprise.checklist.EnterpriseChecklistService
 import com.anpfuel.application.enterprise.checklist.EnterpriseChecklistStore
+import com.anpfuel.application.enterprise.fleet.EnterpriseMeterReadingProducer
+import com.anpfuel.application.enterprise.fleet.EnterpriseMeterReadingService
 import com.anpfuel.application.enterprise.fleet.EnterpriseReferenceCacheStore
 import com.anpfuel.application.enterprise.fleet.EnterpriseReferenceService
 import com.anpfuel.application.enterprise.fleet.EnterpriseReferenceTransport
+import com.anpfuel.application.enterprise.fleet.MeterReadingFlow
 import com.anpfuel.application.enterprise.fleet.MyAssetsFlow
 import com.anpfuel.application.enterprise.queue.EnterpriseOperationQueue
 import com.anpfuel.application.enterprise.queue.EnterpriseOperationTransport
@@ -73,6 +76,7 @@ import com.anpfuel.data.enterprise.attachment.EnterpriseAttachmentHttpClient
 import com.anpfuel.data.enterprise.attachment.ProtectedAttachmentStore
 import com.anpfuel.data.enterprise.checklist.ProtectedChecklistStore
 import com.anpfuel.data.enterprise.fleet.EnterpriseReferenceHttpClient
+import com.anpfuel.data.enterprise.fleet.ProtectedMeterReadingStore
 import com.anpfuel.data.enterprise.fleet.ProtectedReferenceCacheStore
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseQueue
 import com.anpfuel.data.worker.EnterpriseOperationScheduler
@@ -284,7 +288,7 @@ object EnterpriseModule {
         // EMP-GPS-002 the `gps.session.*` producers (EDR-321); EMP-TRIP-021 the lifecycle producers (inside the trip producers)
         // and the `trip.mission.respond` producer delivered alone (EDR-343).
         EnterpriseQueueRegistry(*EnterpriseTripProducers.all(hints), *EnterpriseChecklistProducers.all(), EnterpriseFuelingProducer(), *EnterpriseFuelingAuthorProducer.all(),
-            EnterpriseExpenseProducer(), EnterpriseIncidentProducer(), *EnterpriseTrackingProducers.all(), *EnterpriseMissionProducers.all())
+            EnterpriseExpenseProducer(), EnterpriseMeterReadingProducer(), EnterpriseIncidentProducer(), *EnterpriseTrackingProducers.all(), *EnterpriseMissionProducers.all())
 
     /** The sealed trip book and the entries it names, never a plaintext table (EDR-242). */
     @Provides
@@ -361,6 +365,17 @@ object EnterpriseModule {
     fun expenseFlow(source: EnterpriseQueueSource, service: EnterpriseExpenseService, fence: EnterpriseSessionFence,
         delivery: EnterpriseQueueService, receipts: EnterpriseReceipts, reviews: ExpenseAuthorReviewGateway): ExpenseFlow =
         ExpenseFlow(source, service, fence, receipts, reviews) { account, partition -> delivery.dispatch(account, partition) }
+
+    /** A reading taken apart from a trip or a fueling, retained like an expense (EDR-405). */
+    @Provides
+    @Singleton
+    fun meterReadingService(source: EnterpriseQueueSource, delivery: EnterpriseQueueService, store: ProtectedEnterprisePersistence): EnterpriseMeterReadingService =
+        EnterpriseMeterReadingService(source, { partition, operation -> delivery.save(partition, operation) }, ProtectedMeterReadingStore(store), { ZoneId.systemDefault() })
+
+    @Provides
+    fun meterReadingFlow(source: EnterpriseQueueSource, service: EnterpriseMeterReadingService, fence: EnterpriseSessionFence,
+        delivery: EnterpriseQueueService): MeterReadingFlow =
+        MeterReadingFlow(source, service, fence) { account, partition -> delivery.dispatch(account, partition) }
 
     /** The sealed tracking book, its trip book and the entries they name, never a plaintext table (EDR-322). */
     @Provides

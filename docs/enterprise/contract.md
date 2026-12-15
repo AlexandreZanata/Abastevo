@@ -9890,3 +9890,18 @@ operator path; it does not enable anything by itself.
   records 215 L for a 200 L tank. The fueling arrives with the warning. The
   manager opens it, sees that the quantity is above the tank, and returns it or
   approves it with the reason.
+- **B-BR-EMP-643 — Record a reading apart from a trip.** The vehicle opened in
+  "Meus ativos" lets the member type the odometer in kilometres or the hour
+  meter in hours and save it offline. The record is one signed
+  `meter.reading.record` with the instant and the zone of the moment it is
+  typed, the author and the vehicle's meter in service. It has no trip and
+  changes no trip. A value that does not fit the meter saves nothing and stays
+  in the field. A value lower than the last reading kept on this device for the
+  same meter is a hint, never a refusal. The last five readings of that vehicle
+  on this device show their own sync state, and only their receipts prove
+  acceptance. A company that is not active offers no new reading.
+- **BUC-EMP-352 — Read the meter the next morning (JRN-07).** Ana ended the trip
+  without a final reading because the panel was off. The next morning she opens
+  the vehicle and records what the panel shows. The trip keeps its missing
+  reading and its review; the company receives a reading with Ana as author and
+  this morning's time.
