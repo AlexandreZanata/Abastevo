@@ -604,19 +604,19 @@ public struct PremiumStoreSheetView: View {
                 purchaseSection
                 capabilitiesSection
                 Section {
-                    Button(String(localized: "android.premium_refresh_status")) {
+                    ToolRow(icon: "refresh", title: String(localized: "android.premium_refresh_status")) {
                         Task { await model.refresh() }
                     }
-                    Button(String(localized: "android.premium_restore")) {
-                        Task { await model.restore() }
-                    }
-                    Button(String(localized: "premium.manage_app_store")) {
+                    ToolRow(icon: "credit_card", title: String(localized: "premium.manage_app_store")) {
                         model.showManageSheet = true
+                    }
+                    ToolRow(icon: "history", title: String(localized: "android.premium_restore")) {
+                        Task { await model.restore() }
                     }
                 } footer: {
                     Text(String(localized: "premium.cancel_and_delete"))
                 }
-                .buttonStyle(.abastevoOutlined)
+                .listRowInsets(EdgeInsets())
                 .disabled(model.isWorking)
                 Section {
                     if let terms = Self.termsUrl { Link(String(localized: "premium.terms_eula"), destination: terms) }
@@ -659,7 +659,7 @@ public struct PremiumStoreSheetView: View {
     private var statusSection: some View {
         Section(String(localized: "android.premium_status_section_title")) {
             if let status = model.status {
-                LabeledContent(String(localized: "premium.status"), value: Self.stateLabel(status))
+                Text(Self.stateLabel(status)).font(.titleMedium)
                 if let until = status.validUntil, status.isPremiumActive, let label = Self.dateLabel(until) {
                     LabeledContent(String(localized: "premium.valid_until"), value: label)
                 }
