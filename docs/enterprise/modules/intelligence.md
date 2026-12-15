@@ -14,6 +14,12 @@ The company overview resolves `ORG`, `ASSET` and `UNIT` against the authorized o
 
 `TestApprovedExpenseBasisInKPIAndExports` uses signed submissions, company HTTP, the runtime database role and the private export worker with disposable PostgreSQL/PostGIS and object storage. It checks an out-of-order approval, correction, cutoff, exact file contents, empty scopes and foreign organization refusals.
 
+### Local implementation evidence for export access and the audit viewer
+
+The session hints expose `rpt.export.run` only with current fresh proof and organization coverage. Trip and fueling read hints use the organization target. Export admission still rechecks the data permission for each format. `TestAccountContextsThroughActualCompanyHTTP` covers proof expiry.
+
+For BR-RPT-013 the server applies category, actor, action, target type, target ID and an inclusive start and exclusive end in a single scoped query before limiting results. Each sensitive access has one audit row. Neither its access reference nor the capability is returned. `TestAuditFilterThroughActualCompanyHTTP` covers unknown and foreign targets, timestamp boundaries and malformed filters. `TestManagementF6EndToEndFlow` checks one issuance and one delivery for each private download.
+
 ## 1. Purpose
 
 Managers need to know what the fleet costs and consumes, where a record deserves a second look, and how to take the data out of the system. This module turns approved facts into figures with a stated method, raises differences for human review without accusing anyone, and produces files that say what they contain. The expected result is that every number can be traced to its records and its method, every missing input is shown as missing, and every finding ends with a justified human decision.

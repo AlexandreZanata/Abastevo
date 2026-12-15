@@ -13,6 +13,7 @@ import (
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
+	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -522,33 +523,48 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 
 func (s *Store) ListAuditEvents(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, q app.AuditQuery) ([]app.AuditEventView, error) {
 	org := scope.OrgID().String()
-	lim := q.Limit
-	if lim <= 0 || lim > 200 {
-		lim = 100
-	}
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.AuditReadPolicy(), false, func(tx pgx.Tx) ([]app.AuditEventView, error) {
-		rows, err := tx.Query(ctx, `
-			SELECT operation_id::text, 'AUDIT', action, actor_id::text, target_type, target_id::text, COALESCE(reason_code,''), recorded_at
-			FROM org_audit_events
-			WHERE org_id=$1::uuid
-			  AND ($2::text='' OR actor_id=NULLIF($2,'')::uuid)
-			  AND ($3::text='' OR action=$3)
-			  AND ($4::text='' OR target_type=$4)
-			ORDER BY recorded_at DESC, operation_id LIMIT $5`, org, strings.TrimSpace(q.ActorID), strings.TrimSpace(q.Action), strings.TrimSpace(q.TargetType), lim)
+		if q.Limit < 1 || q.Limit > 100 || q.ActorID != "" && !validUUID(q.ActorID) || q.TargetID != "" && !validUUID(q.TargetID) {
+			return nil, app.ErrInvalid
+		}
+		if q.Category != "" && q.Category != "AUDIT" && q.Category != "SENSITIVE_ACCESS" {
+			return nil, app.ErrInvalid
+		}
+		var from, before pgtype.Timestamptz
+		if q.RecordedFrom != "" {
+			at, err := orgtime.ParseInstant(q.RecordedFrom)
+			if err != nil {
+				return nil, app.ErrInvalid
+			}
+			from = pgtype.Timestamptz{Time: at, Valid: true}
+		}
+		if q.RecordedBefore != "" {
+			at, err := orgtime.ParseInstant(q.RecordedBefore)
+			if err != nil || from.Valid && !from.Time.Before(at) {
+				return nil, app.ErrInvalid
+			}
+			before = pgtype.Timestamptz{Time: at, Valid: true}
+		}
+		// PostgreSQL stores microseconds. For [from,before), ceiling both
+		// bounds preserves comparisons with nanosecond instants.
+		for _, bound := range []*pgtype.Timestamptz{&from, &before} {
+			if bound.Valid {
+				bound.Time = bound.Time.Add(time.Microsecond - time.Nanosecond).Truncate(time.Microsecond)
+			}
+		}
+		events, err := intelligence.New(tx).ListScopedAuditEvents(ctx, intelligence.ListScopedAuditEventsParams{
+			OrgID: org, ActorID: q.ActorID, Action: q.Action, TargetType: q.TargetType, TargetID: q.TargetID, RowLimit: int32(q.Limit), Category: q.Category, RecordedFrom: from, RecordedBefore: before,
+		})
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
-		out := []app.AuditEventView{}
-		for rows.Next() {
-			var ev app.AuditEventView
-			var at time.Time
-			if err := rows.Scan(&ev.ID, &ev.Category, &ev.Action, &ev.ActorID, &ev.TargetType, &ev.TargetID, &ev.Reason, &at); err != nil {
-				return nil, err
-			}
-			ev.OccurredAt = at.UTC().Format(time.RFC3339Nano)
-			out = append(out, ev)
+		out := make([]app.AuditEventView, 0, len(events))
+		for _, ev := range events {
+			out = append(out, app.AuditEventView{
+				ID: ev.ID, Category: ev.Category, Action: ev.Action, ActorID: ev.ActorID, TargetType: ev.TargetType, TargetID: ev.TargetID,
+				Reason: ev.ReasonCode, OccurredAt: ev.RecordedAt.Time.UTC().Format(time.RFC3339Nano),
+			})
 		}
-		return out, rows.Err()
+		return out, nil
 	})
 }

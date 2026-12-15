@@ -381,11 +381,14 @@ type AuditEventView struct {
 }
 
 type AuditQuery struct {
-	ActorID    string `json:"actor_id,omitempty"`
-	Action     string `json:"action,omitempty"`
-	TargetType string `json:"target_type,omitempty"`
-	TargetID   string `json:"target_id,omitempty"`
-	Limit      int    `json:"limit,omitempty"`
+	Category       string `json:"category,omitempty"`
+	RecordedFrom   string `json:"recorded_from,omitempty"`
+	RecordedBefore string `json:"recorded_before,omitempty"`
+	ActorID        string `json:"actor_id,omitempty"`
+	Action         string `json:"action,omitempty"`
+	TargetType     string `json:"target_type,omitempty"`
+	TargetID       string `json:"target_id,omitempty"`
+	Limit          int    `json:"limit,omitempty"`
 }
 
 type ConsolidationGrantView struct {

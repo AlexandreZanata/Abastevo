@@ -25,7 +25,7 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	// find.finding.resolve and org.group.manage gate only fresh-proof routes
 	// (the consolidation list included), so they follow the write controls.
 	for _, permission := range []Permission{"idn.employee.read", "idn.employee.manage", "idn.invitation.manage", "subs.plan.manage",
-		"find.finding.resolve", "org.group.manage", "fleet.asset.manage", "fleet.asset.assign", "meter.reading.correct", "auth.role.assign", "idn.membership.manage"} {
+		"find.finding.resolve", "org.group.manage", "fleet.asset.manage", "fleet.asset.assign", "meter.reading.correct", "auth.role.assign", "idn.membership.manage", "rpt.export.run"} {
 		if permission != "idn.employee.read" && !fresh {
 			continue
 		}
@@ -47,7 +47,7 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 		"kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record",
 		"gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage",
 		"org.structure.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "exp.expense.review",
-		"check.template.manage", "check.incident.manage"} {
+		"check.template.manage", "check.incident.manage", "trip.trip.read", "fuel.fueling.read"} {
 		if _, e := CoveringRules(scope, member, assignments, permission, facts, now); e == nil {
 			permissions = append(permissions, permission)
 		}

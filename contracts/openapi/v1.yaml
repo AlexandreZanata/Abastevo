@@ -27321,7 +27321,13 @@ paths:
       - enterprise-organizations
       operationId: enterpriseAuditEventsList
       summary: Read filtered organization audit trail events
-      description: Lists append-only organization audit events filtered by actor, action, or target type under audit.event.read.
+      description: >-
+        Lists append-only organization audit events under audit.event.read. All supplied
+        filters must match. The time window is [recorded_from, recorded_before). Events
+        are ordered by recording time and operation ID descending. A sensitive access
+        appears once with category SENSITIVE_ACCESS, without access IDs, content or
+        capabilities. Unknown and out-of-organization targets both yield an empty list.
+        Omit unused filters. Null or empty selectors and limits outside 1..100 are malformed.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -54206,10 +54212,13 @@ components:
       type: object
       additionalProperties: false
       properties:
-        actor_id: {type: string}
-        action: {type: string}
-        target_type: {type: string}
-        target_id: {type: string}
+        actor_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        action: {type: string, minLength: 1}
+        target_type: {type: string, minLength: 1}
+        target_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        category: {type: string, enum: [AUDIT, SENSITIVE_ACCESS]}
+        recorded_from: {type: string, format: date-time}
+        recorded_before: {type: string, format: date-time}
         limit: {type: integer, minimum: 1, maximum: 100}
     EnterpriseF6ConsolidationSaveRequest:
       type: object
