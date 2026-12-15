@@ -170,7 +170,8 @@ def session(browser, origin, api, errors):
     expect(page.locator("#organization-select")).to_be_enabled()
     page.locator("#organization-select").select_option(ORG)
     page.locator("#organization-open").click()
-    expect(page.locator("#selected-company")).to_have_text("Synthetic organization")
+    selected = next(o["name"] for o in api.companies if o["id"] == ORG) if hasattr(api, "companies") else "Synthetic organization"
+    expect(page.locator("#selected-company")).to_have_text(selected)
     if "check.incident.manage" in api.permissions:
         expect(page.locator("#checks-panel")).to_be_visible()
     return context, page

@@ -202,6 +202,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:missions\/(?:list|create|[0-9a-f-]{36}\/(?:read|plan|assign|cancel|vehicle\/change|assignees\/list))|fleet\/assets\/(?:list|[0-9a-f-]{36}\/(?:availability\/read|reservations\/list|blocks\/list))|cost-centres\/list)$/.test(path) &&
         // Scoped trip review and exact meter corrections. Content stays on its audited route.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/trips\/(?:review\/list|[0-9a-f-]{36}\/(?:review\/(?:read|decide)|amendments\/propose))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/checklists\/(?:templates\/(?:create|list|[0-9a-f-]{36}\/(?:read|publish|policy|archive))|assets\/[0-9a-f-]{36}\/applicable)$/.test(path) &&
         // EMP-CHECK-004 panel: run queue, run read and release, incident queue, read and decide.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:checklists\/(?:runs\/(?:list|[0-9a-f-]{36}\/release)|assets\/[0-9a-f-]{36}\/runs\/[0-9a-f-]{36}\/read)|incidents\/reports\/(?:list|[0-9a-f-]{36}\/(?:read|decide)))$/.test(path) &&
         // F5 live navigation & operations panel.
