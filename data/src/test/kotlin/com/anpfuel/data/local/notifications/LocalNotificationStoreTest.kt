@@ -7,6 +7,7 @@ import com.anpfuel.domain.notification.AppNotificationSource
 import com.anpfuel.domain.notification.FuelDrop
 import com.anpfuel.domain.notification.NotificationFeedRule
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.valueobject.SurveyWeek
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -66,6 +67,48 @@ class LocalNotificationStoreTest {
         kinds.forEachIndexed { index, content -> store.add(local("n$index", now - index, content)) }
 
         assertEquals(kinds, store.list().sortedBy { it.id }.map { it.content })
+    }
+
+    @Test
+    fun `city comparison periods survive reading and marking a stored drop`() = runTest {
+        val content = AppNotificationContent.CityAverageDrop(
+            "SORRISO", "MT", listOf(FuelDrop(FuelProduct.ETHANOL, 4_000, 100)),
+            previousWeek = SurveyWeek.fromIsoDates("2026-11-08", "2026-11-13"),
+            currentWeek = SurveyWeek.fromIsoDates("2026-11-22", "2026-11-28"),
+        )
+        val alert = local("drop", content = content)
+        store.add(alert)
+        store.markRead(setOf(alert.id))
+        assertEquals(alert.copy(read = true), store.list().single())
+    }
+
+    @Test
+    fun `missing malformed or overlapping periods never erase the saved city drop`() {
+        val legacy = local("old", content = AppNotificationContent.CityAverageDrop(
+            "SORRISO", "MT", listOf(FuelDrop(FuelProduct.ETHANOL, 4_000, 100)),
+        )).copy(read = true)
+        val item = JSONObject(
+            """{"id":"old","source":"LOCAL","at":$now,"read":true,"content":{"k":"city_drop",
+                "municipality":"SORRISO","state":"MT","drops":[{"fuel":"ETHANOL","current":4000,"drop":100}]}}""",
+        )
+        val content = item.getJSONObject("content")
+        fun week(start: String, end: String) = JSONObject().put("start", start).put("end", end)
+        assertEquals(legacy, NotificationJsonCodec.decode(item))
+        content.put("current_week", week("2026-11-22", "2026-11-28"))
+        assertEquals(legacy, NotificationJsonCodec.decode(item))
+        for (invalid in listOf(
+            JSONObject.NULL, "unknown", JSONObject().put("start", "2026-11-15"),
+            week("bad", "2026-11-21"), week("2026-11-01", "2026-11-21"),
+            week("2026-11-16", "2026-11-22"), week("2026-11-29", "2026-12-05"),
+        )) {
+            content.put("previous_week", invalid)
+            assertEquals(legacy, NotificationJsonCodec.decode(item))
+        }
+        content.put("previous_week", week("2026-11-15", "2026-11-21"))
+        content.remove("current_week")
+        assertEquals(legacy, NotificationJsonCodec.decode(item))
+        content.getJSONArray("drops").getJSONObject(0).put("drop", -1)
+        assertNull(NotificationJsonCodec.decode(item))
     }
 
     @Test

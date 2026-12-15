@@ -3,23 +3,32 @@ package com.anpfuel.app.ui.notifications
 import com.anpfuel.application.usecase.notification.AccountFeedState
 import com.anpfuel.application.usecase.notification.LoadNotificationsUseCase
 import com.anpfuel.application.usecase.notification.MarkNotificationsReadUseCase
+import com.anpfuel.application.usecase.notification.NoticeWeek
 import com.anpfuel.application.usecase.notification.NotificationFeed
+import com.anpfuel.application.usecase.notification.ReadNoticeWeekUseCase
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
+import com.anpfuel.domain.notification.FuelDrop
+import com.anpfuel.domain.valueobject.FuelProduct
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -31,6 +40,7 @@ class NotificationsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val load = mockk<LoadNotificationsUseCase>()
     private val mark = mockk<MarkNotificationsReadUseCase>(relaxed = true)
+    private val readWeek = mockk<ReadNoticeWeekUseCase>()
 
     private val reply = AppNotification("a1", AppNotificationSource.ACCOUNT,
         AppNotificationContent.ForumReply("7b0e2a54-0000-4000-8000-000000000001", "Topic", "Ana"), 30, read = false)
@@ -44,7 +54,7 @@ class NotificationsViewModelTest {
 
     private fun loaded(): NotificationsViewModel {
         coEvery { load() } returns NotificationFeed(listOf(reply, drop, decided), 2, AccountFeedState.FRESH)
-        return NotificationsViewModel(load, mark)
+        return NotificationsViewModel(load, mark, readWeek)
     }
 
     @Test
@@ -69,6 +79,67 @@ class NotificationsViewModelTest {
         coVerify(exactly = 1) { mark.mark(listOf(reply)) }
         assertEquals(NotificationTarget.Contributions, vm.open(decided))
         assertEquals(NotificationTarget.Explore, vm.open(drop))
+    }
+
+    private val city = drop.copy(content = AppNotificationContent.CityAverageDrop(
+        "Curitiba", "PR", listOf(FuelDrop(FuelProduct.ETHANOL, 4200, 160)),
+    ))
+    private val week = drop.copy(id = "l2", content = AppNotificationContent.NewSurveyWeek("2026-06-07", "2026-06-13"))
+
+    @Test
+    fun `city notice stays in the inbox even when Explore could show another city`() = runTest(dispatcher) {
+        val vm = loaded()
+        assertNull(vm.open(city))
+        advanceUntilIdle()
+        assertEquals(city.content, (vm.state.value.detail as NoticeDetail.Drop).notice)
+        coVerify(exactly = 0) { readWeek(any()) }
+        coVerify(exactly = 1) { mark.mark(listOf(city)) }
+        vm.closeDetail()
+        assertNull(vm.state.value.detail)
+    }
+
+    @Test
+    fun `survey notice never redirects to the active week on Explore`() = runTest(dispatcher) {
+        val vm = loaded()
+        coEvery { readWeek(any()) } returns NoticeWeek.Unavailable
+        assertNull(vm.open(week))
+        assertEquals(NoticeDetail.Loading, vm.state.value.detail)
+        advanceUntilIdle()
+        assertEquals(NoticeDetail.Week(NoticeWeek.Unavailable), vm.state.value.detail)
+        coVerify(exactly = 1) { readWeek(week.content as AppNotificationContent.NewSurveyWeek) }
+        coVerify(exactly = 1) { mark.mark(listOf(week)) }
+    }
+
+    @Test
+    fun `retry reads the same survey once without marking the item again`() = runTest(dispatcher) {
+        val vm = loaded()
+        val notice = week.content as AppNotificationContent.NewSurveyWeek
+        coEvery { readWeek(notice) } throws IOException("busy") andThen NoticeWeek.MissingCity
+        vm.open(week)
+        advanceUntilIdle()
+        assertEquals(NoticeDetail.Failed(notice), vm.state.value.detail)
+        vm.retryDetail()
+        vm.retryDetail()
+        advanceUntilIdle()
+        assertEquals(NoticeDetail.Week(NoticeWeek.MissingCity), vm.state.value.detail)
+        coVerify(exactly = 2) { readWeek(notice) }
+        coVerify(exactly = 1) { mark.mark(listOf(week)) }
+    }
+
+    @Test
+    fun `a late read cannot reopen the sheet or replace a different comparison`() = runTest(dispatcher) {
+        for (replace in listOf(false, true)) {
+            val vm = loaded()
+            val delayed = CompletableDeferred<NoticeWeek>()
+            coEvery { readWeek(any()) } coAnswers { withContext(NonCancellable) { delayed.await() } }
+            vm.open(week)
+            runCurrent()
+            if (replace) vm.open(city) else vm.closeDetail()
+            delayed.complete(NoticeWeek.MissingCity)
+            advanceUntilIdle()
+            if (replace) assertEquals(city.content, (vm.state.value.detail as NoticeDetail.Drop).notice)
+            else assertNull(vm.state.value.detail)
+        }
     }
 
     @Test

@@ -5,9 +5,13 @@ import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -39,6 +43,7 @@ import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -79,6 +84,24 @@ class SyncWorkerTest {
     @After
     fun tearDown() {
         WorkManagerTestInitHelper.closeWorkDatabase()
+    }
+
+    @Test
+    fun aPendingAlertEvaluationKeepsItsPlaceAndSerializesTheNextDelivery() {
+        val manager = WorkManager.getInstance(context)
+        val name = SyncWorkScheduler.PRICE_DROP_EVALUATION_WORK_NAME
+        // Keep the first request pending without running its real notification dependencies.
+        val first = OneTimeWorkRequestBuilder<PriceDropEvaluationWorker>()
+            .setInitialDelay(1, TimeUnit.DAYS)
+            .build()
+        manager.enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, first).result.get(5, TimeUnit.SECONDS)
+
+        SyncWorkScheduler.enqueuePriceDropEvaluation(context)
+
+        val queue = manager.getWorkInfosForUniqueWork(name).get(5, TimeUnit.SECONDS)
+        assertEquals(2, queue.size)
+        assertEquals(WorkInfo.State.ENQUEUED, queue.single { it.id == first.id }.state)
+        assertEquals(WorkInfo.State.BLOCKED, queue.single { it.id != first.id }.state)
     }
 
     @Test

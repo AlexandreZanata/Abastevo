@@ -28,6 +28,7 @@ import com.anpfuel.domain.sync.PriceTableSyncPlanner
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
+import kotlinx.coroutines.CancellationException
 
 data class SyncPriceTablesResult(
     val outcome: SyncJobOutcome,
@@ -116,6 +117,8 @@ class SyncPriceTablesUseCase(
             } else {
                 syncPendingTables(pendingTables, events)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: DomainException) {
             throw error
         } catch (error: Throwable) {
@@ -266,8 +269,11 @@ class SyncPriceTablesUseCase(
             ),
         )
         events += completed
-        eventPublisher.publish(completed)
-        transitionTo(SyncJobState.IDLE)
+        try {
+            eventPublisher.publish(completed)
+        } finally {
+            transitionTo(SyncJobState.IDLE)
+        }
 
         return SyncPriceTablesResult(
             outcome = outcome,

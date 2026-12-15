@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weekly_alert_title">Preisalarme</string>
+    <string name="weekly_alert_intro">Du erhältst eine Nachricht, wenn laut neuen ANP-Daten der Durchschnittspreis für einen Kraftstoff in deiner Stadt sinkt. Die Erlaubnis gilt auch für Kontobenachrichtigungen.</string>
+    <string name="weekly_alert_allow">Benachrichtigungen aktivieren</string>
+    <string name="weekly_alert_app_blocked">Du kannst die Meldungen weiter hier lesen. Um sie auf dem Handy zu erhalten, erlaube in Android Benachrichtigungen von Abastevo.</string>
+    <string name="weekly_alert_channel_blocked">Preisalarme sind in Android deaktiviert. Du kannst sie weiterhin hier lesen.</string>
+    <string name="weekly_alert_settings">Android-Einstellungen öffnen</string>
+    <string name="weekly_alert_settings_missing">Öffne in Android die Einstellungen für Abastevo und tippe auf „Benachrichtigungen“.</string>
+    <string name="weekly_alert_ready">Preisalarme sind aktiviert.</string>
+    <string name="notifications_just_now">Gerade eben</string>
+</resources>

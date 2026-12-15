@@ -5,12 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.usecase.notification.AccountFeedState
 import com.anpfuel.application.usecase.notification.LoadNotificationsUseCase
 import com.anpfuel.application.usecase.notification.MarkNotificationsReadUseCase
+import com.anpfuel.application.usecase.notification.NoticeWeek
+import com.anpfuel.application.usecase.notification.ReadNoticeWeekUseCase
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,7 +28,15 @@ data class NotificationsUiState(
     val accountState: AccountFeedState = AccountFeedState.SIGNED_OUT,
     /** A mark-as-read call to the server failed; the items stay unread. */
     val markFailed: Boolean = false,
+    val detail: NoticeDetail? = null,
 )
+
+sealed interface NoticeDetail {
+    data class Drop(val notice: AppNotificationContent.CityAverageDrop) : NoticeDetail
+    data object Loading : NoticeDetail
+    data class Week(val data: NoticeWeek) : NoticeDetail
+    data class Failed(val notice: AppNotificationContent.NewSurveyWeek) : NoticeDetail
+}
 
 /** Where tapping an item leads (B-BR-NOTIF-01). */
 sealed interface NotificationTarget {
@@ -38,10 +50,12 @@ sealed interface NotificationTarget {
 class NotificationsViewModel @Inject constructor(
     private val load: LoadNotificationsUseCase,
     private val markRead: MarkNotificationsReadUseCase,
+    private val readWeek: ReadNoticeWeekUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(NotificationsUiState())
     val state: StateFlow<NotificationsUiState> = _state.asStateFlow()
+    private var detailJob: Job? = null
 
     fun refresh() {
         viewModelScope.launch {
@@ -51,13 +65,52 @@ class NotificationsViewModel @Inject constructor(
         }
     }
 
-    /** Marks [item] read (optimistically) and returns where to go. */
-    fun open(item: AppNotification): NotificationTarget {
+    /** Weekly details stay in the inbox. Only other kinds return a navigation target. */
+    fun open(item: AppNotification): NotificationTarget? {
+        closeDetail()
         if (!item.read) {
             applyRead { it.id == item.id && it.source == item.source }
             viewModelScope.launch { guarded { markRead.mark(listOf(item)) } }
         }
-        return targetOf(item)
+        return when (val notice = item.content) {
+            is AppNotificationContent.ForumReply -> NotificationTarget.ForumTopic(notice.topicId)
+            is AppNotificationContent.ContributionDecided -> NotificationTarget.Contributions
+            is AppNotificationContent.VehiclePriceDrop -> NotificationTarget.Explore
+            is AppNotificationContent.CityAverageDrop -> {
+                _state.update { it.copy(detail = NoticeDetail.Drop(notice)) }
+                null
+            }
+            is AppNotificationContent.NewSurveyWeek -> {
+                showWeek(notice)
+                null
+            }
+        }
+    }
+
+    fun closeDetail() {
+        detailJob?.cancel()
+        detailJob = null
+        _state.update { it.copy(detail = null) }
+    }
+
+    fun retryDetail() {
+        val failed = _state.value.detail as? NoticeDetail.Failed ?: return
+        showWeek(failed.notice)
+    }
+
+    private fun showWeek(notice: AppNotificationContent.NewSurveyWeek) {
+        _state.update { it.copy(detail = NoticeDetail.Loading) }
+        detailJob = viewModelScope.launch {
+            val detail = try {
+                NoticeDetail.Week(readWeek(notice))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                NoticeDetail.Failed(notice)
+            }
+            ensureActive()
+            _state.update { it.copy(detail = detail) }
+        }
     }
 
     fun markAllRead() {
@@ -81,17 +134,6 @@ class NotificationsViewModel @Inject constructor(
         } catch (_: Exception) {
             _state.update { it.copy(markFailed = true) }
             refresh()
-        }
-    }
-
-    companion object {
-        fun targetOf(item: AppNotification): NotificationTarget = when (val content = item.content) {
-            is AppNotificationContent.ForumReply -> NotificationTarget.ForumTopic(content.topicId)
-            is AppNotificationContent.ContributionDecided -> NotificationTarget.Contributions
-            is AppNotificationContent.CityAverageDrop,
-            is AppNotificationContent.VehiclePriceDrop,
-            is AppNotificationContent.NewSurveyWeek,
-            -> NotificationTarget.Explore
         }
     }
 }

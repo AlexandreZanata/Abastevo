@@ -10,6 +10,8 @@ import com.anpfuel.application.usecase.sync.DownloadSurveyWeekUseCase
 import com.anpfuel.application.usecase.sync.GetDownloadedSurveyWeeksUseCase
 import com.anpfuel.application.usecase.sync.SelectWeekAndSyncResult
 import com.anpfuel.application.usecase.sync.SelectWeekAndSyncUseCase
+import com.anpfuel.data.worker.tryEnqueuePriceDropEvaluation
+import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,7 +36,7 @@ class WeekPickerViewModel @Inject constructor(
     private val selectWeekAndSyncUseCase: SelectWeekAndSyncUseCase,
     private val downloadSurveyWeekUseCase: DownloadSurveyWeekUseCase,
     private val getDownloadedSurveyWeeksUseCase: GetDownloadedSurveyWeeksUseCase,
-    /** B-BR-NOTIF-05: a week imported here runs the same post-import alerts as a background sync. */
+    /** Recheck vehicle alerts when a selection uses a previously imported week. */
     private val syncWorkScheduler: com.anpfuel.data.worker.SyncWorkScheduler? = null,
 ) : ViewModel() {
 
@@ -174,8 +176,7 @@ class WeekPickerViewModel @Inject constructor(
                     ) {
                         is SelectWeekAndSyncResult.Failed -> handleSyncFailed(result.error)
                         is SelectWeekAndSyncResult.Success -> {
-                            syncWorkScheduler?.enqueuePriceDropEvaluation()
-                            refreshDownloadedWeeks()
+                            refreshDownloadedWeeks(result.syncResult.outcome)
                             _navigation.emit(WeekPickerNavigation.Completed)
                         }
                     }
@@ -183,8 +184,7 @@ class WeekPickerViewModel @Inject constructor(
                     when (val result = downloadSurveyWeekUseCase(catalogEntry = entry)) {
                         is DownloadSurveyWeekResult.Failed -> handleSyncFailed(result.error)
                         is DownloadSurveyWeekResult.Success -> {
-                            syncWorkScheduler?.enqueuePriceDropEvaluation()
-                            refreshDownloadedWeeks()
+                            refreshDownloadedWeeks(result.syncResult.outcome)
                         }
                     }
                 }
@@ -229,7 +229,9 @@ class WeekPickerViewModel @Inject constructor(
         }
     }
 
-    private suspend fun refreshDownloadedWeeks() {
+    private suspend fun refreshDownloadedWeeks(outcome: SyncJobOutcome) {
+        // The weekly sync publisher already scheduled evaluation for new imports.
+        if (outcome == SyncJobOutcome.NO_NEW_DATA) syncWorkScheduler?.tryEnqueuePriceDropEvaluation()
         val downloadedWeeks = runCatching { getDownloadedSurveyWeeksUseCase() }
             .getOrDefault(_uiState.value.downloadedWeeks)
         _uiState.update {
