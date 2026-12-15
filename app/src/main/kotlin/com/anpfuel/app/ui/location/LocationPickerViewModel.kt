@@ -9,10 +9,14 @@ import com.anpfuel.application.usecase.location.LocationSurveyWeekRequiredExcept
 import com.anpfuel.application.usecase.location.PreferredLocation
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
+import com.anpfuel.application.usecase.location.SearchMunicipalityOutcome
+import com.anpfuel.application.usecase.location.SearchMunicipalityUseCase
 import com.anpfuel.application.usecase.location.SelectLocationUseCase
 import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
 import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
 import com.anpfuel.application.usecase.onboarding.FirstSurveyState
+import com.anpfuel.domain.model.MunicipalitySearchResult
+import com.anpfuel.domain.rule.MinimumSearchLengthRule
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DeviceLocation
 import com.anpfuel.domain.valueobject.SurveyWeek
@@ -21,6 +25,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +49,9 @@ data class LocationPickerUiState(
     val municipalities: List<CatalogMunicipalityItem> = emptyList(),
     val stateSearchQuery: String = "",
     val municipalitySearchQuery: String = "",
+    /** UC-004: cities anywhere in Brazil that match what was typed in the first field. */
+    val cityMatches: List<MunicipalitySearchResult> = emptyList(),
+    val isSearchingCities: Boolean = false,
     val preferredLocation: PreferredLocation? = null,
     val isSaving: Boolean = false,
     val isResolvingLocation: Boolean = false,
@@ -71,6 +79,7 @@ class LocationPickerViewModel @Inject constructor(
     private val locationPermissionHandler: LocationPermissionHandler,
     private val cityFollowGate: DeviceCityFollowGate? = null,
     private val firstSurvey: FirstSurveyDownload? = null,
+    private val searchMunicipality: SearchMunicipalityUseCase? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LocationPickerUiState())
@@ -91,6 +100,7 @@ class LocationPickerViewModel @Inject constructor(
      */
     private var loadJob: Job? = null
     private var saveJob: Job? = null
+    private var searchJob: Job? = null
     private var loadGeneration = 0
 
     private var municipalityAwaitingSurvey: String? = null
@@ -153,6 +163,33 @@ class LocationPickerViewModel @Inject constructor(
 
     fun onStateSearchQueryChange(query: String) {
         _uiState.update { it.copy(stateSearchQuery = query) }
+        searchCities(query)
+    }
+
+    private fun searchCities(query: String) {
+        searchJob?.cancel()
+        val search = searchMunicipality
+        if (search == null || !MinimumSearchLengthRule.isSearchAllowed(query)) {
+            _uiState.update { it.copy(cityMatches = emptyList(), isSearchingCities = false) }
+            return
+        }
+        _uiState.update { it.copy(isSearchingCities = true) }
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MILLIS)
+            // The state list still answers when the city index cannot.
+            val outcome = runCatching { search.search(query) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
+            val matches = (outcome as? SearchMunicipalityOutcome.Success)?.results.orEmpty()
+            _uiState.update { it.copy(cityMatches = matches, isSearchingCities = false) }
+        }
+    }
+
+    /** Same checks as the city list, which stays underneath filtered to this city. */
+    fun onCityMatchSelected(match: MunicipalitySearchResult) {
+        if (_uiState.value.step != LocationPickerStep.StateList) return
+        _uiState.update { it.copy(municipalities = emptyList(), municipalitySearchQuery = match.municipality) }
+        loadMunicipalities(match.state, match.municipality)
     }
 
     fun onMunicipalitySearchQueryChange(query: String) {
@@ -395,5 +432,9 @@ class LocationPickerViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MILLIS = 300L
     }
 }

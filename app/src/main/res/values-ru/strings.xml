@@ -410,7 +410,7 @@
     <string name="location_municipality_label">Муниципалитеты в %1$s</string>
     <string name="location_empty_state">Нет муниципалитетов с данными о ценах для этого штата. Синхронизируйте таблицы ANP или выберите другой штат.</string>
     <string name="location_current_selection">Текущий: %1$s (%2$s)</string>
-    <string name="location_search_state_hint">Поиск штата</string>
+    <string name="location_search_state_hint">Поиск города или штата</string>
     <string name="location_search_municipality_hint">Поиск муниципалитета</string>
     <string name="location_search_no_matches">Совпадений не найдено.</string>
     <string name="location_no_data_this_week">Нет данных о ценах за эту неделю</string>

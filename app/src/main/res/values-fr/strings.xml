@@ -410,7 +410,7 @@
     <string name="location_municipality_label">Municipalités dans %1$s</string>
     <string name="location_empty_state">Aucune municipalité avec des données de prix dans cet État. Synchronisez les tableaux ANP ou choisissez un autre État.</string>
     <string name="location_current_selection">Actuel : %1$s (%2$s)</string>
-    <string name="location_search_state_hint">Rechercher un État</string>
+    <string name="location_search_state_hint">Rechercher une ville ou un État</string>
     <string name="location_search_municipality_hint">Rechercher une municipalité</string>
     <string name="location_search_no_matches">Aucune correspondance trouvée.</string>
     <string name="location_no_data_this_week">Aucune donnée de prix cette semaine</string>

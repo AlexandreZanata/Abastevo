@@ -9,11 +9,14 @@ import com.anpfuel.application.usecase.location.LocationStatesResult
 import com.anpfuel.application.usecase.location.LocationSurveyWeekRequiredException
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
+import com.anpfuel.application.usecase.location.SearchMunicipalityOutcome
+import com.anpfuel.application.usecase.location.SearchMunicipalityUseCase
 import com.anpfuel.application.usecase.location.SelectLocationUseCase
 import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
 import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
 import com.anpfuel.application.usecase.onboarding.FirstSurveyState
 import com.anpfuel.domain.exception.DomainException
+import com.anpfuel.domain.model.MunicipalitySearchResult
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
@@ -397,6 +400,63 @@ class LocationPickerViewModelTest {
             assertEquals(LocationPickerNavigation.ToHome, awaitItem())
         }
         coVerify(exactly = 1) { resolveDeviceLocationUseCase(fix) }
+    }
+
+    private fun pickerWithCitySearch(search: SearchMunicipalityUseCase) {
+        viewModel = LocationPickerViewModel(
+            selectLocationUseCase, resolveDeviceLocationUseCase, locationPermissionHandler, searchMunicipality = search,
+        )
+    }
+
+    /** UC-004 — a driver types the city, not the state it belongs to. */
+    @Test
+    fun aCityTypedInTheFirstFieldIsChosenInOneTap() = runTest {
+        val match = MunicipalitySearchResult("Campinas", saoPaulo, DataAvailability.HAS_DATA)
+        val search = mockk<SearchMunicipalityUseCase>()
+        coEvery { search.search(any(), any()) } returns SearchMunicipalityOutcome.Success(listOf(match))
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns
+            municipalitiesResult(saoPaulo, "Campinas", "São Paulo")
+        coEvery { selectLocationUseCase.selectLocation(saoPaulo, "Campinas") } returns mockk()
+        pickerWithCitySearch(search)
+        advanceUntilIdle()
+        for (typed in listOf("c", "ca", "cam", "camp")) viewModel.onStateSearchQueryChange(typed)
+        assertTrue(viewModel.uiState.value.isSearchingCities)
+        advanceUntilIdle()
+        assertEquals(listOf(match), viewModel.uiState.value.cityMatches)
+        assertFalse(viewModel.uiState.value.isSearchingCities)
+        coVerify(exactly = 1) { search.search("camp", any()) }
+        coVerify(exactly = 1) { search.search(any(), any()) }
+
+        viewModel.navigation.test {
+            viewModel.onCityMatchSelected(match)
+            assertEquals(LocationPickerNavigation.ToHome, awaitItem())
+        }
+        coVerify(exactly = 1) { selectLocationUseCase.selectLocation(saoPaulo, "Campinas") }
+        assertEquals("Campinas", viewModel.uiState.value.municipalitySearchQuery)
+        viewModel.onBackToStates()
+        assertEquals("camp", viewModel.uiState.value.stateSearchQuery)
+    }
+
+    @Test
+    fun aClearedOrFailedCitySearchLeavesTheStateListUsable() = runTest {
+        val match = MunicipalitySearchResult("Campinas", saoPaulo, DataAvailability.HAS_DATA)
+        val search = mockk<SearchMunicipalityUseCase>()
+        coEvery { search.search("camp", any()) } returns SearchMunicipalityOutcome.Success(listOf(match))
+        coEvery { search.search("para", any()) } throws DomainException("index unavailable")
+        pickerWithCitySearch(search)
+        advanceUntilIdle()
+        viewModel.onStateSearchQueryChange("camp")
+        advanceUntilIdle()
+        viewModel.onStateSearchQueryChange("c")
+        assertEquals(emptyList<MunicipalitySearchResult>(), viewModel.uiState.value.cityMatches)
+        viewModel.onStateSearchQueryChange("para")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(emptyList<MunicipalitySearchResult>(), state.cityMatches)
+        assertFalse(state.isSearchingCities)
+        assertNull(state.errorMessage)
+        assertEquals(listOf(rio, saoPaulo), state.states)
     }
 
     @Test

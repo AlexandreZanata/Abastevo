@@ -55,6 +55,7 @@ import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.app.ui.onboarding.FirstSurveyStatus
 import com.anpfuel.app.ui.weekpicker.WeekPickerBottomSheet
 import com.anpfuel.app.ui.weekpicker.WeekPickerViewModel
+import com.anpfuel.domain.model.MunicipalitySearchResult
 import com.anpfuel.domain.valueobject.BrazilianState
 
 @Composable
@@ -109,6 +110,7 @@ fun LocationPickerScreen(
         onRetryFirstSurvey = viewModel::retryFirstSurvey,
         onChooseWeekInstead = viewModel::chooseWeekInstead,
         onStopAwaitingFirstSurvey = viewModel::stopAwaitingFirstSurvey,
+        onCityMatchSelected = viewModel::onCityMatchSelected,
         modifier = modifier,
     )
 
@@ -143,6 +145,7 @@ internal fun LocationPickerContent(
     onRetryFirstSurvey: () -> Unit = {},
     onChooseWeekInstead: () -> Unit = {},
     onStopAwaitingFirstSurvey: () -> Unit = {},
+    onCityMatchSelected: (MunicipalitySearchResult) -> Unit = {},
 ) {
     val step = uiState.step
     val onBack = when {
@@ -204,6 +207,9 @@ internal fun LocationPickerContent(
                     StateListContent(
                         states = uiState.states,
                         searchQuery = uiState.stateSearchQuery,
+                        cityMatches = uiState.cityMatches,
+                        isSearchingCities = uiState.isSearchingCities,
+                        onCityMatchSelected = onCityMatchSelected,
                         preferredLocation = uiState.preferredLocation,
                         isResolvingLocation = uiState.isResolvingLocation,
                         locationResolveError = uiState.locationResolveError,
@@ -250,6 +256,9 @@ private fun LocationLoadingSkeleton(rows: Int) {
 private fun StateListContent(
     states: List<BrazilianState>,
     searchQuery: String,
+    cityMatches: List<MunicipalitySearchResult>,
+    isSearchingCities: Boolean,
+    onCityMatchSelected: (MunicipalitySearchResult) -> Unit,
     preferredLocation: com.anpfuel.application.usecase.location.PreferredLocation?,
     isResolvingLocation: Boolean,
     locationResolveError: String?,
@@ -308,12 +317,14 @@ private fun StateListContent(
             onValueChange = onSearchQueryChange,
             label = stringResource(R.string.location_search_state_hint),
         )
-        Text(
-            text = stringResource(R.string.location_state_label),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        if (filteredStates.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.location_state_label),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
         if (preferredLocation != null) {
             Text(
                 text = stringResource(
@@ -326,11 +337,13 @@ private fun StateListContent(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
-        if (filteredStates.isEmpty()) {
-            EmptyState(
-                message = stringResource(R.string.location_search_no_matches),
-                modifier = Modifier.fillMaxWidth(),
-            )
+        if (filteredStates.isEmpty() && cityMatches.isEmpty()) {
+            if (!isSearchingCities) {
+                EmptyState(
+                    message = stringResource(R.string.location_search_no_matches),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(filteredStates, key = { it.name }) { state ->
@@ -344,6 +357,18 @@ private fun StateListContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onStateSelected(state) },
+                    )
+                    HorizontalDivider()
+                }
+                items(cityMatches, key = { "${it.state.name}/${it.municipality}" }) { match ->
+                    ListItem(
+                        headlineContent = { Text(text = match.municipality) },
+                        supportingContent = {
+                            Text("${stringResource(BrazilianStateI18n.toStringRes(match.state))} · ${match.state.abbreviation}")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onCityMatchSelected(match) },
                     )
                     HorizontalDivider()
                 }

@@ -410,7 +410,7 @@
     <string name="location_municipality_label">%1$s 的市镇</string>
     <string name="location_empty_state">此州没有含价格数据的市镇。请同步 ANP 数据表或选择其他州。</string>
     <string name="location_current_selection">当前：%1$s（%2$s）</string>
-    <string name="location_search_state_hint">搜索州</string>
+    <string name="location_search_state_hint">搜索城市或州</string>
     <string name="location_search_municipality_hint">搜索市镇</string>
     <string name="location_search_no_matches">未找到匹配项。</string>
     <string name="location_no_data_this_week">本周无价格数据</string>

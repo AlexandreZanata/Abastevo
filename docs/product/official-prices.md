@@ -69,7 +69,7 @@ flowchart LR
 3. **Week selection** — The newest week is already chosen on the first run (BR-020). The driver can change it there or later, from the gov.br catalog; optional operational notes shown per week block.
 4. **Sync** — Targeted download/import for the selected week only (UC-001 scoped); progress visible. On the first run it happens beside the city question.
 5. **Home** — Show selected city (or prompt to select), **active week chip** (tap to change week), prices per `FuelProduct` with vector icons, and tank fill cost cards (UC-011).
-6. **Location selection** — User picks state + municipality, **searches nationally** by name (IBGE catalog + FTS, UC-004), or **uses device location** once after onboarding (UC-012).
+6. **Location selection** — User picks state + municipality, **searches nationally** by name (IBGE catalog + FTS, UC-004), or **uses device location** once after onboarding (UC-012). The first field of the picker takes a city or a state: a city found there is chosen in one tap, without opening its state.
 7. **Fuel detail** — Tapping a fuel card on Home opens the **station list for that fuel directly** (UC-007) — one tap, no intermediate fuel selection. The min/avg/max averages view remains one tap away via **View full price details** (UC-005); from there, tapping a fuel row also opens its station list. On the station list, **Cheapest near me** (UC-015) recommends the cheapest station close to the user — within a configurable search radius (Settings) — and opens Maps on it.
 8. **Vehicles** — Register cars with tank size and fuel type; choose cheapest or specific station for cost estimates (UC-010).
 9. **Settings** — Language, sync preferences, storage management, data attribution, week picker shortcut, geocoding attribution.

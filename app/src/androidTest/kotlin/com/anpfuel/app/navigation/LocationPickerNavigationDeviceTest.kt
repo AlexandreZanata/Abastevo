@@ -26,6 +26,7 @@ import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.application.usecase.location.CatalogMunicipalityItem
 import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
 import com.anpfuel.application.usecase.onboarding.FirstSurveyState
+import com.anpfuel.domain.model.MunicipalitySearchResult
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
@@ -45,6 +46,7 @@ class LocationPickerNavigationDeviceTest {
     private lateinit var controller: NavHostController
     private var homeResumes = 0
     private val city = "Cidade Exemplo"
+    private val match = "Outra Cidade"
 
     private val week = SurveyWeekCatalogEntry.create(
         surveyWeek = SurveyWeek.fromIsoDates("2026-11-08", "2026-11-14"),
@@ -74,6 +76,7 @@ class LocationPickerNavigationDeviceTest {
                                 isLoading = false,
                                 states = listOf(BrazilianState.MATO_GROSSO),
                                 municipalities = listOf(CatalogMunicipalityItem(city, DataAvailability.NEVER_IN_ANP)),
+                                cityMatches = listOf(MunicipalitySearchResult(match, BrazilianState.SAO_PAULO, DataAvailability.HAS_DATA)),
                                 firstSurvey = failedSurvey,
                                 isAwaitingFirstSurvey = awaitingSurvey,
                             ),
@@ -86,6 +89,7 @@ class LocationPickerNavigationDeviceTest {
                             onMunicipalitySearchQueryChange = {},
                             onUseCurrentLocation = { error("No device location needed") },
                             onStopAwaitingFirstSurvey = { awaitingSurvey = false },
+                            onCityMatchSelected = { controller.returnHomeAfterCitySelection() },
                         )
                     }
                 }
@@ -137,6 +141,14 @@ class LocationPickerNavigationDeviceTest {
         launchPicker()
         compose.onNodeWithText("MT").performClick()
         compose.onNodeWithText(city).performClick()
+        assertOnlyHomeRemains()
+    }
+
+    @Test
+    fun aCityFoundByNameIsChosenFromTheFirstScreen() {
+        launchPicker()
+        compose.onNodeWithText("SP", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(match).performClick()
         assertOnlyHomeRemains()
     }
 

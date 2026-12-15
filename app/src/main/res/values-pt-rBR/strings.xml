@@ -538,7 +538,7 @@
     <string name="location_municipality_label">Municípios em %1$s</string>
     <string name="location_empty_state">Nenhum município com dados de preço neste estado. Sincronize as tabelas da ANP ou escolha outro estado.</string>
     <string name="location_current_selection">Atual: %1$s (%2$s)</string>
-    <string name="location_search_state_hint">Buscar estado</string>
+    <string name="location_search_state_hint">Buscar cidade ou estado</string>
     <string name="location_search_municipality_hint">Buscar município</string>
     <string name="location_search_no_matches">Nenhum resultado encontrado.</string>
     <string name="location_no_data_this_week">Sem dados de preço nesta semana</string>
