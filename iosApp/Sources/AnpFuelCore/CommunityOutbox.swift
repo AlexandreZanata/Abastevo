@@ -439,7 +439,7 @@ public enum CommunityOutbox {
 
     /// A photo is usable while its capture receipt and the 24-hour transient deadline are both open.
     public static func isPhotoUsable(_ photo: CommunityPhotoEvidence, nowMillis: Int64) -> Bool {
-        return nowMillis < photo.captureExpiresAtMillis
+        return nowMillis >= 0 && photo.capturedAtMillis > 0 && nowMillis < photo.captureExpiresAtMillis
             && !PortablePhoto.isTransientExpired(capturedAtMillis: photo.capturedAtMillis, nowMillis: nowMillis)
     }
 }

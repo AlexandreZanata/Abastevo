@@ -16,7 +16,10 @@ final class PortablePhotoFlowTests: XCTestCase {
 
     private final class StubCache: PhotoCache {
         var map: [String: (Data, Int64)] = [:]
-        func put(id: String, bytes: Data, capturedAtMillis: Int64) { map[id] = (bytes, capturedAtMillis) }
+        var writable = true
+        func put(id: String, bytes: Data, capturedAtMillis: Int64) {
+            if writable { map[id] = (bytes, capturedAtMillis) }
+        }
         func get(id: String) -> Data? { map[id]?.0 }
         func delete(id: String) { map.removeValue(forKey: id) }
         func sweepExpired(nowMillis: Int64) -> Int {
@@ -48,6 +51,35 @@ final class PortablePhotoFlowTests: XCTestCase {
         clock.now += PortablePhoto.transientTTLMillis
         XCTAssertEqual(flow.sweepExpired(), 1)
         XCTAssertNil(cache.get(id: "photo-1"))
+    }
+
+    func testFailureToReadBackPhotoCannotReturnReady() {
+        let cache = StubCache()
+        cache.writable = false
+        let flow = PhotoFlow(ports: PhotoPorts(decoder: StubDecoder(), encoder: StubEncoder(), cache: cache,
+                                               clock: StubClock(), ids: StubIds()))
+        XCTAssertEqual(flow.prepare(intentBytes: Data([1]), mime: "image/jpeg"), .refused(code: "photo.storage"))
+    }
+
+    func testPrivateCacheReadsAnOldEnvelopeAndExpiresItOnTheOriginalClock() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let clock = StubClock()
+        let cache = IosTransientPhotoCache(directory: root, clock: { clock.now })
+        let path = root.appendingPathComponent("photo-1.json")
+        let expected = Data([1, 2, 3])
+        let bytes = try JSONSerialization.data(withJSONObject: [
+            "capturedAtMillis": clock.now, "payloadBase64": expected.base64EncodedString()
+        ])
+        try bytes.write(to: path)
+        XCTAssertEqual(try cache.checkedBytes(id: "photo-1"), expected)
+        cache.put(id: "photo-1", bytes: Data(), capturedAtMillis: clock.now)
+        XCTAssertEqual(cache.get(id: "photo-1"), expected)
+        clock.now += PortablePhoto.transientTTLMillis
+        XCTAssertNil(try cache.checkedBytes(id: "photo-1"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path.path))
+        XCTAssertNil(try cache.checkedBytes(id: "photo-1"))
+        XCTAssertNil(try cache.checkedBytes(id: "../photo-1"))
     }
 
     func testUnsupportedMimeAndOversizeRefuseBeforePublish() {

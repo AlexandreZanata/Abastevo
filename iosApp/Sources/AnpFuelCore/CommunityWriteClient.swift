@@ -493,14 +493,14 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
     public let transport: SignedRequestTransport
     private let exchange: SignedHttpExchange
     private let sessions: SignedSessionSource
-    private let photoBytes: @Sendable (String) -> Data?
+    private let photoBytes: @Sendable (String) throws -> Data?
     private let nowMillis: @Sendable () -> Int64
 
     public init(
         transport: SignedRequestTransport,
         exchange: SignedHttpExchange,
         sessions: SignedSessionSource,
-        photoBytes: @escaping @Sendable (String) -> Data?,
+        photoBytes: @escaping @Sendable (String) throws -> Data?,
         nowMillis: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
     ) {
         self.transport = transport
@@ -599,7 +599,7 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
                 return progress
             }
         }
-        guard let bytes = photoBytes(photo.photoId) else { throw CommunityWriteError.photoExpired }
+        guard let bytes = try photoBytes(photo.photoId) else { throw CommunityWriteError.photoExpired }
         guard PortablePhoto.fitsWireCap(Int64(bytes.count)) else {
             throw CommunityWriteError.invalid("contribution.photo-size")
         }

@@ -79,7 +79,7 @@ public final class IdentityCoordinator: ObservableObject {
             transport: transport,
             exchange: exchange,
             sessions: sessions,
-            photoBytes: { id in photoCache.get(id: id) }
+            photoBytes: { id in try photoCache.checkedBytes(id: id) }
         )
         return (transport, client)
     }

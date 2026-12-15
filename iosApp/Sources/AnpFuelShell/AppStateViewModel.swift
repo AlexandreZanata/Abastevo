@@ -1142,6 +1142,8 @@ public final class AppStateViewModel: ObservableObject {
                     capturedAtMillis: capturedAt,
                     captureExpiresAtMillis: grant.expiresAtMillis
                 )
+            case .refused("photo.storage"):
+                return .failure(AppValidationError(String(localized: "capture.queue_failed")))
             case .refused(let code):
                 return .failure(AppValidationError(String(localized: "community.photo.refused", defaultValue: "Photo refused (\(code)). Use JPEG, HEIC or PNG up to 256 KiB after compression.")))
             }
