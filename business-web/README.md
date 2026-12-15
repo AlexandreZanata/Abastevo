@@ -34,6 +34,15 @@ then run stage 7 and signal `stop`. The fixture checks both organizations,
 one linked trip, seven accepted operations, one return and one approval of
 revision two. No private proof, payload or receipt should enter logs.
 
+To also check a departure inspection, diesel purchase, toll and two synthetic
+receipts, use `EMP_TRIP021_BROWSER=field` with the disposable validation
+MinIO storage variables and `-e enterpriseField 1` on every device stage.
+Keep the review arguments. After stage 4 detach the bridge for
+`stage4bOfflineFuelingExpenseAndReceipts` and reattach it before stage 5.
+The browser creates the template and checks the documents through the audited
+content routes. Expect ten accepted operations and no records in the second
+organization for this field day.
+
 ## Layout
 
 | Path | Contents |

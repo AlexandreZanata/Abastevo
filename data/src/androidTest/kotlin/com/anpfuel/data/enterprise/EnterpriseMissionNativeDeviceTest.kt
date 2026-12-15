@@ -5,7 +5,21 @@ import android.os.Process
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.application.enterprise.*
+import com.anpfuel.application.enterprise.attachment.EnterpriseAttachmentService
+import com.anpfuel.application.enterprise.attachment.EnterpriseReceipts
+import com.anpfuel.application.enterprise.attachment.ReceiptDraft
+import com.anpfuel.application.enterprise.checklist.EnterpriseChecklistProducers
+import com.anpfuel.application.enterprise.checklist.EnterpriseChecklistService
+import com.anpfuel.application.enterprise.expense.EnterpriseExpenseProducer
+import com.anpfuel.application.enterprise.expense.EnterpriseExpenseService
+import com.anpfuel.application.enterprise.expense.ExpenseFlow
+import com.anpfuel.application.enterprise.expense.ExpenseForm
+import com.anpfuel.application.enterprise.expense.ExpensePayer
 import com.anpfuel.application.enterprise.fleet.EnterpriseReferenceService
+import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingProducer
+import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingService
+import com.anpfuel.application.enterprise.fueling.FuelingFlow
+import com.anpfuel.application.enterprise.fueling.FuelingForm
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueRegistry
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueService
 import com.anpfuel.application.enterprise.trip.EnterpriseMissionProducers
@@ -15,12 +29,19 @@ import com.anpfuel.application.enterprise.trip.EnterpriseTripService
 import com.anpfuel.application.enterprise.trip.EnterpriseTripStartHints
 import com.anpfuel.application.enterprise.trip.MissionUnreachable
 import com.anpfuel.application.enterprise.trip.TripCapture
-import com.anpfuel.application.enterprise.trip.TripMeterChoice
 import com.anpfuel.application.enterprise.trip.TripFlow
+import com.anpfuel.application.enterprise.trip.TripMeterChoice
 import com.anpfuel.application.portable.*
 import com.anpfuel.data.di.EnterpriseModule
+import com.anpfuel.data.enterprise.attachment.AndroidReceiptOriginals
+import com.anpfuel.data.enterprise.attachment.EnterpriseAttachmentHttpClient
+import com.anpfuel.data.enterprise.attachment.ProtectedAttachmentStore
+import com.anpfuel.data.enterprise.checklist.EnterpriseChecklistHttpGateway
+import com.anpfuel.data.enterprise.checklist.ProtectedChecklistStore
+import com.anpfuel.data.enterprise.expense.ProtectedExpenseStore
 import com.anpfuel.data.enterprise.fleet.EnterpriseReferenceHttpClient
 import com.anpfuel.data.enterprise.fleet.ProtectedReferenceCacheStore
+import com.anpfuel.data.enterprise.fueling.ProtectedFuelingStore
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseQueue
 import com.anpfuel.data.enterprise.trip.EnterpriseMissionHttpGateway
 import com.anpfuel.data.enterprise.trip.ProtectedMissionStore
@@ -34,10 +55,25 @@ import com.anpfuel.data.remote.AnonymousProofHttpClient
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.data.remote.PhotoProofTransport
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.attachment.AttachmentLabel
+import com.anpfuel.domain.enterprise.attachment.AttachmentPolicy
+import com.anpfuel.domain.enterprise.attachment.ReceiptInspection
+import com.anpfuel.domain.enterprise.attachment.ReceiptIntake
+import com.anpfuel.domain.enterprise.attachment.ReceiptLegibility
+import com.anpfuel.domain.enterprise.attachment.ReceiptSource
 import com.anpfuel.domain.enterprise.fleet.MyAssets
+import com.anpfuel.domain.enterprise.fueling.FillLevel
+import com.anpfuel.domain.enterprise.fueling.FuelProduct
+import com.anpfuel.domain.enterprise.fueling.Payer
+import com.anpfuel.domain.enterprise.fueling.PaymentMethod
+import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistAnswer
+import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistContext
+import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistOutcome
+import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistPresentation
 import com.anpfuel.domain.enterprise.meter.MeterEntryForm
 import com.anpfuel.domain.enterprise.meter.MeterKind
 import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
+import com.anpfuel.domain.enterprise.sync.QueueRetryPolicy
 import com.anpfuel.domain.enterprise.sync.SyncLimits
 import com.anpfuel.domain.enterprise.trip.MissionAction
 import com.anpfuel.domain.enterprise.trip.MissionAnswerState
@@ -49,15 +85,16 @@ import com.anpfuel.domain.enterprise.trip.TripLocalState
 import com.anpfuel.domain.enterprise.trip.TripMissionOperations
 import com.anpfuel.domain.enterprise.trip.TripMissionResponse
 import com.anpfuel.domain.enterprise.trip.TripMissionState
-import com.anpfuel.domain.enterprise.trip.TripView
 import com.anpfuel.domain.enterprise.trip.TripOperationFact
 import com.anpfuel.domain.enterprise.trip.TripReviewState
+import com.anpfuel.domain.enterprise.trip.TripView
 import com.anpfuel.domain.portable.PortableAuth
 import java.io.Closeable
 import java.io.File
 import java.net.InetAddress
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
+import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -81,6 +118,8 @@ import org.junit.runner.RunWith
  * the planned trip started, paused and resumed) and stage 5 (the finish completes the mission).
  * Optional enterpriseReview=1 extends stage 5 with a submission. After a manager returns that trip on the web,
  * stage 6 reads the driver's own reason and resubmits. A subsequent web approval is checked in stage 7.
+ * Optional enterpriseField=1 adds a cached departure checklist and a second offline interval (4b) for two
+ * vehicle costs, each with a different synthetic JPEG. Both are reopened and delivered during stage 5.
  */
 @RunWith(AndroidJUnit4::class)
 class EnterpriseMissionNativeDeviceTest {
@@ -109,6 +148,7 @@ class EnterpriseMissionNativeDeviceTest {
             val other = graph.missions.refresh(graph.source.account(), b.context(fixture))
             assertTrue(other.refreshed && other.missions.isEmpty())
             assertEquals(2, graph.ownLists.get())
+            if (withField) graph.fetchChecklist(a)
             graph.mark(1)
         } finally { graph.close() }
     }
@@ -128,6 +168,7 @@ class EnterpriseMissionNativeDeviceTest {
                 assertEquals("No planned start before the company confirms", MissionLocalFailure.NOT_CONFIRMED, mission.startBlocked)
                 assertTrue(mission.actions.isEmpty())
             }
+            if (withField) graph.recordChecklist(a)
             // Online only: the refresh reaches nothing, keeps the copy and its age (BR-OFFL-016/017).
             val failure = try { graph.missions.refresh(graph.source.account(), a.context(fixture)); null } catch (unreachable: MissionUnreachable) { unreachable.error }
             assertNotNull("An offline refresh is never reported done", failure)
@@ -161,6 +202,7 @@ class EnterpriseMissionNativeDeviceTest {
                 assertNull(entry.acknowledgement)
             }
             graph.assertProtectedSurfaces(fixture.missions + listOf("Cliente Norte", "Cliente Sul", "mission-inbox", TripMissionOperations.RESPOND))
+            if (withField) graph.departure(a, EnterpriseSyncStatus.SAVED_ON_DEVICE)
             graph.mark(3)
         } finally { graph.close() }
     }
@@ -173,7 +215,14 @@ class EnterpriseMissionNativeDeviceTest {
             graph.requireStage(3)
             val (a, _) = fixture.organizations
             val (first, reassigned) = fixture.missions
-            graph.deliverUntil(a) { inbox -> inbox.missions.first { it.missionId == first }.answer == MissionAnswerState.ACCEPTED }
+            // Ordinary work (including the departure checklist) precedes the two independently batched
+            // mission answers. A receipt for the first answer does not prove the other one was attempted.
+            graph.deliverUntil(a) { inbox ->
+                inbox.missions.first { it.missionId == first }.answer == MissionAnswerState.ACCEPTED &&
+                    graph.deniedBatchesAlone() && graph.answers(a).values.single {
+                        TripMissionOperations.read(it.operation).missionId == reassigned
+                    }.retry.attempts >= 1
+            }
             val answers = graph.answers(a)
             val denied = answers.values.single { TripMissionOperations.read(it.operation).missionId == reassigned }
             assertNull("The denied answer is never shown accepted", denied.acknowledgement)
@@ -192,7 +241,7 @@ class EnterpriseMissionNativeDeviceTest {
             val meter = choice.meters.single()
             val departure = TripCapture.Reading(TripMeterChoice(meter.id, meter.segmentId, MeterKind.ODOMETER, meter.modulus), MeterEntryForm.KM, "184320")
             graph.trips.start(graph.source.account(), a.context(fixture), choice, TripAssetLabel(asset.name, asset.fleetNumber, asset.plate), departure,
-                missionId = first)
+                departureRunId = if (withField) graph.departure(a, EnterpriseSyncStatus.ACCEPTED) else null, missionId = first)
             val trip = graph.trip(a)
             assertEquals(first, trip.missionId)
             graph.trips.lifecycle(graph.source.account(), a.partition(fixture), trip.trip.tripId, TripCommand.PAUSE, "Almoço")
@@ -206,6 +255,24 @@ class EnterpriseMissionNativeDeviceTest {
         } finally { graph.close() }
     }
 
+    private val withField: Boolean get() = InstrumentationRegistry.getArguments().getString("enterpriseField") == "1"
+
+    @Test
+    fun stage4bOfflineFuelingExpenseAndReceipts(): Unit = runBlocking {
+        check(withField)
+        val fixture = readFixture(fixtureFile())
+        val graph = Graph(context, fixture, seed = false)
+        try {
+            graph.requireStage(4)
+            val (a, b) = fixture.organizations
+            graph.recordCosts(a)
+            graph.checkCosts(a, b, stored = false)
+            graph.delivery.dispatch(graph.source.account(), a.partition(fixture))
+            assertEquals(0, graph.operationsSent.get())
+            graph.mark(STAGE_FIELD)
+        } finally { graph.close() }
+    }
+
     private val withWebReview: Boolean get() = InstrumentationRegistry.getArguments().getString("enterpriseReview") == "1"
 
     @Test
@@ -213,8 +280,13 @@ class EnterpriseMissionNativeDeviceTest {
         val fixture = readFixture(fixtureFile())
         val graph = Graph(context, fixture, seed = false)
         try {
-            graph.requireStage(4)
-            val (a, _) = fixture.organizations
+            graph.requireStage(if (withField) STAGE_FIELD else 4)
+            val (a, b) = fixture.organizations
+            if (withField) {
+                graph.checkCosts(a, b, stored = false)
+                graph.deliverCosts(a)
+                graph.checkCosts(a, b, stored = true)
+            }
             val tripId = requireNotNull(graph.preferences.getString(TRIP, null))
             val view = graph.trip(a)
             assertEquals(tripId, view.trip.tripId)
@@ -276,6 +348,7 @@ class EnterpriseMissionNativeDeviceTest {
             graph.requireStage(6)
             val a = fixture.organizations.first()
             val trip = graph.trip(a).trip
+            if (withField) graph.checkCosts(a, fixture.organizations.last(), stored = true)
             assertEquals(1, trip.resubmissions.size)
             val flow = graph.openReview(a, trip.tripId)
             try {
@@ -351,13 +424,121 @@ class EnterpriseMissionNativeDeviceTest {
         private val queue = ProtectedEnterpriseQueue(persistence)
         private val hints = EnterpriseTripStartHints()
         val delivery = EnterpriseQueueService(source, queue, EnterpriseOperationHttpClient(http, source, signer, SyncLimits.DEFAULT),
-            EnterpriseQueueRegistry(*EnterpriseTripProducers.all(hints), *EnterpriseMissionProducers.all()), clock::read, entropy = { 0L })
+            EnterpriseQueueRegistry(*EnterpriseTripProducers.all(hints), *EnterpriseMissionProducers.all(),
+                *EnterpriseChecklistProducers.all(), EnterpriseFuelingProducer(), EnterpriseExpenseProducer()), clock::read,
+            entropy = { 0L }, retryPolicy = QueueRetryPolicy(2_000, 8_000))
         private val tripStore = ProtectedTripStore(persistence)
         private val missionStore = ProtectedMissionStore(persistence)
         private val company = CompanyAccessClient(http, fixture.origin, sessions, auth, fence)
         val trips = EnterpriseTripService(source, delivery::save, tripStore, hints, clock::read, { ZoneId.systemDefault() }, missions = missionStore)
         val missions = EnterpriseMissionService(source, delivery::save, missionStore, EnterpriseMissionHttpGateway(company), tripStore, clock::read,
             { ZoneId.systemDefault() })
+
+        private val checklists = EnterpriseChecklistService(source, delivery::save, ProtectedChecklistStore(persistence),
+            EnterpriseChecklistHttpGateway(company), { ZoneId.systemDefault() })
+        private val fueling = EnterpriseFuelingService(source, delivery::save, ProtectedFuelingStore(persistence), { ZoneId.systemDefault() })
+        private val expense = EnterpriseExpenseService(source, delivery::save, ProtectedExpenseStore(persistence), { ZoneId.systemDefault() })
+        private val attachmentStore = ProtectedAttachmentStore(persistence)
+        private val attachments = EnterpriseAttachmentService(source, attachmentStore, EnterpriseAttachmentHttpClient(http, source, signer),
+            clock::read, Instant::now, entropy = { 0L }, newId = { UUID.randomUUID().toString() }, enabled = true,
+            retryPolicy = QueueRetryPolicy(2_000, 8_000))
+        private val receipts = EnterpriseReceipts(attachments, enabled = true)
+
+        suspend fun fetchChecklist(a: Organization) {
+            val cached = checklists.fetch(source.account(), a.context(fixture), a.asset, ChecklistContext.DEPARTURE)
+            assertTrue(cached.required)
+            val template = requireNotNull(cached.template)
+            assertEquals(listOf("Luzes", "Freios", "Pneus"), template.items.map { it.label })
+            assertEquals(listOf(false, true, false), template.items.map { it.critical })
+            assertEquals(listOf(true, false, false), template.items.map { it.optional })
+        }
+
+        suspend fun recordChecklist(a: Organization) {
+            val partition = a.partition(fixture)
+            val run = checklists.start(source.account(), partition, a.asset, ChecklistContext.DEPARTURE)
+            for (position in 1..3) checklists.answer(source.account(), partition, run, position, ChecklistAnswer.OK, null)
+            checklists.complete(source.account(), partition, run, acknowledged = false)
+            assertTrue(run == departure(a, EnterpriseSyncStatus.SAVED_ON_DEVICE))
+        }
+
+        suspend fun departure(a: Organization, expected: EnterpriseSyncStatus): String {
+            val snapshot = checklists.snapshot(source.account(), a.partition(fixture))
+            val run = requireNotNull(snapshot.book).runs.single()
+            val view = ChecklistPresentation.view(run, snapshot.entries, checklists.now())
+            assertEquals(ChecklistOutcome.COMPLETED_OK, view.outcome)
+            assertEquals(expected, view.sync)
+            return run.runId
+        }
+
+        private suspend fun receipt(seed: Int): ReceiptDraft {
+            val bytes = EnterpriseSyncResilienceNativeDeviceTest.receiptJpeg(seed)
+            val accepted = ReceiptIntake.inspect(bytes, ReceiptSource.CAMERA) as ReceiptInspection.Accepted
+            val sample = AndroidReceiptOriginals(context).sample(accepted.original.bytes())
+            return ReceiptDraft(accepted.original, ReceiptLegibility.assess(sample))
+        }
+
+        suspend fun recordCosts(a: Organization) {
+            val cache = requireNotNull(references.cached(source.account(), a.partition(fixture)))
+            val choice = requireNotNull(MyAssets.choose(a.id, MyAssets.present(cache, clock.read()), a.asset, warningAccepted = true))
+            val meter = choice.meters.single()
+            val reading = TripCapture.Reading(TripMeterChoice(meter.id, meter.segmentId, MeterKind.ODOMETER, meter.modulus), MeterEntryForm.KM, "184532")
+            val fuels = FuelingFlow(source, fueling, fence, receipts) { account, partition -> delivery.dispatch(account, partition) }
+            val expenses = ExpenseFlow(source, expense, fence, receipts) { account, partition -> delivery.dispatch(account, partition) }
+            try {
+                fuels.open(a.context(fixture), fence.epoch)
+                fuels.record(choice, FuelingForm(FuelProduct.DIESEL_S10, "50", "324,50", null, "6,490", FillLevel.PARTIAL,
+                    Payer.COMPANY, PaymentMethod.FUEL_CARD, reading, "Posto sintético"), receipt(1), fence.epoch, fuels.state.value.generation)
+                assertNotNull("The fueling was not saved", fuels.state.value.lastSaved)
+                expenses.open(a.context(fixture), fence.epoch)
+                expenses.record(choice, ExpenseForm("TOLL", "12,50", "12,50", ExpensePayer.EMPLOYEE),
+                    receipt(2), fence.epoch, expenses.state.value.generation)
+                assertNotNull("The expense was not saved", expenses.state.value.lastSaved)
+            } finally { fuels.close(); expenses.close() }
+        }
+
+        suspend fun checkCosts(a: Organization, b: Organization, stored: Boolean) {
+            val expected = if (stored) EnterpriseSyncStatus.ACCEPTED else EnterpriseSyncStatus.SAVED_ON_DEVICE
+            val partition = a.partition(fixture)
+            val fuel = fueling.fuelings(source.account(), partition).single()
+            val toll = expense.expenses(source.account(), partition).single()
+            assertEquals(expected, fuel.sync)
+            assertEquals(expected, toll.sync)
+            val photos = attachments.attachments(partition)
+            assertEquals(2, photos.size)
+            assertEquals(2, photos.map { it.attachment.sha256 }.distinct().size)
+            assertTrue(photos.map { it.attachment.ownerOperationId }.toSet() == setOf(fuel.fact.operationId, toll.fact.operationId))
+            for (photo in photos) {
+                val bytes = attachmentStore.bytes(source.attempt(source.account(), partition), photo.attachment.documentId)
+                if (stored) {
+                    assertEquals(AttachmentLabel.VERIFIED, photo.label)
+                    assertNull(bytes)
+                } else {
+                    assertTrue(photo.attachment.sha256 == AttachmentPolicy.sha256(requireNotNull(bytes)))
+                    bytes.fill(0)
+                }
+            }
+            val other = b.partition(fixture)
+            assertTrue(checklists.snapshot(source.account(), other).book?.runs.isNullOrEmpty())
+            assertTrue(fueling.fuelings(source.account(), other).isEmpty())
+            assertTrue(expense.expenses(source.account(), other).isEmpty())
+            assertTrue(attachments.attachments(other).isEmpty())
+            assertTrue(trips.trips(source.account(), other).isEmpty())
+        }
+
+        suspend fun deliverCosts(a: Organization) {
+            val partition = a.partition(fixture)
+            deliverUntil(a) {
+                fueling.fuelings(source.account(), partition).single().sync == EnterpriseSyncStatus.ACCEPTED &&
+                    expense.expenses(source.account(), partition).single().sync == EnterpriseSyncStatus.ACCEPTED
+            }
+            for (attempt in 1..15) {
+                attachments.deliver(source.deliveryAccount(), partition)
+                val photos = attachments.attachments(partition)
+                if (photos.size == 2 && photos.all { it.label == AttachmentLabel.VERIFIED }) return
+                Thread.sleep(2_000)
+            }
+            throw AssertionError("The two synthetic receipts were not stored")
+        }
 
         suspend fun openReview(organization: Organization, tripId: String): TripFlow {
             val flow = TripFlow(source, trips, fence, reviews = EnterpriseMissionHttpGateway(company)) { account, partition ->
@@ -444,6 +625,7 @@ class EnterpriseMissionNativeDeviceTest {
     }
 
     companion object {
+        private const val STAGE_FIELD = 44
         private const val STAGE = "mission_stage_process"
         private const val STAGE_NUMBER = "mission_stage_number"
         private const val TRIP = "mission_trip"

@@ -105,7 +105,8 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 		return created.MissionID
 	}
 	var first, reassigned string
-	review := os.Getenv("EMP_TRIP021_BROWSER") == "review"
+	field := os.Getenv("EMP_TRIP021_BROWSER") == "field"
+	review := field || os.Getenv("EMP_TRIP021_BROWSER") == "review"
 	web := review || os.Getenv("EMP_TRIP021_BROWSER") == "1"
 	if !web {
 		first = planned("Cliente Norte, doca 3", "Entrega programada")
@@ -131,7 +132,7 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 		CheckQuota: identitypg.NewLimiter(x.f.Runtime, identity.DefaultQuotaPolicy()).Check}.RegisterRoutes(router)
 	accountweb.Handler{Service: &accounts}.RegisterRoutes(router)
 	// No injected handler or store: the real default enterprise runtime with its trip and mission owners.
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: origin, CursorSecret: secret, Pool: x.f.Runtime, Accounts: &accounts}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: origin, CursorSecret: secret, Pool: x.f.Runtime, Accounts: &accounts, DocumentStorage: missionDocuments(t, field)}); err != nil {
 		t.Fatal(err)
 	}
 	orgA, orgB := x.scope.OrgID().String(), other.scope.OrgID().String()
@@ -210,7 +211,7 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 	port := server.Listener.Addr().(*net.TCPAddr).Port
 	var panel func(string)
 	if web {
-		first, reassigned, panel = planInBrowser(t, x, port, der)
+		first, reassigned, panel = planInBrowser(t, x, port, der, field)
 	}
 	write := func(name string, value []byte) {
 		t.Helper()
@@ -346,6 +347,11 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 				if reviews != 2 || events != "SUBMIT:1,OPEN:1,RETURN:1,RESUBMIT:2,OPEN:2,APPROVE:2" {
 					t.Fatal("missing or duplicate trip review transition")
 				}
+			}
+			if field {
+				want.operations += 3
+				want.acks += 3
+				verifyMissionCosts(t, x, orgB)
 			}
 			if c != want {
 				t.Fatalf("native mission effects differ: %+v", c)

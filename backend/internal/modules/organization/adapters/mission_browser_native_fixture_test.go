@@ -9,16 +9,21 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"testing"
 	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
+	mediapg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgmedia/adapters"
 )
 
 // planInBrowser connects the signed native test to the actual company panel.
 // The synthetic manager's credentials never reach the device or the command
 // line. Only the fixture server's certificate is trusted on loopback.
-func planInBrowser(t *testing.T, x tripState, port int, der []byte) (string, string, func(string)) {
+func planInBrowser(t *testing.T, x tripState, port int, der []byte, field bool) (string, string, func(string)) {
 	t.Helper()
 	cert, err := x509.ParseCertificate(der)
 	if err != nil {
@@ -38,7 +43,7 @@ func planInBrowser(t *testing.T, x tripState, port int, der []byte) (string, str
 	org := x.scope.OrgID().String()
 	run := func(phase string) {
 		t.Helper()
-		in, err := json.Marshal(map[string]any{"phase": phase, "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
+		in, err := json.Marshal(map[string]any{"phase": phase, "field": field, "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
 			"org": org, "asset": x.vehicle.AssetID, "employee": x.person.employee, "key": key.Key})
 		if err != nil {
 			t.Fatal("could not prepare synthetic manager")
@@ -71,4 +76,51 @@ func planInBrowser(t *testing.T, x tripState, port int, der []byte) (string, str
 		return id
 	}
 	return get("Entrega Norte"), get("Coleta Sul"), run
+}
+
+// Never direct the synthetic document flow at a real storage endpoint.
+func missionDocuments(t *testing.T, enabled bool) *mediapg.StorageConfig {
+	t.Helper()
+	if !enabled {
+		return nil
+	}
+	required := func(name string) string {
+		t.Helper()
+		value := os.Getenv("ANPFUEL_TEST_STORAGE_" + name)
+		if value == "" {
+			t.Fatal("missing disposable storage configuration", name)
+		}
+		return value
+	}
+	endpoint := required("ENDPOINT")
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != "http" || !net.ParseIP(u.Hostname()).IsLoopback() || u.Port() == "" || u.User != nil || u.RawQuery != "" || u.Path != "" {
+		t.Fatal("a loopback disposable storage endpoint is required")
+	}
+	return &mediapg.StorageConfig{Endpoint: endpoint, Bucket: required("BUCKET"), Region: required("REGION"), AllowLoopback: true,
+		Credentials: storage.Credentials{AccessKeyID: required("ACCESS_KEY_ID"), SecretAccessKey: required("SECRET_ACCESS_KEY")}}
+}
+
+func verifyMissionCosts(t *testing.T, x tripState, other string) {
+	t.Helper()
+	var run, fuel, expense, stored, linked, foreign int
+	err := x.f.Admin.QueryRow(t.Context(), `SELECT
+	  (SELECT COUNT(*) FROM org_checklist_runs r JOIN org_trip_checklist_links l ON (r.org_id,r.id)=(l.org_id,l.run_id)
+	   WHERE r.org_id=$1 AND r.author_membership_id=$2 AND r.asset_id=$3 AND r.context='DEPARTURE' AND r.outcome='COMPLETED_OK'),
+	  (SELECT COUNT(*) FROM org_fuelings f JOIN org_fueling_review_entries e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
+	   WHERE f.org_id=$1 AND f.author_membership_id=$2 AND f.asset_id=$3 AND f.product='DIESEL_S10' AND f.paid_centavos=32450 AND f.quantity=50000 AND e.state='APPROVED'),
+	  (SELECT COUNT(*) FROM org_expenses c JOIN org_expense_review_entries e ON (e.org_id,e.expense_id)=(c.org_id,c.id)
+	   WHERE c.org_id=$1 AND c.author_membership_id=$2 AND c.asset_id=$3 AND c.origin_kind='DIRECT' AND e.category='TOLL' AND e.company_centavos=1250 AND e.state='APPROVED'),
+	  (SELECT COUNT(*) FROM org_documents WHERE org_id=$1 AND created_by=$2 AND storage_state='STORED' AND storage_revision=3),
+	  (SELECT COUNT(DISTINCT target_kind) FROM org_document_links WHERE org_id=$1 AND target_kind IN ('FUELING','EXPENSE')),
+	  (SELECT COUNT(*) FROM org_documents WHERE org_id=$4) + (SELECT COUNT(*) FROM org_expenses WHERE org_id=$4)
+	  + (SELECT COUNT(*) FROM org_fuelings WHERE org_id=$4) + (SELECT COUNT(*) FROM org_checklist_runs WHERE org_id=$4)`,
+		x.scope.OrgID().String(), x.person.member, x.vehicle.AssetID, other).Scan(&run, &fuel, &expense, &stored, &linked, &foreign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("field counts checklist=%d fuel=%d toll=%d stored=%d linked=%d foreign=%d", run, fuel, expense, stored, linked, foreign)
+	if run != 1 || fuel != 1 || expense != 1 || stored != 2 || linked != 2 || foreign != 0 {
+		t.Fatal("field evidence differs from signed submissions")
+	}
 }

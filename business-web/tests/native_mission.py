@@ -46,6 +46,37 @@ def plan(page, data, title, destination, reason, start):
     expect(page.locator("#mission-fields")).to_contain_text("aguardando resposta")
 
 
+def verify_field(page):
+    page.locator("#checks-load").click()
+    expect(page.locator("#checks-runs button")).to_have_count(1)
+    page.locator("#checks-runs button").click()
+    expect(page.locator("#checks-fields")).to_contain_text("Concluído sem pendências")
+    print("PASS web verified the departure checklist", flush=True)
+    for area, amount, decision in [("fuels", "324,50", "Aprovado"), ("expenses", "12,50", "Aprovada")]:
+        prefix = "#" + area + "-"
+        page.locator(prefix + "load").click()
+        expect(page.locator(prefix + "list button")).to_have_count(1)
+        page.locator(prefix + "list button").click()
+        expect(page.locator(prefix + "fields")).to_contain_text(amount)
+        print("Web opened", area, flush=True)
+        with page.expect_download() as downloaded:
+            page.locator(prefix + "attachments button").click()
+        artifact = downloaded.value
+        with Path(artifact.path()).open("rb") as stream:
+            assert stream.read(2) == bytes([255, 216])
+        artifact.delete()
+        print("Web checked synthetic receipt", area, flush=True)
+        page.locator(prefix + "begin").click()
+        page.locator(prefix + "action").select_option("APPROVE")
+        # Exact diesel quantity, unit price, total and odometer are unexceptional.
+        if area == "fuels":
+            expect(page.locator("#fuels-notes input")).to_have_count(0)
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator(prefix + "decision button").click()
+        expect(page.locator(prefix + "fields")).to_contain_text(decision)
+        print("PASS web approved", area, flush=True)
+
+
 def review(page, phase):
     reason = "Conferir o encerramento da viagem"
     returning = phase == "return"
@@ -98,8 +129,14 @@ def main():
             page.locator("#missions-load").click()
         if data["phase"] in ("return", "approve"):
             review(page, data["phase"])
+            if data["field"] and data["phase"] == "approve":
+                verify_field(page)
         elif data["phase"] == "plan":
             expect(page.locator("#mission-create")).to_be_visible()
+            if data["field"]:
+                from templates import create_departure_template
+                create_departure_template(page)
+                print("PASS web created departure checklist", flush=True)
             plan(page, data, "Entrega Norte", "Cliente Norte, doca 3", "Entrega programada", 1)
             plan(page, data, "Coleta Sul", "Cliente Sul, portão 2", "Coleta programada", 4)
             print("PASS web manager planned and assigned both missions", flush=True)
