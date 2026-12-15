@@ -301,6 +301,54 @@ def capture_panel_login(page, trigger):
     return capture_panel_response(page, "/v1/org-access/session/login", trigger)["csrf_token"]
 
 
+def inbox_checks(page, context, origin, headers, org, member, other_member):
+    """The empty second fixture company can request and cancel a closure."""
+    root = origin + "/v1/orgs/" + org
+
+    def change(action, revision, **extra):
+        response = context.request.post(root + "/lifecycle/change", headers=headers, data=dict(
+            schema_version=1, operation_id=str(uuid.uuid4()), action=action, revision=revision, **extra))
+        assert response.status == 200, "Synthetic lifecycle command failed"
+        return response.json()
+
+    preview = context.request.post(root + "/lifecycle/open-items", headers=headers, data={})
+    assert preview.status == 200
+    name = page.locator("#selected-company").text_content()
+    pending = change("REQUEST_CLOSURE", preview.json()["revision"], confirmation=name, closure_days=7)
+    assert pending["state"] == "ARCHIVED"
+    try:
+        page.locator("#notices-unread").click()
+        messages = page.locator("#notices-list")
+        expect(messages.locator("li")).to_have_count(1)
+        expect(messages).to_contain_text("Encerramento da empresa")
+        messages.locator("button").click()
+        expect(page.locator("#notices-status")).to_have_text("Notificação marcada como lida.")
+        expect(messages.locator("li")).to_have_count(0)
+        page.locator("#notices-all").click()
+        expect(messages).to_contain_text("Lida em")
+        expect(messages.locator("button")).to_have_count(0)
+        page.locator("#notices-preferences").click()
+        choices = page.locator("#notices-options")
+        expect(choices).to_contain_text("Obrigatório")
+        expect(choices.locator("button")).to_have_count(1)
+        choices.locator("button").click()
+        expect(choices).to_contain_text("Silenciado")
+        page.locator("#notices-preferences").click()
+        expect(choices).to_contain_text("Voltar a receber")
+        choices.locator("button").click()
+        expect(choices.locator("button")).to_have_text("Silenciar")
+        for suffix in ("/notifications/self/list", "/notification-preferences/self/read"):
+            denied = context.request.post(root + "/memberships/" + other_member + suffix, headers=headers, data={})
+            assert denied.status == 404 and not ({"notices", "preferences"} & denied.json().keys())
+        missing = context.request.post(root + "/memberships/" + member + "/notifications/self/list", headers={"Origin": origin}, data={})
+        assert missing.status in (401, 403)
+    finally:
+        cancelled = change("CANCEL_CLOSURE", pending["revision"])
+        assert cancelled["closes_at"] is None
+        assert change("RESTORE", cancelled["revision"])["state"] == "ACTIVE"
+    print("PASS: own inbox and revisioned mute, mandatory closure reminder, missing CSRF and foreign membership refused")
+
+
 def export_and_audit_checks(page, context, origin, headers, org, foreign, asset):
     """Run with the same manager session and mission as the operational panels."""
     page.locator("#exports-kind").select_option("fleet.asset_list.csv")
@@ -1242,6 +1290,9 @@ def employee_checks(browser, origin, dsn):
         accepted = recipient.request.post(origin + "/v1/org-access/invitations/accept", headers=recipient_headers, data={"schema_version": 1, "operation_id": str(uuid.uuid4()), "code": code, "consent": True, "consent_digest": preview.json()["consent_digest"]})
         assert accepted.status == 200 and accepted.json()["membership_state"] == expected_state, "Unexpected invitation admission state"
         if expected_state == "ACTIVE":
+            inbox = "/memberships/" + other.json()["membership_id"] + "/notifications/self/list"
+            foreign = recipient.request.post(origin + "/v1/orgs/" + other_org + inbox, headers=recipient_headers, data={})
+            assert foreign.status == 404 and "notices" not in foreign.json()
             for tail in ("/reports/exports/list", "/audit/events/list"):
                 denied = recipient.request.post(origin + "/v1/orgs/" + other_org + tail, headers=recipient_headers, data={"limit": 10})
                 assert denied.status == 403 and not ({"items", "events"} & denied.json().keys()), "Driver gained report or audit access"
@@ -1274,6 +1325,7 @@ def employee_checks(browser, origin, dsn):
     page.locator("#organization-select").select_option(other_org)
     page.locator("#organization-open").click()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    inbox_checks(page, context, origin, headers, other_org, other.json()["membership_id"], organization.json()["membership_id"])
     driver = add_employee("driver")
     invite = issue("DRIVER:SELF")
     close_delivery()
@@ -1397,6 +1449,8 @@ def employee_checks(browser, origin, dsn):
     expect(target).not_to_contain_text("SYN-01")
     expect(page.locator("#overview-summary")).to_be_empty()
     expect(page.locator("#fleet-name")).to_have_value("")
+    expect(page.locator("#notices-list")).to_be_empty()
+    expect(page.locator("#notices-options")).to_be_empty()
     expect(page.locator("#exports-detail")).to_be_hidden()
     expect(page.locator("#exports-data")).to_be_empty()
     expect(page.locator("#audit-target_id")).to_have_value("")
