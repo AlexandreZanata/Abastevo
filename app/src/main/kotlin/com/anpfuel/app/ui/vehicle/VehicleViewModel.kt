@@ -37,6 +37,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -125,19 +128,20 @@ class VehicleViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null, errorMessage = null) }
             runCatching {
                 val vehicles = listVehiclesUseCase()
+                ensureActive()
+                val hasRoom = vehicles.size < MaxRegisteredVehiclesRule.MAX_VEHICLES
+                if (!hasRoom) resumeAfterPremium = false
                 _uiState.update {
                     it.copy(
-                        isLoading = false,
+                        isLoading = resumeAfterPremium,
                         vehicles = vehicles,
-                        canAddVehicle = vehicles.size < MaxRegisteredVehiclesRule.MAX_VEHICLES,
+                        canAddVehicle = hasRoom,
                     )
                 }
-                if (resumeAfterPremium) {
-                    resumeAfterPremium = false
-                    if (_uiState.value.canAddVehicle) checkExtraSlot(returning = true)
-                }
+                if (resumeAfterPremium) checkExtraSlot(returning = true)
             }.onFailure { error ->
                 if (error is CancellationException) throw error
+                ensureActive()
                 val appError = AppErrorResolver.fromThrowable(error)
                 _uiState.update {
                     it.copy(
@@ -153,6 +157,7 @@ class VehicleViewModel @Inject constructor(
     fun startAddVehicle() {
         val state = _uiState.value
         if (!state.canAddVehicle || state.showForm || admissionJob?.isActive == true) return
+        resumeAfterPremium = false
         if (state.vehicles.isEmpty()) {
             openNewVehicleForm()
         } else {
@@ -168,7 +173,14 @@ class VehicleViewModel @Inject constructor(
     private suspend fun checkExtraSlot(returning: Boolean) {
         _uiState.update { it.copy(isLoading = true, error = null, errorMessage = null) }
         try {
-            when (getVehicleAdmissionStatusUseCase().outcomeForNew) {
+            val outcome = getVehicleAdmissionStatusUseCase().outcomeForNew
+            currentCoroutineContext().ensureActive()
+            if (returning) {
+                // A replacement load must recheck access. Only a decision consumes the request.
+                if (!resumeAfterPremium) return
+                resumeAfterPremium = false
+            }
+            when (outcome) {
                 AdmissionOutcome.ACCEPT -> if (!_uiState.value.showForm) openNewVehicleForm()
                 AdmissionOutcome.CAPACITY_EXCEEDED -> _uiState.update { it.copy(canAddVehicle = false) }
                 else -> _uiState.update { it.copy(showPremiumRequired = !returning) }
@@ -176,9 +188,11 @@ class VehicleViewModel @Inject constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (returning && !resumeAfterPremium) return
             _uiState.update { it.copy(error = AppErrorResolver.fromThrowable(error), errorMessage = error.message) }
         } finally {
-            _uiState.update { it.copy(isLoading = false) }
+            if (currentCoroutineContext().isActive) _uiState.update { it.copy(isLoading = false) }
         }
     }
 
@@ -229,6 +243,7 @@ class VehicleViewModel @Inject constructor(
     }
 
     fun dismissForm() {
+        resumeAfterPremium = false
         _uiState.update {
             it.copy(
                 showForm = false,
