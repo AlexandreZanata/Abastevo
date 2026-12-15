@@ -31,25 +31,25 @@ public struct ContributorsSheetView: View {
     public var body: some View {
         NavigationStack {
             CardPage {
-                NavigationLink(String(localized: "android.claim_entry_button")) {
-                    ContributorSelfView(app: viewModel, editing: false)
-                }
-                ForEach(items.indices, id: \.self) { index in
-                    publicRow(items[index])
+                if !items.isEmpty {
+                    claimLink
+                    ForEach(items.indices, id: \.self) { index in
+                        publicRow(items[index])
+                    }
                 }
                 if loading {
-                    ProgressView()
+                    ProgressView().frame(maxWidth: .infinity)
                 } else if let failure {
-                    EmptyStateCard(
-                        icon: "groups_outlined", message: failure, actionLabel: String(localized: "android.contributors_retry")
-                    ) { read(reset: true) }
+                    VStack(spacing: 8) {
+                        Text(failure).font(.bodyLarge).multilineTextAlignment(.center)
+                        Button(String(localized: "android.contributors_retry")) { read(reset: true) }.buttonStyle(.abastevoFilled)
+                    }
+                    .frame(maxWidth: .infinity)
                 } else if items.isEmpty && cursor == nil {
-                    EmptyStateCard(
-                        icon: "groups_outlined", message: String(localized: "android.contributors_empty_title"),
-                        hint: String(localized: "android.contributors_empty_message")
-                    )
+                    emptyState
                 } else if cursor != nil {
                     Button(String(localized: "android.contributors_load_more")) { read(reset: false) }
+                        .buttonStyle(.abastevoWideOutlined)
                 }
             }
             .pageTitle(String(localized: "android.contributors_screen_title"))
@@ -69,6 +69,28 @@ public struct ContributorsSheetView: View {
                 await task?.value
             }
         }
+    }
+
+    private var claimLink: some View {
+        NavigationLink(String(localized: "android.claim_entry_button")) {
+            ContributorSelfView(app: viewModel, editing: false)
+        }
+        .buttonStyle(.abastevoWideOutlined)
+    }
+
+    /// The first contributor must be able to claim while the list is empty.
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Text(String(localized: "android.contributors_empty_title"))
+                .font(.titleMedium)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.contributors_empty_message"))
+                .font(.bodyMedium)
+                .foregroundStyle(.secondary)
+            claimLink
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
     }
 
     private func publicRow(_ item: PublicContributor) -> some View {

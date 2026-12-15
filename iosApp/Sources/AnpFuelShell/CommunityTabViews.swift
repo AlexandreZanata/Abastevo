@@ -794,10 +794,19 @@ public struct CapturePriceSheetView: View {
                     }
                 } label: {
                     Text(String(localized: "android.capture_add_fuel"))
+                        .font(.labelLarge)
+                        .foregroundStyle(AbastevoTheme.primary(scheme))
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(AbastevoTheme.primary(scheme), lineWidth: 1.5)
+                        }
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
             if review.canRestore {
-                Button(String(localized: "capture.restore_rows")) { review.restore() }
+                Button(String(localized: "capture.restore_rows")) { review.restore() }.buttonStyle(.abastevoText)
             }
             if review.conditional && condition == .standard {
                 Toggle(String(localized: "android.capture_default_confirmation"), isOn: Binding(
@@ -812,15 +821,11 @@ public struct CapturePriceSheetView: View {
         let text = review.text(product)
         let code = PortableMoney.code(of: PortableMoney.canonicalUserInput(text))
         return VStack(alignment: .leading, spacing: 6) {
-            Text(product.localizedName + " · " + product.shortUnitLabel)
-                .font(.labelLarge)
-                .foregroundStyle(AbastevoTheme.muted(scheme))
             HStack(spacing: 8) {
-                FuelIcon(product, size: 28)
-                TextField(String(localized: "capture.price_example", defaultValue: "For example: \(input(5_899))"), text: Binding(
+                FuelIcon(product)
+                FormField(product.localizedName + " · " + product.shortUnitLabel, text: Binding(
                     get: { review.text(product) }, set: { review.edit(product, text: $0) }
-                ))
-                .accessibilityLabel(product.localizedName)
+                ), prompt: String(localized: "capture.price_example", defaultValue: "For example: \(input(5_899))"))
                 #if os(iOS)
                 .keyboardType(.decimalPad)
                 #endif
@@ -830,7 +835,11 @@ public struct CapturePriceSheetView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "android.capture_remove_fuel") + " · " + product.localizedName)
             }
-            if !text.isEmpty { Text(priceValidationLabel(code)).font(.bodySmall) }
+            if !text.isEmpty {
+                Text(priceValidationLabel(code))
+                    .font(.bodySmall)
+                    .foregroundStyle(code == "ok" ? AbastevoTheme.muted(scheme) : (scheme == .dark ? .red : AbastevoTheme.errorRed))
+            }
             if !review.additional.isEmpty {
                 Menu {
                     ForEach(review.additional) { other in

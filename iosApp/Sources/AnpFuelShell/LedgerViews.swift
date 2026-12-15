@@ -345,7 +345,7 @@ private struct VehicleRecordsView: View {
     let vehicle: VehicleRecord
 
     private enum Page: Hashable {
-        case add(LedgerEntryKind), edit(String), month
+        case add(LedgerEntryKind, opensSegment: Bool = false), edit(String), month
     }
 
     private struct EstimateID: Hashable {
@@ -355,6 +355,7 @@ private struct VehicleRecordsView: View {
 
     @State private var page: Page?
     @State private var pendingDelete: LedgerEntryRecord?
+    @State private var confirmsNewSegment = false
 
     private var entries: [LedgerEntryRecord] {
         viewModel.snapshot.ledgerEntries.filter { $0.vehicleId == vehicle.id }.newestFirst
@@ -380,6 +381,10 @@ private struct VehicleRecordsView: View {
                 }
                 RowsCard {
                     ToolRow(icon: "calendar_month", title: String(localized: "android.monthly_open")) { page = .month }
+                    AbastevoTheme.divider(scheme).frame(height: 1).padding(.horizontal, 16)
+                    ToolRow(icon: "restart_alt", title: String(localized: "android.ledger_entry_reset"), isDestructive: true) {
+                        confirmsNewSegment = true
+                    }
                 }
                 Text(String(localized: "android.ledger_entries_title"))
                     .font(.titleMedium)
@@ -397,13 +402,22 @@ private struct VehicleRecordsView: View {
         .pageTitle(vehicle.name)
         .navigationDestination(item: $page) { destination($0) }
         .ledgerEntryDeletion($pendingDelete, ledger: ledger)
+        .alert(String(localized: "android.ledger_entry_reset_title"), isPresented: $confirmsNewSegment) {
+            // The segment belongs to a reading, so it starts with the next record.
+            Button(String(localized: "android.quality_reports_confirm")) {
+                page = .add(vehicle.propulsion.supportsFuel ? .refuel : .charge, opensSegment: true)
+            }
+            Button(String(localized: "android.action_cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "android.ledger_entry_reset_message"))
+        }
     }
 
     @ViewBuilder
     private func destination(_ page: Page) -> some View {
         switch page {
-        case .add(let kind):
-            LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: nil, vehicleId: vehicle.id, kind: kind)
+        case .add(let kind, let opensSegment):
+            LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: nil, vehicleId: vehicle.id, kind: kind, opensSegment: opensSegment)
         case .edit(let id):
             if let entry = entries.first(where: { $0.id == id }) {
                 LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: entry)
@@ -608,13 +622,14 @@ struct LedgerEntryEditorView: View {
 
     init(
         viewModel: AppStateViewModel, ledger: LedgerCoordinator, existing: LedgerEntryRecord?,
-        vehicleId: String? = nil, kind: LedgerEntryKind = .refuel
+        vehicleId: String? = nil, kind: LedgerEntryKind = .refuel, opensSegment: Bool = false
     ) {
         self._viewModel = ObservedObject(wrappedValue: viewModel)
         self._ledger = ObservedObject(wrappedValue: ledger)
         self.existing = existing
         let nowMillis = Int64(Date().timeIntervalSince1970 * 1000)
-        let base = existing.map { LedgerEntryForm.editing($0) } ?? LedgerEntryForm(kind: kind, occurredAtMillis: nowMillis)
+        var base = existing.map { LedgerEntryForm.editing($0) } ?? LedgerEntryForm(kind: kind, occurredAtMillis: nowMillis)
+        if opensSegment { base.opensOdometerSegment = true }
         self._form = State(initialValue: base)
         self._occurredAt = State(initialValue: Date(timeIntervalSince1970: TimeInterval(base.occurredAtMillis) / 1000))
         self._ledgerVehicleId = State(initialValue: existing?.vehicleId ?? vehicleId)

@@ -505,12 +505,14 @@ struct ToolRowLabel: View {
     let title: String
     var subtitle: String?
     var trailing = "chevron_right"
+    var isDestructive = false
 
     var body: some View {
+        let danger = scheme == .dark ? Color.red : AbastevoTheme.errorRed
         HStack(spacing: 16) {
-            AbIcon(icon).foregroundStyle(AbastevoTheme.muted(scheme))
+            AbIcon(icon).foregroundStyle(isDestructive ? danger : AbastevoTheme.muted(scheme))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.bodyLarge).foregroundStyle(AbastevoTheme.primary(scheme))
+                Text(title).font(.bodyLarge).foregroundStyle(isDestructive ? danger : AbastevoTheme.primary(scheme))
                 if let subtitle {
                     Text(subtitle).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
                 }
@@ -531,11 +533,14 @@ struct ToolRow: View {
     let title: String
     var subtitle: String?
     var locked = false
+    var isDestructive = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            ToolRowLabel(icon: icon, title: title, subtitle: subtitle, trailing: locked ? "lock" : "chevron_right")
+            ToolRowLabel(
+                icon: icon, title: title, subtitle: subtitle, trailing: locked ? "lock" : "chevron_right", isDestructive: isDestructive
+            )
         }
         .buttonStyle(.plain)
         .opacity(locked ? 0.38 : 1)

@@ -1086,18 +1086,14 @@ private struct AnpAttributionLink: View {
 }
 
 public struct HelpSheetView: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     @Environment(\.dismiss) private var dismiss
 
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    card(String(localized: "help.about")) {
-                        Text(String(localized: "help.compare_prices"))
-                        Text(String(localized: "help.device_ocr"))
-                        Text(String(localized: "help.no_paid_ranking"))
-                    }
+                VStack(alignment: .leading, spacing: 16) {
                     card(String(localized: "android.help_contribute_title")) {
                         Text(String(localized: "android.help_contribute_body"))
                     }
@@ -1111,6 +1107,11 @@ public struct HelpSheetView: View {
                         Text(String(localized: "android.help_privacy_body"))
                         Button(String(localized: "profile.privacy_lgpd_terms")) { viewModel.activeSheet = .privacy }
                             .buttonStyle(.abastevoOutlined)
+                    }
+                    card(String(localized: "help.about")) {
+                        Text(String(localized: "help.compare_prices"))
+                        Text(String(localized: "help.device_ocr"))
+                        Text(String(localized: "help.no_paid_ranking"))
                     }
                     card(String(localized: "help.contact_source")) {
                         Text(String(localized: "help.operator")).textSelection(.enabled)
@@ -1131,12 +1132,12 @@ public struct HelpSheetView: View {
     private func card<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
         RowsCard {
             VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(.titleMediumBold).accessibilityAddTraits(.isHeader)
-                content()
+                Text(title).font(.titleLarge).accessibilityAddTraits(.isHeader)
+                content().foregroundStyle(AbastevoTheme.muted(scheme))
             }
             .font(.bodyMedium)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            .padding(24)
         }
     }
 }
