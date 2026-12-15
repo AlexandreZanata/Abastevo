@@ -167,11 +167,13 @@ final class FirstLaunchUITests: XCTestCase {
         page("home", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app, parts: 4)
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
         let trip = [hub, "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
-        page("trip", tab: "profile", trip, in: app, parts: 4)
+        page("trip", tab: "profile", trip, in: app, parts: 6)
         page("trip-event", tab: "profile", trip + ["android.enterprise_trips_add_event"], in: app)
         page("trip-problem", tab: "profile", trip + ["android.enterprise_incident_new"], in: app, parts: 2)
         page("trip-finish", tab: "profile", trip + ["android.enterprise_trips_finish"], in: app)
-        page("mission", tab: "profile", [hub, "android.enterprise_trips_open", "android.enterprise_missions_open"], in: app)
+        let mission = [hub, "android.enterprise_trips_open", "android.enterprise_missions_open"]
+        page("mission", tab: "profile", mission, in: app, parts: 2)
+        page("mission-navigate", tab: "profile", mission + ["android.enterprise_route_navigate"], in: app)
         page("fuelings", tab: "profile", [hub, "android.enterprise_fuelings_open_list"], in: app, parts: 2)
         page("fueling-vehicle", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new"], in: app)
         page("fueling-new", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new", vehicle],
@@ -219,6 +221,10 @@ final class FirstLaunchUITests: XCTestCase {
         correct.tap()
         XCTAssertTrue(app.buttons["enterprise-fueling-correction-sign"].waitForExistence(timeout: 10))
         capture(app, "fueling-correction")
+
+        page("trip-route", tab: "profile", trip + ["Filial Modelo"], in: app)
+        dismissSystemAlert()
+        captureWithScroll(app, "trip-route-refused", parts: 2)
 
         // The questions cover the tab bar, so they come last.
         let moment = [hub, "android.enterprise_checklists_open", vehicle]

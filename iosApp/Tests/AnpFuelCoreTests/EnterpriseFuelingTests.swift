@@ -294,11 +294,9 @@ final class EnterpriseFuelingTests: XCTestCase {
     }
 
     func testTripFieldKeepsOnlyTheDriverSafeAuthorizationNotice() throws {
-        let field = try parseTripField(tripFieldResponse(
-            plan: #"{"id":"\#(voucherId)","waypoints":[{"lat_e7":-155000000,"label":"Base"}],"heavy_asset_notice":false}"#
-        ))
+        let field = try parseTripField(tripFieldResponse())
         XCTAssertEqual(field.tripId, tripId)
-        XCTAssertTrue(field.hasRoutePlan)
+        XCTAssertNil(field.plan)
         XCTAssertEqual(field.expiredDocuments, 1)
         XCTAssertEqual(field.documentsDueSoon, 2)
         XCTAssertEqual(field.nearestDueDays, 5)
@@ -315,7 +313,6 @@ final class EnterpriseFuelingTests: XCTestCase {
 
         let none = try parseTripField(tripFieldResponse(voucher: "null", counts: #""expired":0,"due_soon":0,"nearest_days":null,"open_maintenance":0"#))
         XCTAssertNil(none.authorization)
-        XCTAssertFalse(none.hasRoutePlan)
         XCTAssertNil(none.nearestDueDays)
         for state in ["REDEEMED", "CANCELLED", "LOCKED"] {
             let used = try parseTripField(tripFieldResponse(voucher: #"{"id":"\#(voucherId)","product":"LPG_P13","unit":"KG_13","max_quantity_milli":2000,"max_centavos":24000,"valid_until":1800000000,"state":"\#(state)"}"#))
@@ -335,6 +332,7 @@ final class EnterpriseFuelingTests: XCTestCase {
             tripFieldResponse(counts: #""expired":-1,"due_soon":0,"nearest_days":null,"open_maintenance":0"#),
             tripFieldResponse(counts: #""expired":true,"due_soon":0,"nearest_days":null,"open_maintenance":0"#),
             tripFieldResponse(plan: "[]"),
+            tripFieldResponse(plan: "{}"),
             tripFieldResponse(extra: #","promotions":[]"#),
             Data(),
             Data(repeating: 0x20, count: EnterpriseTripFieldWire.maxResponseBytes + 1),

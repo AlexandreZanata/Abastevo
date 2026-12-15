@@ -9,6 +9,7 @@ import UIKit
 public struct EnterpriseHubSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
+    @State private var route: EnterpriseNavigationRequest?
 
     public var body: some View {
         NavigationStack {
@@ -26,6 +27,9 @@ public struct EnterpriseHubSheetView: View {
             }
         }
         .id(familyId)
+        .environment(\.enterpriseNavigator, { route = $0 })
+        .fullScreenCover(item: $route) { EnterpriseNavigationCover(viewModel: viewModel, request: $0) }
+        .onChange(of: familyId) { _, _ in route = nil }
     }
 
     /// Discard a pushed private review immediately when the account is reauthenticated.

@@ -399,7 +399,7 @@ public enum EnterpriseReferenceWire {
 /// The voucher is the driver's nearest fueling authorization notice: limits, expiry and state, never a code.
 public struct EnterpriseTripField: Equatable, Sendable {
     public let tripId: String
-    public let hasRoutePlan: Bool
+    public let plan: EnterpriseRoutePlan?
     public let expiredDocuments: Int64
     public let documentsDueSoon: Int64
     public let nearestDueDays: Int64?
@@ -433,8 +433,7 @@ public enum EnterpriseTripFieldWire {
         return body
     }
 
-    /// Exact root and field keys, bound to the request, membership, enrollment and trip. The route plan is
-    /// only checked to be absent or an object; this app does not show it yet.
+    /// Exact root and field keys, bound to the request, membership, enrollment and trip.
     public static func parse(_ data: Data, requestId: String, membershipId: String, enrollmentId: String,
                              tripId: String) throws -> EnterpriseTripField {
         if data.isEmpty { throw EnterpriseProtocolFailure.invalid }
@@ -447,7 +446,7 @@ public enum EnterpriseTripFieldWire {
               let expired = counter(field["expired"]), expired >= 0,
               let due = counter(field["due_soon"]), due >= 0,
               let maintenance = counter(field["open_maintenance"]), maintenance >= 0,
-              let plan = field["plan"], plan is NSNull || plan is [String: Any],
+              let rawPlan = field["plan"], rawPlan is NSNull || rawPlan is [String: Any],
               let rawVoucher = field["voucher"] else {
             throw EnterpriseProtocolFailure.invalid
         }
@@ -479,7 +478,8 @@ public enum EnterpriseTripFieldWire {
             throw EnterpriseProtocolFailure.binding
         }
         return EnterpriseTripField(
-            tripId: tripId, hasRoutePlan: plan is [String: Any], expiredDocuments: expired, documentsDueSoon: due,
+            tripId: tripId, plan: try (rawPlan as? [String: Any]).map { try EnterpriseRoutePlan($0, tripId: tripId) },
+            expiredDocuments: expired, documentsDueSoon: due,
             nearestDueDays: nearest, openMaintenanceRequests: maintenance, authorization: authorization
         )
     }

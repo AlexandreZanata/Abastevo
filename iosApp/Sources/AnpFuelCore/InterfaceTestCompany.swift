@@ -86,6 +86,27 @@ public extension InterfaceTestData {
         )
     }
 
+    /// The open trip's route, a document about to expire and a fueling authorization.
+    static func tripField(_ tripId: String, nowMillis: Int64) -> EnterpriseTripField? {
+        let request = "00000000-0000-4000-8000-000000000451"
+        let place = "00000000-0000-4000-8000-000000000452"
+        let until = nowMillis / 1_000 + 172_800
+        let body = #"""
+        {"schema_version":1,"request_id":"\#(request)","membership_id":"\#(membershipId)","enrollment_id":"\#(request)","field":{
+        "trip_id":"\#(tripId)","plan":{"id":"\#(place)","revision":1,"owner_kind":"TRIP","owner_id":"\#(tripId)","waypoints":[
+        {"sequence":1,"label":"Pátio Exemplo","source":"ORGANIZATION_PLACE","place_id":"\#(place)","lat_e7":-125425000,"lon_e7":-557114000},
+        {"sequence":2,"label":"Filial Modelo","source":"COORDINATES","lat_e7":-125600000,"lon_e7":-557300000},
+        {"sequence":3,"label":"Portão do cliente","source":"TEXT_ONLY","lat_e7":0,"lon_e7":0}],
+        "avoid_toll":true,"avoid_motorway":false,"avoid_ferry":true,"avoid_unpaved":false,"heavy_asset_notice":true,
+        "planned_distance_metres":null,"planned_distance_source":null,"updated_at":"2026-12-15T10:00:00+00:00"},
+        "expired":0,"due_soon":1,"nearest_days":12,"open_maintenance":1,"voucher":{"id":"\#(place)","product":"DIESEL_S10","unit":"L",
+        "max_quantity_milli":200000,"max_centavos":125000,"valid_until":\#(until),"state":"ISSUED"}}}
+        """#
+        return try? EnterpriseTripFieldWire.parse(
+            Data(body.utf8), requestId: request, membershipId: membershipId, enrollmentId: request, tripId: tripId
+        )
+    }
+
     static func checklist(assetId: String, context: String, nowMillis: Int64) -> EnterpriseChecklistApplicable {
         EnterpriseChecklistApplicable(
             assetId: assetId, context: context, required: true, templateId: "00000000-0000-4000-8000-000000000441",

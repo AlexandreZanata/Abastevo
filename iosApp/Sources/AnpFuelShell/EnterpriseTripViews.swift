@@ -209,8 +209,14 @@ struct EnterpriseTripDetailView: View {
             }
         }
         if isOpen {
+            if let field = enterprise.tripFieldState(tripId: trip.id)?.field {
+                EnterpriseTripFieldCards(field: field)
+            }
             EnterpriseTripAuthorizationSection(enterprise: enterprise, tripId: trip.id)
         }
+        EnterpriseTripDestinationAction(
+            destination: .trip(trip.id, trips: held.trips, missions: enterprise.missionRows)
+        )
         if held.canMarkReady(trip) && enterprise.allowsTripSubmission {
             Button(String(localized: "android.enterprise_trips_mark_ready")) { markReady() }
                 .buttonStyle(.abastevoWideFilled)

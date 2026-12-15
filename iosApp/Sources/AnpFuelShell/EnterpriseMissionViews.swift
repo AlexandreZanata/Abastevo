@@ -187,6 +187,7 @@ private struct EnterpriseMissionDetailView: View {
                                          membershipId: active.summary.membershipId, tripId: tripId)
             }
         }
+        EnterpriseTripDestinationAction(destination: .mission(id, in: enterprise.missionRows))
         if let refusal { Text(refusal).foregroundStyle(AbastevoTheme.errorRed) }
     }
 

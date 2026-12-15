@@ -65,7 +65,7 @@ private final class MapPlaceSearchModel: ObservableObject {
         phase = .idle
     }
 
-    func load(scope: StationCatalogSearchModel.Scope, city: Municipality) async {
+    func load(scope: StationCatalogSearchModel.Scope, city: Municipality?) async {
         cancel()
         self.scope = scope
         guard !scope.offline, let query = MapSearchPolicy.appleQuery(scope.query, in: city) else {
@@ -113,6 +113,8 @@ struct MapDiscoverySearchSheet: View {
     let showCharging: Bool
     let onFocus: (MapSearchSelection?) -> Void
     let onSelect: (MapSearchSelection) -> Void
+    /// A company trip's destination, already written for the driver to confirm. Only places are searched for it.
+    var destination: String?
 
     @StateObject private var stations = StationCatalogSearchModel(pageSize: MapSearchPolicy.directoryPageSize)
     @StateObject private var apple = MapPlaceSearchModel()
@@ -132,7 +134,9 @@ struct MapDiscoverySearchSheet: View {
     var body: some View {
         NavigationStack {
             CardPage {
-                if let scope = activeScope, let city = viewModel.selectedMunicipality, scope.municipalityCode == city.ibgeCode {
+                if let scope = activeScope, destination != nil {
+                    appleSection(scope: scope)
+                } else if let scope = activeScope, let city = viewModel.selectedMunicipality, scope.municipalityCode == city.ibgeCode {
                     if showStations { stationSection(scope: scope) }
                     if showCharging { chargingSection(scope: scope, city: city) }
                     appleSection(scope: scope)
@@ -161,7 +165,14 @@ struct MapDiscoverySearchSheet: View {
                         .disabled(StationDossierCodec.normalizedSearch(text).isEmpty)
                 }
             }
+            .onAppear {
+                if text.isEmpty, let destination { text = destination }
+            }
             .task(id: Request(scope: activeScope, refreshID: refreshID)) {
+                if let scope = activeScope, destination != nil {
+                    await apple.load(scope: scope, city: nil)
+                    return
+                }
                 guard let scope = activeScope, let city = viewModel.selectedMunicipality,
                       scope.municipalityCode == city.ibgeCode else {
                     apple.cancel()

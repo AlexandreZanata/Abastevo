@@ -3,9 +3,11 @@ import Foundation
 public enum MapSearchPolicy {
     public static let directoryPageSize = 50
 
-    public static func appleQuery(_ query: String, in municipality: Municipality) -> String? {
+    /// A trip's destination names its own city, so it is searched without one.
+    public static func appleQuery(_ query: String, in municipality: Municipality?) -> String? {
         let clean = StationDossierCodec.normalizedSearch(query)
         guard !clean.isEmpty else { return nil }
+        guard let municipality else { return "\(clean), Brasil" }
         // Only the manually selected public municipality is sent with the search text.
         return "\(clean), \(municipality.displayTitle), Brasil"
     }

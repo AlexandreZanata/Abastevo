@@ -84,7 +84,7 @@ struct ActiveNavigationSheetView: View {
                             }
                         }
                     }
-                    externalNavigation
+                    if !shownDestination.staysInApp { externalNavigation }
                 } else {
                     EmptyStateCard(icon: "location_on_outlined", message: String(localized: "map.route.destination_unverified"))
                 }
@@ -209,6 +209,7 @@ struct ActiveNavigationSheetView: View {
                 Label(manualOrigin.label, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
             }
             Button(String(localized: "map.active.choose_origin")) { showOriginPicker = true }
+            roadChoices
             Button(String(localized: "map.route.calculate")) {
                 manualOrigin = nil
                 plan()
@@ -222,6 +223,31 @@ struct ActiveNavigationSheetView: View {
                     .buttonStyle(.abastevoWideFilled)
             }
         }
+    }
+
+    private var roadChoices: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(String(localized: "android.map22_avoid")).font(.labelLarge).foregroundStyle(.secondary)
+            FlowRow {
+                PillButton(title: String(localized: "android.map22_tolls"), selected: coordinator.roads.avoidsTolls) {
+                    var roads = coordinator.roads
+                    roads.avoidsTolls.toggle()
+                    choose(roads)
+                }
+                PillButton(title: String(localized: "android.map22_motorways"), selected: coordinator.roads.avoidsMotorways) {
+                    var roads = coordinator.roads
+                    roads.avoidsMotorways.toggle()
+                    choose(roads)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func choose(_ roads: NavigationRoadChoices) {
+        IosHaptics.lightTap()
+        coordinator.avoid(roads)
+        plan()
     }
 
     private var externalNavigation: some View {

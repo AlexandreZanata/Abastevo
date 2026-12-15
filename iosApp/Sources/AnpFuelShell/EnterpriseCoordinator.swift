@@ -336,7 +336,13 @@ public final class EnterpriseCoordinator: ObservableObject {
             if store.save(past) { snapshot = past }
         }
         recordInterfaceTestTrip(partition, membershipId: enrollment.membershipId, kilometres: "125610", finishes: false)
-        if let held = snapshot {
+        if var held = snapshot {
+            // The company tells a driver about the open trip only after it accepts the start.
+            if let start = held.queue.firstIndex(where: { $0.id == held.openTrip?.startOperationId }) {
+                held.queue[start].status = .accepted
+                held.queue[start].entityRevision = 1
+                held.queue[start].receivedAt = EnterpriseValues.formatInstant(epochMillis: now)
+            }
             let reviewed = InterfaceTestData.reviewed(held, nowMillis: now)
             if store.save(reviewed) { snapshot = reviewed }
         }
@@ -621,6 +627,15 @@ public final class EnterpriseCoordinator: ObservableObject {
         guard tripFieldTask == nil, canRefreshTripField, tripFieldAvailable(tripId: tripId), let current = active,
               current.partition.accountId == accountId, current.partition.origin == origin else { return }
         if !force, let held = tripFieldState(tripId: tripId), Self.nowMillis() - held.receivedAtMillis < 300_000 { return }
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.showsCompany {
+            tripField = EnterpriseTripFieldState(
+                partition: current.partition, membershipId: current.summary.membershipId, enrollmentId: current.enrollment.enrollmentId,
+                tripId: tripId, field: InterfaceTestData.tripField(tripId, nowMillis: Self.nowMillis()), receivedAtMillis: Self.nowMillis()
+            )
+            return
+        }
+        #endif
         let token = generation
         let request = UUID()
         let sync = syncClient

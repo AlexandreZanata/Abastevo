@@ -3,6 +3,12 @@ import CoreLocation
 import MapKit
 import SwiftUI
 
+/// Roads the driver or the company asked to avoid. MapKit offers these two; it has no choice for ferries or unpaved roads.
+struct NavigationRoadChoices: Equatable {
+    var avoidsTolls = false
+    var avoidsMotorways = false
+}
+
 public struct NavigationDestination: Identifiable {
     public let id = UUID()
     public let title: String
@@ -10,17 +16,25 @@ public struct NavigationDestination: Identifiable {
     public let longitude: Double
     let allowsWaze: Bool
     let approximateEntrance: Bool
+    let roads: NavigationRoadChoices
+    /// A company trip never leaves for another maps app (B-BR-EMP-535).
+    let staysInApp: Bool
 
     public init(title: String, latitude: Double, longitude: Double) {
         self.init(title: title, latitude: latitude, longitude: longitude, allowsWaze: false)
     }
 
-    init(title: String, latitude: Double, longitude: Double, allowsWaze: Bool, approximateEntrance: Bool = false) {
+    init(
+        title: String, latitude: Double, longitude: Double, allowsWaze: Bool, approximateEntrance: Bool = false,
+        roads: NavigationRoadChoices = NavigationRoadChoices(), staysInApp: Bool = false
+    ) {
         self.title = title
         self.latitude = latitude
         self.longitude = longitude
         self.allowsWaze = allowsWaze
         self.approximateEntrance = approximateEntrance
+        self.roads = roads
+        self.staysInApp = staysInApp
     }
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
@@ -37,6 +51,7 @@ final class NavigationCoordinator: ObservableObject {
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var destination: NavigationDestination?
+    @Published private(set) var roads = NavigationRoadChoices()
     @Published private(set) var mapRoute: MKRoute?
     @Published private(set) var routeRevision = UUID()
     @Published private(set) var progress: NavigationGuidanceProgress?
@@ -72,6 +87,12 @@ final class NavigationCoordinator: ObservableObject {
         guard self.destination?.id != destination.id else { return }
         stop()
         self.destination = destination
+        roads = destination.roads
+    }
+
+    /// The next preview uses the new choice; a running route keeps the one it started with.
+    func avoid(_ choice: NavigationRoadChoices) {
+        if !hasSession { roads = choice }
     }
 
     func plan(
@@ -105,7 +126,7 @@ final class NavigationCoordinator: ObservableObject {
             }
             let input = NavigationGuidanceInput(origin: origin, destination: destination.point)
             do {
-                let (route, native) = try await Self.plan(input)
+                let (route, native) = try await Self.plan(input, roads: roads)
                 guard ownerFence == token, !Task.isCancelled else { return }
                 install(route, native: native)
                 phase = .preview
@@ -228,8 +249,9 @@ final class NavigationCoordinator: ObservableObject {
         cancelReroute()
         rerouteID = command.id
         let token = ownerFence
+        let roads = self.roads
         rerouteTask = Task { [weak self] in
-            let result = try? await Self.plan(command.input)
+            let result = try? await Self.plan(command.input, roads: roads)
             guard let self, !Task.isCancelled, ownerFence == token, rerouteID == command.id,
                   guidance?.pendingReroute?.id == command.id else { return }
             rerouteTask = nil
@@ -256,11 +278,15 @@ final class NavigationCoordinator: ObservableObject {
 
     private enum ProviderError: Error { case noRoute }
 
-    private static func plan(_ input: NavigationGuidanceInput) async throws -> (NavigationGuidanceRoute, MKRoute) {
+    private static func plan(
+        _ input: NavigationGuidanceInput, roads: NavigationRoadChoices
+    ) async throws -> (NavigationGuidanceRoute, MKRoute) {
         let request = MKDirections.Request()
         request.source = mapItem(input.origin)
         request.destination = mapItem(input.destination)
         request.transportType = .automobile
+        request.tollPreference = roads.avoidsTolls ? .avoid : .any
+        request.highwayPreference = roads.avoidsMotorways ? .avoid : .any
         let directions = MKDirections(request: request)
         // The result is checked against the session again when the provider returns.
         let response = try await directions.calculate()
