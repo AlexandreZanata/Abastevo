@@ -57,6 +57,7 @@ public struct MapRootView: View {
     @State private var recentering = false
     @State private var locationUnavailable = false
     @State private var showFilters = false
+    @State private var pageAfterFilters: AppModalSheet?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
 
@@ -120,13 +121,19 @@ public struct MapRootView: View {
             .sheet(item: $selectedEvPlace) { place in
                 EvPlaceDetailSheet(place: place, snapshot: viewModel.evCatalog.snapshot)
             }
-            .sheet(isPresented: $showFilters) {
+            .sheet(isPresented: $showFilters, onDismiss: {
+                // The root owns the next page, so the filters have to be gone before it opens.
+                guard let page = pageAfterFilters else { return }
+                pageAfterFilters = nil
+                viewModel.activeSheet = page
+            }) {
                 MapFiltersSheet(
                     viewModel: viewModel,
                     applied: MapFilters(
                         source: source, stations: showCombustionStations, charging: showEvSites,
                         communityOnly: communityOnly, fuel: viewModel.snapshot.selectedFuel
-                    )
+                    ),
+                    nextPage: $pageAfterFilters
                 ) { filters in
                     source = filters.source
                     showCombustionStations = filters.stations
@@ -555,10 +562,12 @@ private struct MapFiltersSheet: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     @State private var draft: MapFilters
+    @Binding private var nextPage: AppModalSheet?
     let apply: (MapFilters) -> Void
 
-    init(viewModel: AppStateViewModel, applied: MapFilters, apply: @escaping (MapFilters) -> Void) {
+    init(viewModel: AppStateViewModel, applied: MapFilters, nextPage: Binding<AppModalSheet?>, apply: @escaping (MapFilters) -> Void) {
         self.viewModel = viewModel
+        _nextPage = nextPage
         _draft = State(initialValue: applied)
         self.apply = apply
     }
@@ -653,13 +662,9 @@ private struct MapFiltersSheet: View {
         }
     }
 
-    /// The root owns the next page, so this sheet has to be gone before it opens.
     private func leave(for page: AppModalSheet) {
+        nextPage = page
         dismiss()
-        Task {
-            try? await Task.sleep(for: .milliseconds(600))
-            viewModel.activeSheet = page
-        }
     }
 }
 
