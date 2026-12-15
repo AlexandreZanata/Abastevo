@@ -483,6 +483,7 @@
           <section id="trips-detail" class="employee-detail" aria-labelledby="trips-heading" hidden>
             <div class="section-heading">
               <h3 id="trips-heading" tabindex="-1"></h3>
+              <button id="trips-track" class="button-quiet" type="button" hidden>Ver trajeto e diário</button>
               <button id="trips-reload" class="button-quiet" type="button">Atualizar viagem</button>
             </div>
             <dl id="trips-fields" class="record-fields"></dl>
@@ -674,7 +675,7 @@
         </section>
         <section id="ops-panel" class="mission-board" aria-labelledby="ops-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">OPERAÇÃO AO VIVO E ROTAS</p><h2 id="ops-title" tabindex="-1">Mapa operacional, trajetos e cercas</h2></div><div class="state-actions"><button id="ops-load" class="button-quiet" type="button">Atualizar mapa e alertas</button><button id="ops-toggle-view" class="button-quiet" type="button">Ver como lista</button></div></div>
-          <p class="field-help">Posições com classificação de atualização no servidor e modo lista acessível sem depender de mapas externos.</p>
+          <p class="field-help">Veja onde está cada viagem em andamento e abra o trajeto dela. A lista mostra as mesmas viagens em texto.</p>
           <p id="ops-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <div id="ops-map-host"></div>
           <section id="ops-alerts" aria-labelledby="ops-alerts-title"><h3 id="ops-alerts-title">Alertas operacionais</h3><ul id="ops-alert-list" class="record-list" aria-labelledby="ops-alerts-title"></ul></section>
@@ -687,10 +688,10 @@
             </details>
           </section>
           <section id="ops-replay-detail" class="employee-detail" aria-labelledby="ops-replay-title" hidden>
-            <h3 id="ops-replay-title">Replay da viagem</h3>
+            <h3 id="ops-replay-title" tabindex="-1">Trajeto e diário da viagem</h3>
             <p id="ops-replay-summary"></p>
-            <label for="ops-replay-cursor">Linha do tempo</label><input id="ops-replay-cursor" type="range" min="0" max="0" value="0">
-            <p id="ops-replay-cursor-readout" class="field-help"></p>
+            <div id="ops-replay-timeline"><label for="ops-replay-cursor">Linha do tempo</label><input id="ops-replay-cursor" type="range" min="0" max="0" value="0">
+            <p id="ops-replay-cursor-readout" class="field-help"></p></div>
             <ul id="ops-replay-logbook" class="record-list" aria-label="Diário da viagem"></ul>
           </section>
           <details id="ops-route-plan"><summary>Plano de rota</summary>

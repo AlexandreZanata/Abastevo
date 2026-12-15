@@ -9869,3 +9869,10 @@ operator path; it does not enable anything by itself.
   approval levels, closing period, clock difference, delegation limit and
   activation time stay stored and are sent back unchanged. Each returns to the
   form with the behavior that reads it.
+- **B-BR-EMP-641 — Open a trip's track and diary from its record.** A member
+  with `gps.track.read` opens them from the trip review, whether the trip is
+  running or finished. The diary names each event in the reader's language and
+  shows the driver's own words. A trip without stored positions shows its diary
+  and says that no position is available; it never shows a distance that was not
+  calculated. The distance from positions stays apart from the distance measured
+  by the meter.

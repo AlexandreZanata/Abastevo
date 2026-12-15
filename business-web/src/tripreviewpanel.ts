@@ -15,7 +15,7 @@ function usage(value: Trip['effective']): string {
   return value.kind ? measure(value.distance, value.kind) + (value.kind === 'ODOMETER' ? ' pelo hodômetro' : ' pelo horímetro')
     : 'Sem medição — ' + MISSING[value.reason];
 }
-export function mountTripReviews(doc: Document, browser: Window, api: CompanyTransport, sessionLost: (message: string) => void) {
+export function mountTripReviews(doc: Document, browser: Window, api: CompanyTransport, sessionLost: (message: string) => void, showTrack?: (trip: string) => void) {
   const { el, node, input, select, render, bind, fields } = reviewElements(doc, 'trips');
   const controller = new TripReviews(api, draw, sessionLost);
   const decision = select('action');
@@ -26,6 +26,7 @@ export function mountTripReviews(doc: Document, browser: Window, api: CompanyTra
       ' · revisão ' + item.revision, 'Nenhuma viagem nesta página. Atualize a fila depois que o motorista enviar a viagem.');
     el('amendments').replaceChildren();
     if (!trip) return;
+    el('track').hidden = !showTrack || !authority?.permissions?.includes('gps.track.read');
     el('heading').textContent = 'Viagem de ' + dateTime(trip.started) + ' · revisão ' + trip.revision;
     fields([['Veículo', vehicle || 'Referência ' + trip.asset.slice(-8)], ['Motorista', driver || 'Referência ' + trip.driver.slice(-8)],
       ['Código da viagem', trip.id], ['Operação', OPERATION[trip.operational]], ['Sincronização', 'Recebida pelo servidor'],
@@ -57,6 +58,7 @@ export function mountTripReviews(doc: Document, browser: Window, api: CompanyTra
     }
   }
   bind(controller);
+  el('track').addEventListener('click', () => { const trip = controller.state.detail; if (trip) showTrack?.(trip.id); });
   el('search').addEventListener('submit', e => { e.preventDefault(); void controller.open(input('code').value.trim()); });
   decision.addEventListener('change', () => { input('reason').required = decision.value !== 'APPROVE'; });
   el('decision').addEventListener('submit', e => {

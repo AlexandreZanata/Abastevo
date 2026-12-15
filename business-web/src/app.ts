@@ -125,7 +125,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const roles = api ? mountRolePanel(doc, browser, api, message => controller.reset(message)) : null;
   const fleet = api ? mountFleet(doc, browser, api, message => controller.reset(message), id => { void missions?.planFor(id); }) : null;
   const missions = api ? mountMissionBoard(doc, browser, new MissionBoardApi(api), message => controller.reset(message)) : null;
-  const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message)) : null;
+  const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message), trip => { void ops?.showTrack(trip); }) : null;
   const running = api ? mountOpenTrips(doc, browser, api, message => controller.reset(message)) : null;
   const heldTrips = api ? mountHeldTrips(doc, browser, api, message => controller.reset(message)) : null;
   const fuels = api ? mountFuelReviews(doc, browser, api, message => controller.reset(message)) : null;

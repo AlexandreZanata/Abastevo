@@ -1,8 +1,22 @@
 import { type Authority } from './model.js';
-import { OperationsController, type OperationsSource, type OperationsState } from './operations.js';
+import { OperationsController, type OperationsSource, type ReplayData, type OperationsState } from './operations.js';
 import { dateTime, degreesToE7, distance, duration, moment, speed } from './format.js';
 
 const ALERTS: Record<string, string> = { STALE_TRACKER: 'Posição sem atualização', LONG_STOP: 'Parada prolongada', GEOFENCE: 'Cerca geográfica' };
+const DIARY: Record<string, string> = { TRIP_STARTED: 'Viagem iniciada', TRIP_PAUSE: 'Viagem pausada', TRIP_RESUME: 'Viagem retomada', TRIP_CANCEL: 'Viagem cancelada',
+  TRIP_FINISHED: 'Viagem encerrada', NOTE: 'Anotação', STOP: 'Parada', ARRIVAL: 'Chegada', DEPARTURE: 'Saída' };
+/** One diary line: the event's own name, and the person's words when there are any. */
+export function diaryLine(event: { kind: string; occurredAt: string; summary: string }): string {
+  const words = event.kind.startsWith('TRIP_') ? '' : event.summary.trim();
+  return [moment(event.occurredAt), DIARY[event.kind] ?? 'Evento da viagem', words].filter(Boolean).join(' · ');
+}
+export function trackSummary(replay: ReplayData): string {
+  if (replay.quality === 'INSUFFICIENT') return 'Dados insuficientes; exibindo somente o diário da viagem.';
+  const travelled = 'Distância pelas posições: ' + (replay.distanceM === null ? 'não calculada' : distance(replay.distanceM));
+  if (replay.rawExpired && replay.simplifiedLines.length) return 'Pontos brutos expirados; exibindo geometria simplificada e resumo. ' + travelled + '.';
+  if (!replay.points.length && !replay.simplifiedLines.length) return 'Nenhuma posição disponível para esta viagem; exibindo somente o diário.';
+  return `${replay.points.length} ponto(s) carregado(s) · ${travelled}`;
+}
 const FENCE_EVENTS: Record<string, string> = { ENTER: 'entrada', EXIT: 'saída', DWELL: 'permanência' };
 const FENCE_KINDS: Record<string, string> = { CIRCLE: 'Circular', POLYGON: 'Poligonal' };
 export function alertLine(a: { kind: string; tripId: string; eventKind: string; observedAt: string; durationSeconds: number; thresholdSeconds: number }): string {
@@ -11,7 +25,7 @@ export function alertLine(a: { kind: string; tripId: string; eventKind: string; 
   return `${kind}${event} · viagem ${a.tripId.slice(0, 8)} · observado em ${dateTime(a.observedAt)} · duração ${duration(a.durationSeconds)} (limite ${duration(a.thresholdSeconds)})`;
 }
 
-export function mountOperationsPanel(doc: Document, browser: Window, source: OperationsSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void } {
+export function mountOperationsPanel(doc: Document, browser: Window, source: OperationsSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void; showTrack(trip: string): Promise<void> } {
   const el = <T extends HTMLElement>(id: string): T => {
     const node = doc.getElementById(id);
     if (!node) throw new Error('Operations panel is incomplete');
@@ -61,9 +75,9 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     const replayCard = el('ops-replay-detail');
     replayCard.hidden = state.replay === null;
     if (state.replay) {
-      el('ops-replay-summary').textContent = state.replay.quality === 'INSUFFICIENT'
-        ? 'Dados insuficientes; exibindo somente o diário da viagem.'
-        : (state.replay.rawExpired ? 'Pontos brutos expirados; exibindo geometria simplificada e resumo.' : `${state.replay.points.length} ponto(s) carregado(s) · Distância: ${state.replay.distanceM === null ? 'não calculada' : distance(state.replay.distanceM)}`);
+      el('ops-replay-title').textContent = 'Trajeto e diário da viagem ' + state.replay.tripId.slice(0, 8);
+      el('ops-replay-summary').textContent = trackSummary(state.replay);
+      el('ops-replay-timeline').hidden = state.replay.points.length === 0;
       const cursorInput = el<HTMLInputElement>('ops-replay-cursor');
       cursorInput.max = String(Math.max(0, state.replay.points.length - 1));
       cursorInput.value = String(state.replayCursorIndex);
@@ -73,7 +87,7 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
         : 'Sem ponto selecionado.';
       const logList = el('ops-replay-logbook'); logList.replaceChildren();
       for (const gap of state.replay.gaps) logList.append(txt('li', `${moment(gap.from)} a ${moment(gap.to)} · Sem posições neste intervalo`));
-      for (const ev of state.replay.logbook) logList.append(txt('li', `${moment(ev.occurredAt)} · ${ev.summary || 'Evento da viagem'}`));
+      for (const ev of state.replay.logbook) logList.append(txt('li', diaryLine(ev)));
     }
   }
 
@@ -113,5 +127,14 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   return {
     select(authority?: Authority): void { controller.select(authority); if (authority) startPolling(); else stopPolling(); },
     clear(): void { stopPolling(); controller.clear(); },
+    // Any trip can be opened here, also a finished one that left the live list.
+    async showTrack(trip: string): Promise<void> {
+      const owner = controller.state.authority;
+      if (!owner) return;
+      await controller.openReplay(trip);
+      if (controller.state.authority !== owner) return;
+      const target = el(controller.state.replay ? 'ops-replay-title' : 'ops-status');
+      target.tabIndex = -1; target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'center' });
+    },
   };
 }

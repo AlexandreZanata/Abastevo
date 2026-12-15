@@ -37,6 +37,7 @@ class Reviews(Synthetic):
         self.trip_history = [event(1, "SUBMIT", "SUBMITTED", actor_membership_id=uid(95), revision=1)]
         self.fuel_history = [event(1, "SUBMIT", "SUBMITTED", warning_notes={}, fuel_entered_tank=None)]
         self.operations = set()
+        self.track = dict(summary=None, points=[], simplified_lines=[], gaps=[])
 
     def corrected(self, cancel=False):
         before = dict(quantity="150000", paid_centavos="97350", revision=1, fill="FULL")
@@ -71,6 +72,11 @@ class Reviews(Synthetic):
             return 200, dict(**DATA, **self.trip, history=self.trip_history, operational_state="COMPLETED",
                              started_at="2026-11-16T07:00:00Z", finished_at=AT, closure=None, effective_revision=0,
                              effective_usage=None, amendments=[])
+        if tail == f"trips/{TRIP}/track/replay":
+            return 200, dict(**DATA, trip_id=TRIP, trip_state="FINISHED", raw_expired=False, trimmed_count=0,
+                             logbook=[dict(kind="TRIP_STARTED", occurred_at="2026-11-16T07:00:00Z", summary="Viagem iniciada"),
+                                      dict(kind="TRIP_PAUSE", occurred_at="2026-11-16T08:00:00Z", summary="Transição PAUSE"),
+                                      dict(kind="NOTE", occurred_at="2026-11-16T08:30:00Z", summary="Aguardando descarga")], **self.track)
         if tail == f"fleet/assets/{VEHICLE}/read":
             return 200, dict(id=VEHICLE, name="Caminhão de teste", fleet_number="FR-001")
         if tail == f"employees/{DRIVER}/read":
@@ -159,6 +165,35 @@ def exercise(browser, origin, screenshots):
     expect(page.locator("#trips-decision")).to_be_hidden()
     expect(page.locator("#trips-fields")).to_contain_text("Devolvida para correção")
     viewport_checks(page, "trips", screenshots)
+    track = page.locator("#trips-track")
+    expect(track).to_be_hidden()
+    assert not any(path.endswith("/track/replay") for path in api.calls)
+
+    # A finished trip is opened from its own record, with or without positions.
+    api.permissions.append("gps.track.read")
+    page.locator("#organization-select").select_option(SECOND)
+    page.locator("#organization-open").click()
+    expect(trips).to_be_hidden()
+    page.locator("#organization-select").select_option(ORG)
+    page.locator("#organization-open").click()
+    page.locator("details:has(#trips-search) > summary").click()
+    page.locator("#trips-code").fill(TRIP)
+    page.locator("#trips-code").press("Enter")
+    expect(page.locator("#trips-fields")).to_contain_text("Motorista de teste")
+    expect(track).to_be_enabled()
+    track.press("Enter")
+    expect(page.locator("#ops-replay-title")).to_be_focused()
+    expect(page.locator("#ops-replay-summary")).to_contain_text("Nenhuma posição disponível")
+    expect(page.locator("#ops-replay-timeline")).to_be_hidden()
+    for text in ["Viagem pausada", "Anotação · Aguardando descarga"]:
+        expect(page.locator("#ops-replay-logbook")).to_contain_text(text)
+    assert "PAUSE" not in page.locator("#ops-panel").inner_text()
+    api.track = dict(summary=dict(quality="GOOD", distance_m=12500), simplified_lines=[], gaps=[],
+                     points=[dict(collected_at=AT, received_at=AT, lat_e7=10000000 + i, lon_e7=10000000 + i, accuracy_m=8, speed_cm_s=900, coarse=False) for i in range(3)])
+    track.click()
+    expect(page.locator("#ops-replay-summary")).to_contain_text("3 ponto(s) carregado(s) · Distância pelas posições: 12,5 km")
+    expect(page.locator("#ops-replay-timeline")).to_be_visible()
+    viewport_checks(page, "ops", screenshots)
     page.locator("#fuels-load").click()
     page.locator("#fuels-list button").click()
     expect(page.locator("#fuels-heading")).to_be_focused()

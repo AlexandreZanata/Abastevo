@@ -88,3 +88,22 @@ test('saving a geofence reloads the panel and a late answer never reaches anothe
   ctrl.select(next); gate.resolve({ tripId: 'late', points: [], simplifiedLines: [], gaps: [], logbook: [], quality: 'INSUFFICIENT' }); await late;
   assert.equal(ctrl.state.replay, null); assert.equal(ctrl.state.phase, 'idle');
 });
+
+const { diaryLine, trackSummary } = await load('operationspanel');
+const REPLAY = { tripId: 't', tripState: 'FINISHED', rawExpired: false, trimmedCount: 0, quality: 'GOOD', distanceM: 12500, points: [{}, {}], simplifiedLines: [], gaps: [], logbook: [] };
+
+test('the trip diary names each event and keeps server command codes out', () => {
+  const line = (kind, summary) => diaryLine({ kind, summary, occurredAt: '2026-11-18T09:00:00Z' });
+  assert.match(line('TRIP_PAUSE', 'Transição PAUSE'), / · Viagem pausada$/);
+  assert.match(line('NOTE', 'Pneu trocado'), / · Anotação · Pneu trocado$/);
+  assert.match(line('STOP', ''), / · Parada$/);
+  assert.match(line('SOMETHING_NEW', ''), / · Evento da viagem$/);
+});
+
+test('a trip summary never reports positions that do not exist', () => {
+  assert.match(trackSummary(REPLAY), /2 ponto\(s\).*12,5 km/);
+  assert.match(trackSummary({ ...REPLAY, quality: '', distanceM: null, points: [] }), /Nenhuma posição disponível/);
+  assert.match(trackSummary({ ...REPLAY, rawExpired: true, points: [] }), /Nenhuma posição disponível/);
+  assert.match(trackSummary({ ...REPLAY, rawExpired: true, points: [], simplifiedLines: [[{ latE7: 0, lonE7: 0 }]] }), /Pontos brutos expirados.*12,5 km/);
+  assert.match(trackSummary({ ...REPLAY, quality: 'INSUFFICIENT' }), /Dados insuficientes/);
+});

@@ -222,7 +222,7 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
       }
     });
 
-    const note = textEl(doc, 'p', scene.markers.length === 0 ? 'Sem posições ativas para desenhar.' : `${scene.markers.length} viagem(ns) no mapa.`);
+    const note = textEl(doc, 'p', scene.markers.length ? `${scene.markers.length} viagem(ns) no mapa.` : scene.trackParts.length ? 'Trajeto da viagem consultada.' : 'Nenhuma viagem com posição no momento.');
     note.className = 'field-help';
     container.replaceChildren(canvas, note);
   }

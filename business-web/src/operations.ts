@@ -369,8 +369,9 @@ export class OperationsController {
       const replay = await this.source.readReplay(auth.organization.id, tripId);
       if (this.state.authority !== auth) return;
       let msg = 'Trajeto carregado.';
+      if (!replay.points.length && !replay.simplifiedLines.length) msg = 'Diário da viagem carregado. Nenhuma posição disponível.';
       if (replay.quality === 'INSUFFICIENT') msg = 'Dados insuficientes para reconstrução do trajeto; exibindo apenas o diário.';
-      else if (replay.rawExpired) msg = 'Prazo de retenção de pontos encerrado; exibindo apenas geometria simplificada e resumo.';
+      else if (replay.rawExpired && replay.simplifiedLines.length) msg = 'Prazo de retenção de pontos encerrado; exibindo apenas geometria simplificada e resumo.';
       this.state = { ...this.state, phase: 'ready', replay, replayCursorIndex: 0, message: msg };
     } catch (err) {
       if (this.state.authority !== auth) return;
