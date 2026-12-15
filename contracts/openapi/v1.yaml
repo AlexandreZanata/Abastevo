@@ -14998,6 +14998,119 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/budgets/lines/create:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseBudgetLineCreate
+      summary: Create a scoped budget line
+      description: Requires fresh company proof and organization-wide budg.budget.manage. The end day is exclusive. ORGANIZATION has no target. All other dimensions require their own organization-scoped target.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: budg.budget.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseBudgetLineCreateRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000000846
+              period_start: '2026-11-01'
+              period_end: '2026-12-01'
+              dimension: ORGANIZATION
+              limit_centavos: '1250'
+      responses:
+        '200':
+          description: Created line identity or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseBudgetLineCreateResponse'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/budgets/lines/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseBudgetLineList
+      summary: Read the administrative budget list
+      description: Requires organization-wide budg.budget.manage. Each signed expense counts once per matching line by its stored reporting day. Pending costs do not consume capacity.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: budg.budget.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseBudgetLineListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Current exact balances in centavos. The signed cursor is bound to this session and page size.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseBudgetLineListResponse'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/expenses/review/list:
     post:
       tags:
@@ -15117,7 +15230,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseExpenseReviewDecide
       summary: Review a submitted direct expense
-      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED.
+      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -15535,7 +15648,7 @@ paths:
       operationId: enterpriseFuelingReviewDecide
       summary: Record an authorized fueling review decision
       description: A new decision requires a writable financial period for the linked expense reporting day.
-        A locked period returns 409 PERIOD_LOCKED. Authorized retries replay the original decision.
+        A locked period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Authorized retries replay the original decision.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -43075,7 +43188,7 @@ components:
               properties:
                 code:
                   type: string
-                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY]
+                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, BUDGET_EXCEEDED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY]
     DriverCommandRequest:
       type: object
       additionalProperties: false
@@ -50857,6 +50970,113 @@ components:
         company_centavos:
           type: string
           pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+    EnterpriseBudgetLineListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        cursor:
+          type: string
+          maxLength: 2048
+    EnterpriseBudgetLineListResponse:
+      type: object
+      additionalProperties: false
+      required: [lines, next_cursor, data_mode]
+      properties:
+        lines:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseBudgetLine'
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC]
+    EnterpriseBudgetLineCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, period_start, period_end, dimension, limit_centavos]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+          description: Exclusive reporting day.
+        dimension:
+          type: string
+          enum: [ORGANIZATION, UNIT, COST_CENTRE, ASSET, EMPLOYEE]
+        target_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category:
+          type: string
+          enum: [FUEL, TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER]
+        limit_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+    EnterpriseBudgetLineCreateResponse:
+      type: object
+      additionalProperties: false
+      required: [line_id, replayed, data_mode]
+      properties:
+        line_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        replayed:
+          type: boolean
+        data_mode:
+          type: string
+          enum: [SYNTHETIC]
+    EnterpriseBudgetLine:
+      type: object
+      additionalProperties: false
+      required: [line_id, period_start, period_end, dimension, limit_centavos, consumed_centavos, pending_centavos, held_centavos, available_centavos, over_committed]
+      properties:
+        line_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+          description: Exclusive reporting day.
+        dimension:
+          type: string
+          enum: [ORGANIZATION, UNIT, COST_CENTRE, ASSET, EMPLOYEE]
+        target_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category:
+          type: string
+          enum: [FUEL, TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER]
+        limit_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        consumed_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]*)$'
+        pending_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]*)$'
+        held_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]*)$'
+        available_centavos:
+          type: string
+          pattern: '^(0|-?[1-9][0-9]*)$'
+        over_committed:
+          type: boolean
     EnterpriseExpenseReviewListRequest:
       type: object
       additionalProperties: false
@@ -53014,6 +53234,7 @@ components:
             - ASSET_BUSY
             - TRIP_ALREADY_CLOSED
             - PERIOD_LOCKED
+            - BUDGET_EXCEEDED
             - STALE_REVISION
             - ORG_SUSPENDED_GRACE
             - PLAN_CHANGED

@@ -4,6 +4,14 @@
 
 Give each economic cost one source, one review history and an exact company amount. Managers track obligations and settlement without recognizing the same expense again.
 
+### EMP-BUDG-002. Scoped budget lines and consumption
+
+B-BR-EMP-198 through B-BR-EMP-201 apply to each immutable line independently. The administrative list and creation require organization-wide `budg.budget.manage`. Creation also requires fresh proof and a unique operation. The standalone `budg.budget.read` key has no role grant in this catalog. A line names a half-open period of reporting days, a required integer limit in centavos, an optional expense category and exactly one dimension. Organization lines have no target. Unit, cost centre, asset and employee targets must belong to the organization. For a purchase the employee is the recorded responsible employee. A direct expense uses the submitting employee. Stored tags survive reassignment.
+
+BUC-EMP-102 and VAL-14. The review ledger is the consumption ledger. An approval counts the latest company share of the signed expense once, including a corrected direct expense or the sole projection of a fueling. A line created later reflects existing approvals and can report negative availability. Submitted and in-review expenses are pending only. Each approval serializes on the organization and all matching lines in ID order. A positive amount exceeding any line fails the entire transaction with `BUDGET_EXCEEDED`, without recording an approval or changing its audit. Zero consumes nothing. Different lines may cover the same fact, each with its own limit. No configured line means no budget posting or added restriction. The existing review checks still apply.
+
+The current phase does not accept a stored available balance, a hold, a change to a line or an overrun exception. The held total is zero until EMP-BUDG-003 supplies that ledger. No payment or transfer occurs. On rollback, close admission of new lines, retain the lines and the review history and keep the approval guard in the database.
+
 ## 2. Scope
 
 F3 delivers single-level C1 review plus complete expenses, policies, periods, budgets, holds, payables and recorded settlement. F6 extends recurring costs, statements and accounting views. Actual money movement, tax determination and bank access remain separately gated.

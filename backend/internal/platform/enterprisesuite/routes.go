@@ -8,6 +8,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	budgetpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters"
+	budgetweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters/http"
 	"net/netip"
 	"net/url"
 	"os"
@@ -184,6 +186,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, trippg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, fuelpg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
+	definitions = append(definitions, budgetpg.LineAudit)
 	definitions = append(definitions, trippg.ClosureAuditDefinitions()...)
 	definitions = append(definitions, trippg.HandoverAuditDefinitions()...)
 	definitions = append(definitions, trippg.MissionAuditDefinitions()...)
@@ -242,6 +245,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "trip.mission", Permissions: []string{"trip.mission.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic mission create, assign and cancel commands inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "trip.close", Permissions: []string{"trip.trip.close_for_other"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic supervisor trip closures and handovers (EMP-TRIP-012) inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "trip.review", Permissions: []string{"trip.trip.review"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic trip review decisions inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
+		{Class: "budget.line", Permissions: []string{"budg.budget.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic budget line creation inherits the identity v1 write allowance on all three axes."},
 		{Class: "expense.review", Permissions: []string{"exp.expense.review", "exp.expense.record"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Direct expense decisions and corrections inherit the synthetic identity v1 write allowance."},
 		{Class: "fueling.review", Permissions: []string{"fuel.fueling.review"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Fueling review decisions inherit the existing synthetic identity v1 write allowance."},
 		{Class: "fin.period", Permissions: []string{"fin.period.close", "fin.period.reopen"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic period lock, reopen and re-lock commands inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
@@ -558,6 +562,11 @@ func Register(router chi.Router, o Options) error {
 		Audit: auditStore, Allocations: assets, Readings: reviews}
 	conflictAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: tripweb.ConflictRecords{}, Structure: heldTripStructure, Now: time.Now}
 	if err := tripweb.RegisterConflicts(router, tripapp.ConflictService{Enabled: true, Repository: conflicts}, cookies, gateway, conflictAuthorization); err != nil {
+		return err
+	}
+	budgetLines := budgetpg.Store{Pool: o.Pool, Audit: auditStore, Authority: orgpg.BudgetAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
+	budgetAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}
+	if err := budgetweb.Register(router, budgetLines, cookies, gateway, budgetAuthorization); err != nil {
 		return err
 	}
 	expenseStructure := &orgpg.ResourceStructure{Kind: orgpg.ExpenseReviewStructure, Pool: o.Pool}

@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
+	"github.com/jackc/pgx/v5/pgconn"
 	"strings"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/expense"
@@ -244,6 +246,10 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 		return nil
 	})
 	if err != nil {
+		var dbErr *pgconn.PgError
+		if errors.As(err, &dbErr) && dbErr.Code == "23514" && dbErr.ConstraintName == "org_budget_limit" {
+			return app.ReviewStatus{}, false, budget.ErrExceeded
+		}
 		return app.ReviewStatus{}, false, err
 	}
 	return result, replayed, nil

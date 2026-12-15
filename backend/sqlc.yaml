@@ -947,6 +947,39 @@ sql:
         omit_unused_structs: true
 
   - engine: postgresql
+    queries: db/queries/budget
+    schema:
+      - db/migrations/000004_identity.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000165_org_audit_events.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000170_membership_periods.sql
+      - db/migrations/000172_organization_onboarding.sql
+      - db/migrations/000174_operating_units.sql
+      - db/migrations/000175_cost_centres.sql
+      - db/migrations/000194_organization_devices.sql
+      - db/migrations/000196_organization_sync_intake.sql
+      - db/migrations/000197_organization_assets.sql
+      - db/migrations/000198_organization_meters.sql
+      - db/migrations/000199_organization_meter_reviews.sql
+      - db/migrations/000201_organization_asset_lifecycle.sql
+      - db/migrations/000205_org_documents.sql
+      - db/migrations/000209_org_document_links.sql
+      - db/migrations/000215_organization_fuelings.sql
+      - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000257_organization_expense_document_links.sql
+      - db/migrations/000279_organization_fueling_review_decisions.sql
+      - db/migrations/000306_organization_expense_reviews.sql
+      - db/migrations/000307_organization_budget_lines.sql
+    gen:
+      go:
+        package: budget
+        out: db/queries/budget
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+
+  - engine: postgresql
     queries: db/queries/intelligence
     schema:
       - db/migrations/000004_identity.sql

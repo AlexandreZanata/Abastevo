@@ -5,6 +5,7 @@ import (
 	"errors"
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
 	agreeapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/application"
+	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
 	expense "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/application"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	fueling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
@@ -56,7 +57,7 @@ type companyAuthority struct {
 }
 
 func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.CompanyActor, member, target string, policy access.Policy, requestedRole ...permissions.Role) error {
-	if policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) &&
+	if policy != budget.Policy(false) && policy != budget.Policy(true) && policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) &&
 		(policy != fueling.Policy(fueling.ReadAction) || !guard.OwnTarget) &&
 		policy != expense.ReviewPolicy(expense.ReviewRead) && policy != expense.ReviewPolicy(expense.ReviewDecide) &&
 		policy != expense.ReviewPolicy(expense.OwnRead) && policy != expense.ReviewPolicy(expense.OwnResubmit) &&

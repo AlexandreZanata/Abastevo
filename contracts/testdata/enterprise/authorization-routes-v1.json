@@ -88,17 +88,19 @@
   },
   {
    "permission": "budg.budget.manage",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Budget and hold routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/budgets/lines/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/budgets/lines/create",
+    "POST /v1/orgs/{org_id}/budgets/lines/list"
+   ]
   },
   {
    "permission": "budg.budget.read",
    "status": "NOT_YET_ROUTED",
    "representative_route": "",
    "routes": [],
-   "reason": "Budget and hold routes have not been delivered."
+   "reason": "The read-only key has no role grant. The administrative line list requires budg.budget.manage."
   },
   {
    "permission": "check.checklist.execute",

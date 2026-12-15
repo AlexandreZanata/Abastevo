@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
 	"net/http"
 
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
@@ -179,6 +180,8 @@ func mapReviewError(err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, budget.ErrExceeded):
+		return orgapi.BudgetExceeded
 	case errors.Is(err, app.ErrPeriodLocked):
 		return orgapi.PeriodLocked
 	case errors.Is(err, review.ErrSelfApproval):
