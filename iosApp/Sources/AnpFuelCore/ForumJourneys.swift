@@ -629,3 +629,16 @@ extension CommunityWriteClient {
         ])
     }
 }
+
+public extension ForumPublicPost {
+    static let publicHome = "https://abastevo.com.br/"
+
+    /// Mirrors Android forumShareText. No per-post URL exists in the public contract.
+    func shareText(forumName: String) -> String {
+        let content = [title, excerpt ?? ""]
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .joined(separator: "\n\n")
+        let credit = content.contains(Self.publicHome) ? forumName : "\(forumName) · \(Self.publicHome)"
+        return [content, credit].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+}

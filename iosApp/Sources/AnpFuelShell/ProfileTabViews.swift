@@ -653,6 +653,12 @@ public struct SettingsSheetView: View {
                     }
                 }
 
+                Section(String(localized: "android.settings_share_section")) {
+                    ShareLink(item: String(format: String(localized: "android.settings_share_app_message"), ForumPublicPost.publicHome)) {
+                        Label(String(localized: "android.settings_share_app"), systemImage: "square.and.arrow.up")
+                            .frame(minHeight: 48)
+                    }
+                }
                 Section(String(localized: "settings.ios_version")) {
                     Text(String(localized: "settings.build_version", defaultValue: "Abastevo iOS · Version \(bundleValue("CFBundleShortVersionString")) (build \(bundleValue("CFBundleVersion")))"))
                         .font(.caption)

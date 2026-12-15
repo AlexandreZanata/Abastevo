@@ -1916,16 +1916,22 @@ public struct ForumFeedSheetView: View {
                             .foregroundStyle(.secondary)
                     }
                     ForEach(visiblePosts) { post in
-                        NavigationLink {
-                            ForumPostDetailView(viewModel: viewModel, post: post)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(post.title).font(.headline)
-                                Text(postLabel(post.kind)).font(.caption).foregroundStyle(.secondary)
-                                if let excerpt = post.excerpt {
-                                    Text(excerpt).font(.caption).lineLimit(2)
+                        HStack(spacing: 12) {
+                            NavigationLink {
+                                ForumPostDetailView(viewModel: viewModel, post: post)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(post.title).font(.headline)
+                                    Text(postLabel(post.kind)).font(.caption).foregroundStyle(.secondary)
+                                    if let excerpt = post.excerpt {
+                                        Text(excerpt).font(.caption).lineLimit(2)
+                                    }
                                 }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .buttonStyle(.borderless)
+                            ForumPublicShare(post: post)
+                                .labelStyle(.iconOnly)
                         }
                     }
                     if let issue {
@@ -2251,6 +2257,7 @@ public struct ForumPostDetailView: View {
                    let url = URL(string: source.url) {
                     Link(source.name, destination: url)
                 }
+                if detail.id == post.id { ForumPublicShare(post: post) }
                 reactionBar(to: .post(post.id), counts: detail.reactionCounts)
                 if post.kind == .topic, let owned = discussion.ownTopic {
                     HStack(spacing: 16) {
@@ -2636,5 +2643,19 @@ public struct MyContributionsSheetView: View {
                 await viewModel.identity.refreshAcceptedStatuses()
             }
         }
+    }
+}
+
+private struct ForumPublicShare: View {
+    let post: ForumPublicPost
+
+    var body: some View {
+        ShareLink(item: post.shareText(forumName: String(localized: "android.forum_screen_title"))) {
+            Label(String(localized: "android.forum_action_share"), systemImage: "square.and.arrow.up")
+                .frame(minWidth: 48, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityHint(Text(verbatim: post.title))
     }
 }
