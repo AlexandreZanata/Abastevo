@@ -56,7 +56,8 @@ public final class AppStateViewModel: ObservableObject {
     @Published public private(set) var isAuthWorking = false
 
     // Location & Map
-    @Published public var lastDeviceCoordinate: CLLocationCoordinate2D?
+    @Published private var mapCoordinate: CLLocationCoordinate2D?
+    public var lastDeviceCoordinate: CLLocationCoordinate2D? { recentMapCoordinate(at: .now) }
     @Published public var lastLocationRisk: PortableLocation.FixRisk?
     @Published public var isVoiceGuidanceEnabled: Bool = true
     @Published public var navigationDestination: NavigationDestination?
@@ -108,7 +109,9 @@ public final class AppStateViewModel: ObservableObject {
     private let photoFlow: PhotoFlow
     private let locationManager = IosLocationManager()
     private let mapLocationManager = IosLocationManager()
-    private var mapRead: Task<CLLocationCoordinate2D?, Never>?
+    private var mapRead: Task<Void, Never>?
+    private var mapGeneration = UUID()
+    private var mapFixRequest: MapStationRoute.LocationRequest?
     private var directoryRead: Task<Void, Never>?
     private var communityRead: Task<Void, Never>?
     private var cityReadGeneration = UUID()
@@ -268,7 +271,7 @@ public final class AppStateViewModel: ObservableObject {
 
     func sortStationRows(_ rows: [StationRecord]) -> [StationRecord] {
         let fuel = snapshot.selectedFuel
-        let referenceLocation = lastDeviceCoordinate
+        let referenceLocation = sortOrder == .distance ? recentMapCoordinate(at: .now) : nil
         return rows.sorted { lhs, rhs in
             switch sortOrder {
             case .lowestPrice:
@@ -373,6 +376,7 @@ public final class AppStateViewModel: ObservableObject {
     private func closeTermsGate(changed: Bool) {
         termsDocumentsChanged = changed
         acceptedTerms = nil
+        clearMapLocation()
         activeSheet = nil
         selectedStation = nil
         navigation.stop()
@@ -430,17 +434,19 @@ public final class AppStateViewModel: ObservableObject {
     private func nearbyDirectory() async -> (matches: [NearbyStationMatch], accuracy: Double)? {
         let origin = snapshot.apiEnvironment
         let choice = cityChoiceGeneration
-        guard !isOfflineSimulation, origin == .staging else { return nil }
+        guard !isOfflineSimulation, origin == .staging, let request = mapLocationRequest else { return nil }
         let (reading, point) = await locationManager.requestOneShotFix()
         guard !Task.isCancelled, !reading.simulated, reading.permissionGranted, reading.hasAccuracy,
               reading.accuracyMeters.isFinite, reading.accuracyMeters >= 0,
               let age = reading.fixAgeSeconds, age >= 0, age <= PortableLocation.maxFixAgeSeconds,
               let point, CLLocationCoordinate2DIsValid(point),
+              request == mapLocationRequest, locationManager.currentAuthorizationStatus(),
               choice == cityChoiceGeneration, snapshot.apiEnvironment == origin, !isOfflineSimulation else { return nil }
         // Capture the origin before suspension. Do not let a settings change redirect this fix.
         let client = AbastevoHttpClient(environment: origin)
         guard let matches = try? await client.nearbyStations(latitude: point.latitude, longitude: point.longitude),
               !Task.isCancelled, snapshot.apiEnvironment == origin, !isOfflineSimulation,
+              request == mapLocationRequest, locationManager.currentAuthorizationStatus(),
               choice == cityChoiceGeneration else { return nil }
         return (matches, reading.accuracyMeters)
     }
@@ -556,6 +562,7 @@ public final class AppStateViewModel: ObservableObject {
             return
         }
         driverAccounting.purge()
+        clearMapLocation()
         purgeDriverGps(previousOrigin: snapshot.apiEnvironment.origin)
         navigation.stop()
         navigationDestination = nil
@@ -759,7 +766,10 @@ public final class AppStateViewModel: ObservableObject {
     // MARK: - One-shot Core Location (no polling / no background)
 
     public func requestOneShotDeviceLocation(forMap: Bool = true) async {
+        if forMap { await requestMapLocation(); return }
+        guard let request = mapLocationRequest else { return }
         let (reading, coord) = await locationManager.requestOneShotFix()
+        guard !Task.isCancelled, request == mapLocationRequest else { return }
         let risk = PortableLocation.classify(
             PortableLocation.FixInput(
                 permissionGranted: reading.permissionGranted,
@@ -773,7 +783,6 @@ public final class AppStateViewModel: ObservableObject {
             )
         )
         self.lastLocationRisk = risk
-        if forMap { self.lastDeviceCoordinate = coord }
     }
 
     // MARK: - Auth & Account Management
@@ -784,6 +793,7 @@ public final class AppStateViewModel: ObservableObject {
         self.authFlowState = state
         driverGPS.verifyOwner()
         if previousAccount != currentAccountIdOrNil {
+            clearMapLocation()
             premiumStore.invalidate()
             navigation.stop()
             navigationDestination = nil
@@ -942,6 +952,7 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     public func logout() {
+        clearMapLocation()
         premiumStore.invalidate()
         let ownerId = currentAccountIdOrNil
         let cleanup = purgeSavedAndEstimatedData(accountId: ownerId, origin: snapshot.apiEnvironment.origin)
@@ -976,6 +987,7 @@ public final class AppStateViewModel: ObservableObject {
             return
         }
         let flow = authFlow
+        clearMapLocation()
         premiumStore.invalidate()
         runAuth({ flow.deleteAccount() }) { viewModel, result in
             switch result {
@@ -1438,8 +1450,24 @@ public final class AppStateViewModel: ObservableObject {
 
     var isRouteLocationAuthorized: Bool { locationManager.currentAuthorizationStatus() }
 
+    var mapLocationRequest: MapStationRoute.LocationRequest? {
+        guard hasAcceptedTerms else { return nil }
+        return MapStationRoute.LocationRequest(scope: currentSavedMapScope, generation: mapGeneration)
+    }
+
+    func clearMapLocation() {
+        mapGeneration = UUID()
+        mapRead?.cancel()
+        mapRead = nil
+        mapFixRequest = nil
+        mapCoordinate = nil
+        lastLocationRisk = nil
+    }
+
     func recentMapCoordinate(at now: Date) -> CLLocationCoordinate2D? {
-        mapLocationManager.recentRouteCoordinate(matching: lastDeviceCoordinate, at: now)
+        guard let request = mapFixRequest,
+              request.matches(scope: currentSavedMapScope, generation: mapGeneration) else { return nil }
+        return mapLocationManager.recentRouteCoordinate(matching: mapCoordinate, at: now)
     }
 
     func refreshAuthorizedMapLocation() async {
@@ -1448,26 +1476,33 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     func requestMapLocation() async {
+        guard let request = mapLocationRequest else { return }
+        // Only the task that owns the request writes the result. Joiners cannot overwrite a newer fix.
         if let mapRead {
-            lastDeviceCoordinate = await mapRead.value
+            await mapRead.value
             return
         }
         let manager = mapLocationManager
-        let pending = Task { @MainActor () -> CLLocationCoordinate2D? in
+        let pending = Task { @MainActor [weak self] in
+            guard !Task.isCancelled, self?.mapLocationRequest == request else { return }
             let (reading, point) = await manager.requestOneShotFix()
-            guard reading.permissionGranted else { return nil }
-            return manager.recentRouteCoordinate(matching: point, at: .now)
+            guard !Task.isCancelled, let self, self.mapLocationRequest == request else { return }
+            let fix = reading.permissionGranted ? manager.recentRouteCoordinate(matching: point, at: .now) : nil
+            self.mapFixRequest = fix == nil ? nil : request
+            self.mapCoordinate = fix
         }
+        let generation = mapGeneration
         mapRead = pending
-        lastDeviceCoordinate = await pending.value
-        mapRead = nil
+        await pending.value
+        if generation == mapGeneration { mapRead = nil }
     }
 
     // MARK: - Map and route preview
 
     public func requestRouteOrigin() async -> CLLocationCoordinate2D? {
+        guard let request = mapLocationRequest else { return nil }
         let (reading, coordinate) = await locationManager.requestOneShotFix()
-        guard reading.permissionGranted else { return nil }
+        guard !Task.isCancelled, request == mapLocationRequest, reading.permissionGranted else { return nil }
         return locationManager.recentRouteCoordinate(matching: coordinate, at: .now)
     }
 

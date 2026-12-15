@@ -64,7 +64,10 @@ public struct AbastevoRootView: View {
                 viewModel.anpSurvey.automaticSyncIfDue()
             } else {
                 #if os(iOS)
-                if phase == .background { viewModel.personalInbox.schedule(on: viewModel) }
+                if phase == .background {
+                    viewModel.clearMapLocation()
+                    viewModel.personalInbox.schedule(on: viewModel)
+                }
                 #endif
                 viewModel.trainingConsent.backgrounded()
                 viewModel.driverAccounting.backgrounded()

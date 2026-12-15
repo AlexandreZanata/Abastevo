@@ -82,6 +82,7 @@ public struct MapRootView: View {
             }
             .onChange(of: viewModel.selectedMunicipality?.ibgeCode) { _, _ in resetMap() }
             .onChange(of: viewModel.snapshot.apiEnvironment) { _, _ in resetMap() }
+            .onChange(of: viewModel.currentAccountIdOrNil) { _, _ in resetMap() }
             .onChange(of: showCombustionStations) { _, enabled in if !enabled { clearSelection() } }
             .onChange(of: communityOnly) { _, _ in clearSelection() }
             .sheet(item: $groupChoice, onDismiss: {
@@ -174,7 +175,7 @@ public struct MapRootView: View {
             center = EvCoordinate(latitude: region.center.latitude, longitude: region.center.longitude)
             latitudeDelta = region.span.latitudeDelta
             longitudeDelta = region.span.longitudeDelta
-        } else if let device = viewModel.lastDeviceCoordinate {
+        } else if let device = viewModel.recentMapCoordinate(at: .now) {
             center = EvCoordinate(latitude: device.latitude, longitude: device.longitude)
             latitudeDelta = 0.3
             longitudeDelta = 0.3
@@ -379,14 +380,16 @@ public struct MapRootView: View {
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
             }
             Button {
+                guard let request = viewModel.mapLocationRequest else { return }
                 recentering = true
                 locationUnavailable = false
-                let origin = viewModel.snapshot.apiEnvironment
                 let city = viewModel.selectedMunicipality?.ibgeCode
                 Task {
                     defer { recentering = false }
+                    guard viewModel.mapLocationRequest == request else { return }
                     await viewModel.requestMapLocation()
-                    guard viewModel.snapshot.apiEnvironment == origin, viewModel.selectedMunicipality?.ibgeCode == city else { return }
+                    guard !Task.isCancelled, viewModel.mapLocationRequest == request,
+                          viewModel.selectedMunicipality?.ibgeCode == city else { return }
                     guard let coord = viewModel.recentMapCoordinate(at: .now) else {
                         locationUnavailable = true
                         return

@@ -380,6 +380,22 @@ public struct MapStationPrice: Sendable {
 public enum MapStationRoute {
     private static let margin = 0.005
 
+    /// Never reuse a fix across an owner or server transition, even when the same owner signs back in.
+    public struct LocationRequest: Equatable, Sendable {
+        private let scope: SavedMapScope
+        private let generation: UUID
+
+        public init?(scope: SavedMapScope?, generation: UUID) {
+            guard let scope else { return nil }
+            self.scope = scope
+            self.generation = generation
+        }
+
+        public func matches(scope: SavedMapScope?, generation: UUID) -> Bool {
+            self.scope == scope && self.generation == generation
+        }
+    }
+
     /// Android RouteCurrentFix.kt applies this to the origin before directions start.
     public static func admitsOrigin(ageSeconds: TimeInterval, accuracyMeters: Double) -> Bool {
         ageSeconds.isFinite && accuracyMeters.isFinite && (0...15).contains(ageSeconds)

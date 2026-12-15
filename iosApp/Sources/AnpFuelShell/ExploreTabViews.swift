@@ -230,7 +230,7 @@ public struct ExploreRootView: View {
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
-            if viewModel.sortOrder == .distance && viewModel.lastDeviceCoordinate == nil {
+            if viewModel.sortOrder == .distance && viewModel.recentMapCoordinate(at: .now) == nil {
                 Text(String(localized: "explore.stations.sort_by_location"))
                     .font(.caption)
             }

@@ -39,7 +39,7 @@ struct EvExploreContent: View {
     private let powerOptions = [0, 7, 22, 50, 150]
 
     var body: some View {
-        let near = app.lastDeviceCoordinate.map { EvCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        let near = app.recentMapCoordinate(at: .now).map { EvCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
         let places = ev.filteredPlaces(city: app.selectedMunicipality, near: near)
         List {
             Section(String(localized: "ev.catalog.catalog")) {

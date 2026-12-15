@@ -291,3 +291,22 @@ extension StationDossierTests {
         XCTAssertFalse(MapStationRoute.admitsOrigin(ageSeconds: 0, accuracyMeters: .nan))
     }
 }
+
+extension StationDossierTests {
+    func testLateMapFixDoesNotCrossSessionsOriginsOrReentry() throws {
+        let owner = try XCTUnwrap(SavedMapScope(owner: "first", origin: ApiEnvironment.staging.origin))
+        let generation = UUID()
+        let request = try XCTUnwrap(MapStationRoute.LocationRequest(scope: owner, generation: generation))
+        XCTAssertTrue(request.matches(scope: owner, generation: generation))
+        XCTAssertFalse(request.matches(scope: nil, generation: generation))
+        XCTAssertFalse(request.matches(scope: owner, generation: UUID()))
+        XCTAssertNil(MapStationRoute.LocationRequest(scope: nil, generation: generation))
+        for changed in [
+            SavedMapScope(owner: SavedMapScope.guest, origin: owner.origin),
+            SavedMapScope(owner: "second", origin: owner.origin),
+            SavedMapScope(owner: owner.owner, origin: ApiEnvironment.preview.origin)
+        ] {
+            XCTAssertFalse(request.matches(scope: try XCTUnwrap(changed), generation: generation))
+        }
+    }
+}
