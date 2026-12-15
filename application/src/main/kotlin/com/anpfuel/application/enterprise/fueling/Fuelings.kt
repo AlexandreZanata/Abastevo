@@ -1,6 +1,11 @@
 package com.anpfuel.application.enterprise.fueling
 
 import com.anpfuel.application.enterprise.*
+import com.anpfuel.application.enterprise.trip.EnterpriseTripStore
+import com.anpfuel.application.enterprise.trip.TripCostOption
+import com.anpfuel.application.enterprise.trip.TripCostUnavailable
+import com.anpfuel.application.enterprise.trip.checkCostTrip
+import com.anpfuel.application.enterprise.trip.openCostTrips
 import com.anpfuel.application.enterprise.attachment.EnterpriseReceipts
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.attachment.ReceiptSaveRefused
@@ -61,7 +66,8 @@ class EnterpriseFuelingProducer : EnterpriseQueueProducer {
     override fun save(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt, operation: EnterpriseOperation) {
         require(operation.type == FuelingOperations.TYPE)
         // Inside the protected write: a fueling that the intake parser would not read is never queued.
-        FuelingOperations.read(operation)
+        val fact = FuelingOperations.read(operation)
+        checkCostTrip(tx, attempt, fact.linkedTripId, fact.assetId)
     }
     /** The receipt is the truth; no local index changes (EDR-295). */
     override fun acknowledge(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt, operation: EnterpriseOperation,
@@ -81,6 +87,7 @@ class FuelingForm(
     val payment: PaymentMethod,
     val reading: TripCapture,
     val placeName: String? = null,
+    val linkedTripId: String? = null,
 ) {
     override fun toString(): String = "FuelingForm(redacted)"
 }
@@ -108,6 +115,7 @@ class EnterpriseFuelingService(
     private val zone: () -> ZoneId,
     private val wallMillis: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { java.util.UUID.randomUUID().toString() },
+    private val tripStore: EnterpriseTripStore? = null,
 ) {
     private suspend fun attempt(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): EnterpriseQueueAttempt {
         account.assertCurrent()
@@ -117,6 +125,9 @@ class EnterpriseFuelingService(
         attempt.assertCurrent()
         return attempt
     }
+
+    suspend fun tripOptions(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary): List<TripCostOption> =
+        if (tripStore == null) emptyList() else openCostTrips(tripStore, attempt(account, context.partition), context)
 
     suspend fun fuelings(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): List<FuelingView> {
         val attempt = attempt(account, partition)
@@ -152,11 +163,14 @@ class EnterpriseFuelingService(
         val attempt = attempt(account, partition)
         if (attempt.enrollment.target.membershipId != context.membershipId) throw EnterpriseLocalDenied()
         val input = input(context, choice, form)
+        if (form.linkedTripId != null && openCostTrips(tripStore, attempt, context).none {
+                it.tripId == form.linkedTripId && it.assetId == choice.assetId
+            }) throw TripCostUnavailable()
         val operationId = newId()
         val fuelingId = newId()
         val declared = TripDeclarations.at(wallMillis(), zone())
         val envelope = FuelingEnvelope(SyncBinding.of(partition.ownerAccount, partition.origin, partition.organizationId),
-            attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, operationId, declared)
+            attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, operationId, declared, form.linkedTripId)
         val operation = try { FuelingOperations.submit(envelope, fuelingId, input) } catch (_: FuelingOperationException) { throw FuelingCaptureInvalid() }
         save(partition, operation)
         return FuelingSaved(operationId, fuelingId)
@@ -212,6 +226,8 @@ data class FuelingViewState(
     val authorReview: FuelingAuthorReview? = null,
     val reviewFailed: EnterpriseAccessError? = null,
     val captureInvalid: Boolean = false,
+    val tripOptions: List<TripCostOption> = emptyList(),
+    val tripUnavailable: Boolean = false,
     /** The latest write failed; nothing was saved (BR-OFFL-002). */
     val saveFailed: Boolean = false,
     val responsibleUnknown: Boolean = false,
@@ -282,7 +298,7 @@ class FuelingFlow(
                 fence.epoch != renderedEpoch || fence.backgroundEpoch != before.background) return@synchronized null
             val request = Owner(next(), before.context, before.epoch, before.background, before.account)
             owner = request
-            mutable.value = mutable.value.copy(generation = request.token, busy = true, captureInvalid = false, saveFailed = false,
+            mutable.value = mutable.value.copy(generation = request.token, busy = true, captureInvalid = false, saveFailed = false, tripUnavailable = false,
                 responsibleUnknown = false, lastSaved = null, sendFailed = false, reviewFailed = null, attachmentRefusal = null, receiptNotSaved = false, lastAttached = null)
             request
         }
@@ -298,7 +314,9 @@ class FuelingFlow(
 
     private suspend fun publish(request: Owner, saved: String? = null, sendFailed: Boolean = false, attached: String? = null,
         receiptNotSaved: Boolean = false, receiptRefusal: AttachmentLocalFailure? = null) {
-        val fuelings = service.fuelings(account(request), request.context.partition)
+        val lease = account(request)
+        val fuelings = service.fuelings(lease, request.context.partition)
+        val tripOptions = service.tripOptions(lease, request.context)
         val photos = receipts?.takeIf { it.enabled }?.let {
             try { it.byOwner(request.context.partition) }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -310,7 +328,7 @@ class FuelingFlow(
             if (owner !== request || !viewCurrent(request)) return
             val open = mutable.value.openFuelingId?.takeIf { id -> fuelings.any { it.fact.fuelingId == id } }
             mutable.value = mutable.value.copy(busy = false, loaded = true, fuelings = fuelings, openFuelingId = open, lastSaved = saved,
-                authorReview = mutable.value.authorReview?.takeIf { it.fuelingId == open },
+                tripOptions = tripOptions, authorReview = mutable.value.authorReview?.takeIf { it.fuelingId == open },
                 sendFailed = sendFailed, error = null, unlockRequired = false, unrecoverable = false, attachments = photos ?: emptyMap(),
                 attachmentsUnavailable = receipts?.enabled == true && photos == null, lastAttached = attached, receiptNotSaved = receiptNotSaved,
                 attachmentRefusal = receiptRefusal)
@@ -324,14 +342,15 @@ class FuelingFlow(
             val current = mutable.value
             mutable.value = when {
                 failure is EnterpriseLocalDenied || !sourceCurrent || !viewCurrent(request) -> { clearLocked(EnterpriseAccessError.STALE); return }
+                failure is TripCostUnavailable -> current.copy(busy = false, tripUnavailable = true, tripOptions = emptyList())
                 failure is FuelingCaptureInvalid -> current.copy(busy = false, captureInvalid = true)
                 failure is FuelingResponsibleUnknown -> current.copy(busy = false, responsibleUnknown = true)
                 failure is ReceiptSaveRefused -> current.copy(busy = false, attachmentRefusal = failure.failure)
                 failure is EnterpriseUnlockRequired || failure is EnterpriseVaultUnrecoverable -> current.copy(busy = false, loaded = false,
-                    fuelings = emptyList(), openFuelingId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE,
+                    fuelings = emptyList(), openFuelingId = null, authorReview = null, tripOptions = emptyList(), error = EnterpriseAccessError.UNAVAILABLE,
                     unlockRequired = failure is EnterpriseUnlockRequired, unrecoverable = failure is EnterpriseVaultUnrecoverable)
                 write -> current.copy(busy = false, saveFailed = true)
-                else -> current.copy(busy = false, loaded = false, fuelings = emptyList(), openFuelingId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE)
+                else -> current.copy(busy = false, loaded = false, fuelings = emptyList(), openFuelingId = null, authorReview = null, tripOptions = emptyList(), error = EnterpriseAccessError.UNAVAILABLE)
             }
         }
     }

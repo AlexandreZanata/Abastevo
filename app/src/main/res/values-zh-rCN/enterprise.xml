@@ -83,4 +83,7 @@
     <string name="enterprise_context_my_companies">查看我的企业</string>
     <string name="enterprise_context_close">关闭选择</string>
     <string name="enterprise_context_reconfirm">确认访问权限</string>
+    <string name="enterprise_cost_trip_choice">关联至 %1$s 开始的行程</string>
+    <string name="enterprise_cost_trip_changed">行程不可用。取消勾选即可保存而不关联行程。</string>
+    <string name="enterprise_cost_trip_requested">已请求关联行程</string>
 </resources>

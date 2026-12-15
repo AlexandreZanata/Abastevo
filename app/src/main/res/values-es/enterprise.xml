@@ -83,4 +83,7 @@
     <string name="enterprise_context_my_companies">Ver mis empresas</string>
     <string name="enterprise_context_close">Cerrar selección</string>
     <string name="enterprise_context_reconfirm">Confirmar acceso</string>
+    <string name="enterprise_cost_trip_choice">Vincular al viaje iniciado el %1$s</string>
+    <string name="enterprise_cost_trip_changed">Viaje no disponible. Desmarca la casilla para guardar sin vincular.</string>
+    <string name="enterprise_cost_trip_requested">Vinculación al viaje solicitada</string>
 </resources>

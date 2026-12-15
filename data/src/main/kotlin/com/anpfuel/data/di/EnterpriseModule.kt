@@ -330,8 +330,9 @@ object EnterpriseModule {
 
     @Provides
     @Singleton
-    fun fuelingService(source: EnterpriseQueueSource, delivery: EnterpriseQueueService, store: EnterpriseFuelingStore): EnterpriseFuelingService =
-        EnterpriseFuelingService(source, { partition, operation -> delivery.save(partition, operation) }, store, { ZoneId.systemDefault() })
+    fun fuelingService(source: EnterpriseQueueSource, delivery: EnterpriseQueueService, store: EnterpriseFuelingStore,
+        tripStore: EnterpriseTripStore): EnterpriseFuelingService =
+        EnterpriseFuelingService(source, { partition, operation -> delivery.save(partition, operation) }, store, { ZoneId.systemDefault() }, tripStore = tripStore)
 
     /** Each visible fueling owner is independent, like the trip owner; its receipts go through EMP-DOC-004. */
     @Provides
@@ -346,8 +347,9 @@ object EnterpriseModule {
 
     @Provides
     @Singleton
-    fun expenseService(source: EnterpriseQueueSource, delivery: EnterpriseQueueService, store: EnterpriseExpenseStore): EnterpriseExpenseService =
-        EnterpriseExpenseService(source, { partition, operation -> delivery.save(partition, operation) }, store, { ZoneId.systemDefault() })
+    fun expenseService(source: EnterpriseQueueSource, delivery: EnterpriseQueueService, store: EnterpriseExpenseStore,
+        tripStore: EnterpriseTripStore): EnterpriseExpenseService =
+        EnterpriseExpenseService(source, { partition, operation -> delivery.save(partition, operation) }, store, { ZoneId.systemDefault() }, tripStore = tripStore)
 
     /** Each visible expense owner is independent, like the fueling owner; its receipts go through EMP-DOC-004. */
     @Provides

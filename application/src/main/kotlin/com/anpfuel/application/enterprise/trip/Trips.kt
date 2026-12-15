@@ -83,6 +83,38 @@ class EnterpriseTripStartHints {
     override fun toString(): String = "EnterpriseTripStartHints(redacted)"
 }
 
+/** EDR-396: only the open, own trip on a vehicle is offered to its driver. */
+class TripCostOption(val tripId: String, val assetId: String, val startedAt: Instant) {
+    override fun toString(): String = "TripCostOption(redacted)"
+}
+
+class TripCostUnavailable : IllegalStateException("Trip unavailable for this cost")
+
+internal suspend fun openCostTrips(store: EnterpriseTripStore?, attempt: EnterpriseQueueAttempt,
+    context: EnterpriseContextSummary): List<TripCostOption> {
+    if (store == null || context.employeeId == null) return emptyList()
+    if (attempt.partition != context.partition || attempt.enrollment.target.membershipId != context.membershipId) throw EnterpriseLocalDenied()
+    val snapshot = try { store.read(attempt) } catch (_: EnterprisePersistenceUnavailable) { return emptyList() }
+    attempt.assertCurrent()
+    val book = snapshot.book?.requireBinding(context.membershipId, attempt.enrollment.enrollmentId) ?: return emptyList()
+    val entries = snapshot.entries
+    return book.trips.mapNotNull { trip ->
+        if (!trip.open) return@mapNotNull null
+        val entry = entries[trip.startOperationId] ?: return@mapNotNull null
+        if (entry.acknowledgement?.result in setOf(SyncResult.REJECTED, SyncResult.ACCEPTED_FOR_REVIEW)) return@mapNotNull null
+        val start = TripOperations.read(entry.operation) as? TripOperationFact.Start ?: return@mapNotNull null
+        if (start.driverEmployeeId != context.employeeId || start.assetId != trip.assetId || start.tripId != trip.tripId) return@mapNotNull null
+        TripCostOption(trip.tripId, trip.assetId, trip.startedAt)
+    }
+}
+
+/** Repeat the open/asset check under the same protected transaction that inserts the cost. */
+internal fun checkCostTrip(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt, tripId: String?, assetId: String) {
+    if (tripId == null) return
+    val current = bookOf(tx, attempt).trip(tripId)
+    if (current == null || !current.open || current.assetId != assetId) throw TripCostUnavailable()
+}
+
 private fun bookOf(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt): TripBook {
     val member = attempt.enrollment.target.membershipId
     val enrollment = attempt.enrollment.enrollmentId

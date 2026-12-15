@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.ui.enterprise.expense.ExpensePanel
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
+import com.anpfuel.application.enterprise.trip.TripCostOption
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.expense.ExpenseForm
 import com.anpfuel.application.enterprise.expense.ExpensePayer
@@ -131,6 +132,7 @@ class EnterpriseExpensePresentationDeviceTest {
         compose.onNodeWithTag("enterprise-expense-company").performScrollTo().assertTextContains("10,00").performTextReplacement("8,90")
         compose.onNodeWithTag("enterprise-expense-resubmit").performScrollTo().assertIsEnabled().performClick()
         val corrected = requireNotNull(calls.reviews.last().second)
+        assertNull(corrected.linkedTripId)
         assertEquals(listOf("TOLL", "12,50", "8,90"), listOf(corrected.category, corrected.paidTotal, corrected.companyAmount))
         assertEquals(ExpensePayer.EMPLOYEE, corrected.payer)
         assertTrue(calls.saved.isEmpty() && calls.sends == 0)
@@ -143,10 +145,14 @@ class EnterpriseExpensePresentationDeviceTest {
     }
 
     @Test fun theFormNeedsEveryFieldSavesExactEntriesAndRefusalsSaveNothing() {
-        val (calls, update) = render(state(open = false))
+        val initial = state(open = false).copy(tripOptions = listOf(
+            TripCostOption(id(401), id(20), Instant.parse("2026-11-15T12:00:00Z")),
+            TripCostOption(id(402), id(21), Instant.parse("2026-11-15T13:00:00Z"))))
+        val (calls, update) = render(initial, connected = false)
         compose.onNodeWithTag("enterprise-expense-new").performClick()
         compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performClick()
         compose.onNodeWithTag("enterprise-expense-chosen").assertTextContains("Caminhão sintético", substring = true)
+        compose.onNodeWithTag("enterprise-cost-trip").performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.onNodeWithTag("enterprise-expense-save").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("enterprise-expense-category-FUEL").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-expense-category-TOLL").performScrollTo().performClick()
@@ -156,8 +162,17 @@ class EnterpriseExpensePresentationDeviceTest {
         // No payer is assumed.
         compose.onNodeWithTag("enterprise-expense-save").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("enterprise-expense-payer-EMPLOYEE").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-expense-save").performScrollTo().assertIsEnabled()
+        update(initial.copy(tripOptions = emptyList()))
+        compose.onNodeWithTag("enterprise-expense-save").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("enterprise-cost-trip").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithTag("enterprise-expense-save").performScrollTo().assertIsEnabled()
+        assertTrue(calls.saved.isEmpty())
+        update(initial)
+        compose.onNodeWithTag("enterprise-cost-trip").performScrollTo().assertIsOff().performClick()
         compose.onNodeWithTag("enterprise-expense-save").performScrollTo().assertIsEnabled().performClick()
         val (form, draft) = calls.saved.single()
+        assertEquals(id(401), form.linkedTripId)
         assertEquals(listOf("TOLL", "12,50", "10"), listOf(form.category, form.paidTotal, form.companyAmount))
         assertEquals(ExpensePayer.EMPLOYEE, form.payer)
         assertNull(draft)

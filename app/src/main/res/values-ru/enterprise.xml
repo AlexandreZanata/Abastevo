@@ -83,4 +83,7 @@
     <string name="enterprise_context_my_companies">Мои компании</string>
     <string name="enterprise_context_close">Закрыть выбор</string>
     <string name="enterprise_context_reconfirm">Подтвердить доступ</string>
+    <string name="enterprise_cost_trip_choice">Связать с поездкой, начатой %1$s</string>
+    <string name="enterprise_cost_trip_changed">Поездка недоступна. Снимите флажок, чтобы сохранить без привязки.</string>
+    <string name="enterprise_cost_trip_requested">Запрошена привязка к поездке</string>
 </resources>

@@ -39,6 +39,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.enterprise.CostTripPicker
+import com.anpfuel.application.enterprise.trip.TripCostOption
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
 import com.anpfuel.app.ui.enterprise.attachment.canSendRecord
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
@@ -87,8 +89,8 @@ private class ExpenseFields(values: ExpenseReviewValues? = null) {
     var company by mutableStateOf(values?.let { reais(it.company) }.orEmpty())
     var payer by mutableStateOf(values?.let { ExpensePayer.valueOf(it.payer) })
 
-    val form: ExpenseForm? get() = category?.let { c ->
-        payer?.takeIf { paid.isNotBlank() && company.isNotBlank() }?.let { p -> ExpenseForm(c, paid, company, p) }
+    fun form(linkedTripId: String? = null): ExpenseForm? = category?.let { c ->
+        payer?.takeIf { paid.isNotBlank() && company.isNotBlank() }?.let { p -> ExpenseForm(c, paid, company, p, linkedTripId) }
     }
 }
 
@@ -98,6 +100,7 @@ private sealed interface ExpenseMode {
     class Form(val target: ExpenseTarget) : ExpenseMode, ReceiptEditor {
         override val area = ReceiptEditor.Area.EXPENSE
         val fields = ExpenseFields()
+        var linkedTripId by mutableStateOf<String?>(null)
     }
     class Receipt(val expenseId: String) : ExpenseMode, ReceiptEditor {
         override val area = ReceiptEditor.Area.EXPENSE
@@ -178,7 +181,7 @@ internal fun ExpensePanel(
                 }
             } else when (current) {
                 is ExpenseMode.Form -> item {
-                    ExpenseFormCard(current, state.busy, capture, feedback = { Feedback(state, connected) },
+                    ExpenseFormCard(current, state.tripOptions, state.busy, capture, feedback = { Feedback(state, connected) },
                         onChange = { onPick(); mode = ExpenseMode.Picker },
                         onCancel = { capture?.reset?.invoke(); mode = ExpenseMode.Home }) { form, draft -> onSave(current.target.choice, form, draft) }
                 }
@@ -215,7 +218,7 @@ private fun Feedback(state: ExpenseViewState, connected: Boolean) {
     val message = when {
         state.reviewFailed == EnterpriseAccessError.CONFLICT -> R.string.enterprise_expenses_review_conflict
         state.reviewFailed != null -> R.string.enterprise_trips_review_unavailable
-        state.saveFailed -> R.string.enterprise_expenses_save_failed
+        state.saveFailed || state.tripUnavailable -> R.string.enterprise_expenses_save_failed
         state.captureInvalid -> R.string.enterprise_expenses_capture_invalid
         state.sendFailed -> R.string.enterprise_expenses_send_failed
         state.lastSaved != null && state.receiptNotSaved -> R.string.enterprise_expenses_saved_receipt_not_saved
@@ -296,6 +299,7 @@ private fun Detail(view: ExpenseView, receipts: List<AttachmentView>, connected:
         Text(stringResource(categoryText(latest?.category ?: fact.category)), style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() })
         Text(formatted(fact.declared.occurredAt))
+        if (fact.linkedTripId != null && view.code != "ORPHAN_REFERENCE") Text(stringResource(R.string.enterprise_cost_trip_requested))
         StatusChip(view, "enterprise-expense-sync")
         Notice(stringResource(review?.let { authorDecision(it) } ?: reviewText(view.review)), Modifier.testTag("enterprise-expense-review"))
         if (review != null) {
@@ -330,12 +334,12 @@ private fun Detail(view: ExpenseView, receipts: List<AttachmentView>, connected:
                 modifier = Modifier.semantics { heading() })
             ExpenseInputs(fields)
             Feedback(state, connected)
-            val form = fields.form
+            val form = fields.form()
             Button(onClick = { form?.let { onReview(fact.expenseId, it) } }, enabled = connected && !busy && form != null,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-expense-resubmit")) {
                 Text(stringResource(R.string.enterprise_trips_review_resubmit))
             }
-        } else if (canSendRecord(view.sync, receipts)) OutlinedButton(onClick = onSend, enabled = connected && !busy,
+        } else if (view.code != "ORPHAN_REFERENCE" && canSendRecord(view.sync, receipts)) OutlinedButton(onClick = onSend, enabled = connected && !busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-send")) {
             Text(stringResource(R.string.enterprise_expenses_send_now))
         }
@@ -376,15 +380,21 @@ private fun ExpenseInputs(fields: ExpenseFields) {
 }
 
 @Composable
-private fun ExpenseFormCard(editor: ExpenseMode.Form, busy: Boolean, capture: ReceiptCaptureUi?,
+private fun ExpenseFormCard(editor: ExpenseMode.Form, tripOptions: List<TripCostOption>, busy: Boolean, capture: ReceiptCaptureUi?,
     feedback: @Composable () -> Unit, onChange: () -> Unit, onCancel: () -> Unit,
     onSave: (ExpenseForm, ReceiptDraft?) -> Unit) {
     val target = editor.target
-    val form = editor.fields.form
+    val trip = tripOptions.singleOrNull { it.assetId == target.choice.assetId }
+    val selection = editor.linkedTripId
+    val available = selection == null || selection == trip?.tripId
+    val form = if (available) editor.fields.form(selection) else null
     ExpenseCard(Modifier.testTag("enterprise-expense-form")) {
         Text(stringResource(R.string.enterprise_expenses_form_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.enterprise_expenses_asset_chosen, target.label), modifier = Modifier.testTag("enterprise-expense-chosen"))
         TextButton(onClick = onChange, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_expenses_change_asset)) }
+        CostTripPicker(trip?.takeIf { available }?.let { formatted(it.startedAt) }, selection != null, !busy) { checked ->
+            editor.linkedTripId = if (checked) trip?.tripId else null
+        }
         ExpenseInputs(editor.fields)
         if (capture != null) ReceiptCaptureCard(stringResource(R.string.enterprise_expenses_receipt_optional), capture, busy,
             onSave = null, onCancel = null, editor = editor, onUsePaid = { editor.fields.paid = it })

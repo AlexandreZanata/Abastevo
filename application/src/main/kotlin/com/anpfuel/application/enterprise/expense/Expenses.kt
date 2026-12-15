@@ -1,6 +1,11 @@
 package com.anpfuel.application.enterprise.expense
 
 import com.anpfuel.application.enterprise.*
+import com.anpfuel.application.enterprise.trip.EnterpriseTripStore
+import com.anpfuel.application.enterprise.trip.TripCostOption
+import com.anpfuel.application.enterprise.trip.TripCostUnavailable
+import com.anpfuel.application.enterprise.trip.checkCostTrip
+import com.anpfuel.application.enterprise.trip.openCostTrips
 import com.anpfuel.application.enterprise.attachment.EnterpriseReceipts
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.attachment.ReceiptSaveRefused
@@ -57,7 +62,8 @@ class EnterpriseExpenseProducer : EnterpriseQueueProducer {
     override fun save(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt, operation: EnterpriseOperation) {
         require(operation.type == ExpenseOperations.SUBMIT)
         // Inside the protected write: an expense that the intake parser would not read is never queued.
-        ExpenseOperations.read(operation)
+        val fact = ExpenseOperations.read(operation)
+        checkCostTrip(tx, attempt, fact.linkedTripId, fact.assetId)
     }
     /** The receipt is the truth; no local index changes (EDR-336). */
     override fun acknowledge(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt, operation: EnterpriseOperation,
@@ -69,7 +75,8 @@ class EnterpriseExpenseProducer : EnterpriseQueueProducer {
 enum class ExpensePayer { COMPANY, EMPLOYEE }
 
 /** What the member entered, as typed (EDR-337); the service converts it exactly or refuses it. */
-class ExpenseForm(val category: String, val paidTotal: String, val companyAmount: String, val payer: ExpensePayer) {
+class ExpenseForm(val category: String, val paidTotal: String, val companyAmount: String, val payer: ExpensePayer,
+    val linkedTripId: String? = null) {
     override fun toString(): String = "ExpenseForm(redacted)"
 }
 
@@ -89,6 +96,7 @@ class EnterpriseExpenseService(
     private val zone: () -> ZoneId,
     private val wallMillis: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { java.util.UUID.randomUUID().toString() },
+    private val tripStore: EnterpriseTripStore? = null,
 ) {
     private suspend fun attempt(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): EnterpriseQueueAttempt {
         account.assertCurrent()
@@ -98,6 +106,9 @@ class EnterpriseExpenseService(
         attempt.assertCurrent()
         return attempt
     }
+
+    suspend fun tripOptions(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary): List<TripCostOption> =
+        if (tripStore == null) emptyList() else openCostTrips(tripStore, attempt(account, context.partition), context)
 
     suspend fun expenses(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): List<ExpenseView> {
         val attempt = attempt(account, partition)
@@ -117,11 +128,14 @@ class EnterpriseExpenseService(
         val paid = FuelingEntry.money(form.paidTotal) ?: throw ExpenseCaptureInvalid()
         val company = FuelingEntry.money(form.companyAmount) ?: throw ExpenseCaptureInvalid()
         if (form.category !in ExpenseOperations.DIRECT_CATEGORIES) throw ExpenseCaptureInvalid()
+        if (form.linkedTripId != null && openCostTrips(tripStore, attempt, context).none {
+                it.tripId == form.linkedTripId && it.assetId == choice.assetId
+            }) throw TripCostUnavailable()
         val operationId = newId()
         val expenseId = newId()
         val declared = TripDeclarations.at(wallMillis(), zone())
         val envelope = ExpenseEnvelope(SyncBinding.of(partition.ownerAccount, partition.origin, partition.organizationId),
-            attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, operationId, declared)
+            attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, operationId, declared, form.linkedTripId)
         val operation = try { ExpenseOperations.submit(envelope, expenseId, choice.assetId, form.category, paid, company, form.payer.name, null) }
             catch (_: ExpenseOperationException) { throw ExpenseCaptureInvalid() }
         save(partition, operation)
@@ -147,6 +161,8 @@ data class ExpenseViewState(
     val authorReview: ExpenseAuthorReview? = null,
     val reviewFailed: EnterpriseAccessError? = null,
     val captureInvalid: Boolean = false,
+    val tripOptions: List<TripCostOption> = emptyList(),
+    val tripUnavailable: Boolean = false,
     /** The latest write failed; nothing was saved (BR-OFFL-002). */
     val saveFailed: Boolean = false,
     /** The operation identifier of the latest durably saved expense, for one polite announcement. */
@@ -218,7 +234,7 @@ class ExpenseFlow(
                 fence.epoch != renderedEpoch || fence.backgroundEpoch != before.background) return@synchronized null
             val request = Owner(next(), before.context, before.epoch, before.background, before.account)
             owner = request
-            mutable.value = mutable.value.copy(generation = request.token, busy = true, captureInvalid = false, saveFailed = false,
+            mutable.value = mutable.value.copy(generation = request.token, busy = true, captureInvalid = false, saveFailed = false, tripUnavailable = false,
                 lastSaved = null, sendFailed = false, reviewFailed = null, attachmentRefusal = null, receiptNotSaved = false, lastAttached = null)
             request
         }
@@ -235,7 +251,9 @@ class ExpenseFlow(
 
     private suspend fun publish(request: Owner, saved: String? = null, sendFailed: Boolean = false, attached: String? = null,
         receiptNotSaved: Boolean = false, receiptRefusal: AttachmentLocalFailure? = null) {
-        val expenses = service.expenses(account(request), request.context.partition)
+        val lease = account(request)
+        val expenses = service.expenses(lease, request.context.partition)
+        val tripOptions = service.tripOptions(lease, request.context)
         val photos = receipts?.takeIf { it.enabled }?.let {
             try { it.byOwner(request.context.partition) }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -247,7 +265,7 @@ class ExpenseFlow(
             if (owner !== request || !viewCurrent(request)) return
             val open = mutable.value.openExpenseId?.takeIf { id -> expenses.any { it.fact.expenseId == id } }
             mutable.value = mutable.value.copy(busy = false, loaded = true, expenses = expenses, openExpenseId = open, lastSaved = saved,
-                authorReview = mutable.value.authorReview?.takeIf { it.expenseId == open },
+                tripOptions = tripOptions, authorReview = mutable.value.authorReview?.takeIf { it.expenseId == open },
                 sendFailed = sendFailed, error = null, unlockRequired = false, unrecoverable = false, attachments = photos ?: emptyMap(),
                 attachmentsUnavailable = receipts?.enabled == true && photos == null, lastAttached = attached, receiptNotSaved = receiptNotSaved,
                 attachmentRefusal = receiptRefusal)
@@ -261,13 +279,14 @@ class ExpenseFlow(
             val current = mutable.value
             mutable.value = when {
                 failure is EnterpriseLocalDenied || !sourceCurrent || !viewCurrent(request) -> { clearLocked(EnterpriseAccessError.STALE); return }
+                failure is TripCostUnavailable -> current.copy(busy = false, tripUnavailable = true, tripOptions = emptyList())
                 failure is ExpenseCaptureInvalid -> current.copy(busy = false, captureInvalid = true)
                 failure is ReceiptSaveRefused -> current.copy(busy = false, attachmentRefusal = failure.failure)
                 failure is EnterpriseUnlockRequired || failure is EnterpriseVaultUnrecoverable -> current.copy(busy = false, loaded = false,
-                    expenses = emptyList(), openExpenseId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE,
+                    expenses = emptyList(), openExpenseId = null, authorReview = null, tripOptions = emptyList(), error = EnterpriseAccessError.UNAVAILABLE,
                     unlockRequired = failure is EnterpriseUnlockRequired, unrecoverable = failure is EnterpriseVaultUnrecoverable)
                 write -> current.copy(busy = false, saveFailed = true)
-                else -> current.copy(busy = false, loaded = false, expenses = emptyList(), openExpenseId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE)
+                else -> current.copy(busy = false, loaded = false, expenses = emptyList(), openExpenseId = null, authorReview = null, tripOptions = emptyList(), error = EnterpriseAccessError.UNAVAILABLE)
             }
         }
     }

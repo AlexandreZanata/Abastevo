@@ -21,6 +21,7 @@ import com.anpfuel.app.ui.enterprise.attachment.ReceiptPickerReturn
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptPickers
 import com.anpfuel.app.ui.enterprise.fueling.FuelingPanel
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
+import com.anpfuel.application.enterprise.trip.TripCostOption
 import com.anpfuel.application.enterprise.attachment.ReceiptCaptureState
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.fleet.MyAssetsViewState
@@ -205,10 +206,14 @@ class EnterpriseFuelingPresentationDeviceTest {
     }
 
     @Test fun theFormSavesExactEntriesWithItsWarningAndAFailedSaveSaysSo() {
-        val (calls, update) = render(state(open = false))
+        val initial = state(open = false).copy(tripOptions = listOf(
+            TripCostOption(id(401), id(20), Instant.parse("2026-11-15T12:00:00Z")),
+            TripCostOption(id(402), id(21), Instant.parse("2026-11-15T13:00:00Z"))))
+        val (calls, update) = render(initial, connected = false)
         compose.onNodeWithTag("enterprise-fueling-new").performClick()
         compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performClick()
         compose.onNodeWithTag("enterprise-fueling-chosen").assertTextContains("Caminhão sintético", substring = true)
+        compose.onNodeWithTag("enterprise-cost-trip").performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.onNodeWithTag("enterprise-fueling-save").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("enterprise-fueling-quantity").performScrollTo().performTextInput("150")
         compose.onNodeWithTag("enterprise-fueling-paid").performScrollTo().performTextInput("970,00")
@@ -217,6 +222,7 @@ class EnterpriseFuelingPresentationDeviceTest {
         compose.onNodeWithTag("enterprise-fueling-warning-arithmetic").performScrollTo().assertExists()
         compose.onNodeWithTag("enterprise-fueling-save").performScrollTo().assertIsEnabled().performClick()
         val (form, draft) = calls.saved.single()
+        assertEquals(id(401), form.linkedTripId)
         assertEquals(listOf("150", "970,00", "6,490"), listOf(form.quantity, form.paidTotal, form.unitPrice))
         assertEquals(FuelProduct.DIESEL_S10, form.product)
         assertNull(draft)

@@ -140,7 +140,7 @@ class EnterpriseAttachmentService(
             if (item.settled) continue
             val now = clock()
             if (!item.retry.isDue(now)) { run.pending++; run.due(remaining(item.retry, now)); continue }
-            val gate = AttachmentDelivery.ownerGate(snapshot.owners[item.ownerOperationId]?.acknowledgement)
+            val gate = AttachmentDelivery.ownerGate(snapshot.owners[item.ownerOperationId]?.acknowledgement, item.target.kind)
             if (gate == AttachmentOwnerGate.WAIT) { run.pending++; continue }
             run.attempted++
             if (gate == AttachmentOwnerGate.REFUSE) {

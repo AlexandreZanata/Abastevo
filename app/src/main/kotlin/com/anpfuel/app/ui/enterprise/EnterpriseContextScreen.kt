@@ -413,7 +413,7 @@ fun EnterpriseContextScreen(
         ) else if (showExpenses && resumed && renderedSelected != null && !choosing &&
             expensesFor?.partition == renderedSelected.partition && expensesFor?.membershipId == renderedSelected.membershipId) ExpensePanel(
             // A source loss clears the owner; keep only its safe message and withhold every expense fact.
-            state = if (expensesMatch) expenseState else expenseState.copy(expenses = emptyList(), openExpenseId = null, authorReview = null, reviewFailed = null,
+            state = if (expensesMatch) expenseState else expenseState.copy(expenses = emptyList(), tripOptions = emptyList(), openExpenseId = null, authorReview = null, reviewFailed = null,
                 error = expenseState.error ?: EnterpriseAccessError.STALE),
             connected = connected,
             assets = if (assetsMatches) assetsState else assetsState.copy(snapshot = null, detailAssetId = null),
@@ -433,7 +433,7 @@ fun EnterpriseContextScreen(
         ) else if (showFuelings && resumed && renderedSelected != null && !choosing &&
             fuelingsFor?.partition == renderedSelected.partition && fuelingsFor?.membershipId == renderedSelected.membershipId) FuelingPanel(
             // A source loss clears the owner; keep only its safe message and withhold every fueling fact.
-            state = if (fuelingsMatch) fuelingState else fuelingState.copy(fuelings = emptyList(), openFuelingId = null, authorReview = null, reviewFailed = null,
+            state = if (fuelingsMatch) fuelingState else fuelingState.copy(fuelings = emptyList(), tripOptions = emptyList(), openFuelingId = null, authorReview = null, reviewFailed = null,
                 error = fuelingState.error ?: EnterpriseAccessError.STALE),
             connected = connected,
             assets = if (assetsMatches) assetsState else assetsState.copy(snapshot = null, detailAssetId = null),

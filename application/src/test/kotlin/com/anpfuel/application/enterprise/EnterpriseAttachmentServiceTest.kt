@@ -109,10 +109,10 @@ internal class AttachmentFixture(val enabled: Boolean = true) {
         disk.of(p).owners[operation.operationId] = EnterpriseQueueEntry(operation)
         return operation
     }
-    fun receipt(operation: EnterpriseOperation, result: String, p: EnterprisePartition = a) {
+    fun receipt(operation: EnterpriseOperation, result: String, p: EnterprisePartition = a, code: String = "STALE_REVISION") {
         val fields = when (result) {
             "ACCEPTED" -> """"code":null,"entity_revision":1,"received_at":"2026-11-15T12:00:01Z","review_item_id":null"""
-            "ACCEPTED_FOR_REVIEW" -> """"code":"STALE_REVISION","entity_revision":null,"received_at":"2026-11-15T12:00:01Z","review_item_id":"${aid(950)}""""
+            "ACCEPTED_FOR_REVIEW" -> """"code":"$code","entity_revision":null,"received_at":"2026-11-15T12:00:01Z","review_item_id":"${aid(950)}""""
             else -> """"code":"MALFORMED","entity_revision":null,"received_at":"2026-11-15T12:00:01Z","review_item_id":null"""
         }
         val ack = OperationAcknowledgement.parse(("""{"schema_version":1,"operation_id":"${operation.operationId}","payload_digest":"${operation.payloadDigest}","result":"$result",$fields,"warnings":[]}""").toByteArray(), operation)
@@ -170,6 +170,23 @@ class EnterpriseAttachmentServiceTest {
             kotlinx.coroutines.runBlocking { disabled.service.capture(disabled.a, queued.operationId, disabled.target(), disabled.jpeg()) } }.failure)
         assertEquals(0, disabled.deliver().attempted)
         assertNull(disabled.disk.of(disabled.a).book)
+    }
+
+    @Test fun `an orphan cost keeps receipt bytes private until the record exists`() = runTest {
+        for (kind in listOf(DocumentTargetKind.EXPENSE, DocumentTargetKind.FUELING)) {
+            val f = AttachmentFixture()
+            val owner = f.owner()
+            val target = AttachmentTarget(kind, aid(901))
+            val item = f.service.capture(f.a, owner.operationId, target, f.jpeg())
+            f.receipt(owner, "ACCEPTED_FOR_REVIEW", code = "ORPHAN_REFERENCE")
+            repeat(2) {
+                val result = f.deliver()
+                assertEquals(0, result.attempted)
+                assertEquals(1, result.pending)
+                assertTrue(f.server.opened.isEmpty() && f.server.uploads.isEmpty())
+                assertEquals(AttachmentLabel.SAVED_ON_DEVICE, f.label(item.documentId))
+            }
+        }
     }
 
     @Test fun `nothing is declared before the owning operation has a final receipt`() = runTest {

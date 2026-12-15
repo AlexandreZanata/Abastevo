@@ -125,6 +125,7 @@ import org.junit.runner.RunWith
  * stage 6 reads the driver's own reason and resubmits. A subsequent web approval is checked in stage 7.
  * Optional enterpriseField=1 adds a cached departure checklist and a second offline interval (4b) for two
  * vehicle costs, each with a different synthetic JPEG. Both are reopened and delivered during stage 5.
+ * Optional enterpriseTripCosts=1 names the selected trip on both cost envelopes, including after a restart.
  * Optional enterpriseExpenseReview=1 also checks the returned toll and its correction during stages 6 and 7.
  */
 @RunWith(AndroidJUnit4::class)
@@ -452,8 +453,8 @@ class EnterpriseMissionNativeDeviceTest {
 
         private val checklists = EnterpriseChecklistService(source, delivery::save, ProtectedChecklistStore(persistence),
             EnterpriseChecklistHttpGateway(company), { ZoneId.systemDefault() })
-        private val fueling = EnterpriseFuelingService(source, delivery::save, ProtectedFuelingStore(persistence), { ZoneId.systemDefault() })
-        private val expense = EnterpriseExpenseService(source, delivery::save, ProtectedExpenseStore(persistence), { ZoneId.systemDefault() })
+        private val fueling = EnterpriseFuelingService(source, delivery::save, ProtectedFuelingStore(persistence), { ZoneId.systemDefault() }, tripStore = tripStore)
+        private val expense = EnterpriseExpenseService(source, delivery::save, ProtectedExpenseStore(persistence), { ZoneId.systemDefault() }, tripStore = tripStore)
         private val attachmentStore = ProtectedAttachmentStore(persistence)
         private val attachments = EnterpriseAttachmentService(source, attachmentStore, EnterpriseAttachmentHttpClient(http, source, signer),
             clock::read, Instant::now, entropy = { 0L }, newId = { UUID.randomUUID().toString() }, enabled = true,
@@ -493,6 +494,10 @@ class EnterpriseMissionNativeDeviceTest {
             return ReceiptDraft(accepted.original, ReceiptLegibility.assess(sample))
         }
 
+        private fun selectedCostTrip(): String? =
+            if (InstrumentationRegistry.getArguments().getString("enterpriseTripCosts") == "1")
+                requireNotNull(preferences.getString(TRIP, null)) else null
+
         suspend fun recordCosts(a: Organization) {
             val cache = requireNotNull(references.cached(source.account(), a.partition(fixture)))
             val choice = requireNotNull(MyAssets.choose(a.id, MyAssets.present(cache, clock.read()), a.asset, warningAccepted = true))
@@ -501,12 +506,15 @@ class EnterpriseMissionNativeDeviceTest {
             val fuels = FuelingFlow(source, fueling, fence, receipts) { account, partition -> delivery.dispatch(account, partition) }
             val expenses = ExpenseFlow(source, expense, fence, receipts) { account, partition -> delivery.dispatch(account, partition) }
             try {
+                val selectedTrip = selectedCostTrip()
                 fuels.open(a.context(fixture), fence.epoch)
+                if (selectedTrip != null) assertTrue(fuels.state.value.tripOptions.single { it.assetId == a.asset }.tripId == selectedTrip)
                 fuels.record(choice, FuelingForm(FuelProduct.DIESEL_S10, "50", "324,50", null, "6,490", FillLevel.PARTIAL,
-                    Payer.COMPANY, PaymentMethod.FUEL_CARD, reading, "Posto sintético"), receipt(1), fence.epoch, fuels.state.value.generation)
+                    Payer.COMPANY, PaymentMethod.FUEL_CARD, reading, "Posto sintético", linkedTripId = selectedTrip), receipt(1), fence.epoch, fuels.state.value.generation)
                 assertNotNull("The fueling was not saved", fuels.state.value.lastSaved)
                 expenses.open(a.context(fixture), fence.epoch)
-                expenses.record(choice, ExpenseForm("TOLL", "12,50", "12,50", ExpensePayer.EMPLOYEE),
+                if (selectedTrip != null) assertTrue(expenses.state.value.tripOptions.single { it.assetId == a.asset }.tripId == selectedTrip)
+                expenses.record(choice, ExpenseForm("TOLL", "12,50", "12,50", ExpensePayer.EMPLOYEE, linkedTripId = selectedTrip),
                     receipt(2), fence.epoch, expenses.state.value.generation)
                 assertNotNull("The expense was not saved", expenses.state.value.lastSaved)
             } finally { fuels.close(); expenses.close() }
@@ -517,6 +525,7 @@ class EnterpriseMissionNativeDeviceTest {
             val partition = a.partition(fixture)
             val fuel = fueling.fuelings(source.account(), partition).single()
             val toll = expense.expenses(source.account(), partition).single()
+            assertTrue(fuel.fact.linkedTripId == selectedCostTrip() && toll.fact.linkedTripId == selectedCostTrip())
             assertEquals(expected, fuel.sync)
             assertEquals(expected, toll.sync)
             val photos = attachments.attachments(partition)

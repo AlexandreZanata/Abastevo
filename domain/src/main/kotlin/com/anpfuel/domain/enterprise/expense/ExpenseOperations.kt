@@ -24,13 +24,13 @@ class ExpenseOperationException(val failure: ExpenseOperationFailure = ExpenseOp
 
 /** The envelope facts of one device-produced operation; the binding is the creation partition (BR-OFFL-003). */
 class ExpenseEnvelope(val binding: SyncBinding, val membershipId: String, val enrollmentId: String, val operationId: String,
-    val declared: TimeDeclaration) {
+    val declared: TimeDeclaration, val linkedTripId: String? = null) {
     override fun toString(): String = "EnterpriseExpenseEnvelope(redacted)"
 }
 
 /** One decoded `expense.submit`; it proves only its own shape, never acceptance. */
 class ExpenseSubmitFact(val operationId: String, val declared: TimeDeclaration, val expenseId: String, val assetId: String,
-    val category: String, val paidCentavos: Long, val companyCentavos: Long, val payer: String) {
+    val category: String, val paidCentavos: Long, val companyCentavos: Long, val payer: String, val linkedTripId: String? = null) {
     override fun toString(): String = "EnterpriseExpenseSubmitFact(redacted)"
 }
 
@@ -64,7 +64,7 @@ object ExpenseOperations {
     /** The v1 direct categories until EMP-EXP-003 (EDR-288); FUEL is a fueling, never a direct expense. */
     val DIRECT_CATEGORIES: List<String> = listOf("FINE", "INSURANCE", "LEASE", "MAINTENANCE", "OTHER", "PARKING", "TOLL")
 
-    /** `expense.submit`: exact centavos texts, a v1 direct category, the payer, the asset and an optional trip. */
+    /** EDR-396: only the envelope can link a trip. The retained payload field must still be null. */
     fun submit(envelope: ExpenseEnvelope, expenseId: String, assetId: String, category: String, paidTotal: String,
         companyAmount: String, payer: String, tripId: String?): EnterpriseOperation {
         val expense = identity(expenseId)
@@ -79,7 +79,10 @@ object ExpenseOperations {
                 "entity" to SyncJson.Object(mapOf("type" to text(ENTITY), "id" to text(expense), "expected_revision" to SyncJson.Null)),
                 "occurred_at" to text(EnterpriseTime.formatInstant(declared.occurredAt)), "entry_zone" to text(declared.entryZone),
                 "device_offset_seconds" to SyncJson.Integer(declared.deviceOffsetSeconds.toString()),
-                "depends_on" to SyncJson.Array(emptyList()), "soft_references" to SyncJson.Array(emptyList()),
+                "depends_on" to SyncJson.Array(emptyList()),
+                "soft_references" to SyncJson.Array(listOfNotNull(envelope.linkedTripId?.let { trip ->
+                    SyncJson.Object(mapOf("type" to text("trip"), "id" to text(identity(trip))))
+                })),
                 "attachments" to SyncJson.Array(emptyList()),
                 "payload" to SyncJson.Object(mapOf("asset_id" to text(checked.asset), "category" to text(checked.category),
                     "paid_total" to text(checked.paid.toString()), "company_amount" to text(checked.company.toString()),
@@ -107,11 +110,12 @@ object ExpenseOperations {
         val company = field(payload, "company_amount") ?: throw malformed()
         val payer = field(payload, "payer") ?: throw malformed()
         val trip = field(payload, "trip_id")
-        val extras = operation.attachments.isNotEmpty() || operation.softReferences.isNotEmpty() || operation.dependsOn.isNotEmpty()
+        val link = operation.softReferences.singleOrNull()?.takeIf { it.type == "trip" }
+        val extras = operation.attachments.isNotEmpty() || operation.softReferences.isNotEmpty() && link == null || operation.dependsOn.isNotEmpty()
         // Every final refusal wins over a recognised later form, as in the Go intake.
         val checked = check(asset, category, paid, company, payer, trip)
         if (extras) throw unsupported()
         return ExpenseSubmitFact(operation.operationId, operation.declaration, entity.reference.id, checked.asset, checked.category,
-            checked.paid, checked.company, checked.payer)
+            checked.paid, checked.company, checked.payer, link?.id)
     }
 }

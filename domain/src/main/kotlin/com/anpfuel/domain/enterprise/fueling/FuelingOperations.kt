@@ -29,7 +29,7 @@ class FuelingOperationException(val failure: FuelingOperationFailure = FuelingOp
 
 /** The envelope facts of one device-produced fueling; the binding is the creation partition (BR-OFFL-003). */
 class FuelingEnvelope(val binding: SyncBinding, val membershipId: String, val enrollmentId: String, val operationId: String,
-    val declared: TimeDeclaration) {
+    val declared: TimeDeclaration, val linkedTripId: String? = null) {
     override fun toString(): String = "EnterpriseFuelingEnvelope(redacted)"
 }
 
@@ -57,7 +57,7 @@ class FuelingSubmitInput(
     /** `NOT_FOUND` with [placeName], or a retained kind the intake answers UNSUPPORTED. */
     val placeKind: String? = null,
     val placeName: String? = null,
-    /** Retained references: never produced by the app (their owners do not exist yet). */
+    /** Retained payload references. EDR-396 uses the envelope for the explicit trip choice. */
     val tripId: String? = null,
     val contractedSupplierId: String? = null,
 ) {
@@ -85,6 +85,7 @@ class FuelingFact(
     val payment: PaymentMethod,
     val evidence: FuelingEvidence,
     val placeName: String?,
+    val linkedTripId: String? = null,
 ) {
     override fun toString(): String = "EnterpriseFuelingFact(redacted)"
 }
@@ -157,7 +158,7 @@ private fun exact(value: SyncJson?, keys: Set<String>): SyncJson.Object {
 object FuelingOperations {
     const val TYPE = "fueling.submit"
 
-    /** `fueling.submit` schema 1 for [fuelingId]: no dependency, reference or envelope attachment (EDR-175, EDR-269). */
+    /** Schema 1 keeps its original payload. Only the optional trip soft reference is allowed (EDR-396). */
     fun submit(envelope: FuelingEnvelope, fuelingId: String, input: FuelingSubmitInput): EnterpriseOperation {
         val id = identity(fuelingId)
         val checked = check(input)
@@ -183,7 +184,10 @@ object FuelingOperations {
                 "entity" to SyncJson.Object(mapOf("type" to text(ENTITY), "id" to text(id), "expected_revision" to SyncJson.Null)),
                 "occurred_at" to text(EnterpriseTime.formatInstant(declared.occurredAt)), "entry_zone" to text(declared.entryZone),
                 "device_offset_seconds" to SyncJson.Integer(declared.deviceOffsetSeconds.toString()),
-                "depends_on" to SyncJson.Array(emptyList()), "soft_references" to SyncJson.Array(emptyList()),
+                "depends_on" to SyncJson.Array(emptyList()),
+                "soft_references" to SyncJson.Array(listOfNotNull(envelope.linkedTripId?.let { trip ->
+                    SyncJson.Object(mapOf("type" to text("trip"), "id" to text(identity(trip))))
+                })),
                 "attachments" to SyncJson.Array(emptyList()), "payload" to SyncJson.Object(payload),
             ))
             EnterpriseOperation.seal(CanonicalJson.encode(root, CanonicalJson.MAX_OPERATION_DEPTH), envelope.binding)
@@ -214,9 +218,11 @@ object FuelingOperations {
             required(fields, "payment_method"), reading, field(fields, "missing_reading_reason"), placeKind, placeName,
             field(fields, "trip_id"), field(fields, "contracted_supplier_id"))
         val checked = check(input)
-        if (checked.unsupported || operation.attachments.isNotEmpty() || operation.dependsOn.isNotEmpty() || operation.softReferences.isNotEmpty())
+        val link = operation.softReferences.singleOrNull()?.takeIf { it.type == "trip" }
+        if (checked.unsupported || operation.attachments.isNotEmpty() || operation.dependsOn.isNotEmpty() ||
+            operation.softReferences.isNotEmpty() && link == null)
             throw unsupported()
         return FuelingFact(operation.operationId, operation.declaration, entity.reference.id, input.assetId, input.responsibleEmployeeId,
-            checked.quantity, checked.amounts, checked.fill, checked.payer, checked.payment, checked.evidence, checked.placeName)
+            checked.quantity, checked.amounts, checked.fill, checked.payer, checked.payment, checked.evidence, checked.placeName, link?.id)
     }
 }

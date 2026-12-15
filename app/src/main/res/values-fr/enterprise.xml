@@ -83,4 +83,7 @@
     <string name="enterprise_context_my_companies">Voir mes entreprises</string>
     <string name="enterprise_context_close">Fermer la sélection</string>
     <string name="enterprise_context_reconfirm">Confirmer l’accès</string>
+    <string name="enterprise_cost_trip_choice">Associer au trajet commencé le %1$s</string>
+    <string name="enterprise_cost_trip_changed">Trajet indisponible. Décochez pour enregistrer sans association.</string>
+    <string name="enterprise_cost_trip_requested">Association au trajet demandée</string>
 </resources>

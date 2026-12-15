@@ -271,6 +271,13 @@ flowchart LR
 
 ### 4.9 Fueling with receipt capture
 
+**Optional trip on a fueling or expense (B-BR-EMP-633, BUC-EMP-344).** On Android the selected vehicle
+can offer the driver's open trip with its local start date and time. The checkbox starts clear. Changing
+vehicles clears the choice. A trip that closes before saving requires the driver to deselect it or cancel.
+Offline, the signed operation keeps the explicit choice across a restart. Delivery waits for a pending
+start first. A missing or incompatible trip leaves the cost in review and its receipt on the device.
+The separate closing summary cannot assign costs based on time. Corrections leave the original choice intact.
+
 **Current Android photo return.** A system camera or image picker can cover the app completely. The screen
 withdraws its sessions and local handles as on any background transition. For a pending picker alone, the
 current trip photo target or fueling or expense editor stays in memory. Returning to the same company, account,

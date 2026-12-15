@@ -83,4 +83,7 @@
     <string name="enterprise_context_my_companies">View my companies</string>
     <string name="enterprise_context_close">Close selection</string>
     <string name="enterprise_context_reconfirm">Confirm access</string>
+    <string name="enterprise_cost_trip_choice">Link to trip started on %1$s</string>
+    <string name="enterprise_cost_trip_changed">Trip unavailable. Uncheck to save without a link.</string>
+    <string name="enterprise_cost_trip_requested">Trip link requested</string>
 </resources>

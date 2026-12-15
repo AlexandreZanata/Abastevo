@@ -41,6 +41,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.enterprise.CostTripPicker
+import com.anpfuel.application.enterprise.trip.TripCostOption
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
 import com.anpfuel.app.ui.enterprise.attachment.canSendRecord
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
@@ -105,6 +107,7 @@ private sealed interface FuelingMode {
         val reading = mutableStateOf("")
         val reason = mutableStateOf("")
         val place = mutableStateOf("")
+        var linkedTripId by mutableStateOf<String?>(null)
     }
     class Receipt(val fuelingId: String) : FuelingMode, ReceiptEditor {
         override val area = ReceiptEditor.Area.FUELING
@@ -195,7 +198,7 @@ internal fun FuelingPanel(
                 }
             } else when (current) {
                 is FuelingMode.Form -> item {
-                    FuelingFormCard(current, state.busy, capture, feedback = { Feedback(state, connected) }, warnings = warnings,
+                    FuelingFormCard(current, state.tripOptions, state.busy, capture, feedback = { Feedback(state, connected) }, warnings = warnings,
                         onChange = { onPick(); mode = FuelingMode.Picker },
                         onCancel = { capture?.reset?.invoke(); mode = FuelingMode.Home }) { form, draft -> onSave(current.target.choice, form, draft) }
                 }
@@ -230,7 +233,7 @@ private fun Feedback(state: FuelingViewState, connected: Boolean) {
     if (state.busy) CircularProgressIndicator()
     val refusal = state.attachmentRefusal
     val message = when {
-        state.saveFailed -> R.string.enterprise_fuelings_save_failed
+        state.saveFailed || state.tripUnavailable -> R.string.enterprise_fuelings_save_failed
         state.captureInvalid -> R.string.enterprise_fuelings_capture_invalid
         state.responsibleUnknown -> R.string.enterprise_fuelings_responsible_unknown
         state.sendFailed -> R.string.enterprise_fuelings_send_failed
@@ -328,6 +331,7 @@ private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterpri
     FuelingCard(Modifier.testTag("enterprise-fueling-detail")) {
         Text(stringResource(productText(fact.quantity.product)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(formatted(fact.declared.occurredAt))
+        if (fact.linkedTripId != null && view.code != "ORPHAN_REFERENCE") Text(stringResource(R.string.enterprise_cost_trip_requested))
         Text(stringResource(R.string.enterprise_fuelings_quantity_value, decimal(fact.quantity.amount, 3), stringResource(unitText(fact.quantity.unit))))
         Text(stringResource(R.string.enterprise_fuelings_paid_value, decimal(fact.amounts.paid, 2)), modifier = Modifier.testTag("enterprise-fueling-detail-paid"))
         fact.amounts.discount?.let { Text(stringResource(R.string.enterprise_fuelings_discount_value, decimal(it, 2))) }
@@ -374,7 +378,7 @@ private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterpri
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-add-receipt")) {
             Text(stringResource(R.string.enterprise_fuelings_add_receipt))
         }
-        if (canSendRecord(view.sync, receipts)) OutlinedButton(onClick = onSend, enabled = connected && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-send")) {
+        if (view.code != "ORPHAN_REFERENCE" && canSendRecord(view.sync, receipts)) OutlinedButton(onClick = onSend, enabled = connected && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-send")) {
             Text(stringResource(R.string.enterprise_fuelings_send_now))
         }
     }
@@ -390,10 +394,13 @@ private fun Choice(text: String, selected: Boolean, tag: String, onSelect: () ->
 }
 
 @Composable
-private fun FuelingFormCard(editor: FuelingMode.Form, busy: Boolean, capture: ReceiptCaptureUi?,
+private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCostOption>, busy: Boolean, capture: ReceiptCaptureUi?,
     feedback: @Composable () -> Unit, warnings: (FuelingForm) -> FuelingWarnings, onChange: () -> Unit,
     onCancel: () -> Unit, onSave: (FuelingForm, ReceiptDraft?) -> Unit) {
     val target = editor.target
+    val trip = tripOptions.singleOrNull { it.assetId == target.choice.assetId }
+    val selection = editor.linkedTripId
+    val available = selection == null || selection == trip?.tripId
     var product by editor.product
     var quantity by editor.quantity
     var paid by editor.paid
@@ -411,14 +418,17 @@ private fun FuelingFormCard(editor: FuelingMode.Form, busy: Boolean, capture: Re
             val m = target.meters[meter]
             TripCapture.Reading(m, if (m.kind == MeterKind.ODOMETER) MeterEntryForm.KM else MeterEntryForm.HOURS, raw.replace(',', '.'))
         }
-    val form = capture1?.takeIf { quantity.isNotBlank() && paid.isNotBlank() }?.let {
+    val form = capture1?.takeIf { available && quantity.isNotBlank() && paid.isNotBlank() }?.let {
         FuelingForm(product, quantity, paid, discount.takeIf { d -> d.isNotBlank() }, price.takeIf { p -> p.isNotBlank() }, fill, payer, payment, it,
-            place.takeIf { p -> p.isNotBlank() })
+            place.takeIf { p -> p.isNotBlank() }, linkedTripId = selection)
     }
     FuelingCard(Modifier.testTag("enterprise-fueling-form")) {
         Text(stringResource(R.string.enterprise_fuelings_form_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.enterprise_fuelings_asset_chosen, target.label), modifier = Modifier.testTag("enterprise-fueling-chosen"))
         TextButton(onClick = onChange, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_fuelings_change_asset)) }
+        CostTripPicker(trip?.takeIf { available }?.let { formatted(it.startedAt) }, selection != null, !busy) { checked ->
+            editor.linkedTripId = if (checked) trip?.tripId else null
+        }
         Text(stringResource(R.string.enterprise_fuelings_product), style = MaterialTheme.typography.titleSmall)
         target.products.forEach { p -> Choice(stringResource(productText(p)), product == p, "enterprise-fueling-product-${p.name}") { product = p } }
         val unit = stringResource(unitText(product.unit))
