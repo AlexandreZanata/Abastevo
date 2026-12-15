@@ -1567,7 +1567,7 @@ def employee_checks(browser, origin, dsn):
     assert first_name not in page.locator("#workspace").inner_text(), "Prior organization employee survived the switch"
     expect(page.locator("#subscription-status")).to_have_text("Nenhum plano empresarial registrado.")
     expect(page.locator("#subscription-list")).not_to_contain_text("Plano sintético do navegador")
-    expect(page.locator("#data-usage")).to_contain_text("Nenhuma franquia de API vigente.")
+    expect(page.locator("#data-usage")).to_contain_text("Esta empresa ainda não tem acesso à API de dados.")
     expect(page.locator("#data-keys")).not_to_contain_text("Chave sintética")
     expect(page.locator("#data-secret")).to_have_value("")
     page.locator("#organization-select").select_option(org_id)
