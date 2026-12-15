@@ -1,4 +1,5 @@
 import { ApiError, type CompanyTransport } from './api.js';
+import { stockTanks } from './stock.js';
 import { FleetApi } from './fleet.js';
 import { type Authority, isUuid, record } from './model.js';
 
@@ -83,6 +84,7 @@ export interface WorkOrderItem {
 }
 
 export interface StockTankItem {
+  state: 'ACTIVE' | 'ARCHIVED';
   id: string;
   name: string;
   product: string;
@@ -149,7 +151,8 @@ export interface IntelligenceSource {
   saveWorkOrder(orgId: string, payload: Record<string, unknown>): Promise<void>;
   listTanks(orgId: string): Promise<{ tanks: StockTankItem[] }>;
   saveTank(orgId: string, payload: Record<string, unknown>): Promise<void>;
-  recordMovement(orgId: string, payload: Record<string, unknown>): Promise<void>;
+  movements(orgId:string, tank:string, signal?:AbortSignal):Promise<Record<string, unknown>>;
+  recordMovement(orgId:string, payload:Record<string, unknown>, signal?:AbortSignal):Promise<Record<string, unknown>>;
   listConsolidation(orgId: string): Promise<{ grants: ConsolidationGrantItem[] }>;
 }
 
@@ -338,29 +341,20 @@ export class IntelligenceApi implements IntelligenceSource {
 
   async listTanks(orgId: string): Promise<{ tanks: StockTankItem[] }> {
     const res = await this.api.privatePost(`/v1/orgs/${orgId}/stock/tanks/list`, {});
-    const raw = Array.isArray(res.tanks) ? res.tanks : [];
-    return {
-      tanks: raw.map((item) => {
-        const r = record(item) ?? {};
-        return {
-          id: String(r.id ?? ''),
-          name: String(r.name ?? ''),
-          product: String(r.product ?? ''),
-          unit: String(r.unit ?? ''),
-          quantityMilli: Number(r.quantity_milli ?? 0),
-          valueCentavos: Number(r.value_centavos ?? 0),
-          allowNegative: Boolean(r.allow_negative),
-        };
-      }),
-    };
+    return {tanks:stockTanks(res)};
+  }
+
+  movements(orgId:string, tank:string, signal?:AbortSignal) {
+    if (!isUuid(tank)) throw new ApiError('invalid');
+    return this.api.privatePost(`/v1/orgs/${orgId}/stock/movements/list`, {tank_id:tank}, signal);
   }
 
   async saveTank(orgId: string, payload: Record<string, unknown>): Promise<void> {
     await this.api.privatePost(`/v1/orgs/${orgId}/stock/tanks/save`, payload);
   }
 
-  async recordMovement(orgId: string, payload: Record<string, unknown>): Promise<void> {
-    await this.api.privatePost(`/v1/orgs/${orgId}/stock/movements/record`, payload);
+  recordMovement(orgId:string, payload:Record<string, unknown>, signal?:AbortSignal) {
+    return this.api.privatePost(`/v1/orgs/${orgId}/stock/movements/record`, payload, signal);
   }
 
   async listConsolidation(orgId: string): Promise<{ grants: ConsolidationGrantItem[] }> {
@@ -560,14 +554,6 @@ export class IntelligenceController {
   async createTank(operationId: string, name: string, product: string, unit: string, capacityMilli: number): Promise<void> {
     await this.#command('Salvando tanque interno…', 'Tanque interno salvo.',
       orgId => this.source.saveTank(orgId, { schema_version: 1, operation_id: operationId, name, product, unit, capacity_milli: capacityMilli }));
-  }
-
-  async receiveStock(operationId: string, tankId: string, product: string, unit: string, quantityMilli: number, amountCentavos: number): Promise<void> {
-    await this.#command('Registrando entrada em tanque…', 'Entrada em tanque registrada.',
-      orgId => this.source.recordMovement(orgId, {
-        schema_version: 1, operation_id: operationId, tank_id: tankId, kind: 'RECEIPT',
-        product, unit, quantity_milli: quantityMilli, amount_centavos: amountCentavos,
-      }));
   }
 
   async createWorkOrder(operationId: string, assetId: string, kind: string, description: string): Promise<void> {

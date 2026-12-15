@@ -18,6 +18,7 @@ async function signedIn(withOverview = false) {
     if (path.endsWith('/session/read') && init.headers['X-CSRF'] === undefined) return json({ error: { code: 'UNAUTHENTICATED' } }, 401);
     if (path.endsWith('/keys/login')) return json(proof);
     if (path.includes('/org-access/session/')) return json({ ...view, csrf_token: csrf });
+    if (withOverview && path.endsWith('/stock/tanks/list')) return json({data_mode:'SYNTHETIC',tanks:[]});
     if (withOverview && path.endsWith('/intelligence/kpis/overview')) {
       return json({ data_mode: 'SYNTHETIC', overview: { dimension: 'ORG', include_pending: false, values: [] } });
     }
@@ -34,7 +35,7 @@ const ACCEPTED = [
   `/v1/orgs/${org}/intelligence/kpis/overview`, `/v1/orgs/${org}/intelligence/findings/list`, `/v1/orgs/${org}/intelligence/findings/decide`,
   `/v1/orgs/${org}/audit/events/list`, `/v1/orgs/${org}/maintenance/plans/list`, `/v1/orgs/${org}/maintenance/work-orders/list`,
   `/v1/orgs/${org}/maintenance/work-orders/save`, `/v1/orgs/${org}/stock/tanks/list`, `/v1/orgs/${org}/stock/tanks/save`,
-  `/v1/orgs/${org}/stock/movements/record`, `/v1/orgs/${org}/consolidation/grants/list`,
+  `/v1/orgs/${org}/stock/movements/list`, `/v1/orgs/${org}/stock/movements/record`, `/v1/orgs/${org}/consolidation/grants/list`,
   `/v1/orgs/${org}/station-agreements/list`, `/v1/orgs/${org}/station-agreements/propose`, `/v1/orgs/${org}/station-agreements/${id}/read`,
   `/v1/orgs/${org}/station-agreements/${id}/suspend`, `/v1/orgs/${org}/station-agreements/${id}/end`,
   `/v1/orgs/${org}/fueling-authorizations/list`, `/v1/orgs/${org}/fueling-authorizations/issue`, `/v1/orgs/${org}/fueling-authorizations/${id}/cancel`,
@@ -44,7 +45,7 @@ const ACCEPTED = [
 const REFUSED = [
   `/v1/orgs/${org}/intelligence/kpis/overviews`, `/v1/orgs/${org}/intelligence/findings/review/list`, `/v1/orgs/${org}/intelligence/settings/save`,
   `/v1/orgs/${org}/audit/events/list?limit=500`, `/v1/orgs/${org}/audit/events/export`, `/v1/orgs/${org}/maintenance/plans/save`,
-  `/v1/orgs/${org}/maintenance/work-orders/review/decide`, `/v1/orgs/${org}/maintenance/requests/mine`, `/v1/orgs/${org}/stock/movements/list`,
+  `/v1/orgs/${org}/maintenance/work-orders/review/decide`, `/v1/orgs/${org}/maintenance/requests/mine`, `/v1/orgs/${org}/stock/movements/list/`, `/v1/orgs/${org}/stock/movements/lists`,
   `/v1/orgs/${org}/stock/tanks/list/`, `/v1/orgs/${org}/consolidation/grants/save`,
   `/v1/orgs/${org}/station-agreements/${id}/accept`, `/v1/orgs/${org}/station-agreements/not-an-identifier/read`, `/v1/orgs/${org}/station-agreements/${id}/read/x`,
   `/v1/orgs/${org}/fueling-authorizations/${id}/read`, `/v1/orgs/${org}/fueling-authorizations/${id}/redeem`, `/v1/orgs/${org}/fueling-redemptions/confirm`,
@@ -69,11 +70,11 @@ test('every IntelligenceApi and AgreementsApi call reaches the server through th
   const intel = new IntelligenceApi(api), agreements = new AgreementsApi(api);
   await intel.kpiOverview(org, 'ORG', false); await intel.listFindings(org); await intel.decideFinding(org, {}); await intel.listAudit(org);
   await intel.listPlans(org); await intel.listWorkOrders(org); await intel.saveWorkOrder(org, {}); await intel.listTanks(org);
-  await intel.saveTank(org, {}); await intel.recordMovement(org, {}); await intel.listConsolidation(org);
+  await intel.saveTank(org, {}); await intel.movements(org, id); await intel.recordMovement(org, {}); await intel.listConsolidation(org);
   await agreements.listAgreements(org); await agreements.readAgreement(org, id); await agreements.proposeAgreement(org, {});
   await agreements.applyAgreement(org, id, 'SUSPEND', {}); await agreements.applyAgreement(org, id, 'END', {});
   await agreements.listAuthorizations(org); await agreements.issueAuthorization(org, {}); await agreements.cancelAuthorization(org, id, {});
   await agreements.listRedemptions(org);
-  assert.equal(calls.length, 20);
+  assert.equal(calls.length, 21);
   assert.deepEqual([...calls].sort(), [...ACCEPTED].sort());
 });
