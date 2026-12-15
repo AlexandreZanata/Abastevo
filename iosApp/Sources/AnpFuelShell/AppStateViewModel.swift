@@ -96,6 +96,7 @@ public final class AppStateViewModel: ObservableObject {
 
     private let store: IosLocalStore
     let vehicleDetails = VehicleDetailsStore()
+    @Published private(set) var vehicleDetailsRevision = UUID()
     @Published private var vehicleOwnerGeneration = UUID()
     let savedMapStore: SavedMapStore
     @Published private var savedMapInventory = SavedMapInventory()
@@ -295,6 +296,16 @@ public final class AppStateViewModel: ObservableObject {
             case .name:
                 return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
             }
+        }
+    }
+
+    var communityExpiryDates: [Date] {
+        communityExpiries.values.map { Date(timeIntervalSince1970: Double($0)) }.sorted()
+    }
+
+    var standardTankOffers: [CommunityPriceObservation] {
+        visibleCommunityFeed.filter {
+            $0.condition == .standard && $0.product.unitWire == "L" && communityExpiries[$0.id] != nil
         }
     }
 
@@ -1283,6 +1294,7 @@ public final class AppStateViewModel: ObservableObject {
                 throw VehicleEditorError.storageUnavailable
             }
             snapshot = next
+            vehicleDetailsRevision = UUID()
             if previous.preference.priceDropAlertEnabled && !edited.preference.priceDropAlertEnabled {
                 anpSurvey.cancelVehiclePriceDrop(vehicleId: edited.vehicle.id)
             }

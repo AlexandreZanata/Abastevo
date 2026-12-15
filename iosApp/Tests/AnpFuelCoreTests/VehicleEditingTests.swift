@@ -247,6 +247,97 @@ final class VehicleEditingTests: XCTestCase {
         ))
     }
 
+    // MARK: BR-023 / BR-024
+
+    private func tankVehicle(fuel: FuelProduct = .gasolineRegular, volume: Int64 = 44_998) -> VehicleRecord {
+        VehicleRecord(id: "tank", name: "Example", propulsion: .flex, primaryFuel: fuel, tankCapacityMilliLiters: volume)
+    }
+
+    func testTankUsesPreferredStationThenCheapestThenMinimumAndRoundsOnce() throws {
+        let week = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-06-14", endIso: "2026-06-20"))
+        let preference = VehiclePricePreference(stationCNPJ: station)
+        let average = AnpMunicipalityAverage(
+            state: .SP, municipality: city.name, product: .gasolineRegular, stationCount: 3,
+            unit: "R$/L", averageMilli: 5_010, minimumMilli: 4_900, maximumMilli: 5_900
+        )
+        let preferred = price(cnpj: station, fuel: .gasolineRegular, amount: 5_001)
+        let cheaper = price(cnpj: "12345678000195", fuel: .gasolineRegular, amount: 5_000)
+        let wrongFuel = price(cnpj: station, fuel: .ethanol, amount: 3_000)
+        let rows = AnpWeekRows(week: week, averages: [average], stations: [wrongFuel, cheaper, preferred])
+        let chosen = try XCTUnwrap(TankFillUseCase.vehicleEstimate(
+            vehicle: tankVehicle(), preference: preference, city: city, rows: rows
+        ))
+        XCTAssertEqual(chosen.source, .specific)
+        XCTAssertEqual(chosen.station, preferred)
+        XCTAssertEqual(chosen.totalCentavos, 22_503, "225.034998 rounds to 225.03 without a milli-BRL intermediate")
+        let fallback = try XCTUnwrap(TankFillUseCase.vehicleEstimate(
+            vehicle: tankVehicle(volume: 45_001), preference: preference, city: city,
+            rows: AnpWeekRows(week: week, averages: [average], stations: [cheaper, wrongFuel])
+        ))
+        XCTAssertEqual(fallback.source, .cheapest)
+        XCTAssertEqual(fallback.station, cheaper)
+        XCTAssertEqual(fallback.totalCentavos, 22_501, "225.005 rounds up")
+        let minimum = try XCTUnwrap(TankFillUseCase.vehicleEstimate(
+            vehicle: tankVehicle(), preference: preference, city: city,
+            rows: AnpWeekRows(week: week, averages: [average], stations: [wrongFuel])
+        ))
+        XCTAssertEqual(minimum.source, .minimum)
+        XCTAssertEqual(minimum.unitMilli, 4_900)
+        XCTAssertNil(minimum.station)
+        XCTAssertNil(TankFillUseCase.vehicleEstimate(
+            vehicle: tankVehicle(), preference: preference, city: Municipality(ibgeCode: "5103403", name: "Cuiabá", state: .MT), rows: rows
+        ))
+    }
+
+    func testTankRetainsStableTiesAndRejectsIncompatibleUnitsAndMissingPrices() throws {
+        let week = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-06-14", endIso: "2026-06-20"))
+        let first = price(cnpj: "12345678000195", fuel: .gasolineRegular, amount: 5_100)
+        let second = price(cnpj: station, fuel: .gasolineRegular, amount: 5_100)
+        let rows = AnpWeekRows(week: week, averages: [], stations: [first, second])
+        let preference = VehicleLocalDetails().preference
+        let result = TankFillUseCase.vehicleEstimate(vehicle: tankVehicle(), preference: preference, city: city, rows: rows)
+        XCTAssertEqual(result?.station, first)
+        XCTAssertEqual(result?.source, .cheapest)
+        let electric = VehicleRecord(id: "ev", name: "EV", propulsion: .electric, primaryFuel: .gasolineRegular, tankCapacityMilliLiters: 40_000)
+        for vehicle in [electric, tankVehicle(volume: 0), tankVehicle(volume: .max), tankVehicle(fuel: .cng), tankVehicle(fuel: .lpgP13)] {
+            let candidates = AnpWeekRows(week: week, averages: [], stations: [price(cnpj: station, fuel: vehicle.primaryFuel, amount: 5_100)])
+            XCTAssertNil(TankFillUseCase.vehicleEstimate(vehicle: vehicle, preference: preference, city: city, rows: candidates))
+        }
+        for unit in ["M3", "KG_13", "L"] {
+            let average = AnpMunicipalityAverage(
+                state: .SP, municipality: city.name, product: .gasolineRegular, stationCount: 2,
+                unit: unit, averageMilli: 5000, minimumMilli: unit == "L" ? nil : 4000, maximumMilli: 5500
+            )
+            XCTAssertNil(TankFillUseCase.vehicleEstimate(
+                vehicle: tankVehicle(), preference: preference, city: city, rows: AnpWeekRows(week: week, averages: [average])
+            ))
+        }
+    }
+
+    func testTankDirectionsRequireOneMatchingStationAndAnAdmittedPin() throws {
+        let week = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-06-14", endIso: "2026-06-20"))
+        let rows = AnpWeekRows(week: week, averages: [], stations: [price(cnpj: station, fuel: .gasolineRegular, amount: 5_100)])
+        let result = try XCTUnwrap(TankFillUseCase.vehicleEstimate(
+            vehicle: tankVehicle(), preference: VehiclePricePreference(), city: city, rows: rows
+        ))
+        func directory(_ tier: CoordinatePinTier, cityCode: String, cnpj: String) -> StationRecord {
+            StationRecord(
+                id: "10000000-0000-4000-8000-000000000001", cnpj: cnpj, name: "Example",
+                brand: "", address: "", neighborhood: "", municipalityCode: cityCode, latitude: -23.5, longitude: -46.6,
+                pinTier: tier, officialPricesMilli: [:], officialDateLabel: "", communityObservations: []
+            )
+        }
+        let match = directory(.reviewed, cityCode: city.ibgeCode, cnpj: "11.222.333/0001-81")
+        XCTAssertEqual(result.routeStation(in: [match], city: city), match)
+        XCTAssertTrue(result.needsDirectoryLookup(in: [], city: city))
+        XCTAssertFalse(result.needsDirectoryLookup(in: [match, match], city: city))
+        XCTAssertFalse(result.needsDirectoryLookup(in: [directory(.cityCentroid, cityCode: city.ibgeCode, cnpj: station)], city: city))
+        XCTAssertNil(result.routeStation(in: [match, match], city: city))
+        XCTAssertNil(result.routeStation(in: [directory(.cityCentroid, cityCode: city.ibgeCode, cnpj: station)], city: city))
+        XCTAssertNil(result.routeStation(in: [directory(.reviewed, cityCode: "5103403", cnpj: station)], city: city))
+        XCTAssertNil(result.routeStation(in: [directory(.reviewed, cityCode: city.ibgeCode, cnpj: "12345678000195")], city: city))
+    }
+
     private func price(cnpj: String, fuel: FuelProduct, amount: Int64) -> AnpStationWeekPrice {
         AnpStationWeekPrice(
             cnpj: cnpj, tradeName: nil, legalName: nil, brand: nil, address: "",

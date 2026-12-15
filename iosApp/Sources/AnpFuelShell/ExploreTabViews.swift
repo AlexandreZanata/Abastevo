@@ -30,6 +30,9 @@ public struct ExploreRootView: View {
                         onSelect: { viewModel.selectFuel($0) }
                     )
 
+                    VehicleTankCarousel(app: viewModel, survey: viewModel.anpSurvey)
+                        .padding(.horizontal, 16)
+
                     priceControls
                         .padding(.horizontal, 16)
                     if communitySelected {
@@ -40,9 +43,11 @@ public struct ExploreRootView: View {
                             .padding(.horizontal, 16)
                     }
 
-                    if viewModel.snapshot.selectedFuel.unitWire == "L" {
-                        tankFillCalculatorCard
-                            .padding(.horizontal, 16)
+                    if communitySelected, viewModel.snapshot.selectedFuel.unitWire == "L" {
+                        TimelineView(.explicit(([Date()] + viewModel.communityExpiryDates).sorted())) { _ in
+                            tankFillCalculatorCard
+                                .padding(.horizontal, 16)
+                        }
                     }
 
                     discoveryShortcutsGrid
@@ -90,10 +95,8 @@ public struct ExploreRootView: View {
     }
 
     private var tankFillCalculatorCard: some View {
-        let fuel = viewModel.snapshot.selectedFuel
-        let stationPrices: [StationPrice] = viewModel.sortedStations.compactMap { st in
-            guard let price = viewModel.communityObservation(stationId: st.id, product: fuel) else { return nil }
-            return StationPrice(station: st.name, unitMilli: price.amountMilli)
+        let stationPrices = viewModel.standardTankOffers.map { price in
+            StationPrice(station: price.stationName, unitMilli: price.amountMilli)
         }
         let capacity = Measurement(value: tankLitersDouble, unit: UnitVolume.liters)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
@@ -101,12 +104,16 @@ public struct ExploreRootView: View {
         let cheapestFill = try? TankFillUseCase.fillCheapest(prices: stationPrices, capacityMilliLiters: ml)
 
         return EnergiaCard {
+            Text(String(localized: "android.feed_unit_litre"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
             HStack {
                 Text(String(localized: "explore.tank.title", defaultValue: "Tank fill estimate (\(capacity))"))
                     .font(.subheadline.bold())
                 Spacer()
-                Stepper("", value: $tankLitersDouble, in: 10...120, step: 5)
+                Stepper(String(localized: "android.vehicle_tank_capacity_hint"), value: $tankLitersDouble, in: 10...120, step: 5)
                     .labelsHidden()
+                    .accessibilityValue(capacity)
             }
             if let fill = cheapestFill {
                 HStack {
@@ -598,6 +605,288 @@ public struct MasterFaqSheetView: View {
             Text(a).font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
+    }
+}
+
+private struct VehicleTankRow: Identifiable, Sendable {
+    let vehicle: VehicleRecord
+    let details: VehicleLocalDetails?
+    let estimate: VehicleTankEstimate?
+    var id: String { vehicle.id }
+}
+
+private struct VehicleTankInput: Equatable, Sendable {
+    let owner: VehicleEditorContext
+    let revision: UUID
+    let vehicles: [VehicleRecord]
+    let city: Municipality?
+    let week: AnpSurveyWeekRef?
+    let averages: [AnpMunicipalityAverage]
+    let stations: [AnpStationWeekPrice]
+    let inBackground: Bool
+    let readingStations: Bool
+
+    func read(from store: VehicleDetailsStore) -> [VehicleTankRow] {
+        let rows = week.map { AnpWeekRows(week: $0, averages: averages, stations: stations) }
+        var cards: [VehicleTankRow] = []
+        for vehicle in vehicles {
+            guard !Task.isCancelled else { return [] }
+            let details = try? store.load(id: vehicle.id, scope: owner.scope)
+            var estimate: VehicleTankEstimate?
+            if let details, let city, let rows {
+                estimate = TankFillUseCase.vehicleEstimate(
+                    vehicle: vehicle, preference: details.preference, city: city, rows: rows
+                )
+            }
+            cards.append(VehicleTankRow(vehicle: vehicle, details: details, estimate: estimate))
+        }
+        return cards
+    }
+}
+
+/// BR-024. Vehicle pricing always follows the displayed ANP survey, even on the Community feed.
+@MainActor
+private struct VehicleTankCarousel: View {
+    @ObservedObject var app: AppStateViewModel
+    @ObservedObject var survey: AnpSurveyModel
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.locale) private var locale
+    @State private var loaded: (input: VehicleTankInput, cards: [VehicleTankRow])?
+    @State private var routeTarget: StationRecord?
+    @State private var pendingRouteID: String?
+    @State private var failedRouteID: String?
+
+    private var input: VehicleTankInput {
+        VehicleTankInput(
+            owner: app.vehicleEditorContext, revision: app.vehicleDetailsRevision,
+            vehicles: app.snapshot.vehicles.filter { $0.propulsion.supportsFuel },
+            city: app.selectedMunicipality, week: survey.displayWeek,
+            averages: survey.cityAverages, stations: survey.displayStations,
+            inBackground: phase == .background, readingStations: survey.readingStations
+        )
+    }
+
+    var body: some View {
+        let request = input
+        VStack(alignment: .leading, spacing: 0) {
+            if request.vehicles.isEmpty {
+                communityHero
+            } else if let loaded, loaded.input == request {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(loaded.cards) { row in
+                            card(row, city: request.city, week: request.week)
+                                .containerRelativeFrame(.horizontal) { width, _ in
+                                    loaded.cards.count == 1 ? width : width * 0.85
+                                }
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(.hidden)
+            } else {
+                ProgressView(String(localized: "android.home_tank_fill_cost_title"))
+                    .frame(maxWidth: .infinity, minHeight: 202)
+            }
+        }
+        .task(id: request) {
+            pendingRouteID = nil
+            failedRouteID = nil
+            loaded = nil
+            guard !request.vehicles.isEmpty, !request.inBackground, !request.readingStations else { return }
+            let store = app.vehicleDetails
+            let worker = Task.detached(priority: .userInitiated) { request.read(from: store) }
+            let cards = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
+            guard !Task.isCancelled, input == request else { return }
+            loaded = (request, cards)
+        }
+        .task(id: pendingRouteID) { await resolvePendingRoute() }
+        .sheet(item: $routeTarget) { target in
+            NativeRouteSheetView(viewModel: app, station: target, source: .anp)
+        }
+    }
+
+    private var communityHero: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            (Text(String(localized: "android.home_hero_title")) + Text(" ") +
+                Text(String(localized: "android.home_hero_title_accent")).foregroundColor(AbastevoTheme.accentDark))
+                .font(.title2.bold())
+            Text(String(localized: "android.home_hero_description")).font(.subheadline)
+            ViewThatFits(in: .horizontal) {
+                HStack { communityActions }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading) { communityActions }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 202, alignment: .leading)
+        .foregroundStyle(AbastevoTheme.paper)
+        .background(AbastevoTheme.chromeControl, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    @ViewBuilder
+    private var communityActions: some View {
+        Button { app.activeSheet = .capturePrice } label: {
+            Label(String(localized: "android.home_hero_contribute"), systemImage: "camera.fill").frame(minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(AbastevoTheme.accentLight)
+        Button { app.activeSheet = .vehiclesLedger } label: {
+            Label(String(localized: "android.profile_tool_vehicles_title"), systemImage: "car.fill").frame(minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    private func card(_ row: VehicleTankRow, city: Municipality?, week: AnpSurveyWeekRef?) -> some View {
+        let total = row.estimate.map { LedgerFormat.money($0.totalCentavos) }
+            ?? String(localized: "android.home_tank_fill_cost_unavailable")
+        let volume = LedgerUnits.formatScaled(row.vehicle.tankCapacityMilliLiters, fractionDigits: 3, locale: locale)
+        return VStack(alignment: .leading, spacing: 8) {
+            Button { app.activeSheet = .vehiclesLedger } label: {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    thumbnail(row).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(String(localized: "android.home_tank_fill_cost_title")).font(.caption)
+                        Text(total).font(.title2.bold()).monospacedDigit()
+                        Text(String(
+                            format: String(localized: "android.home_tank_fill_cost_vehicle_format"),
+                            row.vehicle.name, volume
+                        ))
+                        .font(.headline)
+                        Text(row.vehicle.primaryFuel.localizedName).font(.subheadline)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(String(localized: "android.profile_tool_vehicles_title"))
+            if let week {
+                Text(String(localized: "android.home_source_anp") + " · " + AnpWeekText.compact(week))
+                    .font(.caption)
+            }
+            priceDetails(row, city: city, week: week)
+            NavigationLink {
+                VehicleEditorView(viewModel: app, existing: row.vehicle)
+            } label: {
+                Label(String(localized: "android.vehicle_edit"), systemImage: "pencil").frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(AbastevoTheme.accentDark)
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 202, alignment: .leading)
+        .foregroundStyle(AbastevoTheme.paper)
+        .background(AbastevoTheme.chromeControl, in: RoundedRectangle(cornerRadius: 20))
+        .privacySensitive()
+    }
+
+    @ViewBuilder
+    private func thumbnail(_ row: VehicleTankRow) -> some View {
+        if let jpeg = row.details?.jpeg {
+            VehiclePhotoPreview(data: jpeg)
+                .frame(width: 80, height: 80)
+                .clipped()
+        } else {
+            Image(systemName: "car.fill").font(.largeTitle)
+                .frame(width: 80, height: 80)
+                .background(AbastevoTheme.darkElevated, in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
+
+    @ViewBuilder
+    private func priceDetails(_ row: VehicleTankRow, city: Municipality?, week: AnpSurveyWeekRef?) -> some View {
+        if row.details == nil {
+            Text(String(localized: "vehicle.storage_unavailable")).font(.footnote)
+        } else if row.vehicle.primaryFuel.unitWire != "L" {
+            Text(String(localized: "tank.vehicle.incompatible_unit")).font(.footnote)
+        } else if city == nil {
+            Button(String(localized: "android.feed_choose_city")) { app.activeSheet = .locationPicker }
+                .buttonStyle(.bordered)
+        } else if week == nil {
+            Button(String(localized: "anp.survey")) { app.activeSheet = .weekPicker }
+                .buttonStyle(.bordered)
+        } else if let estimate = row.estimate, let city {
+            if row.details?.preference.stationCNPJ != nil, estimate.source != .specific {
+                Text(String(localized: "tank.vehicle.preferred_missing")).font(.footnote)
+            }
+            Text(sourceLabel(estimate.source) + " · " + AbastevoTheme.formatBrlMilli(estimate.unitMilli) + "/L")
+                .font(.footnote)
+            if let station = estimate.station {
+                Text(String(format: String(localized: "android.home_tank_fill_cost_station_name"), station.displayName))
+                    .font(.subheadline)
+                routeControl(row, estimate: estimate, city: city)
+            }
+        } else {
+            Text(String(localized: "tank.vehicle.no_observation")).font(.footnote)
+        }
+    }
+
+    @ViewBuilder
+    private func routeControl(_ row: VehicleTankRow, estimate: VehicleTankEstimate, city: Municipality) -> some View {
+        let local = estimate.routeStation(in: app.stations, city: city)
+        if local != nil || (!app.isOfflineSimulation && estimate.needsDirectoryLookup(in: app.stations, city: city)) {
+            Button {
+                guard input == loaded?.input else { return }
+                failedRouteID = nil
+                if let target = estimate.routeStation(in: app.stations, city: city) {
+                    routeTarget = target
+                } else if estimate.needsDirectoryLookup(in: app.stations, city: city) {
+                    pendingRouteID = row.id
+                }
+            } label: {
+                HStack {
+                    if pendingRouteID == row.id { ProgressView() }
+                    Label(String(localized: "android.home_tank_fill_cost_go_to_station"), systemImage: "location.fill")
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AbastevoTheme.accentLight)
+            .disabled(pendingRouteID != nil)
+            if failedRouteID == row.id {
+                Text(String(localized: "map.route.destination_unverified")).font(.footnote)
+            }
+        } else {
+            Text(String(localized: "map.route.destination_unverified")).font(.footnote)
+        }
+    }
+
+    /// A page can omit the selected public CNPJ. Resolve only on a tap, with no vehicle or GPS data.
+    private func resolvePendingRoute() async {
+        guard let id = pendingRouteID else { return }
+        defer {
+            if !Task.isCancelled, pendingRouteID == id { pendingRouteID = nil }
+        }
+        guard let loaded, input == loaded.input, let city = loaded.input.city,
+              let estimate = loaded.cards.first(where: { $0.id == id })?.estimate,
+              let station = estimate.station, let cnpj = BrazilianCNPJ.normalized(station.cnpj),
+              estimate.needsDirectoryLookup(in: app.stations, city: city), !app.isOfflineSimulation else { return }
+        let dossier = try? await app.socialReadClient().fetchStationDossier(.legacyCNPJ(cnpj))
+        guard !Task.isCancelled, pendingRouteID == id, input == loaded.input, !app.isOfflineSimulation else { return }
+        guard let dossier, dossier.state == nil || dossier.state == city.state,
+              let target = estimate.routeStation(in: [dossier.station], city: city),
+              estimate.needsDirectoryLookup(in: app.stations, city: city) ||
+                estimate.routeStation(in: app.stations, city: city)?.id == target.id else {
+            failedRouteID = id
+            return
+        }
+        routeTarget = target
+    }
+
+    private func sourceLabel(_ source: VehicleTankEstimate.Source) -> String {
+        switch source {
+        case .specific: return String(localized: "android.vehicle_price_source_specific")
+        case .cheapest: return String(localized: "android.vehicle_price_source_cheapest")
+        case .minimum: return String(localized: "tank.vehicle.minimum")
+        }
     }
 }
 

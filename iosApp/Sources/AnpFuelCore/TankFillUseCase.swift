@@ -60,3 +60,74 @@ public enum TankFillUseCase {
         )
     }
 }
+
+/// BR-023. Only a station quote can identify a possible destination.
+public struct VehicleTankEstimate: Equatable, Sendable {
+    public enum Source: Equatable, Sendable { case specific, cheapest, minimum }
+
+    public let source: Source
+    public let station: AnpStationWeekPrice?
+    public let unitMilli: Int64
+    public let totalCentavos: Int64
+
+    private func directoryMatches(in directory: [StationRecord], city: Municipality) -> [StationRecord]? {
+        guard let station, station.matches(city), let cnpj = BrazilianCNPJ.normalized(station.cnpj) else { return nil }
+        return directory.filter {
+            $0.municipalityCode == city.ibgeCode && BrazilianCNPJ.normalized($0.cnpj) == cnpj
+        }
+    }
+
+    public func needsDirectoryLookup(in directory: [StationRecord], city: Municipality) -> Bool {
+        directoryMatches(in: directory, city: city)?.isEmpty == true
+    }
+
+    public func routeStation(in directory: [StationRecord], city: Municipality) -> StationRecord? {
+        guard let matches = directoryMatches(in: directory, city: city) else { return nil }
+        guard matches.count == 1, let match = matches.first, CommunityWire.isUuid(match.id),
+              MapStationRoute.pin(for: match) != nil else { return nil }
+        return match
+    }
+}
+
+extension TankFillUseCase {
+    /// Keep the selected survey and the vehicle fuel independent of the Explore filter.
+    public static func vehicleEstimate(
+        vehicle: VehicleRecord, preference: VehiclePricePreference, city: Municipality, rows: AnpWeekRows
+    ) -> VehicleTankEstimate? {
+        let volume = vehicle.tankCapacityMilliLiters
+        guard vehicle.propulsion.supportsFuel, vehicle.primaryFuel.unitWire == "L",
+              (1...PortableMoney.maxCapacityMilliLiters).contains(volume),
+              let quote = officialUnitPrice(
+                  rows: rows, city: city, product: vehicle.primaryFuel, station: preference.stationCNPJ
+              ) else { return nil }
+        // milli-BRL per litre × millilitres gives micro-BRL. Round once, directly to centavos.
+        let (micro, overflow) = quote.unitMilli.multipliedReportingOverflow(by: volume)
+        guard !overflow else { return nil }
+        let total = micro / 10_000 + (micro % 10_000 >= 5_000 ? 1 : 0)
+        return VehicleTankEstimate(
+            source: quote.source, station: quote.station, unitMilli: quote.unitMilli, totalCentavos: total
+        )
+    }
+
+    static func officialUnitPrice(
+        rows: AnpWeekRows, city: Municipality, product: FuelProduct, station: String?
+    ) -> (source: VehicleTankEstimate.Source, station: AnpStationWeekPrice?, unitMilli: Int64)? {
+        let range = PortableMoney.minMilli...PortableMoney.maxMilli
+        let preferred = station.flatMap(BrazilianCNPJ.normalized)
+        var cheapest: AnpStationWeekPrice?
+        for row in rows.stations where row.product == product && row.matches(city) && range.contains(row.priceMilli) {
+            if let preferred, BrazilianCNPJ.normalized(row.cnpj) == preferred {
+                return (.specific, row, row.priceMilli)
+            }
+            if row.priceMilli < (cheapest?.priceMilli ?? Int64.max) { cheapest = row }
+        }
+        if let cheapest { return (.cheapest, cheapest, cheapest.priceMilli) }
+        guard let average = rows.averages.first(where: { $0.product == product && $0.matches(city) }),
+              let minimum = average.minimumMilli, range.contains(minimum) else { return nil }
+        if product.unitWire == "L", let raw = average.unit {
+            let unit = raw.lowercased().filter { !$0.isWhitespace }
+            guard ["l", "litro", "litros", "r$/l", "r$/litro", "r$/litros"].contains(unit) else { return nil }
+        }
+        return (.minimum, nil, minimum)
+    }
+}

@@ -31,6 +31,13 @@ struct VehicleEditorView: View {
     @Environment(\.locale) private var locale
     @ObservedObject var viewModel: AppStateViewModel
     let existing: VehicleRecord?
+    @ObservedObject private var anp: AnpSurveyModel
+
+    init(viewModel: AppStateViewModel, existing: VehicleRecord?) {
+        self.viewModel = viewModel
+        self.existing = existing
+        self.anp = viewModel.anpSurvey
+    }
 
     @State private var draft = VehicleEditorDraft()
     @State private var photoChoice = VehiclePhotoChange.keep
@@ -135,7 +142,7 @@ struct VehicleEditorView: View {
                         Text(chosen).tag(Optional(chosen))
                     }
                     ForEach(choices) { station in
-                        Text(station.name).tag(Optional(station.id))
+                        Text(station.name + " · " + station.id).tag(Optional(station.id))
                     }
                 }
                 if choices.isEmpty && draft.stationCNPJ == nil {
@@ -171,11 +178,18 @@ struct VehicleEditorView: View {
     }
 
     private var stationChoices: [StationChoice] {
+        guard let city = viewModel.selectedMunicipality else { return [] }
         var seen = Set<String>()
-        return viewModel.sortedStations.compactMap { station in
-            guard let cnpj = BrazilianCNPJ.normalized(station.cnpj), seen.insert(cnpj).inserted else { return nil }
-            return StationChoice(id: cnpj, name: station.name)
+        var choices: [StationChoice] = []
+        for row in anp.displayStations where row.product == draft.fuel && row.matches(city) {
+            guard let cnpj = BrazilianCNPJ.normalized(row.cnpj), seen.insert(cnpj).inserted else { continue }
+            choices.append(StationChoice(id: cnpj, name: row.displayName))
         }
+        for station in viewModel.sortedStations where station.municipalityCode == city.ibgeCode {
+            guard let cnpj = BrazilianCNPJ.normalized(station.cnpj), seen.insert(cnpj).inserted else { continue }
+            choices.append(StationChoice(id: cnpj, name: station.name))
+        }
+        return choices.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     private var photoSection: some View {
@@ -278,7 +292,7 @@ struct VehicleEditorView: View {
     }
 }
 
-private struct VehiclePhotoPreview: View {
+struct VehiclePhotoPreview: View {
     let data: Data
 
     var body: some View {
