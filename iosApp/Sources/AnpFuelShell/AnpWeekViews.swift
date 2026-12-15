@@ -5,6 +5,7 @@ import AnpFuelCore
 struct AnpCityAverageCard: View {
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var anp: AnpSurveyModel
+    let metric: ExplorePriceMetric
     @State private var alertMessage: String?
 
     var body: some View {
@@ -71,7 +72,7 @@ struct AnpCityAverageCard: View {
                 .foregroundStyle(.secondary)
         } else {
             ForEach(anp.cityAverages, id: \.product) { average in
-                AnpAverageRow(average: average, highlighted: average.product == app.snapshot.selectedFuel)
+                AnpAverageRow(average: average, highlighted: average.product == app.snapshot.selectedFuel, metric: metric)
             }
             if let note = anp.displayManifest?.operationalNote {
                 Text(String(localized: "android.week_picker_operational_note", defaultValue: "Note: \(note)"))
@@ -122,6 +123,16 @@ struct AnpCityAverageCard: View {
 struct AnpAverageRow: View {
     let average: AnpMunicipalityAverage
     let highlighted: Bool
+    let metric: ExplorePriceMetric
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var featured: Int64? {
+        metric.featured(average: average.averageMilli, minimum: average.minimumMilli, maximum: average.maximumMilli)
+    }
+
+    private var displaysAverage: Bool {
+        (metric == .minimum && average.minimumMilli == nil) || (metric == .maximum && average.maximumMilli == nil)
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -136,8 +147,12 @@ struct AnpAverageRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(average.averageMilli.map { AnpPriceRounding.formatBrl(milli: $0, locale: .current) } ?? "—")
-                    .font(highlighted ? .headline : .subheadline)
+                Text(featured.map { AnpPriceRounding.formatBrl(milli: $0, locale: .current) } ?? "—")
+                    .font(highlighted ? .title3.bold() : .headline)
+                    .foregroundStyle(AbastevoTheme.fuelColor(average.product, colorScheme: colorScheme))
+                if displaysAverage && featured != nil {
+                    Text(String(localized: "android.home_filter_default")).font(.caption2)
+                }
                 if let count = average.stationCount {
                     Text(String(localized: "anp.week.station_count", defaultValue: "Stations: \(count.formatted())"))
                         .font(.caption2)

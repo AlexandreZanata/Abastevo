@@ -115,3 +115,41 @@ final class PublicReadCacheTests: XCTestCase {
         XCTAssertNil(cache.communityFeed(origin: origin, municipalityCode: "5107925", fuel: .ethanol))
     }
 }
+
+extension PublicReadCacheTests {
+    func testSeparateMunicipalStatisticsAreScopedValidatedAndExpire() throws {
+        let payload = """
+        {"state":"SP","municipality_code":"3550308","refresh_after_seconds":15,"generated_at":"2026-10-10T10:00:00Z",
+         "items":[{"fuel_product":"GASOLINE_ADDITIVED","condition":"STANDARD","unit":"L","source":"COMMUNITY",
+          "currency":"BRL","average_milli_brl":5530,"minimum_milli_brl":5100,"maximum_milli_brl":5960,
+          "station_count":4,"updated_at":"2026-10-10T09:59:59Z","expires_at":"2026-10-10T10:01:00Z",
+          "confirmation_counts":{"total":8,"minimum_price":5,"maximum_price":1}}]}
+        """
+        func decode(_ text: String) throws -> CommunityCityPrices {
+            try AbastevoHttpClient.decodeCommunitySummary(Data(text.utf8), state: .SP, code: "3550308")
+        }
+        let page = try decode(payload)
+        let row = try XCTUnwrap(page.items.first)
+        XCTAssertEqual(row.product, .gasolinePremium)
+        XCTAssertEqual(row.featured(.minimum), 5100)
+        XCTAssertEqual(row.confirmations(.maximum), 1)
+        XCTAssertEqual(row.confirmations(.average), 8)
+        XCTAssertEqual(ExplorePriceMetric.maximum.featured(average: 5001, minimum: 4999, maximum: nil), 5001)
+        XCTAssertTrue(page.live(at: row.expiresAt).isEmpty)
+        XCTAssertEqual(page.live(at: page.generatedAt), [row])
+        for (before, after) in [("STANDARD","APP"), ("COMMUNITY","ANP"), ("BRL","USD"), ("3550308","5103403"),
+                                ("5530","6100"), ("5100","0"), ("10:01:00","10:00:00"), ("09:59:59","10:00:01"),
+                                ("\"L\"","\"M3\""), ("\"total\":8","\"total\":4")] {
+            XCTAssertThrowsError(try decode(payload.replacingOccurrences(of: before, with: after)))
+        }
+        let (cache, directory) = makeCache()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        cache.saveSummary(page, origin: origin)
+        XCTAssertEqual(PublicReadCache(directory: directory).summary(origin: origin, state: .SP, code: "3550308"), page)
+        XCTAssertNil(cache.summary(origin: origin, state: .MT, code: "3550308"))
+        XCTAssertNil(cache.summary(origin: "another", state: .SP, code: "3550308"))
+        XCTAssertNil(cache.summary(origin: origin, state: .SP, code: "5103403"))
+        cache.clear()
+        XCTAssertNil(cache.summary(origin: origin, state: .SP, code: "3550308"))
+    }
+}

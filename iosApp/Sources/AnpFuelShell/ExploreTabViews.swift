@@ -1,10 +1,14 @@
 import SwiftUI
+import Network
 import AnpFuelCore
 
 /// Explore Tab + Station Detail + Price History + EV Explore + Location/Week Pickers + Quality/Suggest/FAQ.
 @MainActor
 public struct ExploreRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
+    @State private var communitySelected = false
+    @State private var metric: ExplorePriceMetric = .average
+    @State private var retrySummary = 0
     @State private var tankLitersDouble: Double = 50.0
     @State private var searchStationText: String = ""
     @StateObject private var stationSearch = StationCatalogSearchModel()
@@ -26,11 +30,15 @@ public struct ExploreRootView: View {
                         onSelect: { viewModel.selectFuel($0) }
                     )
 
-                    AnpCityAverageCard(app: viewModel, anp: viewModel.anpSurvey)
+                    priceControls
                         .padding(.horizontal, 16)
-
-                    communitySummaryCard
-                        .padding(.horizontal, 16)
+                    if communitySelected {
+                        MunicipalPriceCard(app: viewModel, metric: metric, retry: $retrySummary)
+                            .padding(.horizontal, 16)
+                    } else {
+                        AnpCityAverageCard(app: viewModel, anp: viewModel.anpSurvey, metric: metric)
+                            .padding(.horizontal, 16)
+                    }
 
                     if viewModel.snapshot.selectedFuel.unitWire == "L" {
                         tankFillCalculatorCard
@@ -51,54 +59,33 @@ public struct ExploreRootView: View {
                 if !stationSearchScope.query.isEmpty {
                     await stationSearch.load(stationSearchScope, host: viewModel, reset: true)
                 }
-                await viewModel.anpSurvey.manualSync()
+                if communitySelected { retrySummary &+= 1 }
+                else { await viewModel.anpSurvey.manualSync() }
             }
         }
     }
 
-    private var communitySummaryCard: some View {
-        let feed = viewModel.visibleCommunityFeed
-        let latest = feed.first
-        return EnergiaCard {
-            HStack {
-                SourceTrustBadge(isOfficial: false, label: String(localized: "android.home_source_community"))
-                Spacer()
-                Button {
-                    viewModel.activeSheet = .capturePrice
-                } label: {
-                    Label(String(localized: "explore.capture_photo"), systemImage: "camera.fill")
-                        .font(.caption.bold())
+    private var priceControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker(String(localized: "android.map_sheet_price_source"), selection: $communitySelected) {
+                Text(String(localized: "android.home_source_anp")).tag(false)
+                Text(String(localized: "android.home_source_community")).tag(true)
+            }
+            .pickerStyle(.segmented)
+            .fixedSize(horizontal: false, vertical: true)
+            Menu {
+                Picker(String(localized: "android.home_filter_title"), selection: $metric) {
+                    ForEach(ExplorePriceMetric.allCases, id: \.self) { choice in
+                        Text(choice.title).tag(choice)
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(AbastevoTheme.accentLight)
+            } label: {
+                Label(metric.title, systemImage: "line.3.horizontal.decrease.circle")
+                    .font(.subheadline.bold())
+                    .frame(minHeight: 48)
             }
-            if let latest = latest {
-                Text(String(localized: "explore.community.recent_price", defaultValue: "Recent community price: \(AbastevoTheme.formatBrlMilli(latest.amountMilli))"))
-                    .font(.headline)
-                Text(String(localized: "explore.community.recent_summary", defaultValue: "\(latest.stationName) · \(latest.condition.localizedLabel) · confirmations: \(latest.confirmations.formatted())"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else if viewModel.communityReadState == .loading {
-                ProgressView()
-            } else if viewModel.communityReadState == .unavailable {
-                Text(String(localized: "android.home_community_unavailable"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(String(localized: "android.home_community_empty"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            if let cachedAt = viewModel.communityCachedAt {
-                Text(viewModel.cachedLabel(cachedAt))
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-                if viewModel.communityExpiredCount > 0 {
-                    Text(String(localized: "explore.community.expired", defaultValue: "Expired reports hidden: \(viewModel.communityExpiredCount.formatted())."))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            .accessibilityLabel(String(localized: "android.home_filter_button"))
+            .accessibilityValue(metric.title)
         }
     }
 
@@ -607,5 +594,213 @@ public struct MasterFaqSheetView: View {
             Text(a).font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
+    }
+}
+
+private extension ExplorePriceMetric {
+    var title: String {
+        switch self {
+        case .average: return String(localized: "android.home_filter_default")
+        case .minimum: return String(localized: "android.home_filter_lowest")
+        case .maximum: return String(localized: "android.home_filter_highest")
+        }
+    }
+}
+
+/// The first feed page is scoped to one product and cannot stand in for this projection.
+@MainActor
+private struct MunicipalPriceCard: View {
+    @ObservedObject var app: AppStateViewModel
+    let metric: ExplorePriceMetric
+    @Binding var retry: Int
+    @Environment(\.colorScheme) private var colors
+    @Environment(\.scenePhase) private var phase
+
+    private struct Scope: Equatable {
+        let environment: ApiEnvironment
+        let city: Municipality
+    }
+    private struct Request: Equatable {
+        let scope: Scope
+        let offline: Bool
+        let retry: Int
+    }
+
+    @State private var displayed: Scope?
+    @State private var summary: CommunityCityPrices?
+    @State private var loading = false
+    @State private var failed = false
+    @State private var cached = false
+    @State private var connected = true
+    @State private var generation = UUID()
+    @State private var monitor: NWPathMonitor?
+
+    private var scope: Scope? {
+        app.selectedMunicipality.map { Scope(environment: app.snapshot.apiEnvironment, city: $0) }
+    }
+
+    private var active: Bool {
+        phase == .active && app.hasAcceptedTerms && app.selectedTab == .explore &&
+            app.explorePath.isEmpty && app.activeSheet == nil
+    }
+
+    private var request: Request? {
+        guard active, let scope else { return nil }
+        return Request(scope: scope, offline: !connected || app.isOfflineSimulation || scope.environment == .preview, retry: retry)
+    }
+
+    var body: some View {
+        EnergiaCard {
+            SourceTrustBadge(isOfficial: false, label: String(localized: "android.home_source_community"))
+            Text(String(localized: "android.home_community_prices_title")).font(.headline)
+            if scope == nil {
+                Button(String(localized: "android.feed_choose_city")) { app.activeSheet = .locationPicker }
+            } else if displayed == scope {
+                if loading { ProgressView() }
+                if let summary {
+                    let dates = summary.items.map(\.expiresAt) + [summary.generatedAt.addingTimeInterval(60), Date()]
+                    TimelineView(.explicit(dates.sorted())) { _ in
+                        prices(summary, at: Date())
+                    }
+                } else if failed {
+                    Text(String(localized: "android.home_community_unavailable"))
+                }
+                if failed {
+                    Button(String(localized: "android.feed_retry")) { retry &+= 1 }
+                }
+            } else {
+                ProgressView()
+            }
+            Button {
+                app.activeSheet = .capturePrice
+            } label: {
+                Label(String(localized: "explore.capture_photo"), systemImage: "camera.fill")
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .task(id: request) { await reload(request) }
+        .onChange(of: active, initial: true) { _, visible in watchNetwork(visible) }
+        .onDisappear {
+            generation = UUID()
+            watchNetwork(false)
+        }
+    }
+
+    @ViewBuilder
+    private func prices(_ page: CommunityCityPrices, at now: Date) -> some View {
+        let live = page.live(at: now)
+        if let updated = live.map(\.updatedAt).max() {
+            Text(String(localized: "android.home_community_updated", defaultValue: "Community · updated \(updated.formatted(date: .abbreviated, time: .shortened))"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if cached || failed || now.timeIntervalSince(page.generatedAt) >= 60 {
+                Text(String(localized: "android.feed_cached_hint")).font(.caption)
+            }
+            ForEach(live, id: \.product) { row in
+                Divider()
+                Button {
+                    app.selectFuel(row.product)
+                    app.selectTab(.community)
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(row.product.localizedName).font(.subheadline.weight(.medium))
+                        Text(AbastevoTheme.formatBrlMilli(row.featured(metric)))
+                            .font(.title2.bold())
+                            .foregroundStyle(AbastevoTheme.fuelColor(row.product, colorScheme: colors))
+                        Text(unit(row.product)).font(.caption)
+                        Text(String(localized: "anp.week.station_count", defaultValue: "Stations: \(row.stationCount.formatted())"))
+                            .font(.caption).foregroundStyle(.secondary)
+                        if let count = row.confirmations(metric) {
+                            Label(String(localized: "community.confirmation_count", defaultValue: "Confirmations: \(count.formatted())"), systemImage: "hand.thumbsup")
+                                .font(.caption)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+            }
+        } else if failed {
+            Text(String(localized: "android.home_community_unavailable"))
+        } else if !loading {
+            Text(String(localized: "android.home_community_empty"))
+            Text(String(localized: "android.home_community_empty_hint")).font(.caption)
+        }
+    }
+
+    private func unit(_ product: FuelProduct) -> String {
+        switch product {
+        case .lpgP13: return String(localized: "android.feed_unit_cylinder")
+        case .cng: return String(localized: "android.feed_unit_m3")
+        default: return String(localized: "android.feed_unit_litre")
+        }
+    }
+
+    private func watchNetwork(_ visible: Bool) {
+        monitor?.cancel()
+        monitor = nil
+        guard visible else { return }
+        let next = NWPathMonitor()
+        monitor = next
+        next.pathUpdateHandler = { [weak next] path in
+            let online = path.status != .unsatisfied
+            Task { @MainActor [weak next] in
+                guard let next, monitor === next else { return }
+                connected = online
+            }
+        }
+        next.start(queue: DispatchQueue(label: "com.anpfuel.municipal-prices"))
+    }
+
+    private func reload(_ target: Request?) async {
+        guard !Task.isCancelled else { return }
+        let token = UUID()
+        generation = token
+        loading = false
+        guard let target else { return }
+        let city = target.scope.city
+        let origin = target.scope.environment.origin
+        let cache = app.publicReadCache
+        let snapshot = await Task.detached {
+            cache.summary(origin: origin, state: city.state, code: city.ibgeCode)
+        }.value
+        guard !Task.isCancelled, token == generation, target == request else { return }
+        summary = snapshot
+        displayed = target.scope
+        cached = summary != nil
+        failed = target.offline
+        guard !target.offline else { return }
+        let client = AbastevoHttpClient(environment: target.scope.environment)
+        var failures = 0
+        while !Task.isCancelled && token == generation && target == request {
+            loading = true
+            do {
+                let fresh = try await client.fetchCommunitySummary(city: city)
+                guard !Task.isCancelled, token == generation, target == request else { return }
+                summary = fresh
+                failed = false
+                cached = false
+                failures = 0
+                loading = false
+                cache.saveSummary(fresh, origin: origin)
+            } catch {
+                guard !Task.isCancelled, token == generation, target == request else { return }
+                failed = true
+                loading = false
+                failures += 1
+                if failures >= 5 { return }
+            }
+            let delay: TimeInterval
+            if failures > 0 {
+                delay = TimeInterval(15 << (failures - 1))
+            } else {
+                let now = Date()
+                let staleIn = (summary?.generatedAt.timeIntervalSince(now) ?? 0) + 60
+                let expiresIn = summary?.live(at: now).map(\.expiresAt).min()?.timeIntervalSince(now) ?? 60
+                delay = max(5, min(60, staleIn, expiresIn))
+            }
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+        }
     }
 }
