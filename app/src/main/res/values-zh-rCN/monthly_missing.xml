@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="monthly_missing_records">此期间没有加油或充电记录</string>
+    <string name="monthly_missing_full_tank">请记录两次加满油的加油</string>
+    <string name="monthly_missing_odometer">请为每条记录填写里程</string>
+    <string name="monthly_missing_distance">请用当前里程再记录一次加油或充电</string>
+    <string name="monthly_missing_fill_gap">此期间有一次加油未记录</string>
+    <string name="monthly_missing_odometer_reset">此期间里程表被更换或归零</string>
+    <string name="monthly_missing_mixed">此期间使用了多种燃料或能源</string>
+    <string name="monthly_missing_cng">暂不支持天然气</string>
+    <string name="monthly_missing_charge_energy">请填写每次充电的电量</string>
+    <string name="monthly_missing_battery_level">请检查充电时填写的电池电量</string>
+    <string name="monthly_missing_earlier">缺少本月之前的数据</string>
+    <string name="monthly_missing_current">缺少本月的数据</string>
+    <string name="monthly_missing_values">请检查已记录的数值</string>
+</resources>

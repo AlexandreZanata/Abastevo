@@ -116,8 +116,8 @@
     <string name="monthly_estimated">Geschätzte Effizienz: %1$s km/L</string>
     <string name="monthly_comparison">vs. Vormonat: %1$s%%</string>
     <string name="monthly_comparison_unknown">Vergleich nicht verfügbar: %1$s</string>
-    <string name="monthly_window">Fenster: %1$d Einträge, %2$d Füllungen, %3$d m gemeinsame Strecke</string>
-    <string name="monthly_window_unknown">Basis nicht verfügbar: %1$s</string>
+    <string name="monthly_window">Einträge: %1$d · Tankfüllungen: %2$d · Strecke: %3$s km</string>
+    <string name="monthly_window_unknown">Verbrauch nicht verfügbar: %1$s</string>
     <string name="monthly_export">CSV exportieren</string>
     <string name="monthly_export_subject">Monatsindikatoren</string>
     <string name="monthly_export_title">Monatsindikatoren teilen</string>

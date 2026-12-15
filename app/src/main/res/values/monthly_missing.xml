@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="monthly_missing_records">no fill-up or charge in this period</string>
+    <string name="monthly_missing_full_tank">record two full-tank fill-ups</string>
+    <string name="monthly_missing_odometer">add the odometer reading to every record</string>
+    <string name="monthly_missing_distance">record another fill-up or charge with the current odometer reading</string>
+    <string name="monthly_missing_fill_gap">a fill-up in this period was not recorded</string>
+    <string name="monthly_missing_odometer_reset">the odometer was replaced or reset in this period</string>
+    <string name="monthly_missing_mixed">this period has more than one fuel or energy source</string>
+    <string name="monthly_missing_cng">CNG is not supported yet</string>
+    <string name="monthly_missing_charge_energy">add the energy of every charge</string>
+    <string name="monthly_missing_battery_level">check the battery levels recorded for the charges</string>
+    <string name="monthly_missing_earlier">there is not enough data from before this month</string>
+    <string name="monthly_missing_current">there is not enough data for this month</string>
+    <string name="monthly_missing_values">check the recorded values</string>
+</resources>

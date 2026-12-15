@@ -116,8 +116,8 @@
     <string name="monthly_estimated">预估油耗: %1$s km/L</string>
     <string name="monthly_comparison">与上月比: %1$s%%</string>
     <string name="monthly_comparison_unknown">比较不可用: %1$s</string>
-    <string name="monthly_window">窗口: %1$d 条记录, %2$d 次加油, 共享距离 %3$d 米</string>
-    <string name="monthly_window_unknown">基准不可用: %1$s</string>
+    <string name="monthly_window">记录：%1$d · 加油：%2$d · 距离：%3$s 公里</string>
+    <string name="monthly_window_unknown">无法计算油耗：%1$s</string>
     <string name="monthly_export">导出 CSV</string>
     <string name="monthly_export_subject">月度指标</string>
     <string name="monthly_export_title">分享月度指标</string>

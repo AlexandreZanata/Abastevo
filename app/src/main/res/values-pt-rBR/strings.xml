@@ -235,8 +235,8 @@
     <string name="monthly_estimated">Eficiência estimada: %1$s km/L</string>
     <string name="monthly_comparison">vs mês anterior: %1$s%%</string>
     <string name="monthly_comparison_unknown">Comparação indisponível: %1$s</string>
-    <string name="monthly_window">Janela: %1$d registros, %2$d abastecimentos, %3$d m de distância compartilhada</string>
-    <string name="monthly_window_unknown">Base indisponível: %1$s</string>
+    <string name="monthly_window">Registros: %1$d · Abastecimentos: %2$d · Distância: %3$s km</string>
+    <string name="monthly_window_unknown">Consumo indisponível: %1$s</string>
     <string name="monthly_export">Exportar CSV</string>
     <string name="monthly_export_subject">Indicadores mensais</string>
     <string name="monthly_export_title">Compartilhar indicadores mensais</string>

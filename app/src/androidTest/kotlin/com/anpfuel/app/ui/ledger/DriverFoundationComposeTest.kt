@@ -106,6 +106,32 @@ class DriverFoundationComposeTest {
         assertEquals(0, composeTestRule.onAllNodesWithText("km/L", substring = true).fetchSemanticsNodes().size)
     }
 
+    @Test
+    fun emptyMonthSaysSoWithoutUnavailableNumbers() {
+        showMonthly(
+            indicators("DRV-EMPTY", PremiumConsumptionResult(unknown = "no-records"), costPerKm = "", unverified = false)
+                .copy(recordCount = 0, purchaseCentavos = 0, comparisonUnknown = "baseline-incomplete: no-records"),
+        )
+        composeTestRule.onNodeWithText(string(R.string.monthly_empty)).assertIsDisplayed()
+        listOf("no-records", "baseline-incomplete", "km/L").forEach {
+            assertEquals(it, 0, composeTestRule.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().size)
+        }
+    }
+
+    @Test
+    fun missingBasisTellsTheDriverWhatToRecordInsteadOfACode() {
+        showMonthly(
+            indicators("DRV-PARTIAL", PremiumConsumptionResult(unknown = "full-anchors-required"), costPerKm = "", unverified = false)
+                .copy(comparisonUnknown = "baseline-incomplete: no-records"),
+        )
+        composeTestRule.onNodeWithText(string(R.string.monthly_missing_full_tank), substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText(string(R.string.monthly_missing_earlier), substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("500 km", substring = true).assertIsDisplayed()
+        listOf("full-anchors", "no-records", "baseline-incomplete").forEach {
+            assertEquals(it, 0, composeTestRule.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().size)
+        }
+    }
+
     private fun entriesContent(
         form: LedgerEntryFormState, entries: List<LedgerEntryRow> = emptyList(),
         onReview: (OdometerReviewChoice) -> Unit = {}, onSave: () -> Unit = {},

@@ -235,8 +235,8 @@
     <string name="monthly_estimated">Estimated efficiency: %1$s km/L</string>
     <string name="monthly_comparison">vs previous month: %1$s%%</string>
     <string name="monthly_comparison_unknown">Comparison unavailable: %1$s</string>
-    <string name="monthly_window">Window: %1$d records, %2$d fills, %3$d m shared distance</string>
-    <string name="monthly_window_unknown">Basis unavailable: %1$s</string>
+    <string name="monthly_window">Records: %1$d · Fill-ups: %2$d · Distance: %3$s km</string>
+    <string name="monthly_window_unknown">Consumption unavailable: %1$s</string>
     <string name="monthly_export">Export CSV</string>
     <string name="monthly_export_subject">Monthly indicators</string>
     <string name="monthly_export_title">Share monthly indicators</string>

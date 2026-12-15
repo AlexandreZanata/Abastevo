@@ -116,8 +116,8 @@
     <string name="monthly_estimated">Оценка: %1$s км/л</string>
     <string name="monthly_comparison">к пред. месяцу: %1$s%%</string>
     <string name="monthly_comparison_unknown">Сравнение недоступно: %1$s</string>
-    <string name="monthly_window">Окно: записей %1$d, заправок %2$d, общая дистанция %3$d м</string>
-    <string name="monthly_window_unknown">База недоступна: %1$s</string>
+    <string name="monthly_window">Записей: %1$d · Заправок: %2$d · Расстояние: %3$s км</string>
+    <string name="monthly_window_unknown">Расход недоступен: %1$s</string>
     <string name="monthly_export">Экспорт CSV</string>
     <string name="monthly_export_subject">Месячные показатели</string>
     <string name="monthly_export_title">Поделиться показателями</string>

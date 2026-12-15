@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="monthly_missing_records">нет заправок и зарядок за период</string>
+    <string name="monthly_missing_full_tank">запишите две заправки до полного бака</string>
+    <string name="monthly_missing_odometer">укажите пробег в каждой записи</string>
+    <string name="monthly_missing_distance">запишите ещё одну заправку или зарядку с текущим пробегом</string>
+    <string name="monthly_missing_fill_gap">одна из заправок за период не записана</string>
+    <string name="monthly_missing_odometer_reset">одометр заменён или сброшен в этом периоде</string>
+    <string name="monthly_missing_mixed">в периоде больше одного вида топлива или энергии</string>
+    <string name="monthly_missing_cng">расчёт для метана пока не поддерживается</string>
+    <string name="monthly_missing_charge_energy">укажите энергию для каждой зарядки</string>
+    <string name="monthly_missing_battery_level">проверьте уровень заряда, указанный для зарядок</string>
+    <string name="monthly_missing_earlier">не хватает данных до этого месяца</string>
+    <string name="monthly_missing_current">не хватает данных за этот месяц</string>
+    <string name="monthly_missing_values">проверьте записанные значения</string>
+</resources>
