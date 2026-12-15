@@ -128,6 +128,9 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 		t.Fatal("foreign organization exposed a fueling")
 	}
 	mine := base + id + "/mine/read"
+	auditor := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, auditor, "AUDITOR", "ORG", "ACTIVE")
+	call(auditor, mine, empty, 404, "NOT_FOUND", "")
 	own := call(author, mine, empty, 200, "", "")
 	check("EnterpriseOwnFuelingReview", own)
 	if len(own) != 7 || own["state"] != "SUBMITTED" || own["reason"] != "" || own["sequence"] != float64(1) ||

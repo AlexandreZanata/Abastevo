@@ -255,6 +255,7 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list",
 	"/v1/orgs/{org_id}/fleet/assignments/mine/list",
+	"/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read",
 	"/v1/orgs/{org_id}/intelligence/findings/list",
 	"/v1/orgs/{org_id}/intelligence/kpis/overview",
 	"/v1/orgs/{org_id}/ownership-transfer/accept",
@@ -343,6 +344,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 		t.Fatal("auditor has a foreign expense")
 	}
 	call("/v1/orgs/{org_id}/expenses/{expense_id}/mine/read", map[string]any{}, 404, "NOT_FOUND", "")
+	call("/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read", map[string]any{}, 404, "NOT_FOUND", "")
 	call("/v1/orgs/{org_id}/settings/read", map[string]any{}, 200, "", "")
 	call("/v1/orgs/{org_id}/settings/history", map[string]any{"limit": 1}, 200, "", "")
 	call("/v1/orgs/{org_id}/settings/revision/read", map[string]any{"revision": 1}, 200, "", "")
@@ -513,7 +515,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 233 || positive != 39 || denied != 194 {
+	if len(routes) != 236 || positive != 40 || denied != 196 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 
