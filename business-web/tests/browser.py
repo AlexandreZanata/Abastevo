@@ -7,6 +7,7 @@ loopback PostgreSQL; all API configuration is cleared before composition.
 """
 import contextlib
 from copy import deepcopy
+import hashlib
 import http.client
 import itertools
 import json
@@ -22,6 +23,7 @@ import tempfile
 import threading
 import time
 import uuid
+import zipfile
 from urllib.parse import parse_qsl, urlparse, quote
 import psycopg
 from psycopg import sql
@@ -31,6 +33,7 @@ from playwright.sync_api import Error as PlaywrightError, sync_playwright, expec
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "business-web/dist"
 CONTROL_DSN = os.environ.get("ANPFUEL_TEST_DATABASE_URL", "")
+EXPORT_STORAGE = os.environ.get('EMP_EXPORT_BROWSER') == '1'
 _SYNTHETIC_CLIENTS = itertools.count(1)
 
 
@@ -101,16 +104,76 @@ def enable_test_operator_capability(dsn, org_id):
         connection.execute("INSERT INTO org_capabilities(org_id,capability,enabled) VALUES (%s,'organizations',true) ON CONFLICT(org_id,capability) DO UPDATE SET enabled=true,revision=org_capabilities.revision+1", (org_id,))
 
 
+def storage_fixture():
+    if not EXPORT_STORAGE:
+        return None
+    endpoint = urlparse(os.environ.get("ANPFUEL_TEST_STORAGE_ENDPOINT", ""))
+    if endpoint.scheme != "http" or endpoint.hostname != "127.0.0.1" or not endpoint.port or endpoint.username is not None or \
+            endpoint.path or endpoint.query or endpoint.fragment or endpoint.params:
+        raise AssertionError("An explicit disposable MinIO loopback endpoint is required")
+    return endpoint
+
+
+@contextlib.contextmanager
+def export_worker(temp, env):
+    if not EXPORT_STORAGE:
+        yield
+        return
+    # Keep the production HTTPS-only export adapter. The local TLS proxy
+    # forwards the original signed Host to MinIO for signature validation.
+    subprocess.run(["go", "build", "-o", str(temp / "worker"), "./cmd/worker"], cwd=ROOT / "backend", check=True)
+    with (temp / "worker.log").open("w") as log:
+        worker = subprocess.Popen([str(temp / "worker")], env=env, stdout=log, stderr=log)
+        try:
+            yield
+        finally:
+            early = worker.poll() is not None
+            if not early:
+                worker.terminate()
+            try:
+                status = worker.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                worker.kill()
+                worker.wait()
+                raise AssertionError("Disposable worker shutdown timed out") from None
+            if early or status != 0:
+                raise AssertionError("Local export worker failed to run cleanly")
+
+
 def run(dsn):
     if not urlparse(dsn).path.removeprefix("/").startswith("emp_web_browser_"):
         raise AssertionError("Browser acceptance requires its newly created owned database")
     api_port = free_port()
+    storage = storage_fixture()
+    bucket = os.environ.get("ANPFUEL_TEST_STORAGE_BUCKET", "")
+    object_path = re.compile("/" + re.escape(bucket) + r"/org/[a-f0-9-]{36}/export/[a-f0-9-]{36}/[a-f0-9]{64}")
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
             pass  # Credentials, bodies and query strings never enter test logs.
 
         def serve(self):
-            if self.path.startswith("/v1/"):
+            if storage and self.command in ("PUT", "GET") and object_path.fullmatch(self.path.split("?", 1)[0]):
+                # Proxy only the private test bucket's exact export path.
+                # No redirect following or signed request logging.
+                connection = http.client.HTTPConnection(storage.hostname, storage.port, timeout=15)
+                try:
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if not 0 <= size <= 16 << 20:
+                        self.send_error(413)
+                        return
+                    body = self.rfile.read(size) if size else None
+                    headers = {k: v for k, v in self.headers.items() if k.lower() not in ("connection", "content-length")}
+                    connection.request(self.command, self.path, body=body, headers=headers)
+                    result = connection.getresponse()
+                    raw = result.read((16 << 20) + 1)
+                    self.send_response(result.status)
+                    self.send_header("Cache-Control", "no-store")
+                finally:
+                    connection.close()
+            elif self.command == "PUT":
+                self.send_error(404)
+                return
+            elif self.path.startswith("/v1/"):
                 connection = http.client.HTTPConnection("127.0.0.1", api_port, timeout=15)
                 try:
                     body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
@@ -151,6 +214,7 @@ def run(dsn):
 
         do_GET = serve
         do_POST = serve
+        do_PUT = serve
 
     with tempfile.TemporaryDirectory(prefix="empresas-browser-") as directory:
         temp = Path(directory)
@@ -180,6 +244,12 @@ def run(dsn):
         subprocess.run(["go", "build", "-o", str(temp / "api"), "./cmd/api"], cwd=ROOT / "backend", env=env, check=True)
         with ordinary_runtime(dsn) as runtime_dsn, (temp / "api.log").open("w") as log:
             env["ANPFUEL_DATABASE_URL"] = runtime_dsn
+            if storage:
+                env.update(ANPFUEL_R2_ENDPOINT=origin, ANPFUEL_R2_BUCKET=bucket,
+                           ANPFUEL_R2_REGION=os.environ.get("ANPFUEL_TEST_STORAGE_REGION", "us-east-1"),
+                           ANPFUEL_R2_ACCESS_KEY_ID=os.environ["ANPFUEL_TEST_STORAGE_ACCESS_KEY_ID"],
+                           ANPFUEL_R2_SECRET_ACCESS_KEY=os.environ["ANPFUEL_TEST_STORAGE_SECRET_ACCESS_KEY"],
+                           SSL_CERT_FILE=str(temp / "cert.pem"))
             api = subprocess.Popen([str(temp / "api")], env=env, stdout=log, stderr=log)
             try:
                 deadline = time.monotonic() + 30
@@ -196,7 +266,8 @@ def run(dsn):
                         details = re.findall(r"permission denied for (?:table|sequence) [a-z0-9_]+", (temp / "api.log").read_text())
                         raise AssertionError("Local disposable API did not become ready" + (": " + ", ".join(sorted(set(details))) if details else ""))
                     time.sleep(.1)
-                browser_checks(origin, dsn)
+                with export_worker(temp, env):
+                    browser_checks(origin, dsn)
             finally:
                 api.terminate()
                 if api.wait(timeout=15) != 0:
@@ -228,6 +299,79 @@ def capture_panel_response(page, suffix, trigger, expected=200):
 
 def capture_panel_login(page, trigger):
     return capture_panel_response(page, "/v1/org-access/session/login", trigger)["csrf_token"]
+
+
+def export_and_audit_checks(page, context, origin, headers, org, foreign, asset):
+    """Run with the same manager session and mission as the operational panels."""
+    page.locator("#exports-kind").select_option("fleet.asset_list.csv")
+    page.locator("#exports-kind-filter").select_option("VEHICLE")
+    page.locator("#exports-state").select_option("ACTIVE")
+    view = capture_panel_response(page, "/reports/exports/request", lambda: page.locator("#exports-request").click(), 202)
+    job = view["export"]
+    assert job["state"] == "QUEUED" and not view["replayed"]
+    report = str(uuid.UUID(job["export_id"]))
+    filters = {"kind": "VEHICLE", "state": "ACTIVE"}
+    assert job["parameters"] == filters
+    expect(page.locator("#exports-detail")).to_contain_text("Na fila")
+    expect(page.locator("#exports-download")).to_be_hidden()
+    page.locator("#exports-load").click()
+    page.locator("#exports-list button").click()
+    expect(page.locator("#exports-detail")).to_contain_text(report)
+    route = "/reports/exports/" + report
+    foreign_file = origin + "/v1/orgs/" + foreign + route
+    for suffix in ("/read", "/access"):
+        denied = context.request.post(foreign_file + suffix, headers=headers, data={})
+        assert denied.status == 404 and "capability" not in denied.json() and "export_id" not in denied.json()
+    page.locator("#audit-action").fill("rpt.export.requested")
+    page.locator("#audit-category").select_option("AUDIT")
+    page.locator("#audit-target_id").fill(report)
+    page.locator("#audit-load").click()
+    log = page.locator("#audit-list")
+    expect(log.locator("li")).to_have_count(1)
+    expect(log).to_contain_text("Exportação solicitada")
+    page.locator("#audit-target_id").fill(asset)
+    page.locator("#audit-load").click()
+    expect(page.locator("#audit-status")).to_contain_text("Nenhum evento encontrado")
+    expect(log.locator("li")).to_have_count(0)
+    print("PASS: requester export queue, cross-company refusal and exact audit filters")
+    if not EXPORT_STORAGE:
+        expect(page.locator("#exports-download")).to_be_hidden()
+        refused = context.request.post(origin + "/v1/orgs/" + org + route + "/access", headers=headers, data={})
+        assert refused.status == 409 and refused.json()["error"]["code"] == "EXPORT_NOT_READY"
+        return
+
+    deadline = time.monotonic() + 30
+    while True:
+        current = capture_panel_response(page, route + "/read", lambda: page.locator("#exports-refresh").click())
+        if current["state"] == "READY":
+            break
+        assert current["state"] in ("QUEUED", "RUNNING") and time.monotonic() < deadline, "Local export did not become ready"
+        page.wait_for_timeout(250)
+    expect(page.locator("#exports-download")).to_be_visible()
+    with page.expect_download() as saved:
+        grant = capture_panel_response(page, route + "/access", lambda: page.locator("#exports-download").click())
+    assert saved.value.suggested_filename.endswith("-frota.zip")
+    private_file = Path(saved.value.path())
+    assert private_file.stat().st_size == current["byte_count"]
+    assert hashlib.sha256(private_file.read_bytes()).hexdigest() == current["sha256"]
+    with zipfile.ZipFile(private_file) as archive:
+        assert set(archive.namelist()) == {"assets.csv", "manifest.json"}
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["organization_id"] == org and manifest["export_id"] == report
+        assert manifest["filters"] == filters and manifest["row_count"] == 1
+        assert asset.encode() in archive.read("assets.csv")
+    assert grant["capability"] not in page.content()
+    denied = context.request.post(foreign_file + "/content", headers=headers, data={"capability": grant["capability"]})
+    assert denied.status == 404 and "content_base64" not in denied.json()
+    page.locator("#audit-category").select_option("SENSITIVE_ACCESS")
+    page.locator("#audit-action").fill("")
+    page.locator("#audit-target_id").fill(report)
+    page.locator("#audit-load").click()
+    expect(log.locator("li")).to_have_count(2)
+    expect(log).to_contain_text("Acesso à exportação autorizado")
+    expect(log).to_contain_text("Arquivo de exportação entregue")
+    assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+    print("PASS: worker, private ZIP with one active vehicle, wrong-tenant grant refused and both sensitive access records")
 
 
 def browser_checks(origin, dsn):
@@ -1097,6 +1241,10 @@ def employee_checks(browser, origin, dsn):
         assert preview.status == 200
         accepted = recipient.request.post(origin + "/v1/org-access/invitations/accept", headers=recipient_headers, data={"schema_version": 1, "operation_id": str(uuid.uuid4()), "code": code, "consent": True, "consent_digest": preview.json()["consent_digest"]})
         assert accepted.status == 200 and accepted.json()["membership_state"] == expected_state, "Unexpected invitation admission state"
+        if expected_state == "ACTIVE":
+            for tail in ("/reports/exports/list", "/audit/events/list"):
+                denied = recipient.request.post(origin + "/v1/orgs/" + other_org + tail, headers=recipient_headers, data={"limit": 10})
+                assert denied.status == 403 and not ({"items", "events"} & denied.json().keys()), "Driver gained report or audit access"
         recipient.close()
 
     def open_employee(name):
@@ -1233,6 +1381,7 @@ def employee_checks(browser, origin, dsn):
             (m.org_id,m.asset_id,m.assignee_employee_id)=(a.org_id,a.asset_id,a.employee_id)
             WHERE m.org_id=%s AND a.asset_id=%s AND a.employee_id=%s""",
             (other_org, asset, created_employees[-1])).fetchall() == [("ASSIGNED",)]
+    export_and_audit_checks(page, context, origin, headers, other_org, org_id, asset)
     for width, height, theme in [(360, 800, "dark"), (768, 1024, "light"), (1440, 1000, "light")]:
         page.set_viewport_size({"width":width,"height":height})
         page.emulate_media(color_scheme=theme)
@@ -1248,6 +1397,10 @@ def employee_checks(browser, origin, dsn):
     expect(target).not_to_contain_text("SYN-01")
     expect(page.locator("#overview-summary")).to_be_empty()
     expect(page.locator("#fleet-name")).to_have_value("")
+    expect(page.locator("#exports-detail")).to_be_hidden()
+    expect(page.locator("#exports-data")).to_be_empty()
+    expect(page.locator("#audit-target_id")).to_have_value("")
+    expect(page.locator("#audit-list")).to_be_empty()
     expect(page.locator("#mission-list")).to_be_empty()
     assert driver not in page.locator("#workspace").inner_text()
     print("PASS: two organizations, accepted driver, unit, vehicle replay, exact meter, activation, assignment and planned mission persisted once")

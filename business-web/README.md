@@ -96,6 +96,17 @@ python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playw
 `browser.py` migrates only the explicit disposable database, runs the API as a
 generated NOSUPERUSER/NOBYPASSRLS login with explicit grants, and removes it
 afterwards.
+The default run checks the export queue, exact audit filters and refusals
+for a driver, a different organization and a file still being prepared.
+To exercise the real worker and private downloads too, set
+`EMP_EXPORT_BROWSER=1` with the disposable validation stack's
+`ANPFUEL_TEST_STORAGE_ENDPOINT`, `ANPFUEL_TEST_STORAGE_BUCKET`,
+`ANPFUEL_TEST_STORAGE_ACCESS_KEY_ID` and `ANPFUEL_TEST_STORAGE_SECRET_ACCESS_KEY`.
+The storage endpoint must use HTTP on 127.0.0.1 with an explicit port.
+The local TLS proxy forwards only export object paths to that endpoint.
+The test verifies the downloaded ZIP, its manifest and filtered CSV, checks
+the refusal of a grant issued for another organization, and checks the two
+sensitive audit events. Dispose of the validation bucket with its stack.
 
 ## Rules
 
