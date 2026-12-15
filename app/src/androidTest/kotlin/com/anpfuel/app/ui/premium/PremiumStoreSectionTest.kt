@@ -145,11 +145,12 @@ class PremiumStoreSectionTest {
                 status = eligibleStatus().copy(state = PremiumState.ACTIVE, capabilities = setOf("vehicles.multiple")),
             )
         }
-        label(R.string.premium_vehicle_benefit).assertDoesNotExist()
+        // The active plan repeats the benefit that was sold, and only that one.
+        label(R.string.premium_capabilities_title).performScrollTo().assertIsDisplayed()
+        label(R.string.premium_vehicle_benefit).performScrollTo().assertIsDisplayed()
         subscribe.assertDoesNotExist()
         startTrial.assertDoesNotExist()
         heading.assertDoesNotExist()
-        label(R.string.premium_capability_vehicles).performScrollTo().assertIsDisplayed()
     }
 
     @Test

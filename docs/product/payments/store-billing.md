@@ -81,6 +81,10 @@ provider API details live in the
   purchase requests. Canonical verification still requires a Google Play
   test purchase. Existing acknowledgements, notifications and reconciliation
   continue when test access is removed.
+- **B-BR-STORE-13 — Benefits shown.** Each app lists a paid benefit only when
+  that app delivers it, before and after the purchase. A capability the bundle
+  grants for another client or a later release stays out of the list. Android
+  currently lists up to three vehicles on the device.
 
 ## Use cases
 
