@@ -36,6 +36,9 @@ abstract class DriverLocalDao {
     @Query("SELECT * FROM driver_shift WHERE owner_account=:owner AND state<>'CLOSED' ORDER BY origin, shift_id")
     abstract suspend fun activeShiftsForOwner(owner: String): List<DriverShiftEntity>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM vehicle WHERE id=:vehicleId)")
+    abstract suspend fun vehicleExists(vehicleId: String): Boolean
+
     /** Legacy duplicates or a shift in another origin must never be silently selected. */
     @Transaction
     open suspend fun currentShiftChecked(owner: String, origin: String): DriverShiftEntity? {
@@ -48,6 +51,8 @@ abstract class DriverLocalDao {
 
     @Transaction
     open suspend fun startShift(shift: DriverShiftEntity) {
+        // Serialize with VehicleDao.deleteById even when a stale work screen submits the start.
+        check(vehicleExists(shift.vehicleId)) { "driver-vehicle-missing" }
         check(activeShiftsForOwner(shift.ownerAccount).isEmpty()) { "driver-active-shift-conflict" }
         insertShift(shift)
     }

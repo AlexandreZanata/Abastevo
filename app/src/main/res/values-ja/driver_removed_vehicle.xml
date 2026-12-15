@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_removed_heading">前の勤務を終了</string>
+    <string name="driver_removed_body">この車両は削除されました。記録の空白時間を確認し、終了時の走行距離計の値を入力して勤務を終了してください。</string>
+    <string name="driver_removed_closed">勤務を終了しました</string>
+    <string name="driver_removed_unavailable">この削除済みの車両に未終了の勤務はありません。</string>
+    <string name="driver_removed_return">ドライバーセンターに戻る</string>
+</resources>

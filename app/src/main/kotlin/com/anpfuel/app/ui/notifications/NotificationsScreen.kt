@@ -1,6 +1,10 @@
 package com.anpfuel.app.ui.notifications
 
+import android.Manifest
+import android.os.Build
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,21 +21,27 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.HighlightOff
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.TrendingDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -49,23 +60,28 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.notification.NotificationPermissionHandler
+import com.anpfuel.app.notification.WeeklyAlertAccess
+import com.anpfuel.app.ui.accessibility.headingSemantics
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.EmptyState
 import com.anpfuel.app.ui.components.SkeletonGroup
 import com.anpfuel.app.ui.components.SkeletonText
 import com.anpfuel.app.ui.components.skeletonShimmer
+import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.application.usecase.notification.AccountFeedState
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
+import kotlinx.coroutines.delay
 
 /**
  * B-BR-NOTIF-01 — Notifications: account notifications and local alerts in one
  * list, newest first, with an unread dot, mark-all-read and a settings action.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsScreen(
     onNavigateBack: () -> Unit,
@@ -75,7 +91,63 @@ fun NotificationsScreen(
     viewModel: NotificationsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    val context = LocalContext.current
+    val handler = remember(context) { NotificationPermissionHandler(context.applicationContext) }
+    var access by remember(handler) { mutableStateOf(handler.weeklyAlertAccess(context)) }
+    var settingsMissing by remember { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        access = handler.weeklyAlertAccess(context)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        access = handler.weeklyAlertAccess(context)
+        settingsMissing = false
+        viewModel.refresh()
+    }
+    NotificationsContent(
+        state = state,
+        access = access,
+        settingsMissing = settingsMissing,
+        onAccessClick = {
+            if (access == WeeklyAlertAccess.REQUEST_PERMISSION && Build.VERSION.SDK_INT >= 33) {
+                handler.recordNotificationRequest()
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                settingsMissing = !handler.openWeeklyAlertSettings(context, access)
+            }
+        },
+        onNavigateBack = onNavigateBack,
+        onMarkAllRead = viewModel::markAllRead,
+        onOpenSettings = onOpenSettings,
+        onSignIn = onSignIn,
+        onRefresh = viewModel::refresh,
+        onOpenItem = { viewModel.open(it)?.let(onOpenTarget) },
+    )
+    state.detail?.let { WeeklyNoticeSheet(it, onClose = viewModel::closeDetail, onRetry = viewModel::retryDetail) }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun NotificationsContent(
+    state: NotificationsUiState,
+    access: WeeklyAlertAccess,
+    settingsMissing: Boolean,
+    onAccessClick: () -> Unit,
+    onNavigateBack: () -> Unit,
+    onMarkAllRead: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onSignIn: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenItem: (AppNotification) -> Unit,
+) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    if (state.items.isNotEmpty()) {
+        LaunchedEffect(state.items) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(DateUtils.MINUTE_IN_MILLIS)
+            }
+        }
+    }
     AnpScaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -84,12 +156,12 @@ fun NotificationsScreen(
                 onNavigateUp = onNavigateBack,
                 actions = {
                     if (state.unread > 0) {
-                        IconButton(onClick = viewModel::markAllRead) {
+                        IconButton(onClick = onMarkAllRead) {
                             Icon(Icons.Default.DoneAll, contentDescription = stringResource(R.string.notifications_mark_all_read))
                         }
                     }
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.notifications_settings))
+                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_title))
                     }
                 },
             )
@@ -100,14 +172,10 @@ fun NotificationsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            when (state.accountState) {
-                AccountFeedState.SIGNED_OUT -> item(key = "sign-in") {
-                    NoticeRow(stringResource(R.string.notifications_sign_in_hint), stringResource(R.string.notifications_sign_in_action), onSignIn)
+            if (state.accountState == AccountFeedState.NOT_REFRESHED) {
+                item(key = "stale") {
+                    NoticeRow(stringResource(R.string.notifications_not_refreshed), stringResource(R.string.action_retry), onRefresh)
                 }
-                AccountFeedState.NOT_REFRESHED -> item(key = "stale") {
-                    NoticeRow(stringResource(R.string.notifications_not_refreshed), stringResource(R.string.action_retry), viewModel::refresh)
-                }
-                AccountFeedState.FRESH -> Unit
             }
             if (state.markFailed) {
                 item(key = "mark-failed") {
@@ -120,17 +188,31 @@ fun NotificationsScreen(
             }
             when {
                 state.loading -> items(4) { NotificationRowSkeleton() }
-                state.items.isEmpty() -> item(key = "empty") {
+                state.items.isEmpty() && access == WeeklyAlertAccess.READY -> item(key = "empty") {
                     EmptyState(
-                        message = stringResource(R.string.notifications_empty_title),
-                        hint = stringResource(R.string.notifications_empty_hint),
-                        icon = Icons.Outlined.NotificationsNone,
-                        actionLabel = stringResource(R.string.notifications_settings),
-                        onAction = onOpenSettings,
+                        message = stringResource(
+                            if (settingsMissing) R.string.notifications_empty_title else R.string.weekly_alert_ready,
+                        ),
+                        hint = stringResource(
+                            if (settingsMissing) R.string.weekly_alert_settings_missing else R.string.notifications_empty_hint,
+                        ),
+                        icon = Icons.Outlined.NotificationsActive,
+                        actionLabel = if (settingsMissing) null else stringResource(R.string.notifications_settings),
+                        onAction = onAccessClick,
                     )
                 }
                 else -> items(state.items, key = { "${it.source}:${it.id}" }) { item ->
-                    NotificationRow(item) { onOpenTarget(viewModel.open(item)) }
+                    NotificationRow(item, now) { onOpenItem(item) }
+                }
+            }
+            if (!state.loading && access != WeeklyAlertAccess.READY) {
+                item(key = "weekly-alerts") {
+                    WeeklyAlertCard(access, settingsMissing, onAccessClick)
+                }
+            }
+            if (!state.loading && state.accountState == AccountFeedState.SIGNED_OUT) {
+                item(key = "sign-in") {
+                    NoticeRow(stringResource(R.string.notifications_sign_in_hint), stringResource(R.string.notifications_sign_in_action), onSignIn)
                 }
             }
         }
@@ -138,11 +220,61 @@ fun NotificationsScreen(
 }
 
 @Composable
-private fun NotificationRow(item: AppNotification, onClick: () -> Unit) {
+private fun WeeklyAlertCard(access: WeeklyAlertAccess, settingsMissing: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val request = access == WeeklyAlertAccess.REQUEST_PERMISSION
+    val description = when {
+        settingsMissing -> R.string.weekly_alert_settings_missing
+        request -> R.string.weekly_alert_intro
+        access == WeeklyAlertAccess.CHANNEL_SETTINGS -> R.string.weekly_alert_channel_blocked
+        else -> R.string.weekly_alert_app_blocked
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = scheme.surfaceContainerLow,
+        border = AnpContainerDefaults.borderStroke(scheme.surfaceContainerLow),
+        shape = AnpContainerDefaults.containerShape(),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = CircleShape, color = scheme.primary, modifier = Modifier.size(44.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (request) Icons.AutoMirrored.Outlined.TrendingDown else Icons.Outlined.NotificationsNone, null)
+                    }
+                }
+                Text(
+                    stringResource(R.string.weekly_alert_title),
+                    modifier = Modifier.headingSemantics(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(stringResource(description), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            if (!settingsMissing) {
+                if (request) {
+                    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.weekly_alert_allow), textAlign = TextAlign.Center)
+                    }
+                } else {
+                    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.weekly_alert_settings), textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationRow(item: AppNotification, now: Long, onClick: () -> Unit) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val text = NotificationTextFormatter.format(context, item.content, locale)
-    val time = DateUtils.getRelativeTimeSpanString(item.createdAtMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    val time = if (item.createdAtMillis > now - DateUtils.MINUTE_IN_MILLIS) {
+        stringResource(R.string.notifications_just_now)
+    } else {
+        DateUtils.getRelativeTimeSpanString(item.createdAtMillis, now, DateUtils.MINUTE_IN_MILLIS).toString()
+    }
     val unreadLabel = stringResource(R.string.notifications_unread)
     val scheme = MaterialTheme.colorScheme
     val container = scheme.surfaceContainerLow
@@ -231,6 +363,6 @@ private fun NotificationRowSkeleton() {
 private fun iconOf(content: AppNotificationContent): ImageVector = when (content) {
     is AppNotificationContent.ForumReply -> Icons.Outlined.Forum
     is AppNotificationContent.ContributionDecided -> if (content.validated) Icons.Outlined.CheckCircle else Icons.Outlined.HighlightOff
-    is AppNotificationContent.CityAverageDrop, is AppNotificationContent.VehiclePriceDrop -> Icons.Outlined.TrendingDown
+    is AppNotificationContent.CityAverageDrop, is AppNotificationContent.VehiclePriceDrop -> Icons.AutoMirrored.Outlined.TrendingDown
     is AppNotificationContent.NewSurveyWeek -> Icons.Outlined.CalendarMonth
 }

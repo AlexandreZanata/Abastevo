@@ -16,6 +16,9 @@ Date: 2026-10-26. B-BR-DRV-01/20. Freeze before behavior.
   status: VERIFIED, OFFLINE, LAPSED, UNAVAILABLE or SIGNED_OUT. It never infers
   entitlement from a local toggle.
 - OFFLINE/UNAVAILABLE retain local vehicle/ledger/monthly actions and a retry.
+  In the Android hub the inactive subscription card explains the free first
+  vehicle and the Premium limit of three on the device. The sign-in card
+  explains how to check access. Neither card promises trial eligibility.
   LAPSED still offers read, correction and monthly export of held data; the
   Premium action opens the existing Premium screen. No checkout, price, trial
   or trust/reputation change is created.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_drop_heading">ANP · Gesunkene Durchschnittspreise</string>
+    <string name="notice_city_heading">ANP · Durchschnittspreise der Stadt</string>
+    <string name="notice_compared">Im Vergleich zu %1$s</string>
+    <string name="notice_undated">Für diesen Hinweis sind keine Erhebungszeiträume gespeichert.</string>
+    <string name="notice_decrease">Um %1$s gesunken</string>
+    <string name="notice_litre">%1$s/l</string>
+    <string name="notice_cubic">%1$s/m³</string>
+    <string name="notice_cylinder">%1$s pro Flasche</string>
+    <string name="notice_explanation">Der Wochendurchschnitt der Stadt kann vom Preis an einzelnen Tankstellen abweichen.</string>
+    <string name="notice_pick_city">Wähle auf der Startseite eine Stadt aus und öffne diesen Hinweis erneut.</string>
+    <string name="notice_unavailable">Diese Erhebung ist auf dem Gerät nicht verfügbar. Prüfe die heruntergeladenen Wochen auf der Startseite.</string>
+    <string name="notice_error">Die gespeicherten Preise konnten nicht gelesen werden. Versuche es erneut.</string>
+</resources>

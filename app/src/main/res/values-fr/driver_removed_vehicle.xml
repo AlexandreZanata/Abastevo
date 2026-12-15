@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_removed_heading">Terminer la période précédente</string>
+    <string name="driver_removed_body">Ce véhicule a été supprimé. Vérifiez les interruptions et saisissez le kilométrage final pour terminer la période.</string>
+    <string name="driver_removed_closed">Période terminée</string>
+    <string name="driver_removed_unavailable">Aucune période en cours pour ce véhicule supprimé.</string>
+    <string name="driver_removed_return">Retour à l’espace conducteur</string>
+</resources>

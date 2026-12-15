@@ -1,5 +1,6 @@
 package com.anpfuel.domain.repository
 
+import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.valueobject.DomainId
 
@@ -14,7 +15,11 @@ interface VehicleRepository {
 
     suspend fun save(vehicle: Vehicle)
 
+    /** Refuse deletion with [VehicleInUseByShift] while any local shift still needs this vehicle. */
     suspend fun delete(id: DomainId)
 
     suspend fun count(): Int
 }
+
+/** Local vehicles are shared across sessions. Never expose the shift or its owner. */
+class VehicleInUseByShift : DomainException("vehicle-in-use-by-shift")

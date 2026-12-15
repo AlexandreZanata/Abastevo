@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Build
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
-import com.anpfuel.app.ui.designsystem.TextButton
 import java.io.ByteArrayOutputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -24,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.EvStation
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.AlertDialog
@@ -193,19 +193,33 @@ internal fun VehicleContent(
                 .onFailure { onPhotoPickFailed(it as? Exception ?: Exception(it)) }
         }
     }
-    if (uiState.showDeleteConfirm) {
+    if (uiState.showDeleteConfirm || uiState.deleteBlockedByShift) {
+        val blocked = uiState.deleteBlockedByShift
+        val deleting = !blocked && uiState.vehicleToDelete == null
         AlertDialog(
-            onDismissRequest = onDismissDeleteConfirm,
-            title = { Text(text = stringResource(R.string.vehicle_delete)) },
-            text = { Text(text = stringResource(R.string.vehicle_delete_confirm)) },
+            onDismissRequest = { if (!deleting) onDismissDeleteConfirm() },
+            title = { Text(stringResource(if (blocked) R.string.vehicle_delete_shift_title else R.string.vehicle_delete)) },
+            text = { Text(stringResource(if (blocked) R.string.vehicle_delete_shift_body else R.string.vehicle_delete_confirm)) },
             confirmButton = {
-                TextButton(onClick = onConfirmDeleteVehicle) {
-                    Text(text = stringResource(R.string.vehicle_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissDeleteConfirm) {
-                    Text(text = stringResource(R.string.action_cancel))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (blocked) {
+                        Button(
+                            onClick = {
+                                onDismissDeleteConfirm()
+                                onOpenDriverHub()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.driver_hub_title))
+                        }
+                    } else {
+                        Button(onClick = onConfirmDeleteVehicle, enabled = !deleting, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.vehicle_delete))
+                        }
+                    }
+                    OutlinedButton(onClick = onDismissDeleteConfirm, enabled = !deleting, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (blocked) R.string.action_back else R.string.action_cancel))
+                    }
                 }
             },
         )
@@ -252,7 +266,7 @@ internal fun VehicleContent(
             )
         },
         floatingActionButton = {
-            if (!uiState.showForm && uiState.canAddVehicle && !uiState.isLoading) {
+            if (uiState.vehicles.isNotEmpty() && !uiState.showForm && uiState.canAddVehicle && !uiState.isLoading) {
                 FloatingActionButton(onClick = onAddVehicle) {
                     Icon(
                         imageVector = Icons.Default.Add,
@@ -326,7 +340,10 @@ internal fun VehicleContent(
                     EmptyState(
                         message = stringResource(R.string.vehicle_empty_message),
                         hint = stringResource(R.string.vehicle_empty_hint),
-                        modifier = Modifier.fillMaxWidth(),
+                        icon = Icons.Default.DirectionsCar,
+                        actionLabel = stringResource(R.string.vehicle_add),
+                        onAction = if (uiState.canAddVehicle) onAddVehicle else null,
+                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     )
                 }
 

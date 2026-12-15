@@ -6,18 +6,23 @@ import com.anpfuel.application.usecase.settings.GetSettingsUseCase
 import com.anpfuel.application.usecase.settings.GetStorageUsageUseCase
 import com.anpfuel.application.usecase.settings.UpdatePreferencesResult
 import com.anpfuel.application.usecase.settings.UpdatePreferencesUseCase
+import com.anpfuel.application.usecase.sync.AutoDownloadLatestWeekOutcome
 import com.anpfuel.application.usecase.sync.AutoDownloadLatestWeekUseCase
+import com.anpfuel.application.usecase.sync.SyncPriceTablesResult
 import com.anpfuel.application.usecase.sync.SyncPriceTablesUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
 import com.anpfuel.app.notification.NotificationPermissionHandler
 import com.anpfuel.data.worker.SyncWorkScheduler
 import com.anpfuel.domain.event.PreferencesUpdated
+import com.anpfuel.domain.event.SyncJobOutcome
+import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.model.StorageUsage
 import com.anpfuel.domain.model.UserPreferences
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -77,6 +82,52 @@ class SettingsPublicCatalogTest {
     @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `sync now does not duplicate weekly import scheduling with auto-download on or off`() = runTest(dispatcher) {
+        coEvery { autoDownloadLatestWeekUseCase(SyncRequestSource.MANUAL) } returnsMany listOf(
+            AutoDownloadLatestWeekOutcome.Success(SyncPriceTablesResult(SyncJobOutcome.PARTIAL)),
+            AutoDownloadLatestWeekOutcome.Disabled,
+        )
+        coEvery { syncPriceTablesUseCase(SyncRequestSource.MANUAL) } returns SyncPriceTablesResult(SyncJobOutcome.SUCCESS)
+
+        repeat(2) {
+            viewModel.syncNow()
+            advanceUntilIdle()
+            assertEquals(SettingsViewModel.SYNC_COMPLETED_MESSAGE, viewModel.uiState.value.syncMessage)
+        }
+        verify(exactly = 0) { syncWorkScheduler.enqueuePriceDropEvaluation() }
+    }
+
+    @Test
+    fun `sync now rechecks cached weeks unless automatic activation already scheduled them`() = runTest(dispatcher) {
+        val cached = SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA)
+        coEvery { autoDownloadLatestWeekUseCase(SyncRequestSource.MANUAL) } returnsMany listOf(
+            AutoDownloadLatestWeekOutcome.UpToDate,
+            AutoDownloadLatestWeekOutcome.Success(cached),
+            AutoDownloadLatestWeekOutcome.Disabled,
+        )
+        coEvery { syncPriceTablesUseCase(SyncRequestSource.MANUAL) } returns cached
+
+        listOf(1, 1, 2).forEach { expectedCalls ->
+            viewModel.syncNow()
+            advanceUntilIdle()
+            verify(exactly = expectedCalls) { syncWorkScheduler.enqueuePriceDropEvaluation() }
+        }
+    }
+
+    @Test
+    fun `scheduler failure cannot leave a cached manual check syncing forever`() = runTest(dispatcher) {
+        coEvery { autoDownloadLatestWeekUseCase(SyncRequestSource.MANUAL) } returns AutoDownloadLatestWeekOutcome.UpToDate
+        every { syncWorkScheduler.enqueuePriceDropEvaluation() } throws IllegalStateException()
+
+        viewModel.syncNow()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isSyncing)
+        assertNull(viewModel.uiState.value.error)
+        assertEquals(SettingsViewModel.SYNC_COMPLETED_MESSAGE, viewModel.uiState.value.syncMessage)
     }
 
     @Test

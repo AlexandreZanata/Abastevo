@@ -4,6 +4,16 @@
     "reviewedBy": "Equipe Editorial Abastevo",
     "reviewedAt": "2026-11-18"
   },
+  "share": {
+    "guide": "Compartilhar guia",
+    "tool": "Compartilhar calculadora",
+    "whatsapp": "Enviar pelo WhatsApp",
+    "copy": "Copiar link",
+    "copied": "Link copiado.",
+    "manual": "Copie o link selecionado abaixo.",
+    "unavailable": "Escolha uma das opções para enviar o link.",
+    "privacy": "O link abre a calculadora sem os valores preenchidos."
+  },
   "appInvite": {
     "guide": {
       "title": "Compare antes de abastecer",
@@ -262,6 +272,8 @@
     "toolFallback": "A calculadora interativa precisa de JavaScript. Sem ele, a conta continua simples: siga a fórmula e o exemplo resolvido logo abaixo.",
     "calculate": "Calcular",
     "toolPrivacy": "A conta é feita no seu navegador. Nada do que você digita é enviado ou salvo.",
+    "samplePrices": "Médias do link para a semana encerrada em",
+    "sampleEdit": "Confira os preços do posto e ajuste os valores se precisar.",
     "toolPrices": "Preços de referência para a conta",
     "toolPricesBody": "Use o preço que você viu na bomba ou consulte os {prices}, com a data da coleta. Preço de referência é amostra da semana pesquisada, não garantia do valor no posto hoje.",
     "otherTools": "Outras ferramentas",

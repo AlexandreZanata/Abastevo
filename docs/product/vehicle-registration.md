@@ -40,7 +40,11 @@ Free operation and held-data rights do not depend on renewing a paid lease.
 On Android, requesting an extra slot checks the signed-in account's Premium
 status. The dialog opens Premium on the current navigation stack. Returning
 after a purchase or restore checks the account again and resumes the vehicle
-form only when admitted. An open draft survives the round trip. Saving a new
+form only when admitted. If Android recreates the screen during the check,
+repeat the interrupted read. A transient failure keeps the request available
+for retry. Only the latest completed check can resume the form, once. A
+denial, full garage or explicit dismissal ends that request. An open draft
+survives the round trip. Saving a new
 extra vehicle repeats the check and validates the session and time bounds at
 the local write. A verified denial invalidates that account's lease for the
 current API origin. Only transport outages can reuse an unexpired lease.

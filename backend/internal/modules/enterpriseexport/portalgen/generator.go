@@ -151,6 +151,40 @@ func (b pageBase) page() pageBase { return b }
 // routedPage is template data that carries its page base.
 type routedPage interface{ page() pageBase }
 
+type playInvitation struct {
+	Title, Body, Action, Href string
+}
+
+// The shared public site ships the verified listing. Portable exports and
+// previews do not inherit the site's store link. Never forward a data route.
+func (g *generator) playInvite(view routedPage) *playInvitation {
+	const origin = "https://abastevo.com.br"
+	if g.siteURL != origin || g.opts.LandingURL != origin || g.opts.OfficialOnly {
+		return nil
+	}
+	page := view.page()
+	if !page.Indexable {
+		return nil
+	}
+	locale := g.locales[page.Language]
+	var family string
+	switch {
+	case page.Family == familyStation:
+		family = "station"
+	case strings.HasPrefix(page.Route, locale.route("prices", "", "", "")):
+		family = "prices"
+	default:
+		return nil
+	}
+	referrer := "utm_source=abastevo_site&utm_medium=web&utm_campaign=" + family
+	return &playInvitation{
+		Title:  locale.text("play." + family + ".title"),
+		Body:   locale.text("play." + family + ".body"),
+		Action: locale.text("play.action"),
+		Href:   "https://play.google.com/store/apps/details?id=com.abastevo&referrer=" + url.QueryEscape(referrer),
+	}
+}
+
 type crumb struct {
 	Label   string
 	Href    string
@@ -247,8 +281,7 @@ type statePage struct {
 	Rankings       []rankingView
 	Municipalities []municipalityLink
 	Comparison     *comparisonView
-	// Parity is the ethanol to gasoline ratio of the state, "" without one.
-	Parity string
+	Parity         *areaParity
 }
 
 type municipalityPage struct {
@@ -266,8 +299,7 @@ type municipalityPage struct {
 	Population    int
 	Comparison    *comparisonView
 	FAQ           []faqItem
-	// Parity is the ethanol to gasoline ratio of the city, "" without one.
-	Parity string
+	Parity        *areaParity
 }
 
 type stationView struct {
@@ -475,6 +507,7 @@ func Generate(opts Options) (Result, error) {
 	g.tmpl, err = template.New("portal").Funcs(template.FuncMap{
 		"brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
 		"msg":            portalLocale.text,
+		"playInvite":     g.playInvite,
 		"tabTitle":       tabTitle,
 		"languageLinks":  func(route string) []languageLink { return g.languageGroups[route] },
 		"languagePicker": g.languagePicker,

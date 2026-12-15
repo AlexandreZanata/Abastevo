@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_drop_heading">ANP · Precios medios a la baja</string>
+    <string name="notice_city_heading">ANP · Promedios de la ciudad</string>
+    <string name="notice_compared">En comparación con %1$s</string>
+    <string name="notice_undated">Este aviso no incluye las fechas de las encuestas.</string>
+    <string name="notice_decrease">Bajó %1$s</string>
+    <string name="notice_litre">%1$s/L</string>
+    <string name="notice_cubic">%1$s/m³</string>
+    <string name="notice_cylinder">%1$s por bombona</string>
+    <string name="notice_explanation">El promedio semanal de la ciudad puede diferir del precio de cada estación.</string>
+    <string name="notice_pick_city">Elige una ciudad en la pantalla de inicio y vuelve a abrir este aviso.</string>
+    <string name="notice_unavailable">Esta encuesta no está disponible en el dispositivo. Revisa las semanas descargadas en la pantalla de inicio.</string>
+    <string name="notice_error">No se han podido leer los precios guardados. Inténtalo de nuevo.</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weekly_alert_title">Alertas de precios</string>
+    <string name="weekly_alert_intro">Recibe un aviso si los datos actualizados de la ANP muestran una bajada en el precio medio de un combustible en tu ciudad. El permiso también cubre los avisos de tu cuenta.</string>
+    <string name="weekly_alert_allow">Activar notificaciones</string>
+    <string name="weekly_alert_app_blocked">Puedes seguir leyendo los avisos aquí. Para recibirlos en el teléfono, permite las notificaciones de Abastevo en Android.</string>
+    <string name="weekly_alert_channel_blocked">Las alertas de precios están desactivadas en Android. Puedes seguir consultándolas aquí.</string>
+    <string name="weekly_alert_settings">Abrir ajustes de Android</string>
+    <string name="weekly_alert_settings_missing">En Android, abre los ajustes de Abastevo y toca Notificaciones.</string>
+    <string name="weekly_alert_ready">Las alertas de precios están activadas.</string>
+    <string name="notifications_just_now">Ahora</string>
+</resources>

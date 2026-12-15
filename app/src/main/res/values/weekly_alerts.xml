@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weekly_alert_title">Price alerts</string>
+    <string name="weekly_alert_intro">Get an alert when an ANP update shows a drop in the average price of a fuel in your city. This permission also covers account notifications.</string>
+    <string name="weekly_alert_allow">Enable notifications</string>
+    <string name="weekly_alert_app_blocked">You can still read alerts here. To get them on your phone, allow Abastevo notifications in Android settings.</string>
+    <string name="weekly_alert_channel_blocked">Price alerts are off in Android settings. You can still read them here.</string>
+    <string name="weekly_alert_settings">Open Android settings</string>
+    <string name="weekly_alert_settings_missing">In Android settings, open Abastevo and tap Notifications.</string>
+    <string name="weekly_alert_ready">Price alerts are on.</string>
+    <string name="notifications_just_now">Just now</string>
+</resources>

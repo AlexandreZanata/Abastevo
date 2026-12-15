@@ -52,7 +52,7 @@ test('localized homes retain the Portuguese modules and usable controls without 
     assert.match(es, /href="\/es\/metodologia\/"/);
     assert.match(js, /dataset\[.copySuccess.\]/);
     for (const html of [pt, en, es]) {
-      assert.doesNotMatch(html, /play\.google\.com\/store|Continuar com o Google|Continue with Google|Continuar con Google/);
+      assert.doesNotMatch(html, /play\.google\.com\/store|utm_campaign|Continuar com o Google|Continue with Google|Continuar con Google/);
     }
   }));
 
@@ -63,15 +63,18 @@ test('the locale homes respect the verified Play Store publication switch', () =
     for (const route of ['/en/', '/es/']) {
       assert.ok(homeDate(route) >= homeDate('/'), route + ' includes changes to the shared home template');
     }
+    const play = (campaign) => 'href="https://play.google.com/store/apps/details?id=com.abastevo&amp;referrer='
+      + encodeURIComponent('utm_source=abastevo_site&utm_medium=web&utm_campaign=' + campaign) + '"';
     for (const [html, path, label, prelaunch, guest, signUp] of [
       [pt, 'index.html', 'Ver na Google Play', 'Em breve no Google Play', 'sem conta', 'Continuar com o Google'],
       [en, 'en/index.html', 'View on Google Play', 'Coming soon to Google Play', 'without an account', 'Continue with Google'],
       [es, 'es/index.html', 'Ver en Google Play', 'Próximamente en Google Play', 'sin cuenta', 'Continuar con Google'],
     ]) {
       const hero = html.match(/<section class="hero">([\s\S]+?)<\/section>/)[1];
-      const play = 'href="https://play.google.com/store/apps/details?id=com.abastevo"';
-      assert.ok(hero.includes(play) && hero.indexOf(play) < hero.indexOf('<form'), path + ' opens with a direct Play link before the search form');
-      assert.ok(html.match(/<section id="aplicativo"[\s\S]*?<\/section>/)[0].includes(play), path + ' retains the gallery link');
+      const heroLink = hero.indexOf(play('home_hero'));
+      assert.equal([...html.matchAll(/href="https:\/\/play\.google\.com\//g)].length, 2, path);
+      assert.ok(heroLink >= 0 && heroLink < hero.indexOf('<form'), path + ' opens with a direct Play link before the search form');
+      assert.ok(html.match(/<section id="aplicativo"[\s\S]*?<\/section>/)[0].includes(play('home_app')), path + ' retains the gallery link');
       assert.ok(hero.includes(guest), path + ' explains guest search');
       assert.ok(hero.includes(signUp), path + ' explains Google sign-up in the Android app');
       const android = html.match(/<section id="aplicativo"[\s\S]*?<p class="channel-text">([^<]+)<\/p>/)[1];
@@ -88,6 +91,7 @@ test('the locale homes respect the verified Play Store publication switch', () =
       assert.ok(html.includes(`<strong>${label}</strong>`));
       assert.ok(!html.includes(prelaunch), 'published page drops the prelaunch pill');
       const graph = read(path).match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1];
+      assert.doesNotMatch(graph, /referrer|utm_campaign/);
       const app = JSON.parse(graph)['@graph'].find((node) => node['@type'] === 'MobileApplication');
       assert.equal(app?.installUrl, 'https://play.google.com/store/apps/details?id=com.abastevo');
     }

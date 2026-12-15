@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.components.AnpScaffold
@@ -67,7 +68,9 @@ fun DriverWorkScreen(
             viewModel.startGps()
         } else permission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
     }
-    LaunchedEffect(vehicleId) { viewModel.load(vehicleId) }
+    key(vehicleId) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load(vehicleId) }
+    }
     AnpScaffold(
         modifier = modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.background,
         topBar = { AnpTopAppBar(title = { Text(stringResource(R.string.driver_hub_open_work)) }, onNavigateUp = onNavigateBack) },
@@ -89,7 +92,19 @@ fun DriverWorkScreen(
                         }
                     }
                 }
+                if (state.shiftBlocked) {
+                    if (state.vehicleRemoved) {
+                        WorkHeading(stringResource(
+                            if (state.removedShiftClosed) R.string.driver_removed_closed else R.string.driver_removed_unavailable,
+                        ))
+                    }
+                    Button(onClick = onNavigateBack, modifier = workButton) {
+                        Text(stringResource(R.string.driver_removed_return))
+                    }
+                    return@Column
+                }
                 ShiftCard(state, vehicleId, viewModel, startGps, viewModel::stopGps)
+                if (state.vehicleRemoved) return@Column
                 EarningsCard(vehicleId, viewModel)
                 PayoutCard(vehicleId, viewModel)
                 WorkHeading("Conferir resultados")
@@ -162,26 +177,28 @@ private fun ShiftCard(state: DriverWorkState, vehicleId: String, vm: DriverWorkV
     var endKm by remember(state.shift?.shiftId) { mutableStateOf("") }
     val shift = state.shift
     val status = when {
-        state.shiftBlocked -> "Controle de turno indisponível. Resolva o conflito para continuar."
+        state.vehicleRemoved -> stringResource(R.string.driver_removed_body)
         shift == null || shift.state == "CLOSED" -> "Nenhum turno ativo. Informe a quilometragem atual do veículo para começar."
         else -> {
             val label = if (shift.state == "PAUSED") "Turno pausado" else "Turno em andamento"
             "$label · ${state.activeMillis / 60000} min registrados"
         }
     }
-    WorkSection("Controle do turno", status) {
-        if (state.shiftBlocked) return@WorkSection
+    val title = if (state.vehicleRemoved) stringResource(R.string.driver_removed_heading) else "Controle do turno"
+    WorkSection(title, status) {
         if (shift == null || shift.state == "CLOSED") {
             WorkField(startKm, { startKm = it }, "Hodômetro inicial (km)")
             Button(onClick = { vm.start(vehicleId, startKm) }, modifier = workButton, enabled = startKm.isNotBlank()) {
                 Text("Iniciar turno")
             }
         } else {
-            when (shift.state) {
-                "RUNNING" -> Button(onClick = { vm.pause(vehicleId) }, modifier = workButton) { Text("Pausar") }
-                "PAUSED" -> Button(onClick = { vm.resume(vehicleId) }, modifier = workButton) { Text("Retomar") }
+            if (!state.vehicleRemoved) {
+                when (shift.state) {
+                    "RUNNING" -> Button(onClick = { vm.pause(vehicleId) }, modifier = workButton) { Text("Pausar") }
+                    "PAUSED" -> Button(onClick = { vm.resume(vehicleId) }, modifier = workButton) { Text("Retomar") }
+                }
+                HorizontalDivider()
             }
-            HorizontalDivider()
             WorkHeading("Encerramento")
             Text("Informe a leitura do painel ao terminar.", style = MaterialTheme.typography.bodyMedium)
             WorkField(endKm, { endKm = it }, "Hodômetro final (km)")
@@ -206,6 +223,7 @@ private fun ShiftCard(state: DriverWorkState, vehicleId: String, vm: DriverWorkV
                     }
                 }
             }
+            if (state.vehicleRemoved) return@WorkSection
             HorizontalDivider()
             WorkHeading("Distância por GPS")
             Text("Opcional. Inicie o registro durante o turno para estimar a distância.", style = MaterialTheme.typography.bodyMedium)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weekly_alert_title">Alertes de prix</string>
+    <string name="weekly_alert_intro">Recevez une alerte si les nouvelles données de l’ANP indiquent une baisse du prix moyen d’un carburant dans votre ville. Cette autorisation couvre aussi les notifications du compte.</string>
+    <string name="weekly_alert_allow">Activer les notifications</string>
+    <string name="weekly_alert_app_blocked">Les alertes restent visibles ici. Pour les recevoir sur votre téléphone, autorisez les notifications d’Abastevo dans Android.</string>
+    <string name="weekly_alert_channel_blocked">Les alertes de prix sont désactivées dans Android. Vous pouvez toujours les consulter ici.</string>
+    <string name="weekly_alert_settings">Ouvrir les paramètres Android</string>
+    <string name="weekly_alert_settings_missing">Dans Android, ouvrez les paramètres d’Abastevo et appuyez sur Notifications.</string>
+    <string name="weekly_alert_ready">Les alertes de prix sont activées.</string>
+    <string name="notifications_just_now">À l’instant</string>
+</resources>

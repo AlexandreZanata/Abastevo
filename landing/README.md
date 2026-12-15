@@ -87,13 +87,22 @@ release directory. On staging, response headers and cache rules come from
 `infra/caddy/staging-web.Caddyfile`. For a Play Store launch, build with
 `--store-state published --store-url <listing>` and re-run `check` and tests.
 
-The published build offers one direct Play link on each indexable guide,
-calculator and tutorial, including their hubs. It works without JavaScript.
-The link sends a fixed campaign family (`guide`, `calculator` or `tutorial`)
-as the Play referrer, with source `abastevo_site` and medium `web`. It omits
+The published home page uses two fixed Play campaigns in all three languages.
+The hero button uses `home_hero` and the Android card uses `home_app`.
+Each indexable guide, calculator and tutorial, including their hubs, offers
+one direct Play link with the campaign `guide`, `calculator` or `tutorial`.
+These links work without JavaScript. Each Play referrer carries the campaign
+with source `abastevo_site` and medium `web`. It omits
 the referring URL, search terms, calculator inputs and identifiers. Keep
 the canonical store URL in structured data. Play listing interactions
 do not establish completed installs, paid subscriptions or revenue.
+
+On the public domain, indexable guides and calculators share only their
+localized canonical URL. A reader can open the system share sheet or copy
+the link. Browsers without Web Share and pages without JavaScript offer a
+plain WhatsApp link without a recipient or referrer. Cancellation does
+nothing. If clipboard access fails, the reader can copy the selected URL
+manually. Never share the current browser URL, calculator values or results.
 
 ## Rules
 

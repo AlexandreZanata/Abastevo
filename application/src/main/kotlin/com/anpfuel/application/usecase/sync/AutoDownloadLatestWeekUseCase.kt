@@ -29,6 +29,7 @@ class AutoDownloadLatestWeekUseCase(
     private val priceTableRepository: PriceTableRepository,
     private val discoverSurveyWeekCatalogUseCase: DiscoverSurveyWeekCatalogUseCase,
     private val selectWeekAndSyncUseCase: SelectWeekAndSyncUseCase,
+    private val onCachedWeekActivated: () -> Unit = {},
 ) {
 
     suspend operator fun invoke(
@@ -74,6 +75,12 @@ class AutoDownloadLatestWeekUseCase(
                                 syncResult.syncResult.error ?: AppError.SyncNetworkError,
                             )
                         } else {
+                            // Home may have imported this summary while vehicle alerts still used an older week.
+                            if (syncResult.syncResult.outcome == SyncJobOutcome.NO_NEW_DATA &&
+                                preferences.activeSurveyWeek != latestWeek
+                            ) {
+                                onCachedWeekActivated()
+                            }
                             AutoDownloadLatestWeekOutcome.Success(syncResult.syncResult)
                         }
                     }

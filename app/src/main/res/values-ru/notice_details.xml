@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_drop_heading">ANP · Снижение средних цен</string>
+    <string name="notice_city_heading">ANP · Средние цены в городе</string>
+    <string name="notice_compared">По сравнению с периодом %1$s</string>
+    <string name="notice_undated">В этом уведомлении нет дат исследования.</string>
+    <string name="notice_decrease">Снижение на %1$s</string>
+    <string name="notice_litre">%1$s/л</string>
+    <string name="notice_cubic">%1$s/м³</string>
+    <string name="notice_cylinder">%1$s за баллон</string>
+    <string name="notice_explanation">Средняя цена за неделю по городу может отличаться от цены на конкретной АЗС.</string>
+    <string name="notice_pick_city">Выберите город на главном экране и снова откройте уведомление.</string>
+    <string name="notice_unavailable">Данные исследования недоступны на устройстве. Проверьте загруженные недели на главном экране.</string>
+    <string name="notice_error">Не удалось прочитать сохранённые цены. Повторите попытку.</string>
+</resources>

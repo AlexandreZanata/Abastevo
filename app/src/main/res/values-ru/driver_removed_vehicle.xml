@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_removed_heading">Завершить предыдущую смену</string>
+    <string name="driver_removed_body">Этот автомобиль удалён. Проверьте пропуски в учёте времени и введите конечное показание одометра, чтобы завершить смену.</string>
+    <string name="driver_removed_closed">Смена завершена</string>
+    <string name="driver_removed_unavailable">Для этого удалённого автомобиля нет незавершённых смен.</string>
+    <string name="driver_removed_return">Вернуться в центр водителя</string>
+</resources>

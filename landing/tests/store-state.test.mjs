@@ -49,7 +49,20 @@ test('store state: published with valid URL renders verified Play Store link', (
     });
     const indexHtml = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
 
-    assert.match(indexHtml, /<a href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.abastevo"[^>]*target="_blank"[^>]*rel="noopener"/);
+    const links = [...indexHtml.matchAll(/<a href="(https:\/\/play\.google\.com[^"]+)"([^>]*)>/g)];
+    assert.equal(links.length, 2);
+    for (const [index, campaign] of ['home_hero', 'home_app'].entries()) {
+      const [, href, attributes] = links[index];
+      const url = new URL(href.replaceAll('&amp;', '&'));
+      assert.deepEqual(url.searchParams.getAll('referrer'), [
+        'utm_source=abastevo_site&utm_medium=web&utm_campaign=' + campaign,
+      ]);
+      url.searchParams.delete('referrer');
+      assert.equal(url.href, validUrl);
+      assert.match(attributes, /target="_blank"/);
+      assert.match(attributes, /rel="noopener"/);
+      assert.match(attributes, /referrerpolicy="no-referrer"/);
+    }
     assert.match(indexHtml, /Ver na Google Play<\/strong>/);
     assert.doesNotMatch(indexHtml, /Em breve no Google Play/);
     const hubHtml = fs.readFileSync(path.join(tmpOut, 'como-usar', 'index.html'), 'utf8');

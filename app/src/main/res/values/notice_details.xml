@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_drop_heading">ANP · Falling averages</string>
+    <string name="notice_city_heading">ANP · City averages</string>
+    <string name="notice_compared">Compared with %1$s</string>
+    <string name="notice_undated">This alert has no survey dates.</string>
+    <string name="notice_decrease">Down %1$s</string>
+    <string name="notice_litre">%1$s/L</string>
+    <string name="notice_cubic">%1$s/m³</string>
+    <string name="notice_cylinder">%1$s per cylinder</string>
+    <string name="notice_explanation">Weekly city averages can differ from the prices at individual stations.</string>
+    <string name="notice_pick_city">Choose a city on the home screen, then reopen this alert.</string>
+    <string name="notice_unavailable">This survey is unavailable on this device. Check your downloaded weeks on the home screen.</string>
+    <string name="notice_error">Couldn’t read the saved prices. Try again.</string>
+</resources>

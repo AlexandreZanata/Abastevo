@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="driver_hub_choose_vehicle">車両を選択</string>
     <string name="ledger_review_required">保存前に以前の走行距離の単位を確認してください。</string>
     <string name="ledger_review_saved">保存された数値（単位未確認）: %1$d</string>
     <string name="ledger_review_metres">%1$s km を確認（保存値はメートル）</string>

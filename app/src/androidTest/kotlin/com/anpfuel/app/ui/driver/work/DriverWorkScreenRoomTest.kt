@@ -16,9 +16,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.anpfuel.app.ui.driver.driverTestVehicle
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.data.local.AnpFuelDatabase
+import com.anpfuel.data.local.entity.DriverPayoutEntity
 import com.anpfuel.data.local.entity.DriverShiftEntity
 import com.anpfuel.data.local.entity.DriverShiftGapEntity
 import com.anpfuel.data.repository.DriverLocalStore
@@ -63,6 +65,9 @@ class DriverWorkScreenRoomTest {
         context.deleteDatabase(databaseName)
         database = Room.databaseBuilder(context, AnpFuelDatabase::class.java, databaseName).build()
         store = DriverLocalStore(database.driverLocalDao())
+        runBlocking {
+            listOf(vehicle, "car-b", "synthetic-car-b").forEach { database.vehicleDao().upsert(driverTestVehicle(it)) }
+        }
     }
 
     @After fun cleanup() {
@@ -134,6 +139,29 @@ class DriverWorkScreenRoomTest {
         assertEquals(1250L, earning.netCentavos)
         assertNull(earning.tipsCentavos)
         assertNull(earning.feesCentavos)
+    }
+
+    @Test fun payoutsStayWithTheirVehicleAndAccountWithoutChangingUnassignedRows() {
+        val first = DriverPayoutEntity(
+            ownerAccount = "owner-a", origin = "android", payoutId = "first", vehicleId = vehicle,
+            occurredAtMillis = 1, amountCentavos = 10_000, kind = "PAYOUT", source = "manual",
+            note = null, createdAtMillis = 1,
+        )
+        val second = first.copy(payoutId = "second", vehicleId = "car-b", amountCentavos = 4_000)
+        val unassigned = first.copy(payoutId = "legacy", vehicleId = "")
+        val otherOwner = first.copy(ownerAccount = "owner-b")
+        runBlocking {
+            listOf(first, second, unassigned, otherOwner, first.copy(origin = "other")).forEach { store.savePayout(it) }
+        }
+        val vm = model()
+        render(vm)
+        assertEquals(listOf(first), vm.uiState.value.payouts)
+        compose.runOnIdle { vm.load(second.vehicleId) }
+        waitFor(vm) { it.payouts == listOf(second) }
+        sessions.save(TestSessions.session("owner-b"))
+        compose.runOnIdle { vm.load(vehicle) }
+        waitFor(vm) { it.payouts == listOf(otherOwner) }
+        assertTrue(runBlocking { unassigned in store.listPayouts("owner-a", "android") })
     }
 
     @Test fun recreatedViewModelRequiresReviewAndPreservesPersistedKnownTime() {
@@ -265,6 +293,85 @@ class DriverWorkScreenRoomTest {
         assertEquals(otherVehicle, vm.uiState.value.shift?.vehicleId)
         assertEquals("RUNNING", vm.uiState.value.shift?.state)
         assertTrue((vm.uiState.value.shift?.version ?: 0) > versionBefore)
+    }
+
+    private fun seedRemovedShift(state: String): DriverShiftEntity {
+        val now = System.currentTimeMillis()
+        val row = DriverShiftEntity(
+            ownerAccount = "owner-a", origin = "android", shiftId = "before-removal", vehicleId = "removed-car",
+            timezone = "America/Cuiaba", state = state, version = 4,
+            lastBootId = "boot-" + Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
+            lastElapsedMillis = SystemClock.elapsedRealtime(), lastUtcMillis = now, activeMillis = 1_234,
+            manuallyReviewedMillis = 0, startOdometerMetres = 100_000, createdAtMillis = now, updatedAtMillis = now,
+        )
+        runBlocking { store.saveShift(row, emptyList()) }
+        return row
+    }
+
+    @Test fun removedRunningVehicleAllowsOnlyReviewClosureAndReturnToTheHub() {
+        val row = seedRemovedShift("RUNNING")
+        val vm = model()
+        var returned = false
+        compose.setContent {
+            AnpFuelTheme(dynamicColor = false) {
+                DriverWorkScreen(row.vehicleId, { returned = true }, viewModel = vm)
+            }
+        }
+        waitFor(vm) { it.shift?.state == "RECOVERY_REQUIRED" }
+        val gap = vm.uiState.value.gaps.single()
+        compose.runOnIdle { vm.load(row.vehicleId) }
+        waitFor(vm) { !it.loading && it.shift?.version == 5L }
+        assertEquals(gap, vm.uiState.value.gaps.single())
+        listOf("Retomar", "Iniciar turno", "Iniciar registro por GPS", "Registrar ganhos", "Repasse recebido", "Metas").forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
+        compose.runOnIdle { vm.end(row.vehicleId, "101") }
+        assertEquals("RECOVERY_REQUIRED", runBlocking { store.findShift("owner-a", "android", row.shiftId) }?.state)
+        compose.onNodeWithText("Minutos trabalhados confirmados").performScrollTo().performTextInput("0")
+        compose.onNodeWithText("Confirmar revisão da lacuna").performScrollTo().performClick()
+        waitFor(vm) { it.shift?.state == "PAUSED" }
+        compose.onNodeWithText("Retomar").assertDoesNotExist()
+        compose.runOnIdle { vm.end(row.vehicleId, "99") }
+        assertEquals("PAUSED", runBlocking { store.findShift("owner-a", "android", row.shiftId) }?.state)
+        compose.onNodeWithText("Hodômetro final (km)").performScrollTo().performTextInput("101")
+        compose.onNodeWithText("Encerrar turno").performScrollTo().performClick()
+        waitFor(vm) { !it.loading && it.shift == null }
+        val closed = runBlocking { store.findShift("owner-a", "android", row.shiftId) }
+        assertEquals("CLOSED", closed?.state)
+        assertEquals(7L, closed?.version)
+        assertEquals(101_000L, closed?.endOdometerMetres)
+        assertEquals(1_234L, closed?.activeMillis)
+        compose.onNodeWithText("Iniciar turno").assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(com.anpfuel.app.R.string.driver_removed_return))
+            .performScrollTo().performClick()
+        assertTrue(returned)
+        compose.runOnIdle { vm.load(vehicle) }
+        waitFor(vm) { !it.loading && !it.shiftBlocked }
+        compose.runOnIdle { vm.start(vehicle, "200") }
+        waitFor(vm) { it.shift?.vehicleId == vehicle && it.shift?.state == "RUNNING" }
+    }
+
+    @Test fun removedPausedVehicleRejectsResumeNewEntriesAndAnotherOwnersClosure() {
+        val row = seedRemovedShift("PAUSED")
+        val vm = model()
+        compose.runOnIdle { vm.load(row.vehicleId) }
+        waitFor(vm) { it.shift == row }
+        compose.runOnIdle {
+            vm.resume(row.vehicleId)
+            vm.startGps()
+            vm.start(row.vehicleId, "200")
+            vm.savePayout(row.vehicleId, "10,00", "PAYOUT")
+            vm.saveEarning(row.vehicleId, "TEST", "10,00", "", "")
+            vm.end(vehicle, "101")
+            vm.load(row.vehicleId)
+        }
+        waitFor(vm) { !it.loading && it.shift == row }
+        assertTrue(runBlocking { store.listPayouts("owner-a", "android").isEmpty() })
+        assertTrue(runBlocking { store.listEarnings("owner-a", "android", row.vehicleId).isEmpty() })
+        sessions.save(TestSessions.session("owner-b"))
+        compose.runOnIdle { vm.end(row.vehicleId, "101") }
+        waitFor(vm) { it.shiftBlocked && it.shift == null }
+        assertEquals(row, runBlocking { store.findShift("owner-a", "android", row.shiftId) })
     }
 
 }

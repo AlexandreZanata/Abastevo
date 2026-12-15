@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_removed_heading">Finish the previous shift</string>
+    <string name="driver_removed_body">This vehicle was removed. Review any gaps and enter the final odometer reading to close the shift.</string>
+    <string name="driver_removed_closed">Shift closed</string>
+    <string name="driver_removed_unavailable">There is no open shift for this removed vehicle.</string>
+    <string name="driver_removed_return">Back to the driver hub</string>
+</resources>
