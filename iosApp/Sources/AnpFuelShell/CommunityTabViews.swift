@@ -2329,6 +2329,7 @@ public struct ForumFeedSheetView: View {
 public struct ForumPostDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject private var safety: CommunitySafetyViewModel
     @StateObject private var discussion: ForumDiscussionModel
@@ -2351,7 +2352,20 @@ public struct ForumPostDetailView: View {
         return post.kind == .topic && safety.isLocallyHidden(ForumDiscussionModel.postReference(post.id))
     }
 
-    public var body: some View {
+    /// Live updates only while the conversation is on screen (B-BR-FOR-18).
+    private struct LiveConversation: Equatable {
+        let scope: ForumScreenScope
+        let isOnScreen: Bool
+    }
+
+    private var live: LiveConversation {
+        LiveConversation(
+            scope: viewModel.forumScreenScope,
+            isOnScreen: discussion.detail != nil && !hidePost && scenePhase != .background
+        )
+    }
+
+    private var conversation: some View {
         List {
             if hidePost {
                 Section {
@@ -2390,6 +2404,12 @@ public struct ForumPostDetailView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(AbastevoTheme.cardBackground(scheme))
+    }
+
+    public var body: some View {
+        ScrollViewReader { scroll in
+            conversation.overlay(alignment: .top) { newRepliesButton(scroll) }
+        }
         .pageTitle(String(localized: "android.forum_detail_title"))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -2426,6 +2446,9 @@ public struct ForumPostDetailView: View {
             if discussion.detail != nil && !discussion.isLoadingDetail {
                 await discussion.loadComments(viewModel, reset: true)
             }
+        }
+        .task(id: live) {
+            if live.isOnScreen { await discussion.follow(viewModel) }
         }
         .refreshable { await discussion.open(viewModel, reset: false) }
         .onDisappear { discussion.closeScreen() }
@@ -2531,13 +2554,52 @@ public struct ForumPostDetailView: View {
         .forumRow(scheme)
     }
 
+    private static let repliesAnchor = "replies"
+
+    /// New replies wait behind this button instead of moving the list.
+    private func newRepliesButton(_ scroll: ScrollViewProxy) -> some View {
+        let count = discussion.newReplies.filter(commentIsVisible).count
+        return Group {
+            if count > 0 {
+                Button {
+                    discussion.showNewReplies()
+                    withAnimation { scroll.scrollTo(Self.repliesAnchor, anchor: .top) }
+                } label: {
+                    HStack(spacing: 6) {
+                        AbIcon("arrow_upward", size: 16)
+                        Text(String(localized: "android.forum_new_replies", defaultValue: "\(count) new replies"))
+                            .font(.labelLarge)
+                            .fontWeight(.bold)
+                    }
+                    .foregroundStyle(AbastevoTheme.onPrimary(scheme))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(AbastevoTheme.primary(scheme), in: Capsule())
+                    .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: count > 0)
+    }
+
     private var discussionSection: some View {
         Group {
-            HStack {
+            HStack(spacing: 8) {
                 Text(String(localized: "android.forum_comments_title"))
                     .font(.titleMediumBold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
+                if discussion.isLive {
+                    Circle().fill(likeColor).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(String(localized: "android.forum_live"))
+                        .font(.labelMedium)
+                        .foregroundStyle(AbastevoTheme.muted(scheme))
+                }
+                Spacer(minLength: 0)
                 Menu {
                     Picker(String(localized: "android.forum_sort_label"), selection: $discussion.sort) {
                         Text(String(localized: "android.forum_sort_relevant")).tag(ForumReplySort.relevant)
@@ -2558,6 +2620,7 @@ public struct ForumPostDetailView: View {
                 .accessibilityValue(sortTitle)
                 .disabled(discussion.comments.isLoading)
             }
+            .id(Self.repliesAnchor)
             ForumCommentComposer(
                 viewModel: viewModel, postId: post.id, replyingTo: $discussion.replyingTo, requests: commentRequests
             )

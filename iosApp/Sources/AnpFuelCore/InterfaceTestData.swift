@@ -174,6 +174,17 @@ public enum InterfaceTestData {
         return try JSONSerialization.data(withJSONObject: body)
     }
 
+    /// The invented conversation receives one reply a moment after it opens.
+    static func followForum(postId: String, receive: @MainActor (ForumLiveEvent) async -> Void) async throws {
+        await receive(.ready)
+        try await Task.sleep(for: .seconds(3))
+        let reply = comment("00000000-0000-4000-8000-000000000304", post: postId, alias: "Duda Exemplo",
+                            text: "Calibrei ontem e já senti a diferença.", hours: 0)
+        let data = try JSONSerialization.data(withJSONObject: ["comment": reply])
+        if let event = ForumLiveEvent(name: "comment", data: data, postId: postId) { await receive(event) }
+        try await Task.sleep(for: .seconds(3_600))
+    }
+
     private static func posts() -> [[String: Any]] {
         [
             ["id": "00000000-0000-4000-8000-000000000201", "kind": "EDITORIAL", "category": "maintenance",

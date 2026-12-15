@@ -79,6 +79,11 @@ final class FirstLaunchUITests: XCTestCase {
             post.tap()
             XCTAssertTrue(app.buttons[text("android.forum_like")].firstMatch.waitForExistence(timeout: 20))
             captureWithScroll(app, "forum-post", parts: 3)
+            let fresh = app.buttons["1 nova resposta"]
+            XCTAssertTrue(fresh.waitForExistence(timeout: 10))
+            fresh.tap()
+            XCTAssertTrue(app.staticTexts["Calibrei ontem e já senti a diferença."].waitForExistence(timeout: 10))
+            capture(app, "forum-new-reply")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         tabButton("map", in: app).tap()
