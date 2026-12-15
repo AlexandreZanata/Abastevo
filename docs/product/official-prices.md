@@ -94,8 +94,8 @@ itself and stays visible.
   and Home), names the week and offers a retry of that same week. The answer
   already given, a tapped city or the device position held in memory, is used
   when the retry succeeds.
-- Skipping stops the download and opens Home. No import is recorded and the
-  next launch asks again.
+- Skipping stops a download in progress and opens Home. That download records
+  no import and the next launch asks again. A survey already finished stays.
 - Choosing the city by hand suppresses a second location prompt for the session
   (B-BR-LOC-03).
 
