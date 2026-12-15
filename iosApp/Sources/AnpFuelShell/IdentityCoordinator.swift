@@ -153,7 +153,7 @@ public final class IdentityCoordinator: ObservableObject {
         wakeTask?.cancel()
         wakeTask = nil
         for item in outboxItems {
-            cleanupPhoto(of: item)
+            if let id = item.price?.photo?.photoId { photoCache.delete(id: id) }
         }
         outboxItems = []
         outboxStore.purge()
@@ -194,6 +194,18 @@ public final class IdentityCoordinator: ObservableObject {
         persist()
         dispatchPending()
         return item
+    }
+
+    func enqueueReview(_ drafts: [CommunityPriceDraft]) -> [CommunityOutboxItem]? {
+        guard let scope = transport.ownerScope(),
+              let batch = CommunityOutbox.review(drafts, owner: scope, origin: origin, now: Self.nowMillis()) else { return nil }
+        let ids = Set(batch.map(\.id))
+        guard !outboxItems.contains(where: { ids.contains($0.id) }) else { return nil }
+        let next = CommunityOutbox.prune(batch + outboxItems)
+        guard outboxStore.save(next) else { return nil }
+        outboxItems = next
+        dispatchPending()
+        return batch
     }
 
     public func retryNow(_ id: String) {
@@ -325,13 +337,12 @@ public final class IdentityCoordinator: ObservableObject {
     }
 
     private func replace(_ item: CommunityOutboxItem) {
-        guard let index = outboxItems.firstIndex(where: { $0.id == item.id }) else { return }
-        outboxItems[index] = item
+        outboxItems = CommunityOutbox.replacing(item, in: outboxItems)
         persist()
     }
 
     private func cleanupPhoto(of item: CommunityOutboxItem) {
-        if let photoId = item.price?.photo?.photoId {
+        if let photoId = item.price?.photo?.photoId, !CommunityOutbox.needsPhoto(of: item, in: outboxItems) {
             photoCache.delete(id: photoId)
         }
     }

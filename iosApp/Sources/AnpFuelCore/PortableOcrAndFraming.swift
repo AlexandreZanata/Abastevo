@@ -622,3 +622,95 @@ public enum LiveBoardZoom {
         return moves && target != state.ratio ? State(ratio: target) : held
     }
 }
+
+/// Editable, station-bound fields. Recognition can propose a value but cannot edit the review.
+public struct CapturePriceReview: Sendable {
+    public private(set) var products: [FuelProduct]
+    public private(set) var conditional = false
+    public private(set) var ordinaryConfirmed = false
+    private var fields: [FuelProduct: String] = [:]
+    private var removed: [FuelProduct: String] = [:]
+    private var consumed: Set<Int64> = []
+
+    public init(initial: FuelProduct) { products = [initial] }
+
+    public var canRestore: Bool { !removed.isEmpty }
+    public var hasEdits: Bool { !fields.isEmpty || canRestore || !consumed.isEmpty }
+    public var additional: [FuelProduct] { FuelProduct.allCases.filter { !products.contains($0) } }
+
+    public func text(_ product: FuelProduct) -> String { fields[product] ?? "" }
+
+    public func available(_ milli: Int64) -> Bool { !consumed.contains(milli) }
+
+    public mutating func dismiss(_ milli: Int64) {
+        consumed.insert(milli)
+    }
+
+    public mutating func recordReading(conditional: Bool) {
+        self.conditional = self.conditional || conditional
+        ordinaryConfirmed = false
+    }
+
+    public mutating func confirmOrdinary(_ confirmed: Bool) {
+        ordinaryConfirmed = confirmed
+    }
+
+    public mutating func edit(_ product: FuelProduct, text: String) {
+        guard products.contains(product) else { return }
+        fields[product] = text
+        ordinaryConfirmed = false
+    }
+
+    public mutating func add(_ product: FuelProduct) {
+        guard !products.contains(product) else { return }
+        products.append(product)
+        fields[product] = removed.removeValue(forKey: product) ?? ""
+        ordinaryConfirmed = false
+    }
+
+    public mutating func remove(_ product: FuelProduct) {
+        guard products.contains(product) else { return }
+        removed[product] = fields.removeValue(forKey: product) ?? ""
+        products.removeAll { $0 == product }
+        ordinaryConfirmed = false
+    }
+
+    public mutating func restore() {
+        for product in FuelProduct.allCases where removed[product] != nil { add(product) }
+    }
+
+    @discardableResult
+    public mutating func reassign(_ product: FuelProduct, to new: FuelProduct) -> Bool {
+        guard let index = products.firstIndex(of: product), !products.contains(new) else { return false }
+        removed.removeValue(forKey: new)
+        products[index] = new
+        fields[new] = fields.removeValue(forKey: product) ?? ""
+        ordinaryConfirmed = false
+        return true
+    }
+
+    @discardableResult
+    public mutating func assign(_ milli: Int64, to product: FuelProduct) -> Bool {
+        guard (PortableMoney.minMilli...PortableMoney.maxMilli).contains(milli),
+              available(milli), text(product).isEmpty else { return false }
+        add(product)
+        edit(product, text: (Decimal(milli) / 1_000).formatted(.number.precision(.fractionLength(3)).grouping(.never)))
+        consumed.insert(milli)
+        return true
+    }
+
+    /// The request includes only the chosen subset. One malformed row blocks the complete review.
+    public func prices(condition: PriceConditionKind) -> [FuelProduct: Int64]? {
+        guard CommunityWire.conditionWire(condition) != nil,
+              !conditional || condition != .standard || ordinaryConfirmed else { return nil }
+        var result: [FuelProduct: Int64] = [:]
+        for product in products {
+            let value = text(product).trimmingCharacters(in: .whitespacesAndNewlines)
+            if value.isEmpty { continue }
+            guard let amount = try? PortableMoney.parse(PortableMoney.canonicalUserInput(value)),
+                  (1...CommunityWire.maxAmountMilli).contains(amount) else { return nil }
+            result[product] = amount
+        }
+        return result.isEmpty ? nil : result
+    }
+}

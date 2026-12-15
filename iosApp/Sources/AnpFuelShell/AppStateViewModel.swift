@@ -493,10 +493,10 @@ public final class AppStateViewModel: ObservableObject {
         if let city = selectedMunicipality { anpSurvey.loadStationDetail(for: city) }
     }
 
-    func captureStationChoices() async -> PhotoStationChoices? {
-        guard let result = await nearbyDirectory() else { return nil }
+    func captureStationChoices(followDeviceCity: Bool = true) async -> PhotoStationChoices? {
+        guard let result = await nearbyDirectory(), !Task.isCancelled else { return nil }
         let deviceCity = nearestCity(result.matches)
-        if anpSurvey.displayWeek != nil {
+        if followDeviceCity && anpSurvey.displayWeek != nil {
             lastCityLookup = ProcessInfo.processInfo.systemUptime
             follow(deviceCity)
         }
@@ -1102,8 +1102,22 @@ public final class AppStateViewModel: ObservableObject {
         } catch {
             return .failure(AppValidationError(String(localized: "community.price.invalid")))
         }
-        guard milli <= CommunityWire.maxAmountMilli else {
-            return .failure(AppValidationError(String(localized: "community.price.overLimit")))
+        return submitPriceReview(
+            station: station, amounts: [product: milli], condition: condition, evidencePhoto: evidencePhoto,
+            photoMime: photoMime, photoCapturedAtMillis: photoCapturedAtMillis, photoGrant: photoGrant
+        ).flatMap { items in
+            guard let item = items.first else { return .failure(AppValidationError(String(localized: "capture.queue_failed"))) }
+            return .success(item)
+        }
+    }
+
+    func submitPriceReview(
+        station: StationRecord, amounts: [FuelProduct: Int64], condition: PriceConditionKind,
+        evidencePhoto: Data?, photoMime: String, photoCapturedAtMillis: Int64?, photoGrant: PhotoCaptureGrant?
+    ) -> Result<[CommunityOutboxItem], AppValidationError> {
+        guard CommunityWire.isUuid(station.id), !amounts.isEmpty,
+              amounts.values.allSatisfy({ (1...CommunityWire.maxAmountMilli).contains($0) }) else {
+            return .failure(AppValidationError(String(localized: "community.price.invalid")))
         }
         guard CommunityWire.conditionWire(condition) != nil else {
             return .failure(AppValidationError(String(localized: "community.price.pixUnavailable")))
@@ -1111,8 +1125,8 @@ public final class AppStateViewModel: ObservableObject {
 
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         var photo: CommunityPhotoEvidence?
-        if let bytes = evidencePhoto, !bytes.isEmpty {
-            guard let grant = photoGrant,
+        if evidencePhoto != nil || photoGrant != nil || photoCapturedAtMillis != nil {
+            guard let bytes = evidencePhoto, !bytes.isEmpty, let grant = photoGrant, nowMs < grant.expiresAtMillis,
                   let capturedAt = photoCapturedAtMillis,
                   grant.admits(stationId: station.id, capturedAtMillis: capturedAt) else {
                 return .failure(AppValidationError(String(localized: "community.photo.grantInvalid")))
@@ -1133,22 +1147,18 @@ public final class AppStateViewModel: ObservableObject {
             }
         }
 
-        let draft = CommunityPriceDraft(
-            stationId: station.id,
-            stationName: station.name,
-            product: product,
-            amountMilli: milli,
-            condition: condition,
-            capturedAtMillis: photo?.capturedAtMillis ?? nowMs,
-            photo: photo
-        )
-        guard let item = identity.enqueue(kind: .priceObservation, price: draft, text: nil) else {
-            if let photo {
-                photoFlow.discard(id: photo.photoId)
-            }
-            return .failure(AppValidationError(String(localized: "identity.device.keyUnavailable")))
+        let drafts = FuelProduct.allCases.compactMap { product -> CommunityPriceDraft? in
+            guard let amount = amounts[product] else { return nil }
+            return CommunityPriceDraft(
+                stationId: station.id, stationName: station.name, product: product, amountMilli: amount,
+                condition: condition, capturedAtMillis: photo?.capturedAtMillis ?? nowMs, photo: photo
+            )
         }
-        return .success(item)
+        guard let items = identity.enqueueReview(drafts) else {
+            if let photo { photoFlow.discard(id: photo.photoId) }
+            return .failure(AppValidationError(String(localized: "capture.queue_failed")))
+        }
+        return .success(items)
     }
 
     // MARK: - Station Comments & Forum

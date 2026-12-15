@@ -154,3 +154,44 @@ extension PortableOcrAndFramingTests {
         XCTAssertEqual(wide.ratio, 1)
     }
 }
+
+extension PortableOcrAndFramingTests {
+    func testReanalysisPreservesTypedEditsRemovedFuelsAndConditionalWarning() {
+        var review = CapturePriceReview(initial: .ethanol)
+        review.recordReading(conditional: true)
+        review.edit(.ethanol, text: "3,895")
+        XCTAssertNil(review.prices(condition: .standard))
+        review.confirmOrdinary(true)
+        XCTAssertEqual(review.prices(condition: .standard)?[.ethanol], 3_895)
+        XCTAssertTrue(review.assign(5_993, to: .gasolineRegular))
+        XCTAssertFalse(review.assign(4_100, to: .ethanol))
+        XCTAssertNil(review.prices(condition: .standard))
+        review.remove(.ethanol)
+        review.dismiss(4_300)
+        review.recordReading(conditional: false)
+        XCTAssertTrue(review.conditional)
+        XCTAssertEqual(review.products, [.gasolineRegular])
+        XCTAssertFalse(review.available(4_300))
+        XCTAssertFalse(review.available(5_993))
+        review.restore()
+        XCTAssertEqual(review.text(.ethanol), "3,895")
+        review.confirmOrdinary(true)
+        XCTAssertEqual(review.prices(condition: .standard), [.ethanol: 3_895, .gasolineRegular: 5_993])
+        review.edit(.ethanol, text: "2,0001")
+        review.confirmOrdinary(true)
+        XCTAssertNil(review.prices(condition: .standard))
+    }
+
+    func testReviewNeverReplacesAProductWithAnExistingProductOrQueuesABlankPrice() {
+        var review = CapturePriceReview(initial: .dieselS10)
+        XCTAssertNil(review.prices(condition: .standard))
+        review.edit(.dieselS10, text: "6,100")
+        review.add(.gasolineRegular)
+        XCTAssertFalse(review.reassign(.dieselS10, to: .gasolineRegular))
+        XCTAssertTrue(review.reassign(.dieselS10, to: .dieselS500))
+        XCTAssertEqual(review.prices(condition: .standard), [.dieselS500: 6_100])
+        XCTAssertNil(review.prices(condition: .pix))
+        review.remove(.dieselS500)
+        XCTAssertNil(review.prices(condition: .standard))
+    }
+}

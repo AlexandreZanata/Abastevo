@@ -481,10 +481,10 @@ public enum CommunityOutboxDispatcher {
                 guard let price = current.price else {
                     return CommunityOutbox.refuse(current, code: "contribution.invalid")
                 }
+                if let photo = price.photo, !CommunityOutbox.isPhotoUsable(photo, nowMillis: context.nowMillis) {
+                    return CommunityOutbox.expire(current, code: "contribution.photo-expired")
+                }
                 if let photo = price.photo, photo.evidenceId == nil {
-                    guard CommunityOutbox.isPhotoUsable(photo, nowMillis: context.nowMillis) else {
-                        return CommunityOutbox.expire(current, code: "contribution.photo-expired")
-                    }
                     let progress = try await gateway.uploadEvidence(current)
                     var updatedPhoto = photo
                     updatedPhoto.uploadSessionId = progress.uploadSessionId
@@ -495,6 +495,10 @@ public enum CommunityOutboxDispatcher {
                     if progress.evidenceId == nil {
                         return CommunityOutbox.retryLater(current, code: "contribution.media-pending", nowMillis: clock())
                     }
+                }
+                if let photo = current.price?.photo,
+                   !CommunityOutbox.isPhotoUsable(photo, nowMillis: max(context.nowMillis, clock())) {
+                    return CommunityOutbox.expire(current, code: "contribution.photo-expired")
                 }
                 receipt = try await gateway.submitObservation(current)
             case .stationComment:
@@ -538,20 +542,84 @@ public final class CommunityOutboxStore: @unchecked Sendable {
         return items
     }
 
-    public func save(_ items: [CommunityOutboxItem]) {
+    @discardableResult
+    public func save(_ items: [CommunityOutboxItem]) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        guard let data = try? JSONEncoder().encode(items) else { return }
-        try? data.write(to: fileUrl, options: .atomic)
+        do {
+            let data = try JSONEncoder().encode(items)
+            try data.write(to: fileUrl, options: .atomic)
+        } catch {
+            return false
+        }
         var mutableUrl = fileUrl
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? mutableUrl.setResourceValues(values)
+        return true
     }
 
     public func purge() {
         lock.lock()
         defer { lock.unlock() }
         try? FileManager.default.removeItem(at: fileUrl)
+    }
+}
+
+extension CommunityOutbox {
+    /// One local transaction, one remote observation and receipt for each reviewed product.
+    public static func review(
+        _ drafts: [CommunityPriceDraft], owner: String, origin: String, now: Int64
+    ) -> [CommunityOutboxItem]? {
+        guard let first = drafts.first, !owner.isEmpty, !origin.isEmpty, CommunityWire.isUuid(first.stationId),
+              drafts.count <= FuelProduct.allCases.count, first.capturedAtMillis > 0 else { return nil }
+        if let photo = first.photo {
+            guard !photo.photoId.isEmpty, CommunityWire.isUuid(photo.captureId),
+                  photo.capturedAtMillis == first.capturedAtMillis, photo.evidenceId == nil,
+                  photo.uploadSessionId == nil, first.condition == .standard,
+                  isPhotoUsable(photo, nowMillis: now) else { return nil }
+        }
+        var products: Set<FuelProduct> = []
+        var items: [CommunityOutboxItem] = []
+        for draft in drafts {
+            guard draft.stationId == first.stationId, draft.condition == first.condition,
+                  draft.photo == first.photo, draft.capturedAtMillis == first.capturedAtMillis,
+                  CommunityWire.conditionWire(draft.condition) != nil, products.insert(draft.product).inserted,
+                  (1...CommunityWire.maxAmountMilli).contains(draft.amountMilli) else { return nil }
+            let key = draft.photo.map { $0.captureId + ":" + draft.product.wireCode } ?? UUID().uuidString.lowercased()
+            items.append(CommunityOutboxItem(
+                id: key, kind: .priceObservation, ownerScope: owner, origin: origin, createdAtMillis: now, price: draft
+            ))
+        }
+        return items
+    }
+
+    /// Share only the media session/receipt between siblings. Never propagate an observation status.
+    public static func replacing(_ update: CommunityOutboxItem, in items: [CommunityOutboxItem]) -> [CommunityOutboxItem] {
+        guard let existing = items.first(where: { $0.id == update.id }),
+              existing.ownerScope == update.ownerScope, existing.origin == update.origin else { return items }
+        return items.map { item in
+            if item.id == update.id { return update }
+            guard item.status == .pending, item.kind == .priceObservation, update.kind == .priceObservation,
+                  item.ownerScope == update.ownerScope, item.origin == update.origin,
+                  item.price?.stationId == update.price?.stationId, let shared = update.price?.photo,
+                  let session = shared.uploadSessionId, !session.isEmpty, let photo = item.price?.photo,
+                  shared.photoId == photo.photoId, shared.captureId == photo.captureId,
+                  shared.capturedAtMillis == photo.capturedAtMillis,
+                  shared.captureExpiresAtMillis == photo.captureExpiresAtMillis,
+                  photo.evidenceId == nil, photo.uploadSessionId == nil || photo.uploadSessionId == session
+            else { return item }
+            var sibling = item
+            sibling.price?.photo = shared
+            if shared.evidenceId == nil && update.lastCode == "contribution.media-pending" {
+                sibling.nextEligibleMillis = max(sibling.nextEligibleMillis, update.nextEligibleMillis)
+            }
+            return sibling
+        }
+    }
+
+    public static func needsPhoto(of item: CommunityOutboxItem, in items: [CommunityOutboxItem]) -> Bool {
+        guard let photoId = item.price?.photo?.photoId else { return false }
+        return items.contains { $0.id != item.id && !$0.status.isTerminal && $0.price?.photo?.photoId == photoId }
     }
 }
