@@ -124,8 +124,8 @@ func TestContextHintsFollowManagementOperationsAndAgreementRoutes(t *testing.T) 
 		"stock.tank.manage", "stock.movement.record", "org.group.manage", "gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage",
 		"agree.agreement.manage", "agree.authorization.issue",
 		"trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "meter.reading.correct", "fleet.asset.manage", "fleet.asset.assign",
-		"org.structure.manage", "auth.role.assign", "idn.membership.manage", "exp.expense.review", "check.template.manage", "check.incident.manage", "trip.trip.read", "fuel.fueling.read", "rpt.export.run", "import.batch.run", "integ.connection.manage"}
-	freshOnly := []d.Permission{"find.finding.resolve", "org.group.manage", "meter.reading.correct", "fleet.asset.manage", "fleet.asset.assign", "auth.role.assign", "idn.membership.manage", "rpt.export.run", "import.batch.run"}
+		"org.structure.manage", "auth.role.assign", "idn.membership.manage", "exp.expense.review", "check.template.manage", "check.incident.manage", "trip.trip.read", "fuel.fueling.read", "rpt.export.run", "import.batch.run", "integ.connection.manage", "budg.budget.manage", "fin.period.close", "fin.period.reopen", "maint.workorder.review"}
+	freshOnly := []d.Permission{"find.finding.resolve", "org.group.manage", "meter.reading.correct", "fleet.asset.manage", "fleet.asset.assign", "auth.role.assign", "idn.membership.manage", "rpt.export.run", "import.batch.run", "fin.period.reopen"}
 	manager := []d.Permission{"kpi.dashboard.read", "find.finding.read", "find.finding.resolve", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage",
 		"stock.movement.record", "gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage", "agree.agreement.manage", "agree.authorization.issue",
 		"trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "meter.reading.correct", "fleet.asset.manage", "fleet.asset.assign", "check.template.manage", "check.incident.manage", "trip.trip.read", "fuel.fueling.read", "rpt.export.run", "import.batch.run"}
@@ -134,14 +134,14 @@ func TestContextHintsFollowManagementOperationsAndAgreementRoutes(t *testing.T) 
 		want       []d.Permission
 	}{
 		"owner":         {role(d.Owner, d.OrgScope, time.Time{}), vocabulary},
-		"admin":         {role(d.Admin, d.OrgScope, time.Time{}), append(slices.Clone(manager), "audit.event.read", "org.structure.manage", "auth.role.assign", "idn.membership.manage", "exp.expense.review", "integ.connection.manage")},
+		"admin":         {role(d.Admin, d.OrgScope, time.Time{}), append(slices.Clone(manager), "audit.event.read", "org.structure.manage", "auth.role.assign", "idn.membership.manage", "exp.expense.review", "integ.connection.manage", "budg.budget.manage", "maint.workorder.review")},
 		"fleet manager": {role(d.FleetManager, d.OrgScope, time.Time{}), manager},
 		"supervisor":    {role(d.Supervisor, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "gps.location.read_live", "gps.track.read", "route.plan.manage", "agree.authorization.issue", "trip.mission.manage", "trip.trip.review", "meter.reading.correct", "fleet.asset.assign", "check.incident.manage", "trip.trip.read", "fuel.fueling.read"}},
-		"finance":       {role(d.Finance, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "find.finding.read", "find.finding.resolve", "agree.agreement.manage", "fuel.fueling.review", "exp.expense.review", "trip.trip.read", "fuel.fueling.read", "rpt.export.run", "import.batch.run"}},
+		"finance":       {role(d.Finance, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "find.finding.read", "find.finding.resolve", "agree.agreement.manage", "fuel.fueling.review", "exp.expense.review", "trip.trip.read", "fuel.fueling.read", "rpt.export.run", "import.batch.run", "budg.budget.manage", "maint.workorder.review", "fin.period.close", "fin.period.reopen"}},
 		"operations":    {role(d.OperationsStaff, d.OrgScope, time.Time{}), []d.Permission{"stock.movement.record"}},
 		// Auditor track reads are limited to recorded tracks, never the live organization map.
 		"auditor":            {role(d.Auditor, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "find.finding.read", "audit.event.read", "trip.trip.read", "fuel.fueling.read", "rpt.export.run"}},
-		"approver":           {role(d.Approver, d.OrgScope, time.Time{}), []d.Permission{"trip.trip.review", "fuel.fueling.review", "exp.expense.review", "trip.trip.read", "fuel.fueling.read"}},
+		"approver":           {role(d.Approver, d.OrgScope, time.Time{}), []d.Permission{"trip.trip.review", "fuel.fueling.review", "exp.expense.review", "trip.trip.read", "fuel.fueling.read", "maint.workorder.review"}},
 		"org driver":         {role(d.Driver, d.OrgScope, time.Time{}), nil},
 		"self driver":        {role(d.Driver, d.SelfScope, time.Time{}), nil},
 		"self admin":         {role(d.Admin, d.SelfScope, time.Time{}), nil},
