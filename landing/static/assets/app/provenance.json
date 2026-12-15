@@ -1443,8 +1443,8 @@
       "master": "docs/assets/app-tutorial/account/01-guest-profile.png",
       "width": 360,
       "height": 640,
-      "bytes": 17494,
-      "sha256": "d79587fdc6403c3778e116d14dee75119879634b7aeb453a9a0759d911a4720a",
+      "bytes": 18532,
+      "sha256": "98a1650d9f307fd272da16f40882c6b01547f9f9360e3427f0f7dac41381745c",
       "date": "2026-12-14"
     },
     {
@@ -1452,8 +1452,8 @@
       "master": "docs/assets/app-tutorial/account/01-guest-profile.png",
       "width": 720,
       "height": 1280,
-      "bytes": 40712,
-      "sha256": "8494a1c52daee8f5accea9d1ccca92315b914f0c417004c8061e2799ed7a0125",
+      "bytes": 43548,
+      "sha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d",
       "date": "2026-12-14"
     },
     {
@@ -1461,8 +1461,8 @@
       "master": "docs/assets/app-tutorial/account/01-guest-profile.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 64698,
-      "sha256": "78caa850af2e7839904af811abce8be573d4c02ccf1c48c7c9ba05cad40b38a9",
+      "bytes": 67236,
+      "sha256": "1eeac2536e4fb5a2a15d43dd42d4831c8315f1fd600b56748eb5fe625f6df4f5",
       "date": "2026-12-14"
     },
     {
@@ -1494,24 +1494,24 @@
       "master": "docs/assets/app-tutorial/account/03-after-account-deletion.png",
       "width": 360,
       "height": 640,
-      "bytes": 17490,
-      "sha256": "899ee9b3b3094dfabd00ca65922e8d33974c9f306247af27b974551e71a39a7e"
+      "bytes": 18532,
+      "sha256": "98a1650d9f307fd272da16f40882c6b01547f9f9360e3427f0f7dac41381745c"
     },
     {
       "file": "account-03-after-account-deletion-720w.webp",
       "master": "docs/assets/app-tutorial/account/03-after-account-deletion.png",
       "width": 720,
       "height": 1280,
-      "bytes": 41402,
-      "sha256": "87a1d2308ea9daaf1e2d7b563e136ed17ed8bfb6147021669b8a6927262802e2"
+      "bytes": 43548,
+      "sha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d"
     },
     {
       "file": "account-03-after-account-deletion-1080w.webp",
       "master": "docs/assets/app-tutorial/account/03-after-account-deletion.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 64036,
-      "sha256": "c795ffd17e9714d65ed5a6d9619cc28ff83a81981f9eef6ab336458e93d80930"
+      "bytes": 67236,
+      "sha256": "1eeac2536e4fb5a2a15d43dd42d4831c8315f1fd600b56748eb5fe625f6df4f5"
     },
     {
       "file": "community-01-community-tab-360w.webp",

@@ -33,6 +33,7 @@ fun PremiumEntryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    showBenefit: Boolean = false,
 ) {
     val palette = PremiumColors.current()
     Card(
@@ -72,7 +73,9 @@ fun PremiumEntryCard(
                 )
                 if (!compact) {
                     Text(
-                        text = stringResource(R.string.premium_entry_subtitle),
+                        text = stringResource(
+                            if (showBenefit) R.string.premium_vehicle_benefit else R.string.premium_entry_subtitle,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.accent,
                     )

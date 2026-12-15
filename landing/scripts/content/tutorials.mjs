@@ -47,7 +47,7 @@ export function loadTutorials(root, locale) {
   const entryBase = { locale: locale.code, lastmod, chrome: 'locale', indexable: true };
   const fail = (message) => { throw new Error(`Tutorial ${locale.code}: ${message}`); };
   if (!hasTextFields(hub, ['title', 'description', 'intro', 'statuses', 'start', 'sourcesTitle', 'sources'])) fail('incomplete tutorial hub copy');
-  if (!hasTextFields(common, ['available', 'planned', 'soon', 'chapters', 'all', 'step', 'expected', 'recovery', 'noCapture', 'originalCapture', 'previous', 'next', 'index', 'navigation', 'explore', 'guides', 'tools', 'home', 'github', 'context', 'stepCount', 'describedCount', 'portuguese', 'metaLabel'])) fail('incomplete common tutorial copy');
+  if (!hasTextFields(common, ['available', 'planned', 'soon', 'chapters', 'all', 'step', 'expected', 'recovery', 'noCapture', 'originalCapture', 'previous', 'next', 'index', 'navigation', 'explore', 'guides', 'tools', 'home', 'github', 'context', 'stepCount', 'describedCount', 'portuguese', 'metaLabel', 'translationNote'])) fail('incomplete common tutorial copy');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(lastmod)) fail('missing publication date');
   if (!Array.isArray(hub.journeys) || hub.journeys.length !== JOURNEYS.length ||
       hub.journeys.some((journey) => !hasTextFields(journey, ['title', 'description']))) fail('incomplete tutorial journeys');
@@ -135,6 +135,7 @@ function renderHub(entry, navigation) {
         <h1>${esc(entry.title)}</h1>
         <p class="article-lead">${esc(hub.intro)}</p>
         <p>${esc(hub.statuses)}</p>
+        <p class="lesson-context">${esc(common.translationNote)}</p>
         <h2>${esc(hub.start)}</h2>
         <div class="grid-3 journey-grid">
         ${top}
@@ -181,7 +182,7 @@ function renderLesson(entry, navigation) {
         <p><span class="lesson-availability">${esc(common.available)}</span></p>
         <h1>${esc(entry.title)}</h1>
         <p class="article-lead">${esc(entry.description)}</p>
-        <p class="lesson-context">${esc(context)}. ${esc(common.portuguese)}</p>
+        <p class="lesson-context">${esc(context)}. ${esc(common.portuguese)} ${esc(common.translationNote)}</p>
         <ol class="lesson-steps">
           ${steps.join('\n          ')}
         </ol>

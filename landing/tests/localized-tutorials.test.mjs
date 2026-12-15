@@ -25,6 +25,10 @@ test('both tutorial hubs and all steps are available in their languages without 
       ['es', '/es/como-usar/', 'Ver captura original (en portugués)'],
     ]) {
       const index = readPage(hub);
+      const review = code === 'en'
+        ? 'Translated and reviewed with AI. The Portuguese original takes precedence.'
+        : 'Traducción y revisión con IA. Prevalece el original en portugués.';
+      assert.ok(index.includes(review), `translation review on ${hub}`);
       assert.ok(index.includes(`<html lang="${code}">`));
       assert.equal([...index.matchAll(/class="lesson-step chapter-card"/g)].length, 30);
       assert.equal([...index.matchAll(/ data-pending>/g)].length, 30 - sourceChapters.length);
@@ -36,6 +40,7 @@ test('both tutorial hubs and all steps are available in their languages without 
         assert.ok(index.includes(`href="${route}"`), `hub includes each published chapter: ${route}`);
         assert.ok(sitemap.includes(`<loc>${origin}${route}</loc>`), `sitemap includes ${route}`);
         const html = readPage(route);
+        assert.ok(html.includes(review), `translation review on ${route}`);
         assert.ok(html.includes(`<html lang="${code}">`));
         assert.ok(html.includes(`hreflang="pt-BR" href="${origin}${source.route}"`));
         assert.ok(readPage(source.route).includes(`hreflang="${code}" href="${origin}${route}"`));
@@ -44,6 +49,10 @@ test('both tutorial hubs and all steps are available in their languages without 
         assert.deepEqual(steps.map(([, id]) => id), lesson.steps.map(({ stepId }) => stepId));
         assert.doesNotMatch(html, /<img\b[^>]+\/assets\/app\//, `no Portuguese app screenshots embedded in ${route}`);
         for (const [i, [, id, marker, markup]] of steps.entries()) {
+          if (id === 'tu13-s3') {
+            assert.ok(markup.includes(code === 'en' ? 'Premium plan and benefits' : 'Plan y beneficios Premium'));
+            assert.ok(markup.includes(code === 'en' ? 'three vehicles on this device' : 'tres vehículos en este dispositivo'));
+          }
           assert.match(markup, /<h2>[^<]+<\/h2>/);
           assert.equal([...markup.matchAll(/<p><strong>/g)].length, 2, `${id} keeps outcome and recovery instructions`);
           assert.equal(Boolean(marker), Boolean(lesson.steps[i].textOnly));

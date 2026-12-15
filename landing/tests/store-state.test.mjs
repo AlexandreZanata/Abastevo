@@ -91,3 +91,62 @@ test('store state: invalid store URL or package rejected', () => {
     /Invalid storeState: must be 'prelaunch' or 'published'/
   );
 });
+
+test('published guides, calculators and lessons link to Play once without sharing user input', () => {
+  const outDir = fs.mkdtempSync(path.join(root, '.test-dist-store-learning-'));
+  const storeUrl = 'https://play.google.com/store/apps/details?id=com.abastevo';
+  try {
+    build({ projectRoot: root, outDir, storeState: 'published', storeUrl });
+    const sections = {
+      guide: ['guias', 'en/guides', 'es/guias'],
+      calculator: ['ferramentas', 'en/tools', 'es/herramientas'],
+      tutorial: ['como-usar', 'en/how-to', 'es/como-usar'],
+    };
+    for (const [family, dirs] of Object.entries(sections)) {
+      for (const dir of dirs) {
+        const files = fs.readdirSync(path.join(outDir, dir), { recursive: true })
+          .filter((file) => path.basename(file) === 'index.html');
+        assert.ok(files.length > 1, dir);
+        for (const file of files) {
+          const html = fs.readFileSync(path.join(outDir, dir, file), 'utf8');
+          if (html.includes('content="noindex')) continue;
+          const main = html.match(/<main\b[\s\S]*?<\/main>/)[0];
+          const links = [...main.matchAll(/<a href="(https:\/\/play\.google\.com[^"]+)"([^>]*)>/g)];
+          assert.equal(links.length, 1, dir + '/' + file);
+          const url = new URL(links[0][1].replaceAll('&amp;', '&'));
+          const referral = url.searchParams.get('referrer');
+          url.searchParams.delete('referrer');
+          assert.equal(url.href, storeUrl);
+          assert.equal(referral, 'utm_source=abastevo_site&utm_medium=web&utm_campaign=' + family);
+          assert.match(links[0][2], /referrerpolicy="no-referrer"/);
+          assert.match(links[0][2], /rel="noopener"/);
+          assert.ok(main.includes(dir.startsWith('en/') ? 'View on Google Play'
+            : dir.startsWith('es/') ? 'Ver en Google Play' : 'Ver na Google Play'));
+          const cta = main.indexOf('class="app-invite"');
+          assert.ok(cta > main.indexOf('</h1>'));
+          if (main.includes('data-tool-result')) {
+            assert.ok(cta > main.indexOf('data-tool-result') && cta < main.indexOf('id="precos-de-referencia"'));
+          }
+          if (main.includes('class="lesson-nav"')) assert.ok(cta < main.indexOf('class="lesson-nav"'));
+        }
+      }
+    }
+    for (const file of ['privacidade/index.html', 'termos/index.html', 'excluir-conta/index.html', '404.html']) {
+      assert.doesNotMatch(fs.readFileSync(path.join(outDir, file), 'utf8'), /app-invite|utm_campaign/);
+    }
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('prelaunch keeps lessons, guides and calculators independent of the store', () => {
+  const outDir = fs.mkdtempSync(path.join(root, '.test-dist-store-before-'));
+  try {
+    build({ projectRoot: root, outDir, storeState: 'prelaunch' });
+    for (const dir of ['como-usar/escolher-cidade', 'en/guides', 'es/herramientas', 'ferramentas/consumo-medio']) {
+      assert.doesNotMatch(fs.readFileSync(path.join(outDir, dir, 'index.html'), 'utf8'), /app-invite|play\.google\.com/);
+    }
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});

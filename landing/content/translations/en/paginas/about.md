@@ -6,12 +6,12 @@ slug: about
 primaryQuery: "about abastevo"
 schemaType: AboutPage
 datePublished: 2026-11-21
-dateModified: 2026-11-22
+dateModified: 2026-12-14
 translationOf: /sobre/
-sourceRevision: 2026-11-21
+sourceRevision: 2026-12-14
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedAt: 2026-12-14
 ---
 
 ## What abastevo is
@@ -27,9 +27,9 @@ date and condition always in view**. It brings together three fronts:
 - **Guides and tools:** [fuel guides](/en/guides/) and
   [free calculators](/en/tools/) that explain how the price is formed, how to
   choose a fuel and how to read the prices at the station.
-- **Android app in development:** an app to check the ANP reference and, in a
-  separate block, observations sent by the community. The app is not yet
-  published on Google Play; see [how to use the app](/en/how-to/).
+- **In the Android app**, you can check ANP reference prices and, in a separate
+  section, prices reported by the community. Learn
+  [how to use the app](/en/how-to/).
 
 ## Independence
 

@@ -65,16 +65,16 @@
     {
       "stepId": "tu13-s3",
       "image": "/assets/app/account-01-guest-profile-720w.webp",
-      "imageSha256": "8494a1c52daee8f5accea9d1ccca92315b914f0c417004c8061e2799ed7a0125",
+      "imageSha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Perfil em modo visitante",
       "prerequisite": "App em uso sem conta.",
-      "instructionPtBr": "Consultar preços não exige conta. Na aba \"Perfil\", o \"Modo visitante\" oferece \"Entrar ou criar conta gratuita\" para quem quer avaliar, comentar e votar.",
+      "instructionPtBr": "Consultar preços não exige conta. Em \"Perfil\", toque em \"Entrar ou criar conta gratuita\" para avaliar, comentar e votar. Você também pode abrir \"Plano e benefícios Premium\" para conhecer o limite de veículos antes de entrar.",
       "controlLabelPtBr": "Entrar ou criar conta gratuita",
       "expectedPtBr": "O botão abre a tela \"Conta gratuita\".",
       "recoveryPtBr": "Se você já tem uma conta, use a mesma forma de acesso de antes. Com o Google vinculado, toque em \"Continuar com o Google\" e escolha a mesma conta.",
-      "altPtBr": "Aba “Perfil” em “Modo visitante” com o botão “Entrar ou criar conta gratuita”, as entradas “Central do motorista” e “Meus relatos privados” e a opção “Tema escuro” desativada.",
+      "altPtBr": "Perfil em “Modo visitante” com o botão “Entrar ou criar conta gratuita” e o cartão “Plano e benefícios Premium” logo abaixo, com o limite de três veículos neste aparelho.",
       "target": {
         "x": 74,
         "y": 568,
@@ -84,10 +84,8 @@
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
-        "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
-        "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
-        "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
-        "app/src/main/kotlin/com/anpfuel/app/ui/safety/BlockedUsersScreen.kt"
+        "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
       ],
       "capturedAt": "2026-12-14",
       "privacyReviewed": true,
@@ -194,7 +192,7 @@
     {
       "stepId": "tu13-s8",
       "image": "/assets/app/account-03-after-account-deletion-720w.webp",
-      "imageSha256": "87a1d2308ea9daaf1e2d7b563e136ed17ed8bfb6147021669b8a6927262802e2",
+      "imageSha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Perfil depois da exclusão",
@@ -206,16 +204,17 @@
       "altPtBr": "Aba “Perfil” de volta ao “Modo visitante” depois da exclusão da conta, com o botão “Entrar ou criar conta gratuita”.",
       "target": {
         "x": 36,
-        "y": 258,
+        "y": 304,
         "width": 1008,
-        "height": 446
+        "height": 456
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     }

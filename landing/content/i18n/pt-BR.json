@@ -4,6 +4,20 @@
     "reviewedBy": "Equipe Editorial Abastevo",
     "reviewedAt": "2026-11-18"
   },
+  "appInvite": {
+    "guide": {
+      "title": "Compare antes de abastecer",
+      "body": "Consulte a pesquisa semanal da ANP e veja os preços dos postos pesquisados na sua cidade, sem criar conta."
+    },
+    "calculator": {
+      "title": "Quanto custa encher seu tanque?",
+      "body": "Cadastre um veículo grátis no Abastevo e estime o custo com a capacidade do tanque e os preços da sua cidade."
+    },
+    "tutorial": {
+      "title": "Experimente no Abastevo",
+      "body": "Abra o app no Android, escolha a semana da ANP e a cidade. Você pode consultar os preços sem cadastro."
+    }
+  },
   "home": {
     "title": "Preços de combustíveis por estado e cidade, com dados da ANP",
     "description": "Consulte preços de combustíveis com fonte, data e condição à vista. ANP e comunidade em fontes separadas. Código com atribuição visível.",
@@ -14,7 +28,7 @@
       "artLabel": "Ilustração: o símbolo do abastevo entre rotas, marcadores de mapa e cartões de preço",
       "status": {
         "prelaunch": "Em desenvolvimento · Google Play não publicado.",
-        "published": "No app, escolha “Continuar com o Google” para criar sua conta gratuita e participar do fórum."
+        "published": "Consulte preços sem conta. Para participar do fórum, crie uma conta grátis em Perfil. Use “Continuar com o Google” se essa opção aparecer."
       }
     },
     "search": {
@@ -88,7 +102,7 @@
       "tutorial": "Ver o passo a passo de cada tela",
       "android": {
         "prelaunch": "Acompanhe as versões de teste do Android no GitHub. A publicação na Google Play ainda não está disponível.",
-        "published": "No app, abra Perfil e toque em “Entrar ou criar conta gratuita”. Escolha “Continuar com o Google” se estiver disponível ou toque em “Criar conta”."
+        "published": "Cadastre o primeiro veículo grátis e estime quanto custa encher o tanque. Com o Premium, acompanhe os gastos com combustível de até 3 veículos neste aparelho. Conheça o Premium em Perfil."
       },
       "play": {
         "prelaunchTitle": "Em breve no Google Play",

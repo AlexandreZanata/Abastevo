@@ -74,6 +74,15 @@ test('the locale homes respect the verified Play Store publication switch', () =
       assert.ok(html.match(/<section id="aplicativo"[\s\S]*?<\/section>/)[0].includes(play), path + ' retains the gallery link');
       assert.ok(hero.includes(guest), path + ' explains guest search');
       assert.ok(hero.includes(signUp), path + ' explains Google sign-up in the Android app');
+      const android = html.match(/<section id="aplicativo"[\s\S]*?<p class="channel-text">([^<]+)<\/p>/)[1];
+      const [free, limit] = {
+        'index.html': ['primeiro veículo grátis', 'até 3 veículos neste aparelho'],
+        'en/index.html': ['first vehicle for free', 'up to 3 vehicles on this device'],
+        'es/index.html': ['primer vehículo gratis', 'hasta 3 vehículos en este dispositivo'],
+      }[path];
+      assert.ok(android.includes(free) && android.includes(limit), path + ' specifies the local vehicle allowance');
+      assert.ok(android.indexOf(free) < android.indexOf('Premium'), path + ' describes free use before Premium');
+      assert.doesNotMatch(android, /R\$|30 dias|1 mês grátis|free trial|prueba gratis/i);
       assert.doesNotMatch(hero, /<input[^>]+type="(?:email|password)"|accounts\.google\.com|<button[^>]*>[^<]*Google/);
       assert.doesNotMatch(html, /\(planejado\)|\(planned\)|\(función prevista\)/);
       assert.ok(html.includes(`<strong>${label}</strong>`));
