@@ -48,10 +48,18 @@
     <string name="enterprise_assets_meter_odometer">里程表安装于 %1$s</string>
     <string name="enterprise_assets_meter_hour">工时表安装于 %1$s</string>
     <string name="enterprise_assets_meters_none">没有在用的计量表</string>
-    <string name="enterprise_assets_offline_limits">读数和油箱容量不在此离线列表中。</string>
+    <string name="enterprise_assets_offline_limits">公司的最新读数和油箱容量不在此离线列表中。</string>
     <string name="enterprise_assets_pick_title">选择资产</string>
     <string name="enterprise_assets_pick_cancel">取消</string>
     <string name="enterprise_assets_warning_title">公司将审核此选择</string>
     <string name="enterprise_assets_warning_copy">此资产不可用或其数据未确认。你可以选择它；公司会在收到你的记录时决定。</string>
     <string name="enterprise_assets_warning_confirm">仍然选择</string>
+    <string name="enterprise_readings_title">记录读数</string>
+    <string name="enterprise_readings_copy">记下仪表现在显示的数值。读数保留此刻的时间，不会更改已结束的行程。</string>
+    <string name="enterprise_readings_save">保存读数</string>
+    <string name="enterprise_readings_saved">读数已保存在此设备上。</string>
+    <string name="enterprise_readings_invalid">请检查数值：只能输入数字，公里最多三位小数，小时最多两位小数。未保存任何内容。</string>
+    <string name="enterprise_readings_recent">你在此设备上的读数</string>
+    <string name="enterprise_readings_below">此读数低于你在此设备上的上一次读数。你仍可以保存。</string>
+    <string name="enterprise_readings_unavailable">无法打开你的读数。请返回后重试。</string>
 </resources>

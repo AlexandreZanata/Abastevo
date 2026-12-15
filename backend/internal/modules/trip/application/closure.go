@@ -138,6 +138,9 @@ type OpenTrip struct {
 	// AuthorState is the author's membership state (EMP-TRIP-018): ENDED or
 	// SUSPENDED shows a trip left open by a member who lost access.
 	AuthorState string
+	// The vehicle and the member currently responsible for the trip, which
+	// a handover changes; the name is empty when the profile has none.
+	AssetLabel, ResponsibleMembershipID, ResponsibleName string
 }
 
 type OpenTripPage struct {
@@ -221,7 +224,7 @@ func (s ClosureService) ListOpen(ctx context.Context, scope kernel.OrgScope, act
 	for _, v := range page.Items {
 		if !canonicalID(v.TripID) || seen[v.TripID] || !canonicalID(v.AssetID) || !canonicalID(v.DriverEmployeeID) || !canonicalID(v.AuthorMembershipID) ||
 			v.ReportingDay == "" || v.StartedAt.IsZero() || v.Revision < OpenRevision || v.State != trip.InProgress && v.State != trip.Paused ||
-			v.AuthorState != "ACTIVE" && v.AuthorState != "SUSPENDED" && v.AuthorState != "ENDED" {
+			v.AuthorState != "ACTIVE" && v.AuthorState != "SUSPENDED" && v.AuthorState != "ENDED" || v.AssetLabel == "" || !validAssigneeText(v.AssetLabel, 400) || !canonicalID(v.ResponsibleMembershipID) || !validAssigneeText(v.ResponsibleName, 200) {
 			return OpenTripPage{}, ErrUnavailable
 		}
 		seen[v.TripID] = true

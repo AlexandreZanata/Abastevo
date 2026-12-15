@@ -54,6 +54,10 @@ object MeterValues {
         return value
     }
 
+    /** Kilometres or decimal hours exactly as a member types them, with a comma or a dot. */
+    fun typed(kind: MeterKind, raw: String, modulus: Long? = null): MeterValue =
+        parse(kind, if (kind == MeterKind.ODOMETER) MeterEntryForm.KM else MeterEntryForm.HOURS, raw.trim().replace(',', '.'), modulus = modulus)
+
     private fun decimal(raw: String, precision: Int, multiplier: Long, kind: MeterKind, modulus: Long?): MeterValue {
         val dot = raw.indexOf('.')
         val integer = whole(if (dot < 0) raw else raw.substring(0, dot))

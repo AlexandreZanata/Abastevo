@@ -37,7 +37,19 @@ interface EnterpriseSyncStatusStore {
 }
 
 /** Actual selected attempts only. Saturation omits a hint and never blocks delivery. */
-class EnterpriseDeliveryActivity {
+class EnterpriseDeliveryActivity(private val requestDelivery: () -> Unit = {}) {
+    /** A committed local write changes pending counts. No ticket or receipt until actual delivery. */
+    internal fun saved(attempt: EnterpriseQueueAttempt) {
+        completed(attempt)
+        requestPendingDelivery()
+    }
+
+    /** A failed scheduling hint cannot undo a save. Periodic work and next startup still discover it. */
+    internal fun requestPendingDelivery() {
+        try { requestDelivery() }
+        catch (_: Exception) { /* The protected queue remains the source of truth. */ }
+    }
+
     class Ticket internal constructor()
     private class Active(val attempt: EnterpriseQueueAttempt, val identities: Set<EnterpriseOperationIdentity>)
     private data class Scope(val enrollment: EnterpriseEnrollmentBinding, val identity: EnterpriseLocalIdentity,
@@ -79,7 +91,7 @@ class EnterpriseDeliveryActivity {
             }
         }
     }
-    /** Ticketless durable completion for a review result lookup: a reread hint, never SENDING. */
+    /** Ticketless durable changes (save, review or attachment): request a reread without claiming SENDING. */
     fun completed(attempt: EnterpriseQueueAttempt) {
         attempt.assertCurrent()
         val scope = Scope(attempt)

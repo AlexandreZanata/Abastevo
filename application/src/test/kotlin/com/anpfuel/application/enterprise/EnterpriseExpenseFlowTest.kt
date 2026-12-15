@@ -85,7 +85,7 @@ class EnterpriseExpenseFlowTest {
         val attachments = EnterpriseAttachmentService(trips.source, attachmentStore, transport, trips.clock, { Instant.parse("2026-11-15T12:00:00Z") },
             entropy = { 0L }, newId = { xid(ids++) }, enabled = receiptsEnabled)
         val receipts = EnterpriseReceipts(attachments, receiptsEnabled)
-        fun flow() = ExpenseFlow(trips.source, service, trips.fence, receipts) { account, partition -> queueService.dispatch(account, partition) }
+        fun flow(reviews: ExpenseAuthorReviewGateway? = null) = ExpenseFlow(trips.source, service, trips.fence, receipts, reviews) { account, partition -> queueService.dispatch(account, partition) }
         fun choice(org: EnterpriseContextSummary = a) = EnterpriseAssetChoice(org.partition.organizationId, xid(70), 3, AssetKind.VEHICLE,
             UsageBasis.DISTANCE, emptyList(), Instant.parse("2026-11-15T11:00:00Z"), false)
         fun form(paid: String = "12,50", company: String = "12,50", category: String = "TOLL", payer: ExpensePayer = ExpensePayer.EMPLOYEE) =
@@ -99,6 +99,97 @@ class EnterpriseExpenseFlowTest {
 
     private suspend fun opened(x: Fixture, context: EnterpriseContextSummary = x.a): ExpenseFlow =
         x.flow().also { it.open(context, x.trips.fence.epoch) }
+
+    private class Reviews : ExpenseAuthorReviewGateway {
+        val writes = mutableListOf<ExpenseCorrection>()
+        var beforeReply: () -> Unit = {}
+        var fail = false
+        var sequence = 3L
+        var company = 1250L
+        override suspend fun read(context: EnterpriseContextSummary, expenseId: String): EnterpriseAccessResult<ExpenseAuthorReview> {
+            beforeReply()
+            return EnterpriseAccessResult.Ok(ExpenseAuthorReview(expenseId, xid(70), sequence, if (sequence == 3L) 1 else 2,
+                ExpenseReviewState.RETURNED, ExpenseReviewValues("TOLL", "EMPLOYEE", 1250, company), "Conferir o valor"))
+        }
+        override suspend fun resubmit(context: EnterpriseContextSummary, request: ExpenseCorrection): EnterpriseAccessResult<Unit> {
+            writes += request
+            return if (fail) EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) else EnterpriseAccessResult.Ok(Unit)
+        }
+    }
+
+    @Test fun `the author corrects only a returned direct expense and retries the same sequence and command`() = runTest {
+        val x = Fixture()
+        val gateway = Reviews()
+        val flow = x.flow(gateway)
+        flow.open(x.a, 0)
+        flow.record(x.choice(), x.form(), null, 0, flow.state.value.generation)
+        val id = flow.state.value.openExpenseId!!
+        suspend fun check(correction: ExpenseForm? = null) = flow.review(id, correction, 0, flow.state.value.generation)
+        check()
+        assertNull(flow.state.value.authorReview)
+        flow.sendNow(0, flow.state.value.generation)
+        check(x.form())
+        assertTrue(gateway.writes.isEmpty())
+        check()
+        assertEquals("Conferir o valor", flow.state.value.authorReview?.reason)
+        check(x.form("9,80", "9,81"))
+        assertTrue(flow.state.value.captureInvalid && gateway.writes.isEmpty())
+        val form = x.form("9,80", "8,00", "PARKING")
+        gateway.fail = true
+        check(form)
+        assertEquals(EnterpriseAccessError.UNAVAILABLE, flow.state.value.reviewFailed)
+        gateway.fail = false
+        check(form)
+        assertEquals(2, gateway.writes.size)
+        assertEquals(1, gateway.writes.map { it.operationId }.distinct().size)
+        assertEquals(3L, gateway.writes.first().returned.sequence)
+        val submitted = flow.state.value.authorReview!!
+        assertEquals(ExpenseReviewState.SUBMITTED, submitted.state)
+        assertEquals(2L, submitted.revision)
+        assertEquals(4L, submitted.sequence)
+        assertEquals(800L, submitted.amounts.company)
+        assertEquals(1250L, flow.state.value.openExpense!!.fact.companyCentavos)
+        assertEquals(1, x.entries().size)
+        check(form)
+        assertEquals(2, gateway.writes.size)
+        flow.open(x.b, 0)
+        assertNull(flow.state.value.authorReview)
+    }
+
+    @Test fun `a mismatched first revision cannot authorize a correction even with a valid expense id`() = runTest {
+        val x = Fixture()
+        val gateway = Reviews().apply { company = 500 }
+        val flow = x.flow(gateway)
+        flow.open(x.a, 0)
+        flow.record(x.choice(), x.form(), null, 0, flow.state.value.generation)
+        flow.sendNow(0, flow.state.value.generation)
+        val id = flow.state.value.openExpenseId!!
+        flow.review(id, null, 0, flow.state.value.generation)
+        assertNull(flow.state.value.authorReview)
+        assertEquals(EnterpriseAccessError.UNAVAILABLE, flow.state.value.reviewFailed)
+        flow.review(id, x.form(), 0, flow.state.value.generation)
+        assertTrue(gateway.writes.isEmpty())
+    }
+
+    @Test fun `a newer return or leaving the expense during verification stops its correction`() = runTest {
+        val x = Fixture()
+        val gateway = Reviews()
+        val flow = x.flow(gateway)
+        flow.open(x.a, 0)
+        flow.record(x.choice(), x.form(), null, 0, flow.state.value.generation)
+        flow.sendNow(0, flow.state.value.generation)
+        val id = flow.state.value.openExpenseId!!
+        flow.review(id, null, 0, flow.state.value.generation)
+        gateway.sequence = 6
+        flow.review(id, x.form(), 0, flow.state.value.generation)
+        assertEquals(6L, flow.state.value.authorReview?.sequence)
+        assertEquals(EnterpriseAccessError.CONFLICT, flow.state.value.reviewFailed)
+        gateway.beforeReply = { flow.openExpense(null, 0, flow.state.value.generation) }
+        flow.review(id, x.form(), 0, flow.state.value.generation)
+        assertTrue(gateway.writes.isEmpty())
+        assertNull(flow.state.value.authorReview)
+        assertFalse(flow.state.value.busy)
+    }
 
     @Test fun `an expense is saved durably in its creation partition with the exact entered amounts`() = runTest {
         val x = Fixture()

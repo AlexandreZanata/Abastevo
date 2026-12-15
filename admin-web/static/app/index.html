@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="description" content="Painel de administração: login, contas, contribuidores, postos e auditoria.">
+  <meta name="description" content="Painel de administração: login, contas, contribuidores, postos, suporte e auditoria.">
   <title>Administração · abastevo</title>
   <link rel="icon" href="/admin/assets/brand/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin/assets/styles.css">
@@ -23,6 +23,7 @@
         <a href="/admin/contributors/" data-route="/admin/contributors/">Contribuidores</a>
         <a href="/admin/forum/" data-route="/admin/forum/">Fórum</a>
         <a href="/admin/stations/" data-route="/admin/stations/">Postos</a>
+        <a href="/admin/support/" data-route="/admin/support/">Suporte</a>
         <a href="/admin/audit/" data-route="/admin/audit/">Auditoria</a>
       </nav>
       <div class="topbar-actions">
@@ -404,6 +405,43 @@
           <div><dt>Razão social</dt><dd id="station-legal-name"></dd></div>
           <div><dt>Fonte do endereço</dt><dd id="station-address-source"></dd></div>
         </dl>
+      </section>
+    </div>
+    <div class="shell admin-view" id="view-support" hidden>
+      <div class="admin-view-heading">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
+        <h1 class="lp-title">Suporte a empresas</h1>
+        <p class="lp-lead">Com a autorização da empresa, confira por até 2 horas quantas linhas de um extrato de cartão ficaram sem vínculo.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="support-title">
+        <h2 id="support-title">Pedir autorização</h2>
+        <form class="admin-form" id="support-request" method="get" action="#" novalidate>
+          <label class="admin-control" for="support-company">
+            Código da empresa
+            <input id="support-company" type="text" maxlength="36" spellcheck="false" autocomplete="off" aria-describedby="support-help" required>
+          </label>
+          <p id="support-help">A empresa encontra o código no painel dela, em Acesso do suporte. Valores, documentos e localização continuam privados.</p>
+          <button class="btn-dark" type="submit">Pedir autorização</button>
+        </form>
+        <p id="support-status" role="status"></p>
+        <p id="support-error" class="error" role="alert"></p>
+        <div class="admin-support-case" id="support-current" hidden>
+          <h3>Pedido em atendimento</h3>
+          <dl class="admin-facts">
+            <div><dt>Referência</dt><dd id="support-reference"></dd></div>
+            <div><dt>Código da empresa</dt><dd id="support-scope"></dd></div>
+          </dl>
+          <dl class="admin-facts" id="support-result" hidden>
+            <div><dt>Linhas no extrato</dt><dd id="support-total"></dd></div>
+            <div><dt>Com vínculo</dt><dd id="support-linked"></dd></div>
+            <div><dt>Sem vínculo</dt><dd id="support-unmatched"></dd></div>
+            <div><dt>Acesso até</dt><dd id="support-expiry"></dd></div>
+          </dl>
+          <div class="admin-actions">
+            <button class="btn-dark" id="support-read" type="button">Consultar quantidades</button>
+            <button class="admin-secondary" id="support-end" type="button">Encerrar atendimento</button>
+          </div>
+        </div>
       </section>
     </div>
     <div class="shell admin-view" id="view-audit" hidden>

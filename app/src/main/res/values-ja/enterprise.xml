@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">今回の照会で利用できる企業はありません。</string>
     <string name="enterprise_context_unconfirmed">未確認の情報です。インターネットに接続し、アクセスを確認してから続けてください。</string>
     <string name="enterprise_context_confirmed">今回の照会でアクセスを確認しました。</string>
+    <string name="enterprise_context_reconnect">オフラインです。再接続して会社を選択してください。保存した作業を再開するには、前回と同じ会社を選択してください。</string>
     <string name="enterprise_context_offline">オフラインです。企業の選択にはオンラインでの確認が必要です。</string>
     <string name="enterprise_context_sign_in">アカウントにログインして、所属する企業を照会してください。</string>
     <string name="enterprise_context_busy">所属する企業を照会中…</string>
@@ -66,10 +67,26 @@
     <string name="enterprise_context_denied">このアクセスは利用できません。企業を更新してください。</string>
     <string name="enterprise_context_home">企業モード</string>
     <string name="enterprise_context_current">%1$s を利用中です</string>
-    <string name="enterprise_context_empty_home">この企業の活動は、利用可能になり次第ここに表示されます。</string>
+    <string name="enterprise_context_suspended">企業の利用停止中</string>
+    <string name="enterprise_context_access_suspended">この企業へのアクセスは停止されています。企業に連絡してください。</string>
+    <string name="enterprise_context_archived">アーカイブ済みの企業</string>
+    <string name="enterprise_context_setup">設定が未完了です</string>
+    <string name="enterprise_context_reason_billing">停止理由：請求</string>
+    <string name="enterprise_context_reason_security">停止理由：セキュリティ</string>
+    <string name="enterprise_context_reason_terms">停止理由：利用規約</string>
+    <string name="enterprise_context_reason_legal">停止理由：法令上の要件</string>
+    <string name="enterprise_context_reason_owner">所有者の依頼により停止中</string>
+    <string name="enterprise_context_finish">停止前に開始した運行は終了できます。</string>
+    <string name="enterprise_context_pending_help">新しい作業は開始できません。「同期」で保留中の記録を確認するか、管理者にお問い合わせください。</string>
+    <string name="enterprise_context_checked">この端末での最終確認：%1$s</string>
     <string name="enterprise_context_ownership">スペースを切り替えても、記録は作成元の企業に残ります。</string>
     <string name="enterprise_context_invitation">招待を承諾</string>
     <string name="enterprise_context_my_companies">所属する企業を表示</string>
     <string name="enterprise_context_close">選択画面を閉じる</string>
     <string name="enterprise_context_reconfirm">アクセスを確認</string>
+    <string name="enterprise_cost_trip_choice">%1$s に開始した運行に紐付ける</string>
+    <string name="enterprise_cost_trip_changed">この運行は利用できません。チェックを外すと紐付けずに保存できます。</string>
+    <string name="enterprise_cost_trip_finished">%1$s から %2$s までの運行に紐付ける</string>
+    <string name="enterprise_cost_trip_earlier">終了した運行を選ぶ</string>
+    <string name="enterprise_cost_trip_requested">運行への紐付けを申請しました</string>
 </resources>

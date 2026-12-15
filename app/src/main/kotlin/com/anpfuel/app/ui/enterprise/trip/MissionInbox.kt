@@ -164,6 +164,7 @@ internal fun MissionDetail(
     onDecline: () -> Unit,
     onStart: () -> Unit,
     onOpenTrip: (String) -> Unit,
+    offersNewWork: Boolean,
     extra: @Composable () -> Unit = {},
 ) {
     TripCard(Modifier.testTag("enterprise-mission-detail")) {
@@ -191,11 +192,11 @@ internal fun MissionDetail(
         }
         mission.startBlocked?.let { Notice(stringResource(missionRefusalText(it)), Modifier.testTag("enterprise-mission-start-blocked")) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (MissionAction.ACCEPT in mission.actions) Button(onClick = onAccept, enabled = !busy,
+            if (offersNewWork && MissionAction.ACCEPT in mission.actions) Button(onClick = onAccept, enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-mission-accept")) { Text(stringResource(R.string.enterprise_missions_accept)) }
-            if (MissionAction.DECLINE in mission.actions) OutlinedButton(onClick = onDecline, enabled = !busy,
+            if (offersNewWork && MissionAction.DECLINE in mission.actions) OutlinedButton(onClick = onDecline, enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-mission-decline")) { Text(stringResource(R.string.enterprise_missions_decline)) }
-            if (MissionAction.START_TRIP in mission.actions) Button(onClick = onStart, enabled = !busy,
+            if (offersNewWork && MissionAction.START_TRIP in mission.actions) Button(onClick = onStart, enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-mission-start")) { Text(stringResource(R.string.enterprise_missions_start)) }
             val trip = mission.tripId
             if (MissionAction.OPEN_TRIP in mission.actions && trip != null) OutlinedButton(onClick = { onOpenTrip(trip) }, enabled = !busy,

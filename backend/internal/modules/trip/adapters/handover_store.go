@@ -296,6 +296,85 @@ func (s *HandoverStore) ListHandovers(ctx context.Context, scope kernel.OrgScope
 	return page, nil
 }
 
+// ListHandoverReceivers scans the people assigned to the open trip's vehicle
+// and keeps the ones HandOver would accept now: neither the responsible
+// member nor the reader, and eligible at the database instant.
+func (s *HandoverStore) ListHandoverReceivers(ctx context.Context, scope kernel.OrgScope, actor app.ReviewActor, member, tripID string, filter app.QueueFilter) (app.HandoverReceiverPage, error) {
+	if !s.ready() {
+		return app.HandoverReceiverPage{}, app.ErrUnavailable
+	}
+	if scope.Validate() != nil || actor.Validate() != nil || !canonicalID(member) {
+		return app.HandoverReceiverPage{}, app.ErrReviewUnauthorized
+	}
+	if err := filter.Validate(); err != nil {
+		return app.HandoverReceiverPage{}, err
+	}
+	org := scope.OrgID().String()
+	page := app.HandoverReceiverPage{Receivers: []app.HandoverReceiver{}}
+	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+		reader, err := s.Authority.CheckTripHandoverTx(ctx, tx, scope, actor, member, tripID, app.HandoverReceiversAction)
+		if err != nil {
+			return err
+		}
+		record, err := (&Store{}).ReadTripTx(ctx, tx, scope, tripID)
+		if err != nil {
+			return err
+		}
+		if record.State != trip.InProgress && record.State != trip.Paused {
+			return app.ErrHandoverConflict
+		}
+		queries := q.New(tx)
+		currentMember, currentEmployee := record.Responsible()
+		current, err := person(ctx, queries, org, currentMember, currentEmployee)
+		if err != nil {
+			return err
+		}
+		self, err := person(ctx, queries, org, reader.MembershipID)
+		if err != nil {
+			return err
+		}
+		now, err := queries.TripHandoverNow(ctx)
+		at, ok := exact(now, 0)
+		if err != nil || !ok {
+			return app.ErrUnavailable
+		}
+		rows, err := queries.ListTripHandoverCandidates(ctx, q.ListTripHandoverCandidatesParams{OrgID: org, AssetID: record.AssetID, At: now, AfterID: filter.AfterID, RowLimit: int32(filter.Limit + 1)})
+		if err != nil {
+			return err
+		}
+		target := app.Target{TripID: record.ID, AssetID: record.AssetID, UnitID: record.UnitID, CostCentreID: record.CostCentreID}
+		for i, row := range rows {
+			if i == filter.Limit {
+				page.NextID = rows[i-1].EmployeeID
+				break
+			}
+			candidate := app.Person{AccountID: row.AccountID, MembershipID: row.MembershipID, Employees: []string{row.EmployeeID}}
+			if samePerson(candidate, current) || samePerson(candidate, self) {
+				continue
+			}
+			eligible, err := s.Authority.EligibleReceiverTx(ctx, tx, scope, row.MembershipID, target, at)
+			if err != nil {
+				return err
+			}
+			if eligible {
+				page.Receivers = append(page.Receivers, app.HandoverReceiver{EmployeeID: row.EmployeeID, MembershipID: row.MembershipID, DisplayName: row.DisplayName, RegistrationNumber: row.RegistrationNumber})
+			}
+		}
+		again, err := s.Authority.CheckTripHandoverTx(ctx, tx, scope, actor, member, tripID, app.HandoverReceiversAction)
+		if err != nil {
+			return err
+		}
+		if again != reader {
+			return app.ErrUnavailable
+		}
+		return nil
+	})
+	if err != nil {
+		return app.HandoverReceiverPage{}, reviewFailure(ctx, err)
+	}
+	return page, nil
+}
+
 // ListOwnTrips returns the open trips the member is currently responsible
 // for, by trip identity, with the latest handover to it (B-BR-EMP-398).
 func (s *HandoverStore) ListOwnTrips(ctx context.Context, scope kernel.OrgScope, actor app.ReviewActor, member string, filter app.QueueFilter) (app.OwnTripPage, error) {

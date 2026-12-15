@@ -83,3 +83,10 @@ test('isolated setup confirms session before bypassing operational discovery wit
  await f.controller.navigate({kind:'setup',id:a.id});assert.equal(f.controller.state.phase,'setup');assert.equal(f.controller.state.setupAccountId,uuid(1));assert.equal(f.controller.state.authority,undefined);
  f.session.forget();await f.controller.navigate({kind:'create'});assert.equal(f.controller.state.phase,'signed-out');
 });
+test('the suspended notice follows the directory and disappears with the session',async()=>{
+ const f=fixture();f.source.list=async()=>({accountId:uuid(1),organizations:[],suspended:['Empresa C sintética']});
+ await f.controller.navigate({kind:'overview'});assert.equal(f.controller.state.phase,'empty');assert.deepEqual(f.controller.state.suspended,['Empresa C sintética']);
+ f.source.list=async()=>({accountId:uuid(1),organizations:[a]});await f.controller.navigate({kind:'overview'});assert.equal(f.controller.state.suspended,undefined);
+ f.source.list=async()=>({accountId:uuid(1),organizations:[a],suspended:['Empresa C sintética']});await f.controller.navigate(org(a.id));assert.deepEqual(f.controller.state.suspended,['Empresa C sintética']);
+ f.controller.reset();assert.equal(f.controller.state.suspended,undefined);
+});

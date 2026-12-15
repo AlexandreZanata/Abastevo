@@ -554,11 +554,14 @@ func (v *findingSettingsSaveRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type auditEventsListRequest struct {
-	ActorID    string `json:"actor_id"`
-	Action     string `json:"action"`
-	TargetType string `json:"target_type"`
-	TargetID   string `json:"target_id"`
-	Limit      *int   `json:"limit"`
+	Category       string `json:"category,omitempty"`
+	RecordedFrom   string `json:"recorded_from,omitempty"`
+	RecordedBefore string `json:"recorded_before,omitempty"`
+	ActorID        string `json:"actor_id"`
+	Action         string `json:"action"`
+	TargetType     string `json:"target_type"`
+	TargetID       string `json:"target_id"`
+	Limit          *int   `json:"limit"`
 }
 
 func (auditEventsListRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -567,6 +570,17 @@ func (v *auditEventsListRequest) UnmarshalJSON(raw []byte) error {
 	var in plain
 	if err := strictObject(raw, &in); err != nil {
 		return err
+	}
+	// An explicit null or empty string is not an absent selector.
+	// In particular it must never turn a target lookup into the full log.
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return orgapi.Malformed
+	}
+	for key, value := range fields {
+		if key != "limit" && (string(value) == "null" || string(value) == `""`) {
+			return orgapi.Malformed
+		}
 	}
 	*v = auditEventsListRequest(in)
 	return nil
@@ -935,6 +949,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			lim = *in.Limit
 		}
 		items, err := service.ListAuditEvents(ctx, p.Scope, actor, p.MembershipID, app.AuditQuery{
+			Category: in.Category, RecordedFrom: in.RecordedFrom, RecordedBefore: in.RecordedBefore,
 			ActorID: in.ActorID, Action: in.Action, TargetType: in.TargetType, TargetID: in.TargetID, Limit: lim,
 		})
 		if err != nil {

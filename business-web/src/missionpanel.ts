@@ -15,7 +15,7 @@ const PLAN: MissionState[] = ['DRAFT', 'PLANNED', 'ASSIGNED', 'DECLINED'];
 const ASSIGN: MissionState[] = ['DRAFT', 'PLANNED', 'ASSIGNED', 'ACCEPTED', 'DECLINED'];
 const VEHICLE: MissionState[] = ['PLANNED', 'ASSIGNED', 'ACCEPTED', 'DECLINED'];
 
-export function mountMissionBoard(doc: Document, browser: Window, source: MissionSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void } {
+export function mountMissionBoard(doc: Document, browser: Window, source: MissionSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void; planFor(id: string): Promise<void> } {
   const el = <T extends HTMLElement>(id: string): T => { const node = doc.getElementById(id); if (!node) throw new Error('Mission board is incomplete'); return node as T; };
   const input = (id: string): HTMLInputElement => el<HTMLInputElement>(id);
   const select = (id: string): HTMLSelectElement => el<HTMLSelectElement>(id);
@@ -168,6 +168,23 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
   }
   return {
     clear,
+    async planFor(id: string): Promise<void> {
+      if (controller.pendingWrite || controller.state.phase === 'loading') {
+        el('mission-status').focus();
+        return;
+      }
+      const owner = controller.state.authority;
+      if (!owner) return;
+      await controller.load();
+      if (controller.state.authority !== owner) return;
+      if (controller.state.phase !== 'ready' || !controller.state.assets?.some(a => a.id === id)) {
+        el('missions-title').focus();
+        return;
+      }
+      el<HTMLDetailsElement>('mission-create').open = true;
+      select('mission-vehicle').value = id;
+      input('mission-title').focus();
+    },
     select(authority?: Authority): void {
       if (!authority) { clear(); return; }
       const next = JSON.stringify(authority);

@@ -29,16 +29,12 @@ import (
 // of another unit, another organization, a stale segment count and an
 // opening above the modulus refused.
 func TestMeterBoundariesThroughComposedCompanyHTTP(t *testing.T) {
+	// The deployed role: the decision's approved-parent port reads the current
+	// fueling review (000315) and the trips that carry the reading.
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	fx := legalFixture(t)
 	_ = assignmentStore(t, fx)
 	_ = meterStore(t, fx)
-	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
-	// The decision's approved-parent port reads the fueling review state and,
-	// since EMP-TRIP-015, the trips that carry the reading.
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows TO "+role+";GRANT SELECT(org_id,reading_id,review_state) ON org_fuelings TO "+role+
-		";GRANT SELECT ON org_trips,org_trip_finishes,org_trip_amendments,org_trip_review_entries TO "+role); err != nil {
-		t.Fatal(err)
-	}
 	accounts := &account.Service{Clock: onboardingClock{time.Now().UTC().Truncate(time.Second)}, Store: accountpg.NewPGStore(fx.f.Admin), Hasher: accountdomain.SHA256Hasher{}, IDGen: jobs.NewUUIDv4, TokenGen: accountdomain.GenerateToken, KeyGen: accountdomain.GenerateAccountKey}
 	key, err := accounts.CreateKeyAccount(t.Context(), "synmeterboundary")
 	if err != nil {
@@ -198,6 +194,10 @@ VALUES($1,$2,$3,$4,$5,$6,0,'America/Cuiaba',-14400,$7,'WEB_SESSION',$8,$9,repeat
 		implied["status"] != "OK" || implied["value"] != "170000" || boundary["opening_reading_id"] != s2 || boundary["segments"] != float64(2) {
 		t.Fatal("example D through the decide route", confirmed)
 	}
+	current := call("rollover anchors", meters+"/latest", map[string]any{}, 200)
+	if current["segments"] != float64(2) || current["opening_reading_id"] != s2 || current["segment_id"] != boundary["opened_segment_id"] {
+		t.Fatal("rollover lost the current head")
+	}
 	stale := map[string]any{}
 	for k, v := range reset {
 		stale[k] = v
@@ -213,6 +213,10 @@ VALUES($1,$2,$3,$4,$5,$6,0,'America/Cuiaba',-14400,$7,'WEB_SESSION',$8,$9,repeat
 	if again := call("reset replay", meters+"/change", reset, 200); again["replayed"] != true || again["opened_segment_id"] != done["opened_segment_id"] {
 		t.Fatal("reset replay", again)
 	}
+	current = call("reset anchors", meters+"/latest", map[string]any{}, 200)
+	if current["segments"] != float64(3) || current["opening_reading_id"] != done["opening_reading_id"] || current["segment_id"] != done["opened_segment_id"] {
+		t.Fatal("reset lost the current head")
+	}
 	replace := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 3, "change": "REPLACE", "kind": "ODOMETER", "occurred_at": at(96 * time.Hour),
 		"entry_zone": "America/Cuiaba", "device_offset_seconds": -14400, "final_unknown": true, "label": "Synthetic new panel", "modulus": "1000000", "opening_value": "1000000"}
 	if c := code(call("opening not below the modulus", meters+"/change", replace, 422)); c != "VALIDATION_FAILED" {
@@ -225,7 +229,11 @@ VALUES($1,$2,$3,$4,$5,$6,0,'America/Cuiaba',-14400,$7,'WEB_SESSION',$8,$9,repeat
 		t.Fatal("replacement with an unknown final value", replaced)
 	}
 	next := replaced["new_meter_id"].(string)
-	latest := call("new meter latest", base+"/"+asset+"/meters/"+next+"/latest", map[string]any{}, 200)["latest"].(map[string]any)
+	current = call("new meter latest", base+"/"+asset+"/meters/"+next+"/latest", map[string]any{}, 200)
+	if current["segments"] != float64(1) || current["opening_reading_id"] != replaced["opening_reading_id"] {
+		t.Fatal("replacement reused an earlier segment revision")
+	}
+	latest := current["latest"].(map[string]any)
 	if latest["id"] != replaced["opening_reading_id"] || latest["value"] != "0" {
 		t.Fatal("the new meter's opening is not its current value", latest)
 	}

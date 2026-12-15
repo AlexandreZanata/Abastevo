@@ -72,7 +72,7 @@
     <string name="enterprise_sync_reason_malformed">No se pudo aceptar el formato del registro</string>
     <string name="enterprise_sync_reason_device">Se revocó la inscripción de este dispositivo en la empresa</string>
     <string name="enterprise_sync_reason_membership">La afiliación a la empresa terminó</string>
-    <string name="enterprise_sync_reason_window">La ventana de recepción había cerrado</string>
+    <string name="enterprise_sync_reason_window">El plazo para recibir este registro terminó. Informa a la empresa lo que registraste</string>
     <string name="enterprise_sync_reason_forbidden">La fuente no autorizó esta operación</string>
     <string name="enterprise_sync_reason_suspended">La empresa estaba suspendida</string>
     <string name="enterprise_sync_review_accepted">Aceptado tras la revisión de la empresa</string>

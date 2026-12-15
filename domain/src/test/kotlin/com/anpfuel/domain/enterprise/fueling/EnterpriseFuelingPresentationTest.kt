@@ -70,6 +70,57 @@ class EnterpriseFuelingPresentationTest {
         assertEquals(150000L, byId.getValue(id(9712)).fact.quantity.amount)
     }
 
+    @Test fun `a signed change is proved only by its own answer and keeps the original entry`() {
+        val op = fueling(9701, 9711, "2026-11-15T10:00:00Z")
+        val original = EnterpriseQueueEntry(op, acknowledgement = ack(op, "ACCEPTED"))
+        fun envelope(n: Int) = FuelingEnvelope(binding, id(9503), id(9504), id(n), TimeDeclaration(EnterpriseTime.parseInstant("2026-11-15T13:00:00Z"), "UTC", 0))
+        fun decision(state: FuelingReviewState, revision: Long, sequence: Long, product: FuelProduct = FuelProduct.DIESEL_S10) = FuelingAuthorReview(id(9711), state, revision, sequence,
+            if (state == FuelingReviewState.RETURNED) "Conferir os litros" else "", EnterpriseTime.parseInstant("2026-11-15T12:00:00Z"), FuelingRevisionValues(product, 150_000, 97_000, FillLevel.FULL))
+        val returned = decision(FuelingReviewState.RETURNED, 1, 3)
+        fun view(vararg changes: EnterpriseQueueEntry) = FuelingPresentation.views(listOf(original) + changes).single()
+        assertTrue(view().canCorrect(returned) && view().canCancel(returned))
+        assertFalse(view().canCorrect(null) || view().canCancel(null))
+        assertFalse(view().canCorrect(decision(FuelingReviewState.RETURNED, 1, 3, FuelProduct.ETHANOL)))
+        assertTrue(view().canCancel(decision(FuelingReviewState.SUBMITTED, 1, 1)))
+        assertFalse(view().canCorrect(decision(FuelingReviewState.SUBMITTED, 1, 1)))
+        for (state in listOf(FuelingReviewState.IN_REVIEW, FuelingReviewState.APPROVED, FuelingReviewState.CANCELLED))
+            assertFalse(view().canCorrect(decision(state, 1, 4)) || view().canCancel(decision(state, 1, 4)))
+
+        val correction = FuelingAuthorOperations.correct(envelope(9801), id(9711), 1, "148000", "96052", FillLevel.PARTIAL)
+        val waiting = view(EnterpriseQueueEntry(correction))
+        assertEquals(97_000L, waiting.fact.amounts.paid)
+        assertNull(waiting.corrected)
+        assertTrue(waiting.changes.single().waiting)
+        assertFalse(waiting.canCorrect(returned) || waiting.canCancel(returned))
+        assertEquals(returned, waiting.current(returned))
+
+        val accepted = view(EnterpriseQueueEntry(correction, acknowledgement = ack(correction, "ACCEPTED")))
+        assertEquals(96_052L, accepted.corrected?.paid)
+        assertEquals(FuelingReviewLine.AWAITING_APPROVAL, accepted.review)
+        assertNull(accepted.current(returned))
+        assertTrue(accepted.canCorrect(decision(FuelingReviewState.RETURNED, 2, 6)))
+
+        for (code in listOf("STALE_REVISION", "PERIOD_LOCKED")) {
+            val held = view(EnterpriseQueueEntry(correction, acknowledgement = ack(correction, "ACCEPTED_FOR_REVIEW", code)))
+            assertNull(held.corrected)
+            assertEquals(listOf(EnterpriseSyncStatus.NEEDS_REVIEW to code), held.changes.map { it.sync to it.code })
+            assertEquals(setOf(id(9801)), held.answered)
+            assertEquals(FuelingReviewLine.AWAITING_APPROVAL, held.review)
+        }
+
+        val cancellation = FuelingAuthorOperations.cancel(envelope(9802), id(9711), 2)
+        val both = view(EnterpriseQueueEntry(correction, acknowledgement = ack(correction, "ACCEPTED")), EnterpriseQueueEntry(cancellation))
+        assertEquals(listOf(id(9802), id(9801)), both.changes.map { it.change.operationId })
+        assertEquals(FuelingReviewLine.AWAITING_APPROVAL, both.review)
+        val cancelled = view(EnterpriseQueueEntry(cancellation, acknowledgement = ack(cancellation, "ACCEPTED")))
+        assertEquals(FuelingReviewLine.CANCELLED, cancelled.review)
+        assertFalse(cancelled.canCancel(decision(FuelingReviewState.RETURNED, 3, 9)))
+
+        val other = fueling(9702, 9712, "2026-11-15T09:00:00Z")
+        val views = FuelingPresentation.views(listOf(original, EnterpriseQueueEntry(other), EnterpriseQueueEntry(correction)))
+        assertEquals(listOf(1, 0), views.map { it.changes.size })
+    }
+
     @Test fun `entries of other operations are ignored and a foreign shape is refused`() {
         val other = EnterpriseOperation.seal(("""{"schema_version":1,"operation_id":"${id(1)}","owner_account_id":"${id(9501)}","api_origin":"https://api.example.invalid","org_id":"${id(9502)}","membership_id":"${id(9503)}","enrollment_id":"${id(9504)}","type":"validation.record","operation_schema":1,"entity":{"type":"record","id":"${id(2)}","expected_revision":null},"occurred_at":"2026-11-15T12:00:00Z","entry_zone":"UTC","device_offset_seconds":0,"depends_on":[],"soft_references":[],"attachments":[],"payload":{"value":"SYNTHETIC"}}""").toByteArray(), binding)
         assertTrue(FuelingPresentation.views(listOf(EnterpriseQueueEntry(other))).isEmpty())

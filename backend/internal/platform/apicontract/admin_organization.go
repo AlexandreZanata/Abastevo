@@ -28,6 +28,10 @@ func ValidateOrganizationOperators(router chi.Routes, doc *openapi3.T) error {
 		}
 		action := ""
 		switch path {
+		case "/v1/admin/organizations/{org_id}/support/request":
+			action = "admin.support.request"
+		case "/v1/admin/organizations/{org_id}/support/read":
+			action = "admin.support.view"
 		case "/v1/admin/organizations/{org_id}/suspend":
 			action = "admin.organization.suspend"
 		case "/v1/admin/organizations/{org_id}/reactivate":
@@ -35,7 +39,7 @@ func ValidateOrganizationOperators(router chi.Routes, doc *openapi3.T) error {
 		default:
 			return fmt.Errorf("unknown operator route %s", path)
 		}
-		expected := orgapi.AdminOrganizationRule{Action: action, Cookie: true, CSRF: true, Fresh: true, RequireRevision: true, RequireReason: true, Success: 200}
+		expected := orgapi.AdminOrganizationRule{Action: action, Cookie: true, CSRF: true, Fresh: action != "admin.support.view", RequireRevision: true, RequireReason: true, Success: 200}
 		item := doc.Paths.Value(path)
 		if item == nil || item.Post == nil || descriptor.AdminOrganizationRule() != expected {
 			return fmt.Errorf("missing operator descriptor %s", path)

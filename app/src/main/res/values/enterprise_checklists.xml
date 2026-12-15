@@ -29,7 +29,7 @@
     <string name="enterprise_checklists_answer_not_ok">Not OK</string>
     <string name="enterprise_checklists_answer_na">Not applicable</string>
     <string name="enterprise_checklists_unanswered">Not answered</string>
-    <string name="enterprise_checklists_note">Note (optional, up to 140 characters)</string>
+    <string name="enterprise_checklists_note">Note (optional)</string>
     <string name="enterprise_checklists_save_note">Save note</string>
     <string name="enterprise_checklists_photo_required">This item needs a photo when it is not OK. Checklist photos are not available in this app yet, so it cannot be completed as Not OK here.</string>
     <string name="enterprise_checklists_complete">Complete checklist</string>

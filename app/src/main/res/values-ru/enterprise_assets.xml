@@ -48,10 +48,18 @@
     <string name="enterprise_assets_meter_odometer">Одометр установлен %1$s</string>
     <string name="enterprise_assets_meter_hour">Счётчик моточасов установлен %1$s</string>
     <string name="enterprise_assets_meters_none">Нет счётчиков в работе</string>
-    <string name="enterprise_assets_offline_limits">Показания и ёмкость баков не входят в этот офлайн-список.</string>
+    <string name="enterprise_assets_offline_limits">Последнее показание компании и ёмкость баков не входят в этот офлайн-список.</string>
     <string name="enterprise_assets_pick_title">Выбрать актив</string>
     <string name="enterprise_assets_pick_cancel">Отмена</string>
     <string name="enterprise_assets_warning_title">Компания проверит этот выбор</string>
     <string name="enterprise_assets_warning_copy">Этот актив недоступен или его данные не подтверждены. Вы можете выбрать его; компания решит, когда придёт ваша запись.</string>
     <string name="enterprise_assets_warning_confirm">Всё равно выбрать</string>
+    <string name="enterprise_readings_title">Записать показание</string>
+    <string name="enterprise_readings_copy">Запишите то, что сейчас показывает прибор. Показание сохранит время этого момента и не изменит завершённую поездку.</string>
+    <string name="enterprise_readings_save">Сохранить показание</string>
+    <string name="enterprise_readings_saved">Показание сохранено на этом устройстве.</string>
+    <string name="enterprise_readings_invalid">Проверьте значение: только цифры, до трёх знаков после запятой для км или до двух для часов. Ничего не сохранено.</string>
+    <string name="enterprise_readings_recent">Ваши показания на этом устройстве</string>
+    <string name="enterprise_readings_below">Это показание меньше вашего последнего на этом устройстве. Его всё равно можно сохранить.</string>
+    <string name="enterprise_readings_unavailable">Не удалось открыть ваши показания. Вернитесь и попробуйте снова.</string>
 </resources>

@@ -107,6 +107,16 @@ func (f *ExpenseAuthority) CheckExpenseTx(ctx context.Context, db syncapp.DBTX, 
 // ClassifyExpenseTx decides a new direct expense from retained role and
 // assignment history with the unchanged EDR-118 continuity (B-BR-EMP-448).
 func (f *ExpenseAuthority) ClassifyExpenseTx(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, source syncapp.Source, asset string, declared time.Time) (expenseapp.Disposition, error) {
+	return f.classifyExpense(ctx, db, scope, source, asset, declared, true)
+}
+
+// ClassifyExpenseForPlanHoldTx checks the recorded source without requiring
+// today's operational capability. The state intake owns the prior-plan proof.
+func (f *ExpenseAuthority) ClassifyExpenseForPlanHoldTx(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, source syncapp.Source, asset string, declared time.Time) (expenseapp.Disposition, error) {
+	return f.classifyExpense(ctx, db, scope, source, asset, declared, false)
+}
+
+func (f *ExpenseAuthority) classifyExpense(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, source syncapp.Source, asset string, declared time.Time, operational bool) (expenseapp.Disposition, error) {
 	if !f.ready() || meterMissing(db) {
 		return "", fleet.ErrUnavailable
 	}
@@ -125,7 +135,7 @@ func (f *ExpenseAuthority) ClassifyExpenseTx(ctx context.Context, db syncapp.DBT
 		return "", fleet.ErrUnavailable
 	}
 	g := (*MeterAuthority)(f)
-	if _, err := g.currentMeterDevice(ctx, db, scope, source, member, true); err != nil {
+	if _, err := g.currentMeterDevice(ctx, db, scope, source, member, operational); err != nil {
 		return "", err
 	}
 	if err := meterTarget(ctx, db, scope, asset); err != nil {
@@ -146,7 +156,7 @@ func (f *ExpenseAuthority) ClassifyExpenseTx(ctx context.Context, db syncapp.DBT
 			assigned = append(assigned, meterAssignedPeriod{from: span.From, to: span.To, disposalEnded: span.DisposalEnded})
 		}
 	}
-	now, err := g.currentMeterDevice(ctx, db, scope, source, member, true)
+	now, err := g.currentMeterDevice(ctx, db, scope, source, member, operational)
 	if err != nil {
 		return "", err
 	}

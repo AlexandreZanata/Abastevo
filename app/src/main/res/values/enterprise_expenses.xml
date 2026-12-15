@@ -53,4 +53,10 @@
     <string name="enterprise_expenses_paid_value">Total paid: R$ %1$s</string>
     <string name="enterprise_expenses_company_value">Amount for the company: R$ %1$s</string>
     <string name="enterprise_expenses_decided_by_company">Only the company approves or returns an expense; this device never does.</string>
+    <string name="enterprise_expenses_review_approved">Expense approved</string>
+    <string name="enterprise_expenses_review_rejected">Expense rejected</string>
+    <string name="enterprise_expenses_review_version">Revision %1$d</string>
+    <string name="enterprise_expenses_review_correct">Correct this expense</string>
+    <string name="enterprise_expenses_review_original">These amounts are from your initial submission. Check the company decision for the latest version.</string>
+    <string name="enterprise_expenses_review_conflict">This expense has changed. Check the latest decision before submitting again.</string>
 </resources>

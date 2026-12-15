@@ -12,6 +12,7 @@ import (
 )
 
 var (
+	ErrPeriodLocked         = errors.New("fueling: reporting period locked")
 	ErrWarningNotesRequired = errors.New("fueling: notes required for recorded warnings")
 	ErrDuplicateUnresolved  = errors.New("fueling: duplicate suspicion unresolved")
 )
@@ -37,13 +38,88 @@ type ReviewStatus struct {
 	State    review.State `json:"state"`
 }
 
-type ReviewView struct {
+type ReviewFilter struct {
+	AfterID string
+	Limit   int
+	History bool
+}
+
+type ReviewItem struct {
 	ReviewStatus
-	Warnings           []string `json:"warnings"`
-	SuspectedDuplicate bool     `json:"suspected_duplicate"`
+	FuelingID    string `json:"fueling_id"`
+	AssetID      string `json:"asset_id"`
+	ReportingDay string `json:"reporting_day"`
+	Product      string `json:"product"`
+	Unit         string `json:"unit"`
+	Quantity     int64  `json:"quantity,string"`
+	PaidCentavos int64  `json:"paid_centavos,string"`
+}
+
+type ReviewPage struct {
+	Items  []ReviewItem
+	NextID string
+}
+
+type RevisionEvidence struct {
+	Revision          int64  `json:"revision"`
+	Fill              string `json:"fill"`
+	ReceiptDocumentID string `json:"receipt_document_id,omitempty"`
+	ReadingNeedsCheck bool   `json:"reading_needs_check"`
+}
+
+type ReviewEntry struct {
+	RevisionEvidence
+	Quantity     int64 `json:"quantity,string"`
+	PaidCentavos int64 `json:"paid_centavos,string"`
+	ReviewStatus
+	Kind            review.Kind       `json:"kind"`
+	Reason          string            `json:"reason"`
+	RecordedAt      string            `json:"recorded_at"`
+	WarningNotes    map[string]string `json:"warning_notes"`
+	FuelEnteredTank *bool             `json:"fuel_entered_tank"`
+}
+
+type ReviewAttachment struct {
+	DocumentID   string `json:"document_id"`
+	StorageState string `json:"storage_state"`
+}
+
+type ReviewView struct {
+	RevisionEvidence
+	LinkedToTrip bool `json:"linked_to_trip,omitempty"`
+	// Who paid and how, as the author recorded: the reviewer decides a company
+	// cost or an employee reimbursement from it.
+	Payer         string `json:"payer,omitempty"`
+	PaymentMethod string `json:"payment_method,omitempty"`
+	ReviewItem
+	History            []ReviewEntry      `json:"history"`
+	Attachments        []ReviewAttachment `json:"attachments"`
+	Warnings           []string           `json:"warnings"`
+	SuspectedDuplicate bool               `json:"suspected_duplicate"`
+}
+
+type OwnFuelingValues struct {
+	Product      string `json:"product"`
+	Unit         string `json:"unit"`
+	Quantity     int64  `json:"quantity,string"`
+	PaidCentavos int64  `json:"paid_centavos,string"`
+	Fill         string `json:"fill"`
+}
+
+// OwnReview deliberately omits reviewer notes, evidence and identity.
+type OwnReview struct {
+	Values *OwnFuelingValues `json:"values,omitempty"`
+	ReviewStatus
+	FuelingID  string `json:"fueling_id"`
+	Revision   int64  `json:"revision"`
+	Reason     string `json:"reason"`
+	RecordedAt string `json:"recorded_at"`
+	DataMode   string `json:"data_mode"`
 }
 
 type ReviewService interface {
+	ReadOwnReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string) (OwnReview, error)
+	ListReviews(context.Context, kernel.OrgScope, organization.CompanyActor, string, ReviewFilter) (ReviewPage, error)
 	ReadReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string) (ReviewView, error)
 	WriteReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, ReviewInput) (ReviewStatus, bool, error)
 }

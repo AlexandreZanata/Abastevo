@@ -60,7 +60,7 @@ func tripAmendFixture(t *testing.T) tripAmendState {
 	x := tripAmendState{tripPeriodState: tripPeriodFixture(t)}
 	amendReviews(x.tripReviewState)
 	// The METER-004 parent set reads the fueling review state too.
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,reading_id,review_state) ON org_fuelings TO "+pgx.Identifier{x.f.RuntimeRole}.Sanitize()); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_fuelings,org_fueling_review_entries TO "+pgx.Identifier{x.f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
 	x.events = &trippg.EventStore{NewID: func() (string, error) { return onboardingID(t), nil }}

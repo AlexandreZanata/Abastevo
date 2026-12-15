@@ -61,6 +61,8 @@ internal fun MyAssetsPanel(
     onRetry: () -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** What the member may record about the opened asset (B-BR-EMP-643); last, so positional callers stay valid. */
+    record: (@Composable (MyAsset) -> Unit)? = null,
 ) {
     val detail = state.detail
     LazyColumn(modifier.testTag("enterprise-assets-panel").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -75,7 +77,11 @@ internal fun MyAssetsPanel(
             }
         }
         val snapshot = state.snapshot
-        if (detail != null) item { AssetDetail(detail, state.snapshot?.assets?.firstOrNull { it.asset.id == detail.id }) }
+        if (detail != null) {
+            val row = state.snapshot?.assets?.firstOrNull { it.asset.id == detail.id }
+            item { AssetDetail(detail, row) }
+            if (row != null && record != null && state.error == null) item { record(row) }
+        }
         else if (snapshot != null && state.error == null) {
             if (snapshot.forbidden) item { Forbidden() }
             else if (snapshot.assets.isEmpty()) item { Empty() }
@@ -180,7 +186,7 @@ private fun Assignment(asset: ReferenceAsset) {
     asset.assignment.validTo?.let { Text(stringResource(R.string.enterprise_assets_assignment_until, formatted(it))) }
 }
 
-/** SCR-FLEET-10, read-only: only what the feed carries (no reading, no tank capacity). */
+/** SCR-FLEET-10: only what the feed carries (no company reading, no tank capacity). */
 @Composable
 private fun AssetDetail(asset: ReferenceAsset, row: MyAsset?) {
     AssetCard(Modifier.testTag("enterprise-assets-detail")) {
@@ -276,7 +282,7 @@ internal fun MyAssetsHomeCard(onOpen: () -> Unit, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun AssetCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun AssetCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     Card(modifier.fillMaxWidth(), shape = AnpContainerDefaults.containerShape(),
         colors = CardDefaults.cardColors(containerColor = fill), border = AnpContainerDefaults.borderStroke(fill)) {
@@ -285,12 +291,12 @@ private fun AssetCard(modifier: Modifier = Modifier, content: @Composable () -> 
 }
 
 @Composable
-private fun Notice(message: String, modifier: Modifier = Modifier) {
+internal fun Notice(message: String, modifier: Modifier = Modifier) {
     Text(message, modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 @Composable
-private fun formatted(instant: Instant): String {
+internal fun formatted(instant: Instant): String {
     val locale = LocalConfiguration.current.locales[0]
     val zone = remember { ZoneId.systemDefault() }
     val formatter = remember(locale, zone) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).withZone(zone) }

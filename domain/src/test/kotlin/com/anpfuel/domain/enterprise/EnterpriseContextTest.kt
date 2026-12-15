@@ -24,6 +24,24 @@ class EnterpriseContextTest {
         assertEquals(120, EnterpriseContextSummary(value.partition, b, "🚚".repeat(120)).organizationName.codePointCount(0, 240))
     }
 
+    @Test fun `SCR-ORG-12 read-only context keeps pending work and suspension permits finishing an open trip`() {
+        val at = java.time.Instant.parse("2026-11-10T12:00:00Z")
+        fun context(state: EnterpriseOrganizationState, reason: EnterpriseSuspensionReason? = null) =
+            summary().copy(status = EnterpriseOrganizationStatus(state, reason, at))
+        assertTrue(context(EnterpriseOrganizationState.ACTIVE).offersNewWork)
+        assertFalse(context(EnterpriseOrganizationState.PENDING_SETUP).offersNewWork)
+        assertFalse(context(EnterpriseOrganizationState.ARCHIVED).offersFinish)
+        for (reason in EnterpriseSuspensionReason.entries) {
+            val suspended = context(EnterpriseOrganizationState.SUSPENDED, reason)
+            assertFalse(suspended.offersNewWork)
+            assertTrue(suspended.offersFinish)
+            assertFalse(context(EnterpriseOrganizationState.ARCHIVED, reason).offersNewWork)
+            assertFalse(suspended.status.toString().contains(reason.name))
+            assertThrows(IllegalArgumentException::class.java) { context(EnterpriseOrganizationState.ACTIVE, reason) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { context(EnterpriseOrganizationState.SUSPENDED) }
+    }
+
     @Test fun `a bounded page freezes metadata and permits empty scanned pages with a next cursor`() {
         val values = mutableListOf(summary())
         val page = EnterpriseContextPage(values, b)

@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compile, deferred, json, uuid } from './support.mjs';
+const {load, cleanup}=compile();
+process.on('exit', cleanup);
+const {ApiError, CompanyApi}=await load('api');
+const {Inbox}=await load('notices');
+const account=uuid(1), org=uuid(2), member=uuid(3), id=uuid(4), op=uuid(5);
+const auth={accountId:account,organization:{id:org,membershipId:member,name:'Vitória'}};
+const other={...auth,organization:{id:uuid(80),membershipId:uuid(81),name:'Outra'}};
+const root='/v1/orgs/'+org+'/memberships/'+member+'/';
+const notices='notifications/self/', preferences='notification-preferences/self/';
+const mode={data_mode:'SYNTHETIC'}, at='2026-11-01T18:00:00Z';
+const required='org.lifecycle.closure_requested', optional='data.watch.changed';
+const first={id,kind:required,template:required,created_at:at,read_at:null,link_path:null,params:{closes_on:'2026-12-01'}};
+const second={...first,id:uuid(7),kind:optional,template:optional,params:{source:'ANP',change:'DECREASE',survey_end:'2026-10-31'}};
+const page=(notices=[first],next_cursor='')=>({...mode,notices,next_cursor});
+const mandatory={kind:required,mandatory:true,muted:false,revision:0};
+const preference={kind:optional,mandatory:false,muted:false,revision:0};
+const prefs=(values=[mandatory,preference])=>({...mode,preferences:values});
+const fixture=(handler,selected=auth)=>{
+ const calls=[],lost=[];
+ const api={privatePost(path,body,signal){calls.push([path,structuredClone(body),signal]);return handler(path.slice(root.length),body,signal);}};
+ const box=new Inbox(api,()=>{},v=>lost.push(v));box.select(selected);
+ return {box,calls,lost};
+};
+test('only the four private own-member inbox and preference endpoints are admitted',async()=>{
+ const calls=[];
+ const api=new CompanyApi(async (path,init)=>{
+   if(path.endsWith('/session/read'))return json({},401);
+   if(path.endsWith('/keys/login'))return json({account:{account_id:account},session:{family_id:uuid(50),access_token:'exchange'}});
+   if(path.endsWith('/session/login'))return json({account_id:account,authenticated_at:at,expires_at:'2099-01-01T00:00:00Z',csrf_token:'abv_company_csrf_'+'a'.repeat(64)});
+   calls.push(path);return json({});
+ });
+ await api.signIn('synthetic');
+ for(const route of [notices+'list',notices+id+'/read',preferences+'read',preferences+'update']) await api.privatePost(root+route,{});
+ for(const route of ['notifications/list','notifications/admin/list',notices+'read',notices+'list?filter=all',notices+'bad/read',notices+id+'/delete',
+   preferences+'list',preferences+'update/',preferences+'../read'])await assert.rejects(api.privatePost(root+route,{}),{kind:'denied'});
+ assert.equal(calls.length,4);
+});
+test('selected member only, no unrelated role hint, bound unread pagination and receipt before removing the item',async()=>{
+ const wait=deferred();
+ const {box,calls}=fixture((path,b)=>path===notices+'list'?(b.cursor?page([second]):page([first],'cursor_1')):wait.promise);
+ await box.list(true); await box.next();
+ assert.equal(box.state.items.length,2);assert.match(box.state.items[0].text,/01\/12\/2026/);assert.match(box.state.items[1].text,/queda/);
+ assert.deepEqual(calls.slice(0,2).map(c=>c.slice(0,2)),[[root+notices+'list',{unread_only:true,limit:20}],[root+notices+'list',{unread_only:true,limit:20,cursor:'cursor_1'}]]);
+ await box.mark(uuid(61),op);
+ const pending=box.mark(id,op);
+ await box.mark(id,uuid(62));assert.equal(box.state.items.length,2);assert.equal(calls.length,3);
+ assert.deepEqual(calls[2].slice(0,2),[root+notices+id+'/read',{schema_version:1,operation_id:op}]);
+ wait.resolve({...mode,operation_id:op,replayed:false,notice:{...first,read_at:at}});await pending;
+ assert.deepEqual(box.state.items.map(v=>v.id),[second.id]);
+ box.select({...auth,organization:{...auth.organization,membershipId:'invalid'}});await box.list();assert.equal(calls.length,3);
+});
+test('the initial preference omits revision and the next update carries it; mandatory alerts cannot be muted',async()=>{
+ const {box,calls}=fixture((path,b)=>path===preferences+'read'?prefs():({...mode,operation_id:b.operation_id,replayed:false,
+   preference:{...preference,revision:(b.revision??0)+1,muted:b.muted}}));
+ await box.preferences();await box.change(required,op);await box.change('invented',op);assert.equal(calls.length,1);
+ await box.change(optional,op);await box.change(optional,uuid(8));
+ assert.deepEqual(calls.slice(1).map(c=>c.slice(0,2)),[
+   [root+preferences+'update',{schema_version:1,operation_id:op,kind:optional,muted:true}],
+   [root+preferences+'update',{schema_version:1,operation_id:uuid(8),kind:optional,muted:false,revision:1}]]);
+ assert.equal(box.state.preferences[1].revision,2);
+});
+test('ambiguous writes reuse the operation once; a replay re-reads the current preference, conflict clears stale options',async()=>{
+ let options=prefs(), attempt=0;
+ const {box,calls}=fixture((path,b)=>{
+  if(path===preferences+'read')return options;
+  if(++attempt===1)throw new ApiError('unavailable');
+  if(attempt===2)return {...mode,operation_id:b.operation_id,replayed:true,preference:{...preference,revision:1,muted:true}};
+  throw new ApiError('conflict');
+ });
+ await box.preferences();await box.change(optional,op);assert.ok(box.retryable);await box.change(optional,uuid(99));
+ options=prefs([{...preference,revision:2}]);
+ await box.retry();assert.equal(box.retryable,false);assert.deepEqual(calls[1][1],calls[2][1]);assert.equal(box.state.preferences[0].revision,2);
+ await box.change(optional,uuid(20));assert.equal(box.retryable,false);assert.equal(box.state.preferences.length,0);assert.match(box.state.message,/novamente/);
+});
+test('untrusted templates, links, malformed parameters, mandatory flag substitution and mismatched receipts fail closed',async()=>{
+ for(const patch of [{link_path:'https://invalid.invalid/'},{link_path:'/empresas/organizacoes/'+other.organization.id+'/'},{template:'other.text'},
+   {params:{closes_on:'2026-02-31'}},{params:{...first.params,secret:'private'}},{read_at:at}]){
+   const {box}=fixture(()=>page([{...first,...patch}]));await box.list(true);assert.equal(box.state.items.length,0);
+ }
+ for(const bad of [{...mandatory,mandatory:false},{...mandatory,muted:true},{...preference,revision:-1}]){
+  const {box}=fixture(()=>prefs([bad]));await box.preferences();assert.equal(box.state.preferences.length,0);
+ }
+ const {box}=fixture(path=>path===notices+'list'?page():({...mode,operation_id:uuid(38),replayed:false,notice:{...first,read_at:at}}));
+ await box.list();await box.mark(id,op);assert.ok(box.retryable);assert.equal(box.state.items[0].read,null);
+});
+test('scope replacement aborts reads and commands, permission loss purges private state and a fresh refusal resets the shell',async()=>{
+ for(const action of ['mark','preferences','list']){
+  const wait=deferred(); const {box,calls}=fixture(path=>action==='mark'&&path===notices+'list'?page():wait.promise);
+  if(action==='mark')await box.list();
+  const pending=action==='mark'?box.mark(id,op):box[action]();
+  box.select(other);assert.equal(calls.at(-1)[2].aborted,true);
+  wait.resolve(action==='list'?page():action==='preferences'?prefs():{...mode,notice:{...first,read_at:at},operation_id:op,replayed:false});
+  await pending;assert.equal(box.state.items.length+box.state.preferences.length,0);assert.equal(box.state.authority.organization.id,other.organization.id);
+ }
+ for(const refusal of ['denied','fresh','unauthenticated']){
+  const {box,lost}=fixture(path=>{if(path===notices+'list')return page();throw new ApiError(refusal);});
+  await box.list();await box.preferences();assert.equal(box.state.items.length,0);assert.equal(box.retryable,false);
+  assert.equal(lost.length,refusal==='denied'?0:1);
+ }
+});

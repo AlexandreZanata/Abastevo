@@ -8,9 +8,11 @@ import com.anpfuel.application.enterprise.EnterpriseContextGateway
 import com.anpfuel.application.enterprise.EnterpriseContextPage
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.EnterpriseLocalContext
+import com.anpfuel.application.enterprise.EnterpriseMembershipHints
 import com.anpfuel.application.enterprise.EnterpriseSessionFence
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.data.di.EnterpriseContextModule
+import com.anpfuel.data.local.preferences.EnterpriseMembershipHintStore
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import dagger.Module
@@ -106,6 +108,9 @@ class EnterpriseContextDeviceGateway @Inject constructor(
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [EnterpriseContextModule::class])
 object EnterpriseContextDeviceModule {
+    @Provides
+    fun membershipHints(store: EnterpriseMembershipHintStore): EnterpriseMembershipHints = store
+
     @Provides
     fun gateway(gateway: EnterpriseContextDeviceGateway): EnterpriseContextGateway = gateway
 

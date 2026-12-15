@@ -113,6 +113,11 @@ sql:
       - db/migrations/000276_organization_telematics_evidence.sql
       - db/migrations/000277_organization_fuel_card_statements.sql
       - db/migrations/000285_organization_fleet_webhooks.sql
+      - db/migrations/000279_organization_fueling_review_decisions.sql
+      - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000315_organization_fueling_author.sql
     gen:
       go:
         package: orgconnector
@@ -900,9 +905,17 @@ sql:
       - db/migrations/000198_organization_meters.sql
       - db/migrations/000199_organization_meter_reviews.sql
       - db/migrations/000201_organization_asset_lifecycle.sql
+      - db/migrations/000205_org_documents.sql
+      - db/migrations/000209_org_document_links.sql
       - db/migrations/000215_organization_fuelings.sql
+      - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000245_organization_fueling_document_links.sql
       - db/migrations/000278_organization_held_fuelings.sql
       - db/migrations/000279_organization_fueling_review_decisions.sql
+      - db/migrations/000203_finance_periods.sql
+      - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000315_organization_fueling_author.sql
     gen:
       go:
         package: fueling
@@ -926,9 +939,14 @@ sql:
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
       - db/migrations/000198_organization_meters.sql
+      - db/migrations/000199_organization_meter_reviews.sql
       - db/migrations/000201_organization_asset_lifecycle.sql
+      - db/migrations/000205_org_documents.sql
+      - db/migrations/000209_org_document_links.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000257_organization_expense_document_links.sql
+      - db/migrations/000310_organization_expense_reviews.sql
     gen:
       go:
         package: expense
@@ -938,7 +956,7 @@ sql:
         omit_unused_structs: true
 
   - engine: postgresql
-    queries: db/queries/trip
+    queries: db/queries/budget
     schema:
       - db/migrations/000004_identity.sql
       - db/migrations/000020_accounts.sql
@@ -954,18 +972,134 @@ sql:
       - db/migrations/000198_organization_meters.sql
       - db/migrations/000199_organization_meter_reviews.sql
       - db/migrations/000201_organization_asset_lifecycle.sql
+      - db/migrations/000205_org_documents.sql
+      - db/migrations/000209_org_document_links.sql
+      - db/migrations/000215_organization_fuelings.sql
+      - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000257_organization_expense_document_links.sql
+      - db/migrations/000279_organization_fueling_review_decisions.sql
+      - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+    gen:
+      go:
+        package: budget
+        out: db/queries/budget
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+
+  - engine: postgresql
+    queries: db/queries/intelligence
+    schema:
+      - db/migrations/000004_identity.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000165_org_audit_events.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000170_membership_periods.sql
+      - db/migrations/000172_organization_onboarding.sql
+      - db/migrations/000174_operating_units.sql
+      - db/migrations/000175_cost_centres.sql
+      - db/migrations/000188_employee_invitations.sql
+      - db/migrations/000194_organization_devices.sql
+      - db/migrations/000196_organization_sync_intake.sql
+      - db/migrations/000197_organization_assets.sql
+      - db/migrations/000198_organization_meters.sql
+      - db/migrations/000199_organization_meter_reviews.sql
+      - db/migrations/000201_organization_asset_lifecycle.sql
+      - db/migrations/000202_org_sensitive_access_events.sql
+      - db/migrations/000205_org_documents.sql
+      - db/migrations/000206_organization_asset_allocation_history.sql
+      - db/migrations/000215_organization_fuelings.sql
+      - db/migrations/000226_organization_trip_reviews.sql
+      - db/migrations/000227_organization_trip_missions.sql
+      - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000251_organization_meter_segments.sql
+      - db/migrations/000259_organization_f6_management_intelligence.sql
+      - db/migrations/000279_organization_fueling_review_decisions.sql
+      - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000315_organization_fueling_author.sql
+    gen:
+      go:
+        package: intelligence
+        out: db/queries/intelligence
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+        # KPI aggregates and streaming accounting exports share the same cutoff SQL.
+        emit_exported_queries: true
+
+  - engine: postgresql
+    queries: db/queries/trip
+    schema:
+      - db/migrations/000004_identity.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000165_org_audit_events.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000170_membership_periods.sql
+      - db/migrations/000172_organization_onboarding.sql
+      - db/migrations/000174_operating_units.sql
+      - db/migrations/000175_cost_centres.sql
+      - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000194_organization_devices.sql
+      - db/migrations/000196_organization_sync_intake.sql
+      - db/migrations/000197_organization_assets.sql
+      - db/migrations/000198_organization_meters.sql
+      - db/migrations/000199_organization_meter_reviews.sql
+      - db/migrations/000201_organization_asset_lifecycle.sql
       - db/migrations/000220_organization_trips.sql
       - db/migrations/000225_organization_trip_events.sql
+      - db/migrations/000210_organization_asset_assignments.sql
       - db/migrations/000216_organization_meter_reading_states.sql
       - db/migrations/000226_organization_trip_reviews.sql
       - db/migrations/000229_organization_trip_amendments.sql
       - db/migrations/000233_organization_trip_lifecycle.sql
       - db/migrations/000235_organization_trip_closures.sql
       - db/migrations/000243_organization_trip_handovers.sql
+      - db/migrations/000312_organization_trip_costs.sql
     gen:
       go:
         package: trip
         out: db/queries/trip
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  # B-BR-EMP-637: held fuelings and direct expenses and their one decision.
+  - engine: postgresql
+    queries: db/queries/heldcost
+    schema:
+      - db/migrations/000004_identity.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000165_org_audit_events.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000170_membership_periods.sql
+      - db/migrations/000172_organization_onboarding.sql
+      - db/migrations/000174_operating_units.sql
+      - db/migrations/000175_cost_centres.sql
+      - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000194_organization_devices.sql
+      - db/migrations/000196_organization_sync_intake.sql
+      - db/migrations/000197_organization_assets.sql
+      - db/migrations/000198_organization_meters.sql
+      - db/migrations/000199_organization_meter_reviews.sql
+      - db/migrations/000210_organization_asset_assignments.sql
+      - db/migrations/000215_organization_fuelings.sql
+      - db/migrations/000218_organization_late_intake.sql
+      - db/migrations/000219_organization_state_intake.sql
+      - db/migrations/000220_organization_trips.sql
+      - db/migrations/000237_organization_trip_conflict_resolutions.sql
+      - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000278_organization_held_fuelings.sql
+      - db/migrations/000279_organization_fueling_review_decisions.sql
+      - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000312_organization_trip_costs.sql
+      - db/migrations/000315_organization_fueling_author.sql
+      - db/migrations/000316_organization_held_costs.sql
+    gen:
+      go:
+        package: heldcost
+        out: db/queries/heldcost
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
@@ -997,6 +1131,26 @@ sql:
       go:
         package: mission
         out: db/queries/mission
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+
+  - engine: postgresql
+    queries: db/queries/orgsupport
+    schema:
+      - db/migrations/000004_identity.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000140_admin_sessions_audit.sql
+      - db/migrations/000143_staff_roles.sql
+      - db/migrations/000165_org_audit_events.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000172_organization_onboarding.sql
+      - db/migrations/000277_organization_fuel_card_statements.sql
+      - db/migrations/000314_organization_import_support.sql
+    gen:
+      go:
+        package: orgsupport
+        out: db/queries/orgsupport
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true

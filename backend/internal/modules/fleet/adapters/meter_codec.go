@@ -61,7 +61,7 @@ func meterView(scope kernel.OrgScope, row q.GetMeterRow) (app.MeterView, error) 
 	if err != nil {
 		return app.MeterView{}, err
 	}
-	view := app.MeterView{Reference: reference, Label: row.Label, InstalledAt: installed, Segment: segment}
+	view := app.MeterView{Reference: reference, Label: row.Label, InstalledAt: installed, Segment: segment, OpeningReadingID: row.OpeningReadingID, Segments: row.Segments}
 	if row.RemovedAt.Valid {
 		removed, err := exactMeterTime(row.RemovedAt, row.RemovedSubmicro)
 		if err != nil {
@@ -112,7 +112,7 @@ func meterReading(scope kernel.OrgScope, view app.MeterView, row q.GetMeterReadi
 }
 func loadMeter(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, asset, id string, latest bool) (app.MeterView, error) {
 	queries := q.New(db)
-	row, err := queries.GetMeter(ctx, q.GetMeterParams{OrgID: scope.OrgID().String(), AssetID: asset, ID: id})
+	row, err := queries.GetMeter(ctx, q.GetMeterParams{IncludeSegments: latest, OrgID: scope.OrgID().String(), AssetID: asset, ID: id})
 	if err != nil {
 		return app.MeterView{}, err
 	}

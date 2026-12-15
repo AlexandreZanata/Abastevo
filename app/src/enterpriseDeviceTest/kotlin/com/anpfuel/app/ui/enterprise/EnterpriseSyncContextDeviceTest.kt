@@ -40,11 +40,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.anpfuel.app.ui.enterprise.fleet.MeterReadingViewModel
 import com.anpfuel.app.ui.enterprise.fleet.MyAssetsViewModel
 import com.anpfuel.application.enterprise.*
 import com.anpfuel.application.enterprise.fleet.EnterpriseReferencePull
 import com.anpfuel.application.enterprise.fleet.EnterpriseReferenceService
 import com.anpfuel.application.enterprise.fleet.EnterpriseReferenceTransport
+import com.anpfuel.application.enterprise.fleet.MeterReadingFlow
 import com.anpfuel.application.enterprise.fleet.MyAssetsFlow
 import com.anpfuel.application.enterprise.queue.*
 import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
@@ -103,6 +105,7 @@ class EnterpriseSyncContextDeviceTest {
     @Inject lateinit var scenario: EnterpriseDeviceScenario
     @Inject lateinit var trackingFlow: MyTrackingFlow
     @Inject lateinit var trackingRuntime: TrackingRuntime
+    @Inject lateinit var readingFlow: MeterReadingFlow
     @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
     @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -133,6 +136,7 @@ class EnterpriseSyncContextDeviceTest {
             lateinit var checklistModel: ChecklistViewModel
             lateinit var expenseModel: ExpenseViewModel
             lateinit var trackingModel: MyTrackingViewModel
+            lateinit var readingModel: MeterReadingViewModel
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 contextModel = EnterpriseContextViewModel(graph.contexts, graph.network, fence)
                 syncModel = EnterpriseSyncViewModel(graph.statusFlow, graph.network, fence)
@@ -153,6 +157,9 @@ class EnterpriseSyncContextDeviceTest {
                 models.put("expenses", expenseModel)
                 trackingModel = MyTrackingViewModel(trackingFlow, fence, trackingRuntime)
                 models.put("tracking", trackingModel)
+                // B-BR-EMP-643: no reading is recorded here.
+                readingModel = MeterReadingViewModel(readingFlow, graph.network, fence, EnterpriseDeliveryActivity())
+                models.put("readings", readingModel)
             }
             val configuration = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.ENGLISH) }
             val localized = ContextThemeWrapper(compose.activity, 0).apply { applyOverrideConfiguration(configuration) }
@@ -160,7 +167,7 @@ class EnterpriseSyncContextDeviceTest {
                 CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
                     MaterialTheme { EnterpriseContextScreen({ personal = true }, { sourceCalls.incrementAndGet() },
                         { sourceCalls.incrementAndGet() }, contextModel, syncModel, assetsModel, tripModel, receiptModel, fuelingModel, checklistModel,
-                        expenseModel, trackingViewModel = trackingModel) }
+                        expenseModel, trackingViewModel = trackingModel, readingViewModel = readingModel) }
                 }
             }
             awaitTag(option(graph.a))
@@ -277,6 +284,7 @@ class EnterpriseSyncContextDeviceTest {
             lateinit var checklistModel: ChecklistViewModel
             lateinit var expenseModel: ExpenseViewModel
             lateinit var trackingModel: MyTrackingViewModel
+            lateinit var readingModel: MeterReadingViewModel
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 contextModel = EnterpriseContextViewModel(graph.contexts, graph.network, fence)
                 syncModel = EnterpriseSyncViewModel(graph.statusFlow, graph.network, fence)
@@ -297,13 +305,16 @@ class EnterpriseSyncContextDeviceTest {
                 models.put("expenses", expenseModel)
                 trackingModel = MyTrackingViewModel(trackingFlow, fence, trackingRuntime)
                 models.put("tracking", trackingModel)
+                // B-BR-EMP-643: no reading is recorded here.
+                readingModel = MeterReadingViewModel(readingFlow, graph.network, fence, EnterpriseDeliveryActivity())
+                models.put("readings", readingModel)
             }
             val configuration = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.ENGLISH) }
             val localized = ContextThemeWrapper(compose.activity, 0).apply { applyOverrideConfiguration(configuration) }
             compose.setContent {
                 CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
                     MaterialTheme { EnterpriseContextScreen({ }, { }, { }, contextModel, syncModel, assetsModel, tripModel, receiptModel, fuelingModel, checklistModel,
-                        expenseModel, trackingViewModel = trackingModel) }
+                        expenseModel, trackingViewModel = trackingModel, readingViewModel = readingModel) }
                 }
             }
             fun names() = assetsModel.state.value.snapshot?.assets?.map { it.asset.name }

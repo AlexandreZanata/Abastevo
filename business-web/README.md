@@ -2,11 +2,78 @@
 
 Static company web app served at `/empresas/` from the signed landing bundle.
 An existing Abastevo account signs in, picks one of its organizations and works
-in it: onboarding and settings, employees and invitations, the mission planning
-board, and the checklist/incident panel. Every read and command goes to the
+in it. The first mission starts with setup and a driver invitation. A manager
+can check role assignments, register a vehicle and its tank, install the
+odometer, activate the vehicle and assign a driver. Planning from the vehicle
+preselects it on the mission board. The review panels show trip, fueling and expense
+decisions separately from synchronization and checklist incidents. Every read and command goes to the
 backend's company plane (`/v1/org-access/*`, `/v1/orgs/{org_id}/*`), which
 decides all authority. It is not the admin panel (`admin-web/`) or a station
 portal.
+
+### Cross-client mission check
+
+Build this app first. The opt-in Go test `TestMissionNativeSourceFixture`
+(tags `integration nativefixture`, run from the organization adapters package)
+uses a private directory under `/data/dev` and a disposable PostGIS database.
+Set `EMP_TRIP021_NATIVE_FIXTURE_DIR` to that directory with mode 0700 and
+`EMP_TRIP021_BROWSER=1` to create both assignments through Chromium and
+verify the completed mission after the Android test. Playwright needs its
+Chromium binary available. The browser serves only local static assets and
+contacts the fixture on loopback over TLS. Manager proof stays on stdin.
+
+For the review loop set `EMP_TRIP021_BROWSER=review`. Run the first five
+methods of `EnterpriseMissionNativeDeviceTest` in order in separate processes
+on an isolated API 36 emulator. Install the private fixture as specified by
+the device test. Disconnect its local TLS bridge after stage 1, signal
+`reassign` in the fixture directory after stage 2, wait for `reassigned`
+and restore the bridge after stage 3. Pass `-e enterpriseReview 1` to stages
+5 through 7. After stage 5 create the empty marker `return`, wait for
+`return-done`, then run stage 6. Signal `approve`, wait for `approve-done`,
+then run stage 7 and signal `stop`. The fixture checks both organizations,
+one linked trip, seven accepted operations, one return and one approval of
+revision two. No private proof, payload or receipt should enter logs.
+
+To also check a departure inspection, diesel purchase, toll and two synthetic
+receipts, use `EMP_TRIP021_BROWSER=field` with the disposable validation
+MinIO storage variables and `-e enterpriseField 1` on every device stage.
+Keep the review arguments. After stage 4 detach the bridge for
+`stage4bOfflineFuelingExpenseAndReceipts` and reattach it before stage 5.
+The browser creates the template and checks the documents through the audited
+content routes. Expect ten accepted operations and no records in the second
+organization for this field day.
+
+For the expense correction case use `EMP_TRIP021_BROWSER=correction` and
+add `-e enterpriseExpenseReview 1` to the Android review stages. The manager
+returns the original toll. The driver keeps the amount paid at BRL 12.50
+and corrects the company share to BRL 10.00. The fixture checks the
+unchanged original, the sequence of five appended review entries, the
+approval of revision two and BRL 334.50 of approved operating costs on
+both the organization and vehicle dashboards.
+
+To exercise an explicit trip choice as well, use
+`EMP_TRIP021_BROWSER=linked` with the correction procedure and add
+`-e enterpriseTripCosts 1` to stage 4b and every later stage. The browser
+checks the verified association on both reviews. The database must have
+two different cost origins on the completed trip and none on the other
+organization. In the other modes no link may be inferred from time alone.
+
+For an offline incident as well, use `EMP_TRIP021_BROWSER=incident` and
+pass `-e enterpriseIncident 1` with the linked-trip arguments from stage
+4b onward. The manager checks the synthetic damage report and downloads
+its photo through the audited route, acknowledges the report and records
+the resolution. Expect eleven accepted operations, three stored documents
+and exactly two incident transitions. The activation indicator counts
+only its nine eligible submissions in this scenario.
+
+For the author's own correction of a fueling, use
+`EMP_TRIP021_BROWSER=fueling` with every incident argument and add
+`-e enterpriseFuelingReview 1` from stage 4b onward. The driver types the
+same purchase twice by mistake. The manager returns the first one, and the
+driver signs 48 litres for BRL 311.52 and cancels the repeated entry. The
+manager receives version two beside the original 50 litres, no longer sees
+a duplicate and approves it. Expect fourteen accepted operations, one
+approved fueling cost and BRL 321.52 of approved operating costs.
 
 ## Layout
 
@@ -16,6 +83,8 @@ portal.
 | `src/api.ts` | Transport: same-origin, memory-only CSRF, no-store, redirect refusal, 10 s deadline, bounded JSON. |
 | `src/controller.ts`, `src/company.ts`, `src/model.ts` | Membership source port, current memberships and role catalog, identity-carrying values. |
 | `src/employees.ts` + `panel.ts`, `src/setup.ts` + `setuppanel.ts`, `src/missions.ts` + `missionpanel.ts`, `src/checks.ts` + `checkpanel.ts` | Feature parsers/controllers (employees and invitations, onboarding and settings, missions, checklists and incidents) and their DOM panels. |
+| `src/overview.ts`, `roles.ts`, `fleet.ts` and their panels | Bounded first-operation summary, role assignments and fleet preparation. |
+| `src/reviewqueue.ts`, `tripreviews.ts`, `fuelreviews.ts`, `expensereviews.ts` and their panels | Scoped queue, record history, reasoned decisions, trip correction proposals and private evidence. Authors can correct their own returned standalone expenses. |
 | `static/` | `index.html` shell, `404.html`, `robots.txt`, assets. |
 | `scripts/build.mjs`, `scripts/check.mjs` | Build (landing tokens/fonts, fingerprinted ES-module graph, allowlisted dist) and dist verification. |
 | `tests/*.test.mjs` | Node suites: parsers and controllers against in-memory synthetic servers. |
@@ -46,13 +115,44 @@ python3 business-web/tests/caddy.py           # pinned Caddy image; needs Docker
 python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playwright/Chromium,
                                               # psycopg, Go, openssl, disposable loopback
                                               # ANPFUEL_TEST_DATABASE_URL
+(cd business-web && npm run build && python3 tests/roles.py)
+(cd business-web && npm run build && python3 tests/meters.py)
+(cd business-web && npm run build && python3 tests/templates.py)
+(cd business-web && npm run build && python3 tests/exports.py)
+(cd business-web && npm run build && python3 tests/notices.py)
+(cd business-web && npm run build && python3 tests/connections.py)
+(cd business-web && npm run build && python3 tests/expensereviews.py)
+(cd business-web && npm run build && python3 tests/tripreviews.py)
+(cd business-web && npm run build && python3 tests/opentrips.py)
+(cd business-web && npm run build && python3 tests/heldcosts.py)
+(cd business-web && npm run build && python3 tests/invitation.py)
 (cd business-web && npm run build && python3 tests/missionboard.py)   # synthetic routes
 (cd business-web && npm run build && python3 tests/checkpanel.py)     # synthetic routes
+(cd admin-web && npm run build) && python3 business-web/tests/supportaccess.py   # both panels, real API
 ```
 
 `browser.py` migrates only the explicit disposable database, runs the API as a
 generated NOSUPERUSER/NOBYPASSRLS login with explicit grants, and removes it
 afterwards.
+The real inbox flow requests and cancels a closure on the empty synthetic
+organization. It checks mandatory delivery, read state and versioned
+preferences, then restores the organization for the next test. The card
+flow uses an approved source account scoped to the disposable database.
+It verifies two confirmations retain one line and create no new expense,
+including a check that the disabled integration refuses further previews.
+`supportaccess.py` signs in to this panel and to the admin panel in separate
+sessions and applies the SQL of the support runbook as written.
+The default run checks the export queue, exact audit filters and refusals
+for a driver, a different organization and a file still being prepared.
+To exercise the real worker and private downloads too, set
+`EMP_EXPORT_BROWSER=1` with the disposable validation stack's
+`ANPFUEL_TEST_STORAGE_ENDPOINT`, `ANPFUEL_TEST_STORAGE_BUCKET`,
+`ANPFUEL_TEST_STORAGE_ACCESS_KEY_ID` and `ANPFUEL_TEST_STORAGE_SECRET_ACCESS_KEY`.
+The storage endpoint must use HTTP on 127.0.0.1 with an explicit port.
+The local TLS proxy forwards only export object paths to that endpoint.
+The test verifies the downloaded ZIP, its manifest and filtered CSV, checks
+the refusal of a grant issued for another organization, and checks the two
+sensitive audit events. Dispose of the validation bucket with its stack.
 
 ## Rules
 
@@ -81,6 +181,35 @@ afterwards.
 - Shown state is the latest server read; a pending command never changes it.
 - Private document content is fetched only through the audited content path
   and handed to the browser as a download, never kept.
+- A report request needs an explicit export hint plus the format's read
+  permission. The server rechecks the current requester on each step. Jobs
+  are verified against the organization-bound parameters digest. A download
+  obtains and consumes the short-lived grant in two private POSTs, then
+  verifies the size, row count, media type and SHA-256 against the selected
+  job before handing the file to the browser. No public link is created.
+- The audit search takes exact actor, action, target and category filters.
+  Local date and time bounds are sent as UTC instants, inclusive at the
+  start and exclusive at the end. The server returns at most 100 events.
+- Financial periods use the reporting month returned by the server. Reopening
+  requires a private reason and the separate reopen permission. After a
+  change the panel reads the month again and checks the history.
+- Preventive maintenance uses active fleet selections and explicit meter
+  inputs. A different authorized member reviews the current quote. A return
+  requires a new selection. A work order with an open hold cannot close.
+  For a new invoice link, use a stored document uploaded by the same member.
+- Budget periods include the first reporting day and exclude the end day.
+  Limits cover direct expenses and fueling expenses. Work orders and stock
+  postings remain in the separate operating cost ledger. The available
+  amount excludes pending costs. An approval refused for insufficient
+  capacity discloses neither the budget line nor the amount to a reviewer.
+- The personal inbox uses the active account's own membership. Only the
+  registered in-app notifications are rendered. Mandatory alerts cannot
+  be muted. The application never follows a link supplied by a notice.
+- Connections accept the ID and revision of an existing approval. No
+  provider credential input is collected. Fuel card imports require
+  both import and fueling review rights. The exact mapped CSV is kept
+  in memory until the preview is confirmed, discarded or invalidated.
+  A lost acknowledgement is retried with the same operation ID.
 
 See [enterprise](../docs/enterprise/README.md) and
 [security and privacy](../docs/security/security-privacy.md).

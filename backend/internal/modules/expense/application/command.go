@@ -49,6 +49,16 @@ func (d *decoder) centavos(key string) int64 {
 // (B-BR-EMP-447). ErrMalformed is final; ErrUnsupported keeps a recognised
 // future form unavailable.
 func ParseOperation(op protocol.Operation) (Command, error) {
+	return parseOperation(op, false)
+}
+
+// ParseOperationWithTrip is for an intake with a trip link and orphan
+// proof owner. The original schema and the retained trip_id do not change.
+func ParseOperationWithTrip(op protocol.Operation) (Command, error) {
+	return parseOperation(op, true)
+}
+
+func parseOperation(op protocol.Operation, allowTrip bool) (Command, error) {
 	v := op.Snapshot()
 	if v.Type != OperationType || !op.SupportsSchema() || v.Entity.Type != EntityType || v.Entity.ExpectedRevision != nil || !canonicalID(v.Entity.ID) {
 		return Command{}, ErrMalformed
@@ -87,7 +97,8 @@ func ParseOperation(op protocol.Operation) (Command, error) {
 	if !slices.Contains(DirectCategories(), category) {
 		d.unsupported = true
 	}
-	if len(v.Attachments) != 0 || len(v.DependsOn) != 0 || len(v.SoftReferences) != 0 {
+	trip := allowTrip && len(v.SoftReferences) == 1 && v.SoftReferences[0].Type == "trip" && canonicalID(v.SoftReferences[0].ID)
+	if len(v.Attachments) != 0 || len(v.DependsOn) != 0 || (len(v.SoftReferences) != 0 && !trip) {
 		d.unsupported = true
 	}
 	if d.malformed {

@@ -1,5 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
-import { type Authority, record } from './model.js';
+import { EmployeeAccessApi } from './employees.js';
+import { type Authority, isUuid, record } from './model.js';
 
 function agreementErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
@@ -78,18 +79,23 @@ export interface AgreementsSource {
   issueAuthorization(orgId: string, payload: Record<string, unknown>): Promise<{ authorization: AuthorizationItem | null; code: string; replayed: boolean }>;
   cancelAuthorization(orgId: string, authorizationId: string, payload: Record<string, unknown>): Promise<{ authorization: AuthorizationItem | null; replayed: boolean }>;
   listRedemptions(orgId: string): Promise<{ redemptions: RedemptionItem[] }>;
+  listEmployees(orgId: string): Promise<{ employees: PersonItem[] }>;
+  findStation(cnpj: string): Promise<StationItem>;
 }
+export interface PersonItem { id: string; name: string }
+export interface StationItem { id: string; name: string; cnpj: string }
 
-export type AgreementsSection = 'agreements' | 'redemptions' | 'authorizations';
+export type AgreementsSection = 'agreements' | 'redemptions' | 'authorizations' | 'employees';
 // Reads follow the hints for the permissions their server routes check.
 export interface AgreementsAccess { sections: AgreementsSection[]; manage: boolean; issue: boolean }
 export function agreementsAccess(authority: Authority | null): AgreementsAccess {
   const perms = new Set(authority?.permissions ?? []);
   const manage = perms.has('agree.agreement.manage'), issue = perms.has('agree.authorization.issue');
-  return { sections: [...(manage ? ['agreements', 'redemptions'] as const : []), ...(issue ? ['authorizations'] as const : [])], manage, issue };
+  return { sections: [...(manage ? ['agreements', 'redemptions'] as const : []), ...(issue ? ['authorizations'] as const : []),
+    ...(issue && manage && perms.has('idn.employee.read') ? ['employees'] as const : [])], manage, issue };
 }
 export const AGREEMENTS_NO_ACCESS = 'Seu acesso atual não inclui convênios com postos nem autorizações de abastecimento desta empresa.';
-const SECTION_NAMES: Record<AgreementsSection, string> = { agreements: 'convênios', redemptions: 'resgates', authorizations: 'autorizações' };
+const SECTION_NAMES: Record<AgreementsSection, string> = { agreements: 'convênios', redemptions: 'resgates', authorizations: 'autorizações', employees: 'funcionários' };
 
 export interface AgreementsState {
   phase: 'closed' | 'idle' | 'loading' | 'ready' | 'failed';
@@ -97,16 +103,38 @@ export interface AgreementsState {
   agreements: AgreementItem[];
   authorizations: AuthorizationItem[];
   redemptions: RedemptionItem[];
+  employees: PersonItem[];
+  station: StationItem | null;
   // Sections confirmed by the latest read and sections whose read failed.
   loaded: AgreementsSection[];
   failed: AgreementsSection[];
   message: string;
   lastCode: string;
 }
-const initialAgreements = (): AgreementsState => ({ phase: 'closed', authority: null, agreements: [], authorizations: [], redemptions: [], loaded: [], failed: [], message: '', lastCode: '' });
+const initialAgreements = (): AgreementsState => ({ phase: 'closed', authority: null, agreements: [], authorizations: [], redemptions: [], employees: [], station: null, loaded: [], failed: [], message: '', lastCode: '' });
+
+export type AgreementsTransport = CompanyTransport & { publicStation(cnpj: string): Promise<Record<string, unknown>> };
+const PEOPLE_PAGES = 20;
 
 export class AgreementsApi implements AgreementsSource {
-  constructor(private readonly api: CompanyTransport) {}
+  constructor(private readonly api: AgreementsTransport) {}
+
+  async listEmployees(orgId: string): Promise<{ employees: PersonItem[] }> {
+    const source = new EmployeeAccessApi(this.api), employees: PersonItem[] = [];
+    for (let cursor = '', page = 0; page < PEOPLE_PAGES; page++) {
+      const next = await source.employees(orgId, 'ACTIVE', cursor, new AbortController().signal);
+      for (const e of next.items) employees.push({ id: e.id, name: [e.displayName || 'Cadastro sem nome', e.registrationNumber].filter(Boolean).join(' · ') });
+      cursor = next.nextCursor;
+      if (!cursor) break;
+    }
+    return { employees };
+  }
+
+  async findStation(cnpj: string): Promise<StationItem> {
+    const raw = await this.api.publicStation(cnpj);
+    if (!isUuid(raw.station_id) || typeof raw.display_name !== 'string' || raw.cnpj_normalized !== cnpj) throw new ApiError('unavailable');
+    return { id: raw.station_id, name: raw.display_name || 'Posto sem nome no cadastro', cnpj };
+  }
 
   async listAgreements(orgId: string): Promise<{ agreements: AgreementItem[] }> {
     const res = await this.api.privatePost(`/v1/orgs/${orgId}/station-agreements/list`, {});
@@ -213,6 +241,7 @@ function parseAuthorization(item: unknown): AuthorizationItem {
 export class AgreementsController {
   state: AgreementsState = initialAgreements();
   #generation = 0;
+  #last: { command: string; id: string } | null = null;
 
   constructor(
     private readonly source: AgreementsSource,
@@ -234,6 +263,7 @@ export class AgreementsController {
 
   clear(): void {
     this.#generation++;
+    this.#last = null;
     this.state = initialAgreements();
     this.onRender(this.state);
   }
@@ -253,6 +283,7 @@ export class AgreementsController {
       try {
         if (section === 'agreements') next.agreements = (await this.source.listAgreements(auth.organization.id)).agreements;
         if (section === 'redemptions') next.redemptions = (await this.source.listRedemptions(auth.organization.id)).redemptions;
+        if (section === 'employees') next.employees = (await this.source.listEmployees(auth.organization.id)).employees;
         if (section === 'authorizations') next.authorizations = (await this.source.listAuthorizations(auth.organization.id)).authorizations;
         if (generation !== this.#generation) return;
         loaded.push(section);
@@ -278,70 +309,84 @@ export class AgreementsController {
     return true;
   }
 
-  async propose(orgId: string, stationId: string, orgLabel: string, validFrom: string, validUntil: string, terms: Array<{ product: string; unit: string; priceMilliBrl: number }>): Promise<void> {
+  // An unanswered command keeps its operation, so sending it again cannot
+  // create a second agreement or authorization.
+  async #send(key: string, payload: Record<string, unknown>, work: (body: Record<string, unknown>) => Promise<string>): Promise<boolean> {
+    if (!this.state.authority || this.state.phase === 'loading') return false;
+    const generation = this.#generation, command = key + JSON.stringify(payload);
+    if (this.#last?.command !== command) this.#last = { command, id: crypto.randomUUID() };
+    this.state = { ...this.state, phase: 'loading', message: 'Enviando ao servidor…' };
+    this.onRender(this.state);
     try {
-      await this.source.proposeAgreement(orgId, {
-        schema_version: 1,
-        operation_id: crypto.randomUUID(),
-        station_id: stationId,
-        org_label: orgLabel,
-        valid_from: validFrom,
-        valid_until: validUntil,
-        terms: terms.map((t) => ({ fuel_product: t.product, unit: t.unit, price_milli_brl: t.priceMilliBrl })),
-      });
-      await this.refresh('Convênio proposto ao posto. Ele passa a valer depois do aceite do posto.');
+      const done = await work({ schema_version: 1, operation_id: this.#last.id, ...payload });
+      if (generation !== this.#generation) return false;
+      this.#last = null;
+      await this.refresh(done);
+      return true;
     } catch (err) {
-      this.fail(err);
+      if (generation === this.#generation) this.fail(err);
+      return false;
     }
   }
 
-  async apply(orgId: string, agreementId: string, action: 'SUSPEND' | 'END', revision: number, reason: string): Promise<void> {
-    try {
-      await this.source.applyAgreement(orgId, agreementId, action, {
-        schema_version: 1,
-        operation_id: crypto.randomUUID(),
-        revision,
-        reason,
-      });
-      await this.refresh(action === 'SUSPEND' ? 'Convênio suspenso.' : 'Convênio encerrado.');
-    } catch (err) {
-      this.fail(err);
+  async find(cnpj: string): Promise<void> {
+    if (!this.state.authority || this.state.phase === 'loading') return;
+    const generation = this.#generation, was = this.state.phase;
+    this.state = { ...this.state, phase: 'loading', station: null, message: 'Consultando o cadastro de postos…' };
+    this.onRender(this.state);
+    let station: StationItem | null = null, message = 'Posto encontrado. Confira o nome antes de propor o convênio.';
+    try { station = await this.source.findStation(cnpj); } catch (err) {
+      message = err instanceof ApiError && err.kind === 'denied' ? 'Nenhum posto do cadastro público usa este CNPJ.' :
+        err instanceof ApiError && err.kind === 'invalid' ? 'Confira o CNPJ do posto.' : 'Não foi possível consultar o cadastro de postos agora.';
     }
+    if (generation !== this.#generation) return;
+    this.state = { ...this.state, phase: was, station, message };
+    this.onRender(this.state);
   }
 
-  async issue(orgId: string, agreementId: string, employeeId: string, product: string, unit: string, maxQuantityMilli: number, maxCentavos: number, validUntil: string): Promise<void> {
-    try {
-      const out = await this.source.issueAuthorization(orgId, {
-        schema_version: 1,
-        operation_id: crypto.randomUUID(),
-        agreement_id: agreementId,
-        employee_id: employeeId,
-        fuel_product: product,
-        unit,
-        max_quantity_milli: maxQuantityMilli,
-        max_centavos: maxCentavos,
-        valid_until: validUntil,
-      });
+  propose(orgId: string, stationId: string, orgLabel: string, validFrom: string, validUntil: string, terms: Array<{ product: string; unit: string; priceMilliBrl: number }>): Promise<boolean> {
+    return this.#send('propose', {
+      station_id: stationId,
+      org_label: orgLabel,
+      valid_from: validFrom,
+      valid_until: validUntil,
+      terms: terms.map((t) => ({ fuel_product: t.product, unit: t.unit, price_milli_brl: t.priceMilliBrl })),
+    }, async body => {
+      await this.source.proposeAgreement(orgId, body);
+      this.state = { ...this.state, station: null };
+      return 'Convênio proposto ao posto. Ele passa a valer depois do aceite do posto.';
+    });
+  }
+
+  apply(orgId: string, agreementId: string, action: 'SUSPEND' | 'END', revision: number, reason: string): Promise<boolean> {
+    return this.#send(action + agreementId, { revision, reason }, async body => {
+      await this.source.applyAgreement(orgId, agreementId, action, body);
+      return action === 'SUSPEND' ? 'Convênio suspenso.' : 'Convênio encerrado.';
+    });
+  }
+
+  issue(orgId: string, agreementId: string, employeeId: string, product: string, unit: string, maxQuantityMilli: number, maxCentavos: number, validUntil: string): Promise<boolean> {
+    return this.#send('issue', {
+      agreement_id: agreementId,
+      employee_id: employeeId,
+      fuel_product: product,
+      unit,
+      max_quantity_milli: maxQuantityMilli,
+      max_centavos: maxCentavos,
+      valid_until: validUntil,
+    }, async body => {
+      const out = await this.source.issueAuthorization(orgId, body);
       // The one-time code is shown exactly once; reads never repeat it.
       this.state = { ...this.state, lastCode: out.replayed ? '' : out.code };
-      await this.refresh(out.replayed ? 'Comando repetido: autorização já emitida.' : 'Autorização emitida.');
-      if (!out.replayed && out.code) this.state = { ...this.state, lastCode: out.code };
-    } catch (err) {
-      this.fail(err);
-    }
+      return out.replayed ? 'Esta autorização já tinha sido emitida. O código não pode ser exibido de novo: cancele e emita outra se não o recebeu.' : 'Autorização emitida.';
+    });
   }
 
-  async cancel(orgId: string, authorizationId: string, reason: string): Promise<void> {
-    try {
-      await this.source.cancelAuthorization(orgId, authorizationId, {
-        schema_version: 1,
-        operation_id: crypto.randomUUID(),
-        reason,
-      });
-      await this.refresh('Autorização cancelada.');
-    } catch (err) {
-      this.fail(err);
-    }
+  cancel(orgId: string, authorizationId: string, reason: string): Promise<boolean> {
+    return this.#send('cancel' + authorizationId, { reason }, async body => {
+      await this.source.cancelAuthorization(orgId, authorizationId, body);
+      return 'Autorização cancelada.';
+    });
   }
 
   private fail(err: unknown): void {
