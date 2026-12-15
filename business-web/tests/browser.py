@@ -1026,6 +1026,48 @@ def setup_checks(browser, origin, dsn):
     context.close()
     print("PASS: actual TLS/ordinary PostGIS setup creation/retry/reload recovery, default-off capability, persisted incomplete checklist, activation replay, all settings/pickers/history/conflict, read-only/foreign/session/dirty-revocation/late-response isolation, keyboard and mobile")
 
+def budget_checks(page, context, origin, headers, dsn, org, foreign, asset):
+    """Only server-listed active targets are offered; decimal text stays exact."""
+    root = origin + "/v1/orgs/"
+    endpoint = "/budgets/lines/"
+    page.locator("#budgets-load").click()
+    expect(page.locator("#budgets-status")).to_have_text("Ainda não há limites cadastrados.")
+    page.locator("#budgets-new summary").click()
+    dimension = page.locator("#budgets-dimension")
+    target = page.locator("#budgets-target")
+    dimension.select_option("UNIT")
+    expect(target).to_contain_text("Unidade de teste")
+    dimension.select_option("EMPLOYEE")
+    expect(target).to_contain_text("Pessoa sintética")
+    dimension.select_option("COST_CENTRE")
+    expect(target).not_to_contain_text("Pessoa sintética")
+    dimension.select_option("ASSET")
+    target.select_option(asset)
+    expect(target.locator("option:checked")).to_contain_text("SYN-01")
+    page.locator("#budgets-start").fill("2026-08-01")
+    page.locator("#budgets-end").fill("2026-09-01")
+    page.locator("#budgets-limit").fill("1200,35")
+    page.locator("#budgets-category").select_option("FUEL")
+    created = capture_panel_response(page, endpoint + "create", lambda: page.locator("#budgets-save").click())
+    assert not created["replayed"]
+    expect(page.locator("#budgets-status")).to_contain_text("Limite cadastrado")
+    listing = page.locator("#budgets-list")
+    expect(listing).to_contain_text("1.200,35")
+    expect(listing).to_contain_text("SYN-01")
+    assert asset not in listing.inner_text()
+    fields = dict(operation_id=created["line_id"], schema_version=1, dimension="ASSET", target_id=asset,
+                  period_start="2026-08-01", period_end="2026-09-01", limit_centavos="120035", category="FUEL")
+    replay = context.request.post(root + org + endpoint + "create", headers=headers, data=fields)
+    assert replay.status == 200 and replay.json()["replayed"]
+    fields["operation_id"] = str(uuid.uuid4())
+    assert context.request.post(root + foreign + endpoint + "create", headers=headers, data=fields).status == 404
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("""SELECT limit_centavos, category, asset_id::text, period_end::text
+             FROM org_budget_lines WHERE org_id=%s""", (org,)).fetchall() == [(120035, "FUEL", asset, "2026-09-01")]
+    print("PASS: authorized budget choices, exact decimal limit, exclusive boundary, one replay and foreign-asset denial")
+
+
 def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver):
     """Use ordinary sessions for a requester and a different, admitted reviewer."""
     def field(key, current=page):
@@ -1558,9 +1600,9 @@ def employee_checks(browser, origin, dsn):
             inbox = "/memberships/" + other.json()["membership_id"] + "/notifications/self/list"
             foreign = recipient.request.post(origin + "/v1/orgs/" + other_org + inbox, headers=recipient_headers, data={})
             assert foreign.status == 404 and "notices" not in foreign.json()
-            for tail in ("/reports/exports/list", "/audit/events/list", "/integrations/connections/list", "/finance/periods/list"):
+            for tail in ("/reports/exports/list", "/audit/events/list", "/integrations/connections/list", "/finance/periods/list", "/budgets/lines/list"):
                 denied = recipient.request.post(origin + "/v1/orgs/" + other_org + tail, headers=recipient_headers, data={"limit": 10})
-                assert denied.status == 403 and not ({"items", "events", "connections"} & denied.json().keys()), "Driver gained manager access"
+                assert denied.status == 403 and not ({"items", "events", "connections", "lines"} & denied.json().keys()), "Driver gained manager access"
         key = created.json()["account_key"]
         recipient.close()
         return key
@@ -1727,7 +1769,9 @@ def employee_checks(browser, origin, dsn):
         approver.locator("#organization-select").select_option(other_org)
         approver.locator("#organization-open").click()
         expect(approver.locator("#maintenance-review")).to_be_visible()
+        expect(approver.locator("#budgets-panel")).to_be_hidden()
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver)
+        budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
     finally:
         reviewer.close()
     for width, height, theme in [(360, 800, "dark"), (768, 1024, "light"), (1440, 1000, "light")]:
@@ -1745,6 +1789,9 @@ def employee_checks(browser, origin, dsn):
     expect(target).not_to_contain_text("SYN-01")
     expect(page.locator("#stock-tank")).to_be_empty()
     expect(page.locator("#stock-ledger")).to_be_empty()
+    expect(page.locator("#budgets-list")).to_be_empty()
+    expect(page.locator("#budgets-target")).not_to_contain_text("SYN-01")
+    expect(page.locator("#budgets-limit")).to_have_value("")
     expect(page.locator("#maintenance-list")).to_be_empty()
     expect(page.locator("#maintenance-description")).to_have_value("")
     expect(page.locator("#maintenance-asset")).not_to_contain_text("SYN-01")

@@ -87,9 +87,10 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
         if (error.kind === 'denied') {
           this.clear(); this.show({ phase: 'denied', message: 'Não foi possível confirmar seu acesso. Selecione a empresa novamente.' }); return;
         }
-        if (error.kind === 'invalid' || error.code === 'SELF_APPROVAL' || error.code === 'PERIOD_LOCKED') {
+        if (error.kind === 'invalid' || error.code === 'SELF_APPROVAL' || error.code === 'PERIOD_LOCKED' || error.code === 'BUDGET_EXCEEDED') {
           this.#writing = false;
           const message = error.code === 'SELF_APPROVAL' ? 'Esta análise precisa ser feita por outra pessoa da empresa.' :
+            error.code === 'BUDGET_EXCEEDED' ? 'Saldo insuficiente no orçamento para aprovar este gasto. Consulte os limites do período com o responsável financeiro.' :
             error.code === 'PERIOD_LOCKED' ? 'O período está fechado. Consulte o responsável financeiro.' :
             'A empresa recusou os dados. Confira os campos antes de continuar.';
           this.show({ phase: 'failed', message }); return;
@@ -161,7 +162,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
         const reply = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + detail.id + '/' + tail, body, signal);
         check(typeof reply.replayed === 'boolean' && validAck(reply));
       } catch (error) {
-        if (!(error instanceof ApiError) || error.kind !== 'conflict' || error.code === 'SELF_APPROVAL' || error.code === 'PERIOD_LOCKED') throw error;
+        if (!(error instanceof ApiError) || error.kind !== 'conflict' || error.code === 'SELF_APPROVAL' || error.code === 'PERIOD_LOCKED' || error.code === 'BUDGET_EXCEEDED') throw error;
         message = 'O registro mudou ou a ação está indisponível. Confira a situação atual antes de continuar.';
       }
       if (signal.aborted) return;

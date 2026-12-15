@@ -160,6 +160,18 @@ sensitive audit events. Dispose of the validation bucket with its stack.
 - The audit search takes exact actor, action, target and category filters.
   Local date and time bounds are sent as UTC instants, inclusive at the
   start and exclusive at the end. The server returns at most 100 events.
+- Financial periods use the reporting month returned by the server. Reopening
+  requires a private reason and the separate reopen permission. After a
+  change the panel reads the month again and checks the history.
+- Preventive maintenance uses active fleet selections and explicit meter
+  inputs. A different authorized member reviews the current quote. A return
+  requires a new selection. A work order with an open hold cannot close.
+  For a new invoice link, use a stored document uploaded by the same member.
+- Budget periods include the first reporting day and exclude the end day.
+  Limits cover direct expenses and fueling expenses. Work orders and stock
+  postings remain in the separate operating cost ledger. The available
+  amount excludes pending costs. An approval refused for insufficient
+  capacity discloses neither the budget line nor the amount to a reviewer.
 - The personal inbox uses the active account's own membership. Only the
   registered in-app notifications are rendered. Mandatory alerts cannot
   be muted. The application never follows a link supplied by a notice.
