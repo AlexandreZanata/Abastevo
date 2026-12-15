@@ -26,7 +26,23 @@ const (
 	VerificationLease       = 20 * time.Second
 	ProviderTimeout         = 5 * time.Second
 	MaxTokenBytes           = 4096
+
+	// AcknowledgementWindow is how long Google Play waits for the server
+	// before it refunds an unacknowledged subscription (B-BR-STORE-08).
+	AcknowledgementWindow = 72 * time.Hour
+	// AcknowledgementAttempts spends AcknowledgementRetryDelay past that window.
+	AcknowledgementAttempts = 80
 )
+
+// AcknowledgementRetryDelay doubles from one minute up to one hour, so a short
+// failure recovers quickly and a long outage keeps trying. Attempts start at 1.
+func AcknowledgementRetryDelay(attempt int32) time.Duration {
+	delay := time.Minute
+	for ; attempt > 1 && delay < time.Hour; attempt-- {
+		delay *= 2
+	}
+	return min(delay, time.Hour)
+}
 
 var (
 	ErrInvalid      = errors.New("subscription: invalid input")

@@ -483,6 +483,40 @@ class OnboardingViewModelTest {
         coVerify(exactly = 1) { resolveDeviceLocationUseCase(deviceLocation) }
     }
 
+    @Test
+    fun phoneWithoutCachedPositionWaitsForOneFixBeforeTheManualList() = runTest {
+        every { locationPermissionHandler.hasLocationPermission() } returns true
+        every { locationPermissionHandler.getLastKnownLocation() } returns null
+        val fix = CompletableDeferred<DeviceLocation?>()
+        coEvery { locationPermissionHandler.getCurrentLocation(any()) } coAnswers { fix.await() }
+        coEvery { resolveDeviceLocationUseCase(deviceLocation) } returns
+            ResolveDeviceLocationOutcome.NetworkError
+
+        viewModel.onLocationPermissionGranted()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isResolvingLocation)
+
+        viewModel.onLocationPermissionGranted()
+        fix.complete(deviceLocation)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { locationPermissionHandler.getCurrentLocation(any()) }
+        coVerify(exactly = 1) { resolveDeviceLocationUseCase(deviceLocation) }
+    }
+
+    @Test
+    fun missingFixOpensTheManualList() = runTest {
+        every { locationPermissionHandler.hasLocationPermission() } returns true
+        every { locationPermissionHandler.getLastKnownLocation() } returns null
+        coEvery { locationPermissionHandler.getCurrentLocation(any()) } returns null
+
+        viewModel.navigation.test {
+            viewModel.onUseDeviceLocationClick()
+            assertEquals(OnboardingNavigation.ToLocation, awaitItem())
+        }
+        coVerify(exactly = 0) { resolveDeviceLocationUseCase(any()) }
+    }
+
     private fun stubSyncCompletion() {
         coEvery {
             onboardingSelectWeekAndSyncUseCase(

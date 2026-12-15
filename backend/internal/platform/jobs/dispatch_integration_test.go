@@ -208,3 +208,44 @@ func TestSchedulerDedupeAndDisabled(t *testing.T) {
 		t.Errorf("rows = %d, want one per period", n)
 	}
 }
+
+type backoffHandler struct {
+	scriptHandler
+	delay time.Duration
+}
+
+func (b backoffHandler) RetryDelay(attempts int32) time.Duration {
+	return time.Duration(attempts) * b.delay
+}
+
+func TestHandlerOwnsItsRetryDelay(t *testing.T) {
+	var calls int
+	failing := scriptHandler{kind: "slow", version: 1, calls: &calls, fail: errors.New("provider down")}
+	d, pool := freshDispatcher(t, map[string]Handler{
+		"slow":  backoffHandler{scriptHandler: failing, delay: time.Hour},
+		"plain": backoffHandler{scriptHandler: scriptHandler{kind: "plain", version: 1, calls: &calls, fail: errors.New("provider down")}},
+	})
+	ctx := context.Background()
+	for _, kind := range []string{"slow", "plain"} {
+		if _, err := Enqueue(ctx, pool, kind, []byte(`{"version":1}`), kind, 3, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		if found, err := d.RunOnce(ctx); err != nil || !found {
+			t.Fatalf("run %s: %v", kind, err)
+		}
+	}
+	wait := func(kind string) (seconds float64) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT extract(epoch FROM not_before - now())::float8 FROM job_queue WHERE dedupe_key = $1 AND status = 'queued'`, kind).Scan(&seconds); err != nil {
+			t.Fatal(err)
+		}
+		return seconds
+	}
+	if got := wait("slow"); got < 3500 || got > 3600 {
+		t.Fatalf("handler delay ignored: %.0fs", got)
+	}
+	// A zero delay falls back to the dispatcher default.
+	if got := wait("plain"); got > 1 {
+		t.Fatalf("default delay lost: %.0fs", got)
+	}
+}

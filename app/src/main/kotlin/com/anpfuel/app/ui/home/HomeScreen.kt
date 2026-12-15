@@ -310,16 +310,30 @@ internal fun HomeContent(
             val needsSurveySetup = uiState.priceSource == HomePriceSource.ANP &&
                 !uiState.isLoading && uiState.error == null &&
                 (!uiState.hasCachedData || !uiState.hasLocation)
+            // The driver's own tank leads; without a vehicle, the city's difference does.
+            val savings = uiState.savings.takeIf {
+                uiState.priceSource == HomePriceSource.ANP && !uiState.isLoading && uiState.error == null
+            }
             if (uiState.tankFillCostEstimates.isNotEmpty()) {
                 VehicleCarousel(
                     estimates = uiState.tankFillCostEstimates,
                     onNavigate = onNavigate,
                     onRouteToStation = onRouteToStation,
                 )
-            } else if (uiState.isLoading && uiState.hasVehicle) {
-                VehicleCarouselSkeleton()
-            } else if (!needsSurveySetup) {
-                HomeCommunityHero(onContribute = { onNavigate(Routes.CAPTURE) })
+            }
+            if (savings != null) {
+                HomeSavingsCard(
+                    savings,
+                    onViewStations = { onNavigate(Routes.stations(savings.fuelProduct)) },
+                    onShare = rememberHomeSavingsShare(savings, uiState.municipality, uiState.state?.abbreviation),
+                )
+            }
+            if (uiState.tankFillCostEstimates.isEmpty()) {
+                if (uiState.isLoading && uiState.hasVehicle) {
+                    VehicleCarouselSkeleton()
+                } else if (!needsSurveySetup) {
+                    HomeCommunityHero(onContribute = { onNavigate(Routes.CAPTURE) })
+                }
             }
             if (uiState.showBenefits && !needsSurveySetup) {
                 HomeBenefits(onDismiss = onDismissBenefits)

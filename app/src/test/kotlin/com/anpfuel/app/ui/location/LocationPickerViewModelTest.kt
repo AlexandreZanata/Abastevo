@@ -413,4 +413,29 @@ class LocationPickerViewModelTest {
         assertEquals("location_current_failed", viewModel.uiState.value.locationResolveError)
         assertFalse(viewModel.uiState.value.isResolvingLocation)
     }
+
+    @Test
+    fun currentLocationAsksForAFixWhenNothingIsCached() = runTest {
+        val fix = DeviceLocation.of(-23.5505, -46.6333)
+        every { locationPermissionHandler.hasLocationPermission() } returns true
+        every { locationPermissionHandler.getLastKnownLocation() } returns null
+        coEvery { locationPermissionHandler.getCurrentLocation(any()) } returnsMany listOf(null, fix)
+        coEvery { resolveDeviceLocationUseCase(fix) } returns ResolveDeviceLocationOutcome.NetworkError
+        viewModel = LocationPickerViewModel(
+            selectLocationUseCase,
+            resolveDeviceLocationUseCase,
+            locationPermissionHandler,
+        )
+        advanceUntilIdle()
+
+        viewModel.onUseCurrentLocationClick()
+        advanceUntilIdle()
+        assertEquals("location_current_failed", viewModel.uiState.value.locationResolveError)
+        coVerify(exactly = 0) { resolveDeviceLocationUseCase(any()) }
+
+        viewModel.onUseCurrentLocationClick()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { resolveDeviceLocationUseCase(fix) }
+        assertFalse(viewModel.uiState.value.isResolvingLocation)
+    }
 }

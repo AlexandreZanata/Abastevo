@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_savings_overline">%1$s · %2$d L</string>
+    <string name="home_savings_amount">%1$s お得</string>
+    <string name="home_savings_detail">市内平均（%2$s/L）ではなく、調査の最安値（%1$s/L）で給油した場合。</string>
+    <string name="home_savings_ethanol_ratio">エタノールはガソリン価格の%1$d%%</string>
+    <string name="home_savings_ethanol_below" formatted="false">70%未満なら、フレックス車ではエタノールが有利な傾向です。</string>
+    <string name="home_savings_ethanol_even" formatted="false">70%では、1 kmあたりの費用はほぼ同じです。</string>
+    <string name="home_savings_ethanol_above" formatted="false">70%を超えると、フレックス車ではガソリンが有利な傾向です。</string>
+    <string name="home_savings_action">価格順にスタンドを見る</string>
+    <string name="home_savings_source">ANP調査、%1$s。給油機の価格をご確認ください。</string>
+    <string name="home_savings_share">この差額を共有</string>
+    <string name="home_savings_share_text">%2$sの%1$s：調査での最安値は%3$s/L、市の平均は%4$s/L。%6$d Lで%5$s安くなります。ANP調査、%7$s。\n\nAbastevoでスタンドを見る：%8$s</string>
+</resources>
