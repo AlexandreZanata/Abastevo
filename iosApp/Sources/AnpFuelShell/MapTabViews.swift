@@ -292,7 +292,7 @@ public struct MapRootView: View {
                 Button { showFilters = true } label: {
                     HStack(spacing: 8) {
                         AbIcon("filter_alt", size: 20)
-                        Text(String(localized: "android.map_filters"))
+                        Text(String(localized: "android.map_filters")).lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -300,7 +300,7 @@ public struct MapRootView: View {
                 Button { viewModel.activeSheet = .mapDownloads } label: {
                     HStack(spacing: 8) {
                         AbIcon("download", size: 20)
-                        Text(String(localized: "android.map_download"))
+                        Text(String(localized: "android.map_download")).lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .frame(maxWidth: .infinity)
                 }

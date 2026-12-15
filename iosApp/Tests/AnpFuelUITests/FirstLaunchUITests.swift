@@ -66,8 +66,7 @@ final class FirstLaunchUITests: XCTestCase {
             capture(app, "weeks")
             app.swipeUp()
             capture(app, "weeks-b")
-            app.swipeDown()
-            app.swipeDown()
+            closeSheet(showing: app.buttons[text("android.week_picker_latest")], in: app)
         }
         tabButton("community", in: app).tap()
         captureWithScroll(app, "community", parts: 2)
@@ -89,7 +88,7 @@ final class FirstLaunchUITests: XCTestCase {
         if filters.waitForExistence(timeout: 5) {
             filters.tap()
             capture(app, "map-filters")
-            app.swipeDown(velocity: .fast)
+            closeSheet(showing: app.buttons[text("map.saved")].firstMatch, in: app)
         }
         tabButton("profile", in: app).tap()
         captureWithScroll(app, "profile", parts: 3)
@@ -232,11 +231,13 @@ final class FirstLaunchUITests: XCTestCase {
                 capture(app, "\(index + 4)-\(key)-\(part)")
             }
         }
-        for key in ["android.contributors_entry_title", "android.premium_entry_title", "android.profile_tool_settings_title"] {
+        // Explore shows its own shortcuts only after a survey, so the stations page opens from Profile.
+        for key in [
+            "android.contributors_entry_title", "android.premium_entry_title", "android.profile_tool_settings_title",
+            "android.profile_tool_stations_title",
+        ] {
             open(key, in: app)
         }
-        tabButton("explore", in: app).tap()
-        open("android.nav_stations", in: app)
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -293,6 +294,17 @@ final class FirstLaunchUITests: XCTestCase {
         let hittable = buttons.allElementsBoundByIndex.last { $0.isHittable }
         (hittable ?? buttons.firstMatch).tap()
         _ = app.wait(for: .runningForeground, timeout: 2)
+    }
+
+    /// Pulls a sheet down by its handle, or taps beside it when it covers only half the screen.
+    @MainActor
+    private func closeSheet(showing element: XCUIElement, in app: XCUIApplication) {
+        let handle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        handle.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        if !element.waitForNonExistence(timeout: 3) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        }
+        XCTAssertTrue(element.waitForNonExistence(timeout: 5), "The sheet must close")
     }
 
     @MainActor

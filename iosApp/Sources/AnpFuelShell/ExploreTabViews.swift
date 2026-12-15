@@ -318,14 +318,18 @@ private struct CommunityHeroCard: View {
 
 private struct BenefitsCard: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var textSize
     let dismiss: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
+        // Three columns break words apart at the largest text sizes, so those get one row for each benefit.
+        let columns = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        columns {
             benefit("ic_home_savings", String(localized: "android.home_benefit_savings"), Color(red: 0.125, green: 0.58, blue: 0.216))
-            separator
+            if !textSize.isAccessibilitySize { separator }
             benefit("ic_home_community", String(localized: "android.home_benefit_community"), Color(red: 0.078, green: 0.471, blue: 0.867))
-            separator
+            if !textSize.isAccessibilitySize { separator }
             benefit("ic_home_trust", String(localized: "android.home_benefit_trust"), Color(red: 0.961, green: 0.486, blue: 0))
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -349,17 +353,19 @@ private struct BenefitsCard: View {
     }
 
     private func benefit(_ artwork: String, _ title: String, _ tint: Color) -> some View {
-        VStack(spacing: 8) {
+        let rows = textSize.isAccessibilitySize
+        let layout = rows ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 8))
+        return layout {
             Image(decorative: artwork)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 28, height: 28)
                 .frame(width: 44, height: 44)
                 .background(tint.opacity(0.12), in: Circle())
-            Text(title).font(.labelLarge).multilineTextAlignment(.center)
+            Text(title).font(.labelLarge).multilineTextAlignment(rows ? .leading : .center)
         }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, rows ? 16 : 8)
+        .frame(maxWidth: .infinity, alignment: rows ? .leading : .center)
     }
 }
 
