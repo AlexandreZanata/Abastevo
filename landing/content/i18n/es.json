@@ -28,7 +28,7 @@
       "artLabel": "Ilustración: el símbolo de abastevo entre rutas, marcadores de mapa y tarjetas de precios",
       "status": {
         "prelaunch": "En desarrollo · Aún no disponible en Google Play.",
-        "published": "En la aplicación, elige «Continuar con Google» para crear tu cuenta gratuita y participar en el foro."
+        "published": "Consulta precios sin cuenta. Para participar en el foro, crea una cuenta gratuita en Perfil. Usa «Continuar con Google» si aparece esa opción."
       }
     },
     "search": {
@@ -102,7 +102,7 @@
       "tutorial": "Consulta la guía paso a paso de la aplicación",
       "android": {
         "prelaunch": "Sigue las versiones de prueba de Android en GitHub. La aplicación aún no está disponible en Google Play.",
-        "published": "En la aplicación, abre Perfil y toca «Entrar o crear una cuenta gratuita». Elige «Continuar con Google» si está disponible o toca «Crear cuenta»."
+        "published": "Registra tu primer vehículo gratis y calcula cuánto cuesta llenar el tanque. Con Premium puedes seguir los gastos de combustible de hasta 3 vehículos en este dispositivo. Conoce Premium en Perfil."
       },
       "play": {
         "prelaunchTitle": "Próximamente en Google Play",

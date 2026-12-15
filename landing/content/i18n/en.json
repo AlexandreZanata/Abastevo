@@ -28,7 +28,7 @@
       "artLabel": "Illustration: the abastevo mark among routes, map markers and price cards",
       "status": {
         "prelaunch": "In development · Not yet on Google Play.",
-        "published": "Choose “Continue with Google” in the app to create your free account and join the forum."
+        "published": "Check prices without an account. To join the forum, create a free account in Profile. Use “Continue with Google” if available."
       }
     },
     "search": {
@@ -102,7 +102,7 @@
       "tutorial": "See the step-by-step app guide",
       "android": {
         "prelaunch": "Follow the Android test releases on GitHub. The app is not yet available on Google Play.",
-        "published": "In the app, open Profile and tap “Sign in or create free account”. Choose “Continue with Google” if available or tap “Create account”."
+        "published": "Add your first vehicle for free and estimate the cost of a full tank. Premium lets you track fuel costs for up to 3 vehicles on this device. Explore Premium in Profile."
       },
       "play": {
         "prelaunchTitle": "Coming soon to Google Play",
