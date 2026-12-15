@@ -11,10 +11,10 @@ state that they do not represent a government body. Keep both when editing.
 
 | Field | Value |
 |-------|-------|
-| **App name** | Abastevo |
+| **App name** | pt-BR: Abastevo: Preço Combustível · en-US: Abastevo: Brazil Fuel Prices. The launcher name stays Abastevo |
 | **Package name** | `com.abastevo` (Google Play production package; `com.anpfuel.app` stays for GitHub APK staging) |
 | **Default language** | Português (Brasil) — `pt-BR`; translation: English (United States) |
-| **Category** | Auto & Vehicles (to confirm) |
+| **Category** | Auto & Vehicles. Tags: the fuel, car and map navigation tags the Console offers for it |
 | **Website** | https://abastevo.com.br |
 | **Contact email** | To be supplied by the owner (required by Play; never invent one) |
 | **Privacy policy URL** | https://abastevo.com.br/privacidade/ |
@@ -34,21 +34,25 @@ Data safety, content rating and other App content answers:
 ### Nome do app (máx. 30)
 
 ```
-Abastevo
+Abastevo: Preço Combustível
 ```
 
 ### Descrição curta (máx. 80)
 
 <!-- begin:short-description-pt -->
-Compare preços de combustíveis por posto e estime o custo do tanque.
+Preços de gasolina, etanol e diesel nos postos da sua cidade, com mapa e rota.
 <!-- end:short-description-pt -->
 
 ### Descrição completa (máx. 4000)
 
 <!-- begin:full-description-pt -->
-Onde vale a pena abastecer hoje? Escolha sua cidade, compare os preços dos postos pesquisados e veja quanto custa encher o tanque do seu veículo. Você pode consultar os preços sem criar uma conta.
+Onde a gasolina custa menos na sua cidade? O Abastevo mostra o preço do combustível posto a posto e a diferença, em reais, entre o menor preço pesquisado e a média da cidade. Não é preciso criar conta para consultar.
+
+ETANOL OU GASOLINA?
+Veja quanto o preço do etanol (álcool) representa do preço da gasolina na sua cidade, com a referência de 70% para carro flex.
 
 O QUE VOCÊ ENCONTRA
+• Diferença em reais para 50 litros entre o menor preço pesquisado e a média da cidade
 • Médias semanais de gasolina, etanol, diesel, GNV e GLP por município, com a semana de referência da pesquisa
 • Lista de postos com preço, bandeira e endereço, do menor para o maior preço
 • Mapa de postos e pontos de recarga, com rota até o posto; baixe o mapa da sua região para usar sem internet
@@ -86,21 +90,25 @@ PRIVACIDADE E CONTA
 ### App name (max 30)
 
 ```
-Abastevo
+Abastevo: Brazil Fuel Prices
 ```
 
 ### Short description (max 80)
 
 <!-- begin:short-description-en -->
-Compare fuel prices by station in Brazil and estimate the cost of a full tank.
+Gasoline, ethanol and diesel prices at stations across Brazilian cities.
 <!-- end:short-description-en -->
 
 ### Full description (max 4000)
 
 <!-- begin:full-description-en -->
-Where should you fill up? Choose a Brazilian city, compare prices at surveyed stations and estimate the cost of filling your tank. You can browse prices without an account.
+Where does fuel cost less in your Brazilian city? Abastevo shows prices station by station and the difference, in reais, between the lowest surveyed price and the city average. You can browse prices without an account.
+
+ETHANOL OR GASOLINE?
+See how the price of ethanol compares with gasoline in your city, against the 70% reference for flex-fuel cars.
 
 WHAT YOU GET
+• The difference in reais for 50 liters between the lowest surveyed price and the city average
 • Weekly average prices for gasoline, ethanol, diesel, CNG and LPG by municipality, with the survey reference week
 • Station list with price, brand and address, sorted from the lowest price
 • Map of fuel stations and EV chargers with directions; download your region's map to use it offline
@@ -135,7 +143,7 @@ PRIVACY AND ACCOUNT
 
 ## Graphics
 
-Use the [photographic phone kit](README.md#photographic-phone-kit-for-portuguese-brazil) for pt-BR. Its [source](cards/play-pt-BR.json) includes the alt text and display order. The older [exports](listing-assets/) below are the reference for the icon and tablets.
+Use the [photographic phone kit](README.md#photographic-phone-kit-for-portuguese-brazil) for pt-BR. Its [source](cards/play-pt-BR.json) includes the alt text and display order. Upload it only once the released app shows the same screens. The older [exports](listing-assets/) below are the reference for the icon and tablets.
 
 | Play Console field | File(s) |
 |---|---|
@@ -145,19 +153,11 @@ Use the [photographic phone kit](README.md#photographic-phone-kit-for-portuguese
 | 7-inch tablet screenshots (6) | `tablet-7in/01…06-*.png` (1080 × 1920) |
 | 10-inch tablet screenshots (6) | `tablet-10in/01…06-*.png` (1440 × 2560) |
 
-Suggested alt text (≤ 140 characters each, pt-BR), in phone order:
-
-1. Médias semanais da ANP para gasolina, etanol e diesel em Sorriso, MT.
-2. Mapa offline de São Paulo com postos de combustível.
-3. Lista de postos de São Paulo ordenada do menor preço da gasolina.
-4. Custo estimado para encher o tanque de 50 litros em Sorriso, MT.
-5. Comunidade: compartilhar preços vistos no posto com a cidade.
-6. Fórum Abastevo com artigos sobre a pesquisa da ANP e etanol ou gasolina.
-7. Histórico semanal do preço da gasolina comum em Sorriso, MT.
-8. Semanas da pesquisa da ANP baixadas para consulta offline.
+The pt-BR alt text for the phone screenshots is in `pt-BR.json`, written by the
+renderer next to the images.
 
 ## Release notes template (pt-BR)
 
 ```
-Acesse os preços da sua cidade direto pela apresentação inicial. Agora ficou mais fácil entrar com o Google, recuperar a chave pelo e-mail verificado e consultar os benefícios do Premium.
+A tela inicial agora mostra a diferença em reais entre o menor preço da cidade e a média, e compara o etanol com a gasolina. O botão abre a lista de postos a partir do menor preço.
 ```

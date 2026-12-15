@@ -1,5 +1,6 @@
-// Offline Play listing kit. Rasterise authored SVG with the original 9:16
-// tutorial PNGs as linked assets. The source images are never rewritten.
+// Offline Play listing kit. Rasterise authored SVG with the original 9:16 app
+// captures as linked assets. The source images are never rewritten: the enlarged
+// detail on a card is a crop of a real capture, never redrawn interface.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -9,9 +10,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const source = resolve(here, '../../assets/app-tutorial')
 const fonts = resolve(here, '../../../app/src/main/res/font')
-const entries = JSON.parse(readFileSync(join(source, 'manifest.json'))).features
 const { feature, phone } = JSON.parse(readFileSync(join(here, 'play-pt-BR.json')))
 const brand = resolve(here, '../../../landing/static/assets/brand/abastevo-logo.svg')
 const photo = join(here, 'abastevo-station-dusk.png')
@@ -38,33 +37,56 @@ function checkPNG (file, width, height) {
   return createHash('sha256').update(png).digest('hex')
 }
 
-function authenticCapture (shot) {
-  const [id, name] = shot.split('/')
-  const step = entries.find(f => f.id === id)?.steps.find(s => s.file === name)
-  assert.ok(step && shot === id + '/' + name, shot)
-  const path = join(source, shot)
-  assert.equal(checkPNG(path, 1080, 1920), step.sha256, shot)
+function authenticCapture (shot, sha256) {
+  const path = resolve(here, shot)
+  const digest = checkPNG(path, 1080, 1920)
+  if (sha256) assert.equal(digest, sha256, shot)
   return url(path)
 }
 
 const backgrounds = join(here, 'abastevo-backdrops.png')
+// Cells of the 3 x 2 contact sheet; `mirror` flips a cell that appears twice.
 const scenes = {
-  'precos-anp': ['PREÇOS DA ANP', 0, 104],
-  'posto-a-posto': ['COMPARAÇÃO', 1, 112],
-  'mapa-offline': ['MAPA OFFLINE', 2, 100],
-  tanque: ['CUSTO DO TANQUE', 3, 95],
-  historico: ['HISTÓRICO', 4, 106],
-  'veiculos-premium': ['ABASTEVO PREMIUM', 5, 106]
+  skyline: { cell: 0 },
+  station: { cell: 1 },
+  road: { cell: 2 },
+  nozzle: { cell: 3 },
+  gauge: { cell: 4 },
+  vehicles: { cell: 5 },
+  charge: { cell: 1, mirror: true },
+  dusk: { photo: true }
+}
+const accent = '#83F6BB'
+// Widest headline line that fits, for Manrope ExtraBold at -0.045em.
+const fit = lines => Math.min(128, Math.floor(1700 / Math.max(...lines.map(line => line.length))))
+
+function backdrop (scene) {
+  const { cell, mirror, photo: dusk } = scenes[scene]
+  if (dusk) return `<image xlink:href="${url(photo)}" x="-420" y="0" width="1520" height="742" preserveAspectRatio="xMidYMid slice"/>`
+  // Inset the frame to leave a few pixels of bleed at each edge.
+  const x = -10 - (cell % 3) * 1100
+  const y = -8 - Math.floor(cell / 3) * 750.5
+  const image = `<image xlink:href="${url(backgrounds)}" x="${x}" y="${y}" width="3300" height="1501"/>`
+  return mirror ? `<g transform="translate(1080 0) scale(-1 1)"><clipPath id="cell"><rect width="1080" height="728"/></clipPath><g clip-path="url(#cell)">${image}</g></g>` : image
+}
+
+// The detail that carries the benefit, enlarged over the screen it comes from.
+function focusCard (item) {
+  if (!item.focus) return ''
+  const { crop: [x, y, w, h], at: [left, top], width } = item.focus
+  const href = authenticCapture(item.focus.source ?? item.shot)
+  const scale = width / w
+  const height = h * scale
+  return `
+    <rect x="${left}" y="${top + 26}" width="${width}" height="${height}" rx="46" fill="#000" opacity=".6" filter="url(#lift)"/>
+    <clipPath id="focus"><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="46"/></clipPath>
+    <g clip-path="url(#focus)"><image xlink:href="${href}" x="${left - x * scale}" y="${top - y * scale}" width="${1080 * scale}" height="${1920 * scale}"/></g>
+    <rect x="${left}" y="${top}" width="${width}" height="${height}" rx="46" fill="none" stroke="${accent}" stroke-width="7"/>`
 }
 
 function phoneScene (item) {
-  const [tag, index, size] = scenes[item.name]
-  const accent = index === 5 ? '#FFDA82' : '#83F6BB'
-  const href = authenticCapture(item.shot)
-  // Each photo occupies one cell of the 3 × 2 contact sheet. Inset the
-  // frame to leave a few pixels of bleed at each edge.
-  const x = -10 - (index % 3) * 1100
-  const y = -8 - Math.floor(index / 3) * 750.5
+  const size = fit(item.headline)
+  const href = authenticCapture(item.shot, item.sha256)
   return `
     <defs>
       <clipPath id="background"><rect width="1080" height="728"/></clipPath>
@@ -78,25 +100,22 @@ function phoneScene (item) {
         <stop offset=".45" stop-color="#080F0E" stop-opacity="0"/>
         <stop offset="1" stop-color="#080F0E"/>
       </linearGradient>
-      <linearGradient id="rim">
-        <stop stop-color="#555C59"/><stop offset=".14" stop-color="#CBD8D3"/>
-        <stop offset=".38" stop-color="#535A56"/><stop offset=".89" stop-color="#B9C4BF"/>
-        <stop offset="1" stop-color="#4E504E"/>
-      </linearGradient>
+      <filter id="lift" x="-10%" y="-30%" width="120%" height="180%"><feGaussianBlur stdDeviation="26"/></filter>
     </defs>
     <rect width="1080" height="1920" fill="#080F0E"/>
     <g clip-path="url(#background)">
-      <image xlink:href="${url(backgrounds)}" x="${x}" y="${y}" width="3300" height="1501"/>
+      ${backdrop(item.scene)}
       <rect width="1080" height="728" fill="url(#shade)"/>
       <rect width="1080" height="728" fill="url(#fade)"/>
     </g>
     <rect x="76" y="83" width="45" height="8" rx="4" fill="${accent}"/>
-    ${type(142, 98, 33, accent, tag, '0.09em')}
-    ${type(69, 246, size, '#FFFFFF', item.headline[0])}
-    ${type(69, 358, size, accent, item.headline[1])}
+    ${type(142, 98, 33, accent, item.tag, '0.09em')}
+    ${type(66, 250, size, '#FFFFFF', item.headline[0])}
+    ${type(66, 250 + size * 1.06, size, accent, item.headline[1])}
     <clipPath id="screen"><rect x="92" y="538" width="896" height="1592.89" rx="67"/></clipPath>
-    <rect x="72" y="518" width="936" height="1633" rx="87" fill="#050605" stroke="url(#rim)" stroke-width="7"/>
-    <image xlink:href="${href}" x="92" y="538" width="896" height="1592.89" clip-path="url(#screen)"/>`
+    <image xlink:href="${href}" x="92" y="538" width="896" height="1592.89" clip-path="url(#screen)"/>
+    <rect x="92" y="538" width="896" height="1592.89" rx="67" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+    ${focusCard(item)}`
 }
 
 function cover (item) {
@@ -127,8 +146,9 @@ function build (out, work) {
     console.log(file, width, height, sha256)
   }
 
-  assert.equal(phone.length, 6)
+  assert.equal(phone.length, 8)
   assert.equal(new Set(phone.map(item => item.shot)).size, phone.length)
+  phone.forEach(item => assert.ok(scenes[item.scene] && item.tag && item.sha256, item.name))
   ;[feature, ...phone].forEach(validateText)
   mkdirSync(join(out, 'phone'), { recursive: true })
   render('feature-graphic-1024x500.png', 1024, 500,
@@ -137,8 +157,8 @@ function build (out, work) {
   writeFileSync(join(out, 'pt-BR.json'), JSON.stringify(files, null, 2) + '\n')
   const thumbnails = files.slice(1).map(({ file }, i) =>
     `<image xlink:href="${url(join(out, file))}" x="${18 + i * 240}" y="552" width="225" height="400"/>`)
-  render('preview.png', 1460, 972, `<rect width="1460" height="972" fill="#e6e7e1"/>
-    <image xlink:href="${url(join(out, files[0].file))}" x="218" y="24" width="1024" height="500"/>${thumbnails.join('')}`)
+  render('preview.png', 1940, 972, `<rect width="1940" height="972" fill="#e6e7e1"/>
+    <image xlink:href="${url(join(out, files[0].file))}" x="458" y="24" width="1024" height="500"/>${thumbnails.join('')}`)
 }
 
 if (process.argv.length !== 3) throw new Error('Usage: node build_play_kit.mjs OUTPUT_DIRECTORY')
