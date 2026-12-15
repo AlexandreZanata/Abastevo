@@ -578,76 +578,88 @@ private struct DriverShiftView: View {
     var body: some View {
         let activeShift = viewModel.driverVisibleShifts.first(where: { $0.isActive })
         let closedShifts = viewModel.driverVisibleShifts.filter { !$0.isActive }
-        List {
-            Section(String(localized: "driver.manual_shift")) {
-                if let active = activeShift {
-                    Text(String(localized: "driver.active_shift", defaultValue: "Shift in progress · Starting odometer \(active.startOdometerKm.formatted()) km"))
-                        .font(.titleMedium)
-                        .foregroundStyle(Color.accentColor)
-                    if let started = formattedDate(active.startedAtLabel) {
-                        Text(String(localized: "driver.started", defaultValue: "Started \(started)")).foregroundStyle(.secondary)
-                    }
-                    DriverGpsControls(viewModel: viewModel, shiftId: active.id)
-                    if availableGpsDistance(for: active) != nil {
-                        Picker(String(localized: "driver.distance_source"), selection: $distanceBasis) {
-                            Text(String(localized: "driver.odometer_source")).tag(DriverShiftDistanceBasis.odometer)
-                            Text(String(localized: "driver.gps_source")).tag(DriverShiftDistanceBasis.gpsEstimate)
+        ScrollView {
+            VStack(spacing: 16) {
+                FormCard {
+                    Text(String(localized: "driver.manual_shift")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+                    if let active = activeShift {
+                        Text(String(localized: "driver.active_shift", defaultValue: "Shift in progress · Starting odometer \(active.startOdometerKm.formatted()) km"))
+                            .font(.titleMedium)
+                            .foregroundStyle(Color.accentColor)
+                        if let started = formattedDate(active.startedAtLabel) {
+                            Text(String(localized: "driver.started", defaultValue: "Started \(started)")).foregroundStyle(.secondary)
                         }
-                    }
-                    if distanceBasis == .odometer || availableGpsDistance(for: active) == nil {
-                        TextField(String(localized: "driver.end_odometer"), text: $endKmText)
-                    }
-                    TextField(String(localized: "driver.gross_earnings"), text: $grossReaisText)
-                    TextField(String(localized: "driver.fuel_cost"), text: $fuelReaisText)
-                    TextField(String(localized: "driver.declared_duration"), text: $minutesText)
-                    Button(String(localized: "driver.end_shift")) {
-                        finishShift(active)
-                    }
-                    .buttonStyle(.abastevoFilled)
-                } else if viewModel.snapshot.vehicles.isEmpty {
-                    Text(String(localized: "driver.vehicle_required")).foregroundStyle(.secondary)
-                } else {
-                    Picker(String(localized: "driver.vehicle"), selection: $driverVehicleId) {
-                        Text(String(localized: "driver.select_vehicle")).tag(nil as String?)
-                        ForEach(viewModel.snapshot.vehicles) { vehicle in
-                            Text(vehicle.name).tag(Optional(vehicle.id))
-                        }
-                    }
-                    TextField(String(localized: "driver.start_odometer"), text: $startKmText)
-                    Button(String(localized: "driver.start_shift"), action: startShift)
-                    .buttonStyle(.abastevoFilled)
-                    .disabled(driverVehicleId == nil)
-                }
-                if let shiftError {
-                    Text(shiftError).font(.bodySmall).foregroundStyle(.red)
-                }
-            }
-
-            Section(String(localized: "driver.finished_shifts")) {
-                ForEach(closedShifts) { s in
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let balance = s.netEarningsCentavos {
-                            Text(String(localized: "driver.saved_balance", defaultValue: "Recorded balance \(AbastevoTheme.formatCentavos(balance))")).font(.titleMedium)
-                        } else {
-                            Text(String(localized: "driver.balance_unavailable")).font(.titleMedium)
-                        }
-                        if let metres = s.distanceMetres {
-                            if s.distanceBasis == .gpsEstimate {
-                                Text(DriverGpsEstimateText.label(metres: metres, incomplete: s.isGpsEstimateIncomplete))
-                            } else {
-                                let distance = LedgerFormat.kilometres(metres)
-                                Text(String(localized: "driver.odometer_distance_value", defaultValue: "Odometer · \(distance)"))
+                        DriverGpsControls(viewModel: viewModel, shiftId: active.id)
+                        if availableGpsDistance(for: active) != nil {
+                            LabeledContent(String(localized: "driver.distance_source")) {
+                                Picker(String(localized: "driver.distance_source"), selection: $distanceBasis) {
+                                    Text(String(localized: "driver.odometer_source")).tag(DriverShiftDistanceBasis.odometer)
+                                    Text(String(localized: "driver.gps_source")).tag(DriverShiftDistanceBasis.gpsEstimate)
+                                }
                             }
                         }
-                        if let ended = formattedDate(s.endedAtLabel) {
-                            Text(String(localized: "driver.ended", defaultValue: "Ended \(ended)"))
+                        if distanceBasis == .odometer || availableGpsDistance(for: active) == nil {
+                            TextField(String(localized: "driver.end_odometer"), text: $endKmText)
                         }
-                        Text(String(localized: "driver.gross_and_fuel", defaultValue: "Gross \(AbastevoTheme.formatCentavos(s.grossEarningsCentavos)) · Fuel \(AbastevoTheme.formatCentavos(s.fuelCostCentavos))"))
-                            .font(.bodySmall)
-                            .foregroundStyle(.secondary)
+                        TextField(String(localized: "driver.gross_earnings"), text: $grossReaisText)
+                        TextField(String(localized: "driver.fuel_cost"), text: $fuelReaisText)
+                        TextField(String(localized: "driver.declared_duration"), text: $minutesText)
+                        Button { finishShift(active) } label: {
+                            Text(String(localized: "driver.end_shift")).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.abastevoFilled)
+                    } else if viewModel.snapshot.vehicles.isEmpty {
+                        Text(String(localized: "driver.vehicle_required")).foregroundStyle(.secondary)
+                    } else {
+                        LabeledContent(String(localized: "driver.vehicle")) {
+                            Picker(String(localized: "driver.vehicle"), selection: $driverVehicleId) {
+                                Text(String(localized: "driver.select_vehicle")).tag(nil as String?)
+                                ForEach(viewModel.snapshot.vehicles) { vehicle in
+                                    Text(vehicle.name).tag(Optional(vehicle.id))
+                                }
+                            }
+                        }
+                        TextField(String(localized: "driver.start_odometer"), text: $startKmText)
+                        Button(action: startShift) { Text(String(localized: "driver.start_shift")).frame(maxWidth: .infinity) }
+                            .buttonStyle(.abastevoFilled)
+                            .disabled(driverVehicleId == nil)
+                    }
+                    if let shiftError {
+                        Text(shiftError).font(.bodySmall).foregroundStyle(.red)
+                    }
+                }
+
+                if !closedShifts.isEmpty {
+                    GroupTitle(text: String(localized: "driver.finished_shifts"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(closedShifts) { s in
+                        FormCard {
+                            VStack(alignment: .leading, spacing: 4) {
+                                if let balance = s.netEarningsCentavos {
+                                    Text(String(localized: "driver.saved_balance", defaultValue: "Recorded balance \(AbastevoTheme.formatCentavos(balance))")).font(.titleMedium)
+                                } else {
+                                    Text(String(localized: "driver.balance_unavailable")).font(.titleMedium)
+                                }
+                                if let metres = s.distanceMetres {
+                                    if s.distanceBasis == .gpsEstimate {
+                                        Text(DriverGpsEstimateText.label(metres: metres, incomplete: s.isGpsEstimateIncomplete))
+                                    } else {
+                                        let distance = LedgerFormat.kilometres(metres)
+                                        Text(String(localized: "driver.odometer_distance_value", defaultValue: "Odometer · \(distance)"))
+                                    }
+                                }
+                                if let ended = formattedDate(s.endedAtLabel) {
+                                    Text(String(localized: "driver.ended", defaultValue: "Ended \(ended)"))
+                                }
+                                Text(String(localized: "driver.gross_and_fuel", defaultValue: "Gross \(AbastevoTheme.formatCentavos(s.grossEarningsCentavos)) · Fuel \(AbastevoTheme.formatCentavos(s.fuelCostCentavos))"))
+                                    .font(.bodySmall)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 }
             }
+            .padding(16)
         }
         .task(id: activeShift?.id) {
             distanceBasis = .odometer
