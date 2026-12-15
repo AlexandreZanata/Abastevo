@@ -43470,7 +43470,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 38
+          maxItems: 48
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -43513,6 +43513,16 @@ components:
             - agree.agreement.manage
             - agree.authorization.issue
             - data.key.manage
+            - trip.trip.read
+            - fuel.fueling.read
+            - integ.connection.manage
+            - budg.budget.manage
+            - fin.period.close
+            - maint.workorder.review
+            - back.support.approve
+            - rpt.export.run
+            - import.batch.run
+            - fin.period.reopen
         invitation_grants:
           type: array
           uniqueItems: true
