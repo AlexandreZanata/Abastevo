@@ -1026,6 +1026,98 @@ def setup_checks(browser, origin, dsn):
     context.close()
     print("PASS: actual TLS/ordinary PostGIS setup creation/retry/reload recovery, default-off capability, persisted incomplete checklist, activation replay, all settings/pickers/history/conflict, read-only/foreign/session/dirty-revocation/late-response isolation, keyboard and mobile")
 
+def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver):
+    """Use ordinary sessions for a requester and a different, admitted reviewer."""
+    def field(key, current=page):
+        return current.locator("#maintenance-" + key)
+
+    def select(current, tab, state):
+        field(tab, current).click()
+        row = field("list", current).locator("button").filter(has_text=state)
+        expect(row).to_have_count(1)
+        row.click()
+
+    field("load").click()
+    field("asset").select_option(asset)
+    expect(field("asset").locator("option:checked")).to_contain_text("Caminhão sintético")
+    field("new-plan").locator("summary").click()
+    for key, text in {"name": "Inspeção da frota", "baseline": "2026-09-10", "date": "2026-09-20",
+                      "baseKm": "11000", "km": "11950", "distance": "1000", "leadKm": "100"}.items():
+        field(key).fill(text)
+    capture_panel_response(page, "/maintenance/plans/save", lambda: field("save").click())
+    expect(field("list")).to_contain_text("Vencendo")
+    field("list").locator("button").click()
+    field("evaluation").fill("2026-09-21")
+    field("odometer").fill("11980")
+    field("window-day").fill("2026-09-20")
+    field("window-km").fill("11950")
+    capture_panel_response(page, "/maintenance/plans/save", lambda: field("run").click())
+    expect(field("detail")).to_be_hidden()
+    field("list").locator("button").click()
+    expect(field("detail")).to_contain_text("Projeção de vencimento em 22/09/2026")
+    field("new-order").locator("summary").click()
+    field("description").fill("Troca de pastilhas")
+    created = capture_panel_response(page, "/maintenance/work-orders/save", lambda: field("create").click())
+    work_order = created["result"]["work_order_id"]
+    expect(field("list")).to_contain_text("Solicitada")
+
+    def apply(current, action, state, **values):
+        field("action", current).select_option(action)
+        for key, text in values.items():
+            field(key, current).fill(text)
+        suffix = "review/decide" if current == approver else "save"
+        result = capture_panel_response(current, "/maintenance/work-orders/" + suffix, lambda: field("apply", current).click())
+        expect(field("detail", current)).to_be_hidden()
+        if action == "APPROVE":
+            expect(field("list", current)).to_be_empty()
+            expect(field("status", current)).to_contain_text("Aprovação registrada")
+            assert result["work_order"]["state"] == "APPROVED" and result["work_order"]["approved_cents"] == 48000
+        else:
+            expect(field("list", current)).to_contain_text(state)
+        return result
+
+    field("list").locator("button").click()
+    apply(page, "QUOTE", "Orçada", quote="500,00")
+    base = origin + "/v1/orgs/" + org
+    denied = context.request.post(base + "/maintenance/work-orders/review/decide", headers=headers, data=dict(
+        schema_version=1, operation_id=str(uuid.uuid4()), work_order_id=work_order, revision=2, decision="APPROVE", approved_cents=50000))
+    assert denied.status == 409 and denied.json()["error"]["code"] == "SELF_APPROVAL"
+    select(page, "review", "Orçada")
+    expect(field("action")).to_have_count(0)
+    select(approver, "review", "Orçada")
+    reason = "Conferir o valor orçado"
+    apply(approver, "RETURN", "Orçada", reason=reason)
+    select(page, "orders", "Orçada")
+    expect(field("detail")).to_contain_text(reason)
+    apply(page, "QUOTE", "Orçada", quote="480,00")
+    select(approver, "review", "Orçada")
+    expect(field("apply", approver)).to_contain_text("480,00")
+    apply(approver, "APPROVE", "Aprovada")
+    select(page, "orders", "Aprovada")
+    apply(page, "SCHEDULE", "Agendada")
+    field("list").locator("button").click()
+    apply(page, "START", "Em execução")
+    available = base + "/fleet/assets/" + asset + "/availability/read"
+    assert context.request.post(available, headers=headers, data={}).json()["availability"] == "IN_MAINTENANCE"
+    field("list").locator("button").click()
+    apply(page, "COMPLETE", "Concluída", **{"line-1-quantity": "1", "line-1-price": "480,00", "paid": "480,00"})
+    field("list").locator("button").click()
+    expect(field("action").locator("option[value='CLOSE']")).to_have_count(0)
+    apply(page, "RELEASE_HOLD", "Concluída")
+    assert context.request.post(available, headers=headers, data={}).json()["availability"] != "IN_MAINTENANCE"
+    field("list").locator("button").click()
+    result = apply(page, "CLOSE", "Fechada")
+    assert result["result"]["recognized_expense_cents"] == 48000
+    field("list").locator("button").click()
+    expect(field("action")).to_have_count(0)
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("""SELECT company_centavos, review_state FROM org_operating_cost_entries
+            WHERE org_id=%s AND asset_id=%s AND work_order_id=%s AND origin_kind='WORK_ORDER'""",
+                          (org, asset, work_order)).fetchall() == [(48000, "APPROVED")]
+    print("PASS: maintenance schedule, due projection, independent quote return and approval, hold, release and one recognized cost")
+
+
 def stock_checks(page, dsn, org, asset):
     page.locator("#intel-tank-create summary").click()
     tanks = page.locator("#intel-stock-list")
@@ -1469,7 +1561,9 @@ def employee_checks(browser, origin, dsn):
             for tail in ("/reports/exports/list", "/audit/events/list", "/integrations/connections/list", "/finance/periods/list"):
                 denied = recipient.request.post(origin + "/v1/orgs/" + other_org + tail, headers=recipient_headers, data={"limit": 10})
                 assert denied.status == 403 and not ({"items", "events", "connections"} & denied.json().keys()), "Driver gained manager access"
+        key = created.json()["account_key"]
         recipient.close()
+        return key
 
     def open_employee(name):
         page.locator("#employees-refresh").click()
@@ -1614,6 +1708,28 @@ def employee_checks(browser, origin, dsn):
             WHERE m.org_id=%s AND a.asset_id=%s AND a.employee_id=%s""",
             (other_org, asset, created_employees[-1])).fetchall() == [("ASSIGNED",)]
     export_and_audit_checks(page, context, origin, headers, other_org, org_id, asset)
+    approver_name = add_employee("approver")
+    approver_invite = issue("APPROVER:ORG")
+    close_delivery()
+    approver_key = redeem(approver_invite)
+    open_employee(approver_name)
+    page.get_by_role("button", name="Consultar aceite", exact=True).click()
+    page.locator("#admission-confirm").click()
+    expect(page.locator("#employee-fields")).to_contain_text("Ativo")
+    reviewer = browser.new_context(ignore_https_errors=True)
+    try:
+        approver = reviewer.new_page()
+        approver.on("dialog", lambda dialog: dialog.accept())
+        approver.on("pageerror", lambda error: errors.append(str(error)))
+        approver.goto(origin + "/empresas/")
+        approver.locator("#account-key").fill(approver_key)
+        capture_panel_login(approver, lambda: approver.locator("#login-button").click())
+        approver.locator("#organization-select").select_option(other_org)
+        approver.locator("#organization-open").click()
+        expect(approver.locator("#maintenance-review")).to_be_visible()
+        maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver)
+    finally:
+        reviewer.close()
     for width, height, theme in [(360, 800, "dark"), (768, 1024, "light"), (1440, 1000, "light")]:
         page.set_viewport_size({"width":width,"height":height})
         page.emulate_media(color_scheme=theme)
@@ -1629,6 +1745,10 @@ def employee_checks(browser, origin, dsn):
     expect(target).not_to_contain_text("SYN-01")
     expect(page.locator("#stock-tank")).to_be_empty()
     expect(page.locator("#stock-ledger")).to_be_empty()
+    expect(page.locator("#maintenance-list")).to_be_empty()
+    expect(page.locator("#maintenance-description")).to_have_value("")
+    expect(page.locator("#maintenance-asset")).not_to_contain_text("SYN-01")
+    expect(page.locator("#periods-history")).to_be_empty()
     expect(page.locator("#stock-reason")).to_have_value("")
     expect(page.locator("#overview-summary")).to_be_empty()
     expect(page.locator("#fleet-name")).to_have_value("")

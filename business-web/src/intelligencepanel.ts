@@ -155,7 +155,6 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     el('intel-findings-section').hidden = !has('findings');
     el('intel-detect-btn').hidden = !access.detect;
     el('intel-maint-section').hidden = !has('plans') && !has('workOrders');
-    el('intel-wo-create').hidden = !access.workOrders;
     el('intel-stock-section').hidden = !has('tanks');
     el('intel-tank-create').hidden = !access.tanks;
     el('intel-audit-section').hidden = !has('audit');
@@ -215,20 +214,11 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     if (!Number.isSafeInteger(capacity) || capacity <= 0) { el<HTMLInputElement>('intel-tank-cap').focus(); return; }
     void controller.createTank(browser.crypto.randomUUID(), el<HTMLInputElement>('intel-tank-name').value.trim(), el<HTMLSelectElement>('intel-tank-product').value, 'L', capacity);
   });
-  el('intel-wo-form').addEventListener('submit', ev => {
-    ev.preventDefault();
-    void controller.createWorkOrder(
-      browser.crypto.randomUUID(),
-      el<HTMLInputElement>('intel-wo-asset').value.trim(),
-      el<HTMLSelectElement>('intel-wo-kind').value,
-      el<HTMLInputElement>('intel-wo-desc').value.trim(),
-    );
-  });
 
   function clear(): void {
     identity = '';
     controller.clear();
-    for (const id of ['intel-tank-form', 'intel-wo-form']) el<HTMLFormElement>(id).reset();
+    el<HTMLFormElement>('intel-tank-form').reset();
   }
   return {
     select(authority?: Authority): void {
