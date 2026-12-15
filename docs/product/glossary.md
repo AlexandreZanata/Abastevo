@@ -194,6 +194,8 @@ Shared enum values:
 **THEN** every federative unit municipality appears in the index regardless of current week data  
 **AND** catalog must contain at least 5 570 entries
 
+**AND** an ANP row whose city differs from the catalog name only by accent, hyphen or apostrophe (`JI-PARANA`, Ji-Paraná) belongs to that municipality in every price read, including weeks already saved on the device
+
 ### BR-017 — Intelligent Search Ranking
 **GIVEN** query ≥ 2 characters  
 **WHEN** FTS runs  

@@ -14,9 +14,11 @@ import com.anpfuel.application.usecase.settings.GetStorageUsageUseCase
 import com.anpfuel.application.usecase.settings.UpdatePreferencesUseCase
 import com.anpfuel.application.usecase.sync.AutoDownloadLatestWeekOutcome
 import com.anpfuel.application.usecase.sync.AutoDownloadLatestWeekUseCase
+import com.anpfuel.application.usecase.sync.SyncPriceTablesResult
 import com.anpfuel.application.usecase.sync.SyncPriceTablesUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
 import com.anpfuel.data.worker.SyncWorkScheduler
+import com.anpfuel.data.worker.tryEnqueuePriceDropEvaluation
 import com.anpfuel.domain.event.CacheClearScope
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
@@ -214,40 +216,38 @@ class SettingsViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncing = true, error = null, syncMessage = null) }
-            val syncError = runCatching {
+            val result = runCatching {
                 when (val outcome = autoDownloadLatestWeekUseCase(SyncRequestSource.MANUAL)) {
-                    is AutoDownloadLatestWeekOutcome.Disabled -> {
-                        val result = syncPriceTablesUseCase(SyncRequestSource.MANUAL)
-                        if (result.outcome == SyncJobOutcome.FAILED) {
-                            result.error ?: AppError.SyncNetworkError
-                        } else {
-                            null
-                        }
+                    is AutoDownloadLatestWeekOutcome.Disabled -> syncPriceTablesUseCase(SyncRequestSource.MANUAL).also {
+                        if (it.outcome == SyncJobOutcome.NO_NEW_DATA) syncWorkScheduler.tryEnqueuePriceDropEvaluation()
                     }
-                    is AutoDownloadLatestWeekOutcome.UpToDate -> null
-                    is AutoDownloadLatestWeekOutcome.Success -> {
-                        if (outcome.syncResult.outcome == SyncJobOutcome.FAILED) {
-                            outcome.syncResult.error ?: AppError.SyncNetworkError
-                        } else {
-                            null
-                        }
+                    is AutoDownloadLatestWeekOutcome.UpToDate -> {
+                        syncWorkScheduler.tryEnqueuePriceDropEvaluation()
+                        SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA)
                     }
-                    is AutoDownloadLatestWeekOutcome.Failed -> outcome.error
+                    // Weekly imports and auto-activation of cached weeks already schedule evaluation.
+                    is AutoDownloadLatestWeekOutcome.Success -> outcome.syncResult
+                    is AutoDownloadLatestWeekOutcome.Failed -> SyncPriceTablesResult(SyncJobOutcome.FAILED, outcome.error)
                 }
-            }.getOrElse { AppErrorResolver.fromThrowable(it) }
+            }.getOrElse { error ->
+                if (error is CancellationException) {
+                    _uiState.update { it.copy(isSyncing = false) }
+                    throw error
+                }
+                SyncPriceTablesResult(SyncJobOutcome.FAILED, AppErrorResolver.fromThrowable(error))
+            }
 
-            if (syncError != null) {
+            if (result.outcome == SyncJobOutcome.FAILED) {
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
-                        error = syncError,
+                        error = result.error ?: AppError.SyncNetworkError,
                     )
                 }
                 return@launch
             }
 
             val storageUsage = getStorageUsageUseCase()
-            syncWorkScheduler.enqueuePriceDropEvaluation()
             _uiState.update {
                 it.copy(
                     isSyncing = false,

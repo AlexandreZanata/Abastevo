@@ -263,8 +263,9 @@
     <string name="vehicle_validation_battery_capacity">Geben Sie eine gültige Batteriekapazität in kWh ein</string>
     <string name="vehicle_battery_kwh_format">%1$s kWh</string>
 
-    <string name="home_empty_message">Noch keine Kraftstoffpreisdaten synchronisiert.</string>
-    <string name="home_empty_hint">Schließen Sie die Einführung ab oder synchronisieren Sie, um die wöchentlichen ANP-Tabellen zu laden.</string>
+    <string name="home_empty_message">Spritpreise in Ihrer Stadt</string>
+    <string name="home_empty_hint">Wählen Sie zuerst die Erhebungswoche und dann Ihre Stadt. Kostenlos und ohne Anmeldung.</string>
+    <string name="home_choose_survey_week">ANP-Woche wählen</string>
     <string name="home_fuel_products_preview">Kraftstoffprodukte (i18n-Vorschau)</string>
     <string name="home_navigation_preview">Bildschirme (Phase 8)</string>
 

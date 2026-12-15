@@ -4,7 +4,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
-import androidx.core.app.NotificationManagerCompat
 import com.anpfuel.data.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -22,24 +21,23 @@ class PriceDropNotificationChannel @Inject constructor(
         ensureChannelCreated()
     }
 
-    fun ensureChannelCreated() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            return
-        }
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            context.getString(R.string.notification_price_drop_channel_name),
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = context.getString(R.string.notification_price_drop_channel_description)
-        }
-        notificationManager.createNotificationChannel(channel)
-    }
-
-    private val notificationManager: NotificationManager
-        get() = context.getSystemService(NotificationManager::class.java)
+    fun ensureChannelCreated() = register(context)
 
     companion object {
         const val CHANNEL_ID = "price_drop_alerts"
+
+        /** Refresh the label after an upgrade without replacing the user's channel settings. */
+        fun register(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val name = context.getString(R.string.notification_price_drop_channel_name)
+            val description = context.getString(R.string.notification_price_drop_channel_description)
+            val current = manager.getNotificationChannel(CHANNEL_ID)
+            if (current != null && current.name == name && current.description == description) return
+            val channel = current ?: NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_DEFAULT)
+            channel.name = name
+            channel.description = description
+            manager.createNotificationChannel(channel)
+        }
     }
 }

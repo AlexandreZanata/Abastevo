@@ -72,6 +72,6 @@ object NotificationTextFormatter {
         )
     }
 
-    private fun milliBrl(milli: Long, locale: Locale): String =
+    internal fun milliBrl(milli: Long, locale: Locale): String =
         PriceFormatter.formatAmount(PriceAmount.of(BigDecimal.valueOf(milli).movePointLeft(3)), locale).orEmpty()
 }

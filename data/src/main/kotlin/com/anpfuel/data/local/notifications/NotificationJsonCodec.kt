@@ -6,6 +6,7 @@ import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
 import com.anpfuel.domain.notification.FuelDrop
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.valueobject.SurveyWeek
 import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONObject
@@ -62,6 +63,8 @@ internal object NotificationJsonCodec {
             .put("validated", content.validated)
         is AppNotificationContent.CityAverageDrop -> JSONObject().put("k", "city_drop")
             .put("municipality", content.municipality).put("state", content.stateAbbreviation)
+            .put("previous_week", content.previousWeek?.toJson())
+            .put("current_week", content.currentWeek?.toJson())
             .put("drops", JSONArray().apply {
                 content.drops.forEach { put(JSONObject().put("fuel", it.fuel.name).put("current", it.currentMilli).put("drop", it.dropMilli)) }
             })
@@ -70,6 +73,11 @@ internal object NotificationJsonCodec {
         is AppNotificationContent.NewSurveyWeek -> JSONObject().put("k", "new_week")
             .put("start", content.startIso).put("end", content.endIso)
     }
+
+    private fun SurveyWeek.toJson(): JSONObject =
+        JSONObject().put("start", startDate.toString()).put("end", endDate.toString())
+
+    private fun JSONObject.surveyWeek(): SurveyWeek = SurveyWeek.fromIsoDates(getString("start"), getString("end"))
 
     private fun decodeContent(json: JSONObject): AppNotificationContent? = when (json.optString("k")) {
         "forum_reply" -> AppNotificationContent.ForumReply(
@@ -82,13 +90,21 @@ internal object NotificationJsonCodec {
         )
         "city_drop" -> {
             val drops = json.getJSONArray("drops")
-            AppNotificationContent.CityAverageDrop(
+            val alert = AppNotificationContent.CityAverageDrop(
                 json.getString("municipality"), json.getString("state"),
                 (0 until drops.length()).map { index ->
                     val drop = drops.getJSONObject(index)
                     FuelDrop(FuelProduct.valueOf(drop.getString("fuel")), drop.getLong("current"), drop.getLong("drop"))
                 },
             )
+            val previous = json.optJSONObject("previous_week")
+            val current = json.optJSONObject("current_week")
+            if (previous == null || current == null) alert else try {
+                alert.copy(previousWeek = previous.surveyWeek(), currentWeek = current.surveyWeek())
+            } catch (_: Exception) {
+                // Invalid optional dates must not discard a valid stored price comparison.
+                alert
+            }
         }
         "vehicle_drop" -> AppNotificationContent.VehiclePriceDrop(json.getString("vehicle"), json.getString("price"))
         "new_week" -> AppNotificationContent.NewSurveyWeek(json.getString("start"), json.getString("end"))

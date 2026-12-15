@@ -6,6 +6,7 @@ import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogUseCase
 import com.anpfuel.application.usecase.sync.DownloadSurveyWeekResult
 import com.anpfuel.application.usecase.sync.DownloadSurveyWeekUseCase
 import com.anpfuel.application.usecase.sync.GetDownloadedSurveyWeeksUseCase
+import com.anpfuel.application.usecase.sync.SelectWeekAndSyncResult
 import com.anpfuel.application.usecase.sync.SelectWeekAndSyncUseCase
 import com.anpfuel.application.usecase.sync.SyncPriceTablesResult
 import com.anpfuel.data.worker.SyncWorkScheduler
@@ -19,12 +20,17 @@ import io.mockk.verify
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -36,6 +42,7 @@ class WeekPickerPostImportAlertsTest {
     private val latest = entry("2026-11-22", "2026-11-28")
     private val older = entry("2026-11-15", "2026-11-21")
     private val discover = mockk<DiscoverSurveyWeekCatalogUseCase>()
+    private val select = mockk<SelectWeekAndSyncUseCase>()
     private val download = mockk<DownloadSurveyWeekUseCase>()
     private val downloaded = mockk<GetDownloadedSurveyWeeksUseCase>()
     private val scheduler = mockk<SyncWorkScheduler>(relaxed = true)
@@ -57,18 +64,53 @@ class WeekPickerPostImportAlertsTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = WeekPickerViewModel(discover, mockk<SelectWeekAndSyncUseCase>(), download, downloaded, scheduler)
+    private fun viewModel() = WeekPickerViewModel(discover, select, download, downloaded, scheduler)
 
     @Test
-    fun `a downloaded week runs the post-import alerts`() = runTest(dispatcher) {
+    fun `new imports already scheduled by weekly sync must not be scheduled twice`() = runTest(dispatcher) {
         coEvery { download(older) } returns DownloadSurveyWeekResult.Success(SyncPriceTablesResult(SyncJobOutcome.SUCCESS))
+        coEvery { select(latest, any(), any()) } returns SelectWeekAndSyncResult.Success(SyncPriceTablesResult(SyncJobOutcome.PARTIAL))
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.downloadWeek(older)
+        advanceUntilIdle()
+        vm.useLatestWeek()
+        advanceUntilIdle()
+
+        verify(exactly = 0) { scheduler.enqueuePriceDropEvaluation() }
+    }
+
+    @Test
+    fun `an already downloaded week still runs the alerts on download and selection`() = runTest(dispatcher) {
+        val cached = SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA)
+        coEvery { download(older) } returns DownloadSurveyWeekResult.Success(cached)
+        coEvery { select(latest, any(), any()) } returns SelectWeekAndSyncResult.Success(cached)
         val vm = viewModel()
         advanceUntilIdle()
 
         vm.downloadWeek(older)
         advanceUntilIdle()
-
         verify(exactly = 1) { scheduler.enqueuePriceDropEvaluation() }
+        vm.useLatestWeek()
+        advanceUntilIdle()
+        verify(exactly = 2) { scheduler.enqueuePriceDropEvaluation() }
+    }
+
+    @Test
+    fun `an unavailable scheduler cannot block navigation to an already downloaded week`() = runTest(dispatcher) {
+        coEvery { select(latest, any(), any()) } returns SelectWeekAndSyncResult.Success(
+            SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA),
+        )
+        every { scheduler.enqueuePriceDropEvaluation() } throws IllegalStateException()
+        val vm = viewModel()
+        advanceUntilIdle()
+        val navigation = async { vm.navigation.first() }
+
+        vm.useLatestWeek()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSyncing)
+        assertEquals(WeekPickerNavigation.Completed, withTimeout(1_000) { navigation.await() })
     }
 
     @Test

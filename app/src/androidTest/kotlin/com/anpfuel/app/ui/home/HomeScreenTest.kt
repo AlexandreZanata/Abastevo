@@ -128,6 +128,7 @@ class HomeScreenTest {
 
     @Test
     fun showsEmptyStateWhenNoCachedData() {
+        val routes = mutableListOf<String>()
         composeTestRule.setContent {
             AnpFuelTheme {
                 HomeContent(
@@ -137,7 +138,7 @@ class HomeScreenTest {
                         hasCachedData = false,
                     ),
                     darkTheme = false,
-                    onNavigate = {},
+                    onNavigate = { routes.add(it) },
                     onRefresh = {},
                     onRetry = {},
                     onWeekChanged = {},
@@ -149,6 +150,41 @@ class HomeScreenTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         composeTestRule.onNodeWithText(context.getString(R.string.home_empty_message))
             .performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<String>(), routes)
+        composeTestRule.onNodeWithText(context.getString(R.string.home_choose_survey_week))
+            .assertIsDisplayed().assertHasClickAction().performClick()
+        composeTestRule.runOnIdle { assertEquals(listOf(Routes.WEEK_PICKER), routes) }
+        composeTestRule.onNodeWithText(context.getString(R.string.home_hero_contribute))
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun importedWeekOffersCityWithoutAnotherDownload() {
+        var route: String? = null
+        composeTestRule.setContent {
+            AnpFuelTheme {
+                HomeContent(
+                    uiState = HomeUiState(
+                        isLoading = false,
+                        readiness = DataReadinessState.READY,
+                        hasCachedData = true,
+                        hasLocation = false,
+                    ),
+                    darkTheme = false,
+                    onNavigate = { route = it },
+                    onRefresh = {},
+                    onRetry = {},
+                    onWeekChanged = {},
+                    includeSurveyWeekChip = false,
+                )
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeTestRule.onNodeWithText(context.getString(R.string.home_choose_survey_week))
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.onboarding_setup_manual))
+            .assertIsDisplayed().performClick()
+        composeTestRule.runOnIdle { assertEquals(Routes.LOCATION, route) }
     }
 
     @Test

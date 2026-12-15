@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.anpfuel.domain.model.UserPreferences
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.valueobject.SurveyWeek
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -70,6 +71,16 @@ class UserPreferencesDataStore internal constructor(
                 stored.remove(Keys.ACTIVE_SURVEY_WEEK_END)
             }
         }
+    }
+
+    /** Compares and sets in one transaction, so a choice made meanwhile is never rolled back. */
+    suspend fun completeOnboarding(expectedWeek: SurveyWeek?): Boolean {
+        var accepted = false
+        dataStore.edit { stored ->
+            accepted = expectedWeek == null || toDomain(stored).activeSurveyWeek == expectedWeek
+            if (accepted) stored[Keys.ONBOARDING_COMPLETED] = true
+        }
+        return accepted
     }
 
     suspend fun markPublicCityCatalogSynced(expected: UserPreferences, atMillis: Long): Boolean {

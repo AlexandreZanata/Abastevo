@@ -4,7 +4,9 @@ import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.usecase.notification.EvaluateWeeklyLocalAlertsUseCase
 import com.anpfuel.application.usecase.notification.LoadNotificationsUseCase
 import com.anpfuel.application.usecase.notification.MarkNotificationsReadUseCase
+import com.anpfuel.application.usecase.notification.ReadNoticeWeekUseCase
 import com.anpfuel.application.usecase.notification.SyncAccountNotificationsUseCase
+import com.anpfuel.application.usecase.price.GetMunicipalityPricesUseCase
 import com.anpfuel.data.local.notifications.LocalNotificationStore
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.data.remote.OkHttpClientFactory
@@ -72,6 +74,13 @@ object NotificationsModule {
         shown: AccountNotificationShownStore,
         poster: SystemNotificationPoster,
     ): SyncAccountNotificationsUseCase = SyncAccountNotificationsUseCase(account, cache, shown, poster)
+
+    @Provides
+    fun readNoticeWeek(
+        preferences: UserPreferencesRepository,
+        priceTables: PriceTableRepository,
+        municipalityPrices: GetMunicipalityPricesUseCase,
+    ): ReadNoticeWeekUseCase = ReadNoticeWeekUseCase(preferences, priceTables, municipalityPrices)
 
     @Provides
     fun weeklyLocalAlerts(

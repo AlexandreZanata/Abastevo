@@ -263,8 +263,9 @@
     <string name="vehicle_validation_battery_capacity">请输入有效的电池容量 (kWh)</string>
     <string name="vehicle_battery_kwh_format">%1$s kWh</string>
 
-    <string name="home_empty_message">尚未同步燃油价格数据。</string>
-    <string name="home_empty_hint">完成引导或同步以加载 ANP 每周数据表。</string>
+    <string name="home_empty_message">查看所在城市的油价</string>
+    <string name="home_empty_hint">先选择调查周，再选择城市。免费查询，无需注册。</string>
+    <string name="home_choose_survey_week">选择 ANP 调查周</string>
     <string name="home_fuel_products_preview">燃油产品（i18n 预览）</string>
     <string name="home_navigation_preview">界面（第 8 阶段）</string>
 

@@ -201,6 +201,7 @@
           ],
           "extraSources": [],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/LocationPromptStep.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt"

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_drop_heading">ANP · 平均価格が下落</string>
+    <string name="notice_city_heading">ANP · 市内の平均価格</string>
+    <string name="notice_compared">比較対象の期間　%1$s</string>
+    <string name="notice_undated">この通知には調査期間が記録されていません。</string>
+    <string name="notice_decrease">%1$s 下落</string>
+    <string name="notice_litre">%1$s/L</string>
+    <string name="notice_cubic">%1$s/m³</string>
+    <string name="notice_cylinder">1本あたり %1$s</string>
+    <string name="notice_explanation">市内の週間平均価格は各スタンドの販売価格と異なる場合があります。</string>
+    <string name="notice_pick_city">ホーム画面で都市を選択してから、この通知をもう一度開いてください。</string>
+    <string name="notice_unavailable">この端末では調査データを利用できません。ホーム画面でダウンロード済みの週を確認してください。</string>
+    <string name="notice_error">保存した価格を読み込めませんでした。もう一度お試しください。</string>
+</resources>
