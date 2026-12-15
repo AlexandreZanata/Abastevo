@@ -46,7 +46,7 @@ object FuelBoardFraming {
 
     fun locate(tokens: List<FuelBoardOcr.Token>, width: Int, height: Int): Frame? {
         if (width <= 0 || height <= 0) return null
-        val usable = tokens.take(512).filter { it.right > it.left && it.bottom > it.top && it.text.length <= 256 }
+        val usable = FuelBoardOcr.priceBoardTokens(tokens)
         val labels = usable.filter { FuelBoardOcr.isFuelLabel(it.text) && !isPrice(it) }
         val separated = usable.filter { isPrice(it) }
         // LED boards drop the separator ("659"); such a number counts only beside a fuel name.

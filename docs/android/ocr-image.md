@@ -2,9 +2,28 @@
 
 B-BR-PC02 / BUC-PC02: bounded local pixel recognition produces suggestions for
 explicit human confirmation. Spatial proximity connects fuel labels and prices.
-Conflicting prices, generic diesel and unsupported true premium are not guessed.
-Zero values and pump totals do not become prices. Conditional boards require
-explicit review; absence of payment inputs does not mean an unconditional price.
+On tilted boards, compare price and label centres along a consistent
+text angle. If angles are unavailable, infer the slope only from
+multiple complete lines with matching word boxes and agreeing slopes.
+The review separates regular, additive and true premium gasoline. Bare diesel
+follows the existing S500 review convention. A nearby S10 or S500 suffix
+can qualify a split diesel heading. A conflicting price or unsupported
+specification requires manual choice.
+
+Board parsing preserves two or three decimal places, including a separated
+decimal mark and a per-litre suffix. Before framing or restoring split digits,
+exclude numbers identified as contact details, dates, pump totals, volumes,
+percentages or discounts by their own text, their enclosing line or an
+adjacent label. A payment or membership hint anywhere in the readings
+requires explicit confirmation of the standard price. No reading chooses
+the cheapest offer or starts a submission.
+
+Use `BoardDecisionTest` for exact amounts, payment warnings and negative
+controls at the token level. Run `BoardDecisionDeviceTest` on an emulator
+with the Play Services model installed for generated plain, rotated,
+low-light, glare and non-price scenes. Its instrumentation status reports
+correct fuels, spurious rows, spurious unassigned amounts and elapsed
+recognition time per scene. It excludes JPEG generation and model setup.
 
 Dependency review (2026-10-07): final Latin recognizer is the on-device
 Play-Services `com.google.android.gms:play-services-mlkit-text-recognition:19.0.1`.
