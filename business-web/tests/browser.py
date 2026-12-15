@@ -362,6 +362,40 @@ def connector_checks(page, context, origin, headers, dsn, org, foreign):
     print("PASS: disabled integration gate, reviewed connector activation, card preview and reconfirmation without duplicate cost, disabled and foreign sources denied")
 
 
+def period_checks(page, context, origin, headers, dsn, org, foreign):
+    """A calendar lock is company-wide, sequential, auditable and reversible."""
+    month = "2026-10"
+    root = "/finance/periods/" + month + "/"
+    reason = "  Correção autorizada no mês contábil de teste  "
+    page.locator("#periods-month").fill(month)
+    page.locator("#periods-read").click()
+    expect(page.locator("#periods-summary")).to_have_text("10/2026 · Aberto · Revisão 1")
+    for n, (kind, state) in enumerate((("close", "Fechado"), ("reopen", "Reaberto"), ("close", "Fechado")), 2):
+        if kind == "reopen":
+            page.locator("#periods-reason").fill(reason)
+        ack = capture_panel_response(page, root + kind, lambda: page.locator("#periods-change").click())
+        assert ack["revision"] == n and not ack["replayed"]
+        expect(page.locator("#periods-summary")).to_have_text(f"10/2026 · {state} · Revisão {n}")
+        expect(page.locator("#periods-history li")).to_have_count(n - 1)
+    page.locator("#periods-filter").select_option("LOCKED")
+    page.locator("#periods-load").click()
+    page.locator("#periods-list button").filter(has_text="10/2026 · Fechado").click()
+    expect(page.locator("#periods-summary")).to_have_text("10/2026 · Fechado · Revisão 4")
+    assert page.locator("#periods-history li").nth(1).locator("> p").text_content() == reason
+    page.locator("#periods-month").fill("2026-09")
+    expect(page.locator("#periods-detail")).to_be_hidden()
+    url = origin + "/v1/orgs/"
+    stale = context.request.post(url + org + root + "close", headers=headers,
+                                 data=dict(schema_version=1, operation_id=str(uuid.uuid4()), revision=1))
+    assert stale.status == 409
+    other = context.request.post(url + foreign + root + "read", headers=headers, data={})
+    assert other.status == 200 and other.json()["history"] == [] and other.json()["state"] == "OPEN"
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        rows = db.execute("SELECT action FROM org_audit_events WHERE org_id=%s AND action LIKE 'fin.period.%%'", (org,)).fetchall()
+        assert sorted(r[0] for r in rows) == ["fin.period.locked", "fin.period.relocked", "fin.period.reopened"]
+
+
 def inbox_checks(page, context, origin, headers, org, member, other_member):
     """The empty second fixture company can request and cancel a closure."""
     root = origin + "/v1/orgs/" + org
@@ -1354,7 +1388,7 @@ def employee_checks(browser, origin, dsn):
             inbox = "/memberships/" + other.json()["membership_id"] + "/notifications/self/list"
             foreign = recipient.request.post(origin + "/v1/orgs/" + other_org + inbox, headers=recipient_headers, data={})
             assert foreign.status == 404 and "notices" not in foreign.json()
-            for tail in ("/reports/exports/list", "/audit/events/list", "/integrations/connections/list"):
+            for tail in ("/reports/exports/list", "/audit/events/list", "/integrations/connections/list", "/finance/periods/list"):
                 denied = recipient.request.post(origin + "/v1/orgs/" + other_org + tail, headers=recipient_headers, data={"limit": 10})
                 assert denied.status == 403 and not ({"items", "events", "connections"} & denied.json().keys()), "Driver gained manager access"
         recipient.close()
@@ -1388,6 +1422,7 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
     inbox_checks(page, context, origin, headers, other_org, other.json()["membership_id"], organization.json()["membership_id"])
     connector_checks(page, context, origin, headers, dsn, other_org, org_id)
+    period_checks(page, context, origin, headers, dsn, other_org, org_id)
     driver = add_employee("driver")
     invite = issue("DRIVER:SELF")
     close_delivery()
