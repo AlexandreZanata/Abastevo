@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -102,6 +104,14 @@ internal fun FuelStationPanel(
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val compact = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.3f || maxHeight < 440.dp
+        val density = LocalDensity.current
+        val statusHeight = WindowInsets.statusBars.getTop(density)
+        // Keep a full pin above the panel in landscape. CoMaps needs at least 100 px.
+        val reserved = with(density) { statusHeight.toDp() + maxOf(96.dp, 100.toDp()) }
+        val preferred = maxHeight * if (expanded) .78f else if (compact) .68f else .60f
+        val panelLimit = if (marker.canRouteByCoordinates) {
+            minOf(preferred, (maxHeight - reserved).coerceAtLeast(176.dp))
+        } else preferred
         val surface = MaterialTheme.colorScheme.surfaceContainer
         Surface(
             shape = MaterialTheme.shapes.extraLarge.copy(
@@ -110,15 +120,11 @@ internal fun FuelStationPanel(
             ),
             color = surface,
             shadowElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight * if (expanded) .78f else if (compact) .68f else .60f)
+            modifier = Modifier.fillMaxWidth().heightIn(max = panelLimit)
                 .testTag("map-fuel-panel"),
         ) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp)) {
-                Box(
-                    Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 4.dp)
-                        .size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                )
-                Row(
+                Column(
                     Modifier.fillMaxWidth().draggable(
                         state = rememberDraggableState { drag += it },
                         orientation = Orientation.Vertical,
@@ -131,32 +137,40 @@ internal fun FuelStationPanel(
                             }
                         },
                     ),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        marker.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = if (compact) 1 else 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).semantics { heading() },
+                    Box(
+                        Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 4.dp)
+                            .size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
                     )
-                    if (onToggleFavorite != null) {
-                        IconButton(onToggleFavorite, Modifier.testTag("map-sheet-favorite")) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            marker.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = if (compact) 1 else 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                        if (onToggleFavorite != null) {
+                            IconButton(onToggleFavorite, Modifier.testTag("map-sheet-favorite")) {
+                                Icon(
+                                    if (isFavorite) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                    stringResource(if (isFavorite) R.string.map25_favorite_remove else R.string.map25_favorite_add),
+                                    tint = if (isFavorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        if (compact) IconButton({ expanded = !expanded }, Modifier.testTag("map-sheet-expand")) {
                             Icon(
-                                if (isFavorite) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                stringResource(if (isFavorite) R.string.map25_favorite_remove else R.string.map25_favorite_add),
-                                tint = if (isFavorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                                if (expanded) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
+                                stringResource(if (expanded) R.string.station_collapse else R.string.station_expand),
                             )
                         }
-                    }
-                    if (compact) IconButton({ expanded = !expanded }, Modifier.testTag("map-sheet-expand")) {
-                        Icon(
-                            if (expanded) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
-                            stringResource(if (expanded) R.string.station_collapse else R.string.station_expand),
-                        )
-                    }
-                    IconButton(onDismiss, Modifier.testTag("map-sheet-close")) {
-                        Icon(Icons.Default.Close, stringResource(R.string.feed_close))
+                        IconButton(onDismiss, Modifier.testTag("map-sheet-close")) {
+                            Icon(Icons.Default.Close, stringResource(R.string.feed_close))
+                        }
                     }
                 }
                 Column(
@@ -173,6 +187,9 @@ internal fun FuelStationPanel(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (!expanded && !compact && price == null && marker.subtitle.isNotBlank()) {
+                        Text(marker.subtitle, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                    }
                     val color = MaterialTheme.colorScheme.surfaceContainerHigh
                     Surface(
                         Modifier.fillMaxWidth(),

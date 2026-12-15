@@ -291,6 +291,11 @@ class ComapsMapEngine(
                 firstFixListener = listener
                 helper.addListener(listener)
                 if (!helper.isActive) helper.start()
+            } catch (_: SecurityException) {
+                // Permission may have been revoked after the recenter control checked it.
+                // Do not let a future fix move the map for an abandoned request.
+                firstFixListener?.let(helper::removeListener)
+                firstFixListener = null
             } catch (error: Exception) {
                 Log.e("ComapsMapEngine", "my-location start failed", error)
             }
@@ -919,7 +924,10 @@ class ComapsMapEngine(
                 if (!guiding) backgroundTap?.invoke()
             }
 
-            override fun onSwitchFullScreenMode() = Unit
+            override fun onSwitchFullScreenMode() {
+                // Empty space when there is no SDK place page to deactivate.
+                if (!guiding) backgroundTap?.invoke()
+            }
         }
         placePageListener = listener
         Framework.nativePlacePageActivationListener(listener)

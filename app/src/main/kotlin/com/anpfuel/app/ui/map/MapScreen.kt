@@ -9,7 +9,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
@@ -27,6 +33,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -383,18 +391,32 @@ fun MapScreen(
         }
     }
 
-    val sheetUi = sheet?.ui?.collectAsStateWithLifecycle()?.value
-    // Do not render a previous UUID even for the frame before the selection effect runs.
-    val activeMarker = sheetUi?.marker?.takeIf {
-        discovery == null || (it.uuid == discUi?.selectedUuid && sheetUi.source == ui.source &&
-            sheetUi.product == ui.selectedFuelProduct && sheetUi.surveyPeriod == ui.selectedSurveyPeriod)
+    // Keep the sheet mounted during a source change, but never display the preceding
+    // quote while waiting for the selection effect, even for a single frame.
+    val sheetUi = sheet?.ui?.collectAsStateWithLifecycle()?.value?.let { snapshot ->
+        when {
+            discovery == null -> snapshot
+            snapshot.marker?.uuid != discUi?.selectedUuid -> null
+            snapshot.source == ui.source && snapshot.product == ui.selectedFuelProduct &&
+                snapshot.surveyPeriod == ui.selectedSurveyPeriod -> snapshot
+            else -> MapSheetUi(
+                marker = snapshot.marker,
+                source = ui.source,
+                product = ui.selectedFuelProduct,
+                surveyPeriod = ui.selectedSurveyPeriod,
+                generation = snapshot.generation,
+                loading = true,
+            )
+        }
     }
+    val activeMarker = sheetUi?.marker
     val routeVisible = routeOnMap || guidanceUi.active || guidanceUi.starting || guidanceUi.arrived
     val station = activeMarker?.takeIf { it.fuel && !routeVisible && mapReady }
     var surface by remember { mutableStateOf(IntSize.Zero) }
     var panelHeight by remember(station?.uuid) { mutableStateOf(0) }
-    val visible = IntRect(0, 0, surface.width, (surface.height - panelHeight).coerceAtLeast(0))
-    val labelVisible = discUi?.stationFocused == true
+    val topInset = WindowInsets.statusBars.getTop(density)
+    val visible = IntRect(0, topInset, surface.width, (surface.height - panelHeight).coerceAtLeast(topInset))
+    val labelVisible = discUi?.stationFocused == true && visible.width >= 100 && visible.height >= 100
     var distance by remember(station) { mutableStateOf<Int?>(null) }
     LaunchedEffect(station) {
         if (station != null) {
@@ -410,8 +432,9 @@ fun MapScreen(
         if (station != null && panelHeight > 0) {
             updateBottomInset(with(density) { panelHeight.toDp() } + MAP_CONTROL_GAP)
         }
-        if (labelVisible && station != null && panelHeight > 0 && visible.height > 0 && visible.width > 0) {
-            discovery?.setStationViewport(station.takeIf { it.canRouteByCoordinates }, visible, surface)
+        if (station != null && panelHeight > 0) {
+            val focus = station.takeIf { labelVisible && it.canRouteByCoordinates }
+            discovery?.setStationViewport(focus, visible, surface)
         }
     }
     DisposableEffect(station != null, discovery) {
@@ -433,6 +456,24 @@ fun MapScreen(
         }
 
         if (station?.canRouteByCoordinates == true && labelVisible && panelHeight > 0) {
+            // The native KML symbols are bottom-anchored. Cover both the ordinary
+            // and highlighted bitmaps with one contrasting, non-interactive face
+            // until the next camera gesture hands rendering back to the engine.
+            val radius = with(density) { 24.dp.roundToPx() }
+            if (visible.height >= 4 * radius) {
+                Icon(
+                    Icons.Default.LocalGasStation,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondary,
+                    modifier = Modifier.offset {
+                        IntOffset(visible.center.x - radius, visible.center.y - 2 * radius + 4.dp.roundToPx())
+                    }.size(48.dp).testTag("map-focused-pin")
+                        .shadow(6.dp, CircleShape)
+                        .background(MaterialTheme.colorScheme.secondary, CircleShape)
+                        .border(3.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                        .padding(10.dp),
+                )
+            }
             sheetUi?.price?.takeIf { !it.isConditional && !it.stale && it.observedOn != null }?.let {
                 StationPriceLabel(it.amount, visible)
             }
