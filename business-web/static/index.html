@@ -54,7 +54,10 @@
       </section>
       <section id="workspace" class="workspace" aria-labelledby="page-title" hidden>
         <p id="workspace-eyebrow" class="eyebrow">VISÃO GERAL</p>
-        <p id="selected-company" class="company-name" hidden></p>
+        <div class="company-context">
+          <p id="selected-company" class="company-name" hidden></p>
+          <button id="workspace-sections" type="button" class="button-quiet" aria-controls="workspace-destination" hidden>Seções</button>
+        </div>
         <div id="workspace-state-card" class="state-card">
           <span id="state-marker" class="state-marker">Seu acesso</span>
           <div class="state-icon" aria-hidden="true">↗</div>
@@ -66,7 +69,7 @@
             <p id="overview-status" role="status" class="field-help"></p>
             <div class="state-actions">
               <button id="overview-next" type="button" class="button-primary" hidden></button>
-              <button id="overview-load" type="button" class="button-quiet">Conferir próximos passos</button>
+              <button id="overview-load" type="button" class="button-primary">Conferir próximos passos</button>
             </div>
           </div>
           <div class="state-actions">
@@ -74,7 +77,11 @@
             <a id="home-link" class="button-quiet" href="/empresas/" hidden>Voltar ao início</a>
           </div>
         </div>
-        <nav id="workspace-jumps" aria-label="Seções da empresa" hidden></nav>
+        <nav id="workspace-jumps" aria-label="Seções da empresa" hidden>
+          <label for="workspace-destination">Ir para uma seção</label>
+          <select id="workspace-destination"></select>
+          <button type="button" id="workspace-go" class="button-quiet" disabled>Abrir seção</button>
+        </nav>
         <section id="setup-panel" class="setup-panel" aria-labelledby="setup-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">CADASTRO E CONFIGURAÇÕES</p><h1 id="setup-title" tabindex="-1">Prepare sua empresa</h1></div><button id="setup-refresh" class="button-quiet" type="button" disabled>Atualizar cadastro</button></div>
           <p class="setup-demo-note">Ambiente de demonstração. Use somente nomes e dados fictícios.</p>

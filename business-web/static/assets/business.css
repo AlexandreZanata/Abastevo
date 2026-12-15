@@ -151,7 +151,11 @@ form .button-primary { width: 100%; }
 .mission-board .inline-form { margin-bottom: 8px; }
 
 /* The selected organization stays visible when working deep in a panel. */
-.company-name { position: sticky; top: 0; z-index: 2; background: var(--surface); padding: .5rem 0; margin-bottom: 1rem; font-size: clamp(1.25rem, 2vw, 1.625rem); }
+.company-context { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: .75rem; background: var(--surface); padding-block: .5rem; margin-bottom: 1rem; }
+.company-context:has(.company-name[hidden]) { display: none; }
+.company-name { min-width: 0; margin: 0; flex: 1; max-height: min(3.65em, 25vh); overflow-y: auto; font-size: clamp(1.125rem, 2vw, 1.5rem); }
+#workspace-sections { min-height: 44px; padding-inline: .875rem; }
+.workspace:has(.active-overview) > #workspace-eyebrow { display: none; }
 .workspace :where(input, select, button, a, summary, [tabindex]) { scroll-margin-block-start: 6rem; }
 .workspace, .workspace-nav, .field-grid > *, .inline-form > *, .section-heading > * { min-width: 0; overflow-wrap: anywhere; }
 .workspace :where(button, input, select), .workspace-nav button { max-width: 100%; white-space: normal; }
@@ -167,8 +171,15 @@ form .button-primary { width: 100%; }
 #fleet-panel :disabled { opacity: .72; }
 #fleet-panel select[multiple] { min-height: 8rem; }
 #fleet-panel :focus-visible { outline-offset: 3px; }
-#workspace-jumps { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1.25rem; }
-#workspace-jumps a { min-height: 44px; padding: .75rem 1rem; font-size: .9375rem; }
+#workspace-jumps { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 1rem; border-block: 1px solid var(--line); margin-block: 1.25rem; }
+#workspace-jumps label { margin: 0; font-size: 1rem; }
+#workspace-jumps select { min-width: 0; flex: 1 1 16rem; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  #workspace-jumps { padding-inline: 0; }
+  #workspace-jumps > * { flex-basis: 100%; }
+  .workspace:has(.active-overview) { padding-top: 0; }
+  .company-context { margin-bottom: .5rem; }
+}
 @media (max-width: 600px) {
   .workspace { padding: 1rem; }
   .field-grid { grid-template-columns: minmax(0, 1fr); }

@@ -32,6 +32,7 @@ export function mountOverview(doc:Document, api:CompanyTransport, lost:(message:
   function clear() {
     scope.abort(); scope = new AbortController(); org = '';
     box.hidden = true; load.disabled = false; next.hidden = true; next.onclick = null;
+    load.className = 'button-primary';
     load.textContent = 'Conferir próximos passos'; next.textContent = '';
     summary.replaceChildren(); status.textContent = '';
   }
@@ -62,6 +63,7 @@ export function mountOverview(doc:Document, api:CompanyTransport, lost:(message:
       status.textContent = info.partial ? 'Apenas a primeira página de cada lista. '+info.action :
         'Dados consultados em '+dateTime(new Date().toISOString())+'. Um convite aceito não garante acesso atual.';
       next.hidden = !info.target;
+      load.className = info.target ? 'button-quiet' : 'button-primary';
       next.textContent = info.action;
       next.onclick = () => { doc.getElementById(info.target)?.focus(); };
       load.textContent = 'Atualizar resumo';
@@ -70,6 +72,7 @@ export function mountOverview(doc:Document, api:CompanyTransport, lost:(message:
       if (e instanceof ApiError && ['fresh','unauthenticated'].includes(e.kind)) {
         clear(); lost('Sua sessão expirou. Entre novamente.'); return;
       }
+      load.className = 'button-primary';
       status.textContent = e instanceof ApiError && e.kind === 'denied' ? 'Não foi possível confirmar seu acesso ao resumo.' :
         'Não foi possível atualizar o resumo. Confira a conexão e tente novamente.';
     } finally {

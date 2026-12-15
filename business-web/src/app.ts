@@ -59,6 +59,57 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   };
   const key = el<HTMLInputElement>('account-key');
   const form = el<HTMLFormElement>('login-form');
+  function sections(ready:boolean) {
+    const jumps = el('workspace-jumps');
+    const picker = el<HTMLSelectElement>('workspace-destination');
+    const go = el<HTMLButtonElement>('workspace-go');
+    const back = el<HTMLButtonElement>('workspace-sections');
+    const placeholder = doc.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Selecione uma seção';
+    picker.replaceChildren(placeholder);
+    go.disabled = true;
+    const targets = new Map<string,HTMLElement>();
+    const groups: Record<string,string[]> = {
+      'Pessoas e frota': ['employees','roles','fleet','templates'],
+      'Operação': ['missions','trips','fuels','expenses','checks','ops','maintenance'],
+      'Gestão e finanças': ['intel','budgets','periods','exports','audit'],
+      'Empresa': ['notices','connections','subscription','data','agreements'],
+    };
+    if (ready) {
+      for (const panel of doc.querySelectorAll<HTMLElement>('#workspace > section[aria-labelledby]:not([hidden])')) {
+        const title = doc.getElementById(panel.getAttribute('aria-labelledby')!);
+        if (title?.textContent && panel.contains(title)) targets.set(title.id,title);
+      }
+    }
+    const pending = new Set(targets.keys());
+    const addGroup = (label:string, ids:string[]) => {
+      const group = doc.createElement('optgroup');
+      group.label = label;
+      for (const id of ids) {
+        const title = targets.get(id);
+        if (!title || !pending.delete(id)) continue;
+        const option = doc.createElement('option');
+        option.value = id;
+        option.textContent = title.textContent;
+        group.append(option);
+      }
+      if (group.children.length) picker.append(group);
+    };
+    for (const [label, keys] of Object.entries(groups)) addGroup(label,keys.map(key=>key+'-title'));
+    addGroup('Outras seções',[...pending]);
+    jumps.hidden = back.hidden = targets.size === 0;
+    picker.onchange = () => { go.disabled = !targets.has(picker.value); };
+    go.onclick = () => {
+      const title = targets.get(picker.value);
+      if (!title || title.closest('[hidden]')) return;
+      title.tabIndex = -1;
+      title.focus({preventScroll:true});
+      title.scrollIntoView({block:'start'});
+    };
+    back.onclick = () => { picker.focus({preventScroll:true}); jumps.scrollIntoView({block:'center'}); };
+  }
+
   const select = el<HTMLSelectElement>('organization-select');
   const picker = el<HTMLFormElement>('organization-form');
   let target = route(browser.location.pathname, browser.location.search);
@@ -157,21 +208,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     el('workspace-state-card').classList.toggle('active-overview',state.phase === 'ready');
     if (state.phase === 'ready') overview?.select(state.authority);
     else overview?.clear();
-    const jumps = el('workspace-jumps');
-    jumps.replaceChildren();
-    if (state.phase === 'ready') {
-      for (const section of doc.querySelectorAll<HTMLElement>('#workspace > section[aria-labelledby]:not([hidden])')) {
-        const heading = doc.getElementById(section.getAttribute('aria-labelledby')!);
-        if (!heading || !heading.textContent) continue;
-        const link = doc.createElement('a');
-        link.className = 'button-quiet';
-        link.href = '#' + heading.id;
-        link.textContent = heading.textContent;
-        link.onclick = event => { event.preventDefault(); heading.tabIndex = -1; heading.focus(); heading.scrollIntoView(); };
-        jumps.append(link);
-      }
-    }
-    jumps.hidden = !jumps.children.length;
+    sections(state.phase === 'ready');
     el('workspace-state-card').hidden = state.phase === 'setup';
     const settingsLink = el<HTMLAnchorElement>('company-settings-link');
     settingsLink.hidden = state.selected === null;
