@@ -20,14 +20,30 @@ struct ActiveNavigationSheetView: View {
         _coordinator = ObservedObject(wrappedValue: viewModel.navigation)
     }
 
-    private var shownDestination: NavigationDestination { coordinator.destination ?? destination }
+    private var shownDestination: NavigationDestination {
+        if coordinator.hasSession, let active = coordinator.destination { return active }
+        return destination
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                if shownDestination.isRoutable {
+                if !coordinator.hasSession && coordinator.destination?.id != destination.id && destination.isRoutable {
+                    // Another route may have just ended. Never reuse its preview for this station.
+                    Section(String(localized: "map.route.destination")) {
+                        Text(destination.title).font(.headline)
+                        Button(String(localized: "map.route.calculate")) {
+                            coordinator.prepare(destination: destination)
+                            plan()
+                        }
+                    }
+                } else if shownDestination.isRoutable {
                     Section(String(localized: "map.route.destination")) {
                         Text(shownDestination.title).font(.headline)
+                        if shownDestination.approximateEntrance {
+                            Label(String(localized: "android.map_route_approximate"), systemImage: "exclamationmark.triangle")
+                                .font(.subheadline)
+                        }
                         if coordinator.hasSession && shownDestination.id != destination.id {
                             Text(String(localized: "android.map_route_stop_first"))
                                 .foregroundStyle(.secondary)
@@ -88,6 +104,11 @@ struct ActiveNavigationSheetView: View {
             }
             showWholeRoute()
         }
+        .onDisappear {
+            if !coordinator.hasSession, coordinator.destination?.id == destination.id, coordinator.phase == .planning {
+                coordinator.stop()
+            }
+        }
         .onChange(of: coordinator.routeRevision) { _, _ in showWholeRoute() }
         .onChange(of: viewModel.isVoiceGuidanceEnabled) { _, enabled in coordinator.voiceEnabled = enabled }
         .sheet(isPresented: $showOriginPicker) {
@@ -125,13 +146,14 @@ struct ActiveNavigationSheetView: View {
         switch coordinator.phase {
         case .idle, .preview: EmptyView()
         case .planning: ProgressView(String(localized: "android.map_route_calculating"))
-        case .originUnavailable: Text(String(localized: "map.route.location_unavailable"))
-        case .permissionRequested: Text(String(localized: "android.map_route_locating"))
-        case .permissionDenied:
-            Text(String(localized: "map.active.permission"))
-            Button(String(localized: "map.active.open_settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        case .originUnavailable:
+            if viewModel.isRouteLocationAuthorized {
+                Text(String(localized: "map.route.location_unavailable"))
+            } else {
+                permissionNotice
             }
+        case .permissionRequested: Text(String(localized: "android.map_route_locating"))
+        case .permissionDenied: permissionNotice
         case .providerFailed: Text(String(localized: "map.route.failed"))
         case .active(let state):
             switch state {
@@ -149,6 +171,15 @@ struct ActiveNavigationSheetView: View {
         if coordinator.voiceFailed {
             Text(String(localized: "map.active.voice_unavailable"))
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    private var permissionNotice: some View {
+        Group {
+            Text(String(localized: "map.active.permission"))
+            Button(String(localized: "map.active.open_settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
         }
     }
 
@@ -177,7 +208,6 @@ struct ActiveNavigationSheetView: View {
                 Label(manualOrigin.label, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
             }
             Button(String(localized: "map.active.choose_origin")) { showOriginPicker = true }
-                .disabled(coordinator.phase == .planning)
             Button(String(localized: "map.route.calculate")) {
                 manualOrigin = nil
                 plan()

@@ -9,16 +9,18 @@ public struct NavigationDestination: Identifiable {
     public let latitude: Double
     public let longitude: Double
     let allowsWaze: Bool
+    let approximateEntrance: Bool
 
     public init(title: String, latitude: Double, longitude: Double) {
         self.init(title: title, latitude: latitude, longitude: longitude, allowsWaze: false)
     }
 
-    init(title: String, latitude: Double, longitude: Double, allowsWaze: Bool) {
+    init(title: String, latitude: Double, longitude: Double, allowsWaze: Bool, approximateEntrance: Bool = false) {
         self.title = title
         self.latitude = latitude
         self.longitude = longitude
         self.allowsWaze = allowsWaze
+        self.approximateEntrance = approximateEntrance
     }
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }

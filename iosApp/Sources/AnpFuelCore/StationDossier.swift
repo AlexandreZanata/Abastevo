@@ -321,3 +321,196 @@ extension AbastevoHttpClient {
         return page
     }
 }
+
+public enum MapStationSource: String, Hashable, Sendable {
+    case anp = "ANP"
+    case community = "COMMUNITY"
+}
+
+/// Station dossier groups carry STANDARD prices only. Never mix sources, fuels or survey weeks.
+public struct MapStationPrice: Sendable {
+    public let amountMilli: Int64
+    public let observedDay: String?
+    public let week: AnpSurveyWeekRef?
+
+    public static func official(
+        _ rows: [OfficialStationPrice], product: FuelProduct, week: AnpSurveyWeekRef?
+    ) -> Self? {
+        rows.compactMap { row -> Self? in
+            guard row.product == product,
+                  (PortableMoney.minMilli...PortableMoney.maxMilli).contains(row.amountMilli),
+                  let survey = AnpSurveyWeekRef(startIso: row.surveyStart, endIso: row.surveyEnd),
+                  week == nil || survey == week, AnpCalendar.parseIsoDay(row.collectedOn) != nil,
+                  (survey.startIso...survey.endIso).contains(row.collectedOn) else { return nil }
+            return Self(amountMilli: row.amountMilli, observedDay: row.collectedOn, week: survey)
+        }.max { ($0.observedDay ?? "") < ($1.observedDay ?? "") }
+    }
+
+    /// Downloaded records may lack a collection date. Keep it unknown even when the week is known.
+    public static func downloaded(
+        _ rows: [AnpStationWeekPrice], product: FuelProduct, week: AnpSurveyWeekRef
+    ) -> Self? {
+        rows.compactMap { row -> Self? in
+            guard row.product == product, (PortableMoney.minMilli...PortableMoney.maxMilli).contains(row.priceMilli)
+            else { return nil }
+            if let date = row.collectedOnIso {
+                guard AnpCalendar.parseIsoDay(date) != nil, (week.startIso...week.endIso).contains(date) else { return nil }
+            }
+            return Self(amountMilli: row.priceMilli, observedDay: row.collectedOnIso, week: week)
+        }.max { ($0.observedDay ?? "") < ($1.observedDay ?? "") }
+    }
+
+    public static func community(_ price: StationDossierCommunityPrice?, now: Date) -> Self? {
+        guard let price, price.isAdmitted(), let received = price.receivedDate, received <= now,
+              let amount = price.amount(at: now) else { return nil }
+        return Self(amountMilli: amount, observedDay: AnpCalendar.isoDay(received), week: nil)
+    }
+
+    public static func tankMilli(vehicle: VehicleRecord, product: FuelProduct, unitMilli: Int64) -> Int64? {
+        guard product.unitWire == "L", vehicle.propulsion.supportsFuel else { return nil }
+        let flexFuels: Set<FuelProduct> = [.ethanol, .gasolineRegular, .gasolinePremium, .gasolinePremiumGrade]
+        guard vehicle.primaryFuel == product ||
+            (vehicle.propulsion == .flex && flexFuels.contains(product) && flexFuels.contains(vehicle.primaryFuel))
+        else { return nil }
+        return try? PortableMoney.multiplyTankFill(unitMilli: unitMilli, capacityMilliLiters: vehicle.tankCapacityMilliLiters)
+    }
+}
+
+/// B-BR-MAP-ROUTE-01. Only a public station marker may be used for the anonymous viewport query.
+public enum MapStationRoute {
+    private static let margin = 0.005
+
+    /// Android RouteCurrentFix.kt applies this to the origin before directions start.
+    public static func admitsOrigin(ageSeconds: TimeInterval, accuracyMeters: Double) -> Bool {
+        ageSeconds.isFinite && accuracyMeters.isFinite && (0...15).contains(ageSeconds)
+            && (0...100).contains(accuracyMeters)
+    }
+
+    public static func pin(for station: StationRecord) -> EvRoutePoint? {
+        guard station.pinTier.allowsMapPin, !station.name.isEmpty,
+              valid(latitude: station.latitude, longitude: station.longitude) else { return nil }
+        return EvRoutePoint(latitude: station.latitude, longitude: station.longitude, label: station.name)
+    }
+
+    private static func valid(latitude: Double, longitude: Double) -> Bool {
+        latitude.isFinite && longitude.isFinite && (-90...90).contains(latitude)
+            && (-180...180).contains(longitude) && (latitude != 0 || longitude != 0)
+    }
+
+    static func query(station: StationRecord, source: MapStationSource) -> [URLQueryItem]? {
+        guard let pin = pin(for: station), CommunityWire.isUuid(station.id) else { return nil }
+        return [
+            URLQueryItem(name: "limit", value: "100"), URLQueryItem(name: "source", value: source.rawValue),
+            URLQueryItem(name: "min_lat", value: String(max(-90, pin.latitude - margin))),
+            URLQueryItem(name: "max_lat", value: String(min(90, pin.latitude + margin))),
+            URLQueryItem(name: "min_lon", value: String(max(-180, pin.longitude - margin))),
+            URLQueryItem(name: "max_lon", value: String(min(180, pin.longitude + margin))),
+        ]
+    }
+
+    private struct Page: Decodable {
+        struct Generation: Decodable {
+            let id: UUID
+            let key: String
+            let sourceRevision: String
+            let status: String
+            let activatedAt: String
+        }
+        struct Assertion: Decodable {
+            struct Degrees: Decodable {
+                let latitudeDeg: String
+                let longitudeDeg: String
+            }
+            struct Capabilities: Decodable {
+                let pinEligible: Bool
+                let entranceKnown: Bool
+            }
+            let assertionId: UUID
+            let stationUuid: UUID?
+            let name: String
+            let kind: String
+            let source: String
+            let services: [String]
+            let locationQuality: String
+            let displayPoint: String?
+            let coordinates: Degrees?
+            let entrance: Degrees?
+            let capabilities: Capabilities
+            let rights: [String: String]
+            let clocks: [String: String]
+        }
+        let generation: Generation?
+        let generatedAt: String
+        let items: [Assertion]
+        let complete: Bool
+
+        enum CodingKeys: String, CodingKey { case generation, generatedAt, items, nextCursor }
+
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            generation = try fields.decode(Generation?.self, forKey: .generation)
+            generatedAt = try fields.decode(String.self, forKey: .generatedAt)
+            items = try fields.decode([Assertion].self, forKey: .items)
+            complete = try fields.decodeNil(forKey: .nextCursor)
+        }
+    }
+
+    static func entrance(_ data: Data, station: StationRecord, source: MapStationSource) throws -> EvRoutePoint? {
+        guard let stationId = UUID(uuidString: station.id), let pin = pin(for: station) else { return nil }
+        let page = try AbastevoHttpClient.publicDecoder().decode(Page.self, from: data)
+        guard let generation = page.generation, generation.status == "ACTIVE", !generation.key.isEmpty,
+              !generation.sourceRevision.isEmpty, AbastevoHttpClient.readIsoDate(generation.activatedAt) != nil,
+              AbastevoHttpClient.readIsoDate(page.generatedAt) != nil, page.complete, page.items.count <= 100 else { return nil }
+        var found: EvRoutePoint?
+        for row in page.items where row.stationUuid == stationId && row.source == source.rawValue
+            && row.services.contains("FUEL") && row.locationQuality == "reviewed" {
+            guard row.kind == "FUEL_STATION" || row.kind == "COMBINED_SITE",
+                  row.capabilities.pinEligible, row.rights["source"] == row.source,
+                  row.clocks["observed_at"].flatMap(AbastevoHttpClient.readIsoDate) != nil else { return nil }
+            guard row.entrance != nil || row.displayPoint == "entrance" else { continue }
+            guard row.capabilities.entranceKnown || row.displayPoint == "entrance",
+                  let degrees = row.entrance ?? row.coordinates,
+                  let latitude = Double(degrees.latitudeDeg), let longitude = Double(degrees.longitudeDeg),
+                  valid(latitude: latitude, longitude: longitude),
+                  abs(latitude - pin.latitude) <= margin, abs(longitude - pin.longitude) <= margin else { return nil }
+            let point = EvRoutePoint(latitude: latitude, longitude: longitude, label: pin.label)
+            guard found == nil || found == point else { return nil }
+            found = point
+        }
+        return found
+    }
+}
+
+extension AbastevoHttpClient {
+    /// No driver location, route, credentials, redirects, cookies or persistent cache.
+    /// The short resource timeout also covers a server that sends a slow stream of bytes.
+    public func reviewedEntrance(for station: StationRecord, source: MapStationSource) async throws -> EvRoutePoint? {
+        guard let query = MapStationRoute.query(station: station, source: source),
+              let base = environment.join("/v1/map/assertions"),
+              var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
+        components.queryItems = query
+        guard let url = components.url else { return nil }
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 1
+        config.timeoutIntervalForResource = 1
+        config.urlCredentialStorage = nil
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        let session = URLSession(configuration: config, delegate: RedirectRefusal(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: url, timeoutInterval: 1)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (bytes, response) = try await session.bytes(for: request)
+        let limit = 512 * 1024
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              response.expectedContentLength <= Int64(limit) else { return nil }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < limit else { return nil }
+            data.append(byte)
+        }
+        try Task.checkCancellation()
+        return try MapStationRoute.entrance(data, station: station, source: source)
+    }
+}

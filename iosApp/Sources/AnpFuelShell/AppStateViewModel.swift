@@ -104,6 +104,8 @@ public final class AppStateViewModel: ObservableObject {
     private let photoCache: IosTransientPhotoCache
     private let photoFlow: PhotoFlow
     private let locationManager = IosLocationManager()
+    private let mapLocationManager = IosLocationManager()
+    private var mapRead: Task<CLLocationCoordinate2D?, Never>?
     private var directoryRead: Task<Void, Never>?
     private var communityRead: Task<Void, Never>?
     private var cityReadGeneration = UUID()
@@ -1368,16 +1370,41 @@ public final class AppStateViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Map origin (separate from the contribution signal)
+
+    var isRouteLocationAuthorized: Bool { locationManager.currentAuthorizationStatus() }
+
+    func recentMapCoordinate(at now: Date) -> CLLocationCoordinate2D? {
+        mapLocationManager.recentRouteCoordinate(matching: lastDeviceCoordinate, at: now)
+    }
+
+    func refreshAuthorizedMapLocation() async {
+        guard mapLocationManager.currentAuthorizationStatus(), recentMapCoordinate(at: .now) == nil else { return }
+        await requestMapLocation()
+    }
+
+    func requestMapLocation() async {
+        if let mapRead {
+            lastDeviceCoordinate = await mapRead.value
+            return
+        }
+        let manager = mapLocationManager
+        let pending = Task { @MainActor () -> CLLocationCoordinate2D? in
+            let (reading, point) = await manager.requestOneShotFix()
+            guard reading.permissionGranted else { return nil }
+            return manager.recentRouteCoordinate(matching: point, at: .now)
+        }
+        mapRead = pending
+        lastDeviceCoordinate = await pending.value
+        mapRead = nil
+    }
+
     // MARK: - Map and route preview
 
     public func requestRouteOrigin() async -> CLLocationCoordinate2D? {
         let (reading, coordinate) = await locationManager.requestOneShotFix()
-        guard reading.permissionGranted, reading.hasAccuracy, reading.accuracyMeters >= 0,
-              let age = reading.fixAgeSeconds, age >= 0, age <= PortableLocation.maxFixAgeSeconds,
-              let coordinate, CLLocationCoordinate2DIsValid(coordinate) else {
-            return nil
-        }
-        return coordinate
+        guard reading.permissionGranted else { return nil }
+        return locationManager.recentRouteCoordinate(matching: coordinate, at: .now)
     }
 
     var currentSavedMapScope: SavedMapScope? {

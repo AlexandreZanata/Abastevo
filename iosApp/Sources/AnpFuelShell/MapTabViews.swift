@@ -5,134 +5,106 @@ import AnpFuelCore
 import UIKit
 #endif
 
+private struct StationMapGroup: Identifiable {
+    let id: String
+    let coordinate: CLLocationCoordinate2D
+    let stations: [StationRecord]
+
+    var title: String {
+        guard stations.count != 1 else { return stations[0].name }
+        return String(localized: "android.map_cluster_title", defaultValue: "Cluster (\(stations.count.formatted()) stations)")
+    }
+
+    static func key(_ station: StationRecord) -> String {
+        "\(station.latitude),\(station.longitude)"
+    }
+
+    static func group(_ rows: [StationRecord]) -> [Self] {
+        Dictionary(grouping: rows, by: key).compactMap { key, rows -> Self? in
+            guard let point = rows.first else { return nil }
+            return Self(
+                id: key, coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+                stations: rows
+            )
+        }.sorted { $0.id < $1.id }
+    }
+}
+
 /// Map tab with station pins, route preview, EV trip planner and saved places.
+@MainActor
 public struct MapRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @State private var cameraPosition: MapCameraPosition = .automatic
+    @State private var visibleCamera: MapCamera?
     @State private var showEvSites = true
     @State private var showCombustionStations = true
-    @State private var sourceFilter = "all"
+    @State private var communityOnly = false
+    @State private var source: MapStationSource = .anp
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var selectedEvPlace: ChargingPlace?
     @State private var showSearch = false
     @State private var searchSelection: MapSearchSelection?
     @State private var searchFocus: MapSearchSelection?
+    @State private var selectedPin: String?
+    @State private var comparison: StationRecord?
+    @State private var groupChoice: StationMapGroup?
+    @State private var expanded = false
+    @State private var recentering = false
+    @State private var locationUnavailable = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public var body: some View {
-        let pinStations = viewModel.sortedStations.filter { $0.pinTier.allowsMapPin }
-        let evPins = showEvSites ? evPinsForMap(pinStations) : []
-        let listOnlyStations = viewModel.sortedStations.filter { !$0.pinTier.allowsMapPin }
+        let rows = viewModel.sortedStations
+        let stations = visibleStations(rows)
+        let groups = StationMapGroup.group(stations)
+        let chargers = showEvSites ? evPinsForMap(stations) : []
+        let missing = rows.filter { MapStationRoute.pin(for: $0) == nil }.count
         NavigationStack(path: $viewModel.mapPath) {
             VStack(spacing: 0) {
                 mapToolbar
-                ZStack(alignment: .bottomTrailing) {
-                    Map(position: $cameraPosition) {
-                        if showCombustionStations {
-                            ForEach(pinStations) { st in
-                                if sourceFilter != "community" || viewModel.communityObservation(stationId: st.id, product: viewModel.snapshot.selectedFuel) != nil {
-                                    Annotation(
-                                        st.name,
-                                        coordinate: CLLocationCoordinate2D(latitude: st.latitude, longitude: st.longitude)
-                                    ) {
-                                        Button {
-                                            viewModel.selectedStation = st
-                                        } label: {
-                                            stationMapPin(st)
-                                        }
-                                    }
-                                }
-                            }
+                GeometryReader { proxy in
+                    VStack(spacing: 0) {
+                        ZStack(alignment: .bottomTrailing) {
+                            mapSurface(stations: stations, groups: groups, chargers: chargers)
+                            recenterButton
                         }
-                        ForEach(evPins) { point in
-                            Annotation(
-                                point.place.displayName,
-                                coordinate: CLLocationCoordinate2D(latitude: point.coordinate.latitude, longitude: point.coordinate.longitude)
-                            ) {
-                                Button {
-                                    selectedEvPlace = point.place
-                                } label: {
-                                    VStack(spacing: 2) {
-                                        Image(systemName: "bolt.car.fill")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(.white)
-                                            .padding(6)
-                                            .background(AbastevoTheme.accentLight)
-                                            .clipShape(Circle())
-                                        Text(point.place.maxPowerW.map(EvText.power) ?? String(localized: "map.electric"))
-                                            .font(.system(size: 10, weight: .bold))
-                                            .padding(.horizontal, 5)
-                                            .padding(.vertical, 2)
-                                            .background(.ultraThinMaterial)
-                                            .clipShape(Capsule())
-                                    }
-                                }
-                                .accessibilityLabel(point.place.displayName)
-                            }
-                        }
-                        if let focus = searchFocus, let coordinate = focus.coordinate,
-                           !isVisible(focus, stations: pinStations, chargers: evPins) {
-                            let point = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
-                            Annotation(focus.title, coordinate: point) {
-                                Button { showMapSearchSelection(focus) } label: {
-                                    Image(systemName: focus.icon)
-                                        .padding(9)
-                                        .background(.regularMaterial, in: Circle())
-                                }
-                                .accessibilityLabel(focus.title)
-                            }
+                        if let comparison {
+                            StationMapPanel(
+                                viewModel: viewModel, survey: viewModel.anpSurvey, seed: comparison,
+                                source: $source, expanded: $expanded, close: clearSelection
+                            )
+                            .id(comparison.id)
+                            .frame(height: panelHeight(proxy.size.height))
                         }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .onMapCameraChange(frequency: .onEnd) { context in
-                        visibleRegion = context.region
-                    }
-                    .onChange(of: viewModel.selectedMunicipality?.ibgeCode) { _, _ in
-                        cameraPosition = .automatic
-                        searchFocus = nil
-                        searchSelection = nil
-                    }
-                    .onChange(of: viewModel.snapshot.apiEnvironment) { _, _ in
-                        searchFocus = nil
-                        searchSelection = nil
-                    }
-
-                    VStack(spacing: 8) {
-                        Button {
-                            Task {
-                                await viewModel.requestOneShotDeviceLocation()
-                                if let coord = viewModel.lastDeviceCoordinate {
-                                    cameraPosition = .region(MKCoordinateRegion(
-                                        center: coord,
-                                        span: MKCoordinateSpan(latitudeDelta: 0.04, longitudeDelta: 0.04)
-                                    ))
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "location.fill")
-                                .padding(12)
-                                .background(.regularMaterial)
-                                .clipShape(Circle())
-                        }
-                        .accessibilityLabel(String(localized: "android.map_guidance_recenter"))
-                    }
-                    .padding(16)
                 }
-
-                if !listOnlyStations.isEmpty {
-                    HStack {
-                        Image(systemName: "info.circle")
-                            .font(.caption)
-                        Text(String(localized: "map.stations_without_pin", defaultValue: "Stations without a map pin: \(listOnlyStations.count.formatted()). Find them in the list."))
-                            .font(.caption2)
-                        Spacer()
-                        Button(String(localized: "map.show_list")) {
-                            viewModel.selectedTab = .explore
+                if comparison == nil && missing > 0 { listOnlyNotice(missing) }
+            }
+            .onChange(of: viewModel.selectedMunicipality?.ibgeCode) { _, _ in resetMap() }
+            .onChange(of: viewModel.snapshot.apiEnvironment) { _, _ in resetMap() }
+            .onChange(of: showCombustionStations) { _, enabled in if !enabled { clearSelection() } }
+            .onChange(of: communityOnly) { _, _ in clearSelection() }
+            .sheet(item: $groupChoice, onDismiss: {
+                if comparison == nil { selectedPin = nil }
+            }) { group in
+                NavigationStack {
+                    List(group.stations) { station in
+                        Button {
+                            select(station)
+                            groupChoice = nil
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(station.name).font(.headline)
+                                Text(station.address).font(.caption)
+                            }
                         }
-                        .font(.caption2.bold())
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Color.secondary.opacity(0.12))
+                    .navigationTitle(group.title)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(String(localized: "android.feed_close")) { groupChoice = nil }
+                        }
+                    }
                 }
             }
             .sheet(item: $selectedEvPlace) { place in
@@ -154,8 +126,7 @@ public struct MapRootView: View {
     private func isVisible(_ match: MapSearchSelection, stations: [StationRecord], chargers: [ChargingMapPoint]) -> Bool {
         switch match {
         case .station(let station):
-            return showCombustionStations && stations.contains { $0.id == station.id } &&
-                (sourceFilter != "community" || viewModel.communityObservation(stationId: station.id, product: viewModel.snapshot.selectedFuel) != nil)
+            return stations.contains { $0.id == station.id }
         case .charging(let place):
             return chargers.contains { $0.place.id == place.id }
         case .apple:
@@ -179,10 +150,12 @@ public struct MapRootView: View {
     }
 
     private func showMapSearchSelection(_ result: MapSearchSelection) {
+        clearSelection()
         focusMapSearchResult(result)
         switch result {
         case .station(let station):
-            viewModel.selectedStation = station
+            showCombustionStations = true
+            select(station, preserveScale: false)
         case .charging(let place):
             selectedEvPlace = place
         case .apple(let title, let point):
@@ -226,12 +199,16 @@ public struct MapRootView: View {
                     Label(String(localized: "android.map_search"), systemImage: "magnifyingglass")
                 }
                 .buttonStyle(.bordered)
-                Picker(String(localized: "android.map_filter_source"), selection: $sourceFilter) {
-                    Text(String(localized: "android.map_filter_all")).tag("all")
-                    Text(String(localized: "android.map_source_community")).tag("community")
+                stationSourcePicker($source)
+                Picker(String(localized: "android.map_filter_fuel"), selection: Binding(
+                    get: { viewModel.snapshot.selectedFuel }, set: { viewModel.selectFuel($0) }
+                )) {
+                    ForEach(FuelProduct.allCases) { product in
+                        Text(product.localizedName).tag(product)
+                    }
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 170)
+                Toggle(String(localized: "map.station.community_only"), isOn: $communityOnly)
+                    .toggleStyle(.button)
 
                 Toggle(String(localized: "android.nav_stations"), isOn: $showCombustionStations)
                     .toggleStyle(.button)
@@ -269,53 +246,569 @@ public struct MapRootView: View {
         .background(.bar)
     }
 
-    private func stationMapPin(_ st: StationRecord) -> some View {
-        let fuel = viewModel.snapshot.selectedFuel
-        let price = viewModel.communityObservation(stationId: st.id, product: fuel)?.amountMilli
-        return VStack(spacing: 2) {
-            Text(price.map { AbastevoTheme.formatBrlMilli($0) } ?? "—")
-                .font(.caption2.bold())
-                .foregroundStyle(.white)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .background(AbastevoTheme.ink)
-                .clipShape(Capsule())
-            Image(systemName: "arrowtriangle.down.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(AbastevoTheme.ink)
+    private func visibleStations(_ rows: [StationRecord]) -> [StationRecord] {
+        guard showCombustionStations else { return [] }
+        var pins = rows.filter { row in
+            MapStationRoute.pin(for: row) != nil && (!communityOnly ||
+                viewModel.communityObservation(stationId: row.id, product: viewModel.snapshot.selectedFuel) != nil)
+        }
+        // A search result or an in-progress city page refresh can leave the explicit pin outside the loaded page.
+        if let comparison, !pins.contains(where: { $0.id == comparison.id }) {
+            pins.append(comparison)
+        }
+        return pins
+    }
+
+    private func panelHeight(_ height: CGFloat) -> CGFloat {
+        let fraction: CGFloat = expanded ? 0.78 : (height < 500 || typeSize.isAccessibilitySize ? 0.68 : 0.60)
+        let requested = min(height * fraction, height - min(96, height / 3))
+        return expanded || typeSize.isAccessibilitySize ? requested : min(requested, 315)
+    }
+
+    private func clearSelection() {
+        selectedPin = nil
+        comparison = nil
+        groupChoice = nil
+        expanded = false
+    }
+
+    private func resetMap() {
+        clearSelection()
+        cameraPosition = .automatic
+        visibleCamera = nil
+        visibleRegion = nil
+        searchFocus = nil
+        searchSelection = nil
+        selectedEvPlace = nil
+        locationUnavailable = false
+    }
+
+    private func select(_ station: StationRecord, preserveScale: Bool = true) {
+        guard MapStationRoute.pin(for: station) != nil else {
+            clearSelection()
+            viewModel.selectedStation = station
+            return
+        }
+        comparison = station
+        selectedPin = StationMapGroup.key(station)
+        expanded = false
+        if preserveScale, let camera = visibleCamera {
+            cameraPosition = .camera(MapCamera(
+                centerCoordinate: CLLocationCoordinate2D(latitude: station.latitude, longitude: station.longitude),
+                distance: camera.distance, heading: camera.heading, pitch: camera.pitch
+            ))
         }
     }
 
+    private func mapSurface(
+        stations: [StationRecord], groups: [StationMapGroup], chargers: [ChargingMapPoint]
+    ) -> some View {
+        Map(position: $cameraPosition, selection: $selectedPin) {
+            ForEach(groups) { group in
+                Annotation(group.title, coordinate: group.coordinate, anchor: .bottom) {
+                    stationMapPin(group)
+                }
+                .tag(group.id)
+            }
+            ForEach(chargers) { point in
+                Annotation(
+                    point.place.displayName,
+                    coordinate: CLLocationCoordinate2D(latitude: point.coordinate.latitude, longitude: point.coordinate.longitude)
+                ) {
+                    Button {
+                        clearSelection()
+                        selectedEvPlace = point.place
+                    } label: {
+                        VStack(spacing: 2) {
+                            Image(systemName: "bolt.car.fill")
+                                .font(.caption.bold())
+                                .foregroundStyle(.white)
+                                .padding(6)
+                                .background(AbastevoTheme.accentLight)
+                                .clipShape(Circle())
+                            Text(point.place.maxPowerW.map(EvText.power) ?? String(localized: "map.electric"))
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Capsule())
+                        }
+                    }
+                    .accessibilityLabel(point.place.displayName)
+                }
+            }
+            if let focus = searchFocus, let coordinate = focus.coordinate,
+               !isVisible(focus, stations: stations, chargers: chargers) {
+                let point = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
+                Annotation(focus.title, coordinate: point) {
+                    Button { showMapSearchSelection(focus) } label: {
+                        Image(systemName: focus.icon)
+                            .padding(9)
+                            .background(.regularMaterial, in: Circle())
+                    }
+                    .accessibilityLabel(focus.title)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onMapCameraChange(frequency: .onEnd) { context in
+            visibleCamera = context.camera
+            visibleRegion = context.region
+        }
+        .onChange(of: selectedPin) { _, id in
+            guard let id, let group = groups.first(where: { $0.id == id }) else {
+                clearSelection()
+                return
+            }
+            if let comparison, group.stations.contains(where: { $0.id == comparison.id }) { return }
+            if group.stations.count == 1 {
+                select(group.stations[0])
+            } else {
+                comparison = nil
+                groupChoice = group
+            }
+        }
+    }
+
+    private var recenterButton: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            if locationUnavailable {
+                Text(String(localized: "map.station.location_missing"))
+                    .font(.caption)
+                    .padding(8)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+            }
+            Button {
+                recentering = true
+                locationUnavailable = false
+                let origin = viewModel.snapshot.apiEnvironment
+                let city = viewModel.selectedMunicipality?.ibgeCode
+                Task {
+                    defer { recentering = false }
+                    await viewModel.requestMapLocation()
+                    guard viewModel.snapshot.apiEnvironment == origin, viewModel.selectedMunicipality?.ibgeCode == city else { return }
+                    guard let coord = viewModel.recentMapCoordinate(at: .now) else {
+                        locationUnavailable = true
+                        return
+                    }
+                    cameraPosition = .region(MKCoordinateRegion(
+                        center: coord, span: MKCoordinateSpan(latitudeDelta: 0.04, longitudeDelta: 0.04)
+                    ))
+                }
+            } label: {
+                Image(systemName: "location.fill")
+                    .frame(width: 44, height: 44)
+                    .background(.regularMaterial, in: Circle())
+            }
+            .disabled(recentering)
+            .accessibilityLabel(String(localized: "android.map_guidance_recenter"))
+        }
+        .padding(12)
+    }
+
+    private func listOnlyNotice(_ count: Int) -> some View {
+        HStack {
+            Image(systemName: "info.circle")
+            Text(String(localized: "map.stations_without_pin", defaultValue: "Stations without a map pin: \(count.formatted()). Find them in the list."))
+            Spacer()
+            Button(String(localized: "map.show_list")) {
+                viewModel.selectedTab = .explore
+            }
+            .font(.caption.bold())
+        }
+        .font(.caption)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color.secondary.opacity(0.12))
+    }
+
+    private func stationMapPin(_ group: StationMapGroup) -> some View {
+        let selected = selectedPin == group.id
+        let color = selected ? AbastevoTheme.accentLight : AbastevoTheme.ink
+        return VStack(spacing: -2) {
+            HStack(spacing: 3) {
+                Image(systemName: "fuelpump.fill")
+                if group.stations.count > 1 { Text(group.stations.count.formatted()) }
+            }
+            .font(selected ? .headline : .caption.bold())
+            .foregroundStyle(.white)
+            .padding(selected ? 11 : 7)
+            .background(color, in: Capsule())
+            .overlay(Capsule().stroke(.white, lineWidth: selected ? 3 : 1))
+            Image(systemName: "arrowtriangle.down.fill")
+                .font(.caption2)
+                .foregroundStyle(color)
+        }
+        .shadow(radius: 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(group.title)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : [.isButton])
+        .accessibilityAction { selectedPin = group.id }
+    }
 }
 
+@MainActor
+private func stationSourcePicker(_ selection: Binding<MapStationSource>) -> some View {
+    Picker(String(localized: "android.map_filter_source"), selection: selection) {
+        Text(String(localized: "android.map_source_anp")).tag(MapStationSource.anp)
+        Text(String(localized: "android.map_source_community")).tag(MapStationSource.community)
+    }
+    .pickerStyle(.segmented)
+    .fixedSize(horizontal: true, vertical: false)
+}
+
+/// Non-modal station comparison. A single dossier read supplies all products and both sources.
+@MainActor
+private struct StationMapPanel: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var survey: AnpSurveyModel
+    let seed: StationRecord
+    @Binding var source: MapStationSource
+    @Binding var expanded: Bool
+    let close: () -> Void
+    @StateObject private var dossier = StationDossierModel()
+    @State private var retry = UUID()
+    @State private var route: StationRecord?
+    @State private var report: StationRecord?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private struct Read: Equatable {
+        let origin: String
+        let stationId: String
+        let offline: Bool
+        let retry: UUID
+    }
+
+    private struct Row: Identifiable {
+        let product: FuelProduct
+        let price: MapStationPrice
+        let cached: Date?
+        let downloaded: Bool
+
+        var id: FuelProduct { product }
+    }
+
+    private var read: Read {
+        Read(origin: viewModel.snapshot.apiEnvironment.origin, stationId: seed.id,
+             offline: viewModel.isOfflineSimulation, retry: retry)
+    }
+
+    private var station: StationRecord { dossier.canonicalStation ?? seed }
+    private var fuel: FuelProduct { viewModel.snapshot.selectedFuel }
+    private var notFound: Bool { dossier.identityState == .notFound }
+    private var canRoute: Bool { !notFound && MapStationRoute.pin(for: station) != nil }
+    private var canContribute: Bool { !notFound && CommunityWire.isUuid(station.id) }
+    private var saved: Bool { viewModel.visibleSavedMap.hasStation(station.id) }
+    private var brand: String {
+        let name = station.brand.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? String(localized: "android.station_brand_unknown") : name
+    }
+    private var address: String {
+        let text = station.address.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+        return text.isEmpty ? String(localized: "android.station_missing_address") : text
+    }
+
+    var body: some View {
+        let local = survey.stationWeekPrices(cnpj: station.cnpj)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    let now = max(tick.date, Date())
+                    let rows = prices(local: local, now: now)
+                    let current = rows.first { $0.product == fuel }
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text(brand)
+                            if let metres = distance(at: now) {
+                                Text(String(localized: "android.station_straight_line", defaultValue: "\(metres.formatted()) m straight-line distance"))
+                            }
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        primaryPrice(current, now: now)
+                        actions
+                        if expanded { details(rows, current: current) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(.regularMaterial)
+        .accessibilityAction(.escape) {
+            if expanded { expanded = false } else { close() }
+        }
+        .task(id: seed.id) { await viewModel.refreshAuthorizedMapLocation() }
+        .task(id: read) {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            guard !Task.isCancelled else { return }
+            await dossier.load(seed, on: viewModel)
+        }
+        .sheet(item: $route) { target in
+            NativeRouteSheetView(viewModel: viewModel, station: target, source: source)
+        }
+        .sheet(item: $report, onDismiss: { retry = UUID() }) { target in
+            CapturePriceSheetView(viewModel: viewModel, station: target)
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Capsule()
+                .fill(.secondary)
+                .frame(width: 40, height: 5)
+                .frame(maxWidth: .infinity, minHeight: 22)
+            HStack(spacing: 4) {
+                Text(station.name)
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button { viewModel.toggleSavedStation(station) } label: {
+                    Image(systemName: saved ? "bookmark.fill" : "bookmark")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(saved ? String(localized: "android.map25_favorite_remove") : String(localized: "android.map25_favorite_add"))
+                .disabled(!canRoute || viewModel.currentSavedMapScope == nil)
+                Button(action: close) {
+                    Image(systemName: "xmark").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(String(localized: "android.feed_close"))
+            }
+            if let message = viewModel.savedMapMessage {
+                Text(message).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
+            if abs(drag.translation.height) > abs(drag.translation.width) {
+                expanded = drag.translation.height < 0
+            }
+        })
+    }
+
+    private func distance(at now: Date) -> Int? {
+        guard canRoute, let fix = viewModel.recentMapCoordinate(at: now) else { return nil }
+        let start = CLLocation(latitude: fix.latitude, longitude: fix.longitude)
+        let metres = start.distance(from: CLLocation(latitude: station.latitude, longitude: station.longitude))
+        guard metres.isFinite, metres >= 0 else { return nil }
+        return Int(metres)
+    }
+
+    private func prices(local: [AnpStationWeekPrice], now: Date) -> [Row] {
+        guard !notFound, dossier.matches(seed: seed, origin: read.origin) else { return [] }
+        return FuelProduct.allCases.compactMap { product in
+            switch source {
+            case .anp:
+                if let week = survey.displayWeek,
+                   let price = MapStationPrice.downloaded(local, product: product, week: week) {
+                    return Row(product: product, price: price, cached: nil, downloaded: true)
+                }
+                guard let official = dossier.officialRead,
+                      let price = MapStationPrice.official(official.prices, product: product, week: survey.displayWeek)
+                else { return nil }
+                switch official.source {
+                case .live: return Row(product: product, price: price, cached: nil, downloaded: false)
+                case .cached(let date): return Row(product: product, price: price, cached: date, downloaded: false)
+                case .anpDownload: return nil
+                }
+            case .community:
+                guard let price = MapStationPrice.community(dossier.community[product], now: now) else { return nil }
+                return Row(product: product, price: price, cached: nil, downloaded: false)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func primaryPrice(_ row: Row?, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text([fuel.localizedName, source == .anp ? String(localized: "android.map_source_anp") :
+                  String(localized: "android.map_source_community")].joined(separator: " · "))
+                .font(.subheadline.bold())
+            if let row {
+                Text(amount(row))
+                    .font(.title.bold().monospacedDigit())
+                dateAndCondition(row)
+            } else if dossier.priceState == .loading {
+                ProgressView(String(localized: "android.map_sheet_loading_price"))
+            } else if notFound {
+                Text(String(localized: "station.dossier.not_found"))
+            } else if dossier.priceState == .unavailable {
+                Text(String(localized: "android.map_sheet_price_load_failed"))
+                Button(String(localized: "android.feed_retry")) { retry = UUID() }
+            } else if source == .community, let quote = dossier.community[fuel], quote.availability == .disputed {
+                Text(String(localized: "station.dossier.community_disputed"))
+            } else if source == .community, let quote = dossier.community[fuel],
+                      quote.freshness == "STALE" || quote.expiryDate.map({ $0 <= now }) == true {
+                Text(String(localized: "station.dossier.community_expired"))
+            } else {
+                Text(String(localized: "android.map_sheet_no_price"))
+            }
+        }
+    }
+
+    private func amount(_ row: Row) -> String {
+        let unit = row.product == .cng ? "m³" : row.product.shortUnitLabel
+        return AbastevoTheme.formatBrlMilli(row.price.amountMilli) + " / " + unit
+    }
+
+    private func dateAndCondition(_ row: Row) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text([row.price.observedDay.map(AnpWeekText.day) ?? String(localized: "android.station_date_unknown"),
+                  PriceConditionKind.standard.localizedLabel].joined(separator: " · "))
+            if let date = row.cached {
+                Text(viewModel.cachedLabel(date))
+            }
+            if let week = row.price.week {
+                if row.downloaded { Text(String(localized: "map.station.downloaded")) }
+                if week.endIso < AnpCalendar.localTodayIso() {
+                    Text(String(localized: "android.station_past_survey")).bold()
+                }
+                if expanded { Text(AnpWeekText.range(week)) }
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    private var actions: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        return layout {
+            Button {
+                expanded.toggle()
+            } label: {
+                Label(expanded ? String(localized: "android.station_less") : String(localized: "android.station_details"),
+                      systemImage: expanded ? "chevron.down" : "chevron.up")
+                    .frame(minHeight: 32)
+            }
+            .accessibilityLabel(expanded ? String(localized: "android.station_collapse") : String(localized: "android.station_expand"))
+            .buttonStyle(.bordered)
+            Button { route = station } label: {
+                Label(String(localized: "android.station_directions"), systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AbastevoTheme.accentLight)
+            .disabled(!canRoute)
+        }
+    }
+
+    @ViewBuilder
+    private func details(_ rows: [Row], current: Row?) -> some View {
+        Divider()
+        if let legal = dossier.identity?.secondaryLegalName {
+            Text(legal).font(.subheadline)
+        }
+        Label(address, systemImage: "mappin.and.ellipse")
+        Text(station.pinTier.localizedLabel).font(.caption).foregroundStyle(.secondary)
+        if !canRoute { Text(String(localized: "map.route.destination_unverified")).font(.caption) }
+        ScrollView(.horizontal, showsIndicators: false) { stationSourcePicker($source) }
+        if let current { tankCost(current) }
+        Button { report = station } label: {
+            Label(String(localized: "android.map_sheet_report"), systemImage: "camera")
+                .frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.bordered)
+        .disabled(!canContribute)
+        Text(String(localized: "android.station_more_prices")).font(.headline).accessibilityAddTraits(.isHeader)
+        let others = rows.filter { $0.product != fuel }
+        if others.isEmpty {
+            if dossier.priceState == .loading {
+                ProgressView(String(localized: "android.map_sheet_loading_price"))
+            } else if dossier.priceState == .unavailable && current == nil {
+                Text(String(localized: "android.map_sheet_price_load_failed"))
+            } else {
+                Text(String(localized: "android.station_no_other_prices"))
+            }
+        }
+        ForEach(others) { row in
+            Button { viewModel.selectFuel(row.product) } label: {
+                VStack(alignment: .leading) {
+                    Text(row.product.localizedName).font(.subheadline.bold())
+                    Text(amount(row)).font(.body.monospacedDigit())
+                    dateAndCondition(row)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            Divider()
+        }
+        Button { viewModel.selectedStation = station } label: {
+            Label(String(localized: "android.map_sheet_profile"), systemImage: "building.2")
+                .frame(minHeight: 44)
+        }
+    }
+
+    private func tankCost(_ row: Row) -> some View {
+        ForEach(viewModel.snapshot.vehicles) { vehicle in
+            if let total = MapStationPrice.tankMilli(vehicle: vehicle, product: row.product, unitMilli: row.price.amountMilli) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(String(localized: "android.home_tank_fill_cost_title")).font(.subheadline.bold())
+                    let capacity = (Decimal(vehicle.tankCapacityMilliLiters) / 1_000).formatted()
+                    Text(vehicle.name + " · " + capacity + " L")
+                    Text((Decimal(total) / 1_000).formatted(.currency(code: "BRL").precision(.fractionLength(3))))
+                        .font(.headline.monospacedDigit())
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+@MainActor
 public struct NativeRouteSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     let station: StationRecord
-    @State private var destination: NavigationDestination
+    let source: MapStationSource
+    @State private var destination: NavigationDestination?
 
-    init(viewModel: AppStateViewModel, station: StationRecord) {
+    init(viewModel: AppStateViewModel, station: StationRecord, source: MapStationSource = .anp) {
         self.viewModel = viewModel
         self.station = station
-        _destination = State(initialValue: NavigationDestination(
-            title: station.name, latitude: station.latitude, longitude: station.longitude, allowsWaze: true
-        ))
+        self.source = source
     }
 
     public var body: some View {
-        if station.pinTier.allowsMapPin {
-            ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
-        } else {
-            NavigationStack {
-                ContentUnavailableView(
-                    String(localized: "map.route.destination_unverified"), systemImage: "location.slash"
-                )
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.feed_close")) { dismiss() }
+        Group {
+            if let destination {
+                ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
+            } else {
+                NavigationStack {
+                    Group {
+                        if station.pinTier.allowsMapPin, MapStationRoute.pin(for: station) != nil {
+                            ProgressView(String(localized: "android.map_route_checking_entrance"))
+                        } else {
+                            ContentUnavailableView(
+                                String(localized: "map.route.destination_unverified"), systemImage: "location.slash"
+                            )
+                        }
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(String(localized: "android.feed_close")) { dismiss() }
+                        }
                     }
                 }
             }
         }
+        .task(id: station.id) {
+            guard let pin = MapStationRoute.pin(for: station), destination == nil else { return }
+            let origin = viewModel.snapshot.apiEnvironment
+            let owner = viewModel.currentAccountIdOrNil
+            let entrance = try? await viewModel.socialReadClient().reviewedEntrance(for: station, source: source)
+            guard !Task.isCancelled, viewModel.snapshot.apiEnvironment == origin,
+                  owner == viewModel.currentAccountIdOrNil else { return }
+            let point = entrance ?? pin
+            destination = NavigationDestination(
+                title: station.name, latitude: point.latitude, longitude: point.longitude,
+                allowsWaze: true, approximateEntrance: entrance == nil
+            )
+        }
+        .onChange(of: viewModel.snapshot.apiEnvironment) { _, _ in dismiss() }
+        .onChange(of: viewModel.currentAccountIdOrNil) { _, _ in dismiss() }
     }
 }
