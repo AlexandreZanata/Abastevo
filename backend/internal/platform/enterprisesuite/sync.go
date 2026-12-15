@@ -151,6 +151,13 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 		return err
 	}
 	handlers := []app.Handler{meterHandler, fuelingHandler, expenseHandler, tripStart, tripFinish, tripEvent, tripSubmit, missionResponse, report, run}
+	for _, kind := range []string{fuelapp.CorrectOperation, fuelapp.CancelOperation} {
+		change, err := fuelpg.NewAuthorHandler(kind, fuelingAuthority, jobs.NewUUIDv4)
+		if err != nil {
+			return err
+		}
+		handlers = append(handlers, change)
+	}
 	// EMP-TRIP-011 (EDR-253): pause, resume and cancellation of the member's
 	// own trip at the expected revision; held commands use the same OFFL-008
 	// review items.
@@ -211,6 +218,13 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 	}
 	noAsync[fuelingKey] = map[string]app.FollowupMode{protocol.Accepted: app.NoAsyncFollowup, protocol.Rejected: app.NoAsyncFollowup}
 	noAsync[fuelingKey][protocol.AcceptedForReview] = app.AtomicReview
+	for _, kind := range []string{fuelapp.CorrectOperation, fuelapp.CancelOperation} {
+		key := app.OperationKey{Type: kind, Schema: 1}
+		if _, exists := noAsync[key]; exists {
+			return app.ErrUnavailable
+		}
+		noAsync[key] = map[string]app.FollowupMode{protocol.Accepted: app.NoAsyncFollowup, protocol.Rejected: app.NoAsyncFollowup, protocol.AcceptedForReview: app.AtomicReview}
+	}
 	// EDR-396: direct and fueling costs hold orphan trip references atomically.
 	expenseKey := app.OperationKey{Type: expenseapp.OperationType, Schema: 1}
 	if _, exists := noAsync[expenseKey]; exists {

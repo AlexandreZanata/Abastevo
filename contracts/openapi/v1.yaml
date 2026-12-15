@@ -15666,6 +15666,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
+              properties:
+                include_values:
+                  type: boolean
+                  default: false
+                  description: Include the current correction values without document or reviewer identity.
       responses:
         '200':
           description: Server-recorded state and review sequence for the exact fueling.
@@ -17707,6 +17712,11 @@ paths:
         stored warnings and first review entry with its ACK; changed rights and post-disposal fuelings store nothing
         and stay RETRY/UNAVAILABLE until a held-fueling owner exists. Since EMP-EXP-002 the same transaction stores the
         fueling's one FUEL expense (paid and company amount equal to the paid total); a fueling never commits without it.
+        A soft trip reference on a submitted cost can produce an ORPHAN_REFERENCE review with no expense.
+        The author sends fueling.correct or fueling.cancel with entity.expected_revision and no new references.
+        Only a returned fueling accepts a corrected quantity, paid amount, fill and existing receipt selection.
+        Cancellation requires a submitted or returned fueling. A stale attempt or locked month retains a review
+        with STALE_REVISION or PERIOD_LOCKED. A correction increments the revision. The trip and reading stay linked.
         The expense.submit owner (EMP-EXP-002) stores one DIRECT expense of an asset (v1 categories TOLL, PARKING,
         MAINTENANCE, LEASE, INSURANCE, FINE, OTHER; exact centavos with company_amount <= paid_total) with its ACK at
         entity revision 1, scoped by the asset's unit and cost centre at its instant. FUEL, wrong shapes and draft assets
@@ -17790,9 +17800,11 @@ paths:
           terminal_results:
           - ACCEPTED
           - REJECTED
+          - ACCEPTED_FOR_REVIEW
           followup_by_result:
             ACCEPTED: NO_ASYNC_FOLLOWUP
             REJECTED: NO_ASYNC_FOLLOWUP
+            ACCEPTED_FOR_REVIEW: ATOMIC_REVIEW
         expense.submit:
           schema: 1
           entity_type: expense
@@ -17801,9 +17813,37 @@ paths:
           terminal_results:
           - ACCEPTED
           - REJECTED
+          - ACCEPTED_FOR_REVIEW
           followup_by_result:
             ACCEPTED: NO_ASYNC_FOLLOWUP
             REJECTED: NO_ASYNC_FOLLOWUP
+            ACCEPTED_FOR_REVIEW: ATOMIC_REVIEW
+        fueling.correct:
+          schema: 1
+          entity_type: fueling
+          payload:
+            $ref: '#/components/schemas/EnterpriseFuelingCorrectPayload'
+          terminal_results:
+          - ACCEPTED
+          - REJECTED
+          - ACCEPTED_FOR_REVIEW
+          followup_by_result:
+            ACCEPTED: NO_ASYNC_FOLLOWUP
+            REJECTED: NO_ASYNC_FOLLOWUP
+            ACCEPTED_FOR_REVIEW: ATOMIC_REVIEW
+        fueling.cancel:
+          schema: 1
+          entity_type: fueling
+          payload:
+            $ref: '#/components/schemas/EnterpriseFuelingCancelPayload'
+          terminal_results:
+          - ACCEPTED
+          - REJECTED
+          - ACCEPTED_FOR_REVIEW
+          followup_by_result:
+            ACCEPTED: NO_ASYNC_FOLLOWUP
+            REJECTED: NO_ASYNC_FOLLOWUP
+            ACCEPTED_FOR_REVIEW: ATOMIC_REVIEW
         trip.start:
           schema: 1
           entity_type: trip
@@ -33085,6 +33125,30 @@ components:
         notice_version: notice-2026.11
         notice_in_force_at: '2026-11-01T00:00:00Z'
         data_mode: SYNTHETIC
+    EnterpriseFuelingCorrectPayload:
+      type: object
+      additionalProperties: false
+      required: [quantity, paid_total, fill, receipt_document_id]
+      properties:
+        quantity:
+          type: string
+          pattern: '^([1-9][0-9]{0,8}|1000000000)$'
+        paid_total:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+        receipt_document_id:
+          type: [string, 'null']
+          format: uuid
+          description: An existing stored receipt linked by the author to this fueling. Null keeps existing evidence.
+      example: {quantity: '120000', paid_total: '77880', fill: FULL, receipt_document_id: null}
+    EnterpriseFuelingCancelPayload:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, maxLength: 280}
+      example: {reason: ''}
     EnterpriseFuelingSubmitPayload:
       type: object
       additionalProperties: false
@@ -51841,12 +51905,22 @@ components:
           minimum: 1
         state:
           type: string
-          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
+          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED, CANCELLED]
     EnterpriseOwnFuelingReview:
       type: object
       additionalProperties: false
       required: [fueling_id, revision, sequence, state, reason, recorded_at, data_mode]
       properties:
+        values:
+          type: object
+          additionalProperties: false
+          required: [quantity, paid_centavos, fill, product, unit]
+          properties:
+            quantity: {type: string, pattern: '^([1-9][0-9]{0,8}|1000000000)$'}
+            paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+            fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+            product: {type: string}
+            unit: {type: string, enum: [L, M3, KWH]}
         fueling_id: {type: string, format: uuid}
         revision: {type: integer, format: int64, minimum: 1}
         sequence: {type: integer, format: int64, minimum: 1}
@@ -51857,8 +51931,12 @@ components:
     EnterpriseFuelingReviewView:
       type: object
       additionalProperties: false
-      required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, history, attachments]
+      required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, history, attachments, revision, fill, reading_needs_check]
       properties:
+        revision: {type: integer, format: int64, minimum: 1}
+        fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+        receipt_document_id: {type: string, format: uuid}
+        reading_needs_check: {type: boolean}
         linked_to_trip:
           type: boolean
           description: Present only for a verified trip association in the manager view. No trip identity or route is returned.
@@ -51889,7 +51967,7 @@ components:
           minimum: 1
         state:
           type: string
-          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
+          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED, CANCELLED]
         warnings:
           type: array
           items:
@@ -51903,18 +51981,24 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [sequence, state, kind, recorded_at, reason, warning_notes, fuel_entered_tank]
+            required: [sequence, state, kind, recorded_at, reason, warning_notes, fuel_entered_tank, revision, quantity, paid_centavos, fill, reading_needs_check]
             properties:
+              revision: {type: integer, format: int64, minimum: 1}
+              quantity: {type: string, pattern: '^([1-9][0-9]{0,8}|1000000000)$'}
+              paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+              fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+              receipt_document_id: {type: string, format: uuid}
+              reading_needs_check: {type: boolean}
               sequence:
                 type: integer
                 format: int64
                 minimum: 1
               state:
                 type: string
-                enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
+                enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED, CANCELLED]
               kind:
                 type: string
-                enum: [SUBMIT, OPEN, APPROVE, RETURN, REJECT]
+                enum: [SUBMIT, OPEN, APPROVE, RETURN, REJECT, RESUBMIT, CANCEL]
               recorded_at:
                 type: string
                 format: date-time

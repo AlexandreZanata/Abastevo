@@ -60,7 +60,17 @@ type ReviewPage struct {
 	NextID string
 }
 
+type RevisionEvidence struct {
+	Revision          int64  `json:"revision"`
+	Fill              string `json:"fill"`
+	ReceiptDocumentID string `json:"receipt_document_id,omitempty"`
+	ReadingNeedsCheck bool   `json:"reading_needs_check"`
+}
+
 type ReviewEntry struct {
+	RevisionEvidence
+	Quantity     int64 `json:"quantity,string"`
+	PaidCentavos int64 `json:"paid_centavos,string"`
 	ReviewStatus
 	Kind            review.Kind       `json:"kind"`
 	Reason          string            `json:"reason"`
@@ -75,6 +85,7 @@ type ReviewAttachment struct {
 }
 
 type ReviewView struct {
+	RevisionEvidence
 	LinkedToTrip bool `json:"linked_to_trip,omitempty"`
 	ReviewItem
 	History            []ReviewEntry      `json:"history"`
@@ -83,8 +94,17 @@ type ReviewView struct {
 	SuspectedDuplicate bool               `json:"suspected_duplicate"`
 }
 
+type OwnFuelingValues struct {
+	Product      string `json:"product"`
+	Unit         string `json:"unit"`
+	Quantity     int64  `json:"quantity,string"`
+	PaidCentavos int64  `json:"paid_centavos,string"`
+	Fill         string `json:"fill"`
+}
+
 // OwnReview deliberately omits reviewer notes, evidence and identity.
 type OwnReview struct {
+	Values *OwnFuelingValues `json:"values,omitempty"`
 	ReviewStatus
 	FuelingID  string `json:"fueling_id"`
 	Revision   int64  `json:"revision"`

@@ -137,7 +137,7 @@ func (s ReviewStore) ReadOwnReview(ctx context.Context, scope kernel.OrgScope, a
 			return err
 		}
 		last := view.History[len(view.History)-1]
-		result = app.OwnReview{ReviewStatus: last.ReviewStatus, FuelingID: fueling, Revision: entries[len(entries)-1].Revision,
+		result = app.OwnReview{Values: &app.OwnFuelingValues{Product: view.Product, Unit: view.Unit, Quantity: view.Quantity, PaidCentavos: view.PaidCentavos, Fill: view.Fill}, ReviewStatus: last.ReviewStatus, FuelingID: fueling, Revision: entries[len(entries)-1].Revision,
 			RecordedAt: last.RecordedAt, DataMode: "SYNTHETIC"}
 		if last.Kind == review.Return || last.Kind == review.Reject {
 			result.Reason = last.Reason
@@ -258,6 +258,8 @@ func reviewContext(ctx context.Context, queries *q.Queries, org, fueling string)
 			return nil, app.ReviewView{}, app.ErrUnavailable
 		}
 		entry := app.ReviewEntry{
+			RevisionEvidence: app.RevisionEvidence{Revision: row.Revision, Fill: row.Fill, ReceiptDocumentID: row.ReceiptDocumentID, ReadingNeedsCheck: row.ReadingNeedsCheck},
+			Quantity:         row.Quantity, PaidCentavos: row.PaidCentavos,
 			ReviewStatus: app.ReviewStatus{Sequence: row.Sequence, State: review.State(row.State)}, Kind: review.Kind(row.Kind),
 			RecordedAt: orgtime.FormatInstant(row.RecordedAt.Time), Reason: row.Reason, WarningNotes: notes,
 		}
@@ -271,7 +273,7 @@ func reviewContext(ctx context.Context, queries *q.Queries, org, fueling string)
 	if err != nil {
 		return nil, app.ReviewView{}, app.ErrUnavailable
 	}
-	warnings, err := queries.ListFuelingReviewWarnings(ctx, q.ListFuelingReviewWarningsParams{OrgID: org, FuelingID: fueling})
+	warnings, err := queries.ListFuelingReviewWarnings(ctx, q.ListFuelingReviewWarningsParams{OrgID: org, FuelingID: fueling, Revision: current.Revision()})
 	if err != nil {
 		return nil, app.ReviewView{}, err
 	}
@@ -279,8 +281,9 @@ func reviewContext(ctx context.Context, queries *q.Queries, org, fueling string)
 	if err != nil {
 		return nil, app.ReviewView{}, err
 	}
-	fact := rows[0]
+	fact := rows[len(rows)-1]
 	return entries, app.ReviewView{
+		RevisionEvidence: history[len(history)-1].RevisionEvidence,
 		ReviewItem: app.ReviewItem{
 			ReviewStatus: app.ReviewStatus{Sequence: int64(len(entries)), State: current.State()},
 			FuelingID:    fueling, AssetID: fact.AssetID, ReportingDay: fact.ReportingDay,
@@ -341,7 +344,7 @@ func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope ke
 		entered = pgtype.Bool{Bool: *input.FuelEnteredTank, Valid: true}
 	}
 	return queries.InsertFuelingReviewDecision(ctx, q.InsertFuelingReviewDecisionParams{
-		OrgID: org, FuelingID: fueling, ReviewSequence: view.Sequence + 1, Kind: string(entry.Kind), State: string(entry.State),
+		OrgID: org, FuelingID: fueling, ReviewSequence: view.Sequence + 1, Revision: entry.Revision, Kind: string(entry.Kind), State: string(entry.State),
 		Reason: entry.Reason, Member: member, OperationID: operation, WarningNotes: notes, FuelEnteredTank: entered,
 	})
 }

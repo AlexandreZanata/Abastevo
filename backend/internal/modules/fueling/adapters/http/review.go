@@ -31,6 +31,20 @@ const (
 	WriteReviewPath = "/v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide"
 )
 
+type ownRequest struct {
+	IncludeValues bool `json:"include_values,omitempty"`
+}
+
+func (ownRequest) Credentials() orgapi.Session { return orgapi.Session{} }
+func (r *ownRequest) UnmarshalJSON(raw []byte) error {
+	type plain ownRequest
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return orgapi.Malformed
+	}
+	return httpapi.DecodeJSON(raw, (*plain)(r))
+}
+
 type reviewRequest struct{}
 
 func (reviewRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -131,10 +145,13 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 		return err
 	}
 	if err := registerReview(owned, OwnReadPath, gateway, authorization, false,
-		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, _ reviewRequest) (any, error) {
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, input ownRequest) (any, error) {
 			view, err := service.ReadOwnReview(ctx, p.Scope, actor, p.MembershipID, id)
 			if errors.Is(err, permissions.ErrPermissionDenied) || errors.Is(err, review.ErrForbidden) {
 				return nil, orgapi.MissingPermission("fuel.fueling.read")
+			}
+			if !input.IncludeValues {
+				view.Values = nil
 			}
 			return view, mapReviewError(err)
 		}); err != nil {

@@ -52,8 +52,8 @@ func TestMeterStandaloneContractHasOneExplicitAtomicOwner(t *testing.T) {
 	// trip.mission.respond, EMP-CHECK-003 check.incident.report, EMP-TRIP-011
 	// trip.pause, trip.resume and trip.cancel, EMP-GPS-004 the six
 	// gps.session.* owners and gps.track.batch, EMP-EXP-002 expense.submit
-	// and EMP-CHECK-002 check.run.complete.
-	if json.Unmarshal(raw, &owners) != nil || len(owners) != 20 {
+	// and EMP-CHECK-002 check.run.complete. EMP-FUEL-003 adds the two author commands.
+	if json.Unmarshal(raw, &owners) != nil || len(owners) != 22 {
 		t.Fatal("missing explicit source-owned operation declaration")
 	}
 	owner := owners["meter.reading.record"]

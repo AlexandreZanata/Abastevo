@@ -25,7 +25,7 @@ func TestExpenseSubmitContractIsAnExplicitAtomicOwnerWithExactValues(t *testing.
 		t.Fatal("owners unreadable")
 	}
 	owner, ok := owners["expense.submit"]
-	if !ok || owner.Schema != 1 || owner.Entity != "expense" || owner.Payload.Ref != "#/components/schemas/EnterpriseExpenseSubmitPayload" || len(owner.Results) != 2 || owner.Results[0] != "ACCEPTED" || owner.Results[1] != "REJECTED" || len(owner.Followups) != 2 || owner.Followups["ACCEPTED"] != "NO_ASYNC_FOLLOWUP" || owner.Followups["REJECTED"] != "NO_ASYNC_FOLLOWUP" {
+	if !ok || owner.Schema != 1 || owner.Entity != "expense" || owner.Payload.Ref != "#/components/schemas/EnterpriseExpenseSubmitPayload" || len(owner.Results) != 3 || owner.Results[2] != "ACCEPTED_FOR_REVIEW" || owner.Results[0] != "ACCEPTED" || owner.Results[1] != "REJECTED" || len(owner.Followups) != 3 || owner.Followups["ACCEPTED_FOR_REVIEW"] != "ATOMIC_REVIEW" || owner.Followups["ACCEPTED"] != "NO_ASYNC_FOLLOWUP" || owner.Followups["REJECTED"] != "NO_ASYNC_FOLLOWUP" {
 		t.Fatal("expense owner/outcome drift")
 	}
 	schema := doc.Components.Schemas["EnterpriseExpenseSubmitPayload"]

@@ -175,3 +175,46 @@ test('BUC-EMP-344: only a confirmed link is advertised, without exposing the tri
   assert.doesNotMatch(JSON.stringify(scoped),new RegExp(uuid(37)));
   assert.throws(()=>parseFuel({...data,linked_to_trip:'true'},id));
 });
+
+function correctedFuel() {
+  const before = {quantity: row.quantity, paid_centavos:row.paid_centavos, revision:1, fill:'FULL'};
+  const after = {quantity:'148000',paid_centavos:'96052', revision:2, fill:'PARTIAL',receipt_document_id:receipt};
+  const history = [ ...current.history, entry(3,'RETURN','RETURNED','Confira o volume'),
+    entry(4,'RESUBMIT','SUBMITTED'), entry(5,'OPEN','IN_REVIEW'), entry(6,'APPROVE','APPROVED') ]
+    .map((step,i)=>({...step,...(i<3?before:after)}));
+  return {...first,...after,sequence:6,state:'APPROVED',history};
+}
+
+test('UC-FUEL-03: compare both revisions and preserve the selected receipt without changing the decision sequence', () => {
+  const value = parseFuel(correctedFuel(),id);
+  assert.equal(value.revision,6);
+  assert.equal(value.version,2);
+  assert.equal(value.history[2].paid,'97350');
+  assert.equal(value.history[2].reason,'Confira o volume');
+  assert.equal(value.history[3].quantity,'148000');
+  assert.equal(value.history[3].document,1);
+  assert.equal(value.history[3].fill,'PARTIAL');
+  assert.equal(value.paid,'96052');
+  for (const storage_state of ['REPLACED','DELETED','QUARANTINED']) {
+    const archived = { ...correctedFuel(), attachments: [{ document_id: receipt, storage_state }] };
+    assert.equal(parseFuel(archived,id).history[3].document,1);
+  }
+  for (const [idx,patch] of [[1,{paid_centavos:'1'}],[3,{revision:9}],[3,{kind:'SUBMIT'}],
+    [4,{quantity:'141000'}],[3,{receipt_document_id:uuid(20)}],[4,{fill:'INVALID'}],
+    [3,{kind:'CANCEL'}],[0,{revision:undefined}],[4,{kind:'APPROVE'}]]) {
+    const bad = correctedFuel();
+    Object.assign(bad.history[idx],patch);
+    assert.throws(()=>parseFuel(bad,id));
+  }
+  assert.throws(()=>parseFuel({...correctedFuel(),paid_centavos:'0'},id));
+});
+
+test('UC-FUEL-04: only the author can cancel a submitted or returned fueling before analysis', () => {
+  const data = correctedFuel();
+  for (const count of [1,3]) {
+    const last = {...data.history[0], ...entry(count+1,'CANCEL','CANCELLED','Registro incorreto')};
+    const cancelled = {...first, revision:1,fill:'FULL',state:'CANCELLED',sequence:count+1,history:[...data.history.slice(0,count),last]};
+    assert.equal(parseFuel(cancelled,id).review,'CANCELLED');
+    assert.throws(()=>parseFuel({...cancelled,sequence:3,history:[...data.history.slice(0,2),{...last,sequence:3}]},id));
+  }
+});

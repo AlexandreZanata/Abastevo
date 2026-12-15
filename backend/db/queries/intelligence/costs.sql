@@ -7,8 +7,8 @@ WITH params AS (
 )
 SELECT e.id::text AS id,e.origin_kind,COALESCE(d.category,e.category)::text AS category,
  COALESCE(e.asset_id::text,'')::text AS asset_id,e.reporting_day::text AS reporting_day,e.occurred_at,
- COALESCE(d.paid_centavos,e.paid_centavos)::bigint AS paid_centavos,
- COALESCE(d.company_centavos,e.company_centavos)::bigint AS company_centavos,
+ COALESCE(d.paid_centavos,f.corrected_paid_centavos,e.paid_centavos)::bigint AS paid_centavos,
+ COALESCE(d.company_centavos,f.corrected_paid_centavos,e.company_centavos)::bigint AS company_centavos,
  COALESCE(d.state,f.state,e.review_state)::text AS review_state,COALESCE(e.unit_id::text,'')::text AS unit_id,e.occurred_submicro
 FROM params p JOIN org_expenses e ON e.org_id=p.org_id
 LEFT JOIN LATERAL (
@@ -17,8 +17,8 @@ LEFT JOIN LATERAL (
  ORDER BY h.sequence DESC LIMIT 1
 ) d ON true
 LEFT JOIN LATERAL (
- SELECT h.state FROM org_fueling_review_entries h
- WHERE e.origin_kind='FUELING' AND (h.org_id,h.fueling_id,h.revision)=(e.org_id,e.fueling_id,e.source_revision) AND h.recorded_at<=p.cutoff
+ SELECT h.state,h.corrected_paid_centavos FROM org_fueling_review_entries h
+ WHERE e.origin_kind='FUELING' AND (h.org_id,h.fueling_id)=(e.org_id,e.fueling_id) AND h.recorded_at<=p.cutoff
  ORDER BY h.sequence DESC LIMIT 1
 ) f ON true
 WHERE e.received_at<=p.cutoff AND e.occurred_at<=p.cutoff
@@ -34,8 +34,9 @@ WHERE x.operating_cost AND x.created_at<=p.cutoff AND x.occurred_at<=p.cutoff
 -- Do not filter out pending, invalid or unmeasured fuelings before checking
 -- intervals. The entire span must be proven. Internal stock has no linked
 -- fleet reading and therefore breaks a span but still contributes volume.
-SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,f.quantity,f.paid_centavos,
- f.fill,h.state,f.occurred_at,f.occurred_submicro,
+SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,COALESCE(h.corrected_quantity,f.quantity)::bigint AS quantity,
+ COALESCE(h.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
+ COALESCE(h.corrected_fill,f.fill)::text AS fill,h.state,f.occurred_at,f.occurred_submicro,
  COALESCE(r.value,0)::bigint AS reading,
  COALESCE(org_meter_reading_segment(f.org_id,f.meter_id,f.reading_id)::text,'')::text AS segment_id,
  COALESCE(m.kind='HOUR_METER',false)::boolean AS hour_meter,
@@ -49,13 +50,13 @@ SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,f.quantity
 FROM org_fuelings f
 JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
 JOIN LATERAL (
- SELECT a.state,a.fuel_entered_tank FROM org_fueling_review_entries a
- WHERE (a.org_id,a.fueling_id,a.revision)=(f.org_id,f.id,f.revision) ORDER BY a.sequence DESC LIMIT 1
+ SELECT a.state,a.fuel_entered_tank,a.corrected_quantity,a.corrected_paid_centavos,a.corrected_fill FROM org_fueling_review_entries a
+ WHERE (a.org_id,a.fueling_id)=(f.org_id,f.id) ORDER BY a.sequence DESC LIMIT 1
 ) h ON true
 LEFT JOIN org_meter_readings r ON (r.org_id,r.meter_id,r.id)=(f.org_id,f.meter_id,f.reading_id)
 LEFT JOIN org_meters m ON (m.org_id,m.id)=(f.org_id,f.meter_id)
 WHERE f.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR f.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
- AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
+ AND h.state<>'CANCELLED' AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
 UNION ALL
 SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_centavos,x.fill,x.review_state,
  x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,false,true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text

@@ -7,7 +7,7 @@ export const REVIEW = { DRAFT: 'Rascunho', SUBMITTED: 'Aguardando análise', IN_
 export const RESULT = { OPEN: 'IN_REVIEW', APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
 export const STEP = { SUBMIT: 'Enviado', OPEN: 'Análise iniciada', RESUBMIT: 'Reenviado', AMEND: 'Correção proposta', APPROVE: 'Aprovação', REJECT: 'Rejeição', RETURN: 'Devolução para correção' };
 export type Decision = Exclude<keyof typeof RESULT, 'OPEN'>;
-export type Review = keyof typeof REVIEW;
+export type Review = keyof typeof REVIEW | 'CANCELLED';
 export const pending = (state: Review): boolean => state === 'SUBMITTED' || state === 'IN_REVIEW';
 export function validReason(v: unknown, required = true): v is string {
   return typeof v === 'string' && (!required && v === '' || v.trim() !== '') && !/[\p{Cc}\p{Cs}]/u.test(v) && [...v].length <= 280;

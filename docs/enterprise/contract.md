@@ -9754,3 +9754,24 @@ operator path; it does not enable anything by itself.
   A different operator, a replacement session, concurrent denial, revocation,
   audit failure and replay of an earlier diagnostic cannot release results.
   A malformed file rejected before a batch exists remains outside this flow.
+
+### Signed corrections and cancellations of fuelings
+
+- **B-BR-EMP-635 — Keep the author's revision and one expense.**
+  The original account, membership and canonical employee must match a
+  signed author command under current authority. Serialize against reviewer
+  decisions and the reporting month. A correction of a returned fueling
+  increments the revision. Carry the original structural tags, product,
+  price terms, trip link and reading forward. The new quantity, paid total,
+  fill and optional stored receipt selection determine the next review.
+  Require warning evidence for that revision and preserve every prior
+  decision. Use its approved amount once in budgets, costs and reconciliation.
+  Cancellation before review or after return retains and flags the reading.
+  A locked month or stale command retains the sealed attempt only for review.
+- **BUC-EMP-346 — Resubmit a corrected fueling or cancel before approval.**
+  A driver reads the return reason, corrects the entered quantity and amount,
+  and signs a change using the current revision. A duplicate send returns
+  the original acknowledgement. A subsequent opening and decision refer to
+  the new values. A different actor cannot change the source. A previously
+  approved item stays closed. The status read remains compatible with older
+  devices. See [UC-FUEL-03 and UC-FUEL-04](modules/fuelings.md).

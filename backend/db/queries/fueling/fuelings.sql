@@ -46,12 +46,14 @@ SELECT f.id::text AS id,f.operation_id::text AS operation_id,f.payload_digest,f.
  f.missing_reading_reason,COALESCE(f.unit_id::text,'')::text AS unit_id,COALESCE(f.cost_centre_id::text,'')::text AS cost_centre_id,
  f.gross_centavos,f.expected_centavos,f.difference_centavos,f.derived_price_milli_brl,f.review_state,f.revision,
  COALESCE((SELECT array_agg(w.code ORDER BY w.code) FROM org_fueling_warnings w WHERE w.org_id=f.org_id AND w.fueling_id=f.id AND w.revision=f.revision),'{}')::text[] AS warnings,
- COALESCE((SELECT r.state FROM org_fueling_review_entries r WHERE r.org_id=f.org_id AND r.fueling_id=f.id ORDER BY r.sequence DESC LIMIT 1),'')::text AS review_entry_state
+ COALESCE((SELECT r.state FROM org_fueling_review_entries r WHERE r.org_id=f.org_id AND r.fueling_id=f.id AND r.sequence=1),'')::text AS review_entry_state
 FROM org_fuelings f WHERE f.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND f.id=CAST(sqlc.arg(id)::text AS uuid);
 
 -- name: FuelingReviewStateByReading :many
 -- EMP-METER-004 (B-BR-EMP-290): the review state of the fueling that carries a reading.
-SELECT review_state FROM org_fuelings WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND reading_id=CAST(sqlc.arg(reading_id)::text AS uuid);
+SELECT (SELECT r.state FROM org_fueling_review_entries r WHERE (r.org_id,r.fueling_id)=(f.org_id,f.id)
+ ORDER BY r.sequence DESC LIMIT 1)::text AS review_state
+FROM org_fuelings f WHERE f.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND f.reading_id=CAST(sqlc.arg(reading_id)::text AS uuid);
 
 -- name: FuelingDocumentAuthor :one
 -- EMP-FUEL-011 (EDR-297): the authoring membership of one stored fueling, the

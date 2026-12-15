@@ -165,6 +165,10 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 	open := cmd("OPEN", 1)
 	call(author, path+"decide", open, 409, "SELF_APPROVAL", "")
 	call(owner, path+"decide", open, 200, "", "")
+	// A later review must not invalidate the original signed receipt.
+	if replay, e := x.process(t, x.syncFixtureState, op); e != nil || !bytes.Equal(replay.CanonicalBytes(), duplicate.CanonicalBytes()) {
+		t.Fatal("opening the review changed the submission receipt", e)
+	}
 	locked := transition(period.ActionClose, 1, "")
 	if call(owner, path+"decide", open, 200, "", "")["replayed"] != true {
 		t.Fatal("locking invalidated an authorized replay")

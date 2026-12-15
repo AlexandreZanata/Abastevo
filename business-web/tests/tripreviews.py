@@ -38,6 +38,22 @@ class Reviews(Synthetic):
         self.fuel_history = [event(1, "SUBMIT", "SUBMITTED", warning_notes={}, fuel_entered_tank=None)]
         self.operations = set()
 
+    def corrected(self, cancel=False):
+        before = dict(quantity="150000", paid_centavos="97350", revision=1, fill="FULL")
+        after = dict(quantity="148000", paid_centavos="96052", revision=2, fill="PARTIAL", receipt_document_id=STORED)
+        self.fuel_history = [
+            event(i, kind, state, reason, warning_notes={}, fuel_entered_tank=None, **(before if i < 4 else after))
+            for i, (kind, state, reason) in enumerate([
+                ("SUBMIT", "SUBMITTED", ""), ("OPEN", "IN_REVIEW", ""),
+                ("RETURN", "RETURNED", "Confira a quantidade"), ("RESUBMIT", "SUBMITTED", "")
+            ], 1)
+        ]
+        self.fuel.update(after, state="SUBMITTED", sequence=4)
+        if cancel:
+            self.fuel.update(state="CANCELLED", sequence=5, reading_needs_check=True)
+            self.fuel_history.append(event(5, "CANCEL", "CANCELLED", "Outro veículo", warning_notes={},
+                                           fuel_entered_tank=None, reading_needs_check=True, **after))
+
     def answer(self, path, body, csrf):
         if path == "/v1/org-access/contexts/list":
             return 200, dict(account_id=ACCOUNT, organizations=self.companies, next_after_org_id="")
@@ -84,7 +100,9 @@ class Reviews(Synthetic):
                 assert body["warning_notes"]["ARITHMETIC_MISMATCH"]
             state = {"OPEN": "IN_REVIEW", "APPROVE": "APPROVED"}[kind]
             self.fuel.update(state=state, sequence=self.fuel["sequence"] + 1)
-            self.fuel_history.append(event(self.fuel["sequence"], kind, state, warning_notes=body.get("warning_notes", {}), fuel_entered_tank=None))
+            values = {key: self.fuel[key] for key in ("quantity", "paid_centavos", "revision", "fill", "receipt_document_id")}
+            self.fuel_history.append(event(self.fuel["sequence"], kind, state, warning_notes=body.get("warning_notes", {}),
+                                           fuel_entered_tank=None, **values))
             return 200, dict(state=state, sequence=self.fuel["sequence"], replayed=False)
         return error(404, "NOT_FOUND")
 
@@ -151,6 +169,15 @@ def exercise(browser, origin, screenshots):
         page.locator("#fuels-attachments button").click()
     assert download.value.suggested_filename == "comprovante-1.jpg"
     assert Path(download.value.path()).read_bytes() == b"\xff\xd8\xff\xd9"
+    api.corrected()
+    page.locator("#fuels-list button").click()
+    expect(page.locator("#fuels-heading")).to_contain_text("versão 2")
+    expect(page.locator("#fuels-list li")).to_contain_text("960,52")
+    expect(page.locator("#fuels-history")).to_contain_text("973,50")
+    expect(page.locator("#fuels-history")).to_contain_text("Confira a quantidade")
+    expect(page.locator("#fuels-history li").last).to_contain_text("148 L")
+    expect(page.locator("#fuels-history li").last).to_contain_text("Comprovante 1")
+    expect(page.locator("#fuels-fields")).to_contain_text("Parcial")
     page.locator("#fuels-begin").click()
     page.locator("#fuels-action").select_option("APPROVE")
     page.locator("#fuels-decision button").click()
@@ -166,6 +193,14 @@ def exercise(browser, origin, screenshots):
     expect(page.locator("#fuels-decision")).to_be_hidden()
     assert len(api.operations) == 3
     viewport_checks(page, "fuels", screenshots)
+    api.corrected(cancel=True)
+    page.locator("#fuels-all").click()
+    expect(page.locator("#fuels-list li")).to_contain_text("Cancelado")
+    page.locator("#fuels-list button").click()
+    expect(page.locator("#fuels-fields")).to_contain_text("Confira a leitura")
+    expect(page.locator("#fuels-history")).to_contain_text("Outro veículo")
+    expect(page.locator("#fuels-begin")).to_be_hidden()
+    expect(page.locator("#fuels-decision")).to_be_hidden()
     assert not any(raw in page.content() for raw in ["cap-synthetic-PRIVATE", "/9j/2Q=="])
     page.locator("#organization-select").select_option(SECOND)
     page.locator("#organization-open").click()

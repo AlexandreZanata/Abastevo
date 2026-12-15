@@ -113,6 +113,11 @@ sql:
       - db/migrations/000276_organization_telematics_evidence.sql
       - db/migrations/000277_organization_fuel_card_statements.sql
       - db/migrations/000285_organization_fleet_webhooks.sql
+      - db/migrations/000279_organization_fueling_review_decisions.sql
+      - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000315_organization_fueling_author.sql
     gen:
       go:
         package: orgconnector
@@ -907,6 +912,10 @@ sql:
       - db/migrations/000245_organization_fueling_document_links.sql
       - db/migrations/000278_organization_held_fuelings.sql
       - db/migrations/000279_organization_fueling_review_decisions.sql
+      - db/migrations/000203_finance_periods.sql
+      - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000315_organization_fueling_author.sql
     gen:
       go:
         package: fueling
@@ -1008,6 +1017,8 @@ sql:
       - db/migrations/000259_organization_f6_management_intelligence.sql
       - db/migrations/000279_organization_fueling_review_decisions.sql
       - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000315_organization_fueling_author.sql
     gen:
       go:
         package: intelligence

@@ -114,11 +114,12 @@ func (q *Queries) FuelingReviewPeople(ctx context.Context, arg FuelingReviewPeop
 }
 
 const fuelingReviewQueue = `-- name: FuelingReviewQueue :many
-SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,f.quantity,f.paid_centavos,
+SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
+       COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
        COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state
 FROM org_fuelings f
 JOIN LATERAL (
-    SELECT h.sequence,h.state FROM org_fueling_review_entries h
+    SELECT h.sequence,h.state,h.corrected_quantity,h.corrected_paid_centavos FROM org_fueling_review_entries h
     WHERE (h.org_id,h.fueling_id)=(f.org_id,f.id)
     ORDER BY h.sequence DESC LIMIT 1
 ) r ON true
@@ -189,9 +190,9 @@ const insertFuelingReviewDecision = `-- name: InsertFuelingReviewDecision :exec
 INSERT INTO org_fueling_review_entries(
     org_id,fueling_id,sequence,kind,revision,state,reason,actor_membership_id,operation_id,warning_notes,fuel_entered_tank
 ) VALUES(
-    $1::text::uuid,$2::text::uuid,$3::bigint,$4::text,1,
-    $5::text,$6::text,$7::text::uuid,$8::text::uuid,
-    $9::jsonb,$10::boolean
+    $1::text::uuid,$2::text::uuid,$3::bigint,$4::text,$5::bigint,
+    $6::text,$7::text,$8::text::uuid,$9::text::uuid,
+    $10::jsonb,$11::boolean
 )
 `
 
@@ -200,6 +201,7 @@ type InsertFuelingReviewDecisionParams struct {
 	FuelingID       string      `json:"fueling_id"`
 	ReviewSequence  int64       `json:"review_sequence"`
 	Kind            string      `json:"kind"`
+	Revision        int64       `json:"revision"`
 	State           string      `json:"state"`
 	Reason          string      `json:"reason"`
 	Member          string      `json:"member"`
@@ -214,6 +216,7 @@ func (q *Queries) InsertFuelingReviewDecision(ctx context.Context, arg InsertFue
 		arg.FuelingID,
 		arg.ReviewSequence,
 		arg.Kind,
+		arg.Revision,
 		arg.State,
 		arg.Reason,
 		arg.Member,
@@ -226,7 +229,10 @@ func (q *Queries) InsertFuelingReviewDecision(ctx context.Context, arg InsertFue
 
 const listFuelingReviewEntries = `-- name: ListFuelingReviewEntries :many
 SELECT r.sequence,r.kind,r.revision,r.state,r.reason,r.recorded_at,r.warning_notes,r.fuel_entered_tank,
-       f.asset_id::text AS asset_id,f.product,f.unit,f.quantity,f.paid_centavos,
+       f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
+       COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
+       COALESCE(r.corrected_fill,f.fill)::text AS fill,COALESCE(r.receipt_document_id::text,'')::text AS receipt_document_id,
+       r.reading_needs_check,
        COALESCE(e.reporting_day::text,'')::text AS reporting_day
 FROM org_fueling_review_entries r
 JOIN org_fuelings f ON (f.org_id,f.id)=(r.org_id,r.fueling_id)
@@ -241,20 +247,23 @@ type ListFuelingReviewEntriesParams struct {
 }
 
 type ListFuelingReviewEntriesRow struct {
-	Sequence        int64              `json:"sequence"`
-	Kind            string             `json:"kind"`
-	Revision        int64              `json:"revision"`
-	State           string             `json:"state"`
-	Reason          string             `json:"reason"`
-	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
-	WarningNotes    []byte             `json:"warning_notes"`
-	FuelEnteredTank pgtype.Bool        `json:"fuel_entered_tank"`
-	AssetID         string             `json:"asset_id"`
-	Product         string             `json:"product"`
-	Unit            string             `json:"unit"`
-	Quantity        int64              `json:"quantity"`
-	PaidCentavos    int64              `json:"paid_centavos"`
-	ReportingDay    string             `json:"reporting_day"`
+	Sequence          int64              `json:"sequence"`
+	Kind              string             `json:"kind"`
+	Revision          int64              `json:"revision"`
+	State             string             `json:"state"`
+	Reason            string             `json:"reason"`
+	RecordedAt        pgtype.Timestamptz `json:"recorded_at"`
+	WarningNotes      []byte             `json:"warning_notes"`
+	FuelEnteredTank   pgtype.Bool        `json:"fuel_entered_tank"`
+	AssetID           string             `json:"asset_id"`
+	Product           string             `json:"product"`
+	Unit              string             `json:"unit"`
+	Quantity          int64              `json:"quantity"`
+	PaidCentavos      int64              `json:"paid_centavos"`
+	Fill              string             `json:"fill"`
+	ReceiptDocumentID string             `json:"receipt_document_id"`
+	ReadingNeedsCheck bool               `json:"reading_needs_check"`
+	ReportingDay      string             `json:"reporting_day"`
 }
 
 func (q *Queries) ListFuelingReviewEntries(ctx context.Context, arg ListFuelingReviewEntriesParams) ([]ListFuelingReviewEntriesRow, error) {
@@ -280,6 +289,9 @@ func (q *Queries) ListFuelingReviewEntries(ctx context.Context, arg ListFuelingR
 			&i.Unit,
 			&i.Quantity,
 			&i.PaidCentavos,
+			&i.Fill,
+			&i.ReceiptDocumentID,
+			&i.ReadingNeedsCheck,
 			&i.ReportingDay,
 		); err != nil {
 			return nil, err
@@ -293,18 +305,18 @@ func (q *Queries) ListFuelingReviewEntries(ctx context.Context, arg ListFuelingR
 }
 
 const listFuelingReviewWarnings = `-- name: ListFuelingReviewWarnings :many
-SELECT code FROM org_fueling_warnings
-WHERE (org_id,fueling_id,revision)=($1::text::uuid,$2::text::uuid,1)
-ORDER BY code
+SELECT unnest(org_fueling_warning_codes($1::text::uuid,$2::text::uuid,
+  $3::bigint))::text AS code ORDER BY code
 `
 
 type ListFuelingReviewWarningsParams struct {
 	OrgID     string `json:"org_id"`
 	FuelingID string `json:"fueling_id"`
+	Revision  int64  `json:"revision"`
 }
 
 func (q *Queries) ListFuelingReviewWarnings(ctx context.Context, arg ListFuelingReviewWarningsParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, listFuelingReviewWarnings, arg.OrgID, arg.FuelingID)
+	rows, err := q.db.Query(ctx, listFuelingReviewWarnings, arg.OrgID, arg.FuelingID, arg.Revision)
 	if err != nil {
 		return nil, err
 	}

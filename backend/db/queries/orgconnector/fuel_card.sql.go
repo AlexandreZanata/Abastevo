@@ -93,7 +93,9 @@ SELECT f.id::text AS id
 FROM org_fuelings f
 WHERE (f.org_id,f.id)=($1::text::uuid,$2::text::uuid)
   AND f.payer='COMPANY' AND f.payment_method='FUEL_CARD'
-  AND (f.occurred_at,f.occurred_submicro,f.paid_centavos)=(
+  AND (f.occurred_at,f.occurred_submicro,COALESCE((
+      SELECT r.corrected_paid_centavos FROM org_fueling_review_entries r
+      WHERE (r.org_id,r.fueling_id)=(f.org_id,f.id) ORDER BY r.sequence DESC LIMIT 1),f.paid_centavos))=(
       $3::timestamptz,$4::smallint,$5::bigint)
   AND (SELECT e.state FROM org_fueling_review_entries e WHERE (e.org_id,e.fueling_id)=(f.org_id,f.id)
        ORDER BY e.sequence DESC LIMIT 1)='APPROVED'

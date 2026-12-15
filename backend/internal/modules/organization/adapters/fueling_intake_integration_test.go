@@ -640,17 +640,31 @@ func TestFuelingSchemaIsForcedRLSAndInsertOnly(t *testing.T) {
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_fuelings,org_fueling_warnings,org_fueling_review_entries,org_expenses,org_document_links,org_expense_review_entries TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_card_statement_lines,org_trip_cost_links TO "+role); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_card_statement_lines,org_trip_cost_links,org_fueling_change_holds TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	for _, statement := range []string{`UPDATE org_fuelings SET paid_centavos=97350`, `DELETE FROM org_fuelings`, `TRUNCATE org_fuelings CASCADE`, `UPDATE org_fueling_review_entries SET state='SUBMITTED'`, `DELETE FROM org_fueling_warnings`, `TRUNCATE org_fueling_review_entries`} {
+	// Change holds reference the review entries, so a plain TRUNCATE stops at
+	// that foreign key (0A000). CASCADE gets past it and must still meet the
+	// insert-only guard (55000): neither protection stands in for the other.
+	const guard, reference = "55000", "0A000"
+	for _, refused := range []struct{ statement, state string }{
+		{`UPDATE org_fuelings SET paid_centavos=97350`, guard},
+		{`DELETE FROM org_fuelings`, guard},
+		{`TRUNCATE org_fuelings CASCADE`, guard},
+		{`UPDATE org_fueling_review_entries SET state='SUBMITTED'`, guard},
+		{`DELETE FROM org_fueling_review_entries`, guard},
+		{`DELETE FROM org_fueling_warnings`, guard},
+		{`TRUNCATE org_fueling_review_entries`, reference},
+		{`TRUNCATE org_fueling_review_entries CASCADE`, guard},
+		{`TRUNCATE org_fueling_change_holds`, guard},
+	} {
 		err := database.WithOrgTx(t.Context(), x.f.Runtime, x.scope, func(tx pgx.Tx) error {
-			_, err := tx.Exec(t.Context(), statement)
+			_, err := tx.Exec(t.Context(), refused.statement)
 			return err
 		})
 		var pe interface{ SQLState() string }
-		if !errors.As(err, &pe) || pe.SQLState() != "55000" {
-			t.Fatal("fueling history accepted ordinary maintenance", statement, err)
+		if !errors.As(err, &pe) || pe.SQLState() != refused.state {
+			t.Fatal("fueling history accepted ordinary maintenance", refused.statement, err)
 		}
 	}
 	x.accepted(t, op, ack, nil, 0, 1)

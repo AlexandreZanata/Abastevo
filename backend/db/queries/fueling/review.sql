@@ -14,7 +14,10 @@ WHERE (f.org_id,f.id)=(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::te
 
 -- name: ListFuelingReviewEntries :many
 SELECT r.sequence,r.kind,r.revision,r.state,r.reason,r.recorded_at,r.warning_notes,r.fuel_entered_tank,
-       f.asset_id::text AS asset_id,f.product,f.unit,f.quantity,f.paid_centavos,
+       f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
+       COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
+       COALESCE(r.corrected_fill,f.fill)::text AS fill,COALESCE(r.receipt_document_id::text,'')::text AS receipt_document_id,
+       r.reading_needs_check,
        COALESCE(e.reporting_day::text,'')::text AS reporting_day
 FROM org_fueling_review_entries r
 JOIN org_fuelings f ON (f.org_id,f.id)=(r.org_id,r.fueling_id)
@@ -32,11 +35,12 @@ ORDER BY l.document_id;
 -- name: FuelingReviewQueue :many
 -- The signed fact stays SUBMITTED forever. Only its latest review entry
 -- reflects the decision. The primary key keeps the page stable as it changes.
-SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,f.quantity,f.paid_centavos,
+SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
+       COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
        COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state
 FROM org_fuelings f
 JOIN LATERAL (
-    SELECT h.sequence,h.state FROM org_fueling_review_entries h
+    SELECT h.sequence,h.state,h.corrected_quantity,h.corrected_paid_centavos FROM org_fueling_review_entries h
     WHERE (h.org_id,h.fueling_id)=(f.org_id,f.id)
     ORDER BY h.sequence DESC LIMIT 1
 ) r ON true
@@ -51,9 +55,8 @@ SELECT sequence,state FROM org_fueling_review_entries
 WHERE (org_id,fueling_id,operation_id)=(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid,sqlc.arg('operation_id')::text::uuid);
 
 -- name: ListFuelingReviewWarnings :many
-SELECT code FROM org_fueling_warnings
-WHERE (org_id,fueling_id,revision)=(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid,1)
-ORDER BY code;
+SELECT unnest(org_fueling_warning_codes(sqlc.arg(org_id)::text::uuid,sqlc.arg(fueling_id)::text::uuid,
+  sqlc.arg(revision)::bigint))::text AS code ORDER BY code;
 
 -- name: FuelingReviewDuplicatePending :one
 SELECT org_fueling_duplicate_pending(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid)::boolean AS pending;
@@ -62,7 +65,7 @@ SELECT org_fueling_duplicate_pending(sqlc.arg('org_id')::text::uuid,sqlc.arg('fu
 INSERT INTO org_fueling_review_entries(
     org_id,fueling_id,sequence,kind,revision,state,reason,actor_membership_id,operation_id,warning_notes,fuel_entered_tank
 ) VALUES(
-    sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid,sqlc.arg('review_sequence')::bigint,sqlc.arg('kind')::text,1,
+    sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid,sqlc.arg('review_sequence')::bigint,sqlc.arg('kind')::text,sqlc.arg('revision')::bigint,
     sqlc.arg('state')::text,sqlc.arg('reason')::text,sqlc.arg('member')::text::uuid,sqlc.arg('operation_id')::text::uuid,
     sqlc.arg('warning_notes')::jsonb,sqlc.narg('fuel_entered_tank')::boolean
 );

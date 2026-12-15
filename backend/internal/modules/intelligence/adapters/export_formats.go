@@ -374,10 +374,15 @@ func produceFuelingStatementPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sin
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, asset_id::text, product, unit, quantity, paid_centavos, occurred_at, source_kind
 		FROM (
-		  SELECT id, asset_id, product, unit, quantity, paid_centavos, occurred_at, 'EXTERNAL' AS source_kind FROM org_fuelings WHERE org_id=$1::uuid
+		  SELECT f.id,f.asset_id,f.product,f.unit,COALESCE(h.corrected_quantity,f.quantity) AS quantity,
+		         COALESCE(h.corrected_paid_centavos,f.paid_centavos) AS paid_centavos,f.occurred_at,'EXTERNAL' AS source_kind
+		  FROM org_fuelings f JOIN LATERAL (
+		    SELECT r.state,r.corrected_quantity,r.corrected_paid_centavos FROM org_fueling_review_entries r
+		    WHERE (r.org_id,r.fueling_id)=(f.org_id,f.id) AND r.recorded_at<=$2 ORDER BY r.sequence DESC LIMIT 1
+		  ) h ON true WHERE f.org_id=$1::uuid AND f.occurred_at<=$2 AND h.state='APPROVED'
 		  UNION ALL
-		  SELECT id, asset_id, product, unit, quantity_milli AS quantity, cost_centavos AS paid_centavos, occurred_at, 'INTERNAL_TANK' AS source_kind FROM org_internal_fuelings WHERE org_id=$1::uuid AND review_state='APPROVED'
-		) s ORDER BY occurred_at DESC, id LIMIT 200`, org)
+		  SELECT id, asset_id, product, unit, quantity_milli AS quantity, cost_centavos AS paid_centavos, occurred_at, 'INTERNAL_TANK' AS source_kind FROM org_internal_fuelings WHERE org_id=$1::uuid AND occurred_at<=$2 AND review_state='APPROVED'
+		) s ORDER BY occurred_at DESC, id LIMIT 200`, org, asOf)
 	if err != nil {
 		return err
 	}
