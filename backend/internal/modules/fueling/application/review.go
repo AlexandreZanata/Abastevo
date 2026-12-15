@@ -87,6 +87,10 @@ type ReviewAttachment struct {
 type ReviewView struct {
 	RevisionEvidence
 	LinkedToTrip bool `json:"linked_to_trip,omitempty"`
+	// Who paid and how, as the author recorded: the reviewer decides a company
+	// cost or an employee reimbursement from it.
+	Payer         string `json:"payer,omitempty"`
+	PaymentMethod string `json:"payment_method,omitempty"`
 	ReviewItem
 	History            []ReviewEntry      `json:"history"`
 	Attachments        []ReviewAttachment `json:"attachments"`

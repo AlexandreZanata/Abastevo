@@ -51950,6 +51950,13 @@ components:
         linked_to_trip:
           type: boolean
           description: Present only for a verified trip association in the manager view. No trip identity or route is returned.
+        payer:
+          type: string
+          enum: [COMPANY, EMPLOYEE]
+          description: Who the author recorded as having paid. An employee payment is not a reimbursement.
+        payment_method:
+          type: string
+          enum: [CASH, PIX, DEBIT_CARD, CREDIT_CARD, FUEL_CARD, SUPPLIER_ACCOUNT, AGREEMENT_VOUCHER, INTERNAL_STOCK, OTHER]
         fueling_id:
           $ref: '#/components/schemas/EnterpriseUUID'
         asset_id:

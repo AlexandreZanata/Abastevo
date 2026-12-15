@@ -218,3 +218,11 @@ test('UC-FUEL-04: only the author can cancel a submitted or returned fueling bef
     assert.throws(()=>parseFuel({...cancelled,sequence:3,history:[...data.history.slice(0,2),{...last,sequence:3}]},id));
   }
 });
+
+test('JRN-08: the reviewer sees who paid; an older answer without it stays readable and a partial one is refused', () => {
+  assert.equal(parseFuel(first, id).payment, null);
+  assert.deepEqual(parseFuel({ ...first, payer: 'EMPLOYEE', payment_method: 'PIX' }, id).payment, { payer: 'EMPLOYEE', method: 'PIX' });
+  for (const broken of [{ payer: 'EMPLOYEE' }, { payment_method: 'PIX' }, { payer: 'DRIVER', payment_method: 'PIX' }, { payer: 'COMPANY', payment_method: 'CHEQUE' }]) {
+    assert.throws(() => parseFuel({ ...first, ...broken }, id));
+  }
+});

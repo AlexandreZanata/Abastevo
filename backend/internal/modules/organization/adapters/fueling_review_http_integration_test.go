@@ -149,6 +149,10 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 		docs[0].(map[string]any)["storage_state"] != "STORED" || view["fueling_id"] != id || view["paid_centavos"] != "97350" {
 		t.Fatal("review lost document metadata, exposed content, or lost the stored total")
 	}
+	// JRN-08: the reviewer needs to know who paid before deciding.
+	if view["payer"] != "COMPANY" && view["payer"] != "EMPLOYEE" || view["payment_method"] == "" || view["payment_method"] == nil {
+		t.Fatal("the review does not say who paid the fueling", view["payer"], view["payment_method"])
+	}
 	month := view["reporting_day"].(string)[:7]
 	periods := periodStoreFor(t, fx.legalFixtureState)
 	transition := func(action period.Action, revision int64, reason string) int64 {

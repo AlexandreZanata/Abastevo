@@ -9,6 +9,9 @@ const UNITS = { DIESEL_S10: 'L', DIESEL_S500: 'L', ETHANOL: 'L', GASOLINE_REGULA
   ARLA_32: 'L', CNG: 'M3', ELECTRICITY: 'KWH' };
 const amount = (v: unknown, max: number): v is string => typeof v === 'string' && /^(0|[1-9]\d{0,12})$/.test(v) && Number(v) <= max;
 export const FILL = { FULL: 'Completo', PARTIAL: 'Parcial', UNKNOWN: 'Não informado' };
+export const PAYER = { COMPANY: 'Empresa', EMPLOYEE: 'Funcionário' };
+export const PAYMENT = { CASH: 'Dinheiro', PIX: 'Pix', DEBIT_CARD: 'Cartão de débito', CREDIT_CARD: 'Cartão de crédito', FUEL_CARD: 'Cartão combustível',
+  SUPPLIER_ACCOUNT: 'Conta no fornecedor', AGREEMENT_VOUCHER: 'Autorização de convênio', INTERNAL_STOCK: 'Estoque interno', OTHER: 'Outra forma' };
 export const FUEL_STEP = { ...STEP, CANCEL: 'Cancelamento' };
 const STATES = { ...REVIEW, CANCELLED: 'Cancelado' };
 function values(v: Record<string, unknown>, attachments: ReturnType<typeof parseReceipts>) {
@@ -81,7 +84,11 @@ export function parseFuel(raw: unknown, id: string) {
   const current = history.at(-1);
   check(current && current.state === item.review && equal(current, latest) && current.checkReading === latest.checkReading);
   check(v.linked_to_trip === undefined || typeof v.linked_to_trip === 'boolean');
-  return { ...item, ...latest, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
+  // Servers before this field return neither value.
+  check((v.payer === undefined) === (v.payment_method === undefined) && (v.payer === undefined || known(PAYER, v.payer)) &&
+    (v.payment_method === undefined || known(PAYMENT, v.payment_method)));
+  const payment = known(PAYER, v.payer) && known(PAYMENT, v.payment_method) ? { payer: v.payer, method: v.payment_method } : null;
+  return { ...item, ...latest, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
 }
 export type Fuel = ReturnType<typeof parseFuel>;
 type Item = ReturnType<typeof row>;

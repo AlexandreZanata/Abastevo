@@ -1,7 +1,7 @@
 import { type CompanyTransport, type ContentTransport } from './api.js';
 import { dateTime, money, product, quantity } from './format.js';
 import { type Decision, reviewElements } from './reviewqueue.js';
-import { FILL, FUEL_STEP, FuelReviews, WARNING } from './fuelreviews.js';
+import { FILL, FUEL_STEP, FuelReviews, PAYER, PAYMENT, WARNING } from './fuelreviews.js';
 
 const dayLabel = (day: string): string => day ? day.split('-').reverse().join('/') : 'Data contábil pendente';
 const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado' };
@@ -27,7 +27,8 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
     if (!fuel) { el('notes').replaceChildren(); return; }
     el('heading').textContent = product(fuel.product) + ' · ' + money(fuel.paid) + ' · versão ' + fuel.version;
     fields([['Viagem', fuel.linked ? 'Vínculo confirmado' : 'Sem vínculo confirmado'], ['Data contábil', dayLabel(fuel.day)], ['Veículo', vehicle || 'Referência ' + fuel.asset.slice(-8)],
-      ['Quantidade', quantity(fuel.quantity, fuel.unit)], ['Valor pago', money(fuel.paid)], ['Tanque', FILL[fuel.fill]],
+      ['Quantidade', quantity(fuel.quantity, fuel.unit)], ['Valor pago', money(fuel.paid)],
+      ...(fuel.payment ? [['Quem pagou', PAYER[fuel.payment.payer] + ' · ' + PAYMENT[fuel.payment.method]] as [string, string]] : []), ['Tanque', FILL[fuel.fill]],
       ...(fuel.checkReading ? [['Hodômetro', 'Confira a leitura no histórico de medições do veículo.'] as [string, string]] : []), ['Sincronização', 'Recebido pelo servidor'],
       ['Análise', STATES[fuel.review]], ['Alertas', fuel.warnings.map(code => WARNING[code]).join('. ') || 'Nenhum informado'],
       ['Duplicidade', fuel.duplicate ? 'Possível duplicidade. A aprovação está bloqueada até a verificação.' : 'Sem suspeita pendente']]);

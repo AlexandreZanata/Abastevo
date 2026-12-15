@@ -17,7 +17,7 @@ SELECT r.sequence,r.kind,r.revision,r.state,r.reason,r.recorded_at,r.warning_not
        f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
        COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
        COALESCE(r.corrected_fill,f.fill)::text AS fill,COALESCE(r.receipt_document_id::text,'')::text AS receipt_document_id,
-       r.reading_needs_check,
+       r.reading_needs_check,f.payer,f.payment_method,
        COALESCE(e.reporting_day::text,'')::text AS reporting_day
 FROM org_fueling_review_entries r
 JOIN org_fuelings f ON (f.org_id,f.id)=(r.org_id,r.fueling_id)
