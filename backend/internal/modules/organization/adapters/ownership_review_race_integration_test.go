@@ -31,6 +31,8 @@ func ownershipRaceProposal(t *testing.T, fx transferFixtureState, target string)
 }
 func ownershipObservedWait(t *testing.T, fx transferFixtureState, query string, done <-chan ownershipRaceResult) {
 	t.Helper()
+	// Script-provisioned pools use a different login from the fixture grant recipient.
+	login := fx.f.Runtime.Config().ConnConfig.User
 	deadline := time.NewTimer(5 * time.Second)
 	defer deadline.Stop()
 	ticker := time.NewTicker(10 * time.Millisecond)
@@ -43,7 +45,7 @@ func ownershipObservedWait(t *testing.T, fx transferFixtureState, query string, 
 			t.Fatal("did not observe ownership source lock", query)
 		case <-ticker.C:
 			var observed bool
-			if e := fx.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock' AND query LIKE $2)`, fx.f.RuntimeRole, "%"+query+"%").Scan(&observed); e != nil {
+			if e := fx.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock' AND query LIKE $2)`, login, "%"+query+"%").Scan(&observed); e != nil {
 				t.Fatal(e)
 			}
 			if observed {
