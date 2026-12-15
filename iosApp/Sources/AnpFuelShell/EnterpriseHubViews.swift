@@ -87,7 +87,20 @@ struct EnterpriseContextSections: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
 
     var body: some View {
+        let offline = enterprise.isOfflineProbe() || enterprise.accessError == .offline
         Section {
+            if offline {
+                let guidance = String(localized: "android.enterprise_context_reconnect")
+                Label(guidance, systemImage: "wifi.slash")
+                    .accessibilityIdentifier("enterprise-context-reconnect")
+                    .onAppear {
+                        #if canImport(UIKit)
+                        if UIAccessibility.isVoiceOverRunning {
+                            UIAccessibility.post(notification: .announcement, argument: guidance)
+                        }
+                        #endif
+                    }
+            }
             Text(String(localized: "android.enterprise_context_intro"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -107,16 +120,16 @@ struct EnterpriseContextSections: View {
                         }
                     }
                 }
-                .disabled(enterprise.isBusy)
+                .disabled(enterprise.isBusy || enterprise.isOfflineProbe())
             }
-            if enterprise.contextsLoaded && enterprise.contexts.isEmpty && !enterprise.isBusy {
+            if !offline && enterprise.contextsLoaded && enterprise.contexts.isEmpty && !enterprise.isBusy {
                 Text(String(localized: "android.enterprise_context_empty")).foregroundStyle(.secondary)
             }
             Button(String(localized: "android.enterprise_context_refresh")) {
                 enterprise.refreshContexts()
             }
-            .disabled(enterprise.isBusy)
-            if let error = enterprise.accessError {
+            .disabled(enterprise.isBusy || enterprise.isOfflineProbe())
+            if let error = enterprise.accessError, error != .offline {
                 Text(EnterpriseCoordinator.accessMessage(error))
                     .font(.footnote)
                     .foregroundStyle(AbastevoTheme.errorRed)
@@ -193,7 +206,7 @@ struct EnterpriseCompanySections: View {
                     EnterpriseFuelingsView(enterprise: enterprise, partition: active.partition, membershipId: active.summary.membershipId)
                 }
                 NavigationLink(String(localized: "android.enterprise_expenses_new")) {
-                    EnterpriseExpenseView(enterprise: enterprise)
+                    EnterpriseExpenseView(enterprise: enterprise, partition: active.partition, membershipId: active.summary.membershipId)
                 }
             } header: {
                 Text(String(localized: "enterprise.operations"))
@@ -834,8 +847,39 @@ struct EnterpriseChecklistView: View {
 
 // MARK: - Expenses
 
+/// This is a deliberate choice. An unavailable selection stays visible until the driver clears it.
+struct EnterpriseCostTripPicker: View {
+    let trip: EnterpriseTripRecord?
+    @Binding var selected: String?
+
+    var body: some View {
+        if let trip, selected == nil || selected == trip.id {
+            Toggle(isOn: Binding(
+                get: { selected == trip.id },
+                set: { selected = $0 ? trip.id : nil }
+            )) {
+                Text(String(format: String(localized: "android.enterprise_cost_trip_choice"),
+                            locale: Locale.current, EnterpriseLabels.dateTime(millis: trip.startedAtMillis)))
+            }
+            .accessibilityIdentifier("enterprise-cost-trip")
+        } else if selected != nil {
+            Toggle(isOn: Binding(
+                get: { selected != nil },
+                set: { if !$0 { selected = nil } }
+            )) {
+                Text(String(localized: "android.enterprise_cost_trip_changed"))
+                    .foregroundStyle(AbastevoTheme.errorRed)
+            }
+            .accessibilityIdentifier("enterprise-cost-trip-changed")
+        }
+    }
+}
+
 struct EnterpriseExpenseView: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
+    let partition: EnterprisePartition
+    let membershipId: String
+    @State private var linkedTripId: String?
     @Environment(\.dismiss) private var dismiss
     @State private var assetId: String?
     @State private var category = "TOLL"
@@ -848,15 +892,22 @@ struct EnterpriseExpenseView: View {
     @State private var showCamera = false
     @State private var error: String?
 
+    private var current: Bool {
+        enterprise.active?.partition == partition && enterprise.active?.summary.membershipId == membershipId
+    }
+
     var body: some View {
+        let trip = enterprise.costTrip(assetId: assetId, partition: partition, membershipId: membershipId)
+        let staleTrip = linkedTripId != nil && linkedTripId != trip?.id
         Form {
             Section(String(localized: "android.ledger_entry_add_expense")) {
                 Picker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
                     Text(String(localized: "android.enterprise_assets_pick_title")).tag(nil as String?)
-                    ForEach(enterprise.assets) { item in
+                    ForEach(current ? enterprise.assets : []) { item in
                         Text(EnterpriseCoordinator.assetLabel(item)).tag(Optional(item.id))
                     }
                 }
+                EnterpriseCostTripPicker(trip: trip, selected: $linkedTripId)
                 Picker(String(localized: "android.forum_topic_category_label"), selection: $category) {
                     ForEach(EnterpriseOperationBuilder.expenseCategories, id: \.self) { code in
                         Text(EnterpriseCoordinator.categoryLabel(code)).tag(code)
@@ -911,13 +962,22 @@ struct EnterpriseExpenseView: View {
                 Button(String(localized: "android.enterprise_expenses_save"), action: submit)
                     .buttonStyle(.borderedProminent)
                     .tint(AbastevoTheme.ink)
-                    .disabled(assetId == nil || preparing)
+                    .disabled(!current || assetId == nil || preparing || staleTrip)
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
                 }
             }
         }
         .navigationTitle(String(localized: "android.enterprise_expenses_new"))
+        .onChange(of: assetId) { _, _ in linkedTripId = nil }
+        .onChange(of: current) { _, stillCurrent in
+            if !stillCurrent {
+                receipt = nil
+                pickerItem = nil
+                linkedTripId = nil
+                dismiss()
+            }
+        }
         .onChange(of: pickerItem) { _, newItem in
             guard let item = newItem else { return }
             preparing = true
@@ -945,6 +1005,7 @@ struct EnterpriseExpenseView: View {
         }
         let encoded = await EnterpriseReceiptEncoder.prepare(data)
         preparing = false
+        guard current else { return }
         if let encoded {
             receipt = encoded
             error = nil
@@ -954,9 +1015,9 @@ struct EnterpriseExpenseView: View {
     }
 
     private func submit() {
-        guard let assetId else { return }
+        guard current, let assetId else { return }
         switch enterprise.submitExpense(assetId: assetId, category: category, paidText: paidText, companyText: companyText,
-                                        payer: payer, receipt: receipt) {
+                                        payer: payer, receipt: receipt, linkedTripId: linkedTripId) {
         case .success:
             dismiss()
         case .failure(let failure):
@@ -1000,6 +1061,9 @@ struct EnterpriseQueueView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.summary).font(.subheadline.weight(.semibold))
                         Text(EnterpriseCoordinator.statusLabel(item)).font(.caption)
+                        if item.requestedCostTrip {
+                            Text(String(localized: "android.enterprise_cost_trip_requested")).font(.caption)
+                        }
                         Text(EnterpriseLabels.dateTime(millis: item.createdAtMillis)).font(.caption2).foregroundStyle(.secondary)
                         if item.status == .exhausted || (item.status == .pending && item.attempts > 0) {
                             Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(item.id) }
@@ -1016,9 +1080,10 @@ struct EnterpriseQueueView: View {
             if !attachments.isEmpty {
                 Section(String(localized: "enterprise.queue.receipts")) {
                     ForEach(attachments) { item in
+                        let orphan = snapshot?.queue.first(where: { $0.id == item.ownerOperationId })?.holdsOrphanCost == true
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(EnterpriseCoordinator.attachmentLabel(item)).font(.subheadline)
-                            if item.status == .exhausted {
+                            Text(EnterpriseCoordinator.attachmentLabel(item, orphan: orphan)).font(.subheadline)
+                            if item.status == .exhausted && !orphan {
                                 Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(item.id) }.font(.caption)
                             }
                             if item.status == .delivered || item.status == .refused {

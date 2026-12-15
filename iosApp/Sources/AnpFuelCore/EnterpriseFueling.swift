@@ -104,6 +104,7 @@ public struct EnterpriseFuelingFact: Equatable, Identifiable, Sendable {
     fileprivate let membershipId: String
     fileprivate let enrollmentId: String
     fileprivate let responsibleEmployeeId: String
+    public let linkedTripId: String?
     public let id: String
     public let assetId: String
     public let product: EnterpriseFuelingProduct
@@ -125,7 +126,7 @@ public extension EnterpriseQueueItem {
     }
 
     func canSendFueling(attachments: [EnterpriseAttachmentItem]) -> Bool {
-        guard kind == .fueling else { return false }
+        guard kind == .fueling, !holdsOrphanCost else { return false }
         switch status {
         case .pending, .exhausted:
             return true
@@ -222,12 +223,12 @@ public enum EnterpriseFuelingOperations {
     ]
 
     public static func build(
-        envelope: EnterpriseEnvelope, fuelingId: String, input: EnterpriseFuelingInput
+        envelope: EnterpriseEnvelope, fuelingId: String, input: EnterpriseFuelingInput, linkedTripId: String? = nil
     ) throws -> EnterpriseSealedOperation {
         let payload = try validated(input).payload
         return try EnterpriseOperationBuilder.seal(
             envelope: envelope, type: submit, entityType: "fueling", entityId: fuelingId, expectedRevision: nil,
-            dependsOn: [], softReferences: [], payload: payload
+            dependsOn: [], softReferences: linkedTripId.map { [(type: "trip", id: $0)] } ?? [], payload: payload
         )
     }
 
@@ -247,7 +248,7 @@ public enum EnterpriseFuelingOperations {
               top["entity"]?["expected_revision"]?.isNull == true,
               top["attachments"]?.arrayValue?.isEmpty == true,
               top["depends_on"]?.arrayValue?.isEmpty == true,
-              top["soft_references"]?.arrayValue?.isEmpty == true,
+              let references = top["soft_references"]?.arrayValue,
               let payload = top["payload"]?.objectValue, Set(payload.keys) == keys,
               let asset = payload["asset_id"]?.textValue, let employee = payload["responsible_employee_id"]?.textValue,
               let product = payload["product"]?.textValue, let unit = payload["unit"]?.textValue,
@@ -273,6 +274,8 @@ public enum EnterpriseFuelingOperations {
             guard let place, Set(place.keys) == ["kind", "name"],
                   place["kind"]?.textValue != nil, place["name"]?.textValue != nil else { return nil }
         }
+        let linkedTripId: String?
+        do { linkedTripId = try EnterpriseSealedOperation.tripReference(references) } catch { return nil }
         let input = EnterpriseFuelingInput(
             assetId: asset, responsibleEmployeeId: employee, product: product, unit: unit, quantity: quantity, paidTotal: paid,
             discount: payload["discount"]?.textValue, unitPrice: payload["unit_price"]?.textValue,
@@ -286,11 +289,11 @@ public enum EnterpriseFuelingOperations {
             declared: EnterpriseTimeDeclaration(occurredAt: occurredAt, entryZone: zone, deviceOffsetSeconds: offset)
         )
         guard let checked = try? validated(input),
-              let restored = try? build(envelope: envelope, fuelingId: operation.entityId, input: input),
+              let restored = try? build(envelope: envelope, fuelingId: operation.entityId, input: input, linkedTripId: linkedTripId),
               restored == operation, let payer = EnterpriseExpensePayer(rawValue: input.payer),
               let payment = EnterpriseFuelingPayment(rawValue: input.payment) else { return nil }
         return EnterpriseFuelingFact(
-            membershipId: membership, enrollmentId: enrollment, responsibleEmployeeId: employee,
+            membershipId: membership, enrollmentId: enrollment, responsibleEmployeeId: employee, linkedTripId: linkedTripId,
             id: operation.entityId, assetId: asset, product: checked.product,
             quantityMilli: checked.quantity, paidCentavos: checked.paid,
             discountCentavos: input.discount.flatMap { Int64($0) }, unitPriceMilli: input.unitPrice.flatMap { Int64($0) },

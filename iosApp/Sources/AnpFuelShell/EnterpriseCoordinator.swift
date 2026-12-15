@@ -687,9 +687,26 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
     }
 
+    /// A vehicle may have at most one usable open trip. A missing or ambiguous start leaves costs independent.
+    func costTrip(assetId: String?, partition: EnterprisePartition, membershipId: String) -> EnterpriseTripRecord? {
+        guard let active, !active.locked, active.partition == partition, partition.accountId == accountId,
+              partition.origin == origin, active.summary.membershipId == membershipId,
+              let held = snapshot, held.partition == partition, held.membershipId == membershipId,
+              held.enrollment == active.enrollment, let employee = active.employeeId, let assetId else { return nil }
+        let choices = held.costTrips(assetId: assetId, employeeId: employee)
+        return choices.count == 1 ? choices.first : nil
+    }
+
+    private func checkCostTrip(_ id: String?, assetId: String, company: EnterpriseActiveCompany) throws {
+        guard let id else { return }
+        guard costTrip(assetId: assetId, partition: company.partition, membershipId: company.summary.membershipId)?.id == id else {
+            throw AppValidationError(String(localized: "android.enterprise_cost_trip_changed"))
+        }
+    }
+
     /// `expense.submit` with an optional receipt photo delivered after the server receives the expense.
     public func submitExpense(assetId: String, category: String, paidText: String, companyText: String,
-                              payer: EnterpriseExpensePayer, receipt: Data?) -> Result<Void, AppValidationError> {
+                              payer: EnterpriseExpensePayer, receipt: Data?, linkedTripId: String? = nil) -> Result<Void, AppValidationError> {
         do {
             let current = try writableCompany()
             guard let asset = findAsset(assetId) else { throw AppValidationError(String(localized: "enterprise.assets.choose_from_list")) }
@@ -712,10 +729,11 @@ public final class EnterpriseCoordinator: ObservableObject {
                 throw AppValidationError(String(localized: "android.enterprise_receipts_refused_too_large"))
             }
             let now = Self.nowMillis()
+            try checkCostTrip(linkedTripId, assetId: asset.id, company: current)
             let expenseId = EnterpriseValues.newId()
             let operation = try EnterpriseOperationBuilder.submitExpense(
                 envelope: makeEnvelope(current, now: now), expenseId: expenseId, assetId: asset.id, category: category,
-                paidCentavos: paid, companyCentavos: companyAmount, payer: payer
+                paidCentavos: paid, companyCentavos: companyAmount, payer: payer, linkedTripId: linkedTripId
             )
             var attachment: EnterpriseAttachmentItem?
             if let receipt {
@@ -748,7 +766,7 @@ public final class EnterpriseCoordinator: ObservableObject {
     /// Writes the fueling and its optional, separate receipt target before delivery.
     func submitFueling(
         partition: EnterprisePartition, membershipId: String, assetId: String, form: EnterpriseFuelingFormInput,
-        evidence: EnterpriseMeterEvidence, receipt: Data?
+        evidence: EnterpriseMeterEvidence, receipt: Data?, linkedTripId: String? = nil
     ) -> Result<Void, AppValidationError> {
         do {
             let current = try writableCompany()
@@ -759,11 +777,12 @@ public final class EnterpriseCoordinator: ObservableObject {
             guard let asset = findAsset(assetId) else {
                 throw AppValidationError(String(localized: "enterprise.assets.choose_from_list"))
             }
+            try checkCostTrip(linkedTripId, assetId: asset.id, company: current)
             let input = try form.makeInput(asset: asset, responsibleId: responsibleId, evidence: evidence)
             let now = Self.nowMillis()
             let id = EnterpriseValues.newId()
             let operation = try EnterpriseFuelingOperations.build(
-                envelope: makeEnvelope(current, now: now), fuelingId: id, input: input
+                envelope: makeEnvelope(current, now: now), fuelingId: id, input: input, linkedTripId: linkedTripId
             )
             let attachment = try receipt.map {
                 try prepareFuelingReceipt($0, partition: partition, operation: operation)
@@ -800,7 +819,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                 throw AppValidationError(String(localized: "android.enterprise_receipts_local_unknown_record"))
             }
             var attachment = try prepareFuelingReceipt(bytes, partition: partition, operation: owner.operation)
-            if owner.status.isReceived { attachment.status = .pending }
+            if owner.status.isReceived && !owner.holdsOrphanCost { attachment.status = .pending }
             held.attachments.append(attachment)
             guard store.save(held) else {
                 store.deleteReceipt(partition: partition, documentId: attachment.documentId)
@@ -1085,7 +1104,9 @@ public final class EnterpriseCoordinator: ObservableObject {
             throw AppValidationError(String(localized: "enterprise.context.choose_before_recording"))
         }
         do {
-            try EnterpriseQueue.enqueue(item, into: &current)
+            try EnterpriseQueue.enqueue(item, into: &current, employeeId: active?.employeeId)
+        } catch EnterpriseQueueError.tripUnavailable {
+            throw AppValidationError(String(localized: "android.enterprise_cost_trip_changed"))
         } catch EnterpriseQueueError.full {
             throw AppValidationError(String(localized: "enterprise.queue.full"))
         } catch EnterpriseQueueError.locked {
@@ -1466,7 +1487,10 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
     }
 
-    public static func attachmentLabel(_ item: EnterpriseAttachmentItem) -> String {
+    public static func attachmentLabel(_ item: EnterpriseAttachmentItem, orphan: Bool = false) -> String {
+        if orphan && item.status != .delivered && item.status != .refused {
+            return String(localized: "android.enterprise_receipts_label_saved")
+        }
         switch item.status {
         case .waitingOwner: return String(localized: "enterprise.receipt.waiting_for_expense")
         case .pending: return item.attempts == 0 ? String(localized: "enterprise.receipt.waiting") : String(localized: "enterprise.receipt.retrying", defaultValue: "Photo waiting to retry (attempts: \(item.attempts.formatted()))")

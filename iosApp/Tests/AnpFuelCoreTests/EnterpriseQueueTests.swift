@@ -44,6 +44,130 @@ final class EnterpriseQueueTests: XCTestCase {
         )
     }
 
+    private func diesel(_ partition: EnterprisePartition, asset: String, employee: String, trip: String?) throws -> EnterpriseQueueItem {
+        let envelope = EnterpriseEnvelope(
+            partition: partition, membershipId: member, enrollmentId: enrollment, operationId: EnterpriseValues.newId(),
+            declared: EnterpriseTimeDeclaration(occurredAt: "2026-11-15T12:15:00Z", entryZone: "America/Cuiaba",
+                                                deviceOffsetSeconds: -14_400)
+        )
+        let operation = try EnterpriseFuelingOperations.build(
+            envelope: envelope, fuelingId: EnterpriseValues.newId(), input: EnterpriseFuelingInput(
+                assetId: asset, responsibleEmployeeId: employee, product: "DIESEL_S10", unit: "L",
+                quantity: "50000", paidTotal: "32450", fill: "FULL", payer: "COMPANY",
+                payment: "FUEL_CARD", missingReadingReason: "Fixture"
+            ), linkedTripId: trip
+        )
+        return EnterpriseQueueItem(operation: operation, kind: .fueling, summary: "", createdAtMillis: 3)
+    }
+
+    func testExplicitCostChecksOpenTripAtSaveAndWaitsOnlyForStartReceipt() throws {
+        let home = try partition(accountA, orgOne)
+        var held = EnterprisePartitionSnapshot(partition: home, membershipId: member)
+        held.enrollment = EnterpriseEnrollment(membershipId: member, enrollmentId: enrollment, revision: 1)
+        let tripId = EnterpriseValues.newId()
+        let asset = EnterpriseValues.newId()
+        let employee = EnterpriseValues.newId()
+        func form(_ current: EnterprisePartition) -> EnterpriseEnvelope {
+            EnterpriseEnvelope(
+                partition: current, membershipId: member, enrollmentId: enrollment, operationId: EnterpriseValues.newId(),
+                declared: EnterpriseTimeDeclaration(occurredAt: "2026-11-15T12:00:00Z", entryZone: "America/Cuiaba",
+                                                     deviceOffsetSeconds: -14_400)
+            )
+        }
+        let start = try EnterpriseOperationBuilder.startTrip(
+            envelope: form(home), tripId: tripId, assetId: asset, driverEmployeeId: employee,
+            evidence: .missing(reason: "Fixture"), departureRunId: nil
+        )
+        let first = EnterpriseQueueItem(operation: start, kind: .tripStart, summary: "", createdAtMillis: 1)
+        try EnterpriseQueue.enqueue(first, into: &held)
+        held.trips.append(EnterpriseTripRecord(
+            id: tripId, assetId: asset, assetLabel: "Van", startOperationId: first.id, startedAtMillis: 1,
+            startMeterId: nil, authorMembershipId: member
+        ))
+        func toll(_ current: EnterprisePartition, _ selected: String) throws -> EnterpriseQueueItem {
+            let operation = try EnterpriseOperationBuilder.submitExpense(
+                envelope: form(current), expenseId: EnterpriseValues.newId(), assetId: selected,
+                category: "TOLL", paidCentavos: 1250, companyCentavos: 1250, payer: .employee, linkedTripId: tripId
+            )
+            return EnterpriseQueueItem(operation: operation, kind: .expense, summary: "", createdAtMillis: 2)
+        }
+        let item = try toll(home, asset)
+        XCTAssertEqual(held.costTrips(assetId: asset, employeeId: employee).map(\.id), [tripId])
+        XCTAssertTrue(held.costTrips(assetId: accountA, employeeId: employee).isEmpty)
+        XCTAssertTrue(held.costTrips(assetId: asset, employeeId: accountB).isEmpty)
+        XCTAssertThrowsError(try EnterpriseQueue.enqueue(item, into: &held))
+        XCTAssertThrowsError(try EnterpriseQueue.enqueue(item, into: &held, employeeId: accountB))
+        XCTAssertThrowsError(try EnterpriseQueue.enqueue(toll(home, accountA), into: &held, employeeId: employee))
+        let foreign = try partition(accountA, orgTwo)
+        XCTAssertThrowsError(try EnterpriseQueue.enqueue(toll(foreign, asset), into: &held, employeeId: employee))
+        var stale = held
+        stale.trips[0].finishOperationId = EnterpriseValues.newId()
+        XCTAssertThrowsError(try EnterpriseQueue.enqueue(item, into: &stale, employeeId: employee))
+        XCTAssertEqual(stale.queue.count, 1)
+        stale = held
+        stale.enrollment = EnterpriseEnrollment(membershipId: member, enrollmentId: accountA, revision: 1)
+        XCTAssertTrue(stale.costTrips(assetId: asset, employeeId: employee).isEmpty)
+        XCTAssertThrowsError(try EnterpriseQueue.enqueue(item, into: &stale, employeeId: employee))
+        XCTAssertEqual(held.queue.count, 1)
+        try EnterpriseQueue.enqueue(item, into: &held, employeeId: employee)
+        let fuel = try diesel(home, asset: asset, employee: employee, trip: tripId)
+        let wrongDriver = try diesel(home, asset: asset, employee: accountA, trip: tripId)
+        XCTAssertThrowsError(try EnterpriseQueue.enqueue(wrongDriver, into: &held, employeeId: employee))
+        try EnterpriseQueue.enqueue(fuel, into: &held, employeeId: employee)
+        XCTAssertTrue(fuel.requestedCostTrip)
+        let store = EnterprisePartitionStore(directory: try XCTUnwrap(directory))
+        XCTAssertTrue(store.save(held))
+        held = try XCTUnwrap(store.load(home))
+        XCTAssertEqual(held.queue.map(\.id), [first.id, item.id, fuel.id])
+        XCTAssertTrue(held.queue[1].requestedCostTrip)
+        XCTAssertTrue(held.queue[2].requestedCostTrip)
+        let alone = try expense(home, at: 3)
+        try EnterpriseQueue.enqueue(alone, into: &held)
+        XCTAssertEqual(EnterpriseQueue.dueBatch(held, nowMillis: 10).map(\.id), [first.id, alone.id])
+        for result in [EnterpriseSyncResult.accepted, .rejected, .acceptedForReview] {
+            var delivered = held
+            EnterpriseQueue.apply([ack(first, result)], to: &delivered, nowMillis: 10)
+            XCTAssertEqual(EnterpriseQueue.dueBatch(delivered, nowMillis: 10).map(\.id), [item.id, fuel.id, alone.id])
+            EnterpriseQueue.dismiss(id: first.id, in: &delivered)
+            XCTAssertEqual(delivered.costTrips(assetId: asset, employeeId: employee).map(\.id),
+                           result == .accepted ? [tripId] : [])
+        }
+    }
+
+    func testOrphanCostNeverReleasesReceiptOrSchedulesRetryUntilOwnerExists() throws {
+        let home = try partition(accountA, orgOne)
+        for kind in ["EXPENSE", "FUELING"] {
+            var held = EnterprisePartitionSnapshot(partition: home, membershipId: member)
+            let owner: EnterpriseQueueItem
+            if kind == "FUELING" {
+                owner = try diesel(home, asset: EnterpriseValues.newId(), employee: accountB, trip: nil)
+            } else {
+                owner = try expense(home, at: 1)
+            }
+            try EnterpriseQueue.enqueue(owner, into: &held)
+            let receipt = EnterpriseAttachmentItem(
+                documentId: EnterpriseValues.newId(), declarationId: EnterpriseValues.newId(),
+                linkId: EnterpriseValues.newId(), sha256: String(repeating: "b", count: 64), bytes: 10,
+                targetKind: kind, targetId: owner.operation.entityId, ownerOperationId: owner.id
+            )
+            held.attachments = [receipt]
+            EnterpriseQueue.apply([ack(owner, .acceptedForReview, code: "ORPHAN_REFERENCE")], to: &held, nowMillis: 1)
+            XCTAssertEqual(held.attachments.first?.status, .waitingOwner)
+            XCTAssertFalse(EnterpriseQueue.canDismiss(held.queue[0], in: held))
+            held.attachments[0].status = .pending
+            let store = EnterprisePartitionStore(directory: try XCTUnwrap(directory))
+            XCTAssertTrue(store.save(held))
+            held = try XCTUnwrap(store.load(home))
+            XCTAssertFalse(held.queue[0].canSendFueling(attachments: held.attachments))
+            XCTAssertNil(EnterpriseQueue.dueAttachment(held, nowMillis: 2))
+            XCTAssertNil(EnterpriseQueue.nextWakeMillis(held))
+            held.attachments[0].status = .waitingOwner
+            EnterpriseQueue.apply([ack(owner, .accepted)], to: &held, nowMillis: 3)
+            XCTAssertTrue(held.attachments.allSatisfy { $0.status == .pending })
+            XCTAssertNotNil(EnterpriseQueue.dueAttachment(held, nowMillis: 3))
+        }
+    }
+
     func testDeliveryOrderAcknowledgementsAndBoundedRetries() throws {
         let home = try partition(accountA, orgOne)
         var snapshot = EnterprisePartitionSnapshot(partition: home, membershipId: member)
@@ -164,14 +288,11 @@ final class EnterpriseQueueTests: XCTestCase {
     }
 
     func testDismissedFuelingHistoryDoesNotFillTheQueue() throws {
-        var snapshot = EnterprisePartitionSnapshot(partition: try partition(accountA, orgOne), membershipId: member)
-        func item(_ kind: EnterpriseCommandKind) -> EnterpriseQueueItem {
-            let id = EnterpriseValues.newId()
-            return EnterpriseQueueItem(
-                operation: EnterpriseSealedOperation(operationId: id, type: "fueling.submit", entityType: "fueling",
-                                                     entityId: EnterpriseValues.newId(), payloadDigest: id, canonical: Data()),
-                kind: kind, summary: "Fixture", createdAtMillis: 0
-            )
+        let home = try partition(accountA, orgOne)
+        var snapshot = EnterprisePartitionSnapshot(partition: home, membershipId: member)
+        func item(_ kind: EnterpriseCommandKind) throws -> EnterpriseQueueItem {
+            if kind == .expense { return try expense(home, at: 1_000) }
+            return try diesel(home, asset: EnterpriseValues.newId(), employee: accountB, trip: nil)
         }
         for _ in 0..<EnterpriseQueue.maxItems {
             try EnterpriseQueue.enqueue(item(.fueling), into: &snapshot)

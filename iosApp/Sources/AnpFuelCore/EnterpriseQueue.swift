@@ -195,11 +195,42 @@ public struct EnterprisePartitionSnapshot: Codable, Equatable, Sendable {
     }
 }
 
+public extension EnterprisePartitionSnapshot {
+    /// An explicit choice is offered only for this driver's own, still open start on the same asset.
+    func costTrips(assetId: String, employeeId: String) -> [EnterpriseTripRecord] {
+        guard !locked, EnterpriseValues.isId(assetId), EnterpriseValues.isId(employeeId),
+              let enrollment, enrollment.membershipId == membershipId else { return [] }
+        return trips.filter { trip in
+            guard trip.isOpen, trip.assetId == assetId, ownsTrip(trip),
+                  let start = queue.first(where: { $0.id == trip.startOperationId && $0.kind == .tripStart }),
+                  start.status != .rejected, start.status != .inReview, start.operation.type == EnterpriseOperationBuilder.tripStart,
+                  start.operation.entityType == "trip", start.operation.entityId == trip.id,
+                  let fields = start.operation.costEnvelope(partition: partition, enrollment: enrollment),
+                  fields["payload"]?["driver_employee_id"]?.textValue == employeeId,
+                  fields["payload"]?["asset_id"]?.textValue == assetId else { return false }
+            return true
+        }
+    }
+}
+
+public extension EnterpriseQueueItem {
+    var requestedCostTrip: Bool {
+        guard kind == .expense || kind == .fueling, !holdsOrphanCost else { return false }
+        return (try? operation.costTripId()) != nil
+    }
+
+    /// The review holds an operation. There is no cost record to which a receipt can yet be delivered.
+    var holdsOrphanCost: Bool {
+        (kind == .expense || kind == .fueling) && status == .inReview && lastCode == "ORPHAN_REFERENCE"
+    }
+}
+
 public enum EnterpriseQueueError: Error, Equatable, Sendable {
     case locked
     case full
     case duplicate
     case foreignPartition
+    case tripUnavailable
 }
 
 /// Pure queue transitions: creation order, bounded retries with backoff and `Retry-After`,
@@ -216,11 +247,35 @@ public enum EnterpriseQueue {
     /// Local final code of a trip command whose start the server refused; it is never sent.
     public static let startRejectedCode = "START_REJECTED"
 
-    public static func enqueue(_ item: EnterpriseQueueItem, into snapshot: inout EnterprisePartitionSnapshot) throws {
+    private static func validateCost(
+        _ item: EnterpriseQueueItem, in snapshot: EnterprisePartitionSnapshot, employeeId: String?
+    ) throws {
+        guard item.kind == .expense || item.kind == .fueling else { return }
+        let operation = item.operation
+        guard let tripId = try operation.costTripId() else { return }
+        guard let employeeId, let enrollment = snapshot.enrollment,
+              let fields = operation.costEnvelope(partition: snapshot.partition, enrollment: enrollment),
+              fields["payload"]?["trip_id"] == .null, let asset = fields["payload"]?["asset_id"]?.textValue,
+              snapshot.costTrips(assetId: asset, employeeId: employeeId).contains(where: { $0.id == tripId }) else {
+            throw EnterpriseQueueError.tripUnavailable
+        }
+        if item.kind == .fueling {
+            guard item.ownedFuelingId(partition: snapshot.partition, enrollment: enrollment, employeeId: employeeId) != nil else {
+                throw EnterpriseQueueError.tripUnavailable
+            }
+        } else if operation.type != EnterpriseOperationBuilder.expenseSubmit || operation.entityType != "expense" {
+            throw EnterpriseQueueError.tripUnavailable
+        }
+    }
+
+    public static func enqueue(
+        _ item: EnterpriseQueueItem, into snapshot: inout EnterprisePartitionSnapshot, employeeId: String? = nil
+    ) throws {
         if snapshot.locked { throw EnterpriseQueueError.locked }
         // Fueling history is retained like Android (EDR-295); a dismissed fueling no longer fills the queue.
         if snapshot.retainedCommandCount >= maxItems { throw EnterpriseQueueError.full }
         if snapshot.queue.contains(where: { $0.id == item.id }) { throw EnterpriseQueueError.duplicate }
+        try validateCost(item, in: snapshot, employeeId: employeeId)
         snapshot.queue.append(item)
     }
 
@@ -257,6 +312,16 @@ public enum EnterpriseQueue {
             if let finish = trip.finishOperationId {
                 prerequisite[finish] = latest
                 if let first = trip.submissionOperationIds?.first { prerequisite[first] = finish }
+            }
+        }
+        // A cost waits for the trip start locally. Never put that ordering into depends_on.
+        let starts = Dictionary(snapshot.queue.compactMap { item -> (String, String)? in
+            guard item.kind == .tripStart, !item.status.isFinal else { return nil }
+            return (item.operation.entityId, item.id)
+        }, uniquingKeysWith: { first, _ in first })
+        if !starts.isEmpty {
+            for item in snapshot.queue where item.status == .pending && (item.kind == .expense || item.kind == .fueling) {
+                if let id = try? item.operation.costTripId(), let start = starts[id] { prerequisite[item.id] = start }
             }
         }
         return prerequisite
@@ -384,10 +449,10 @@ public enum EnterpriseQueue {
     /// Only a final server receipt can leave the visible list; unsent company work is never discarded here.
     public static func dismiss(id: String, in snapshot: inout EnterprisePartitionSnapshot) {
         if let index = snapshot.queue.firstIndex(where: { $0.id == id }), canDismiss(snapshot.queue[index], in: snapshot) {
-            let legacyAuthorProof = snapshot.queue[index].kind == .tripStart && snapshot.trips.contains {
-                $0.startOperationId == id && $0.authorMembershipId == nil
+            let startProof = snapshot.queue[index].kind == .tripStart && snapshot.trips.contains {
+                $0.startOperationId == id && ($0.authorMembershipId == nil || $0.isOpen)
             }
-            if legacyAuthorProof || snapshot.queue[index].kind == .fueling || snapshot.queue[index].kind == .tripSubmission {
+            if startProof || snapshot.queue[index].kind == .fueling || snapshot.queue[index].kind == .tripSubmission {
                 snapshot.queue[index].dismissedFromQueue = true
             } else {
                 if snapshot.missionInbox?.releaseDismissedAnswer(id) == false { return }
@@ -402,6 +467,9 @@ public enum EnterpriseQueue {
     /// return checklist completion stays, and a mission answer stays while its inbox line still needs it.
     public static func canDismiss(_ item: EnterpriseQueueItem, in snapshot: EnterprisePartitionSnapshot) -> Bool {
         guard item.status.isFinal, item.dismissedFromQueue != true else { return false }
+        if item.holdsOrphanCost && snapshot.attachments.contains(where: {
+            $0.ownerOperationId == item.id && $0.status != .delivered && $0.status != .refused
+        }) { return false }
         if item.status != .accepted, item.kind == .tripStart,
            snapshot.trips.contains(where: { $0.startOperationId == item.id }) { return false }
         if let completion = snapshot.returnChecklists?.draft?.completion, completion.operationId == item.id,
@@ -417,6 +485,7 @@ public enum EnterpriseQueue {
         for index in snapshot.attachments.indices where snapshot.attachments[index].status == .waitingOwner {
             let ownerId = snapshot.attachments[index].ownerOperationId
             let owner = snapshot.queue.first(where: { $0.id == ownerId })
+            if owner?.holdsOrphanCost == true { continue }
             if owner?.status.isReceived == true {
                 snapshot.attachments[index].status = .pending
             } else if owner?.status == .rejected {
@@ -426,8 +495,14 @@ public enum EnterpriseQueue {
         }
     }
 
+    /// Earlier app versions could release photos on any held receipt. Keep those copies local too.
+    private static func eligibleReceipts(_ snapshot: EnterprisePartitionSnapshot) -> [EnterpriseAttachmentItem] {
+        let held = Set(snapshot.queue.lazy.filter(\.holdsOrphanCost).map(\.id))
+        return snapshot.attachments.filter { $0.status == .pending && !held.contains($0.ownerOperationId) }
+    }
+
     public static func dueAttachment(_ snapshot: EnterprisePartitionSnapshot, nowMillis: Int64) -> EnterpriseAttachmentItem? {
-        return snapshot.attachments.first { $0.status == .pending && $0.nextAttemptAtMillis <= nowMillis }
+        return eligibleReceipts(snapshot).first { $0.nextAttemptAtMillis <= nowMillis }
     }
 
     public static func applyAttachment(id: String, storage: EnterpriseAttachmentStorage?, refusedCode: String?, failureCode: String?,
@@ -458,7 +533,7 @@ public enum EnterpriseQueue {
     /// The next time any held work becomes due, if any.
     public static func nextWakeMillis(_ snapshot: EnterprisePartitionSnapshot) -> Int64? {
         let commands = commandSchedule(snapshot).map(\.at)
-        let receipts = snapshot.attachments.filter { $0.status == .pending }.map { $0.nextAttemptAtMillis }
+        let receipts = eligibleReceipts(snapshot).map { $0.nextAttemptAtMillis }
         return (commands + receipts).min()
     }
 }

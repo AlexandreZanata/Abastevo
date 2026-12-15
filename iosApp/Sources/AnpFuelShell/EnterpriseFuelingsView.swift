@@ -164,6 +164,7 @@ private struct EnterpriseFuelingCapture: View {
 
     @State private var form = EnterpriseFuelingFormInput()
     @State private var assetId: String?
+    @State private var linkedTripId: String?
     @State private var meterId: String?
     @State private var meterText = ""
     @State private var withoutReading = false
@@ -187,6 +188,8 @@ private struct EnterpriseFuelingCapture: View {
     }
 
     var body: some View {
+        let trip = enterprise.costTrip(assetId: assetId, partition: partition, membershipId: membershipId)
+        let staleTrip = linkedTripId != nil && linkedTripId != trip?.id
         Form {
             Section {
                 Picker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
@@ -197,6 +200,7 @@ private struct EnterpriseFuelingCapture: View {
                         }
                     }
                 }
+                EnterpriseCostTripPicker(trip: trip, selected: $linkedTripId)
                 Picker(String(localized: "android.enterprise_fuelings_product"), selection: $form.product) {
                     Text(String(localized: "enterprise.fueling.select_product")).tag(nil as EnterpriseFuelingProduct?)
                     ForEach(EnterpriseFuelingProduct.allCases, id: \.rawValue) { product in
@@ -265,12 +269,13 @@ private struct EnterpriseFuelingCapture: View {
             Section {
                 Button(String(localized: "android.enterprise_fuelings_save"), action: save)
                     .buttonStyle(.borderedProminent)
-                    .disabled(!current || assetId == nil || form.product == nil || preparing)
+                    .disabled(!current || assetId == nil || form.product == nil || preparing || staleTrip)
                 if let errorText { Text(errorText).font(.footnote).foregroundStyle(.secondary) }
             }
         }
         .navigationTitle(String(localized: "android.enterprise_fuelings_form_title"))
         .onChange(of: assetId) { _, _ in
+            linkedTripId = nil
             meterId = asset?.meters.first?.id
             meterText = ""
             withoutReading = false
@@ -328,7 +333,7 @@ private struct EnterpriseFuelingCapture: View {
             return
         }
         switch enterprise.submitFueling(partition: partition, membershipId: membershipId, assetId: assetId,
-                                        form: form, evidence: readingEvidence, receipt: receipt) {
+                                        form: form, evidence: readingEvidence, receipt: receipt, linkedTripId: linkedTripId) {
         case .success:
             receipt = nil
             dismiss()
@@ -379,11 +384,14 @@ private struct EnterpriseFuelingDetail: View {
                         Text(String(localized: "android.enterprise_fuelings_place_value", defaultValue: "Place: \(place)"))
                     }
                     Text(EnterpriseCoordinator.statusLabel(entry))
+                    if fact.linkedTripId != nil && !entry.holdsOrphanCost {
+                        Text(String(localized: "android.enterprise_cost_trip_requested")).font(.caption)
+                    }
                 }
                 reviewSection(entry.status, current: current)
                 Section(String(localized: "android.enterprise_fuelings_receipt_title")) {
                     ForEach(snapshot?.attachments.filter { entry.ownsFuelingReceipt($0) } ?? []) {
-                        Text(EnterpriseCoordinator.attachmentLabel($0))
+                        Text(EnterpriseCoordinator.attachmentLabel($0, orphan: entry.holdsOrphanCost))
                     }
                     if let snapshot, !snapshot.locked, entry.canSendFueling(attachments: snapshot.attachments) {
                         Button(String(localized: "android.enterprise_fuelings_send_now")) {

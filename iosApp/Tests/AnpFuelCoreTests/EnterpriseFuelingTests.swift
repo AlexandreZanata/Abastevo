@@ -142,6 +142,17 @@ final class EnterpriseFuelingTests: XCTestCase {
                 XCTAssertEqual(built.canonical, expected, row[0])
                 let fact = try XCTUnwrap(EnterpriseFuelingOperations.fact(built, partition: partition), row[0])
                 XCTAssertEqual(fact.id, fuelingId, row[0])
+                XCTAssertNil(fact.linkedTripId)
+                let link = "7b0e2a54-0000-4000-8000-000000009691"
+                let linked = try EnterpriseFuelingOperations.build(
+                    envelope: envelope, fuelingId: fuelingId, input: command, linkedTripId: link
+                )
+                let fields = try EnterpriseCanonicalJson.parse(linked.canonical)
+                XCTAssertEqual(fields["payload"]?["trip_id"], .null)
+                XCTAssertEqual(fields["soft_references"], .array([.object(["type": .text("trip"), "id": .text(link)])]))
+                XCTAssertEqual(fields["depends_on"], .array([]))
+                XCTAssertEqual(EnterpriseFuelingOperations.fact(linked, partition: partition)?.linkedTripId, link)
+                XCTAssertNil(EnterpriseFuelingOperations.fact(linked, partition: other))
                 XCTAssertEqual(fact.assetId, args["asset"], row[0])
                 XCTAssertEqual(fact.product.rawValue, args["product"], row[0])
                 XCTAssertEqual(fact.product.unit, args["unit"], row[0])

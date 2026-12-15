@@ -18034,6 +18034,59 @@
       },
       "comment": "Android resource: enterprise_context_personal"
     },
+    "android.enterprise_context_reconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are offline. Reconnect and choose a company. To resume saved work, select the same company you used before."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem conexão. Reconecte-se e escolha a empresa. Para continuar o trabalho salvo, selecione a mesma empresa de antes."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión. Vuelve a conectarte y elige la empresa. Para retomar el trabajo guardado, selecciona la misma empresa de antes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist offline. Stelle die Verbindung wieder her und wähle ein Unternehmen. Wähle für gespeicherte Arbeit dasselbe Unternehmen wie zuvor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hors connexion. Reconnectez-vous et choisissez une entreprise. Pour reprendre votre travail enregistré, sélectionnez la même entreprise qu’avant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフラインです。再接続して会社を選択してください。保存した作業を再開するには、前回と同じ会社を選択してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подключения. Восстановите соединение и выберите компанию. Чтобы продолжить сохранённую работу, выберите ту же компанию, что и раньше."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前离线。请重新连接网络并选择企业。要继续已保存的工作，请选择上次使用的企业。"
+          }
+        }
+      }
+    },
     "android.enterprise_context_refresh": {
       "extractionState": "manual",
       "localizations": {
@@ -18249,6 +18302,165 @@
         }
       },
       "comment": "Android resource: enterprise_context_title"
+    },
+    "android.enterprise_cost_trip_changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trip unavailable. Uncheck to save without a link."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viagem indisponível. Desmarque para salvar sem vínculo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viaje no disponible. Desmarca la casilla para guardar sin vincular."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fahrt nicht verfügbar. Entfernen Sie das Häkchen, um ohne Verknüpfung zu speichern."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trajet indisponible. Décochez pour enregistrer sans association."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この運行は利用できません。チェックを外すと紐付けずに保存できます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поездка недоступна. Снимите флажок, чтобы сохранить без привязки."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行程不可用。取消勾选即可保存而不关联行程。"
+          }
+        }
+      }
+    },
+    "android.enterprise_cost_trip_choice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link to trip started on %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vincular à viagem iniciada em %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vincular al viaje iniciado el %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit der am %1$@ begonnenen Fahrt verknüpfen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Associer au trajet commencé le %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ に開始した運行に紐付ける"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связать с поездкой, начатой %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关联至 %1$@ 开始的行程"
+          }
+        }
+      }
+    },
+    "android.enterprise_cost_trip_requested": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trip link requested"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vínculo com a viagem solicitado"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vinculación al viaje solicitada"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verknüpfung mit der Fahrt angefordert"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Association au trajet demandée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "運行への紐付けを申請しました"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрошена привязка к поездке"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已请求关联行程"
+          }
+        }
+      }
     },
     "android.enterprise_expenses_capture_invalid": {
       "extractionState": "manual",
