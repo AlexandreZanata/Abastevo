@@ -594,6 +594,36 @@ public actor EnterpriseCompanyClient {
         return try EnterpriseFuelingAuthorReview.read(body, fuelingId: fuelingId)
     }
 
+    public func expenseAuthorReview(
+        partition: EnterprisePartition, original: EnterpriseExpenseFact, familyId: String
+    ) async throws -> EnterpriseExpenseAuthorReview {
+        let body = try await expensePost(partition, expenseId: original.id, familyId: familyId, correction: nil)
+        return try EnterpriseExpenseAuthorReview.read(body, original: original)
+    }
+
+    public func correctExpense(
+        partition: EnterprisePartition, correction: EnterpriseExpenseCorrection, familyId: String
+    ) async throws -> EnterpriseExpenseAuthorReview {
+        let body = try await expensePost(partition, expenseId: correction.expenseId, familyId: familyId, correction: correction)
+        return try correction.confirm(body)
+    }
+
+    private func expensePost(
+        _ partition: EnterprisePartition, expenseId: String, familyId: String, correction: EnterpriseExpenseCorrection?
+    ) async throws -> [String: Any] {
+        guard partition.origin == origin, EnterpriseValues.isId(expenseId),
+              let session = await sessions.liveSession(), session.accountId == partition.accountId,
+              session.familyId == familyId else { throw EnterpriseAccessError.accessDenied }
+        let action = correction == nil ? "read" : "resubmit"
+        let path = "/v1/orgs/\(partition.organizationId)/expenses/\(expenseId)/mine/\(action)"
+        try Task.checkCancellation()
+        let (result, owner) = try await post(path, body: correction?.body ?? [:], expectedSession: session)
+        try Task.checkCancellation()
+        guard owner == partition.accountId, let live = await sessions.liveSession(),
+              live.accountId == owner, live.familyId == familyId else { throw EnterpriseAccessError.stale }
+        return result
+    }
+
     // MARK: - Channel
 
     /// Posts on the current channel, opening it first; a channel the server forgot is reopened once.
@@ -642,6 +672,12 @@ public actor EnterpriseCompanyClient {
     }
 
     private func send(_ path: String, body: [String: Any], channel current: Channel) async throws -> [String: Any] {
+        // Login or a single channel reopen can suspend. Revalidate before any author resubmission.
+        if path.hasSuffix("/mine/resubmit") {
+            guard let live = await sessions.liveSession(), live.accountId == current.accountId,
+                  live.familyId == current.familyId else { throw EnterpriseAccessError.stale }
+            try Task.checkCancellation()
+        }
         let raw = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard raw.count <= 16 * 1024 else { throw EnterpriseAccessError.unavailable }
         let (data, http) = try await exchangeRaw(path, body: raw, cookie: current.cookie, csrf: current.csrf)

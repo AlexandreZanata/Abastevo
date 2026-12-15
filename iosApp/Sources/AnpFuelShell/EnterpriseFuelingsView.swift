@@ -2,6 +2,9 @@ import AnpFuelCore
 import Foundation
 import PhotosUI
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @MainActor
 struct EnterpriseFuelingsView: View {
@@ -264,7 +267,7 @@ private struct EnterpriseFuelingCapture: View {
                 }
             }
             Section(String(localized: "android.enterprise_fuelings_receipt_optional")) {
-                EnterpriseFuelingPhotoInput(bytes: $receipt, preparing: $preparing) { current }
+                EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { current }
             }
             Section {
                 Button(String(localized: "android.enterprise_fuelings_save"), action: save)
@@ -396,7 +399,7 @@ private struct EnterpriseFuelingDetail: View {
                     if let snapshot, !snapshot.locked, entry.canSendFueling(attachments: snapshot.attachments) {
                         Button(String(localized: "android.enterprise_fuelings_send_now")) {
                             do {
-                                try enterprise.sendFuelingNow(entry, partition: partition, membershipId: membershipId)
+                                try enterprise.sendCostNow(entry, partition: partition, membershipId: membershipId)
                                 notice = nil
                             } catch {
                                 notice = String(localized: "android.enterprise_fuelings_unavailable")
@@ -407,10 +410,10 @@ private struct EnterpriseFuelingDetail: View {
                         .accessibilityIdentifier("enterprise-fueling-send")
                     }
                     if snapshot?.locked == false, entry.status != .rejected {
-                        EnterpriseFuelingPhotoInput(bytes: $receipt, preparing: $preparing) { writable }
+                        EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { writable }
                         if let receipt, !preparing {
                             Button(String(localized: "android.enterprise_fuelings_add_receipt")) {
-                                switch enterprise.attachFuelingReceipt(receipt, operationId: operationId,
+                                switch enterprise.attachCostReceipt(receipt, kind: .fueling, operationId: operationId,
                                                                         partition: partition, membershipId: membershipId) {
                                 case .success:
                                     self.receipt = nil
@@ -535,7 +538,7 @@ private struct EnterpriseFuelingDetail: View {
 }
 
 @MainActor
-private struct EnterpriseFuelingPhotoInput: View {
+struct EnterpriseCostPhotoInput: View {
     @Binding var bytes: Data?
     @Binding var preparing: Bool
     let isCurrent: () -> Bool
@@ -551,6 +554,16 @@ private struct EnterpriseFuelingPhotoInput: View {
                 ProgressView(String(localized: "enterprise.receipt.preparing"))
             } else if let bytes {
                 let size = ByteCountFormatStyle(style: .file).format(Int64(bytes.count))
+                #if canImport(UIKit)
+                if let image = UIImage(data: bytes) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxHeight: 180)
+                        .privacySensitive()
+                        .accessibilityHidden(true)
+                }
+                #endif
                 Text(String(localized: "enterprise.receipt.ready", defaultValue: "Photo ready (\(size)). Location and metadata removed."))
                     .font(.caption).foregroundStyle(.secondary)
                 Button(String(localized: "android.vehicle_remove_photo"), role: .destructive) { self.bytes = nil }

@@ -189,7 +189,7 @@ public struct EnterprisePartitionSnapshot: Codable, Equatable, Sendable {
         return queue.filter { !$0.status.isFinal }.count + attachments.filter { $0.status == .pending || $0.status == .waitingOwner || $0.status == .exhausted }.count
     }
 
-    /// Commands that count against the queue bound; hidden fueling and submission receipts stay in local history.
+    /// Hidden source receipts stay in protected local history without filling the delivery queue.
     public var retainedCommandCount: Int {
         return queue.filter { $0.dismissedFromQueue != true }.count
     }
@@ -452,7 +452,8 @@ public enum EnterpriseQueue {
             let startProof = snapshot.queue[index].kind == .tripStart && snapshot.trips.contains {
                 $0.startOperationId == id && ($0.authorMembershipId == nil || $0.isOpen)
             }
-            if startProof || snapshot.queue[index].kind == .fueling || snapshot.queue[index].kind == .tripSubmission {
+            let acceptedExpense = snapshot.queue[index].hasAcceptedExpenseReceipt
+            if startProof || acceptedExpense || snapshot.queue[index].kind == .fueling || snapshot.queue[index].kind == .tripSubmission {
                 snapshot.queue[index].dismissedFromQueue = true
             } else {
                 if snapshot.missionInbox?.releaseDismissedAnswer(id) == false { return }

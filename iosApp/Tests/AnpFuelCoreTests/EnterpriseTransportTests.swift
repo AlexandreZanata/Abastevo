@@ -1,8 +1,8 @@
 import XCTest
 @testable import AnpFuelCore
 
-/// Every company command travels on the device-signed plane; the cookie plane only reads
-/// contexts, invitations and checklists and never carries device proof.
+/// Device submissions use signed operations. Company author lookups and direct expense
+/// corrections use the account session, Origin and CSRF without device proof.
 final class EnterpriseTransportTests: XCTestCase {
     private let session = PortableAuth.Session(
         familyId: "f0000000-0000-4000-8000-000000000001",
@@ -281,6 +281,70 @@ final class EnterpriseTransportTests: XCTestCase {
         XCTAssertEqual(lookup.value(forHTTPHeaderField: "Origin"), origin)
         XCTAssertNil(lookup.value(forHTTPHeaderField: "Signature"))
         XCTAssertNil(lookup.value(forHTTPHeaderField: "Authorization"))
+    }
+
+    func testExpenseAuthorPostsOnlyTheReturnedSequenceAndExactAmounts() async throws {
+        let partition = try XCTUnwrap(EnterprisePartition(accountId: session.accountId, origin: origin, organizationId: org))
+        let original = try operation(partition)
+        let item = EnterpriseQueueItem(operation: original, kind: .expense, summary: "", createdAtMillis: 1)
+        let enrollment = EnterpriseEnrollment(membershipId: "7b0e2a54-0000-4000-8000-0000000000c9",
+                                              enrollmentId: "7b0e2a54-0000-4000-8000-00000000012d", revision: 1)
+        let fact = try XCTUnwrap(item.expenseFact(partition: partition, enrollment: enrollment))
+        let secret = String(repeating: "d", count: 64)
+        let csrf = "abv_company_csrf_" + String(repeating: "e", count: 64)
+        let base = "/v1/orgs/\(org)/expenses/\(fact.id)/mine"
+        let account = session.accountId
+        let site = origin
+        let exchange = ScriptedExchange { request in
+            guard request.httpMethod == "POST", request.value(forHTTPHeaderField: "Origin") == site,
+                  request.value(forHTTPHeaderField: "Signature") == nil, request.value(forHTTPHeaderField: "Authorization") == nil else {
+                return ScriptedExchange.Reply(403, "{}")
+            }
+            if request.url?.path == EnterpriseCompanyWire.loginPath {
+                let cookie = "__Host-empresas-session=abv_company_\(secret); Path=/; Expires=Thu, 19 Nov 2026 20:00:00 GMT; HttpOnly; Secure; SameSite=Strict"
+                return ScriptedExchange.Reply(200, #"{"account_id":"\#(account)","csrf_token":"\#(csrf)","authenticated_at":"2026-11-15T12:00:00Z","expires_at":"2026-11-15T20:00:00Z"}"#,
+                                              headers: ["Set-Cookie": cookie, "Content-Type": "application/json"])
+            }
+            guard request.value(forHTTPHeaderField: "X-CSRF") == csrf,
+                  request.value(forHTTPHeaderField: "Cookie") == "__Host-empresas-session=abv_company_\(secret)" else {
+                return ScriptedExchange.Reply(403, "{}")
+            }
+            let body = FakeIdentityBackend.json(request)
+            if request.url?.path == base + "/read", body.isEmpty {
+                let amounts = #""category":"TOLL","payer":"COMPANY","paid_centavos":"1250","company_centavos":"1250""#
+                return ScriptedExchange.Reply(200, #"""
+                {"expense_id":"\#(fact.id)","asset_id":"\#(fact.assetId)","reporting_day":"2026-11-15","sequence":3,
+                 "revision":1,"state":"RETURNED",\#(amounts),"attachments":[],"history":[
+                    {"kind":"SUBMIT","sequence":1,"revision":1,"state":"SUBMITTED","reason":"","recorded_at":"2026-11-15T12:01:00Z",\#(amounts)},
+                    {"kind":"OPEN","sequence":2,"revision":1,"state":"IN_REVIEW","reason":"","recorded_at":"2026-11-15T12:02:00Z",\#(amounts)},
+                    {"kind":"RETURN","sequence":3,"revision":1,"state":"RETURNED","reason":"Fixture","recorded_at":"2026-11-15T12:03:00Z",\#(amounts)}
+                 ]}
+                """#)
+            }
+            guard request.url?.path == base + "/resubmit", body.count == 7,
+                  EnterpriseCompanyWire.integer(body["revision"]) == 3, EnterpriseCompanyWire.integer(body["schema_version"]) == 1,
+                  body["paid_centavos"] as? String == "1250", body["company_centavos"] as? String == "1000",
+                  body["category"] as? String == "PARKING", body["payer"] as? String == "EMPLOYEE",
+                  let op = body["operation_id"] as? String, EnterpriseValues.isId(op) else {
+                return ScriptedExchange.Reply(400, "{}")
+            }
+            return ScriptedExchange.Reply(200, #"{"revision":2,"sequence":4,"state":"SUBMITTED","replayed":false}"#)
+        }
+        let client = EnterpriseCompanyClient(origin: site, exchange: exchange, sessions: StaticSessions(session: session))
+        let previous = try await client.expenseAuthorReview(partition: partition, original: fact, familyId: session.familyId)
+        let values = try XCTUnwrap(EnterpriseExpenseValues.entry(category: "PARKING", payer: .employee, paid: "12,50", company: "10"))
+        let correction = try XCTUnwrap(EnterpriseExpenseCorrection.prepare(previous, values: values, retry: nil))
+        do {
+            _ = try await client.correctExpense(partition: partition, correction: correction, familyId: "stale")
+            XCTFail("An earlier login must never post the correction")
+        } catch let error as EnterpriseAccessError {
+            XCTAssertEqual(error, .accessDenied)
+        }
+        XCTAssertEqual(exchange.requests.count, 2)
+        let result = try await client.correctExpense(partition: partition, correction: correction, familyId: session.familyId)
+        XCTAssertEqual(result.state, .submitted)
+        XCTAssertEqual(result.values, values)
+        XCTAssertEqual(exchange.requests.count, 3)
     }
 
     func testCompanyRefusalsAreShownWithoutLocalEffects() async throws {

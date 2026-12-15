@@ -704,60 +704,35 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
     }
 
-    /// `expense.submit` with an optional receipt photo delivered after the server receives the expense.
-    public func submitExpense(assetId: String, category: String, paidText: String, companyText: String,
-                              payer: EnterpriseExpensePayer, receipt: Data?, linkedTripId: String? = nil) -> Result<Void, AppValidationError> {
+    /// Record the immutable expense first. An optional photo always has a separate local outcome.
+    func submitExpense(
+        partition: EnterprisePartition, membershipId: String, assetId: String, values: EnterpriseExpenseValues,
+        linkedTripId: String?
+    ) -> Result<String, AppValidationError> {
         do {
             let current = try writableCompany()
+            guard current.partition == partition, partition.accountId == accountId, partition.origin == origin,
+                  current.summary.membershipId == membershipId, current.enrollment.membershipId == membershipId,
+                  let held = snapshot, held.partition == partition, held.membershipId == membershipId,
+                  held.enrollment == current.enrollment else { throw EnterpriseAccessError.stale }
             guard let asset = findAsset(assetId) else { throw AppValidationError(String(localized: "enterprise.assets.choose_from_list")) }
-            guard let paid = try? PortableMoney.parseBrlCentavos(paidText) else {
-                throw AppValidationError(String(localized: "android.enterprise_expenses_capture_invalid"))
-            }
-            let trimmedCompany = companyText.trimmingCharacters(in: .whitespacesAndNewlines)
-            let companyAmount: Int64
-            if trimmedCompany.isEmpty {
-                companyAmount = paid
-            } else if let parsed = try? PortableMoney.parseBrlCentavos(trimmedCompany) {
-                companyAmount = parsed
-            } else {
-                throw AppValidationError(String(localized: "android.enterprise_expenses_capture_invalid"))
-            }
-            if companyAmount > paid {
-                throw AppValidationError(String(localized: "android.enterprise_expenses_capture_invalid"))
-            }
-            if let receipt, receipt.isEmpty || receipt.count > EnterpriseAttachmentWire.maxBytes {
-                throw AppValidationError(String(localized: "android.enterprise_receipts_refused_too_large"))
-            }
-            let now = Self.nowMillis()
             try checkCostTrip(linkedTripId, assetId: asset.id, company: current)
-            let expenseId = EnterpriseValues.newId()
+            let now = Self.nowMillis()
             let operation = try EnterpriseOperationBuilder.submitExpense(
-                envelope: makeEnvelope(current, now: now), expenseId: expenseId, assetId: asset.id, category: category,
-                paidCentavos: paid, companyCentavos: companyAmount, payer: payer, linkedTripId: linkedTripId
+                envelope: makeEnvelope(current, now: now), expenseId: EnterpriseValues.newId(), assetId: asset.id,
+                category: values.category, paidCentavos: values.paid, companyCentavos: values.company,
+                payer: values.payer, linkedTripId: linkedTripId
             )
-            var attachment: EnterpriseAttachmentItem?
-            if let receipt {
-                let documentId = EnterpriseValues.newId()
-                guard store.saveReceipt(receipt, partition: current.partition, documentId: documentId) else {
-                    throw AppValidationError(String(localized: "android.enterprise_receipts_local_invalid"))
-                }
-                attachment = EnterpriseAttachmentItem(
-                    documentId: documentId, declarationId: EnterpriseValues.newId(), linkId: EnterpriseValues.newId(),
-                    sha256: EnterpriseCanonicalJson.sha256Hex(receipt), bytes: Int64(receipt.count),
-                    targetKind: "EXPENSE", targetId: expenseId, ownerOperationId: operation.operationId
-                )
+            let label = "\(Self.categoryLabel(values.category)) · \(AbastevoTheme.formatCentavos(values.paid))"
+            let item = EnterpriseQueueItem(
+                operation: operation, kind: .expense,
+                summary: String(localized: "enterprise.queue.expense", defaultValue: "Expense · \(label)"), createdAtMillis: now
+            )
+            guard item.expenseFact(partition: partition, enrollment: current.enrollment) != nil else {
+                throw AppValidationError(String(localized: "android.enterprise_expenses_save_failed"))
             }
-            let label = "\(Self.categoryLabel(category)) · \(AbastevoTheme.formatCentavos(paid))"
-            do {
-                try enqueue(EnterpriseQueueItem(operation: operation, kind: .expense, summary: String(localized: "enterprise.queue.expense", defaultValue: "Expense · \(label)"),
-                                                createdAtMillis: now), partition: current.partition) { snapshot in
-                    if let attachment { snapshot.attachments.append(attachment) }
-                }
-            } catch {
-                if let attachment { store.deleteReceipt(partition: current.partition, documentId: attachment.documentId) }
-                throw error
-            }
-            return .success(())
+            try enqueue(item, partition: partition) { _ in }
+            return .success(item.id)
         } catch {
             return .failure(Self.validation(error))
         }
@@ -785,7 +760,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                 envelope: makeEnvelope(current, now: now), fuelingId: id, input: input, linkedTripId: linkedTripId
             )
             let attachment = try receipt.map {
-                try prepareFuelingReceipt($0, partition: partition, operation: operation)
+                try prepareCostReceipt($0, partition: partition, operation: operation)
             }
             let label = Self.assetLabel(asset)
             do {
@@ -808,17 +783,20 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
     }
 
-    func attachFuelingReceipt(
-        _ bytes: Data, operationId: String, partition: EnterprisePartition, membershipId: String
+    func attachCostReceipt(
+        _ bytes: Data, kind: EnterpriseCommandKind, operationId: String, partition: EnterprisePartition, membershipId: String
     ) -> Result<Void, AppValidationError> {
         do {
             let current = try writableCompany()
             guard current.partition == partition, current.summary.membershipId == membershipId,
-                  var held = snapshot, let owner = held.queue.first(where: { $0.id == operationId && $0.kind == .fueling }),
-                  owner.status != .rejected else {
+                  partition.accountId == accountId, partition.origin == origin, current.enrollment.membershipId == membershipId,
+                  var held = snapshot, !held.locked, held.partition == partition,
+                  held.membershipId == membershipId, held.enrollment == current.enrollment,
+                  let owner = held.queue.first(where: { $0.id == operationId && $0.kind == kind }),
+                  owner.status != .rejected, ownsCost(owner, company: current) else {
                 throw AppValidationError(String(localized: "android.enterprise_receipts_local_unknown_record"))
             }
-            var attachment = try prepareFuelingReceipt(bytes, partition: partition, operation: owner.operation)
+            var attachment = try prepareCostReceipt(bytes, partition: partition, operation: owner.operation)
             if owner.status.isReceived && !owner.holdsOrphanCost { attachment.status = .pending }
             held.attachments.append(attachment)
             guard store.save(held) else {
@@ -833,7 +811,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
     }
 
-    private func prepareFuelingReceipt(
+    private func prepareCostReceipt(
         _ receipt: Data, partition: EnterprisePartition, operation: EnterpriseSealedOperation
     ) throws -> EnterpriseAttachmentItem {
         guard !receipt.isEmpty, receipt.count <= EnterpriseAttachmentWire.maxBytes else {
@@ -859,7 +837,8 @@ public final class EnterpriseCoordinator: ObservableObject {
         return EnterpriseAttachmentItem(
             documentId: documentId, declarationId: EnterpriseValues.newId(), linkId: EnterpriseValues.newId(),
             sha256: EnterpriseCanonicalJson.sha256Hex(receipt), bytes: Int64(receipt.count),
-            targetKind: "FUELING", targetId: operation.entityId, ownerOperationId: operation.operationId
+            targetKind: operation.type == EnterpriseOperationBuilder.expenseSubmit ? "EXPENSE" : "FUELING",
+            targetId: operation.entityId, ownerOperationId: operation.operationId
         )
     }
 
@@ -1668,22 +1647,29 @@ struct EnterpriseFuelingReviewBinding: Equatable {
 }
 
 extension EnterpriseCoordinator {
+    private func ownsCost(_ item: EnterpriseQueueItem, company: EnterpriseActiveCompany) -> Bool {
+        if item.kind == .expense {
+            return item.expenseFact(partition: company.partition, enrollment: company.enrollment) != nil
+        }
+        guard item.kind == .fueling, let employee = company.employeeId else { return false }
+        return item.ownedFuelingId(partition: company.partition, enrollment: company.enrollment, employeeId: employee) != nil
+    }
+
     /// Ask the existing company queue to deliver due work. Only resume exhausted items of this record.
-    func sendFuelingNow(_ item: EnterpriseQueueItem, partition: EnterprisePartition, membershipId: String) throws {
+    func sendCostNow(_ item: EnterpriseQueueItem, partition: EnterprisePartition, membershipId: String) throws {
         guard !isDelivering, !isOfflineProbe(), let active, !active.locked,
               active.partition == partition, partition.accountId == accountId, partition.origin == origin,
               active.summary.membershipId == membershipId, active.enrollment.membershipId == membershipId,
               var held = snapshot, held.partition == partition, !held.locked,
               held.membershipId == membershipId, held.enrollment == active.enrollment,
-              held.queue.first(where: { $0.id == item.id }) == item, item.canSendFueling(attachments: held.attachments),
-              let employee = active.employeeId,
-              item.ownedFuelingId(partition: partition, enrollment: active.enrollment, employeeId: employee) != nil else {
+              held.queue.first(where: { $0.id == item.id }) == item, ownsCost(item, company: active),
+              item.canSendFueling(attachments: held.attachments) || item.canSendExpense(attachments: held.attachments) else {
             throw EnterpriseAccessError.stale
         }
         var paused: [String] = []
         if item.status == .exhausted { paused.append(item.id) }
         if item.status.isReceived {
-            paused += held.attachments.filter { item.ownsFuelingReceipt($0) && $0.status == .exhausted }.map(\.id)
+            paused += held.attachments.filter { (item.ownsFuelingReceipt($0) || item.ownsExpenseReceipt($0)) && $0.status == .exhausted }.map(\.id)
         }
         if !paused.isEmpty {
             for id in paused { EnterpriseQueue.retryNow(id: id, in: &held) }
@@ -1721,5 +1707,73 @@ extension EnterpriseCoordinator {
         try Task.checkCancellation()
         guard !isOfflineProbe(), fuelingReviewBinding(binding.operationId) == binding else { throw EnterpriseAccessError.stale }
         return decision
+    }
+}
+
+struct EnterpriseExpenseReviewBinding: Equatable {
+    let generation: UUID
+    let familyId: String
+    let partition: EnterprisePartition
+    let enrollment: EnterpriseEnrollment
+    let employeeId: String?
+    let operationId: String
+    let receiptRevision: Int64
+    let receivedAt: String
+    let digest: String
+    let original: EnterpriseExpenseFact
+}
+
+extension EnterpriseCoordinator {
+    func expenseReviewBinding(_ operationId: String) -> EnterpriseExpenseReviewBinding? {
+        guard let active, !active.locked, active.partition.accountId == accountId, active.partition.origin == origin,
+              active.summary.organizationId == active.partition.organizationId,
+              active.enrollment.membershipId == active.summary.membershipId,
+              let family = sessions.currentFamilyId(), let held = snapshot, !held.locked, held.partition == active.partition,
+              held.membershipId == active.summary.membershipId, held.enrollment == active.enrollment,
+              let owner = held.queue.first(where: { $0.id == operationId }), owner.hasAcceptedExpenseReceipt,
+              let revision = owner.entityRevision, let receivedAt = owner.receivedAt,
+              let original = owner.expenseFact(partition: held.partition, enrollment: active.enrollment) else { return nil }
+        return EnterpriseExpenseReviewBinding(
+            generation: generation, familyId: family, partition: held.partition, enrollment: active.enrollment,
+            employeeId: active.employeeId, operationId: owner.id, receiptRevision: revision, receivedAt: receivedAt,
+            digest: owner.operation.payloadDigest, original: original
+        )
+    }
+
+    var allowsExpenseCorrection: Bool {
+        guard let active, !active.locked else { return false }
+        return active.summary.state == nil || active.summary.state == "ACTIVE"
+    }
+
+    private func validateExpenseContext(_ binding: EnterpriseExpenseReviewBinding) throws {
+        try Task.checkCancellation()
+        guard !isOfflineProbe(), expenseReviewBinding(binding.operationId) == binding else { throw EnterpriseAccessError.stale }
+    }
+
+    /// Re-read on every attempt, even after an uncertain reply. Changed history stops the write.
+    func checkExpenseReview(
+        _ binding: EnterpriseExpenseReviewBinding, previous: EnterpriseExpenseAuthorReview?, correction: EnterpriseExpenseCorrection?
+    ) async throws -> (decision: EnterpriseExpenseAuthorReview, changed: Bool) {
+        try validateExpenseContext(binding)
+        if let correction {
+            guard allowsExpenseCorrection, let previous, correction.matches(previous),
+                  previous.expenseId == binding.original.id, previous.assetId == binding.original.assetId else {
+                throw EnterpriseAccessError.stale
+            }
+        }
+        let client = companyClient()
+        let latest = try await client.expenseAuthorReview(
+            partition: binding.partition, original: binding.original, familyId: binding.familyId
+        )
+        try validateExpenseContext(binding)
+        guard latest.canReplace(previous) else { throw EnterpriseAccessError.conflict }
+        guard let correction else { return (latest, false) }
+        guard latest == previous, correction.matches(latest) else { return (latest, true) }
+        guard allowsExpenseCorrection else { throw EnterpriseAccessError.stale }
+        let updated = try await client.correctExpense(
+            partition: binding.partition, correction: correction, familyId: binding.familyId
+        )
+        try validateExpenseContext(binding)
+        return (updated, false)
     }
 }
