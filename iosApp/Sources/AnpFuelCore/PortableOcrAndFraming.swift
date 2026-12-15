@@ -1,3 +1,7 @@
+import CryptoKit
+#if canImport(Security)
+import Security
+#endif
 import Foundation
 
 /// Portable OCR price parsing, spatial board association, framing and live zoom
@@ -624,7 +628,7 @@ public enum LiveBoardZoom {
 }
 
 /// Editable, station-bound fields. Recognition can propose a value but cannot edit the review.
-public struct CapturePriceReview: Sendable {
+public struct CapturePriceReview: Equatable, Sendable {
     public private(set) var products: [FuelProduct]
     public private(set) var conditional = false
     public private(set) var ordinaryConfirmed = false
@@ -712,5 +716,191 @@ public struct CapturePriceReview: Sendable {
             result[product] = amount
         }
         return result.isEmpty ? nil : result
+    }
+}
+
+/// A station and bounded monetary fields only. Recovery grants no evidence or submission authority.
+public struct CaptureRecovery: Codable, Identifiable, Sendable {
+    fileprivate struct Entry: Codable, Sendable {
+        let product: FuelProduct
+        let text: String
+        let removed: Bool
+    }
+
+    public let id: UUID
+    public let stationId: String
+    public let city: String
+    public let captured: Int64
+    public let expires: Int64
+    public let condition: PriceConditionKind
+    private let entries: [Entry]
+    private let conditional: Bool
+
+    public init?(
+        id: UUID, stationId: String, city: String, captured: Int64, expires: Int64,
+        review: CapturePriceReview, condition: PriceConditionKind
+    ) {
+        guard captured > 0, captured <= Int64.max - PortablePhoto.transientTTLMillis else { return nil }
+        self.id = id
+        self.stationId = stationId.lowercased()
+        self.city = city
+        self.captured = captured
+        self.expires = min(expires, captured + PortablePhoto.transientTTLMillis)
+        self.condition = condition
+        conditional = review.conditional
+        entries = review.recoverableEntries
+        guard valid(at: captured) else { return nil }
+    }
+
+    public var review: CapturePriceReview? {
+        guard let first = entries.first else { return nil }
+        var restored = CapturePriceReview(initial: first.product)
+        for entry in entries {
+            restored.add(entry.product)
+            restored.edit(entry.product, text: entry.text)
+            if entry.removed { restored.remove(entry.product) }
+        }
+        restored.recordReading(conditional: conditional)
+        return restored
+    }
+
+    public func matches(entry: String?, city: String?) -> Bool {
+        self.city == city && (entry == nil || entry?.lowercased() == stationId)
+    }
+
+    public func valid(at now: Int64) -> Bool {
+        guard CommunityWire.isUuid(stationId), city.utf8.count == 7,
+              city.utf8.allSatisfy({ (48...57).contains($0) }), captured > 0, captured <= now, now < expires,
+              expires - captured <= PortablePhoto.transientTTLMillis,
+              (1...FuelProduct.allCases.count).contains(entries.count),
+              Set(entries.map(\.product)).count == entries.count,
+              entries.contains(where: { !$0.text.isEmpty }) else { return false }
+        return entries.allSatisfy { row in
+            row.text.isEmpty || (row.text.utf8.count <= 8 && row.text.range(
+                of: #"\A[0-9]{1,4}(,[0-9]{0,3})?\z"#, options: .regularExpression
+            ) != nil)
+        }
+    }
+}
+
+extension CapturePriceReview {
+    fileprivate var recoverableEntries: [CaptureRecovery.Entry] {
+        let active = products.map { product in
+            CaptureRecovery.Entry(product: product, text: PortableMoney.canonicalUserInput(text(product)), removed: false)
+        }
+        return active + FuelProduct.allCases.compactMap { product -> CaptureRecovery.Entry? in
+            guard let text = removed[product] else { return nil }
+            return CaptureRecovery.Entry(product: product, text: PortableMoney.canonicalUserInput(text), removed: true)
+        }
+    }
+}
+
+/// The device-only encryption key never grants API access. App credentials and owner identifiers are never serialized.
+public final class CaptureRecoveryStore: @unchecked Sendable {
+    private enum Failure: Error { case unavailable }
+    private let directory: URL
+    private let testKey: SymmetricKey?
+    private let lock = NSLock()
+    private var file: URL { directory.appendingPathComponent("review-v1.bin") }
+    private static let limit = 4096
+
+    public init(directory: URL = IosLocalStore.defaultDirectory(), testKey: SymmetricKey? = nil) {
+        self.directory = directory.appendingPathComponent("capture-review", isDirectory: true)
+        self.testKey = testKey
+    }
+
+    public var exists: Bool { FileManager.default.fileExists(atPath: file.path) }
+
+    public func write(_ item: CaptureRecovery, scope: String, now: Int64) throws {
+        try lock.withLock {
+            guard !scope.isEmpty, item.valid(at: now), let key = try key(create: true),
+                  let encrypted = try AES.GCM.seal(
+                    JSONEncoder().encode(item), using: key, authenticating: Data(scope.utf8)
+                  ).combined, encrypted.count <= Self.limit else { throw Failure.unavailable }
+            var folder = directory
+            var target = file
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var settings = URLResourceValues()
+            settings.isExcludedFromBackup = true
+            try folder.setResourceValues(settings)
+            #if os(iOS)
+            try encrypted.write(to: target, options: [.atomic, .completeFileProtection])
+            #else
+            try encrypted.write(to: target, options: .atomic)
+            #endif
+            try target.setResourceValues(settings)
+        }
+    }
+
+    public func read(scope: String, now: Int64) throws -> CaptureRecovery? {
+        try lock.withLock {
+            guard exists else { return nil }
+            guard !scope.isEmpty, let key = try key(create: false),
+                  let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                  (1...Self.limit).contains(size) else {
+                try erase()
+                return nil
+            }
+            let bytes = try Data(contentsOf: file)
+            guard let box = try? AES.GCM.SealedBox(combined: bytes),
+                  let raw = try? AES.GCM.open(box, using: key, authenticating: Data(scope.utf8)),
+                  let value = try? JSONDecoder().decode(CaptureRecovery.self, from: raw), value.valid(at: now) else {
+                try erase()
+                return nil
+            }
+            return value
+        }
+    }
+
+    public func purge() throws { try lock.withLock { try erase() } }
+
+    private func erase() throws {
+        #if canImport(Security)
+        if testKey == nil {
+            let status = SecItemDelete(keyQuery as CFDictionary)
+            if status != errSecSuccess && status != errSecItemNotFound {
+                if exists { try FileManager.default.removeItem(at: file) }
+                throw Failure.unavailable
+            }
+        }
+        #endif
+        if exists { try FileManager.default.removeItem(at: file) }
+    }
+
+    #if canImport(Security)
+    private var keyQuery: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.anpfuel.private-capture-review",
+            kSecAttrAccount as String: "recovery-v1",
+            kSecAttrSynchronizable as String: false,
+        ]
+    }
+    #endif
+
+    private func key(create: Bool) throws -> SymmetricKey? {
+        if let testKey { return testKey }
+        #if canImport(Security)
+        var read = keyQuery
+        read[kSecMatchLimit as String] = kSecMatchLimitOne
+        read[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(read as CFDictionary, &result)
+        if status == errSecSuccess, let data = result as? Data, data.count == 32 {
+            return SymmetricKey(data: data)
+        }
+        guard status == errSecItemNotFound else { throw Failure.unavailable }
+        guard create else { return nil }
+        let key = SymmetricKey(size: .bits256)
+        var add = keyQuery
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        add[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
+        let saved = SecItemAdd(add as CFDictionary, nil)
+        if saved == errSecDuplicateItem { return try self.key(create: false) }
+        guard saved == errSecSuccess else { throw Failure.unavailable }
+        return key
+        #else
+        throw Failure.unavailable
+        #endif
     }
 }

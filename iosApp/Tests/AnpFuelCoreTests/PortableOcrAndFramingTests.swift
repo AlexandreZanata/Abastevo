@@ -1,3 +1,5 @@
+import CryptoKit
+import Foundation
 import XCTest
 @testable import AnpFuelCore
 
@@ -193,5 +195,67 @@ extension PortableOcrAndFramingTests {
         XCTAssertNil(review.prices(condition: .pix))
         review.remove(.dieselS500)
         XCTAssertNil(review.prices(condition: .standard))
+    }
+}
+
+extension PortableOcrAndFramingTests {
+    func testTextCheckpointHasOneOwnerAndOriginalDeadlineWithoutMediaOrConfirmation() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = CaptureRecoveryStore(directory: root, testKey: SymmetricKey(size: .bits256))
+        let station = UUID().uuidString.lowercased()
+        let id = UUID()
+        let now: Int64 = 1_790_000_000_000
+        var review = CapturePriceReview(initial: .ethanol)
+        review.edit(.ethanol, text: "3,975")
+        review.add(.gasolineRegular)
+        review.edit(.gasolineRegular, text: "5,")
+        review.remove(.gasolineRegular)
+        review.recordReading(conditional: true)
+        review.confirmOrdinary(true)
+        let draft = try XCTUnwrap(CaptureRecovery(
+            id: id, stationId: station, city: "3550308", captured: now,
+            expires: now + 500, review: review, condition: .standard
+        ))
+        try store.write(draft, scope: "owner-a", now: now)
+        let item = try XCTUnwrap(store.read(scope: "owner-a", now: now + 1))
+        var restored = try XCTUnwrap(item.review)
+        XCTAssertEqual(restored.text(.ethanol), "3,975")
+        XCTAssertTrue(restored.conditional)
+        XCTAssertFalse(restored.ordinaryConfirmed)
+        restored.restore()
+        XCTAssertEqual(restored.text(.gasolineRegular), "5,")
+        XCTAssertTrue(item.matches(entry: station, city: "3550308"))
+        XCTAssertFalse(item.matches(entry: UUID().uuidString, city: "3550308"))
+        XCTAssertFalse(item.matches(entry: nil, city: "3304557"))
+        XCTAssertNil(try store.read(scope: "owner-a", now: now + 500))
+        XCTAssertNil(try store.read(scope: "owner-a", now: now + 1))
+        try store.write(draft, scope: "owner-a", now: now)
+        XCTAssertNil(try store.read(scope: "owner-b", now: now))
+        XCTAssertNil(try store.read(scope: "owner-a", now: now))
+        try store.write(draft, scope: "owner-a", now: now)
+        XCTAssertNil(try store.read(scope: "owner-a", now: now - 1))
+        XCTAssertThrowsError(try store.write(draft, scope: "owner-a", now: now + 500))
+    }
+
+    func testCheckpointExcludesRawOcrTextAndBoundsRetention() throws {
+        let now: Int64 = 1_790_000_000_000
+        let station = UUID().uuidString.lowercased()
+        var review = CapturePriceReview(initial: .ethanol)
+        review.edit(.ethanol, text: "private text")
+        XCTAssertNil(CaptureRecovery(
+            id: UUID(), stationId: station, city: "3550308", captured: now, expires: now + 50,
+            review: review, condition: .standard
+        ))
+        review.edit(.ethanol, text: "3,990")
+        let bounded = try XCTUnwrap(CaptureRecovery(
+            id: UUID(), stationId: station, city: "3550308", captured: now, expires: now + 120_000_000,
+            review: review, condition: .standard
+        ))
+        XCTAssertEqual(bounded.expires, now + PortablePhoto.transientTTLMillis)
+        let contents = try XCTUnwrap(String(data: JSONEncoder().encode(bounded), encoding: .utf8))
+        for denied in ["photo", "captureId", "owner", "bytes", "longitude", "latitude", "ordinaryConfirmed"] {
+            XCTAssertFalse(contents.contains(denied))
+        }
     }
 }

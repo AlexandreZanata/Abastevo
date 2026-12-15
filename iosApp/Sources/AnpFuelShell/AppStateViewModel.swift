@@ -240,6 +240,7 @@ public final class AppStateViewModel: ObservableObject {
         anpSurvey.attach(self)
         anpSurvey.$weekLabel.assign(to: &$surveyWeekTitle)
         if hasAcceptedTerms { resumeAfterAcceptance() }
+        else { identity.discardCapture() }
     }
 
     private var servicesStarted = false
@@ -376,6 +377,7 @@ public final class AppStateViewModel: ObservableObject {
     private func closeTermsGate(changed: Bool) {
         termsDocumentsChanged = changed
         acceptedTerms = nil
+        identity.discardCapture()
         clearMapLocation()
         activeSheet = nil
         selectedStation = nil
@@ -399,6 +401,9 @@ public final class AppStateViewModel: ObservableObject {
     func saveSelection(_ next: PersistedAppSnapshot) -> Bool {
         do {
             try store.saveChecked(next)
+            if next.selectedMunicipalityCode != snapshot.selectedMunicipalityCode {
+                identity.discardCapture()
+            }
             snapshot = next
             return true
         } catch {
@@ -793,6 +798,7 @@ public final class AppStateViewModel: ObservableObject {
         self.authFlowState = state
         driverGPS.verifyOwner()
         if previousAccount != currentAccountIdOrNil {
+            _ = identity.recoverCapture()
             clearMapLocation()
             premiumStore.invalidate()
             navigation.stop()
@@ -1597,6 +1603,7 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     public func clearOfflineCache() {
+        identity.discardCapture()
         personalInbox.purge()
         photoCache.purgeAll()
         publicReadCache.clear()

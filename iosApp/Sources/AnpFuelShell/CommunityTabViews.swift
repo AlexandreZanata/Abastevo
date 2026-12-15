@@ -241,6 +241,11 @@ public struct CapturePriceSheetView: View {
     @State private var locating = false
     @State private var manualChoice = false
     @State private var didTryLocation = false
+    @State private var didTryRecovery = false
+    @State private var checkpointID = UUID()
+    @State private var recoveryOffer: CaptureRecovery?
+    @State private var recoveredDraft: CaptureRecovery?
+    @State private var recoveryOwner: String?
     @State private var lookup: Task<Void, Never>?
     @State private var review: CapturePriceReview
     @State private var condition: PriceConditionKind = .standard
@@ -329,6 +334,18 @@ public struct CapturePriceSheetView: View {
                 }
             }
             .sheet(isPresented: $showReview) { finalReview }
+            .sheet(item: $recoveryOffer) { draft in
+                ResumeCaptureSheet(viewModel: viewModel, draft: draft) { station in
+                    resume(station, from: draft)
+                } discard: {
+                    if viewModel.identity.discardCapture(draft.id) {
+                        recoveryOffer = nil
+                    } else {
+                        notice = String(localized: "capture.recover_unavailable")
+                        recoveryOffer = nil
+                    }
+                }
+            }
             #if canImport(Vision) && canImport(ImageIO)
             .sheet(isPresented: $showCrop) {
                 if let preview { CaptureCropSheet(image: preview, read: reread) }
@@ -341,7 +358,7 @@ public struct CapturePriceSheetView: View {
             .fullScreenCover(isPresented: $showCamera) {
                 if let target {
                     let token = generation
-                    BoardCameraView(viewModel: viewModel, station: target) { data, instant, grant, owner, origin in
+                    BoardCameraView(viewModel: viewModel, station: target, allowsLocal: recoveredDraft == nil) { data, instant, grant, owner, origin in
                         guard generation == token, self.target?.id == target.id,
                               origin == viewModel.snapshot.apiEnvironment.origin,
                               owner == viewModel.identity.signedTransport.ownerScope() else { return }
@@ -356,6 +373,7 @@ public struct CapturePriceSheetView: View {
             }
             #endif
             .onAppear {
+                checkForRecovery()
                 if !didTryLocation && target == nil {
                     didTryLocation = true
                     locate()
@@ -372,7 +390,25 @@ public struct CapturePriceSheetView: View {
                 guard !Task.isCancelled, evidence.grant.captureId == self.evidence?.grant.captureId else { return }
                 expireEvidenceIfNeeded()
             }
-            .onChange(of: phase) { _, next in if next == .active { expireEvidenceIfNeeded() } }
+            .onChange(of: phase) { _, next in
+                if next == .active {
+                    expireEvidenceIfNeeded()
+                    expireRecoveredDraft()
+                } else if next == .inactive {
+                    checkpoint()
+                }
+            }
+            .onChange(of: review) { _, _ in checkpoint() }
+            .onChange(of: condition) { _, _ in checkpoint() }
+            .task(id: (recoveryOffer ?? recoveredDraft)?.id) {
+                guard let draft = recoveryOffer ?? recoveredDraft else { return }
+                let remaining = draft.expires - IdentityCoordinator.nowMillis()
+                if remaining > 0 {
+                    do { try await Task.sleep(for: .milliseconds(remaining)) } catch { return }
+                }
+                guard !Task.isCancelled else { return }
+                expireRecoveredDraft()
+            }
             .onChange(of: viewModel.snapshot.selectedMunicipalityCode) { _, code in
                 if target?.municipalityCode == code || (target == nil && (locating || candidates.first?.municipalityCode == code)) { return }
                 changeStation()
@@ -519,6 +555,9 @@ public struct CapturePriceSheetView: View {
     @ViewBuilder
     private var photoSection: some View {
         Section(String(localized: "capture.board_photo")) {
+            if recoveredDraft != nil {
+                Label(String(localized: "capture.recover_body"), systemImage: "camera")
+            }
             Text(String(localized: "capture.photo_tip")).font(.footnote).foregroundStyle(.secondary)
             #if os(iOS) && canImport(AVFoundation)
             Button {
@@ -536,7 +575,7 @@ public struct CapturePriceSheetView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.bordered)
-            .disabled(analyzing)
+            .disabled(analyzing || recoveredDraft != nil)
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
                 generation = UUID()
@@ -629,7 +668,7 @@ public struct CapturePriceSheetView: View {
 
     private var ready: Bool {
         guard let target, CommunityWire.isUuid(target.id), !viewModel.isAuthWorking, !analyzing,
-              saved.isEmpty, !evidenceExpired, review.prices(condition: condition) != nil else { return false }
+              saved.isEmpty, !evidenceExpired, recoveredDraft == nil, review.prices(condition: condition) != nil else { return false }
         return evidence == nil || condition == .standard
     }
 
@@ -777,6 +816,10 @@ public struct CapturePriceSheetView: View {
                 return
             }
         }
+        guard evidence == nil || viewModel.identity.discardCapture(checkpointID) else {
+            notice = String(localized: "capture.recover_unavailable")
+            return
+        }
         switch viewModel.submitPriceReview(
             station: target, amounts: amounts, condition: condition,
             evidencePhoto: evidence?.bytes, photoMime: PortablePhoto.wireMime,
@@ -787,6 +830,7 @@ public struct CapturePriceSheetView: View {
             saved = items
             clearReading()
         case .failure(let error):
+            checkpoint()
             IosHaptics.warning()
             notice = error.localizedDescription
         }
@@ -811,6 +855,8 @@ public struct CapturePriceSheetView: View {
     }
 
     private func changeStation() {
+        if let recoveryOffer { viewModel.identity.discardCapture(recoveryOffer.id) }
+        recoveryOffer = nil
         cancelLookup()
         manualChoice = true
         suggestion = nil
@@ -837,6 +883,71 @@ public struct CapturePriceSheetView: View {
         saved.isEmpty && (hasPhoto || review.hasEdits || condition != .standard)
     }
 
+    private func checkForRecovery() {
+        guard !didTryRecovery else { return }
+        didTryRecovery = true
+        guard let draft = viewModel.identity.recoverCapture(),
+              draft.matches(entry: target?.id, city: viewModel.snapshot.selectedMunicipalityCode) else { return }
+        didTryLocation = true
+        recoveryOffer = draft
+    }
+
+    private func resume(_ station: StationRecord, from draft: CaptureRecovery) {
+        guard viewModel.identity.recoverCapture()?.id == draft.id,
+              draft.matches(entry: station.id, city: viewModel.snapshot.selectedMunicipalityCode),
+              station.municipalityCode == draft.city, let recovered = draft.review else {
+            recoveryOffer = nil
+            notice = String(localized: "community.photo.grantInvalid")
+            return
+        }
+        selectStation(station)
+        checkpointID = draft.id
+        recoveredDraft = draft
+        recoveryOwner = viewModel.identity.signedTransport.ownerScope()
+        review = recovered
+        condition = draft.condition
+        recoveryOffer = nil
+    }
+
+    private func checkpoint() {
+        guard !analyzing, saved.isEmpty, let target, !viewModel.isAuthWorking, viewModel.hasAcceptedTerms,
+              target.municipalityCode == viewModel.snapshot.selectedMunicipalityCode else { return }
+        let captured: Int64
+        let deadline: Int64
+        if let evidence, evidence.owner == viewModel.identity.signedTransport.ownerScope(),
+           evidence.origin == viewModel.snapshot.apiEnvironment.origin {
+            captured = evidence.capturedAt
+            deadline = evidence.grant.expiresAtMillis
+        } else if let recoveredDraft, let recoveryOwner, recoveryOwner == viewModel.identity.signedTransport.ownerScope() {
+            captured = recoveredDraft.captured
+            deadline = recoveredDraft.expires
+        } else { return }
+        guard let item = CaptureRecovery(
+            id: checkpointID, stationId: target.id, city: target.municipalityCode, captured: captured,
+            expires: deadline, review: review, condition: condition
+        ) else {
+            discardCheckpoint()
+            return
+        }
+        if !viewModel.identity.saveCapture(item) {
+            notice = String(localized: "capture.recover_unavailable")
+        } else if notice == String(localized: "capture.recover_unavailable") {
+            notice = nil
+        }
+    }
+
+    private func discardCheckpoint() {
+        if !viewModel.identity.discardCapture(checkpointID) {
+            notice = String(localized: "capture.recover_unavailable")
+        }
+    }
+
+    private func expireRecoveredDraft() {
+        guard let item = recoveryOffer ?? recoveredDraft, !item.valid(at: IdentityCoordinator.nowMillis()) else { return }
+        changeStation()
+        notice = String(localized: "community.photo.grantInvalid")
+    }
+
     private func expireEvidenceIfNeeded() {
         guard let evidence else { return }
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
@@ -850,6 +961,10 @@ public struct CapturePriceSheetView: View {
     }
 
     private func clearReading(keepPrice: Bool = false) {
+        discardCheckpoint()
+        checkpointID = UUID()
+        recoveredDraft = nil
+        recoveryOwner = nil
         generation = UUID()
         if !keepPrice {
             review = CapturePriceReview(initial: viewModel.snapshot.selectedFuel)
@@ -898,11 +1013,25 @@ public struct CapturePriceSheetView: View {
             notice = String(localized: "capture.read_failed")
             return
         }
+        let previous = recoveredDraft == nil ? nil : review
+        let previousCondition = condition
+        if let recoveredDraft {
+            guard let replacement, replacement.owner == recoveryOwner,
+                  recoveredDraft.valid(at: IdentityCoordinator.nowMillis()) else {
+                notice = String(localized: "capture.recover_body")
+                return
+            }
+        }
         clearReading()
+        if let previous {
+            review = previous
+            condition = previousCondition
+        }
         evidence = replacement
         preview = reading.preview
         suggestions = reading.result
         review.recordReading(conditional: reading.result.conditional)
+        checkpoint()
     }
 
     private func reread(_ image: CGImage) {
@@ -964,6 +1093,70 @@ private struct CaptureStationLabel: View {
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+@MainActor
+private struct ResumeCaptureSheet: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    let draft: CaptureRecovery
+    let resume: (StationRecord) -> Void
+    let discard: () -> Void
+    @State private var station: StationRecord?
+    @State private var loading = true
+    @State private var retry = UUID()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(String(localized: "capture.recover_body"))
+                    if let station {
+                        CaptureStationLabel(station: station)
+                    } else if loading {
+                        ProgressView()
+                    } else {
+                        Text(String(localized: "station.dossier.not_found"))
+                        Button(String(localized: "android.feed_retry")) { retry = UUID() }
+                    }
+                }
+                if let review = draft.review {
+                    Section(String(localized: "android.capture_review_prices")) {
+                        ForEach(review.products, id: \.self) { product in
+                            if !review.text(product).isEmpty {
+                                LabeledContent(product.localizedName, value: review.text(product))
+                            }
+                        }
+                    }
+                }
+                Section {
+                    if let station {
+                        Button(String(localized: "capture.recover_action")) { resume(station) }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Button(String(localized: "capture.discard"), role: .destructive, action: discard)
+                        .buttonStyle(.bordered)
+                }
+            }
+            .privacySensitive()
+            .navigationTitle(String(localized: "capture.recover_title"))
+            .interactiveDismissDisabled()
+            .task(id: retry) {
+                loading = true
+                defer { loading = false }
+                guard draft.valid(at: IdentityCoordinator.nowMillis()) else { return }
+                let origin = viewModel.snapshot.apiEnvironment.origin
+                let seed = viewModel.stations.first { $0.id.lowercased() == draft.stationId && $0.municipalityCode == draft.city }
+                let candidate: StationRecord?
+                if let seed { candidate = seed }
+                else {
+                    candidate = try? await viewModel.socialReadClient().fetchStationDossier(.canonical(draft.stationId)).station
+                }
+                guard !Task.isCancelled, viewModel.snapshot.apiEnvironment.origin == origin,
+                      candidate?.id.lowercased() == draft.stationId, candidate?.municipalityCode == draft.city else { return }
+                station = candidate
+            }
+        }
     }
 }
 
@@ -1333,6 +1526,7 @@ private struct BoardCameraView: View {
     @Environment(\.scenePhase) private var phase
     @ObservedObject var viewModel: AppStateViewModel
     let station: StationRecord
+    let allowsLocal: Bool
     let accept: (Data, Int64, PhotoCaptureGrant?, String?, String) -> Void
     @StateObject private var camera = BoardCameraSession()
     @State private var busy = false
@@ -1418,8 +1612,8 @@ private struct BoardCameraView: View {
                 return
             }
             if !localOnly && (owner == nil || grant == nil) {
-                localOption = true
-                error = String(localized: "capture.no_grant")
+                localOption = allowsLocal
+                error = allowsLocal ? String(localized: "capture.no_grant") : String(localized: "capture.recover_body")
                 busy = false
                 return
             }
