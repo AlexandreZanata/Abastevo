@@ -319,6 +319,13 @@ public struct AnpPreferences: Codable, Equatable, Sendable {
     public var wifiOnly = true
     public var showHistory = true
     public var retentionWeeks: Int?
+    var offlineDirectory: Bool?
+
+    /// Off until the person opts in, as on Android.
+    public var keepsOfflineDirectory: Bool {
+        get { offlineDirectory ?? false }
+        set { offlineDirectory = newValue }
+    }
 
     /// Same choices and default as Android's station detail retention (BR-013).
     public static let retentionOptions = [4, 8, 12, 24]

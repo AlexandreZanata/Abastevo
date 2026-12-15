@@ -646,6 +646,7 @@ public struct SettingsSheetView: View {
         NavigationStack {
             Form {
                 SurveySettingsSections(app: viewModel, survey: viewModel.anpSurvey)
+                PublicCatalogSettingsSection(app: viewModel, catalog: viewModel.publicCatalog)
                 Section(String(localized: "android.settings_language")) {
                     #if os(iOS)
                     if let url = URL(string: UIApplication.openSettingsURLString) {

@@ -254,9 +254,13 @@ public final class AbastevoHttpClient: AuthAccountApi {
     /// Replaces URLSession for the account bridge in tests; nil sends over `session`.
     var authExchange: AuthHttpExchange?
 
-    public init(environment: ApiEnvironment = .staging) {
+    /// `wifiOnly` is for automatic traffic the person restricted; it also respects Low Data Mode.
+    public init(environment: ApiEnvironment = .staging, wifiOnly: Bool = false) {
         self.environment = environment
         let config = URLSessionConfiguration.ephemeral
+        config.allowsCellularAccess = !wifiOnly
+        config.allowsExpensiveNetworkAccess = !wifiOnly
+        config.allowsConstrainedNetworkAccess = !wifiOnly
         config.timeoutIntervalForRequest = Self.requestTimeout
         config.timeoutIntervalForResource = Self.requestTimeout
         config.httpCookieStorage = nil

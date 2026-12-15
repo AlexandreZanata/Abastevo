@@ -82,6 +82,8 @@ public final class AppStateViewModel: ObservableObject {
     public let anpSurvey: AnpSurveyModel
     public let evCatalog: EvCatalogModel
     let publicReadCache: PublicReadCache
+    /// Optional offline copy of the selected city's station directory.
+    let publicCatalog: PublicCatalogModel
     @Published public private(set) var directoryCachedAt: Date?
     @Published public private(set) var communityCachedAt: Date?
     @Published public private(set) var communityExpiredCount = 0
@@ -228,6 +230,7 @@ public final class AppStateViewModel: ObservableObject {
         self.anpSurvey = AnpSurveyModel()
         self.evCatalog = EvCatalogModel()
         self.publicReadCache = PublicReadCache()
+        self.publicCatalog = PublicCatalogModel()
         self.enterprise = EnterpriseCoordinator(sessions: AuthFlowSessionSource(flow: authFlow), identity: identity)
         _ = self.photoFlow.sweepExpired()
         identityRelay = identity.objectWillChange.sink { [weak self] _ in
@@ -240,6 +243,7 @@ public final class AppStateViewModel: ObservableObject {
             self?.hasAcceptedTerms != true || self?.isOfflineSimulation == true
         }
         anpSurvey.attach(self)
+        publicCatalog.attach(self)
         anpSurvey.$weekLabel.assign(to: &$surveyWeekTitle)
         if hasAcceptedTerms { resumeAfterAcceptance() }
         else { identity.discardCapture() }
@@ -663,6 +667,7 @@ public final class AppStateViewModel: ObservableObject {
             self.nextStationCursor = page.nextCursor
             self.stationReadState = .loaded
             cache.saveDirectory(origin: origin, municipalityCode: municipality.ibgeCode, stations: page.stations)
+            self.publicCatalog.syncIfDue()
         }
         communityRead = Task { [weak self] in
             let fetched = try? await client.fetchCommunityFeedPage(
@@ -683,9 +688,15 @@ public final class AppStateViewModel: ObservableObject {
         }
     }
 
-    /// Last directory page saved for this origin and city, labelled with its save time.
+    /// The complete offline copy when the person keeps one, otherwise the last page read online.
+    func savedDirectory(origin: String, municipalityCode: String) -> CachedDirectory? {
+        publicCatalog.directory(origin: origin, municipalityCode: municipalityCode)
+            ?? publicReadCache.directory(origin: origin, municipalityCode: municipalityCode)
+    }
+
+    /// Last directory saved for this origin and city, labelled with its save time.
     private func applyCachedDirectory(origin: String, municipality: Municipality) {
-        guard let cached = publicReadCache.directory(origin: origin, municipalityCode: municipality.ibgeCode) else {
+        guard let cached = savedDirectory(origin: origin, municipalityCode: municipality.ibgeCode) else {
             stationReadState = .unavailable
             return
         }
@@ -1638,13 +1649,14 @@ public final class AppStateViewModel: ObservableObject {
         personalInbox.purge()
         photoCache.purgeAll()
         publicReadCache.clear()
+        publicCatalog.clear()
         qualityPublicCache.purge()
         store.clearCacheKeepingAccount(&snapshot)
         reloadCityData()
     }
 
     public func estimatedStorageKb() -> Int64 {
-        let bytes = store.estimatedStorageBytes() + anpSurvey.storedBytes + evCatalog.storedBytes + publicReadCache.storedBytes()
+        let bytes = store.estimatedStorageBytes() + anpSurvey.storedBytes + evCatalog.storedBytes + publicReadCache.storedBytes() + publicCatalog.storedBytes
         return max(1, bytes / 1024)
     }
 

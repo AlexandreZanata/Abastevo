@@ -153,3 +153,66 @@ extension PublicReadCacheTests {
         XCTAssertNil(cache.summary(origin: origin, state: .SP, code: "3550308"))
     }
 }
+
+extension PublicReadCacheTests {
+    private func catalogStation(_ suffix: Int) throws -> StationRecord {
+        let id = "00000000-0000-4000-8000-" + String(repeating: "0", count: 10) + String(format: "%02d", suffix)
+        let body = Data("""
+        {"items":[{"station_id":"\(id)","display_name":"Posto \(suffix)","state":"MT","municipality_code":"5107925",
+          "location_quality":"unknown","coordinates":null}],"next_cursor":null}
+        """.utf8)
+        return try XCTUnwrap(AbastevoHttpClient.decodeStations(body, in: city()).stations.first)
+    }
+
+    private func city() -> Municipality { Municipality(ibgeCode: "5107925", name: "Sorriso", state: .MT) }
+
+    @MainActor
+    func testOfflineDirectoryIsSavedOnlyAfterTheWholeCityWasRead() async throws {
+        let first = try catalogStation(1)
+        let second = try catalogStation(2)
+        let pages: [String?: StationDirectoryPage] = [
+            nil: StationDirectoryPage(stations: [first], nextCursor: "b"),
+            "b": StationDirectoryPage(stations: [first, second], nextCursor: nil),
+        ]
+        let whole = try await PublicCatalogRule.collect(page: { try XCTUnwrap(pages[$0]) }, current: { true })
+        XCTAssertEqual(whole?.map(\.id), [first.id, second.id])
+        let capped = try await PublicCatalogRule.collect(maxPages: 1, page: { try XCTUnwrap(pages[$0]) }, current: { true })
+        XCTAssertNil(capped)
+        let changed = try await PublicCatalogRule.collect(page: { try XCTUnwrap(pages[$0]) }, current: { false })
+        XCTAssertNil(changed)
+        do {
+            _ = try await PublicCatalogRule.collect(page: { _ in StationDirectoryPage(stations: [first], nextCursor: "b") }, current: { true })
+            XCTFail("A repeated cursor must stop the traversal")
+        } catch {
+            XCTAssertEqual(error as? HttpClientError, .invalidJson)
+        }
+
+        let (cache, directory) = makeCache()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = PublicCatalogStore(directory: directory)
+        try store.save(origin: origin, municipalityCode: "5107925", stations: [first, second], now: Date(timeIntervalSince1970: 1_000))
+        cache.saveDirectory(origin: origin, municipalityCode: "5107925", stations: [first])
+        XCTAssertEqual(store.directory(origin: origin, municipalityCode: "5107925")?.stations.count, 2)
+        XCTAssertNil(store.directory(origin: origin, municipalityCode: "5103403"))
+        XCTAssertNil(store.directory(origin: "https://staging.invalid", municipalityCode: "5107925"))
+        XCTAssertGreaterThan(store.storedBytes(), 0)
+        store.clear()
+        cache.clearDirectories()
+        XCTAssertNil(store.directory(origin: origin, municipalityCode: "5107925"))
+        XCTAssertNil(cache.directory(origin: origin, municipalityCode: "5107925"))
+        XCTAssertEqual(store.storedBytes(), 0)
+    }
+
+    func testOfflineDirectoryIsOptInAndRefreshesDaily() throws {
+        XCTAssertTrue(PublicCatalogRule.isDue(savedAt: nil, now: 1_000))
+        XCTAssertFalse(PublicCatalogRule.isDue(savedAt: 1_000, now: 87_399))
+        XCTAssertTrue(PublicCatalogRule.isDue(savedAt: 1_000, now: 87_400))
+        XCTAssertTrue(PublicCatalogRule.isDue(savedAt: 2_000, now: 1_000), "a clock moved back must not freeze the copy")
+        let saved = Data(#"{"autoDownloadLatest":true,"syncStations":true,"wifiOnly":true,"showHistory":true}"#.utf8)
+        var settings = try JSONDecoder().decode(AnpPreferences.self, from: saved)
+        XCTAssertFalse(settings.keepsOfflineDirectory)
+        XCTAssertEqual(settings.stationRetention, 12)
+        settings.keepsOfflineDirectory = true
+        XCTAssertEqual(try JSONDecoder().decode(AnpPreferences.self, from: JSONEncoder().encode(settings)), settings)
+    }
+}

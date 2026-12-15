@@ -175,6 +175,10 @@ public final class PublicReadCache: @unchecked Sendable {
         }
     }
 
+    public func clearDirectories() {
+        mutate { $0.directories.removeAll() }
+    }
+
     public func clear() {
         lock.lock()
         defer { lock.unlock() }
