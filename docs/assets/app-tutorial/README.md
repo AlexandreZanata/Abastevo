@@ -12,6 +12,10 @@ emulator for the public tutorials (`/como-usar/`, guides and tools pages on
 | [`FABLE_LANDING_POLISH_PROMPT.md`](FABLE_LANDING_POLISH_PROMPT.md) | Self-contained prompt for the landing update that uses these captures |
 | `<feature>/NN-*.png` | Lossless captures, opaque RGB, 1080 × 1920 |
 
+For the redesigned station panel, see the [illustrated Android guide](../../android/station-panel/README.md).
+The map captions follow the new controls. The public PNG masters below still
+show the earlier panel from the November survey.
+
 ## Capture conditions (summary)
 
 Debug build of the commit in `manifest.json` (`capture.appSourceCommit`),
@@ -143,9 +147,9 @@ Landing pages: `/como-usar/postos/`, `/como-usar/offline-e-recuperacao/`
 |---|---|---|
 | 01 | [`map/01-stations-on-map.png`](map/01-stations-on-map.png) | The map shows fuel stations (orange) and EV chargers (teal) of the chosen city. _(sorriso-mt)_ |
 | 02 | [`map/02-map-filters.png`](map/02-map-filters.png) | "Filtros" chooses the city, the price source (ANP or community), the service (fuel or charging) and the product. _(sorriso-mt)_ |
-| 03 | [`map/03-station-sheet.png`](map/03-station-sheet.png) | Tap a station to see its price with source, survey week and collection date. _(sorriso-mt)_ |
-| 04 | [`map/04-save-favorite.png`](map/04-save-favorite.png) | "Salvar nos favoritos" keeps the station on this device. _(sorriso-mt)_ |
-| 05 | [`map/05-route-preview.png`](map/05-route-preview.png) | "Rota e ir" draws the route from the current position with time and distance. _(sorriso-mt)_ |
+| 03 | [`map/03-station-sheet.png`](map/03-station-sheet.png) | Tap one pin, or choose a station from a cluster. Check the fuel, price, date and source. “Detalhes” shows the address, payment conditions, other prices and “Informar preço”. _(sorriso-mt)_ |
+| 04 | [`map/04-save-favorite.png`](map/04-save-favorite.png) | Use the bookmark beside the station name to save it on this device. Tap it again to remove it. _(sorriso-mt)_ |
+| 05 | [`map/05-route-preview.png`](map/05-route-preview.png) | “Como chegar” opens directions. The map shows driving distance and time after calculation. Use the external navigation button to open just the station destination in another app. _(sorriso-mt)_ |
 | 06 | [`map/06-route-maneuvers.png`](map/06-route-maneuvers.png) | "Manobras" lists every turn before you leave. _(sorriso-mt)_ |
 | 07 | [`map/07-turn-by-turn-navigation.png`](map/07-turn-by-turn-navigation.png) | "Iniciar navegação" starts offline turn-by-turn guidance with voice, zoom and recentre controls. _(sorriso-mt)_ |
 | 08 | [`map/08-ev-charger-sheet.png`](map/08-ev-charger-sheet.png) | EV chargers come from open sources; the sheet says ANP has no electricity tariffs. _(sorriso-mt)_ |

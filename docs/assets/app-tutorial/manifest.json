@@ -763,21 +763,22 @@
         },
         {
           "file": "03-station-sheet.png",
-          "caption": "Tap a station to see its price with source, survey week and collection date.",
+          "caption": "Tap one pin, or choose a station from a cluster. Check the fuel, price, date and source. “Detalhes” shows the address, payment conditions, other prices and “Informar preço”.",
           "strings": [
-            "map_sheet_price_source",
-            "server_station_quality_anp_reported",
-            "map_location_anp_reported",
-            "map_sheet_profile",
-            "map_sheet_report"
+            "station_directions",
+            "station_details",
+            "map_sheet_report",
+            "station_more_prices",
+            "station_straight_line"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/FuelStationPanel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/FuelStationPanel.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/stations/ServerStationDetailSheet.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt"
           ],
           "context": {
             "city": "sorriso-mt"
@@ -786,14 +787,16 @@
         },
         {
           "file": "04-save-favorite.png",
-          "caption": "\"Salvar nos favoritos\" keeps the station on this device.",
+          "caption": "Use the bookmark beside the station name to save it on this device. Tap it again to remove it.",
           "strings": [
-            "map25_favorite_remove"
+            "map25_favorite_remove",
+            "map25_favorite_add"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/FuelStationPanel.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/FuelStationPanel.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt"
           ],
           "context": {
@@ -803,11 +806,12 @@
         },
         {
           "file": "05-route-preview.png",
-          "caption": "\"Rota e ir\" draws the route from the current position with time and distance.",
+          "caption": "“Como chegar” opens directions. The map shows driving distance and time after calculation. Use the external navigation button to open just the station destination in another app.",
           "strings": [
             "map23_start",
             "map_route_edit",
-            "map_route_steps"
+            "map_route_steps",
+            "map_route_external"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
