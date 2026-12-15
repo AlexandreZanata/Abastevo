@@ -19,13 +19,13 @@ interface AveragePriceDao {
         SELECT * FROM average_price
         WHERE survey_week_id = :surveyWeekId
           AND state = :state
-          AND municipality = :municipality
+          AND municipality IN (:municipalities)
         """,
     )
     suspend fun findByLocation(
         surveyWeekId: String,
         state: String,
-        municipality: String,
+        municipalities: List<String>,
     ): List<AveragePriceEntity>
 
     @Query("SELECT COUNT(*) FROM average_price")
@@ -39,14 +39,14 @@ interface AveragePriceDao {
         SELECT ap.* FROM average_price ap
         INNER JOIN survey_week sw ON ap.survey_week_id = sw.id
         WHERE ap.state = :state
-          AND ap.municipality = :municipality
+          AND ap.municipality IN (:municipalities)
           AND ap.fuel_product = :fuelProduct
         ORDER BY sw.end_date ASC
         """,
     )
     suspend fun findPriceHistory(
         state: String,
-        municipality: String,
+        municipalities: List<String>,
         fuelProduct: String,
     ): List<AveragePriceEntity>
 

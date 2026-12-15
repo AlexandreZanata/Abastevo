@@ -382,8 +382,9 @@
     <string name="vehicle_validation_battery_capacity">Informe uma capacidade de bateria válida em kWh</string>
     <string name="vehicle_battery_kwh_format">%1$s kWh</string>
 
-    <string name="home_empty_message">Nenhum dado de preço sincronizado ainda.</string>
-    <string name="home_empty_hint">Conclua a introdução ou sincronize para carregar as tabelas semanais da ANP.</string>
+    <string name="home_empty_message">Veja os preços na sua cidade</string>
+    <string name="home_empty_hint">Escolha a semana da pesquisa e depois a cidade. A consulta é grátis e dispensa cadastro.</string>
+    <string name="home_choose_survey_week">Escolher semana da ANP</string>
     <string name="home_fuel_products_preview">Combustíveis (prévia i18n)</string>
     <string name="home_navigation_preview">Telas (Fase 8)</string>
 

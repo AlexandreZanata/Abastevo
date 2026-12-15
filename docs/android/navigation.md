@@ -18,6 +18,12 @@ Base: `8a4503c`; isolated worktree because maintained dev contains another agent
   without a stale picker underneath. Map city selection still returns to Map.
 - The onboarding destination survives a rotation while saving a skip or a
   manual city choice. The recreated screen consumes that destination once.
+- Skipping the first download leaves a free route back to the ANP survey on
+  Home. Without a saved week, picking a city manually opens the week picker
+  in place. Closing it keeps the state, city list and search. After a verified
+  import, confirm the same municipality against the current state list before
+  saving. Respect a manual choice without prompting for GPS in that session.
+  Finish onboarding only after the first usable survey has been selected.
 
 ## Driver hub vehicle selection
 

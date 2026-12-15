@@ -27,11 +27,12 @@ class CompleteOnboardingUseCaseTest {
     private lateinit var useCase: CompleteOnboardingUseCase
 
     private val surveyWeek = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")
+    private val otherWeek = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
 
     @BeforeEach
     fun setUp() {
         useCase = CompleteOnboardingUseCase(
-            userPreferencesRepository = userPreferencesRepository,
+            userPreferencesRepository = DefaultPort(userPreferencesRepository),
             priceTableRepository = priceTableRepository,
         )
     }
@@ -108,6 +109,73 @@ class CompleteOnboardingUseCaseTest {
     }
 
     @Test
+    fun pickerCannotCompleteUsingAnotherSummaryOrAnIncompleteWeek() = runTest {
+        stubPreferences(UserPreferences(activeSurveyWeek = surveyWeek))
+        val other = imported(otherWeek)
+        coEvery { priceTableRepository.getImportedPriceSurveys() } returns listOf(other)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returnsMany listOf(
+            null, other, PriceSurvey.create(surveyWeek),
+        )
+
+        repeat(3) {
+            assertEquals(CompleteOnboardingResult.NotReady, useCase.completeAfterSync(successfulSyncResult(), surveyWeek))
+        }
+        coVerify(exactly = 0) { userPreferencesRepository.savePreferences(any()) }
+    }
+
+    @Test
+    fun pickerRechecksTheActiveWeekBeforeSavingAfterASlowSummaryRead() = runTest {
+        var current = UserPreferences(activeSurveyWeek = surveyWeek)
+        coEvery { userPreferencesRepository.getPreferences() } answers { current }
+        coEvery { userPreferencesRepository.savePreferences(any()) } returns Unit
+        stubImportedSummary()
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } answers {
+            current = current.copy(activeSurveyWeek = otherWeek)
+            imported(surveyWeek)
+        }
+
+        assertEquals(CompleteOnboardingResult.NotReady, useCase.completeAfterSync(successfulSyncResult(), surveyWeek))
+        coVerify(exactly = 0) { userPreferencesRepository.savePreferences(any()) }
+    }
+
+    @Test
+    fun selectingACachedSummaryAfterSkippingChangesOnlyCompletionOnTheLatestPreferences() = runTest {
+        var current = UserPreferences(activeSurveyWeek = surveyWeek, autoDownloadLatestWeek = false)
+        val latest = current.copy(preferredMunicipality = "Sorriso", locationPromptCompleted = true)
+        coEvery { userPreferencesRepository.getPreferences() } answers { current }
+        coEvery { userPreferencesRepository.savePreferences(any()) } returns Unit
+        stubImportedSummary()
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } answers {
+            current = latest
+            imported(surveyWeek)
+        }
+
+        val cached = SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA)
+        assertEquals(CompleteOnboardingResult.Completed, useCase.completeAfterSync(cached, surveyWeek))
+        coVerify(exactly = 1) { userPreferencesRepository.savePreferences(latest.copy(onboardingCompleted = true)) }
+    }
+
+    @Test
+    fun pickerCannotCompleteWithoutTheSelectedWeekActive() = runTest {
+        stubImportedSummary()
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns imported(surveyWeek)
+        for (active in listOf(null, otherWeek)) {
+            stubPreferences(UserPreferences(activeSurveyWeek = active))
+            assertEquals(CompleteOnboardingResult.NotReady, useCase.completeAfterSync(successfulSyncResult(), surveyWeek))
+        }
+        coVerify(exactly = 0) { userPreferencesRepository.savePreferences(any()) }
+    }
+
+    @Test
+    fun pickerSkipsSummaryChecksForReturningUsers() = runTest {
+        stubPreferences(UserPreferences(onboardingCompleted = true))
+        val result = useCase.completeAfterSync(successfulSyncResult(), surveyWeek)
+        assertEquals(CompleteOnboardingResult.AlreadyCompleted, result)
+        coVerify(exactly = 0) { priceTableRepository.findPriceSurveyByWeek(any()) }
+        coVerify(exactly = 0) { userPreferencesRepository.savePreferences(any()) }
+    }
+
+    @Test
     fun skipSyncPreservesExistingOnboardingCompletedFlag() = runTest {
         val saved = slot<UserPreferences>()
         coEvery { userPreferencesRepository.getPreferences() } returns
@@ -117,6 +185,12 @@ class CompleteOnboardingUseCaseTest {
         useCase.skipSync()
 
         assertFalse(saved.isCaptured)
+    }
+
+    /** Runs the port's own conditional completion over the mocked reads and writes. */
+    private class DefaultPort(private val store: UserPreferencesRepository) : UserPreferencesRepository {
+        override suspend fun getPreferences() = store.getPreferences()
+        override suspend fun savePreferences(preferences: UserPreferences) = store.savePreferences(preferences)
     }
 
     private fun stubPreferences(preferences: UserPreferences) {
@@ -134,6 +208,8 @@ class CompleteOnboardingUseCaseTest {
             ),
         )
     }
+
+    private fun imported(week: SurveyWeek) = PriceSurvey.create(week).apply { markSummaryImported(Instant.EPOCH) }
 
     private fun successfulSyncResult() = SyncPriceTablesResult(
         outcome = SyncJobOutcome.SUCCESS,

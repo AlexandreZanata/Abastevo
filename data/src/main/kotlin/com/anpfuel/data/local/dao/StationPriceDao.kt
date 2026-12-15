@@ -35,7 +35,7 @@ interface StationPriceDao {
         SELECT * FROM station_price
         WHERE survey_week_id = :surveyWeekId
           AND state = :state
-          AND municipality = :municipality
+          AND municipality IN (:municipalities)
           AND fuel_product = :fuelProduct
         ORDER BY price ASC
         """,
@@ -43,7 +43,7 @@ interface StationPriceDao {
     suspend fun findByLocationAndProduct(
         surveyWeekId: String,
         state: String,
-        municipality: String,
+        municipalities: List<String>,
         fuelProduct: String,
     ): List<StationPriceEntity>
 
@@ -58,7 +58,7 @@ interface StationPriceDao {
         SELECT * FROM station_price
         WHERE survey_week_id = :surveyWeekId
           AND state = :state
-          AND municipality = :municipality
+          AND municipality IN (:municipalities)
           AND fuel_product = :fuelProduct
           AND (:search = '' OR trade_name_search LIKE '%' || :search || '%' ESCAPE '\' COLLATE NOCASE
             OR legal_name_search LIKE '%' || :search || '%' ESCAPE '\' COLLATE NOCASE
@@ -71,7 +71,7 @@ interface StationPriceDao {
     suspend fun findPageByPrice(
         surveyWeekId: String,
         state: String,
-        municipality: String,
+        municipalities: List<String>,
         fuelProduct: String,
         search: String,
         limit: Int,
@@ -83,7 +83,7 @@ interface StationPriceDao {
         SELECT * FROM station_price
         WHERE survey_week_id = :surveyWeekId
           AND state = :state
-          AND municipality = :municipality
+          AND municipality IN (:municipalities)
           AND fuel_product = :fuelProduct
           AND (:search = '' OR trade_name_search LIKE '%' || :search || '%' ESCAPE '\' COLLATE NOCASE
             OR legal_name_search LIKE '%' || :search || '%' ESCAPE '\' COLLATE NOCASE
@@ -96,7 +96,7 @@ interface StationPriceDao {
     suspend fun findPageByRecency(
         surveyWeekId: String,
         state: String,
-        municipality: String,
+        municipalities: List<String>,
         fuelProduct: String,
         search: String,
         limit: Int,
@@ -108,7 +108,7 @@ interface StationPriceDao {
         SELECT COUNT(*) FROM station_price
         WHERE survey_week_id = :surveyWeekId
           AND state = :state
-          AND municipality = :municipality
+          AND municipality IN (:municipalities)
           AND fuel_product = :fuelProduct
           AND (:search = '' OR trade_name_search LIKE '%' || :search || '%' ESCAPE '\' COLLATE NOCASE
             OR legal_name_search LIKE '%' || :search || '%' ESCAPE '\' COLLATE NOCASE
@@ -119,7 +119,7 @@ interface StationPriceDao {
     suspend fun countPage(
         surveyWeekId: String,
         state: String,
-        municipality: String,
+        municipalities: List<String>,
         fuelProduct: String,
         search: String,
     ): Int
@@ -129,7 +129,7 @@ interface StationPriceDao {
         SELECT * FROM station_price
         WHERE survey_week_id = :surveyWeekId
           AND state = :state
-          AND municipality = :municipality
+          AND municipality IN (:municipalities)
           AND fuel_product = :fuelProduct
           AND cnpj = :cnpjDigits
         LIMIT 1
@@ -138,7 +138,7 @@ interface StationPriceDao {
     suspend fun findByCnpj(
         surveyWeekId: String,
         state: String,
-        municipality: String,
+        municipalities: List<String>,
         fuelProduct: String,
         cnpjDigits: String,
     ): StationPriceEntity?
@@ -148,13 +148,13 @@ interface StationPriceDao {
         SELECT COUNT(*) FROM station_price
         WHERE survey_week_id = :surveyWeekId
           AND state = :state
-          AND municipality = :municipality
+          AND municipality IN (:municipalities)
         """,
     )
     suspend fun countByLocation(
         surveyWeekId: String,
         state: String,
-        municipality: String,
+        municipalities: List<String>,
     ): Int
 
     @Query("DELETE FROM station_price WHERE survey_week_id IN (:surveyWeekIds)")
