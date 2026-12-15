@@ -135,6 +135,8 @@ private struct PageTitle: ViewModifier {
             .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            // The back button of a pushed page shows the arrow alone, as on Android.
+            .toolbarRole(.editor)
             .toolbarBackground(AbastevoTheme.ink, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
@@ -260,8 +262,24 @@ private struct AbastevoDefaults: ViewModifier {
         content
             .font(.bodyLarge)
             .textFieldStyle(AbastevoFieldStyle())
-            // The native thumb is always white, so the dark theme needs a colored track.
-            .toggleStyle(SwitchToggleStyle(tint: scheme == .dark ? AbastevoTheme.accentLight : AbastevoTheme.ink))
+            .toggleStyle(SwitchRowStyle())
+    }
+}
+
+/// The text on the left and the native switch centered at the right edge, as Android's rows.
+private struct SwitchRowStyle: ToggleStyle {
+    @Environment(\.colorScheme) private var scheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .labelsHidden()
+                // The native thumb is always white, so the dark theme needs a colored track.
+                .toggleStyle(SwitchToggleStyle(tint: scheme == .dark ? AbastevoTheme.accentLight : AbastevoTheme.ink))
+        }
     }
 }
 
