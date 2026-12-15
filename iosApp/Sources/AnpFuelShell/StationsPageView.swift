@@ -343,6 +343,7 @@ struct SearchField: View {
         HStack(spacing: 12) {
             AbIcon("search").foregroundStyle(AbastevoTheme.muted(scheme))
             TextField(placeholder, text: $text)
+                .textFieldStyle(.plain)
                 .font(.bodyLarge)
                 .autocorrectionDisabled()
                 .submitLabel(.search)

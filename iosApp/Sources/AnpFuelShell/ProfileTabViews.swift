@@ -166,8 +166,7 @@ public struct AuthSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject private var access: AccountAccessModel
-
-    @State private var accountKeyInput = ""
+    @Environment(\.colorScheme) private var scheme
 
     public init(viewModel: AppStateViewModel) {
         self.viewModel = viewModel
@@ -177,52 +176,50 @@ public struct AuthSheetView: View {
     public var body: some View {
         let shownKey = access.shownKey(host: viewModel)
         NavigationStack {
-            Form {
+            Group {
                 if let issued = shownKey {
-                    IssuedKeySection(issued: issued, isWorking: viewModel.isAuthWorking) {
-                        access.continueAfterIssuedKey { dismiss() }
+                    Form {
+                        IssuedKeySection(issued: issued, isWorking: viewModel.isAuthWorking) {
+                            access.continueAfterIssuedKey { dismiss() }
+                        }
+                        AccountAccessErrorSection(error: access.error)
+                        AuthProgress(viewModel: viewModel)
                     }
-                    AccountAccessErrorSection(error: access.error)
                 } else {
-                    if case .loggedOut = viewModel.authFlowState {
-                        Section {
-                            GoogleSignInControl(viewModel: viewModel, access: access, mode: .login)
+                    ScrollView {
+                        FormCard {
+                            heading
+                            if case .loggedOut = viewModel.authFlowState {
+                                GoogleSignInControl(viewModel: viewModel, access: access, mode: .login)
+                            }
+                            AppleSignInSection(viewModel: viewModel)
+                            NavigationLink {
+                                AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .signUp)
+                            } label: {
+                                actionLabel("mail_outline", String(localized: "android.auth_create_with_email"))
+                            }
+                            .buttonStyle(.abastevoFilled)
+                            RowDivider().padding(.vertical, 4)
+                            Text(String(localized: "android.auth_google_existing_key_hint"))
+                                .font(.bodyMedium)
+                                .foregroundStyle(AbastevoTheme.muted(scheme))
+                            NavigationLink {
+                                AccountKeyLoginView(viewModel: viewModel, access: access)
+                            } label: {
+                                actionLabel("vpn_key_outlined", String(localized: "android.auth_key_login"))
+                            }
+                            .buttonStyle(.abastevoOutlined)
+                            NavigationLink {
+                                AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .recovery)
+                            } label: {
+                                actionLabel("lock_reset", String(localized: "android.auth_lost_key"))
+                            }
+                            .buttonStyle(.abastevoOutlined)
+                            AuthProgress(viewModel: viewModel)
                         }
-                    }
-                    AppleSignInSection(viewModel: viewModel)
-
-                    Section(String(localized: "android.auth_key_login")) {
-                        SecureField(String(localized: "android.auth_key_label"), text: $accountKeyInput)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        Button(String(localized: "android.auth_key_login")) {
-                            viewModel.loginWithAccountKey(accountKeyInput)
-                        }
-                        .disabled(accountKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-
-                    Section(String(localized: "android.auth_signup_heading")) {
-                        NavigationLink {
-                            AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .signUp)
-                        } label: {
-                            Text(String(localized: "android.auth_create_account"))
-                        }
-                        NavigationLink {
-                            AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .recovery)
-                        } label: {
-                            Text(String(localized: "android.auth_lost_key"))
-                        }
-                    }
-                }
-
-                if viewModel.isAuthWorking || viewModel.authStatusMessage != nil {
-                    Section(String(localized: "auth.status")) {
-                        if viewModel.isAuthWorking {
-                            ProgressView()
-                        }
-                        if let msg = viewModel.authStatusMessage {
-                            Text(msg).font(.bodyMedium)
-                        }
+                        .frame(maxWidth: 520)
+                        .frame(maxWidth: .infinity)
+                        .padding(16)
                     }
                 }
             }
@@ -237,6 +234,86 @@ public struct AuthSheetView: View {
         }
         // A new key stays on screen until Continue; a swipe must not hide its only display.
         .interactiveDismissDisabled(shownKey != nil || viewModel.isAuthWorking)
+    }
+
+    private var heading: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                AbastevoMark(size: 40)
+                Image("abastevo_wordmark")
+                    .renderingMode(scheme == .dark ? .template : .original)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(.white)
+                    .frame(width: 148)
+                    .accessibilityLabel(String(localized: "android.auth_brand_wordmark"))
+            }
+            Text(String(localized: "android.auth_signup_heading"))
+                .font(.headlineSmall)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.auth_entry_benefits"))
+                .font(.bodyMedium)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+
+    private func actionLabel(_ icon: String, _ title: String) -> some View {
+        HStack(spacing: 8) {
+            AbIcon(icon, size: 20)
+            Text(title)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Sign-in with the saved account key.
+private struct AccountKeyLoginView: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var access: AccountAccessModel
+    @State private var key = ""
+
+    var body: some View {
+        ScrollView {
+            FormCard {
+                Text(String(localized: "android.auth_login_heading"))
+                    .font(.headlineSmall)
+                    .accessibilityAddTraits(.isHeader)
+                Text(String(localized: "android.auth_key_login_copy"))
+                    .font(.bodyMedium)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+                SecureField(String(localized: "android.auth_key_label"), text: $key)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button { viewModel.loginWithAccountKey(key) } label: {
+                    Text(String(localized: "android.auth_key_login")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.abastevoFilled)
+                .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                NavigationLink {
+                    AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .recovery)
+                } label: {
+                    Text(String(localized: "android.auth_lost_key")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.abastevoOutlined)
+                AuthProgress(viewModel: viewModel)
+            }
+            .padding(16)
+        }
+        .disabled(viewModel.isAuthWorking)
+        .pageTitle(String(localized: "android.auth_key_login"))
+    }
+}
+
+private struct AuthProgress: View {
+    @ObservedObject var viewModel: AppStateViewModel
+
+    var body: some View {
+        if viewModel.isAuthWorking { ProgressView().frame(maxWidth: .infinity) }
+        if let message = viewModel.authStatusMessage { Text(message).font(.bodyMedium) }
     }
 }
 
@@ -434,36 +511,39 @@ public struct DriverHubSheetView: View {
 
 /// What the account can use now, with the way out when something is missing.
 private struct DriverAccessCard: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var store: PremiumStoreModel
 
     var body: some View {
-        RowsCard {
-            VStack(alignment: .leading, spacing: 10) {
-                if viewModel.currentAccountIdOrNil == nil {
-                    content("lock", String(localized: "android.driver_hub_status_signed_out_title"),
-                            String(localized: "android.driver_hub_status_signed_out_body"))
-                    action(String(localized: "android.driver_hub_sign_in")) { viewModel.activeSheet = .auth }
-                } else if let status = store.status {
-                    if status.isPremiumActive {
-                        content("check_circle", String(localized: "android.driver_hub_status_verified_title"),
-                                String(localized: "android.driver_hub_status_verified_body"))
-                    } else {
-                        content("lock", String(localized: "android.driver_hub_status_lapsed_title"),
-                                String(localized: "android.driver_hub_status_lapsed_body"))
-                        action(String(localized: "android.driver_hub_open_premium")) { viewModel.activeSheet = .premium }
-                    }
-                } else if store.phase == .loading {
-                    ProgressView().frame(maxWidth: .infinity)
+        let verified = viewModel.currentAccountIdOrNil != nil && store.status?.isPremiumActive == true
+        VStack(alignment: .leading, spacing: 10) {
+            if viewModel.currentAccountIdOrNil == nil {
+                content("lock", String(localized: "android.driver_hub_status_signed_out_title"),
+                        String(localized: "android.driver_hub_status_signed_out_body"))
+                action(String(localized: "android.driver_hub_sign_in")) { viewModel.activeSheet = .auth }
+            } else if let status = store.status {
+                if status.isPremiumActive {
+                    content("check_circle", String(localized: "android.driver_hub_status_verified_title"),
+                            String(localized: "android.driver_hub_status_verified_body"))
                 } else {
-                    content("error_outline", String(localized: "android.driver_hub_status_unavailable_title"),
-                            String(localized: "android.driver_hub_status_unavailable_body"))
-                    action(String(localized: "android.forum_retry")) { Task { await store.refresh() } }
+                    content("lock", String(localized: "android.driver_hub_status_lapsed_title"),
+                            String(localized: "android.driver_hub_status_lapsed_body"))
+                    action(String(localized: "android.driver_hub_open_premium")) { viewModel.activeSheet = .premium }
                 }
+            } else if store.phase == .loading {
+                ProgressView().frame(maxWidth: .infinity)
+            } else {
+                content("error_outline", String(localized: "android.driver_hub_status_unavailable_title"),
+                        String(localized: "android.driver_hub_status_unavailable_body"))
+                action(String(localized: "android.forum_retry")) { Task { await store.refresh() } }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
         }
+        .foregroundStyle(verified ? AbastevoTheme.primary(scheme) : AbastevoTheme.onAccentContainer(scheme))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(verified ? AbastevoTheme.cardBackground(scheme) : AbastevoTheme.accentContainer(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
     }
 
     @ViewBuilder

@@ -98,26 +98,27 @@ struct AccountCodeJourneyView: View {
     @State private var started = false
 
     var body: some View {
-        Form {
-            if journey == .recoveryEmail && !access.freshProofAccepted {
-                AccountReauthenticationSection(viewModel: viewModel, access: access)
-            } else {
-                if journey == .signUp && !access.codeSent {
-                    Section {
+        ScrollView {
+            FormCard {
+                if journey == .recoveryEmail && !access.freshProofAccepted {
+                    AccountReauthenticationSection(viewModel: viewModel, access: access)
+                } else {
+                    if journey == .signUp && !access.codeSent {
                         GoogleSignInControl(viewModel: viewModel, access: access, mode: .registration)
+                        RowDivider()
+                    }
+                    addressSection
+                    if access.codeSent {
+                        RowDivider()
+                        codeSection
                     }
                 }
-                addressSection
-                if access.codeSent {
-                    codeSection
-                }
+                AccountAccessErrorSection(error: access.error)
+                if viewModel.isAuthWorking { ProgressView().frame(maxWidth: .infinity) }
             }
-            AccountAccessErrorSection(error: access.error)
-            if viewModel.isAuthWorking {
-                Section {
-                    ProgressView()
-                }
-            }
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+            .padding(16)
         }
         .pageTitle(title)
         .onAppear {
@@ -138,7 +139,10 @@ struct AccountCodeJourneyView: View {
     }
 
     private var addressSection: some View {
-        Section {
+        Group {
+            if journey == .recovery {
+                Text(String(localized: "android.auth_recovery_address_hint")).font(.bodyMedium).foregroundStyle(.secondary)
+            }
             if journey == .signUp {
                 TextField(String(localized: "android.auth_public_name"), text: $access.form.name)
                     .textContentType(.name)
@@ -158,31 +162,36 @@ struct AccountCodeJourneyView: View {
                     .foregroundStyle(.secondary)
             }
             if !access.codeSent {
-                Button(String(localized: "auth.send_code")) {
-                    access.requestCode(for: journey)
+                Button { access.requestCode(for: journey) } label: {
+                    Text(String(localized: "auth.send_code")).frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.abastevoFilled)
                 .disabled(viewModel.isAuthWorking || !access.canRequestCode(for: journey))
             }
         }
     }
 
     private var codeSection: some View {
-        Section {
+        Group {
+            Text(String(localized: "android.auth_email_verification_title"))
+                .font(.headlineSmall)
+                .accessibilityAddTraits(.isHeader)
             Text(String(localized: "android.auth_email_check_inbox"))
                 .font(.bodyMedium)
+            if journey == .recovery {
+                Text(String(localized: "android.auth_recovery_warning")).font(.bodyMedium).foregroundStyle(.secondary)
+            }
             TextField(String(localized: "android.auth_code_label"), text: codeBinding)
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
-            Button(String(localized: "android.auth_verify_code")) {
-                access.verifyCode(for: journey) { dismiss() }
+            Button { access.verifyCode(for: journey) { dismiss() } } label: {
+                Text(String(localized: "android.auth_verify_code")).frame(maxWidth: .infinity)
             }
+            .buttonStyle(.abastevoFilled)
             .disabled(viewModel.isAuthWorking || !access.canVerifyCode)
-            Button(resendLabel) {
-                access.requestCode(for: journey)
-            }
-            .disabled(viewModel.isAuthWorking || access.form.resendSeconds > 0)
-        } header: {
-            Text(String(localized: "android.auth_email_verification_title"))
+            Button { access.requestCode(for: journey) } label: { Text(resendLabel).frame(maxWidth: .infinity) }
+                .buttonStyle(.abastevoOutlined)
+                .disabled(viewModel.isAuthWorking || access.form.resendSeconds > 0)
         }
     }
 
@@ -213,9 +222,10 @@ struct AccountReauthenticationSection: View {
                 SecureField(String(localized: "android.auth_key_label"), text: $access.keyEntry)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                Button(String(localized: "android.auth_key_login")) {
-                    access.reauthenticateWithKey()
+                Button { access.reauthenticateWithKey() } label: {
+                    Text(String(localized: "android.auth_key_login")).frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.abastevoFilled)
                 .disabled(viewModel.isAuthWorking || access.keyEntry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if access.profile?.providers.contains(PortableAuth.providerGoogle) == true {

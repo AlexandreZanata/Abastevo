@@ -828,7 +828,6 @@ public struct CapturePriceSheetView: View {
                 get: { review.text(product) }, set: { review.edit(product, text: $0) }
             ))
             .accessibilityLabel(product.localizedName)
-            .textFieldStyle(.roundedBorder)
             #if os(iOS)
             .keyboardType(.decimalPad)
             #endif

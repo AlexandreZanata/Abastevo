@@ -45,6 +45,13 @@ extension AbastevoTheme {
     static func muted(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.702, green: 0.706, blue: 0.714) : Color(red: 0.361, green: 0.365, blue: 0.353)
     }
+    /// Soft green of the cards that ask for a step.
+    static func accentContainer(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.071, green: 0.200, blue: 0.122) : Color(red: 0.867, green: 0.961, blue: 0.902)
+    }
+    static func onAccentContainer(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.733, green: 0.969, blue: 0.816) : Color(red: 0.024, green: 0.271, blue: 0.165)
+    }
     /// Boundary of chips, fields and text actions.
     static func outline(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.545, green: 0.549, blue: 0.561) : Color(red: 0.522, green: 0.522, blue: 0.506)
@@ -126,12 +133,53 @@ private struct PageTitle: ViewModifier {
     }
 }
 
+/// Android's outlined field. Fields with their own frame, such as the searches, ask for `.plain`.
+struct AbastevoFieldStyle: TextFieldStyle {
+    @MainActor
+    func _body(configuration: TextField<Self._Label>) -> some View {
+        configuration.modifier(OutlinedField())
+    }
+}
+
+private struct OutlinedField: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(minHeight: 52)
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(AbastevoTheme.outline(scheme))
+                    .allowsHitTesting(false)
+            }
+            .listRowSeparator(.hidden)
+    }
+}
+
+/// White card with even spacing, the shape of Android's account and driver forms.
+struct FormCard<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        RowsCard {
+            VStack(alignment: .leading, spacing: spacing, content: content)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+        }
+    }
+}
+
 private struct AbastevoDefaults: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         content
             .font(.bodyLarge)
+            .textFieldStyle(AbastevoFieldStyle())
             // The native thumb is always white, so the dark theme needs a colored track.
             .toggleStyle(SwitchToggleStyle(tint: scheme == .dark ? AbastevoTheme.accentLight : AbastevoTheme.ink))
     }

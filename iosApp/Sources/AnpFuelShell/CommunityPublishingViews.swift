@@ -15,7 +15,7 @@ public struct AppleSignInSection: View {
     }
 
     public var body: some View {
-        Section(String(localized: "identity.apple_sign_in")) {
+        Group {
             #if canImport(AuthenticationServices)
             SignInWithAppleButton(.signIn) { request in
                 request.requestedScopes = []
@@ -37,7 +37,8 @@ public struct AppleSignInSection: View {
                 }
             }
             .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            .frame(height: 44)
+            .frame(height: 48)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .disabled(viewModel.isAuthWorking || viewModel.isOfflineSimulation)
             Text(String(localized: "identity.apple_privacy"))
                 .font(.bodySmall)
@@ -151,7 +152,6 @@ public struct StationCommentComposerCard: View {
             Text(String(localized: "community.comment_fuel", defaultValue: "Your comment · \(fuel.localizedName)"))
                 .font(.titleMedium)
             TextField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
                 .lineLimit(1...4)
             HStack {
                 Text("\(scalars.formatted())/\(PortableText.maxCommentScalars.formatted())")
@@ -269,7 +269,6 @@ public struct StationCommentVoteBar: View {
 public struct ForumCommentComposer: View {
     @ObservedObject var viewModel: AppStateViewModel
     let postId: String
-    @Environment(\.colorScheme) private var scheme
     @Binding var replyingTo: ForumPublicComment?
     @FocusState private var composerFocused: Bool
     @State private var text = ""
@@ -296,14 +295,6 @@ public struct ForumCommentComposer: View {
             TextField(String(localized: "android.forum_comment_composer_hint"), text: $text, axis: .vertical)
                 .lineLimit(2...5)
                 .focused($composerFocused)
-                .padding(16)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(
-                            composerFocused ? AbastevoTheme.primary(scheme) : AbastevoTheme.outline(scheme),
-                            lineWidth: composerFocused ? 2 : 1
-                        )
-                }
                 .onChange(of: replyingTo?.id) { _, id in
                     if id != nil { composerFocused = true }
                 }

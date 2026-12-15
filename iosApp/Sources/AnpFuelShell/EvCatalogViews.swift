@@ -494,16 +494,16 @@ struct EvPlannerContent: View {
             }
             Section(String(localized: "ev.trip.energy")) {
                 LabeledContent(String(localized: "android.ev_soc")) {
-                    TextField("30", text: $socText).decimalKeyboard().multilineTextAlignment(.trailing)
+                    TextField("30", text: $socText).decimalKeyboard().multilineTextAlignment(.trailing).textFieldStyle(.plain)
                 }
                 LabeledContent(String(localized: "android.ev_reserve")) {
-                    TextField("10", text: $reserveText).decimalKeyboard().multilineTextAlignment(.trailing)
+                    TextField("10", text: $reserveText).decimalKeyboard().multilineTextAlignment(.trailing).textFieldStyle(.plain)
                 }
                 LabeledContent(String(localized: "android.ev_target")) {
-                    TextField("80", text: $targetText).decimalKeyboard().multilineTextAlignment(.trailing)
+                    TextField("80", text: $targetText).decimalKeyboard().multilineTextAlignment(.trailing).textFieldStyle(.plain)
                 }
                 LabeledContent(String(localized: "android.ev_consumption")) {
-                    TextField("180", text: $consumptionText).decimalKeyboard().multilineTextAlignment(.trailing)
+                    TextField("180", text: $consumptionText).decimalKeyboard().multilineTextAlignment(.trailing).textFieldStyle(.plain)
                 }
             }
             Section(String(localized: "ev.trip.route")) {
