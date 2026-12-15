@@ -3,6 +3,11 @@
   "reviewedBy": "Equipe Editorial Abastevo",
   "reviewedAt": "2026-11-22",
   "messages": {
+    "play.action": "Ver no Google Play",
+    "play.prices.title": "Quanto custa encher o tanque?",
+    "play.prices.body": "No Abastevo, cadastre o primeiro veículo grátis e estime o custo com os preços da sua cidade.",
+    "play.station.title": "Encontre postos no mapa",
+    "play.station.body": "Compare preços no Abastevo e veja a rota até postos com localização disponível.",
     "skip": "Pular para o conteúdo",
     "brand": "abastevo",
     "home": "Início",

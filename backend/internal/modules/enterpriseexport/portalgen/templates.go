@@ -132,7 +132,12 @@ const templates = `
 </body>
 </html>{{end}}
 
-{{define "modules"}}{{range .Modules}}{{if .Links}}<section class="link-module">
+{{define "modules"}}{{with playInvite .}}
+<aside class="app-invite" aria-labelledby="app-invite-title">
+  <div><strong id="app-invite-title">{{.Title}}</strong><p>{{.Body}}</p></div>
+  <a href="{{.Href}}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{.Action}}</a>
+</aside>
+{{end}}{{range .Modules}}{{if .Links}}<section class="link-module">
   <h2>{{.Title}}</h2>
   <ul class="link-list">{{range .Links}}<li><a href="{{.Href}}">{{.Label}}</a>{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}</li>{{end}}</ul>
 </section>{{end}}{{end}}{{end}}

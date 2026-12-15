@@ -1,8 +1,13 @@
 {
   "translationStatus": "reviewed",
   "reviewedBy": "AI review (Codex)",
-  "reviewedAt": "2026-11-22",
+  "reviewedAt": "2026-12-14",
   "messages": {
+    "play.action": "Ver en Google Play",
+    "play.prices.title": "¿Cuánto cuesta llenar el tanque?",
+    "play.prices.body": "Registra tu primer vehículo gratis en Abastevo y calcula el costo estimado con los precios de tu ciudad.",
+    "play.station.title": "Encuentra estaciones de servicio en el mapa",
+    "play.station.body": "Compara precios en Abastevo y consulta la ruta a las estaciones con ubicación conocida.",
     "skip": "Ir al contenido",
     "brand": "abastevo",
     "home": "Inicio",

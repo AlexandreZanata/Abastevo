@@ -1,8 +1,13 @@
 {
   "translationStatus": "reviewed",
   "reviewedBy": "AI review (Codex)",
-  "reviewedAt": "2026-11-22",
+  "reviewedAt": "2026-12-14",
   "messages": {
+    "play.action": "View on Google Play",
+    "play.prices.title": "How much does a full tank cost?",
+    "play.prices.body": "Add your first vehicle for free in Abastevo and estimate the cost using prices in your city.",
+    "play.station.title": "Find stations on the map",
+    "play.station.body": "Compare prices in Abastevo and get directions to stations with a known location.",
     "skip": "Skip to content",
     "brand": "abastevo",
     "home": "Home",

@@ -61,6 +61,17 @@ Localized price pages link to ANP as their source and show the survey period.
 Prices use BRL and the canonical survey unit. The English and Spanish
 catalogs provide the page copy and the AI review disclosure.
 
+### Android link on public results
+
+When the portal and landing share the published `https://abastevo.com.br`
+origin, indexable price and station pages include one optional Google Play
+link after the results. The browser sends no referrer. The Play campaign
+identifies only the page family (`prices` or `station`). It contains no
+address, station ID, fuel, city, search term or visitor identifier. No
+store resource is loaded to display the link. Standalone, preview,
+official-only and noindex pages omit it. Source attribution, ranking and
+structured data remain independent of the invitation.
+
 ### Official records
 
 `/fiscalizacao/` consumes a frozen FQ `quality-official-export-v1` JSONL and
