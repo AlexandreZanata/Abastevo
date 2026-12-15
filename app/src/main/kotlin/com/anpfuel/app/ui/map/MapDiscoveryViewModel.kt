@@ -1,5 +1,7 @@
 package com.anpfuel.app.ui.map
 
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.domain.charging.ChargingAccess
@@ -76,6 +78,7 @@ data class MapDiscoveryUi(
     val listItems: List<MapOverlayListItem> = emptyList(),
     val selectableByUuid: Map<String, MapOverlayMarker> = emptyMap(),
     val selectedUuid: String? = null,
+    val stationFocused: Boolean = false,
     val selectedMarker: MapOverlayMarker? = null,
     val expandedClusterId: String? = null,
     val selectedMembers: List<MapOverlayMarker> = emptyList(),
@@ -169,6 +172,7 @@ class MapDiscoveryViewModel @Inject constructor(
 
     init {
         engine.setOnOverlaySelected(::onNativeSelection)
+        engine.setOnMapBackgroundTap(::clearSelection)
         viewModelScope.launch {
             // Only pins have a map point; list-only stations clear the highlight.
             _ui.map { ui -> (ui.selectedMarker ?: ui.searchFocus)?.takeIf { it.canRouteByCoordinates } }
@@ -180,6 +184,19 @@ class MapDiscoveryViewModel @Inject constructor(
                 loadPreferredMunicipality()
             }
         }
+    }
+
+    fun setStationViewport(marker: MapOverlayMarker?, visible: IntRect, surface: IntSize) {
+        engine.setStationViewport(marker, visible, surface)
+    }
+
+    suspend fun stationDistance(context: android.content.Context, marker: MapOverlayMarker): Int? {
+        if (!marker.canRouteByCoordinates) return null
+        val origin = findCurrentRoutePoint(context, "", engine::lastMapLocation) ?: return null
+        return com.anpfuel.domain.rule.GeoDistanceRule.distanceMeters(
+            com.anpfuel.domain.valueobject.GeoCoordinates.of(origin.latitude, origin.longitude),
+            com.anpfuel.domain.valueobject.GeoCoordinates.of(marker.latitude, marker.longitude),
+        ).toInt()
     }
 
     fun refreshPreferredMunicipality() {
@@ -260,6 +277,7 @@ class MapDiscoveryViewModel @Inject constructor(
             loadCityStations(normalizedCode, moveViewport = shouldMoveViewport)
         }
         if (normalizedCode != previousCode) {
+            clearSelection()
             val query = _ui.value.searchQuery
             clearSearch()
             if (query.isNotBlank()) onSearch(normalizedCode, query)
@@ -554,14 +572,14 @@ class MapDiscoveryViewModel @Inject constructor(
                 searchFocus = pin,
             )
         }
-        if (moveToMatch && pin != null) engine.setViewport(pin.latitude, pin.longitude, 15)
+        if (moveToMatch && pin != null) engine.focusStation(pin.latitude, pin.longitude)
         onResults?.invoke(matches)
     }
 
     fun onSearchResultSelected(uuid: String) {
         val marker = _ui.value.searchResults?.byUuid?.get(uuid) ?: return
         _ui.update { it.copy(searchFocus = marker.takeIf { it.canRouteByCoordinates }) }
-        if (marker.canRouteByCoordinates) engine.setViewport(marker.latitude, marker.longitude, 15)
+        if (marker.canRouteByCoordinates) engine.focusStation(marker.latitude, marker.longitude)
         onSelection(uuid)
     }
 
@@ -653,17 +671,18 @@ class MapDiscoveryViewModel @Inject constructor(
             ?: current.clusters.flatMap { it.markers }.firstOrNull { it.uuid == key }
             ?: current.searchResults?.byUuid?.get(key)
             ?: current.selectedMembers.firstOrNull { it.uuid == key }
+            ?: return
+        // A pending search callback must never open a route or replace a newer tap.
+        if (current.searching) clearSearch()
         _ui.update {
             val keepClusterMembers = it.selectedMembers.size > 1 && it.selectedMembers.any { m -> m.uuid == key }
             it.copy(
                 selectedUuid = key,
+                stationFocused = true,
+                searchFocus = it.searchFocus?.takeIf { pin -> pin.uuid == key },
                 selectedMarker = marker,
                 expandedClusterId = null,
-                selectedMembers = when {
-                    keepClusterMembers -> it.selectedMembers
-                    marker != null -> listOf(marker)
-                    else -> it.selectedMembers
-                },
+                selectedMembers = if (keepClusterMembers) it.selectedMembers else listOf(marker),
             )
         }
     }
@@ -684,6 +703,7 @@ class MapDiscoveryViewModel @Inject constructor(
                 selectedMembers = cluster.markers,
                 selectedUuid = null,
                 selectedMarker = null,
+                searchFocus = null,
             )
         }
     }
@@ -692,11 +712,16 @@ class MapDiscoveryViewModel @Inject constructor(
         _ui.update { it.copy(expandedClusterId = null) }
     }
 
+    fun onMapInteraction() {
+        _ui.update { it.copy(stationFocused = false) }
+    }
+
     fun clearSelection() {
         _ui.update {
             it.copy(
                 selectedUuid = null,
                 selectedMarker = null,
+                searchFocus = null,
                 expandedClusterId = null,
                 selectedMembers = emptyList(),
             )
@@ -720,6 +745,7 @@ class MapDiscoveryViewModel @Inject constructor(
                             selectedMembers = selection.members,
                             selectedUuid = null,
                             selectedMarker = null,
+                            searchFocus = null,
                         )
                     }
                 }

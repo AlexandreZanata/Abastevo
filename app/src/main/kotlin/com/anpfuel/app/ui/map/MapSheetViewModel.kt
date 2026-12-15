@@ -30,6 +30,7 @@ data class SheetPrice(
     val conditionKind: String = "STANDARD",
     val conditionQualifier: String? = null,
     val surveyWeek: SurveyWeek? = null,
+    val brand: String? = null,
 ) {
     init {
         require(conditionKind.isNotBlank()) { "conditionKind must not be blank" }
@@ -62,6 +63,9 @@ data class MapSheetUi(
     val absentReason: String? = null,
     val loading: Boolean = false,
     val generation: Long = 0,
+    val details: List<SheetPrice> = emptyList(),
+    val detailsLoading: Boolean = false,
+    val detailsFailed: Boolean = false,
 )
 
 /**
@@ -79,6 +83,7 @@ class MapSheetViewModel @Inject constructor(
     private val _ui = MutableStateFlow(MapSheetUi())
     val ui: StateFlow<MapSheetUi> = _ui.asStateFlow()
     private var job: Job? = null
+    private var detailsJob: Job? = null
     private var generation = 0L
 
     fun select(
@@ -91,15 +96,17 @@ class MapSheetViewModel @Inject constructor(
         // B-BR-MAP-SHEET-RACE-01: invalidate generation and cancel in-flight
         // lookup immediately before any early-return branch or debounce.
         val gen = ++generation
+        detailsJob?.cancel()
+        detailsJob = null
         job?.cancel()
         job = null
         val resolvedProduct = product ?: _ui.value.product
-        val resolvedPeriod = surveyPeriod ?: _ui.value.surveyPeriod
-        val resolvedConnector = chargingConnector ?: _ui.value.chargingConnector
+        val resolvedPeriod = surveyPeriod
+        val resolvedConnector = chargingConnector
         // Charging in ANP mode never invents a tariff.
         if (source == MapPriceSource.ANP && !marker.fuel && marker.charging) {
             _ui.update {
-                it.copy(
+                MapSheetUi(
                     marker = marker,
                     source = source,
                     product = resolvedProduct,
@@ -115,7 +122,7 @@ class MapSheetViewModel @Inject constructor(
             return
         }
         _ui.update {
-            it.copy(
+            MapSheetUi(
                 marker = marker,
                 source = source,
                 product = resolvedProduct,
@@ -157,8 +164,34 @@ class MapSheetViewModel @Inject constructor(
         }
     }
 
+    /** One bounded request on explicit expansion. Never leak a result across selections. */
+    fun loadDetails() {
+        val snapshot = _ui.value
+        val marker = snapshot.marker ?: return
+        if (!marker.fuel || detailsJob != null) return
+        _ui.update { it.copy(detailsLoading = true, detailsFailed = false) }
+        detailsJob = viewModelScope.launch {
+            try {
+                val request = SheetPriceRequest(marker.uuid, snapshot.source, marker, snapshot.product, snapshot.surveyPeriod)
+                val rows = prices.otherPrices(request).filter { it.source == snapshot.source }
+                if (generation == snapshot.generation) {
+                    _ui.update { it.copy(details = rows, detailsLoading = false) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (generation == snapshot.generation) {
+                    _ui.update { it.copy(detailsFailed = true, detailsLoading = false) }
+                    detailsJob = null
+                }
+            }
+        }
+    }
+
     fun clear() {
         val gen = ++generation
+        detailsJob?.cancel()
+        detailsJob = null
         job?.cancel()
         job = null
         _ui.update { MapSheetUi(generation = gen) }
@@ -168,6 +201,8 @@ class MapSheetViewModel @Inject constructor(
 /** Single lookup per selection; null means explicit absence (never fallback). */
 fun interface SheetPriceSource {
     suspend fun lookup(stationUuid: String, source: MapPriceSource, marker: MapOverlayMarker): SheetPrice?
+
+    suspend fun otherPrices(request: SheetPriceRequest): List<SheetPrice> = emptyList()
 
     suspend fun lookup(request: SheetPriceRequest): SheetPrice? =
         lookup(request.stationUuid, request.source, request.marker)

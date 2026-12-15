@@ -1,0 +1,14 @@
+<resources>
+    <string name="station_directions">Itinéraire</string>
+    <string name="station_expand">Afficher les détails de la station</string>
+    <string name="station_collapse">Réduire les détails de la station</string>
+    <string name="station_missing_address">Adresse inconnue</string>
+    <string name="station_brand_unknown">Enseigne inconnue</string>
+    <string name="station_straight_line">%1$d m à vol d’oiseau</string>
+    <string name="station_past_survey">Relevé antérieur</string>
+    <string name="station_date_unknown">Date inconnue</string>
+    <string name="station_more_prices">Autres carburants</string>
+    <string name="station_no_other_prices">Aucun autre prix pour cette source.</string>
+    <string name="station_details">Détails</string>
+    <string name="station_less">Réduire</string>
+</resources>

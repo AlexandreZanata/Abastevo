@@ -39,6 +39,34 @@ class MapSheetViewModelTest {
     @BeforeEach fun setup() { Dispatchers.setMain(dispatcher) }
     @AfterEach fun tearDown() { Dispatchers.resetMain() }
 
+    @Test fun `expanded fuels are fetched once and a late previous station can never replace them`() = runTest {
+        var calls = 0
+        val first = marker()
+        val second = marker("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+        val vm = MapSheetViewModel(object : SheetPriceSource {
+            override suspend fun lookup(stationUuid: String, source: MapPriceSource, marker: MapOverlayMarker) = null
+            override suspend fun otherPrices(request: SheetPriceRequest): List<SheetPrice> {
+                calls++
+                val old = request.marker == first
+                if (old) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(300) }
+                return listOf(SheetPrice("ETHANOL", "L", if (old) "5.00" else "4.00", request.source, null))
+            }
+        })
+        vm.select(first, MapPriceSource.ANP)
+        vm.loadDetails()
+        vm.loadDetails()
+        advanceTimeBy(10)
+        vm.select(second, MapPriceSource.COMMUNITY)
+        assertTrue(vm.ui.value.details.isEmpty())
+        vm.loadDetails()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(2, calls)
+        assertEquals("4.00", vm.ui.value.details.single().amount)
+        assertEquals(MapPriceSource.COMMUNITY, vm.ui.value.details.single().source)
+        vm.clear()
+        assertTrue(vm.ui.value.details.isEmpty())
+    }
+
     @Test fun `anp price shows exact product unit and date`() = runTest {
         val vm = MapSheetViewModel(SheetPriceSource { _, source, _ ->
             if (source == MapPriceSource.ANP) SheetPrice("GASOLINE_REGULAR", "L", "5.99", source, LocalDate.parse("2026-10-20")) else null
@@ -278,6 +306,7 @@ class MapSheetViewModelTest {
         assertEquals("ETHANOL", anpResult?.product)
         assertEquals("L", anpResult?.unit)
         assertEquals("R$ 3,89", anpResult?.amount)
+        assertEquals("BR", anpResult?.brand)
         assertEquals(MapPriceSource.ANP, anpResult?.source)
         assertEquals(SurveyWeek.fromIsoDates("2026-09-27", "2026-10-03"), anpResult?.surveyWeek)
         assertEquals(LocalDate.parse("2026-09-29"), anpResult?.observedOn)

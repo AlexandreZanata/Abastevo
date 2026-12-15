@@ -1,6 +1,6 @@
 package com.anpfuel.app.ui.map
 
-import com.anpfuel.app.mapper.PriceFormatter
+import com.anpfuel.domain.model.StationPrice
 import com.anpfuel.application.usecase.community.CommunityPriceGroupsOutcome
 import com.anpfuel.application.usecase.community.GetCommunityPriceGroupsUseCase
 import com.anpfuel.application.usecase.directory.GetServerStationDetailUseCase
@@ -183,19 +183,7 @@ class RealSheetPriceSource @Inject constructor(
                     cnpjDigits = cnpjDigits,
                 )
                 if (localPrice != null && localPrice.fuelProduct == product && localPrice.surveyWeek == targetWeek) {
-                    val amount = PriceFormatter.formatAmount(localPrice.price, PT_BR_LOCALE)
-                        ?.replace('\u00a0', ' ')
-                        ?: "R$ ${localPrice.price.value.toPlainString()}"
-                    return SheetPrice(
-                        product = wireProduct,
-                        unit = defaultUnit,
-                        amount = amount,
-                        source = MapPriceSource.ANP,
-                        observedOn = localPrice.collectedAt,
-                        surveyWeek = targetWeek,
-                        stale = stationStale,
-                        conditionKind = "STANDARD",
-                    )
+                    return localPrice.asSheetPrice(stationStale)
                 }
                 val hasLocalStationData = try {
                     stationPrices.hasStationData(targetWeek, state, municipality) ||
@@ -238,6 +226,72 @@ class RealSheetPriceSource @Inject constructor(
             is CommunityPriceGroupsOutcome.Unavailable -> {
                 if (localSurveyChecked) null
                 else throw IllegalStateException("anp-price-lookup-failed", groupsOutcome.cause)
+            }
+        }
+    }
+
+    private fun StationPrice.asSheetPrice(stale: Boolean): SheetPrice {
+        // Never round away the third decimal of a pump price.
+        val exact = price.value.stripTrailingZeros()
+        val amount = exact.setScale(maxOf(2, exact.scale())).toPlainString().replace('.', ',')
+        return SheetPrice(
+            product = WireFuelMapper.toWire(fuelProduct),
+            unit = unitForProduct(fuelProduct),
+            amount = "R$ $amount",
+            source = MapPriceSource.ANP,
+            observedOn = collectedAt,
+            surveyWeek = surveyWeek,
+            brand = station.brand,
+            stale = stale,
+        )
+    }
+
+    /** One grouped backend read, or bounded indexed CNPJ reads from the locally imported survey. */
+    override suspend fun otherPrices(request: SheetPriceRequest): List<SheetPrice> {
+        val id = request.stationUuid
+        require(CANONICAL_UUID_REGEX.matches(id) && request.marker.uuid == id)
+        if (!request.marker.fuel) return emptyList()
+        val products = FuelProduct.entries.filter { it != request.fuelProduct }
+        val week = if (request.source != MapPriceSource.ANP) null else {
+            val prefs = userPreferences.getPreferences()
+            val selected = request.surveyPeriod?.let { parseSurveyWeek(it) ?: return emptyList() }
+                ?: prefs.activeSurveyWeek
+            val target = selected ?: ActiveSurveyWeekRule.resolveDisplayWeek(null, priceTables.getImportedPriceSurveys())
+            val detail = stationDetail(id)
+            val station = when (detail) {
+                is ServerStationDetailOutcome.Fresh -> detail.station
+                is ServerStationDetailOutcome.StaleCache -> detail.station
+                else -> null
+            }
+            val cnpj = station?.takeIf { it.stationId == id }?.cnpjNormalized
+            val state = station?.state?.let(::parseState) ?: prefs.preferredState
+            if (target != null && cnpj != null && state != null) {
+                val city = resolveMunicipalityName(state, station.municipalityCode, prefs.preferredMunicipality)
+                if (city != null && stationPrices.hasStationData(target, state, city)) {
+                    return products.mapNotNull { fuel ->
+                        stationPrices.findStationPrice(state, city, fuel, target, cnpj)
+                            ?.takeIf { it.fuelProduct == fuel && it.surveyWeek == target }
+                            ?.asSheetPrice(detail is ServerStationDetailOutcome.StaleCache)
+                    }
+                }
+            }
+            selected
+        }
+        val outcome = backendPrices(id)
+        val groups = when (outcome) {
+            is CommunityPriceGroupsOutcome.Fresh -> outcome.groups.groups
+            is CommunityPriceGroupsOutcome.StaleCache -> outcome.groups.groups
+            is CommunityPriceGroupsOutcome.Unavailable -> throw IllegalStateException("map-details-unavailable")
+            CommunityPriceGroupsOutcome.Disabled -> return emptyList()
+        }
+        val stale = outcome is CommunityPriceGroupsOutcome.StaleCache
+        val now = nowProvider()
+        return products.mapNotNull { fuel ->
+            val unit = unitForProduct(fuel)
+            val wire = WireFuelMapper.toWire(fuel)
+            when (request.source) {
+                MapPriceSource.ANP -> extractOfficialPrice(id, fuel, wire, unit, week, groups, stale)
+                MapPriceSource.COMMUNITY -> extractCommunityPriceFromGroups(id, fuel, wire, unit, groups, now, stale)
             }
         }
     }
@@ -498,7 +552,6 @@ class RealSheetPriceSource @Inject constructor(
     }
 
     companion object {
-        private val PT_BR_LOCALE: Locale = Locale.forLanguageTag("pt-BR")
         private val IBGE_REGEX = Regex("^[0-9]{7}$")
         private val ISO_DAY_REGEX = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
         private val CANONICAL_UUID_REGEX = Regex(

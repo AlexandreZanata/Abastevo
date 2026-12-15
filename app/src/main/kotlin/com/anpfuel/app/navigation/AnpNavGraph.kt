@@ -1,5 +1,7 @@
 package com.anpfuel.app.navigation
 
+import com.anpfuel.maps.engine.onMapInteraction
+
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -148,7 +150,8 @@ fun AnpNavGraph(
         ) {
             if (mapHostStarted) {
                 com.anpfuel.maps.engine.MapHost(
-                    modifier = Modifier.matchParentSize(),
+                    modifier = Modifier.matchParentSize().onMapInteraction(mapDiscovery::onMapInteraction),
+                    darkMode = darkTheme,
                     recenterDescription = mapRecenter,
                     initErrorMessage = mapInitError,
                     retryLabel = mapRetry,
