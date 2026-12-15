@@ -12,6 +12,14 @@ public struct ProfileRootView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     accountHeaderCard
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(String(localized: "android.premium_section_title"))
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        PremiumEntryButton(guest: viewModel.currentAccountIdOrNil == nil) {
+                            viewModel.activeSheet = .premium
+                        }
+                    }
                     driverAndVehiclesSection
                     enterpriseAndGamesSection
                     appearanceSection
@@ -49,7 +57,6 @@ public struct ProfileRootView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.bordered)
-                PremiumEntryButton { viewModel.activeSheet = .premium }
             } else {
                 Text(String(localized: "android.profile_guest_title"))
                     .font(.headline)

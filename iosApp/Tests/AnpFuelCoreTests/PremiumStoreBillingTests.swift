@@ -20,6 +20,25 @@ final class PremiumStoreBillingTests: XCTestCase {
         "account_binding":"6f1c2b8e-6d2a-8c3e-9a41-2b7d5e0c1f34","management_url":"https://apps.apple.com/account/subscriptions"}]}
     """
 
+    func testCheckoutChecksSiblingPlansAndBindingBeforeCharging() throws {
+        let offer = try XCTUnwrap(status(freeWithOffer).appStoreOffer)
+        let sibling = try XCTUnwrap(offer.products.last?.productId)
+        let account = try XCTUnwrap(UUID(uuidString: offer.accountBinding))
+        func inspect(_ product: String, _ token: UUID?, _ verified: Bool, _ unfinished: Bool) -> PremiumCheckoutCheck {
+            PremiumStoreBilling.checkExisting(offer: offer, product: product, account: token,
+                                               verified: verified, unfinished: unfinished)
+        }
+        XCTAssertEqual(inspect("unrelated", nil, true, true), .unrelated)
+        XCTAssertEqual(inspect(sibling, nil, false, true), .unverified)
+        XCTAssertEqual(inspect(sibling, UUID(), true, true), .otherOwner)
+        XCTAssertEqual(inspect(sibling, nil, true, false), .otherOwner)
+        XCTAssertEqual(inspect(sibling, account, true, true), .verify)
+        XCTAssertEqual(inspect(sibling, account, true, false), .restore)
+        XCTAssertTrue(PremiumStoreBilling.canDisplayDuringRefresh(age: 60))
+        XCTAssertFalse(PremiumStoreBilling.canDisplayDuringRefresh(age: 60.001))
+        XCTAssertFalse(PremiumStoreBilling.canDisplayDuringRefresh(age: -1))
+    }
+
     func testDecodesStatusWithStoreOffers() throws {
         let decoded = try status(freeWithOffer)
         XCTAssertEqual(decoded.storeOffers.count, 2)

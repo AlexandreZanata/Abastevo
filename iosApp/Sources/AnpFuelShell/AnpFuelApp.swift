@@ -145,7 +145,11 @@ public struct AbastevoRootView: View {
         case .accountManagement:
             AccountManagementSheetView(viewModel: viewModel)
         case .premium:
-            PremiumStoreSheetView(model: viewModel.premiumStore)
+            if viewModel.currentAccountIdOrNil == nil {
+                PremiumGuestOverview { viewModel.activeSheet = .auth }
+            } else {
+                PremiumStoreSheetView(model: viewModel.premiumStore)
+            }
         case .vehiclesLedger:
             VehiclesAndLedgerSheetView(viewModel: viewModel)
         case .personalInbox:

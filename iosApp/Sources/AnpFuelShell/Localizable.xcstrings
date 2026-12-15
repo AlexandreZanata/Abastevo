@@ -43920,6 +43920,114 @@
         }
       }
     },
+    "android.premium_section_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        }
+      },
+      "comment": "Android resource: premium_section_title"
+    },
+    "android.premium_signed_out_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium status is shown only for the signed-in account."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O status do Premium é mostrado apenas para a conta conectada."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El estado de Premium solo se muestra para la cuenta conectada."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Premium-Status wird nur für das angemeldete Konto angezeigt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le statut Premium est affiché uniquement pour le compte connecté."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium のステータスはサインイン中のアカウントにのみ表示されます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статус Premium отображается только для учётной записи, в которой выполнен вход."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium 状态仅对已登录账户显示。"
+          }
+        }
+      },
+      "comment": "Android resource: premium_signed_out_message"
+    },
     "android.premium_signed_out_title": {
       "extractionState": "manual",
       "localizations": {
@@ -112511,6 +112619,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "购买未完成。没有确认扣款。"
+          }
+        }
+      }
+    },
+    "premium.restore_existing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An App Store subscription already exists. Restore it before starting a new purchase."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já existe uma assinatura na App Store. Restaure a compra antes de iniciar outra."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es gibt bereits ein App Store-Abonnement. Stelle den Kauf vor einem neuen Kauf wieder her."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya hay una suscripción en el App Store. Restaura la compra antes de iniciar otra."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un abonnement existe déjà dans l’App Store. Restaurez cet achat avant d’en commencer un autre."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Storeに既存のサブスクリプションがあります。新たに購入する前に復元してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В App Store уже есть подписка. Восстановите покупку, прежде чем совершать новую."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store 中已有订阅。请先恢复购买，再发起新的购买。"
           }
         }
       }

@@ -205,7 +205,24 @@ public struct PremiumPurchaseAttempts {
     }
 }
 
+public enum PremiumCheckoutCheck: Equatable, Sendable {
+    case unrelated, unverified, otherOwner, verify, restore
+}
+
 public enum PremiumStoreBilling {
+    public static func canDisplayDuringRefresh(age: TimeInterval) -> Bool {
+        age.isFinite && (0...60).contains(age)
+    }
+
+    public static func checkExisting(
+        offer: PremiumStoreOfferWire, product: String, account: UUID?, verified: Bool, unfinished: Bool
+    ) -> PremiumCheckoutCheck {
+        guard offer.products.contains(where: { $0.productId == product }) else { return .unrelated }
+        guard verified else { return .unverified }
+        guard offer.matches(productId: product, accountToken: account) else { return .otherOwner }
+        return unfinished ? .verify : .restore
+    }
+
     public static let appStoreProvider = "app_store"
     public static let statusPath = "/v1/premium/status"
 

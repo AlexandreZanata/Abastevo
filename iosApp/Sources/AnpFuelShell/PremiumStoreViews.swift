@@ -55,6 +55,8 @@ public final class PremiumStoreModel: ObservableObject {
     private let isOffline: () -> Bool
     private let isAuthenticating: () -> Bool
     private let onStatus: (PremiumStatusWire?, String, String) -> Void
+    private var displayOwner: Owner?
+    private var verifiedAt: Date?
     private var generation = UUID()
     private var updates: Task<Void, Never>?
     private var tail: Task<Void, Never>?
@@ -109,6 +111,8 @@ public final class PremiumStoreModel: ObservableObject {
         tail = nil
         attempts = PremiumPurchaseAttempts()
         finished.removeAll()
+        displayOwner = nil
+        verifiedAt = nil
         awaitingApproval = false
         needsVerification = false
         isWorking = false
@@ -222,6 +226,10 @@ public final class PremiumStoreModel: ObservableObject {
     /// Only a fresh, scoped server response updates the ledger. A network failure preserves a valid offline lease.
     private func readStatus(_ context: Owner) async -> PremiumStatusWire? {
         guard owner == context else { return nil }
+        if displayOwner != context || !PremiumStoreBilling.canDisplayDuringRefresh(age: -(verifiedAt?.timeIntervalSinceNow ?? 1)) {
+            status = nil
+            plans = []
+        }
         phase = .loading
         do {
             let current = try await liveSession(context)
@@ -232,6 +240,8 @@ public final class PremiumStoreModel: ObservableObject {
             )
             guard owner == context else { return nil }
             if status?.appStoreOffer != fresh.appStoreOffer { plans = [] }
+            displayOwner = context
+            verifiedAt = Date()
             status = fresh
             if fresh.isPremiumActive { awaitingApproval = false }
             onStatus(fresh, context.account, context.origin)
@@ -251,6 +261,36 @@ public final class PremiumStoreModel: ObservableObject {
         }
     }
 
+    /// Ask StoreKit locally. Only the explicit Restore action can initiate AppStore.sync().
+    private func allowsNewPurchase(_ context: Owner, offer: PremiumStoreOfferWire) async -> Bool {
+        for unfinished in [true, false] {
+            let entries = unfinished ? StoreKit.Transaction.unfinished : StoreKit.Transaction.currentEntitlements
+            for await event in entries {
+                guard owner == context, !Task.isCancelled else { return false }
+                let transaction: StoreKit.Transaction
+                let verified: Bool
+                switch event {
+                case .verified(let value): transaction = value; verified = true
+                case .unverified(let value, _): transaction = value; verified = false
+                }
+                guard transaction.productType == .autoRenewable else { continue }
+                switch PremiumStoreBilling.checkExisting(
+                    offer: offer, product: transaction.productID, account: transaction.appAccountToken,
+                    verified: verified, unfinished: unfinished
+                ) {
+                case .unrelated: continue
+                case .unverified: phase = .message(String(localized: "premium.unverified_transaction"))
+                case .otherOwner: phase = .message(String(localized: "premium.other_account"))
+                case .restore: phase = .message(String(localized: "premium.restore_existing"))
+                case .verify:
+                    await process([event], kind: .verify, context: context)
+                }
+                return false
+            }
+        }
+        return !Task.isCancelled && owner == context
+    }
+
     func purchase(_ plan: PremiumPlan) async {
         guard !isWorking, !needsVerification, AppStore.canMakePayments,
               case .available(_, let previousToken) = availability else { return }
@@ -263,6 +303,8 @@ public final class PremiumStoreModel: ObservableObject {
                   fresh.trial == plan.trial, fresh.product.displayPrice == plan.product.displayPrice,
                   fresh.product.subscription?.subscriptionPeriod == plan.product.subscription?.subscriptionPeriod
             else { return }
+            guard let offer = status?.appStoreOffer, await allowsNewPurchase(context, offer: offer),
+                  owner == context, !isOffline(), AppStore.canMakePayments else { return }
             phase = .purchasing
             do {
                 let result = try await fresh.product.purchase(options: [.appAccountToken(token)])
@@ -384,6 +426,8 @@ public final class PremiumStoreModel: ObservableObject {
             switch result {
             case .success(let receipt):
                 accepted = true
+                displayOwner = context
+                verifiedAt = Date()
                 status = receipt.status
                 plans = []
                 awaitingApproval = false
@@ -415,6 +459,7 @@ public final class PremiumStoreModel: ObservableObject {
 struct PremiumEntryButton: View {
     @Environment(\.colorScheme) private var scheme
     var compact = false
+    var guest = false
     let action: () -> Void
 
     var body: some View {
@@ -424,7 +469,11 @@ struct PremiumEntryButton: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(compact ? String(localized: "premium.title") : String(localized: "android.premium_entry_title"))
                         .font(.headline)
-                    if !compact { Text(String(localized: "android.premium_entry_subtitle")).font(.subheadline) }
+                    if !compact {
+                        Text(guest ? String(localized: "android.premium_vehicle_benefit")
+                                   : String(localized: "android.premium_entry_subtitle"))
+                            .font(.subheadline)
+                    }
                 }
                 Spacer()
                 Image(systemName: "chevron.forward").accessibilityHidden(true)
@@ -436,6 +485,39 @@ struct PremiumEntryButton: View {
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(red: 0.69, green: 0.51, blue: 0.1)))
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct PremiumGuestOverview: View {
+    @Environment(\.dismiss) private var dismiss
+    let signIn: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Label(String(localized: "android.premium_vehicle_benefit"), systemImage: "car")
+                        .font(.title3.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    Text(String(localized: "android.premium_vehicle_benefit_detail"))
+                }
+                Section(String(localized: "android.premium_signed_out_title")) {
+                    Text(String(localized: "android.premium_signed_out_message"))
+                    Button(action: signIn) {
+                        Text(String(localized: "android.profile_action_sign_in"))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AbastevoTheme.ink)
+                }
+            }
+            .navigationTitle(String(localized: "premium.title"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "android.feed_close")) { dismiss() }
+                }
+            }
+        }
     }
 }
 
@@ -517,6 +599,14 @@ public struct PremiumStoreSheetView: View {
             }
             switch model.phase {
             case .loading:
+                if model.status == nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Capsule().fill(.quaternary).frame(maxWidth: 160, minHeight: 18, maxHeight: 18)
+                        Capsule().fill(.quaternary).frame(height: 14)
+                        Capsule().fill(.quaternary).frame(maxWidth: 240, minHeight: 14, maxHeight: 14)
+                    }
+                    .accessibilityHidden(true)
+                }
                 ProgressView(String(localized: "android.premium_loading"))
             case .verifying:
                 ProgressView(String(localized: "android.premium_purchase_verifying"))
