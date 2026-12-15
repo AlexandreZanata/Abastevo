@@ -1,0 +1,240 @@
+import { dateTime } from './format.js';
+import { ApiError, type CompanyTransport } from './api.js';
+import { type Authority, isUuid, validOrganization } from './model.js';
+
+export const REVIEW = { DRAFT: 'Rascunho', SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovada', REJECTED: 'Rejeitada', RETURNED: 'Devolvida para correção' };
+export const RESULT = { OPEN: 'IN_REVIEW', APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
+export const STEP = { SUBMIT: 'Enviado', OPEN: 'Análise iniciada', RESUBMIT: 'Reenviado', AMEND: 'Correção proposta', APPROVE: 'Aprovação', REJECT: 'Rejeição', RETURN: 'Devolução para correção' };
+export type Decision = Exclude<keyof typeof RESULT, 'OPEN'>;
+export type Review = keyof typeof REVIEW;
+export const pending = (state: Review): boolean => state === 'SUBMITTED' || state === 'IN_REVIEW';
+export function validReason(v: unknown, required = true): v is string {
+  return typeof v === 'string' && (!required && v === '' || v.trim() !== '') && !/[\p{Cc}\p{Cs}]/u.test(v) && [...v].length <= 280;
+}
+export function instant(v: unknown): v is string {
+  return typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(v) && Number.isFinite(Date.parse(v));
+}
+export function day(v: unknown): v is string {
+  return typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+}
+export function positive(v: unknown): v is number { return typeof v === 'number' && Number.isSafeInteger(v) && v > 0; }
+export function check(condition: unknown): asserts condition { if (!condition) throw new ApiError('unavailable'); }
+export function known<T extends object>(options: T, v: unknown): v is Extract<keyof T, string> {
+  return typeof v === 'string' && Object.hasOwn(options, v);
+}
+interface RecordRef { id: string; asset: string; driver?: string; revision: number; review: Review }
+export interface QueueState<Item, Detail> {
+  phase: 'closed' | 'idle' | 'loading' | 'ready' | 'failed' | 'denied';
+  authority: Authority | null; items: Item[]; cursor: string; history: boolean; listedAt: string;
+  detail: Detail | null; message: string; vehicle: string; driver: string;
+}
+type Work = (org: string, signal: AbortSignal) => Promise<void>;
+type Json = Record<string, unknown>;
+type Render<I, D> = (state: QueueState<I, D>) => void;
+function initial<I, D>(): QueueState<I, D> {
+  return { phase: 'closed', authority: null, items: [], cursor: '', history: false, listedAt: '', detail: null, message: '', vehicle: '', driver: '' };
+}
+
+// One operation at a time per panel. Only losing the scope cancels an in-flight
+// command. Once an acknowledgement or conflict arrives, retry only the read.
+export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordRef> {
+  state = initial<Item, Detail>();
+  #scope = new AbortController();
+  #retry: Work | null = null;
+  #writing = false;
+  protected abstract readonly resource: 'trips' | 'fuelings';
+  protected abstract readonly permission: string;
+  protected abstract parseRow(raw: unknown): Item;
+  protected abstract parseDetail(raw: unknown, id: string): Detail;
+  constructor(protected readonly api: CompanyTransport, private readonly render: Render<Item, Detail>, private readonly sessionLost: (message: string) => void) {}
+  get retryable(): boolean { return this.#retry !== null; }
+  get locked(): boolean { return !this.state.authority || this.state.phase === 'loading' || this.#writing; }
+  protected show(patch: Partial<QueueState<Item, Detail>>): void {
+    this.state = { ...this.state, ...patch };
+    this.render(this.state);
+  }
+  clear(): void {
+    this.#scope.abort(); this.#scope = new AbortController(); this.#retry = null; this.#writing = false;
+    this.state = initial(); this.render(this.state);
+  }
+  select(authority?: Authority): void {
+    this.clear();
+    if (authority && isUuid(authority.accountId) && validOrganization(authority.organization) && authority.permissions?.includes(this.permission)) {
+      this.show({ authority, phase: 'idle' });
+    }
+  }
+  async retry(): Promise<void> {
+    if (this.state.phase === 'failed' && this.#retry) await this.run(this.#retry, this.#writing);
+  }
+  protected async run(work: Work, writing = false): Promise<void> {
+    const { authority } = this.state;
+    if (!authority || this.state.phase === 'loading') return;
+    const signal = this.#scope.signal;
+    this.#retry = null; this.#writing = writing;
+    this.show({ phase: 'loading', message: '' });
+    try {
+      await work(authority.organization.id, signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof ApiError) {
+        if (error.kind === 'fresh' || error.kind === 'unauthenticated') {
+          this.clear(); this.sessionLost('Sua confirmação de acesso expirou. Entre novamente.'); return;
+        }
+        if (error.kind === 'denied') {
+          this.clear(); this.show({ phase: 'denied', message: 'Não foi possível confirmar seu acesso. Selecione a empresa novamente.' }); return;
+        }
+        if (error.kind === 'invalid' || error.code === 'SELF_APPROVAL' || error.code === 'PERIOD_LOCKED') {
+          this.#writing = false;
+          const message = error.code === 'SELF_APPROVAL' ? 'Esta análise precisa ser feita por outra pessoa da empresa.' :
+            error.code === 'PERIOD_LOCKED' ? 'O período está fechado. Consulte o responsável financeiro.' :
+            'A empresa recusou os dados. Confira os campos antes de continuar.';
+          this.show({ phase: 'failed', message }); return;
+        }
+      }
+      this.#retry = work;
+      this.show({ phase: 'failed', message: writing ? 'Sem confirmação do servidor. Tente novamente com a mesma operação.' :
+        'Não foi possível consultar o servidor. Verifique a conexão e tente novamente.' });
+    }
+  }
+  async list(next = false, history = this.state.history): Promise<void> {
+    if (this.locked || next && !this.state.cursor) return;
+    const cursor = next ? this.state.cursor : '';
+    await this.run(async (org, signal) => {
+      const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/review/list',
+        { limit: 20, ...(cursor && { cursor }), ...(history && { history }) }, signal);
+      if (signal.aborted) return;
+      check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.items) && raw.items.length <= 20 &&
+        typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 8192 && (!raw.next_cursor || raw.next_cursor !== cursor));
+      const items = raw.items.map(item => this.parseRow(item));
+      check(new Set(items.map(i => i.id)).size === items.length && (history || items.every(i => pending(i.review))));
+      this.show({ phase: 'ready', items, history, cursor: raw.next_cursor, listedAt: new Date().toISOString(), detail: null });
+    });
+  }
+  async open(id: string, message = ''): Promise<void> {
+    if (this.locked) return;
+    if (!isUuid(id)) { this.show({ message: 'Confira o código do registro.' }); return; }
+    this.show({ detail: null, vehicle: '', driver: '' });
+    await this.run(async (org, signal) => {
+      const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + id + '/review/read', {}, signal);
+      if (signal.aborted) return;
+      const detail = this.parseDetail(raw, id);
+      // Never present a decision as still pending from an older queue snapshot.
+      const items = this.state.items
+        .filter(i => i.id !== id || this.state.history || pending(detail.review))
+        .map(i => i.id !== id ? i : { ...i, review: detail.review, revision: detail.revision });
+      const { vehicle, driver } = await this.labels(org, detail, signal);
+      if (!signal.aborted) this.show({ phase: 'ready', items, detail, vehicle, driver, message });
+    });
+  }
+  // Labels are optional, independent reads. Keep only the name and fleet
+  // number; never expand the review permission to profile or vehicle access.
+  private async labels(org: string, detail: Detail, signal: AbortSignal) {
+    const permissions = this.state.authority?.permissions;
+    const lookup = async (id: string, route: string) => {
+      try {
+        const view = await this.api.privatePost('/v1/orgs/' + org + '/' + route + '/' + id + '/read', {}, signal);
+        check(view.id === id);
+        const fields = route === 'employees' ? [view.display_name] : [view.name, view.fleet_number];
+        return fields.filter(v => typeof v === 'string' && v.length <= 200 && v).join(' · ');
+      } catch (error) {
+        if (error instanceof ApiError && ['fresh', 'unauthenticated', 'denied'].includes(error.kind)) throw error;
+        return '';
+      }
+    };
+    const [vehicle, driver] = await Promise.all([
+      permissions?.includes('fleet.asset.read') ? lookup(detail.asset, 'fleet/assets') : '',
+      detail.driver && permissions?.includes('idn.employee.read') ? lookup(detail.driver, 'employees') : '',
+    ]);
+    return { vehicle, driver };
+  }
+  protected async send(tail: 'review/decide' | 'amendments/propose', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
+    const { detail } = this.state;
+    if (this.locked || !detail) return;
+    const body = Object.freeze({ schema_version: 1, operation_id: crypto.randomUUID(), revision: detail.revision, ...fields });
+    await this.run(async (org, signal) => {
+      let message = success;
+      try {
+        const reply = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + detail.id + '/' + tail, body, signal);
+        check(typeof reply.replayed === 'boolean' && validAck(reply));
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.kind !== 'conflict' || error.code === 'SELF_APPROVAL' || error.code === 'PERIOD_LOCKED') throw error;
+        message = 'O registro mudou ou a ação está indisponível. Confira a situação atual antes de continuar.';
+      }
+      if (signal.aborted) return;
+      this.#writing = false;
+      this.state = { ...this.state, detail: null, phase: 'ready' };
+      await this.open(detail.id, message);
+      if (!signal.aborted && this.state.phase === 'failed' && this.#retry) {
+        this.show({ message: message + ' Falha ao consultar o histórico. Tente novamente para atualizar.' });
+      }
+    }, true);
+  }
+}
+
+// Both queues use the same keyboard and retry behaviour. Private fields and
+// entered reasons are removed from the DOM on a scope change, including logout.
+export function reviewElements(doc: Document, prefix: string) {
+  function el<T extends HTMLElement = HTMLElement>(id: string): T {
+    const element = doc.getElementById(prefix + '-' + id);
+    if (!element) throw new Error('Review panel is incomplete');
+    return element as T;
+  }
+  function node<K extends keyof HTMLElementTagNameMap>(tag: K, value: string): HTMLElementTagNameMap[K] {
+    const item = doc.createElement(tag);
+    item.textContent = value;
+    return item;
+  }
+  const input = (id: string) => el<HTMLInputElement>(id);
+  const select = (id: string) => el<HTMLSelectElement>(id);
+  const panel = el('panel');
+  let shown = '';
+  function render<I extends RecordRef, D extends RecordRef>(controller: ReviewQueue<I, D>, line: (item: I) => string, empty: string) {
+    const { phase, authority, items, detail, listedAt, cursor, message } = controller.state;
+    const busy = phase === 'loading';
+    panel.hidden = phase === 'closed';
+    panel.setAttribute('aria-busy', String(busy));
+    el('company').textContent = authority?.organization.name ?? '';
+    el('status').textContent = busy ? 'Aguardando confirmação do servidor…' : message;
+    el('retry').hidden = !controller.retryable;
+    el('next').hidden = !cursor;
+    el('stamp').textContent = listedAt ? 'Consulta em ' + dateTime(listedAt) + '. Horários no fuso do navegador (' + Intl.DateTimeFormat().resolvedOptions().timeZone + ').' : '';
+    const list = el('list');
+    list.replaceChildren();
+    if (listedAt && items.length === 0) list.append(node('li', empty));
+    for (const item of items) {
+      const li = node('li', ''), label = line(item);
+      if (item.id === detail?.id) li.setAttribute('aria-current', 'true');
+      const open = node('button', 'Ver detalhes');
+      open.type = 'button'; open.className = 'button-quiet';
+      open.setAttribute('aria-label', 'Ver detalhes de ' + label);
+      open.addEventListener('click', () => { void controller.open(item.id); });
+      li.append(node('p', label), open); list.append(li);
+    }
+    el('detail').hidden = !detail;
+    el('fields').replaceChildren(); el('history').replaceChildren();
+    const key = detail ? detail.id + ':' + detail.revision + ':' + detail.review : '';
+    const changed = shown !== key;
+    if (changed || !authority) {
+      for (const form of panel.querySelectorAll('form')) form.reset();
+      for (const details of panel.querySelectorAll('details')) details.open = false;
+      el('heading').textContent = '';
+      shown = key;
+    }
+    for (const element of panel.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('input, select, button')) {
+      element.disabled = element !== el('retry') && controller.locked;
+    }
+    if (phase === 'denied') el('title').focus();
+    else if (phase === 'failed' && controller.retryable) el('retry').focus();
+    return changed;
+  }
+  function bind<I extends RecordRef, D extends RecordRef>(controller: ReviewQueue<I, D>): void {
+    el('load').addEventListener('click', () => { void controller.list(false, false); });
+    el('next').addEventListener('click', () => { void controller.list(true); });
+    el('retry').addEventListener('click', () => { void controller.retry(); });
+    el('reload').addEventListener('click', () => { if (controller.state.detail) void controller.open(controller.state.detail.id); });
+  }
+  function fields(rows: [string, string][]): void {
+    for (const [label, value] of rows) el('fields').append(node('dt', label), node('dd', value));
+  }
+  return { el, node, input, select, render, bind, fields };
+}

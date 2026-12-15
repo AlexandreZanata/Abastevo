@@ -10,8 +10,8 @@ export class ApiError extends Error {
     this.fields = Object.freeze(fields.filter(safeField));
   }
 }
-const SAFE_CODES = new Set(['ORG_SETUP_INCOMPLETE','OWNER_REQUIRES_PERSONAL_ACCOUNT','OPERATION_ID_REUSED','CONFLICT','ENTITLEMENT_REQUIRED','ORG_SUSPENDED','ORG_ARCHIVED','VALIDATION_FAILED','FRESH_AUTH_REQUIRED','FORBIDDEN','NOT_FOUND','UNAUTHENTICATED','RATE_LIMITED','DUPLICATE_REVIEW_REQUIRED','SELF_APPROVAL','ROUTE_POINT_LIMIT','GEOFENCE_INVALID_GEOMETRY','METER_REQUIRED','QUOTE_REQUIRED','QUOTE_EXPIRED','OVERRUN_NOT_APPROVED','HOLD_OPEN','INVOICE_REQUIRED','CONTROL_DISABLED','FINDING_CLOSED','EXPORT_TOO_LARGE','STOCK_INSUFFICIENT','STOCK_PRODUCT_MISMATCH','ASSET_HAS_OPEN_OPERATIONS']);
-const safeField = (value: string): boolean => ['name','time_zone','active_unit','active_owner','terms','reason','consumption_display','approval_levels_default','closure_period_days','review_required.trips','review_required.fuelings','review_required.expenses','policies.intake_window_days','policies.clock_skew_limit_seconds','policies.delegation_maximum_days','policies.invitation_validity_days','policies.activation_validity_hours','policies.require_invitation_confirmation'].includes(value) || /^responsibilities\.(?:review_fallback|platform_notices|data_protection|billing)\.(?:primary|substitute)$/.test(value);
+const SAFE_CODES = new Set(['ORG_SETUP_INCOMPLETE','OWNER_REQUIRES_PERSONAL_ACCOUNT','OPERATION_ID_REUSED','CONFLICT','ENTITLEMENT_REQUIRED','ORG_SUSPENDED','ORG_ARCHIVED','VALIDATION_FAILED','FRESH_AUTH_REQUIRED','FORBIDDEN','NOT_FOUND','UNAUTHENTICATED','RATE_LIMITED','DUPLICATE_REVIEW_REQUIRED','SELF_APPROVAL','PERIOD_LOCKED','ROUTE_POINT_LIMIT','GEOFENCE_INVALID_GEOMETRY','METER_REQUIRED','QUOTE_REQUIRED','QUOTE_EXPIRED','OVERRUN_NOT_APPROVED','HOLD_OPEN','INVOICE_REQUIRED','CONTROL_DISABLED','FINDING_CLOSED','EXPORT_TOO_LARGE','STOCK_INSUFFICIENT','STOCK_PRODUCT_MISMATCH','ASSET_HAS_OPEN_OPERATIONS','ASSET_IDENTIFIER_TAKEN','ASSIGNMENT_OVERLAP','METER_ALREADY_IN_SERVICE','LAST_OWNER','OPEN_RESPONSIBILITIES','MANAGED_ACCOUNT_RESTRICTED']);
+const safeField = (value: string): boolean => ['name','time_zone','unit_id','tanks','meters','active_unit','active_owner','terms','reason','consumption_display','approval_levels_default','closure_period_days','review_required.trips','review_required.fuelings','review_required.expenses','policies.intake_window_days','policies.clock_skew_limit_seconds','policies.delegation_maximum_days','policies.invitation_validity_days','policies.activation_validity_hours','policies.require_invitation_confirmation'].includes(value) || /^responsibilities\.(?:review_fallback|platform_notices|data_protection|billing)\.(?:primary|substitute)$/.test(value);
 export interface SessionView { accountId: string; authenticatedAt: string; expiresAt: string }
 export interface SessionPort {
   readonly authenticated: boolean;
@@ -187,8 +187,18 @@ export class CompanyApi implements SessionPort {
     if (!/^\/v1\/org-access\/(?:contexts\/(?:list|read)|organizations\/(?:create|setups\/list))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:organization\/activate|settings\/(?:read|change|history|revision\/read|responsibility-members\/list))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:employees\/(?:list|create|matches|[0-9a-f-]{36}\/read)|invitations\/(?:list|issue|[0-9a-f-]{36}\/(?:read|resend|revoke|confirm|reject|acceptance\/read)))$/.test(path) &&
+        // Current role scopes and membership actions, all rechecked by the server.
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/roles\/(?:assign|list|[0-9a-f-]{36}\/(?:change|end))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/memberships\/[0-9a-f-]{36}\/(?:read|suspend|reactivate|offboarding\/(?:read|complete))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/teams\/list$/.test(path) &&
+        // Company fleet preparation and the scoped review queues.
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/units\/(?:list|create)$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/(?:create|[0-9a-f-]{36}\/(?:read|change|activate|meters\/(?:list|install)|assignments\/(?:list|create|[0-9a-f-]{36}\/end)))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fuelings\/(?:review\/list|[0-9a-f-]{36}\/review\/(?:read|decide))$/.test(path) &&
         // EMP-TRIP-022 board: mission reads/commands and the reads it composes.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:missions\/(?:list|create|[0-9a-f-]{36}\/(?:read|plan|assign|cancel|vehicle\/change|assignees\/list))|fleet\/assets\/(?:list|[0-9a-f-]{36}\/(?:availability\/read|reservations\/list|blocks\/list))|cost-centres\/list)$/.test(path) &&
+        // Scoped trip review and exact meter corrections. Content stays on its audited route.
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/trips\/(?:review\/list|[0-9a-f-]{36}\/(?:review\/(?:read|decide)|amendments\/propose))$/.test(path) &&
         // EMP-CHECK-004 panel: run queue, run read and release, incident queue, read and decide.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:checklists\/(?:runs\/(?:list|[0-9a-f-]{36}\/release)|assets\/[0-9a-f-]{36}\/runs\/[0-9a-f-]{36}\/read)|incidents\/reports\/(?:list|[0-9a-f-]{36}\/(?:read|decide)))$/.test(path) &&
         // F5 live navigation & operations panel.

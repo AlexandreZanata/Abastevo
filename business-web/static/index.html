@@ -60,12 +60,21 @@
           <div class="state-icon" aria-hidden="true">↗</div>
           <h1 id="page-title" tabindex="-1">Abastevo Empresas</h1>
           <p id="page-description"></p>
-          <p id="scope-note" class="scope-note" hidden>Este espaço reúne apenas as informações da empresa selecionada.</p>
+          <p id="scope-note" role="status" class="setup-notice" hidden></p>
+          <div id="overview-progress" hidden>
+            <dl id="overview-summary"></dl>
+            <p id="overview-status" role="status" class="field-help"></p>
+            <div class="state-actions">
+              <button id="overview-next" type="button" class="button-primary" hidden></button>
+              <button id="overview-load" type="button" class="button-quiet">Conferir próximos passos</button>
+            </div>
+          </div>
           <div class="state-actions">
             <button id="retry-button" class="button-primary" type="button" hidden>Atualizar acessos</button>
             <a id="home-link" class="button-quiet" href="/empresas/" hidden>Voltar ao início</a>
           </div>
         </div>
+        <nav id="workspace-jumps" aria-label="Seções da empresa" hidden></nav>
         <section id="setup-panel" class="setup-panel" aria-labelledby="setup-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">CADASTRO E CONFIGURAÇÕES</p><h1 id="setup-title" tabindex="-1">Prepare sua empresa</h1></div><button id="setup-refresh" class="button-quiet" type="button" disabled>Atualizar cadastro</button></div>
           <p class="setup-demo-note">Ambiente de demonstração. Use somente nomes e dados fictícios.</p>
@@ -131,6 +140,142 @@
           </section>
           <section id="invitation-delivery" class="delivery-card" aria-labelledby="delivery-title" hidden><h3 id="delivery-title" tabindex="-1">Guarde o convite agora</h3><p>O código é exibido apenas nesta emissão. Entregue-o somente à pessoa convidada. Ao fechar ou trocar de empresa, ele será removido desta tela.</p><label for="delivery-code">Código do convite</label><input id="delivery-code" readonly autocomplete="off"><button id="delivery-copy-code" class="button-quiet" type="button">Copiar código</button><label for="delivery-link">Link do convite</label><input id="delivery-link" readonly autocomplete="off"><div class="state-actions"><button id="delivery-copy-link" class="button-quiet" type="button">Copiar link</button><button id="delivery-print" class="button-quiet" type="button">Imprimir convite</button><button id="delivery-close" class="button-primary" type="button">Fechar convite</button></div><p id="delivery-status" role="status"></p></section>
         </section>
+        <section id="roles-panel" class="mission-board" aria-labelledby="roles-title" hidden>
+          <div class="section-heading">
+            <div><p id="roles-company" class="eyebrow"></p><h2 id="roles-title" tabindex="-1">Papéis e vínculos</h2></div>
+            <button id="roles-load" class="button-quiet" type="button">Consultar papéis vigentes</button>
+          </div>
+          <p>Confira quem tem acesso à empresa. Abra um vínculo para ajustar as atribuições, suspender o acesso ou preparar o desligamento.</p>
+          <p id="roles-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <div class="state-actions">
+            <button id="roles-retry" type="button" class="button-quiet" hidden>Tentar novamente</button>
+            <button id="roles-history" type="button" class="button-quiet">Incluir papéis encerrados</button>
+          </div>
+          <details id="roles-lookup"><summary>Consultar pelo código do vínculo</summary>
+            <form id="roles-search" autocomplete="off" class="inline-form">
+              <label for="roles-code">Código do vínculo</label>
+              <input id="roles-code" maxlength="36" required spellcheck="false" aria-describedby="roles-status">
+              <button class="button-quiet" type="submit">Consultar vínculo</button>
+            </form>
+          </details>
+          <section id="roles-detail" class="employee-detail" aria-labelledby="roles-heading" hidden>
+            <h3 id="roles-heading" tabindex="-1">Vínculo</h3>
+            <p id="roles-info"></p>
+            <div class="state-actions">
+              <button id="roles-reload" type="button" class="button-quiet">Atualizar vínculo</button>
+              <button id="roles-assign" type="button" class="button-quiet">Atribuir papel</button>
+              <button id="roles-suspend" type="button" class="button-quiet">Suspender acesso</button>
+              <button id="roles-reactivate" type="button" class="button-quiet">Reativar acesso</button>
+              <button id="roles-preview" type="button" class="button-quiet">Preparar desligamento</button>
+            </div>
+            <form id="roles-editor" autocomplete="off" hidden>
+              <h4 id="roles-action" tabindex="-1"></h4>
+              <p id="roles-effect"></p>
+              <div id="roles-grant" class="field-grid">
+                <div><label for="roles-role">Papel a atribuir</label><select id="roles-role" required></select></div>
+                <div><label for="roles-scope">Alcance</label><select id="roles-scope" required></select></div>
+                <div id="roles-target-field" hidden>
+                  <label for="roles-target">Destino do acesso</label><select id="roles-target" required></select>
+                  <button id="roles-more" type="button" class="button-quiet" hidden>Mais opções</button>
+                </div>
+                <div><label for="roles-until">Fim da validade (opcional, horário local)</label><input id="roles-until" type="datetime-local"></div>
+              </div>
+              <div id="roles-handover" hidden>
+                <p>Confira cada pendência que ficará com a gestão. Viagens em andamento e responsabilidades não serão encerradas automaticamente.</p>
+                <div id="roles-flags" class="record-list"></div>
+                <p class="field-help">Verifique também acessos gerenciados, dispositivos, delegações, outras atividades em aberto e registros enviados com atraso.</p>
+              </div>
+              <label for="roles-reason">Motivo da mudança</label>
+              <input id="roles-reason" type="text" required maxlength="280" aria-describedby="roles-status">
+              <div class="state-actions">
+                <button id="roles-apply" class="button-primary" type="submit">Revisar e confirmar</button>
+                <button id="roles-cancel" class="button-quiet" type="button">Cancelar mudança</button>
+              </div>
+            </form>
+          </section>
+          <ul id="roles-list" class="record-list" aria-label="Papéis atribuídos"></ul>
+          <button id="roles-next" type="button" class="button-quiet" hidden>Próxima página de papéis</button>
+        </section>
+        <section id="fleet-panel" class="mission-board" aria-labelledby="fleet-title" hidden>
+          <div class="section-heading">
+            <div><p class="eyebrow">FROTA</p><h2 id="fleet-title" tabindex="-1">Veículos e condutores</h2></div>
+            <button id="fleet-load" type="button" class="button-quiet">Consultar frota</button>
+          </div>
+          <p id="fleet-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button type="button" id="fleet-retry" class="button-primary" hidden>Reenviar a mesma operação</button>
+          <fieldset id="fleet-controls" hidden>
+            <legend class="sr-only">Gerenciar frota</legend>
+            <p class="field-help">Ambiente de testes. Use apenas dados fictícios.</p>
+            <form id="fleet-filter" class="inline-form">
+              <label for="fleet-state">Situação</label>
+              <select id="fleet-state"><option value="">Todas</option><option value="DRAFT">Rascunhos</option><option value="ACTIVE">Ativos</option><option value="INACTIVE">Inativos</option><option value="DISPOSED">Baixados</option><option value="ARCHIVED">Arquivados</option></select>
+              <button type="submit" class="button-quiet">Filtrar frota</button>
+            </form>
+            <label for="fleet-search">Buscar entre os veículos carregados</label>
+            <input id="fleet-search" type="search" autocomplete="off" placeholder="Nome, placa ou número de frota">
+            <ul id="fleet-list" class="record-list" aria-label="Frota"></ul>
+            <button id="fleet-more" type="button" class="button-quiet" hidden>Carregar mais veículos</button>
+            <div class="state-actions">
+              <button id="fleet-new" type="button" class="button-primary" hidden>Cadastrar veículo</button>
+              <button id="fleet-unit-add" type="button" class="button-quiet" hidden>Adicionar unidade</button>
+            </div>
+            <form id="fleet-unit-form" autocomplete="off" hidden>
+              <h3>Nova unidade</h3>
+              <div class="field-grid">
+                <div><label for="fleet-unit-name">Nome da unidade</label><input id="fleet-unit-name" required maxlength="120"></div>
+                <div><label for="fleet-unit-code">Código da unidade</label><input id="fleet-unit-code" required maxlength="32"></div>
+              </div>
+              <button class="button-primary" type="submit">Salvar unidade</button>
+            </form>
+            <form id="fleet-form" autocomplete="off" hidden>
+              <h3 id="fleet-form-title" tabindex="-1">Novo veículo</h3>
+              <div class="field-grid">
+                <div><label for="fleet-name">Nome do veículo</label><input id="fleet-name" maxlength="80" required></div>
+                <div><label for="fleet-unit">Unidade</label><select id="fleet-unit" required></select></div>
+                <div><label for="fleet-category">Categoria</label><input id="fleet-category" required placeholder="Ex. Caminhão"></div>
+                <div><label for="fleet-number">Número de frota</label><input id="fleet-number" maxlength="20" aria-describedby="fleet-identity-help"></div>
+                <div><label for="fleet-plate">Placa</label><input id="fleet-plate" maxlength="10" aria-describedby="fleet-identity-help"></div>
+                <div><label for="fleet-serial">Número de série</label><input id="fleet-serial" maxlength="40" aria-describedby="fleet-identity-help"></div>
+              </div>
+              <p id="fleet-identity-help" class="field-help">Informe pelo menos um identificador. A placa deve ter sete letras ou números.</p>
+              <p id="fleet-field-error" role="alert"></p>
+              <div id="fleet-tank" class="field-grid">
+                <div><label for="fleet-product">Combustível do tanque principal</label><select id="fleet-product" required><option value="">Escolha o combustível</option></select></div>
+                <div><label for="fleet-capacity">Capacidade em litros</label><input id="fleet-capacity" inputmode="decimal" required placeholder="Ex. 150,5"></div>
+              </div>
+              <p id="fleet-keep-tanks" class="field-help" hidden>A configuração dos tanques e as referências de consumo serão preservadas.</p>
+              <button id="fleet-save" class="button-primary" type="submit">Salvar rascunho</button>
+            </form>
+            <section id="fleet-detail" aria-labelledby="fleet-heading" hidden>
+              <div class="section-heading">
+                <h3 id="fleet-heading" tabindex="-1"></h3>
+                <button id="fleet-edit" type="button" class="button-quiet">Editar cadastro</button>
+              </div>
+              <dl id="fleet-fields" class="record-fields"></dl>
+              <p id="fleet-next" class="setup-notice"></p>
+              <form id="fleet-meter-form" autocomplete="off" hidden>
+                <label for="fleet-meter">Hodômetro atual em quilômetros</label>
+                <input id="fleet-meter" inputmode="decimal" required aria-describedby="fleet-meter-help">
+                <p id="fleet-meter-help" class="field-help">Use até três casas decimais, sem separador de milhar. A leitura será registrada com a hora e o fuso deste dispositivo.</p>
+                <button class="button-primary" type="submit">Registrar leitura inicial</button>
+              </form>
+              <button id="fleet-activate" type="button" class="button-primary" hidden>Ativar veículo</button>
+              <button id="fleet-mission" type="button" class="button-primary" hidden>Planejar missão com este veículo</button>
+              <h4>Condutores</h4>
+              <ul id="fleet-assigned" class="record-list" aria-label="Histórico de condutores"></ul>
+              <form id="fleet-assign" autocomplete="off" hidden>
+                <div class="field-grid">
+                  <div><label for="fleet-kind">Tipo de vínculo</label><select id="fleet-kind"><option value="PRIMARY">Principal</option><option value="ADDITIONAL">Adicional</option><option value="TEMPORARY">Temporário</option></select></div>
+                  <div><label for="fleet-driver">Condutor</label><select id="fleet-driver" required></select></div>
+                  <div><label for="fleet-until">Fim no horário deste dispositivo</label><input id="fleet-until" type="datetime-local"></div>
+                  <div><label for="fleet-reason">Motivo (opcional)</label><input id="fleet-reason" maxlength="280"></div>
+                </div>
+                <label id="fleet-replace-label" class="check-label" hidden><input id="fleet-replace" type="checkbox">Encerrar o vínculo principal atual ao salvar o novo.</label>
+                <button id="fleet-assign-submit" class="button-primary" type="submit">Vincular condutor</button>
+              </form>
+            </section>
+          </fieldset>
+        </section>
         <section id="mission-board" class="mission-board" aria-labelledby="missions-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">MISSÕES</p><h2 id="missions-title" tabindex="-1">Planejamento e atribuição de missões</h2></div><button id="missions-load" class="button-quiet" type="button">Consultar missões</button></div>
           <p class="field-help">O quadro mostra somente o que o servidor confirmou. As opções seguem seu acesso atual, e o servidor confere cada operação.</p>
@@ -181,6 +326,114 @@
               <h5>Bloqueios</h5><ul id="agenda-blocks" class="record-list" aria-label="Bloqueios do veículo"></ul>
               <p id="agenda-note" class="field-help"></p>
             </section>
+          </section>
+        </section>
+        <section id="trips-panel" class="mission-board" aria-labelledby="trips-title" hidden>
+          <div class="section-heading">
+            <div><p id="trips-company" class="eyebrow"></p><h2 id="trips-title" tabindex="-1">Revisão de viagens</h2></div>
+            <button id="trips-load" class="button-quiet" type="button">Consultar viagens pendentes</button>
+          </div>
+          <p>Confira as viagens enviadas pelos motoristas. A conclusão da viagem e a aprovação são etapas separadas.</p>
+          <p id="trips-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button id="trips-retry" class="button-quiet" type="button" hidden>Tentar novamente</button>
+          <p id="trips-stamp" class="field-help"></p>
+          <ul id="trips-list" class="record-list" aria-label="Viagens pendentes"></ul>
+          <button id="trips-next" type="button" class="button-quiet" hidden>Próxima página de viagens</button>
+          <details><summary>Consultar histórico por código da viagem</summary>
+            <form id="trips-search" autocomplete="off" class="inline-form">
+              <label for="trips-code">Código da viagem</label>
+              <input id="trips-code" maxlength="36" required spellcheck="false" aria-describedby="trips-status">
+              <button class="button-quiet" type="submit">Consultar histórico</button>
+            </form>
+          </details>
+          <section id="trips-detail" class="employee-detail" aria-labelledby="trips-heading" hidden>
+            <div class="section-heading">
+              <h3 id="trips-heading" tabindex="-1"></h3>
+              <button id="trips-reload" class="button-quiet" type="button">Atualizar viagem</button>
+            </div>
+            <dl id="trips-fields" class="record-fields"></dl>
+            <h4 id="trips-history-title">Histórico da viagem</h4>
+            <ol id="trips-history" class="record-list" aria-labelledby="trips-history-title"></ol>
+            <h4 id="trips-amendments-title" hidden>Correções de leitura</h4>
+            <ul id="trips-amendments" class="record-list" aria-labelledby="trips-amendments-title"></ul>
+            <p id="trips-independent" class="setup-notice" hidden>Outra pessoa da empresa precisa analisar este envio.</p>
+            <form id="trips-decision" autocomplete="off" hidden>
+              <fieldset><legend>Analisar esta revisão</legend>
+                <div class="field-grid">
+                  <div><label for="trips-action">Decisão</label><select id="trips-action" required>
+                    <option value="">Escolha uma ação</option><option value="APPROVE">Aprovar</option>
+                    <option value="RETURN">Devolver para correção</option><option value="REJECT">Rejeitar</option>
+                  </select></div>
+                  <div><label for="trips-reason">Motivo</label>
+                    <input id="trips-reason" aria-describedby="trips-reason-help trips-status" maxlength="560">
+                    <p id="trips-reason-help" class="field-help">Até 280 caracteres. Obrigatório para devolver ou rejeitar.</p>
+                  </div>
+                </div>
+                <button class="button-primary" type="submit">Registrar decisão</button>
+              </fieldset>
+            </form>
+            <form id="trips-amend" autocomplete="off" hidden>
+              <fieldset><legend>Corrigir leituras da viagem</legend>
+                <p id="trips-amend-help">Preencha a leitura inicial, a final ou ambas. A correção só entra em vigor após a aprovação por outra pessoa.</p>
+                <div class="field-grid">
+                  <div><label for="trips-kind">Medidor e unidade</label><select id="trips-kind" required>
+                    <option value="ODOMETER">Hodômetro (km)</option><option value="HOUR_METER">Horímetro (h)</option></select>
+                    <p class="field-help">Use até 3 casas decimais para km ou 2 para horas.</p>
+                  </div>
+                  <div><label for="trips-amend-reason">Motivo da correção</label><input id="trips-amend-reason" maxlength="560" required aria-describedby="trips-status"></div>
+                  <div><label for="trips-start">Leitura inicial corrigida</label><input id="trips-start" inputmode="decimal" maxlength="14" aria-describedby="trips-amend-help trips-status"></div>
+                  <div><label for="trips-end">Leitura final corrigida</label><input id="trips-end" inputmode="decimal" maxlength="14" aria-describedby="trips-amend-help trips-status"></div>
+                </div>
+                <button class="button-primary" type="submit">Enviar correção para análise</button>
+              </fieldset>
+            </form>
+          </section>
+        </section>
+        <section id="fuels-panel" class="mission-board" aria-labelledby="fuels-title" hidden>
+          <div class="section-heading">
+            <div><p id="fuels-company" class="eyebrow"></p><h2 id="fuels-title" tabindex="-1">Revisão de abastecimentos</h2></div>
+            <div class="state-actions">
+              <button id="fuels-load" class="button-quiet" type="button">Consultar abastecimentos pendentes</button>
+              <button id="fuels-all" class="button-quiet" type="button">Incluir os já analisados</button>
+            </div>
+          </div>
+          <p>Confira o valor pago, o volume e as pendências antes de decidir. Os comprovantes têm acesso separado.</p>
+          <p id="fuels-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button id="fuels-retry" class="button-quiet" type="button" hidden>Tentar novamente</button>
+          <p id="fuels-stamp" class="field-help"></p>
+          <ul id="fuels-list" class="record-list" aria-label="Abastecimentos"></ul>
+          <button id="fuels-next" type="button" class="button-quiet" hidden>Próxima página de abastecimentos</button>
+          <section id="fuels-detail" class="employee-detail" aria-labelledby="fuels-heading" hidden>
+            <div class="section-heading">
+              <h3 id="fuels-heading" tabindex="-1"></h3>
+              <button id="fuels-reload" class="button-quiet" type="button">Atualizar abastecimento</button>
+            </div>
+            <dl id="fuels-fields" class="record-fields"></dl>
+            <h4 id="fuels-attachments-title">Comprovantes</h4>
+            <ul id="fuels-attachments" class="record-list" aria-labelledby="fuels-attachments-title"></ul>
+            <p id="fuels-content-help" class="field-help"></p>
+            <h4 id="fuels-history-title">Histórico do abastecimento</h4>
+            <ol id="fuels-history" class="record-list" aria-labelledby="fuels-history-title"></ol>
+            <button id="fuels-begin" class="button-primary" type="button" hidden>Iniciar análise</button>
+            <form id="fuels-decision" autocomplete="off" hidden>
+              <fieldset><legend>Analisar este abastecimento</legend>
+                <div class="field-grid">
+                  <div><label for="fuels-action">Decisão</label><select id="fuels-action" required>
+                    <option value="">Escolha uma ação</option><option id="fuels-approve" value="APPROVE">Aprovar</option>
+                    <option value="RETURN">Devolver para correção</option><option value="REJECT">Rejeitar</option>
+                  </select></div>
+                  <div><label for="fuels-reason">Motivo</label>
+                    <input id="fuels-reason" aria-describedby="fuels-reason-help fuels-status" maxlength="560">
+                    <p id="fuels-reason-help" class="field-help">Até 280 caracteres. Obrigatório para devolver ou rejeitar.</p>
+                  </div>
+                  <div id="fuels-tank-field" hidden><label for="fuels-tank">O combustível entrou no tanque?</label>
+                    <select id="fuels-tank"><option value="">Informe o que ocorreu</option><option value="yes">Sim</option><option value="no">Não</option></select>
+                  </div>
+                  <div id="fuels-notes" hidden></div>
+                </div>
+                <button class="button-primary" type="submit">Registrar decisão</button>
+              </fieldset>
+            </form>
           </section>
         </section>
         <section id="checks-panel" class="mission-board" aria-labelledby="checks-title" hidden>

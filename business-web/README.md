@@ -2,8 +2,11 @@
 
 Static company web app served at `/empresas/` from the signed landing bundle.
 An existing Abastevo account signs in, picks one of its organizations and works
-in it: onboarding and settings, employees and invitations, the mission planning
-board, and the checklist/incident panel. Every read and command goes to the
+in it. The first mission starts with setup and a driver invitation. A manager
+can check role assignments, register a vehicle and its tank, install the
+odometer, activate the vehicle and assign a driver. Planning from the vehicle
+preselects it on the mission board. The review panels show trip and fueling
+decisions separately from synchronization and checklist incidents. Every read and command goes to the
 backend's company plane (`/v1/org-access/*`, `/v1/orgs/{org_id}/*`), which
 decides all authority. It is not the admin panel (`admin-web/`) or a station
 portal.
@@ -16,6 +19,8 @@ portal.
 | `src/api.ts` | Transport: same-origin, memory-only CSRF, no-store, redirect refusal, 10 s deadline, bounded JSON. |
 | `src/controller.ts`, `src/company.ts`, `src/model.ts` | Membership source port, current memberships and role catalog, identity-carrying values. |
 | `src/employees.ts` + `panel.ts`, `src/setup.ts` + `setuppanel.ts`, `src/missions.ts` + `missionpanel.ts`, `src/checks.ts` + `checkpanel.ts` | Feature parsers/controllers (employees and invitations, onboarding and settings, missions, checklists and incidents) and their DOM panels. |
+| `src/overview.ts`, `roles.ts`, `fleet.ts` and their panels | Bounded first-operation summary, role assignments and fleet preparation. |
+| `src/reviewqueue.ts`, `tripreviews.ts`, `fuelreviews.ts` and their panels | Scoped queue, record history, reasoned decisions, trip correction proposals and private fueling evidence links. |
 | `static/` | `index.html` shell, `404.html`, `robots.txt`, assets. |
 | `scripts/build.mjs`, `scripts/check.mjs` | Build (landing tokens/fonts, fingerprinted ES-module graph, allowlisted dist) and dist verification. |
 | `tests/*.test.mjs` | Node suites: parsers and controllers against in-memory synthetic servers. |
@@ -46,6 +51,8 @@ python3 business-web/tests/caddy.py           # pinned Caddy image; needs Docker
 python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playwright/Chromium,
                                               # psycopg, Go, openssl, disposable loopback
                                               # ANPFUEL_TEST_DATABASE_URL
+(cd business-web && npm run build && python3 tests/roles.py)
+(cd business-web && npm run build && python3 tests/tripreviews.py)
 (cd business-web && npm run build && python3 tests/missionboard.py)   # synthetic routes
 (cd business-web && npm run build && python3 tests/checkpanel.py)     # synthetic routes
 ```

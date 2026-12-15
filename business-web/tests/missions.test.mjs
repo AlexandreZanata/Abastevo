@@ -189,7 +189,7 @@ test('availability admits every server source, including a blocking checklist ru
  }
 });
 
-test('parsers refuse malformed server data and the transport admits only the board routes',async()=>{
+test('parsers refuse malformed server data and the transport admits the board and scoped fleet preparation routes',async()=>{
  for(const bad of [wireMission({state:'APPROVED'}),wireMission({revision:0}),wireMission({assignee_employee_id:'not-a-uuid'}),wireMission({state:'DECLINED',assignee_employee_id:driver}),wireMission({answer:{response:'ACCEPT'}})]){
   const api=new MissionBoardApi({async privatePost(){return bad;}});await assert.rejects(api.mission(org.id,mission,new AbortController().signal),e=>e instanceof ApiError);
  }
@@ -202,7 +202,9 @@ test('parsers refuse malformed server data and the transport admits only the boa
  await transport.signIn('synthetic-key');
  const base=`/v1/orgs/${org.id}`;
  for(const path of [`${base}/missions/list`,`${base}/missions/create`,`${base}/missions/${mission}/read`,`${base}/missions/${mission}/plan`,`${base}/missions/${mission}/assign`,`${base}/missions/${mission}/cancel`,`${base}/missions/${mission}/vehicle/change`,`${base}/missions/${mission}/assignees/list`,`${base}/fleet/assets/list`,`${base}/fleet/assets/${vehicle}/availability/read`,`${base}/fleet/assets/${vehicle}/reservations/list`,`${base}/fleet/assets/${vehicle}/blocks/list`,`${base}/cost-centres/list`])await transport.privatePost(path,{});
+ for(const tail of ['units/list','units/create','fleet/assets/create',...['read','change','activate','meters/list','meters/install','assignments/list','assignments/create','assignments/'+driver+'/end'].map(t=>'fleet/assets/'+vehicle+'/'+t)]) await transport.privatePost(base+'/'+tail,{});
  const allowed=seen.length;
- for(const path of [`${base}/missions/${mission}/delete`,`${base}/missions/mine/list`,`${base}/fleet/assets/${vehicle}/reservations/request`,`${base}/fleet/assets/${vehicle}/blocks/create`,`${base}/units/list`,`${base}/missions/../employees/list`])await assert.rejects(transport.privatePost(path,{}),e=>e.kind==='denied');
- assert.equal(seen.length,allowed);assert.equal(allowed,13);
+ for(const path of [`${base}/missions/${mission}/delete`,`${base}/missions/mine/list`,`${base}/fleet/assets/${vehicle}/reservations/request`,`${base}/fleet/assets/${vehicle}/blocks/create`,`${base}/units/list/all`,`${base}/missions/../employees/list`])await assert.rejects(transport.privatePost(path,{}),e=>e.kind==='denied');
+ for(const tail of ['units/delete','fleet/assets/delete','fleet/assets/'+vehicle+'/discard','fleet/assets/'+vehicle+'/assignments/end','fleet/assets/'+vehicle+'/meters/install?x=1']) await assert.rejects(transport.privatePost(base+'/'+tail,{}),e=>e.kind==='denied');
+ assert.equal(seen.length,allowed);assert.equal(allowed,24);
 });

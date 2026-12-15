@@ -1,6 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { type MembershipSource } from './controller.js';
-import { type Authority, type InvitationGrant, type MembershipSnapshot, type Organization, isUuid, record, validOrganization } from './model.js';
+import { type Authority, type InvitationGrant, type MembershipSnapshot, type Organization, type OrganizationState, isUuid, record, validOrganization } from './model.js';
 
 export const ROLES: Record<string, string> = {
   OWNER: 'Proprietário — administração e responsabilidade pela empresa',
@@ -18,11 +18,26 @@ export function validGrant(value: unknown): value is InvitationGrant {
   const v = record(value);
   return typeof v.role === 'string' && Object.hasOwn(ROLES, v.role) && (v.scope === 'ORG' || v.scope === 'SELF') && (v.role !== 'OWNER' || v.scope === 'ORG');
 }
+const REASONS: Record<string,string> = {
+  BILLING: 'situação da cobrança', TERMS: 'termos de uso', SECURITY: 'segurança',
+  LEGAL: 'exigência legal', OWNER_REQUEST: 'solicitação do proprietário',
+};
+export function orgNotice(org: Organization): string {
+  if (org.state === 'PENDING_SETUP') return 'Configuração pendente. Abra as configurações para conferir o que falta.';
+  if (org.state === 'ARCHIVED') return 'Empresa arquivada. As consultas autorizadas continuam disponíveis. Fale com o proprietário para restaurá-la.';
+  if (org.state === 'SUSPENDED') return 'Empresa suspensa por '+REASONS[org.reason!]+'. Você pode consultar os registros permitidos. Fale com o responsável pela empresa.';
+  return '';
+}
 function organization(raw: unknown): Organization {
   const v = record(raw);
   const result = { id: v.id, membershipId: v.membership_id, name: v.name };
   if (!validOrganization(result)) throw new ApiError('unavailable');
-  return result;
+  if (v.state === undefined && v.suspension_reason === undefined) return result;
+  const reason = v.suspension_reason ?? '';
+  if (typeof v.state !== 'string' || !['ACTIVE','PENDING_SETUP','SUSPENDED','ARCHIVED'].includes(v.state) ||
+      typeof reason !== 'string' || reason && !Object.hasOwn(REASONS,reason) ||
+      v.state === 'SUSPENDED' && !reason || reason && !['SUSPENDED','ARCHIVED'].includes(v.state)) throw new ApiError('denied');
+  return {...result, state:v.state as OrganizationState, reason};
 }
 export class CurrentMemberships implements MembershipSource {
   #memberships = new Map<string, string>();

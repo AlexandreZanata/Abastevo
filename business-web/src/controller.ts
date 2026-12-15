@@ -15,7 +15,7 @@ export const unavailableMemberships: MembershipSource = {
 export type Phase = 'signed-out' | 'loading' | 'choose' | 'empty' | 'ready' | 'denied' | 'unavailable' | 'signing-out' | 'not-found' | 'setup';
 export interface State { phase: Phase; organizations: Organization[]; selected: Organization | null; message: string; authority?: Authority; setupAccountId?: string }
 const sameOrganization = (a: Organization | null, b: Organization | null): boolean =>
-  a === b || (a !== null && b !== null && a.id === b.id && a.name === b.name && a.membershipId === b.membershipId);
+  a === b || (a !== null && b !== null && a.id === b.id && a.name === b.name && a.membershipId === b.membershipId && a.state === b.state && a.reason === b.reason);
 const sameState = (a: State, b: State): boolean => a.phase === b.phase && a.message === b.message && a.setupAccountId === b.setupAccountId &&
   JSON.stringify(a.authority) === JSON.stringify(b.authority) &&
   sameOrganization(a.selected, b.selected) && a.organizations.length === b.organizations.length &&

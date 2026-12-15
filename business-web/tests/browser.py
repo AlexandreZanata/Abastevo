@@ -78,17 +78,12 @@ def ordinary_runtime(dsn):
     connection = psycopg.connect(dsn, autocommit=True)
     try:
         connection.execute(sql.SQL("CREATE ROLE {} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD {}").format(sql.Identifier(role), sql.Literal(password)))
-        grants = [
-            "GRANT USAGE ON SCHEMA public TO {}",
-            "GRANT SELECT,INSERT,UPDATE ON accounts,account_session_families,identity_rate_windows,organizations,org_units,org_employee_identities,org_employee_profiles,org_memberships,org_role_assignments,org_capabilities,org_settings_heads,org_invitations,org_invitation_acceptances,org_data_api_keys TO {}",
-            "GRANT SELECT,INSERT ON account_key_credentials,org_onboarding_commands,org_audit_events,org_employee_commands,org_settings_commands,org_settings_versions,org_settings_designations,org_settings_notices,org_invitation_commands,org_invitation_notices,org_invitation_locators,org_invitation_person_commands,org_invitation_acceptance_notices,org_role_commands TO {}",
-            "GRANT SELECT,UPDATE ON org_teams,org_team_links,org_ownership_transfers,org_device_enrollments TO {}",
-            "GRANT SELECT ON schema_migrations,payment_billing_exits,account_contributor_bindings,org_establishments,org_legal_entities,org_documents,org_assets,enterprise_plan_catalog,enterprise_billing_offers,org_billing_subscription_events,org_billing_charge_bindings,org_billing_settlement_receipts,enterprise_data_rate_policies,org_data_usage_terms,enterprise_data_plan_datasets,enterprise_regional_datasets,enterprise_regional_series,enterprise_data_source_reviews TO {}",
-            "GRANT SELECT,INSERT,UPDATE,DELETE ON account_key_admission_events,company_web_sessions TO {}",
-            "GRANT USAGE ON SEQUENCE account_key_admission_events_id_seq TO {}",
-        ]
-        for statement in grants:
-            connection.execute(sql.SQL(statement).format(sql.Identifier(role)))
+        # Apply the same schema gate and least-privilege inventory as the deploy runbook.
+        # Resolve the two psql variables with psycopg quoting, never a DSN argument.
+        grants = (ROOT / "infra/db/runtime-role.sql").read_text()
+        grants = grants.replace(":'runtime_role'", sql.Literal(role).as_string(connection))
+        grants = grants.replace(':"runtime_role"', sql.Identifier(role).as_string(connection))
+        connection.execute(grants)
         runtime = parsed._replace(netloc=quote(role) + ":" + quote(password) + "@" + parsed.hostname + ":" + str(parsed.port or 5432)).geturl()
         with psycopg.connect(runtime) as ordinary:
             properties = ordinary.execute("SELECT current_user,rolsuper,rolbypassrls,rolcanlogin FROM pg_roles WHERE rolname=current_user").fetchone()
@@ -1073,7 +1068,10 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#data-secret")).to_have_value("")
     page.locator("#organization-select").select_option(org_id)
     page.locator("#organization-open").click()
+    expect(page.locator("#organization-select")).to_have_value(org_id)
+    expect(page.locator("#employee-access")).to_be_visible()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    expect(page.locator("#employee-list")).to_contain_text(first_name)
     page.get_by_role("button", name="Abrir " + first_name, exact=True).click()
     expect(page.locator("#employee-detail-name")).to_have_text(first_name)
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
@@ -1084,7 +1082,7 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#employee-fields")).to_contain_text("Sem acesso")
     assert first_code not in page.locator("body").inner_text() and second_code not in page.locator("body").inner_text()
 
-    def redeem(value):
+    def redeem(value, expected_state="INVITED"):
         recipient = browser.new_context(ignore_https_errors=True)
         created = recipient.request.post(origin + "/v1/accounts/keys", data={"username": "rec" + secrets.token_hex(6)}, headers=synthetic_client())
         assert created.status == 201, "Synthetic recipient creation failed"
@@ -1098,7 +1096,7 @@ def employee_checks(browser, origin, dsn):
         preview = recipient.request.post(origin + "/v1/org-access/invitations/preview", headers=recipient_headers, data={"code": code})
         assert preview.status == 200
         accepted = recipient.request.post(origin + "/v1/org-access/invitations/accept", headers=recipient_headers, data={"schema_version": 1, "operation_id": str(uuid.uuid4()), "code": code, "consent": True, "consent_digest": preview.json()["consent_digest"]})
-        assert accepted.status == 200 and accepted.json()["membership_state"] == "INVITED", "Privileged invitation skipped manager confirmation"
+        assert accepted.status == 200 and accepted.json()["membership_state"] == expected_state, "Unexpected invitation admission state"
         recipient.close()
 
     def open_employee(name):
@@ -1122,6 +1120,119 @@ def employee_checks(browser, origin, dsn):
         assert managed.value.status == 200, "Manager admission action failed"
         expect(page.locator("#employee-status")).to_have_text(result)
         expect(page.locator("#employee-fields")).to_contain_text("Sem acesso" if action == "reject" else "Ativo")
+
+    # JRN-01: the owner receives a real retry result after losing a committed
+    # response. The other organization has no subscription or roster fixture.
+    page.locator("#organization-select").select_option(other_org)
+    page.locator("#organization-open").click()
+    expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    driver = add_employee("driver")
+    invite = issue("DRIVER:SELF")
+    close_delivery()
+    redeem(invite, "ACTIVE")
+    open_employee(driver)
+    expect(page.locator("#employee-fields")).to_contain_text("Ativo")
+    page.locator("#overview-load").click()
+    expect(page.locator("#overview-summary")).to_contain_text("Convites aceitos1")
+    expect(page.locator("#overview-next")).to_have_text("Preparar um veículo da frota")
+    page.locator("#overview-next").press("Enter")
+    expect(page.locator("#fleet-title")).to_be_focused()
+    page.locator("#fleet-load").press("Enter")
+    expect(page.locator("#fleet-new")).to_be_visible()
+    page.locator("#fleet-unit-add").click()
+    page.locator("#fleet-unit-name").fill("Unidade de teste")
+    page.locator("#fleet-unit-code").fill("SYN2")
+    page.locator("#fleet-unit-form button").click()
+    expect(page.locator("#fleet-status")).to_have_text("Unidade cadastrada.")
+    page.locator("#fleet-new").click()
+    page.locator("#fleet-name").fill("Caminhão sintético")
+    page.locator("#fleet-category").fill("Transporte")
+    page.locator("#fleet-unit").select_option(label="Unidade de teste · SYN2")
+    page.locator("#fleet-product").select_option("DIESEL_S10")
+    page.locator("#fleet-capacity").fill("180,5")
+    page.locator("#fleet-save").click()
+    expect(page.locator("#fleet-number")).to_have_attribute("aria-invalid", "true")
+    page.locator("#fleet-number").fill("SYN-01")
+    created = []
+
+    def lose_first_reply(route):
+        response = route.fetch(max_redirects=0)
+        assert response.status == 201
+        created.append(response.json())
+        if len(created) == 1:
+            route.abort()
+        else:
+            route.fulfill(response=response)
+
+    create_path = "**/v1/orgs/" + other_org + "/fleet/assets/create"
+    page.route(create_path, lose_first_reply)
+    page.locator("#fleet-save").click()
+    expect(page.locator("#fleet-retry")).to_be_visible()
+    expect(page.locator("#fleet-save")).to_be_disabled()
+    page.locator("#fleet-retry").click()
+    expect(page.locator("#fleet-heading")).to_have_text("Caminhão sintético")
+    page.unroute(create_path, lose_first_reply)
+    asset = created[0]["asset_id"]
+    assert len(created) == 2 and not created[0]["replayed"] and created[1]["replayed"]
+    assert asset == created[1]["asset_id"]
+    foreign = context.request.post(origin + "/v1/orgs/" + org_id + "/fleet/assets/" + asset + "/read", data={}, headers=headers)
+    assert foreign.status == 404 and "Caminhão" not in foreign.text()
+    page.locator("#fleet-meter").fill("12345,678")
+    page.locator("#fleet-meter-form button").click()
+    expect(page.locator("#fleet-status")).to_have_text("Leitura inicial registrada.")
+    page.locator("#fleet-activate").click()
+    expect(page.locator("#fleet-status")).to_have_text("Veículo ativado.")
+    page.locator("#fleet-driver").select_option(created_employees[-1])
+    page.locator("#fleet-assign-submit").click()
+    expect(page.locator("#fleet-assigned")).to_contain_text(driver)
+    page.locator("#fleet-mission").click()
+    expect(page.locator("#mission-vehicle")).to_have_value(asset)
+    expect(page.locator("#mission-title")).to_be_focused()
+    page.locator("#mission-title").fill("Entrega sintética")
+    for name, hours in [("start", 1), ("end", 3)]:
+        local = page.evaluate("""h => {
+            const d = new Date(Date.now()+h*3600000);
+            return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
+        }""", hours)
+        page.locator("#mission-" + name).fill(local)
+    page.locator("#mission-create-submit").click()
+    expect(page.locator("#mission-detail-title")).to_have_text("Entrega sintética")
+    page.locator("#plan-destination").fill("Depósito sintético")
+    page.locator("#plan-reason").fill("Retirada")
+    page.locator("#mission-plan-submit").click()
+    expect(page.locator("#mission-fields")).to_contain_text("Planejada")
+    page.locator("#assign-employee").select_option(created_employees[-1])
+    page.locator("#mission-assign-submit").click()
+    expect(page.locator("#mission-fields")).to_contain_text("aguardando resposta")
+    page.locator("#overview-load").click()
+    expect(page.locator("#overview-next")).to_have_text("Acompanhar missões em aberto")
+    expect(page.locator("#overview-summary")).to_contain_text("Missões concluídas0")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (other_org,))
+        assert db.execute("SELECT count(*) FROM org_assets WHERE org_id=%s", (other_org,)).fetchone() == (1,)
+        assert db.execute("""SELECT r.value FROM org_meter_readings r JOIN org_meters m ON
+            (r.org_id,r.meter_id)=(m.org_id,m.id) WHERE m.org_id=%s AND m.asset_id=%s""",
+            (other_org, asset)).fetchall() == [(12345678,)]
+        assert db.execute("""SELECT m.state FROM org_trip_missions m JOIN org_asset_assignments a ON
+            (m.org_id,m.asset_id,m.assignee_employee_id)=(a.org_id,a.asset_id,a.employee_id)
+            WHERE m.org_id=%s AND a.asset_id=%s AND a.employee_id=%s""",
+            (other_org, asset, created_employees[-1])).fetchall() == [("ASSIGNED",)]
+    for width, height, theme in [(360, 800, "dark"), (768, 1024, "light"), (1440, 1000, "light")]:
+        page.set_viewport_size({"width":width,"height":height})
+        page.emulate_media(color_scheme=theme)
+        page.locator("html").evaluate("e => e.style.fontSize = '200%'")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Fleet panel overflow at large text"
+        page.locator("html").evaluate("e => e.style.removeProperty('font-size')")
+    page.locator("#organization-select").select_option(org_id)
+    page.locator("#organization-open").click()
+    expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    expect(page.locator("#fleet-detail")).to_be_hidden()
+    expect(page.locator("#fleet-heading")).to_be_empty()
+    expect(page.locator("#overview-summary")).to_be_empty()
+    expect(page.locator("#fleet-name")).to_have_value("")
+    expect(page.locator("#mission-list")).to_be_empty()
+    assert driver not in page.locator("#workspace").inner_text()
+    print("PASS: two organizations, accepted driver, unit, vehicle replay, exact meter, activation, assignment and planned mission persisted once")
 
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Employee panel mobile overflow"

@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Local-only company review flows with synthetic data, no device or live host."""
+import argparse
+import threading
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+from checkpanel import ACCOUNT, AT, DIST, MEMBER, ORG, STORED, VEHICLE, Dist, Synthetic, error, session, uid
+
+SECOND = uid(90)
+DRIVER = uid(91)
+TRIP = uid(92)
+FUEL = uid(93)
+BASE = f"/v1/orgs/{ORG}/"
+DATA = {"data_mode": "SYNTHETIC"}
+
+
+def event(sequence, kind, state, reason="", **extra):
+    return dict(sequence=sequence, kind=kind, state=state, reason=reason, recorded_at=AT, **extra)
+
+
+class Reviews(Synthetic):
+    """A second organization has no review permissions, even for the same account."""
+
+    def __init__(self):
+        super().__init__(["trip.trip.review", "fuel.fueling.review", "doc.document.view_content", "meter.reading.correct",
+                          "fleet.asset.read", "idn.employee.read"])
+        self.companies = [{"id": ORG, "membership_id": MEMBER, "name": "Transportes Exemplo"},
+                          {"id": SECOND, "membership_id": uid(94), "name": "Entregas Modelo"}]
+        self.trip = dict(trip_id=TRIP, asset_id=VEHICLE, driver_employee_id=DRIVER, reporting_day="2026-11-16",
+                         review_state="SUBMITTED", revision=1, submitted_at=AT)
+        self.fuel = dict(fueling_id=FUEL, asset_id=VEHICLE, product="DIESEL_S10", quantity="150000", unit="L",
+                         paid_centavos="97350", reporting_day="2026-11-16", sequence=1, state="SUBMITTED")
+        self.trip_history = [event(1, "SUBMIT", "SUBMITTED", actor_membership_id=uid(95), revision=1)]
+        self.fuel_history = [event(1, "SUBMIT", "SUBMITTED", warning_notes={}, fuel_entered_tank=None)]
+        self.operations = set()
+
+    def answer(self, path, body, csrf):
+        if path == "/v1/org-access/contexts/list":
+            return 200, dict(account_id=ACCOUNT, organizations=self.companies, next_after_org_id="")
+        if path == "/v1/org-access/contexts/read":
+            org = next(o for o in self.companies if o["id"] == body["organization_id"])
+            return 200, dict(account_id=ACCOUNT, organization=org, permissions=self.permissions if org["id"] == ORG else [],
+                             invitation_grants=[], invitation_validity_days=7)
+        if not path.startswith(BASE):
+            return super().answer(path, body, csrf)
+        self.calls.append(path)
+        tail = path[len(BASE):]
+        if tail == "trips/review/list":
+            return 200, dict(**DATA, items=[self.trip] if self.trip["review_state"] == "SUBMITTED" else [], next_cursor="")
+        if tail == f"trips/{TRIP}/review/read":
+            return 200, dict(**DATA, **self.trip, history=self.trip_history, operational_state="COMPLETED",
+                             started_at="2026-11-16T07:00:00Z", finished_at=AT, closure=None, effective_revision=0,
+                             effective_usage=None, amendments=[])
+        if tail == f"fleet/assets/{VEHICLE}/read":
+            return 200, dict(id=VEHICLE, name="Caminhão de teste", fleet_number="FR-001")
+        if tail == f"employees/{DRIVER}/read":
+            return 200, dict(id=DRIVER, display_name="Motorista de teste")
+        if tail == "fuelings/review/list":
+            visible = body.get("history") or self.fuel["state"] in ("SUBMITTED", "IN_REVIEW")
+            return 200, dict(**DATA, items=[self.fuel] if visible else [], next_cursor="")
+        if tail == f"fuelings/{FUEL}/review/read":
+            return 200, dict(**self.fuel, history=self.fuel_history, warnings=["ARITHMETIC_MISMATCH"],
+                             suspected_duplicate=False, attachments=[dict(document_id=STORED, storage_state="STORED")])
+        if not tail.endswith("/review/decide"):
+            return super().answer(path, body, csrf)
+        if body["operation_id"] in self.operations:
+            return error(409, "OPERATION_ID_REUSED")
+        self.operations.add(body["operation_id"])
+        if tail == f"trips/{TRIP}/review/decide":
+            assert body["revision"] == 1 and body["decision"] == "RETURN" and body["reason"]
+            self.trip_history.extend([event(2, "OPEN", "IN_REVIEW", actor_membership_id=MEMBER, revision=1),
+                                      event(3, "RETURN", "RETURNED", body["reason"], actor_membership_id=MEMBER, revision=1)])
+            self.trip["review_state"] = "RETURNED"
+            return 200, dict(**DATA, trip_id=TRIP, revision=1, decision="RETURN", review_state="RETURNED",
+                             reason=body["reason"], recorded_at=AT, replayed=False)
+        if tail == f"fuelings/{FUEL}/review/decide":
+            assert body["revision"] == self.fuel["sequence"]
+            kind = body["decision"]
+            if kind == "APPROVE":
+                assert body["warning_notes"]["ARITHMETIC_MISMATCH"]
+            state = {"OPEN": "IN_REVIEW", "APPROVE": "APPROVED"}[kind]
+            self.fuel.update(state=state, sequence=self.fuel["sequence"] + 1)
+            self.fuel_history.append(event(self.fuel["sequence"], kind, state, warning_notes=body.get("warning_notes", {}), fuel_entered_tank=None))
+            return 200, dict(state=state, sequence=self.fuel["sequence"], replayed=False)
+        return error(404, "NOT_FOUND")
+
+
+def viewport_checks(page, scope, screenshots):
+    panel = page.locator(f"#{scope}-panel")
+    assert not panel.evaluate("(panel) => [...panel.querySelectorAll('input, select')].some(e => !e.labels.length)")
+    assert not panel.evaluate("(panel) => [...panel.querySelectorAll('button')].some(e => !e.textContent.trim())")
+    for width, scheme in [(360, "light"), (768, "dark"), (1440, "light")]:
+        page.set_viewport_size({"width": width, "height": 900})
+        page.emulate_media(color_scheme=scheme)
+        assert panel.evaluate("(panel) => panel.scrollWidth <= panel.clientWidth && panel.getBoundingClientRect().right <= innerWidth"), f"{scope} {width}"
+        if screenshots:
+            # Frame the full panel below the sticky company heading.
+            page.set_viewport_size({"width": width, "height": panel.evaluate("p => p.offsetHeight + 200")})
+            panel.evaluate("p => scrollBy(0, p.getBoundingClientRect().top - 100)")
+            box = panel.bounding_box()
+            assert box["y"] >= page.locator("#selected-company").bounding_box()["height"]
+            page.screenshot(path=screenshots / f"{scope}-{width}-{scheme}.png", clip={
+                "x": box["x"] - 12, "y": box["y"] - 8, "width": box["width"] + 24, "height": box["height"] + 16,
+            })
+        panel.evaluate("""panel => {
+            const all = [panel, ...panel.querySelectorAll('*')];
+            const sizes = all.map(e => parseFloat(getComputedStyle(e).fontSize));
+            all.forEach((e,i) => e.style.fontSize = sizes[i] * 2 + 'px');
+        }""")
+        assert panel.evaluate("p => p.scrollWidth <= p.clientWidth"), f"large text {scope} {width}"
+        panel.evaluate("p => [p, ...p.querySelectorAll('*')].forEach(e => e.style.removeProperty('font-size'))")
+
+
+def exercise(browser, origin, screenshots):
+    errors = []
+    api = Reviews()
+    context, page = session(browser, origin, api, errors)
+    trips, fuels = page.locator("#trips-panel"), page.locator("#fuels-panel")
+    expect(trips).to_be_visible()
+    expect(fuels).to_be_visible()
+    assert not any("/review/" in path for path in api.calls)
+    page.locator("#trips-load").focus()
+    page.keyboard.press("Enter")
+    page.locator("#trips-list button").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#trips-heading")).to_be_focused()
+    expect(page.locator("#trips-fields")).to_contain_text("Caminhão de teste")
+    expect(page.locator("#trips-fields")).to_contain_text("Motorista de teste")
+    page.locator("#trips-action").select_option("RETURN")
+    page.locator("#trips-decision button").click()
+    expect(page.locator("#trips-reason")).to_be_focused()
+    assert not api.operations
+    correction = "Informe o motivo da parada"
+    page.get_by_label("Motivo", exact=True).and_(page.locator("#trips-reason")).fill(correction)
+    page.locator("#trips-reason").press("Enter")
+    expect(page.locator("#trips-history")).to_contain_text(correction)
+    expect(page.locator("#trips-decision")).to_be_hidden()
+    expect(page.locator("#trips-fields")).to_contain_text("Devolvida para correção")
+    viewport_checks(page, "trips", screenshots)
+    page.locator("#fuels-load").click()
+    page.locator("#fuels-list button").click()
+    expect(page.locator("#fuels-heading")).to_be_focused()
+    expect(page.locator("#fuels-fields")).to_contain_text("973,50")
+    expect(page.locator("#fuels-fields")).to_contain_text("150 L")
+    assert not any("/content/" in path for path in api.calls)
+    with page.expect_download() as download:
+        page.locator("#fuels-attachments button").click()
+    assert download.value.suggested_filename == "comprovante-1.jpg"
+    assert Path(download.value.path()).read_bytes() == b"\xff\xd8\xff\xd9"
+    page.locator("#fuels-begin").click()
+    page.locator("#fuels-action").select_option("APPROVE")
+    page.locator("#fuels-decision button").click()
+    note = page.locator("#fuels-note-ARITHMETIC_MISMATCH")
+    expect(note).to_be_focused()
+    note.fill("Total conferido no comprovante")
+    page.locator("#fuels-decision button").click()
+    expect(page.locator("#fuels-fields")).to_contain_text("Aprovado")
+    expect(page.locator("#fuels-history")).to_contain_text("Total conferido no comprovante")
+    page.locator("#fuels-all").click()
+    page.locator("#fuels-list button").click()
+    expect(page.locator("#fuels-fields")).to_contain_text("Aprovado")
+    expect(page.locator("#fuels-decision")).to_be_hidden()
+    assert len(api.operations) == 3
+    viewport_checks(page, "fuels", screenshots)
+    assert not any(raw in page.content() for raw in ["cap-synthetic-PRIVATE", "/9j/2Q=="])
+    page.locator("#organization-select").select_option(SECOND)
+    page.locator("#organization-open").click()
+    expect(page.locator("#selected-company")).to_have_text("Entregas Modelo")
+    expect(trips).to_be_hidden()
+    expect(fuels).to_be_hidden()
+    assert correction not in page.content() and "Total conferido no comprovante" not in page.content()
+    assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+    assert not errors
+    context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dist", type=Path, default=DIST)
+    parser.add_argument("--screenshots", type=Path)
+    args = parser.parse_args()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Dist, directory=str(args.dist)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            exercise(browser, f"http://127.0.0.1:{server.server_address[1]}", args.screenshots)
+            browser.close()
+    finally:
+        server.shutdown()
+    print("Trip and fueling review browser check: PASS")
+
+
+if __name__ == "__main__":
+    main()

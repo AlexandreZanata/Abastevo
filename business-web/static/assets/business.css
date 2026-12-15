@@ -149,3 +149,78 @@ form .button-primary { width: 100%; }
 .ops-canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
 #data-docs code { overflow-wrap: anywhere; }
 .mission-board .inline-form { margin-bottom: 8px; }
+
+/* The selected organization stays visible when working deep in a panel. */
+.company-name { position: sticky; top: 0; z-index: 2; background: var(--surface); padding: .5rem 0; margin-bottom: 1rem; font-size: clamp(1.25rem, 2vw, 1.625rem); }
+.workspace :where(input, select, button, a, summary, [tabindex]) { scroll-margin-block-start: 6rem; }
+.workspace, .workspace-nav, .field-grid > *, .inline-form > *, .section-heading > * { min-width: 0; overflow-wrap: anywhere; }
+.workspace :where(button, input, select), .workspace-nav button { max-width: 100%; white-space: normal; }
+.workspace :where(button, input, select, label), .organization-form :where(button, select, label) { font-size: .9375rem; }
+.workspace .field-help, .organization-form + .field-help { font-size: .875rem; }
+#fleet-panel form, #fleet-detail, #fleet-assign-submit, #fleet-panel .setup-notice { margin-block: 1.25rem; }
+#fleet-panel .field-grid { margin-block: 1rem; }
+#fleet-panel .field-grid > div { min-width: 0; }
+#fleet-panel .field-grid input, #fleet-panel .field-grid select { min-width: 0; }
+#fleet-field-error, #fleet-panel [aria-invalid="true"] { color: var(--ink); font-weight: 650; }
+#fleet-panel [aria-invalid="true"] { outline: 2px solid currentColor; }
+#fleet-status:not(:empty) { padding: .75rem 1rem; border-inline-start: 3px solid var(--link); background: var(--tint-blue); }
+#fleet-panel :disabled { opacity: .72; }
+#fleet-panel select[multiple] { min-height: 8rem; }
+#fleet-panel :focus-visible { outline-offset: 3px; }
+#workspace-jumps { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1.25rem; }
+#workspace-jumps a { min-height: 44px; padding: .75rem 1rem; font-size: .9375rem; }
+@media (max-width: 600px) {
+  .workspace { padding: 1rem; }
+  .field-grid { grid-template-columns: minmax(0, 1fr); }
+  .record-fields { grid-template-columns: minmax(0, 1fr); }
+  .workspace .state-actions > *, #fleet-panel .inline-form > * { width: 100%; max-width: 100%; }
+  .company-header { flex-wrap: wrap; }
+  .brand-lockup, .brand-lockup > span { flex-wrap: wrap; }
+}
+
+/* Abastevo Empresas uses the same navy, paper and muted blue as the app. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #131d36;
+    --card: #172542;
+    --button-bg: #adc6ff;
+    --button-hover: #d3daf0;
+    --on-button: #0b1849;
+    --badge-text: #ffcf84;
+    --ink: #f5f8fc;
+    --text-muted: #d3daf0;
+    --link: #adc6ff;
+    --focus: #90caf9;
+    --brand-blue: #90caf9;
+    --green-text: #a5d6a7;
+    --surface: #0b1225;
+    --footer-bg: #202d49;
+    --tint-blue: #243b68;
+    --tint-green: #113c34;
+    --tint-amber: #4d3214;
+    --line: #425578;
+    --line-interactive: #91a4c8;
+  }
+  .form-error { color: #ffb4be; }
+  .brand-lockup img { background: white; border-radius: 10px; }
+}
+
+.active-overview { max-width: none; padding: clamp(1.25rem, 3vw, 2rem); }
+.active-overview .state-icon, .active-overview > .state-actions { display: none; }
+.active-overview h1 { font-size: 1.5rem; margin-bottom: .5rem; }
+.active-overview p { max-width: none; margin-block: .5rem; }
+.active-overview .state-actions { margin-top: 1rem; }
+#overview-summary { display: flex; flex-wrap: wrap; gap: 1rem; }
+#overview-summary:empty, #overview-status:empty { display: none; }
+#overview-summary div { flex: 1 1 9rem; padding-block: .75rem; border-block-start: 1px solid var(--line); }
+#overview-summary dd { font: 700 1.5rem var(--font-display); margin: .375rem 0 0; }
+#overview-load:only-child, #overview-next[hidden] + #overview-load { background: var(--button-bg); color: var(--on-button); }
+@media (max-width: 850px) {
+  .workspace-nav:has(#company-settings-link:not([hidden])) { padding: 1rem; }
+  .workspace-nav:has(#company-settings-link:not([hidden])) .eyebrow { display: none; }
+  .workspace-nav .organization-form { margin-top: 0; }
+  .workspace-nav nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .workspace-nav .nav-item { flex: 1 1 9rem; padding: .75rem; margin-top: .25rem; }
+  .workspace-nav .nav-item[aria-current="page"] { flex-basis: 100%; }
+}

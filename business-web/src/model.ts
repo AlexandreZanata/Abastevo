@@ -1,5 +1,6 @@
 // Company UI values carry account and membership identity explicitly.
-export interface Organization { id: string; name: string; membershipId: string }
+export type OrganizationState = 'ACTIVE' | 'PENDING_SETUP' | 'SUSPENDED' | 'ARCHIVED';
+export interface Organization { id: string; name: string; membershipId: string; state?: OrganizationState; reason?: string }
 export interface MembershipSnapshot { accountId: string; organizations: Organization[] }
 export interface InvitationGrant { role: string; scope: 'ORG' | 'SELF' }
 export interface Authority { accountId: string; organization: Organization; permissions?: string[]; invitationGrants?: InvitationGrant[]; invitationValidityDays?: number }
