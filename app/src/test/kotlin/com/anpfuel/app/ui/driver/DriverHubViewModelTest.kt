@@ -3,6 +3,8 @@ package com.anpfuel.app.ui.driver
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
+import com.anpfuel.data.local.entity.DriverShiftEntity
+import com.anpfuel.data.repository.DriverLocalStore
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.portable.PortableAuth
 import com.anpfuel.domain.premium.PremiumState
@@ -38,6 +40,7 @@ class DriverHubViewModelTest {
     private val vehicles = mockk<ListVehiclesUseCase>()
     private val premium = mockk<GetPremiumStatusUseCase>()
     private val sessions = mockk<AuthSessionStore>()
+    private val store = mockk<DriverLocalStore>()
     private val session = PortableAuth.Session("fam", "acct", "token", "refresh", Long.MAX_VALUE, Long.MAX_VALUE)
     private val active = PremiumStatus(
         policyVersion = 1, state = PremiumState.ACTIVE, reason = "verified",
@@ -57,7 +60,80 @@ class DriverHubViewModelTest {
     @BeforeEach fun setup() { Dispatchers.setMain(dispatcher) }
     @AfterEach fun teardown() { Dispatchers.resetMain() }
 
-    private fun model() = DriverHubViewModel(vehicles, premium, sessions)
+    private fun model(): DriverHubViewModel {
+        coEvery { store.currentShiftChecked(any(), any()) } returns null
+        return DriverHubViewModel(vehicles, premium, sessions, store)
+    }
+
+    private fun openShift(owner: String = "acct", id: String = car.id.value) = DriverShiftEntity(
+        owner, "android", "shift", id, "UTC", "PAUSED", 2L,
+        "boot", 3000L, 5000L, 1000L, 0L, 0L, null, 0L, 5000L,
+    )
+
+    @Test fun `a removed vehicle is available only for closing the same owner's shift`() = runTest(dispatcher) {
+        val vm = model()
+        every { sessions.load() } returns session
+        coEvery { premium.invoke() } returns PremiumStatusSnapshot("acct", expired)
+        coEvery { vehicles.invoke() } returns emptyList()
+        coEvery { store.currentShiftChecked("acct", "android") } returns openShift()
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(car.id.value, vm.uiState.value.removedShiftVehicleId)
+        assertTrue(vm.canReviewShift(car.id.value))
+        assertFalse(vm.isCurrentVehicle(car.id.value))
+        assertFalse(vm.canReviewShift(second.id.value))
+        every { sessions.load() } returns session.copy(familyId = "other", accountId = "other")
+        coEvery { premium.invoke() } returns PremiumStatusSnapshot("other", active)
+        assertFalse(vm.canReviewShift(car.id.value))
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.removedShiftVehicleId)
+    }
+
+    @Test fun `a local shift can be closed even with a different car in the garage`() = runTest(dispatcher) {
+        val vm = model()
+        every { sessions.load() } returns null
+        coEvery { vehicles.invoke() } returns listOf(second)
+        coEvery { store.currentShiftChecked("local", "android") } returns openShift("local")
+        vm.refresh()
+        advanceUntilIdle()
+        assertTrue(vm.canReviewShift(car.id.value))
+        assertEquals(second, vm.uiState.value.selectedVehicle)
+        assertFalse(vm.isCurrentVehicle(car.id.value))
+        coEvery { vehicles.invoke() } returns listOf(car, second)
+        vm.refresh()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.removedShiftVehicleId)
+    }
+
+    @Test fun `failed garage or identity reads never identify a removed vehicle`() = runTest(dispatcher) {
+        val vm = model()
+        every { sessions.load() } returns null
+        coEvery { store.currentShiftChecked("local", "android") } returns openShift("local")
+        coEvery { vehicles.invoke() } throws IOException()
+        vm.refresh()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.removedShiftVehicleId)
+        every { sessions.load() } throws IllegalStateException()
+        coEvery { vehicles.invoke() } returns emptyList()
+        vm.refresh()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.removedShiftVehicleId)
+    }
+
+    @Test fun `duplicate or malformed shifts do not block ordinary vehicle actions`() = runTest(dispatcher) {
+        val vm = model()
+        every { sessions.load() } returns null
+        coEvery { vehicles.invoke() } returns listOf(second)
+        coEvery { store.currentShiftChecked("local", "android") } throws IllegalStateException()
+        vm.refresh()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.removedShiftVehicleId)
+        assertTrue(vm.isCurrentVehicle(second.id.value))
+        coEvery { store.currentShiftChecked("local", "android") } returns openShift("local", "bad/route")
+        vm.refresh()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.removedShiftVehicleId)
+    }
 
     @Test fun `verified owner sees real vehicle actions`() = runTest(dispatcher) {
         every { sessions.load() } returns session

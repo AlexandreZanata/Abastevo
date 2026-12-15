@@ -77,6 +77,8 @@ class DriverLocalStore @Inject constructor(
     suspend fun currentShiftChecked(owner: String, origin: String): DriverShiftEntity? =
         dao.currentShiftChecked(owner, origin)
 
+    suspend fun vehicleExists(id: String): Boolean = dao.vehicleExists(id)
+
     suspend fun findShift(owner: String, origin: String, shiftId: String): DriverShiftEntity? =
         dao.findShift(owner, origin, shiftId)
 

@@ -50,8 +50,8 @@
     <string name="vehicle_change_photo">写真を変更</string>
     <string name="vehicle_remove_photo">写真を削除</string>
     <string name="vehicle_photo_content">車両の写真</string>
-    <string name="vehicle_empty_message">車両がまだありません</string>
-    <string name="vehicle_empty_hint">最大3台まで追加して満タンコストを追跡できます。</string>
+    <string name="vehicle_empty_message">最初の車両</string>
+    <string name="vehicle_empty_hint">1台を無料で登録して、満タンにする費用を試算できます。プレミアムでは最大3台まで管理できます。</string>
     <string name="vehicle_max_reached">車両は最大3台までです</string>
     <string name="vehicle_select_station">スタンドを選択</string>
     <string name="vehicle_station_option_format">%1$s — %2$s</string>

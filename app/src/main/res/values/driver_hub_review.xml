@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_hub_pending_shift">Unfinished shift</string>
+    <string name="driver_hub_review_shift">Review and close shift</string>
+    <string name="driver_hub_review_shift_body">The vehicle was removed. Finish this shift to start another.</string>
+</resources>

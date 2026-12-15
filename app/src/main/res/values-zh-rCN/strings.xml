@@ -50,8 +50,8 @@
     <string name="vehicle_change_photo">更换照片</string>
     <string name="vehicle_remove_photo">删除照片</string>
     <string name="vehicle_photo_content">车辆照片</string>
-    <string name="vehicle_empty_message">尚无车辆</string>
-    <string name="vehicle_empty_hint">最多添加 3 辆车以跟踪满箱费用。</string>
+    <string name="vehicle_empty_message">您的第一辆车</string>
+    <string name="vehicle_empty_hint">免费添加一辆车，估算加满一箱油的费用。使用 Premium 可管理最多 3 辆车。</string>
     <string name="vehicle_max_reached">已达 3 辆车上限</string>
     <string name="vehicle_select_station">选择加油站</string>
     <string name="vehicle_station_option_format">%1$s — %2$s</string>

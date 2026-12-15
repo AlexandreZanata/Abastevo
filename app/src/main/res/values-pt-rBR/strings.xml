@@ -169,8 +169,8 @@
     <string name="vehicle_change_photo">Trocar foto</string>
     <string name="vehicle_remove_photo">Remover foto</string>
     <string name="vehicle_photo_content">Foto do veículo</string>
-    <string name="vehicle_empty_message">Nenhum veículo cadastrado</string>
-    <string name="vehicle_empty_hint">Adicione até 3 veículos para acompanhar o custo do tanque.</string>
+    <string name="vehicle_empty_message">Seu primeiro veículo</string>
+    <string name="vehicle_empty_hint">Cadastre um veículo grátis para calcular quanto custa encher o tanque. Com o Premium, acompanhe até 3.</string>
     <string name="vehicle_max_reached">Limite de 3 veículos atingido</string>
     <string name="vehicle_select_station">Selecionar posto</string>
     <string name="vehicle_station_option_format">%1$s — %2$s</string>

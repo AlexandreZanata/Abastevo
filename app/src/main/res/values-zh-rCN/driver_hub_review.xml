@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_hub_pending_shift">未结束的班次</string>
+    <string name="driver_hub_review_shift">查看并结束班次</string>
+    <string name="driver_hub_review_shift_body">车辆已移除。请先结束此班次，再开始新班次。</string>
+</resources>

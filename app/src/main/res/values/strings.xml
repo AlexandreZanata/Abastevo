@@ -169,8 +169,8 @@
     <string name="vehicle_change_photo">Change photo</string>
     <string name="vehicle_remove_photo">Remove photo</string>
     <string name="vehicle_photo_content">Vehicle photo</string>
-    <string name="vehicle_empty_message">No vehicles yet</string>
-    <string name="vehicle_empty_hint">Add up to 3 vehicles to track tank fill costs.</string>
+    <string name="vehicle_empty_message">Your first vehicle</string>
+    <string name="vehicle_empty_hint">Add one vehicle for free to estimate the cost of a full tank. Track up to 3 with Premium.</string>
     <string name="vehicle_max_reached">Maximum of 3 vehicles reached</string>
     <string name="vehicle_select_station">Select station</string>
     <string name="vehicle_station_option_format">%1$s — %2$s</string>

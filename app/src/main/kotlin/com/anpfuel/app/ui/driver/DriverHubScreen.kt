@@ -88,6 +88,7 @@ fun DriverHubScreen(
         onOpenRefuel = forCurrentVehicle(onOpenRefuel),
         onOpenCharge = forCurrentVehicle(onOpenCharge),
         onOpenWork = forCurrentVehicle(onOpenWork),
+        onReviewShift = { id -> if (viewModel.canReviewShift(id)) onOpenWork(id) },
         onOpenPremium = onOpenPremium, onSignIn = onSignIn, onRetry = viewModel::refresh, modifier = modifier,
     )
 }
@@ -96,6 +97,7 @@ fun DriverHubScreen(
 @Composable
 internal fun DriverHubContent(
     state: DriverHubUiState,
+    onReviewShift: (String) -> Unit,
     onSelectVehicle: (DomainId) -> Unit,
     onNavigateBack: () -> Unit,
     onOpenVehicles: () -> Unit,
@@ -140,6 +142,17 @@ internal fun DriverHubContent(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                state.removedShiftVehicleId?.let { id ->
+                    DriverActionGroup(R.string.driver_hub_pending_shift) {
+                        ProfileActionRow(
+                            icon = Icons.Default.Schedule,
+                            title = stringResource(R.string.driver_hub_review_shift),
+                            subtitle = stringResource(R.string.driver_hub_review_shift_body),
+                            onClick = { onReviewShift(id) },
+                            modifier = driverActionTarget,
+                        )
+                    }
+                }
                 AccessCard(state = state, onRetry = onRetry, onSignIn = onSignIn, onOpenPremium = onOpenPremium)
                 val vehicle = state.selectedVehicle
                 if (state.vehicles.isEmpty()) {

@@ -50,8 +50,8 @@
     <string name="vehicle_change_photo">Foto ändern</string>
     <string name="vehicle_remove_photo">Foto entfernen</string>
     <string name="vehicle_photo_content">Fahrzeugfoto</string>
-    <string name="vehicle_empty_message">Noch keine Fahrzeuge</string>
-    <string name="vehicle_empty_hint">Fügen Sie bis zu 3 Fahrzeuge hinzu, um Tankfüllkosten zu verfolgen.</string>
+    <string name="vehicle_empty_message">Ihr erstes Fahrzeug</string>
+    <string name="vehicle_empty_hint">Fügen Sie ein Fahrzeug kostenlos hinzu, um die Kosten einer Tankfüllung zu schätzen. Mit Premium verwalten Sie bis zu 3 Fahrzeuge.</string>
     <string name="vehicle_max_reached">Maximal 3 Fahrzeuge erreicht</string>
     <string name="vehicle_select_station">Tankstelle auswählen</string>
     <string name="vehicle_station_option_format">%1$s — %2$s</string>

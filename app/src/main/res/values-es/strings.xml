@@ -50,8 +50,8 @@
     <string name="vehicle_change_photo">Cambiar foto</string>
     <string name="vehicle_remove_photo">Eliminar foto</string>
     <string name="vehicle_photo_content">Foto del vehículo</string>
-    <string name="vehicle_empty_message">Aún no hay vehículos</string>
-    <string name="vehicle_empty_hint">Agregue hasta 3 vehículos para seguir el costo del tanque.</string>
+    <string name="vehicle_empty_message">Tu primer vehículo</string>
+    <string name="vehicle_empty_hint">Agrega un vehículo gratis para calcular cuánto cuesta llenar el tanque. Con Premium puedes seguir hasta 3.</string>
     <string name="vehicle_max_reached">Máximo de 3 vehículos alcanzado</string>
     <string name="vehicle_select_station">Seleccionar estación</string>
     <string name="vehicle_station_option_format">%1$s — %2$s</string>

@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
+import com.anpfuel.data.repository.DriverLocalStore
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.premium.PremiumStatusException
 import com.anpfuel.domain.valueobject.DomainId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -27,6 +29,7 @@ data class DriverHubUiState(
     val vehicleLoadFailed: Boolean = false,
     val paymentsConfigured: Boolean = false,
     val selectedVehicleId: DomainId? = vehicles.singleOrNull()?.id,
+    val removedShiftVehicleId: String? = null,
 ) {
     val selectedVehicle: Vehicle? get() = vehicles.singleOrNull { it.id == selectedVehicleId }
 }
@@ -37,6 +40,7 @@ class DriverHubViewModel @Inject constructor(
     private val listVehicles: ListVehiclesUseCase,
     private val premiumStatus: GetPremiumStatusUseCase,
     private val sessions: AuthSessionStore,
+    private val store: DriverLocalStore,
 ) : ViewModel() {
     private val state = MutableStateFlow(DriverHubUiState())
     val uiState = state.asStateFlow()
@@ -45,9 +49,12 @@ class DriverHubViewModel @Inject constructor(
     private var displayedSession: SessionKey? = null
     private var refreshJob: Job? = null
 
-    private fun sessionKey(): SessionKey? = runCatching {
-        sessions.load()?.takeIf { it.accountId.isNotBlank() }?.let { SessionKey(it.accountId, it.familyId) }
-    }.getOrNull()
+    private fun sessionKey(): Result<SessionKey?> = runCatching {
+        sessions.load()?.let {
+            check(it.accountId.isNotBlank())
+            SessionKey(it.accountId, it.familyId)
+        }
+    }
 
     fun selectVehicle(id: DomainId) {
         if (isReady() && state.value.vehicles.any { it.id == id }) {
@@ -57,9 +64,12 @@ class DriverHubViewModel @Inject constructor(
 
     fun isCurrentVehicle(id: String): Boolean = isReady() && state.value.selectedVehicle?.id?.value == id
 
+    fun canReviewShift(id: String): Boolean = isReady() && state.value.removedShiftVehicleId == id
+
     private fun isReady(): Boolean {
         if (state.value.loading || state.value.vehicleLoadFailed) return false
-        if (displayedSession == sessionKey()) return true
+        val session = sessionKey()
+        if (session.isSuccess && displayedSession == session.getOrNull()) return true
         refresh()
         return false
     }
@@ -69,7 +79,8 @@ class DriverHubViewModel @Inject constructor(
         val previous = state.value
         state.value = previous.copy(loading = true)
         refreshJob = viewModelScope.launch {
-            val session = sessionKey()
+            val identity = sessionKey()
+            val session = identity.getOrNull()
             val access = loadAccess(session)
             ensureActive()
             // The garage can change while the remote status lookup is in flight.
@@ -81,7 +92,11 @@ class DriverHubViewModel @Inject constructor(
                 null
             }
             ensureActive()
-            if (session != sessionKey()) {
+            val recovery = if (vehicles != null && identity.isSuccess) {
+                removedShiftVehicle(session?.accountId ?: "local", vehicles)
+            } else null
+            ensureActive()
+            if (identity.isFailure || identity != sessionKey()) {
                 displayedSession = null
                 state.value = DriverHubUiState(
                     loading = false, access = DriverHubAccess.SIGNED_OUT, vehicleLoadFailed = true,
@@ -99,8 +114,25 @@ class DriverHubViewModel @Inject constructor(
             state.value = access.copy(
                 loading = false, vehicles = vehicles.orEmpty(), vehicleLoadFailed = vehicles == null,
                 selectedVehicleId = selectedId,
+                removedShiftVehicleId = recovery,
             )
         }
+    }
+
+    // Older versions could remove a car with a shift in progress. Its route
+    // stays separate from all normal vehicle actions, including expenses.
+    private suspend fun removedShiftVehicle(owner: String, vehicles: List<Vehicle>): String? {
+        val shift = try {
+            store.currentShiftChecked(owner, "android")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return null
+        } ?: return null
+        if (shift.ownerAccount != owner || shift.origin != "android" || shift.state == "CLOSED") return null
+        val id = shift.vehicleId
+        if (vehicles.any { it.id.value == id }) return null
+        return id.takeIf { runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false) }
     }
 
     private suspend fun loadAccess(session: SessionKey?): DriverHubUiState {

@@ -50,8 +50,8 @@
     <string name="vehicle_change_photo">Заменить фото</string>
     <string name="vehicle_remove_photo">Удалить фото</string>
     <string name="vehicle_photo_content">Фото транспорта</string>
-    <string name="vehicle_empty_message">Транспорт ещё не добавлен</string>
-    <string name="vehicle_empty_hint">Добавьте до 3 единиц транспорта для отслеживания стоимости бака.</string>
+    <string name="vehicle_empty_message">Ваш первый автомобиль</string>
+    <string name="vehicle_empty_hint">Добавьте один автомобиль бесплатно, чтобы рассчитать стоимость полного бака. С Premium можно отслеживать до 3 автомобилей.</string>
     <string name="vehicle_max_reached">Достигнут максимум — 3 транспорта</string>
     <string name="vehicle_select_station">Выберите АЗС</string>
     <string name="vehicle_station_option_format">%1$s — %2$s</string>

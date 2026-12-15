@@ -50,8 +50,8 @@
     <string name="vehicle_change_photo">Changer la photo</string>
     <string name="vehicle_remove_photo">Supprimer la photo</string>
     <string name="vehicle_photo_content">Photo du véhicule</string>
-    <string name="vehicle_empty_message">Aucun véhicule pour le moment</string>
-    <string name="vehicle_empty_hint">Ajoutez jusqu\'à 3 véhicules pour suivre le coût du plein.</string>
+    <string name="vehicle_empty_message">Votre premier véhicule</string>
+    <string name="vehicle_empty_hint">Ajoutez un véhicule gratuitement pour estimer le prix du plein. Avec Premium, suivez jusqu’à 3 véhicules.</string>
     <string name="vehicle_max_reached">Maximum de 3 véhicules atteint</string>
     <string name="vehicle_select_station">Sélectionner une station</string>
     <string name="vehicle_station_option_format">%1$s — %2$s</string>

@@ -16,6 +16,7 @@ import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.premium.AdmissionOutcome
 import com.anpfuel.domain.premium.VehicleAdmissionRefused
 import com.anpfuel.domain.model.Vehicle
+import com.anpfuel.domain.repository.VehicleInUseByShift
 import com.anpfuel.domain.rule.MaxRegisteredVehiclesRule
 import com.anpfuel.domain.valueobject.Cnpj
 import com.anpfuel.domain.valueobject.DomainId
@@ -83,6 +84,7 @@ data class VehicleUiState(
     val stationOptions: List<VehicleStationOptionUiModel> = emptyList(),
     val isLoadingStations: Boolean = false,
     val showDeleteConfirm: Boolean = false,
+    val deleteBlockedByShift: Boolean = false,
     val vehicleToDelete: DomainId? = null,
     val showPremiumRequired: Boolean = false,
     val canAddVehicle: Boolean = true,
@@ -419,18 +421,19 @@ class VehicleViewModel @Inject constructor(
 
     fun requestDeleteVehicle(vehicleId: DomainId) {
         _uiState.update {
-            it.copy(showDeleteConfirm = true, vehicleToDelete = vehicleId)
+            it.copy(showDeleteConfirm = true, vehicleToDelete = vehicleId, deleteBlockedByShift = false)
         }
     }
 
     fun dismissDeleteConfirm() {
         _uiState.update {
-            it.copy(showDeleteConfirm = false, vehicleToDelete = null)
+            it.copy(showDeleteConfirm = false, vehicleToDelete = null, deleteBlockedByShift = false)
         }
     }
 
     fun confirmDeleteVehicle() {
         val vehicleId = _uiState.value.vehicleToDelete ?: return
+        _uiState.update { it.copy(vehicleToDelete = null) }
         viewModelScope.launch {
             runCatching {
                 deleteVehicleUseCase(vehicleId)
@@ -439,6 +442,13 @@ class VehicleViewModel @Inject constructor(
                 dismissDeleteConfirm()
                 load()
             }.onFailure { error ->
+                if (error is CancellationException) throw error
+                if (error is VehicleInUseByShift) {
+                    _uiState.update {
+                        it.copy(showDeleteConfirm = false, deleteBlockedByShift = true, error = null, errorMessage = null)
+                    }
+                    return@onFailure
+                }
                 val appError = AppErrorResolver.fromThrowable(error)
                 _uiState.update {
                     it.copy(

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_hub_pending_shift">Offene Schicht</string>
+    <string name="driver_hub_review_shift">Schicht prüfen und beenden</string>
+    <string name="driver_hub_review_shift_body">Das Fahrzeug wurde entfernt. Beende diese Schicht, bevor du eine neue beginnst.</string>
+</resources>

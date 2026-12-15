@@ -42,6 +42,7 @@ class DriverHubScreenTest {
         onRefuel: (String) -> Unit = {},
         onCharge: (String) -> Unit = {},
         onWork: (String) -> Unit = {},
+        onReviewShift: (String) -> Unit = {},
         fontScale: Float = 1f,
     ) {
         val current = mutableStateOf(state)
@@ -62,6 +63,7 @@ class DriverHubScreenTest {
                         onOpenRefuel = onRefuel,
                         onOpenCharge = onCharge,
                         onOpenWork = onWork,
+                        onReviewShift = onReviewShift,
                     )
                 }
             }
@@ -69,6 +71,19 @@ class DriverHubScreenTest {
     }
 
     private fun text(id: Int): String = compose.activity.getString(id)
+
+    @Test fun removedVehicleOffersOnlyShiftReviewEvenWithAnEmptyGarage() {
+        val opened = mutableListOf<String>()
+        render(
+            DriverHubUiState(loading = false, removedShiftVehicleId = vehicle.id.value),
+            onReviewShift = { opened.add(it) },
+            fontScale = 1.4f,
+        )
+        compose.onNodeWithText(text(R.string.driver_hub_review_shift)).performScrollTo().performClick()
+        assertEquals(listOf(vehicle.id.value), opened)
+        compose.onNodeWithText(text(R.string.driver_hub_open_work)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.driver_hub_quick_refuel)).assertDoesNotExist()
+    }
 
     @Test fun firstUseOpensRealVehicleForm() {
         var opened = false
