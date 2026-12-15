@@ -1740,6 +1740,7 @@
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumSocial.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
           ],
           "context": {
@@ -1790,7 +1791,8 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumSocial.kt"
           ],
           "context": {
             "city": "sorriso-mt",
