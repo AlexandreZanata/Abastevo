@@ -81,7 +81,7 @@ impossible.
   pages keep Profile selected.
 - Color tests: light/dark text >= 4.5:1; accent and control boundary >= 3:1.
 
-## Actual checks
+## Original checks (October 2026)
 
 - `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain`
   PASS: 490 tests, 0 failures/errors/skips; lint 0 errors, 257 warnings (none in
@@ -94,13 +94,12 @@ impossible.
   lastUpdateTime `2026-10-24 08:46:13`. firstInstallTime remained
   `2026-10-05 16:00:02` (no data clear). No settings change or UI automation.
 
-## Limits and manual review
+## Scope of the original checks and manual review
 
-- The purchase flow is tested on the JVM only. No Play Console product, license
-  tester or sandbox purchase has been run, and the backend verify/restore with
-  `provider` and `store_offers` is built separately. Until the server lists a
-  Play offer the app shows no purchase button. The management page does not
-  confirm cancellation, renewal or restoration.
+- The original JVM checks did not exercise Play Console, a license tester or
+  live verification. Until the server lists a Play offer the app shows no
+  purchase button. The management page does not confirm cancellation, renewal
+  or restoration.
 - No release or production certification is claimed.
 - Rendered screenshots were not captured in this environment. Previews exist for
   Premium, management and both entry variants; rendered light/dark/dynamic,
@@ -134,8 +133,11 @@ BUC-STORE-01/02/04). Code: `PremiumViewModel` (app), the store use cases in
    automatic renewal and when to cancel through Google Play before the
    trial action. No store sheet opens without an explicit tap. Other
    introductory and prepaid offers stay hidden.
-3. Subscribe opens the Play sheet with the offer's `account_binding` as
-   `obfuscatedAccountId`. A purchased result is sent to
+3. Subscribe first checks Play ownership, even on a newly opened page. The
+   button stays busy during the check. Only an empty result and a still-valid
+   plan for the same account can open the Play sheet. An error or an unknown
+   product cannot prove the account is clear. The sheet uses the offer's
+   `account_binding` as `obfuscatedAccountId`. A purchased result is sent to
    `/v1/premium/purchases/verify`, signed by the device key bound to the
    account, with a fresh lowercase UUID `operation_id` that a retry of the same
    attempt reuses. Only the returned status changes the page and the status
@@ -146,6 +148,18 @@ BUC-STORE-01/02/04). Code: `PremiumViewModel` (app), the store use cases in
 5. On every app start (`MainActivity`, STARTED), purchased but unacknowledged
    subscriptions are sent to verify again, so a server outage never loses a
    purchase. Nothing leaves the device when none exists.
+6. A pending payment grants nothing and bypasses the 60-second display
+   cache. A successful HTTP response can still carry a pending status
+   on refresh, verification or restore. It must not trigger a success
+   notice. Receipts need not contain offers. If there was no previous
+   catalog, use the first valid one from the same owner's status refresh.
+   If the pre-check or restore finds it, a later purchased callback can
+   resume verification only for the same owner, explicit account binding
+   and product catalog. A verified subscription clears the pending notice
+   even if an older restore result arrives later. A new attempt after an
+   abandoned payment requires both a fresh eligible server status for
+   the same account and products and a successful empty Play query. A
+   change in plan order or management URL does not change product identity.
 
 | State | Shown as |
 | --- | --- |
