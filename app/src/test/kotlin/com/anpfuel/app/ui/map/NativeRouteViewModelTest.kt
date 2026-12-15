@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.map
 
 import androidx.lifecycle.SavedStateHandle
+import com.anpfuel.data.map.RouteEntranceRepository
 import com.anpfuel.domain.routing.*
 import com.anpfuel.maps.engine.MapEngine
 import io.mockk.*
@@ -150,4 +151,116 @@ class NativeRouteViewModelTest {
         assertNull(vm.ui.value.destination)
     }
 
+    @Test fun `invalid native distance or ETA cannot present an estimate or enable guidance`() = runTest {
+        for (invalid in listOf(
+            preview.copy(distanceMeters = Double.NaN),
+            preview.copy(distanceMeters = Double.POSITIVE_INFINITY),
+            preview.copy(distanceMeters = -1.0),
+            preview.copy(seconds = -1),
+        )) {
+            val engine = mockk<MapEngine>(relaxed = true)
+            every { engine.buildRoute(any(), any()) } answers {
+                secondArg<(NativeRouteResult) -> Unit>()(NativeRouteResult.Ready(invalid))
+                true
+            }
+            val vm = NativeRouteViewModel(engine, SavedStateHandle())
+            vm.restorePlan(listOf(start, end), emptySet())
+            vm.build("pt")
+            assertNull(vm.ui.value.preview)
+            assertEquals("invalid-estimate", vm.ui.value.error)
+            assertFalse(vm.ui.value.building)
+        }
+    }
+
+    @Test fun `a rejected route cannot later replace the failure with a stale preview`() = runTest {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val callback = slot<(NativeRouteResult) -> Unit>()
+        every { engine.buildRoute(any(), capture(callback)) } returns false
+        val vm = NativeRouteViewModel(engine, SavedStateHandle())
+        vm.restorePlan(listOf(start, end), emptySet())
+        vm.build("pt")
+        callback.captured(NativeRouteResult.Ready(preview))
+        assertNull(vm.ui.value.preview)
+        assertEquals("not-ready", vm.ui.value.error)
+    }
+
+    @Test fun `invalid destination never requests a position`() = runTest {
+        val vm = NativeRouteViewModel(mockk(relaxed = true), SavedStateHandle())
+        vm.prepareDestination(end.copy(longitude = 181.0))
+        assertNull(vm.ui.value.destination)
+        assertEquals("invalid", vm.ui.value.error)
+        vm.buildFromCurrentLocation("pt") { error("Unexpected location read") }
+        runCurrent()
+    }
+
+    @Test fun `the fresh fix waits for reviewed access and a replaced station cannot redirect routing`() = runTest {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val request = slot<NativeRouteRequest>()
+        every { engine.buildRoute(capture(request), any()) } returns true
+        val repository = mockk<RouteEntranceRepository>()
+        val delayed = CompletableDeferred<RoutePoint?>()
+        val stationB = end.copy(latitude = -25.425, label = "Another station")
+        val entrance = stationB.copy(longitude = -49.261, approximateEntrance = false)
+        coEvery { repository.find("a", end, false) } coAnswers { delayed.await() }
+        coEvery { repository.find("b", stationB, true) } coAnswers {
+            kotlinx.coroutines.delay(150)
+            entrance
+        }
+        val vm = NativeRouteViewModel(engine, SavedStateHandle(), repository)
+        vm.prepareDestination(end, stationUuid = "a")
+        vm.buildFromCurrentLocation("pt") { start }
+        runCurrent()
+        assertNull(vm.ui.value.externalStationUri())
+        vm.prepareDestination(stationB, stationUuid = "b", community = true)
+        vm.buildFromCurrentLocation("pt") { start }
+        delayed.complete(end)
+        runCurrent()
+        verify(exactly = 0) { engine.buildRoute(any(), any()) }
+        advanceTimeBy(151)
+        assertEquals(listOf(start, entrance), request.captured.points)
+        assertEquals("geo:-25.425,-49.261?q=-25.425,-49.261", vm.ui.value.externalStationUri())
+        verify(exactly = 1) { engine.buildRoute(any(), any()) }
+        vm.point(RouteInputSlot.DESTINATION, end)
+        assertNull(vm.ui.value.externalStationUri())
+        vm.cancel()
+    }
+
+    @Test fun `offline station routes still work and private destinations never query geometry`() = runTest {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val repository = mockk<RouteEntranceRepository>()
+        val request = slot<NativeRouteRequest>()
+        every { engine.buildRoute(capture(request), any()) } returns true
+        coEvery { repository.find("a", end, false) } returns null
+        val vm = NativeRouteViewModel(engine, SavedStateHandle(), repository)
+        vm.prepareDestination(end, stationUuid = "a")
+        vm.buildFromCurrentLocation("pt") { start }
+        runCurrent()
+        assertEquals(listOf(start, end), request.captured.points)
+        assertTrue(vm.ui.value.destination!!.approximateEntrance)
+        vm.prepareDestination(end, tripAvoid = emptySet(), stationUuid = "a")
+        runCurrent()
+        assertNull(vm.ui.value.externalStationUri())
+        vm.prepareDestination(end)
+        runCurrent()
+        assertNull(vm.ui.value.externalStationUri())
+        coVerify(exactly = 1) { repository.find(any(), any(), any()) }
+        vm.cancel()
+    }
+
+    @Test fun `returning to a recreated map keeps the public entrance without a fix or an invented preview`() = runTest {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val saved = SavedStateHandle()
+        val original = NativeRouteViewModel(engine, saved)
+        val entrance = end.copy(approximateEntrance = false)
+        original.prepareDestination(entrance, stationUuid = "a")
+        original.fail("no-permission")
+        val restored = NativeRouteViewModel(engine, saved)
+        assertEquals(entrance, restored.ui.value.destination)
+        assertNull(restored.ui.value.origin)
+        assertNull(restored.ui.value.preview)
+        assertEquals("geo:-25.42,-49.26?q=-25.42,-49.26", restored.ui.value.externalStationUri())
+        verify(exactly = 0) { engine.buildRoute(any(), any()) }
+        restored.point(RouteInputSlot.DESTINATION, start)
+        assertNull(NativeRouteViewModel(engine, saved).ui.value.externalStationUri())
+    }
 }

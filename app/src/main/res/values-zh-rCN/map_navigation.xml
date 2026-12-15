@@ -1,0 +1,10 @@
+<resources>
+    <string name="map_route_external">使用其他地图应用打开</string>
+    <string name="map_route_browser">在浏览器中打开 Google 地图</string>
+    <string name="map_route_no_handler">没有可用的地图应用或浏览器。</string>
+    <string name="map_route_checking_entrance">正在检查加油站入口…</string>
+    <string name="map_route_approximate">目的地位置为近似值，请确认道路通往加油站的入口。</string>
+    <string name="map_route_denied">未获得定位权限。请编辑路线以选择起点。</string>
+    <string name="map_route_invalid">请选择有效的起点和不同的终点。</string>
+    <string name="map_route_missing">此路线需要更多离线地图，请联网下载。</string>
+</resources>

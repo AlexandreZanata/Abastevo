@@ -1,0 +1,10 @@
+<resources>
+    <string name="map_route_external">Ouvrir dans une autre appli GPS</string>
+    <string name="map_route_browser">Ouvrir Google Maps dans le navigateur</string>
+    <string name="map_route_no_handler">Aucune appli de navigation ni aucun navigateur disponible.</string>
+    <string name="map_route_checking_entrance">Vérification de l’entrée de la station…</string>
+    <string name="map_route_approximate">Destination approximative. Vérifiez l’accès routier à la station.</string>
+    <string name="map_route_denied">Localisation refusée. Modifiez le trajet pour choisir le départ.</string>
+    <string name="map_route_invalid">Choisissez un point de départ valide et une destination différente.</string>
+    <string name="map_route_missing">Il manque des cartes hors ligne. Connectez-vous pour les télécharger.</string>
+</resources>
