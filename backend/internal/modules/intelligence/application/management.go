@@ -277,6 +277,7 @@ type KPIValueView struct {
 	Denominator         int64  `json:"denominator"`
 	ApprovedCount       int    `json:"approved_count"`
 	PendingCount        int    `json:"pending_count"`
+	PendingCentavos     string `json:"pending_centavos,omitempty"`
 	ExcludedCount       int    `json:"excluded_count"`
 	SampleSmall         bool   `json:"sample_small"`
 	MethodVersion       string `json:"method_version"`
@@ -299,6 +300,7 @@ type PriceComparisonView struct {
 }
 
 type KPIOverviewView struct {
+	DimensionID      string                `json:"dimension_id,omitempty"`
 	Dimension        string                `json:"dimension"`
 	IncludePending   bool                  `json:"include_pending"`
 	Registry         []intel.IndicatorSpec `json:"registry"`

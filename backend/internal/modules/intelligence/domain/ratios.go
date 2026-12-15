@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 )
 
@@ -75,6 +76,7 @@ func ComputeDistanceConsumption(intervals []RatioInterval) ConsumptionSummary {
 		return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonNoClosedInterval}
 	}
 	var sumDist, sumQty, sumCost int64
+	var included int
 	products := map[string]bool{}
 	for _, iv := range intervals {
 		if iv.Product == "CNG" {
@@ -83,6 +85,10 @@ func ComputeDistanceConsumption(intervals []RatioInterval) ConsumptionSummary {
 		if iv.DistanceM <= 0 || iv.QuantityMilli <= 0 {
 			continue
 		}
+		if iv.CostCentavos < 0 || sumDist > math.MaxInt64-iv.DistanceM || sumQty > math.MaxInt64-iv.QuantityMilli || sumCost > math.MaxInt64-iv.CostCentavos {
+			return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonMethodUnsupported}
+		}
+		included++
 		products[iv.Product] = true
 		sumDist += iv.DistanceM
 		sumQty += iv.QuantityMilli
@@ -95,6 +101,12 @@ func ComputeDistanceConsumption(intervals []RatioInterval) ConsumptionSummary {
 		return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonNoClosedInterval}
 	}
 	kmPerUnitRat := new(big.Rat).SetFrac64(sumDist, sumQty).RatString()
+	scaledCost := new(big.Int).Mul(big.NewInt(sumCost), big.NewInt(1000))
+	scaledCost.Add(scaledCost, big.NewInt(sumDist/2))
+	rounded := scaledCost.Quo(scaledCost, big.NewInt(sumDist))
+	if !rounded.IsInt64() {
+		return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonMethodUnsupported}
+	}
 	return ConsumptionSummary{
 		Status:            "COMPUTED",
 		DistanceM:         sumDist,
@@ -103,9 +115,9 @@ func ComputeDistanceConsumption(intervals []RatioInterval) ConsumptionSummary {
 		KmPerUnitRat:      kmPerUnitRat,
 		KmPerUnit2DP:      formatScaled2DP(sumDist, 1, sumQty),
 		LitresPer100Km2DP: formatScaled2DP(sumQty, 100, sumDist),
-		CentsPerKmRounded: roundHalfUpBig(new(big.Int).Mul(big.NewInt(sumCost), big.NewInt(1000)), big.NewInt(sumDist)),
-		SampleCount:       len(intervals),
-		SmallSample:       len(intervals) < 3,
+		CentsPerKmRounded: rounded.Int64(),
+		SampleCount:       included,
+		SmallSample:       included < 3,
 	}
 }
 

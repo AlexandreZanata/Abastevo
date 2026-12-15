@@ -27032,7 +27032,13 @@ paths:
       - enterprise-organizations
       operationId: enterpriseIntelligenceKPIsOverview
       summary: Read versioned KPI overview and price comparisons
-      description: Computes and returns IND-001..IND-020 snapshots and fueling price comparisons under kpi.dashboard.read.
+      description: >-
+        Returns IND-001..IND-020 under kpi.dashboard.read. For ASSET and UNIT, supply the
+        identifier of a resource of this organization. The query uses the original cost
+        allocation and the reporting day of the purchase or closing fill. Scoped queries
+        return INSUFFICIENT_DATA without a display value for indicators without reliable
+        attribution. Amounts are approved by default. include_pending adds explicitly
+        labeled submitted and in-review costs only. Consumption always requires approval.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -27054,7 +27060,12 @@ paths:
               $ref: '#/components/schemas/EnterpriseF6KPIOverviewRequest'
       responses:
         '200':
-          description: KPI overview and comparisons.
+          description: >-
+            overview includes dimension, optional dimension_id, include_pending, registry,
+            values and price_comparisons. Computed values carry display_value as a decimal
+            string, unit, method_version, approved_count, pending_count and excluded_count.
+            Cost indicators include pending_centavos as a separate integer string.
+            Unavailable indicators carry insufficiency_reason instead of display_value.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -54141,11 +54152,18 @@ components:
       type: object
       additionalProperties: false
       properties:
-        dimension: {type: string}
-        dimension_id: {type: string}
-        period_start: {type: string}
-        period_end: {type: string}
-        include_pending: {type: boolean}
+        dimension: {type: string, enum: [ORG, UNIT, ASSET], default: ORG}
+        dimension_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        period_start: {type: string, format: date}
+        period_end: {type: string, format: date}
+        include_pending: {type: boolean, default: false}
+      oneOf:
+      - properties:
+          dimension: {enum: [ORG]}
+        not: {required: [dimension_id]}
+      - required: [dimension, dimension_id]
+        properties:
+          dimension: {enum: [ASSET, UNIT]}
     EnterpriseF6FindingDecideRequest:
       type: object
       additionalProperties: false

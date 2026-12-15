@@ -1,0 +1,78 @@
+-- name: ReviewedCosts :many
+-- One row per signed cost origin, using only decisions available at the
+-- requested cutoff. A receipt never doubles as a second operating cost.
+WITH params AS (
+ SELECT sqlc.arg(org_id)::text::uuid AS org_id,COALESCE(sqlc.narg(cutoff)::timestamptz,statement_timestamp()) AS cutoff,
+ NULLIF(sqlc.arg(first_day)::text,'')::date AS first_day,NULLIF(sqlc.arg(last_day)::text,'')::date AS last_day
+)
+SELECT e.id::text AS id,e.origin_kind,COALESCE(d.category,e.category)::text AS category,
+ COALESCE(e.asset_id::text,'')::text AS asset_id,e.reporting_day::text AS reporting_day,e.occurred_at,
+ COALESCE(d.paid_centavos,e.paid_centavos)::bigint AS paid_centavos,
+ COALESCE(d.company_centavos,e.company_centavos)::bigint AS company_centavos,
+ COALESCE(d.state,f.state,e.review_state)::text AS review_state,COALESCE(e.unit_id::text,'')::text AS unit_id
+FROM params p JOIN org_expenses e ON e.org_id=p.org_id
+LEFT JOIN LATERAL (
+ SELECT h.category,h.paid_centavos,h.company_centavos,h.state FROM org_expense_review_entries h
+ WHERE e.origin_kind='DIRECT' AND (h.org_id,h.expense_id)=(e.org_id,e.id) AND h.recorded_at<=p.cutoff
+ ORDER BY h.sequence DESC LIMIT 1
+) d ON true
+LEFT JOIN LATERAL (
+ SELECT h.state FROM org_fueling_review_entries h
+ WHERE e.origin_kind='FUELING' AND (h.org_id,h.fueling_id,h.revision)=(e.org_id,e.fueling_id,e.source_revision) AND h.recorded_at<=p.cutoff
+ ORDER BY h.sequence DESC LIMIT 1
+) f ON true
+WHERE e.received_at<=p.cutoff AND e.occurred_at<=p.cutoff
+ AND (p.first_day IS NULL OR e.reporting_day>=p.first_day) AND (p.last_day IS NULL OR e.reporting_day<=p.last_day)
+UNION ALL
+SELECT x.id::text,x.origin_kind,x.category,COALESCE(x.asset_id::text,'')::text,x.reporting_day::text,x.occurred_at,
+ x.paid_centavos,x.company_centavos,x.review_state,COALESCE(x.unit_id::text,'')::text
+FROM params p JOIN org_operating_cost_entries x ON x.org_id=p.org_id
+WHERE x.operating_cost AND x.created_at<=p.cutoff AND x.occurred_at<=p.cutoff
+ AND (p.first_day IS NULL OR x.reporting_day>=p.first_day) AND (p.last_day IS NULL OR x.reporting_day<=p.last_day);
+
+-- name: FuelMeasurements :many
+-- Do not filter out pending, invalid or unmeasured fuelings before checking
+-- intervals. The entire span must be proven. Internal stock has no linked
+-- fleet reading and therefore breaks a span but still contributes volume.
+SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,f.quantity,f.paid_centavos,
+ f.fill,h.state,f.occurred_at,f.occurred_submicro,
+ COALESCE(r.value,0)::bigint AS reading,
+ COALESCE(org_meter_reading_segment(f.org_id,f.meter_id,f.reading_id)::text,'')::text AS segment_id,
+ COALESCE(m.kind='ODOMETER' AND org_meter_reading_state(f.org_id,f.meter_id,f.reading_id)='VALID',false)::boolean AS valid_reading,
+ COALESCE(h.fuel_entered_tank,true)::boolean AS entered_tank,
+ COALESCE((SELECT count(*)=1 AND bool_and(t.unit='L') FROM org_asset_tanks t
+  WHERE (t.org_id,t.asset_id)=(f.org_id,f.asset_id) AND t.role<>'ADDITIVE'),false)::boolean AS single_tank,
+ NOT EXISTS(SELECT 1 FROM org_fueling_warnings w WHERE (w.org_id,w.fueling_id,w.revision)=(f.org_id,f.id,f.revision)
+  AND w.code='PRODUCT_NOT_ACCEPTED') AS compatible,
+ e.reporting_day::text AS reporting_day,COALESCE(e.unit_id::text,'')::text AS unit_id
+FROM org_fuelings f
+JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
+JOIN LATERAL (
+ SELECT a.state,a.fuel_entered_tank FROM org_fueling_review_entries a
+ WHERE (a.org_id,a.fueling_id,a.revision)=(f.org_id,f.id,f.revision) ORDER BY a.sequence DESC LIMIT 1
+) h ON true
+LEFT JOIN org_meter_readings r ON (r.org_id,r.meter_id,r.id)=(f.org_id,f.meter_id,f.reading_id)
+LEFT JOIN org_meters m ON (m.org_id,m.id)=(f.org_id,f.meter_id)
+WHERE f.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR f.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
+UNION ALL
+SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_centavos,x.fill,x.review_state,
+ x.occurred_at,0::smallint,0::bigint,''::text,false,true,false,true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
+FROM org_internal_fuelings x WHERE x.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR x.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND x.product<>'ARLA_32' AND x.occurred_at<=statement_timestamp()
+ORDER BY asset_id,occurred_at,occurred_submicro,id;
+
+-- name: PendingTripCount :one
+SELECT count(*) FROM (
+ SELECT DISTINCT ON (h.trip_id) h.state FROM org_trip_review_entries h
+ WHERE h.org_id=sqlc.arg(org_id)::text::uuid ORDER BY h.trip_id,h.sequence DESC
+) x WHERE x.state IN ('SUBMITTED','IN_REVIEW');
+
+-- name: KnownKPIDimension :one
+SELECT EXISTS (
+ SELECT 1 FROM org_units u WHERE sqlc.arg(dimension)::text='UNIT'
+ AND (u.org_id,u.id)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(dimension_id)::text::uuid)
+ UNION ALL
+ SELECT 1 FROM org_assets a WHERE sqlc.arg(dimension)::text='ASSET'
+ AND (a.org_id,a.id)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(dimension_id)::text::uuid)
+)::boolean;
