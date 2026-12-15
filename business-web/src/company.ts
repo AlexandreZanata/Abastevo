@@ -39,6 +39,16 @@ function organization(raw: unknown): Organization {
       v.state === 'SUSPENDED' && !reason || reason && !['SUSPENDED','ARCHIVED'].includes(v.state)) throw new ApiError('denied');
   return {...result, state:v.state as OrganizationState, reason};
 }
+/** B-BR-EMP-644: names only; a suspended access cannot be opened. */
+function suspendedNames(raw: unknown): string[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > 20) throw new ApiError('denied');
+  return raw.map(v => { const name = record(v).name; if (typeof name !== 'string' || !name.trim() || name.length > 240) throw new ApiError('denied'); return name; });
+}
+export function suspendedNotice(names: string[]): string {
+  return names.length === 0 ? '' : names.length === 1 ? 'Seu acesso a '+names[0]+' está suspenso. Fale com o responsável pela empresa.' :
+    'Seu acesso está suspenso em: '+names.join(', ')+'. Fale com o responsável por cada empresa.';
+}
 export class CurrentMemberships implements MembershipSource {
   #memberships = new Map<string, string>();
   #account = '';
@@ -47,11 +57,12 @@ export class CurrentMemberships implements MembershipSource {
   async list(accountId: string, signal: AbortSignal): Promise<MembershipSnapshot> {
     this.#memberships.clear(); this.#account = '';
     const organizations: Organization[] = [];
-    let after = '';
+    let after = '', suspended: string[] = [];
     // A corrupt/cyclic/oversized directory must fail closed, never retain a partial list.
     for (let page = 0; page < 100; page++) {
       const raw = await this.api.privatePost('/v1/org-access/contexts/list', { limit: 100, ...(after ? { after_org_id: after } : {}) }, signal);
       if (raw.account_id !== accountId || !Array.isArray(raw.organizations) || raw.organizations.length > 100 || typeof raw.next_after_org_id !== 'string') throw new ApiError('denied');
+      if (after === '') suspended = suspendedNames(raw.suspended_memberships);
       for (const item of raw.organizations) {
         const value = organization(item);
         if (organizations.some(o => o.id === value.id || o.membershipId === value.membershipId) || value.id <= after || organizations.length > 0 && value.id <= organizations.at(-1)!.id) throw new ApiError('denied');
@@ -62,7 +73,7 @@ export class CurrentMemberships implements MembershipSource {
         if (signal.aborted) throw new ApiError('cancelled');
         this.#account = accountId;
         this.#memberships = new Map(organizations.map(o => [o.id, o.membershipId]));
-        return { accountId, organizations };
+        return { accountId, organizations, suspended };
       }
       if (!isUuid(next) || next <= after || raw.organizations.some(o => String(record(o).id) > next)) throw new ApiError('denied');
       after = next;

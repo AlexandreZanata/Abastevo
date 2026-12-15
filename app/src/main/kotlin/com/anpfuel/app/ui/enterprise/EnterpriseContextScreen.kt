@@ -725,12 +725,13 @@ private fun ContextChooser(
         }
         ContextStatus(state, connected, catalog = true)
         if (!state.signedIn) Text(stringResource(R.string.enterprise_context_sign_in))
-        else if (state.contexts.isEmpty() && state.nextAfterOrganizationId == null && state.catalogConfirmed && !state.busy) Text(stringResource(R.string.enterprise_context_empty))
+        else if (state.contexts.isEmpty() && state.suspended.isEmpty() && state.nextAfterOrganizationId == null && state.catalogConfirmed && !state.busy) Text(stringResource(R.string.enterprise_context_empty))
         for (context in state.contexts) ContextOption(
             context,
             connected && state.signedIn && !state.busy,
             onSelect = { if (beforeContextChange()) viewModel.select(context, renderedEpoch) },
         )
+        state.suspended.forEach { SuspendedAccess(it) }
         Button(
             onClick = { if (beforeContextChange()) viewModel.refresh(renderedEpoch) },
             enabled = connected && state.signedIn && !state.busy,
@@ -778,6 +779,17 @@ internal fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, 
             enabled = enabled,
             modifier = Modifier.fillMaxWidth().testTag("enterprise-context-option-${context.partition.organizationId}"),
         ) { Text(stringResource(R.string.enterprise_context_select, context.organizationName)) }
+    }
+}
+
+/** B-BR-EMP-644: the company that suspended this access is named, and nothing here can open it. */
+@Composable
+internal fun SuspendedAccess(organizationName: String) {
+    ContextCard {
+        Column(Modifier.testTag("enterprise-context-suspended").semantics(mergeDescendants = true) {}) {
+            Text(organizationName, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.enterprise_context_access_suspended))
+        }
     }
 }
 

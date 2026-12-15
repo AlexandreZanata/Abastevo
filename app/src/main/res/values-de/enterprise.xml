@@ -68,6 +68,7 @@
     <string name="enterprise_context_home">Unternehmensmodus</string>
     <string name="enterprise_context_current">Sie befinden sich in %1$s</string>
     <string name="enterprise_context_suspended">Unternehmen gesperrt</string>
+    <string name="enterprise_context_access_suspended">Ihr Zugang zu diesem Unternehmen ist gesperrt. Wenden Sie sich an das Unternehmen.</string>
     <string name="enterprise_context_archived">Unternehmen archiviert</string>
     <string name="enterprise_context_setup">Einrichtung ausstehend</string>
     <string name="enterprise_context_reason_billing">Sperrgrund: Abrechnung</string>

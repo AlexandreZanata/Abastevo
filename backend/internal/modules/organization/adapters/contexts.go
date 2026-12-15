@@ -36,6 +36,9 @@ type AccountContextStore struct {
 	Settings     app.SettingsIntakeRepository
 }
 
+// suspendedNoticeLimit bounds the names of suspended memberships in one list.
+const suspendedNoticeLimit = 20
+
 var _ app.AccountContextReader = (*AccountContextStore)(nil)
 
 func (s *AccountContextStore) ready() bool {
@@ -250,6 +253,12 @@ func (s *AccountContextStore) ListAccountContexts(ctx context.Context, actor app
 		if e != nil {
 			return e
 		}
+		var suspended []string
+		if after == "" {
+			if suspended, e = q.New(tx).ListSuspendedAccountOrgs(ctx, q.ListSuspendedAccountOrgsParams{AccountID: actor.AccountID, RowLimit: suspendedNoticeLimit}); e != nil {
+				return e
+			}
+		}
 		if _, e = tx.Exec(ctx, `SELECT set_config('anpfuel.account_context','',true)`); e != nil {
 			return e
 		}
@@ -270,6 +279,18 @@ func (s *AccountContextStore) ListAccountContexts(ctx context.Context, actor app
 				return e
 			}
 			result.Organizations = append(result.Organizations, view.Organization)
+		}
+		for _, org := range suspended {
+			if _, e := contextScope(ctx, tx, org); e != nil {
+				return e
+			}
+			meta, e := q.New(tx).GetRoot(ctx, org)
+			if e != nil {
+				return e
+			}
+			if d.State(meta.State) != d.Closed {
+				result.SuspendedNames = append(result.SuspendedNames, meta.DisplayName)
+			}
 		}
 		_, e = contextProof(ctx, tx, actor)
 		return e

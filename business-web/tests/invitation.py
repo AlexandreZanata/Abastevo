@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Local-only Chromium check of a handed-over invitation link with synthetic data."""
 import argparse
+import json
 import threading
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -62,6 +64,35 @@ def exercise(browser, origin, screenshots):
     expect(page.locator("#invitation-title")).to_be_focused()
     expect(page.locator("#workspace")).to_be_visible()
     assert "AIN1" not in page.url
+    context.close()
+
+    # A suspended access names its company and offers nothing to open.
+    class Suspended(Synthetic):
+        def answer(self, path, body, csrf):
+            status, value = super().answer(path, body, csrf)
+            if path == "/v1/org-access/contexts/list":
+                value = {**value, "organizations": [], "suspended_memberships": [{"name": "Empresa sintética de nome bastante comprido para telas pequenas"}]}
+            return status, value
+
+    context = browser.new_context(viewport={"width": 360, "height": 900})
+    page = context.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    api = Suspended([])
+
+    def route(r):
+        status, body = api.answer(urlparse(r.request.url).path, r.request.post_data_json or {}, r.request.headers.get("x-csrf", ""))
+        r.fulfill(status=status, headers={"Content-Type": "application/json", "Cache-Control": "no-store"}, body=json.dumps(body))
+
+    page.route("**/v1/**", route)
+    page.goto(origin + "/empresas/")
+    page.locator("#account-key").fill("synthetic-account-key")
+    page.locator("#account-key").press("Enter")
+    notice = page.locator("#suspended-access")
+    expect(notice).to_contain_text("está suspenso. Fale com o responsável pela empresa.")
+    expect(page.locator("#organization-open")).to_be_disabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if screenshots:
+        page.screenshot(path=screenshots / "suspended-360-light.png", full_page=True)
     assert not errors, errors
     context.close()
 

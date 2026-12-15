@@ -49,9 +49,13 @@ data class EnterpriseContextSummary(
 }
 
 /** One bounded scan page. An empty eligible page can still have another scanned reference. */
-class EnterpriseContextPage(contexts: List<EnterpriseContextSummary>, val nextAfterOrganizationId: String? = null) {
+class EnterpriseContextPage(contexts: List<EnterpriseContextSummary>, val nextAfterOrganizationId: String? = null, suspended: List<String> = emptyList()) {
     val contexts: List<EnterpriseContextSummary> = contexts.toList()
+    /** B-BR-EMP-644: names of the companies that suspended this account's access; display only, nothing can be opened with them. */
+    val suspended: List<String> = suspended.toList()
     init {
+        require(this.suspended.size <= 20 && this.suspended.all { name ->
+            name.isNotBlank() && name.codePointCount(0, name.length) <= 120 && name.none { it.isISOControl() } }) { "Invalid enterprise context page" }
         val first = this.contexts.firstOrNull()?.partition
         require(this.contexts.size <= 100 && this.contexts.map { it.partition.organizationId }.distinct().size == this.contexts.size &&
             this.contexts.all { first != null && it.partition.ownerAccount == first.ownerAccount && it.partition.origin == first.origin }) { "Invalid enterprise context page" }

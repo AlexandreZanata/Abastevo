@@ -44396,10 +44396,26 @@ components:
           - enum:
             - ''
           - $ref: '#/components/schemas/EnterpriseUUID'
+        suspended_memberships:
+          type: array
+          maxItems: 20
+          description: Additive B-BR-EMP-644 notice on the first page. Names the companies that suspended this
+            account's membership; they cannot be opened and carry no identifier.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - name
+            properties:
+              name:
+                type: string
+                maxLength: 120
+                example: Synthetic company
       example:
         account_id: 7b0e2a54-0000-4000-8000-000000000101
         organizations: []
         next_after_org_id: ''
+        suspended_memberships: []
     EnterpriseAccountContextGrant:
       type: object
       additionalProperties: false

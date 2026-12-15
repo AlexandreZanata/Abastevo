@@ -2,7 +2,7 @@ import { CompanyApi, type SessionPort } from './api.js';
 import { CompanyController, unavailableMemberships, type MembershipSource, type Phase, type State } from './controller.js';
 import { CREATE, HOME, LOGIN, organizationPath, setupPath, route } from './model.js';
 import { mountOverview } from './overview.js';
-import { CurrentMemberships, orgNotice } from './company.js';
+import { CurrentMemberships, orgNotice, suspendedNotice } from './company.js';
 import { EmployeeAccessApi } from './employees.js';
 import { mountEmployeeAccess } from './panel.js';
 import { mountRolePanel } from './rolepanel.js';
@@ -208,6 +208,9 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     select.disabled = busy || state.organizations.length === 0;
     el<HTMLButtonElement>('organization-open').disabled = select.disabled;
     el('organization-help').textContent = state.organizations.length > 0 ? 'Seu acesso é confirmado a cada troca.' : 'Seus acessos aparecerão aqui.';
+    const suspended = suspendedNotice(state.suspended ?? []);
+    el('suspended-access').hidden = !suspended;
+    el('suspended-access').textContent = suspended;
     el('retry-button').hidden = !['empty', 'denied', 'unavailable'].includes(state.phase);
     el('home-link').hidden = !['not-found', 'denied'].includes(state.phase);
     const notice = state.selected ? orgNotice(state.selected) : '';

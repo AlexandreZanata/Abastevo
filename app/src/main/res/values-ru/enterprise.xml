@@ -68,6 +68,7 @@
     <string name="enterprise_context_home">Режим компании</string>
     <string name="enterprise_context_current">Вы в компании %1$s</string>
     <string name="enterprise_context_suspended">Работа компании приостановлена</string>
+    <string name="enterprise_context_access_suspended">Ваш доступ к этой компании приостановлен. Обратитесь в компанию.</string>
     <string name="enterprise_context_archived">Компания в архиве</string>
     <string name="enterprise_context_setup">Настройка не завершена</string>
     <string name="enterprise_context_reason_billing">Причина приостановки: оплата</string>

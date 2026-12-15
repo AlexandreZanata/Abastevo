@@ -68,6 +68,7 @@
     <string name="enterprise_context_home">Modo empresa</string>
     <string name="enterprise_context_current">Você está em %1$s</string>
     <string name="enterprise_context_suspended">Empresa suspensa</string>
+    <string name="enterprise_context_access_suspended">Seu acesso a esta empresa está suspenso. Fale com a empresa.</string>
     <string name="enterprise_context_archived">Empresa arquivada</string>
     <string name="enterprise_context_setup">Configuração pendente</string>
     <string name="enterprise_context_reason_billing">Motivo da suspensão: cobrança</string>

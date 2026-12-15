@@ -239,6 +239,20 @@ class EnterpriseContextFlowTest {
         assertEquals(false, CompanyModeEntryRule.linkToRecord(flow.state.value))
     }
 
+    @Test fun `a suspended access is named by the first page only and never becomes a context`() = runTest {
+        val gateway = Gateway().apply { page = EnterpriseAccessResult.Ok(EnterpriseContextPage(listOf(summary()), a, listOf("Synthetic company B"))) }
+        val flow = EnterpriseContextFlow(gateway, local(gateway, Memory()))
+        flow.refresh()
+        assertEquals(listOf("Synthetic company B"), flow.state.value.suspended)
+        gateway.page = EnterpriseAccessResult.Ok(EnterpriseContextPage(listOf(summary(b))))
+        flow.loadMore()
+        assertEquals(listOf(summary(b)) to listOf("Synthetic company B"), flow.state.value.contexts to flow.state.value.suspended)
+        flow.refresh()
+        assertTrue(flow.state.value.suspended.isEmpty())
+        assertFalse(flow.state.value.toString().contains("Synthetic"))
+        assertThrows(IllegalArgumentException::class.java) { EnterpriseContextPage(emptyList(), suspended = listOf(" ")) }
+    }
+
     @Test fun `bounded pages continue empty scans and reject backward cursors without accumulating`(): Unit = runTest {
         val gateway = Gateway().apply { page = EnterpriseAccessResult.Ok(EnterpriseContextPage(emptyList(), a)) }
         val flow = EnterpriseContextFlow(gateway, local(gateway, Memory()))

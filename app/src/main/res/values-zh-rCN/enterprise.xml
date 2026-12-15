@@ -68,6 +68,7 @@
     <string name="enterprise_context_home">企业模式</string>
     <string name="enterprise_context_current">您当前位于 %1$s</string>
     <string name="enterprise_context_suspended">企业已暂停</string>
+    <string name="enterprise_context_access_suspended">你对该企业的访问已被暂停。请联系企业。</string>
     <string name="enterprise_context_archived">企业已归档</string>
     <string name="enterprise_context_setup">尚未完成设置</string>
     <string name="enterprise_context_reason_billing">暂停原因：账单</string>

@@ -34,6 +34,8 @@ data class EnterpriseContextState(
     val accessEndedLocked: Boolean = false,
     /** A bounded list replaces each page, but an empty later page cannot disprove an earlier membership. */
     val companySeenInScan: Boolean = false,
+    /** B-BR-EMP-644: companies that suspended this account's access, from the first page of the latest lookup. */
+    val suspended: List<String> = emptyList(),
 ) {
     override fun toString(): String = "EnterpriseContextState(busy=$busy,confirmed=$selectionConfirmed,redacted)"
 }
@@ -77,6 +79,7 @@ class EnterpriseContextFlow(
             signedIn = now != null,
             contexts = if (keep) mutable.value.contexts else emptyList(),
             selected = if (keep) mutable.value.selected else null,
+            suspended = if (keep) mutable.value.suspended else emptyList(),
             error = error,
         )
         if (!keep) cacheOwner = null
@@ -226,13 +229,13 @@ class EnterpriseContextFlow(
                     if (page.contexts.any { it.partition.organizationId <= cursor } ||
                         (next != null && next <= cursor)) {
                         failureLocked(EnterpriseAccessError.UNAVAILABLE)
-                    } else if (acceptPageLocked(attempt, page)) mutable.value = mutable.value.copy(busy = false)
+                    } else if (acceptPageLocked(attempt, page, later = true)) mutable.value = mutable.value.copy(busy = false)
                 }
             }
         }
     }
 
-    private fun acceptPageLocked(attempt: Attempt, page: EnterpriseContextPage): Boolean {
+    private fun acceptPageLocked(attempt: Attempt, page: EnterpriseContextPage, later: Boolean = false): Boolean {
         if (page.contexts.any { it.partition.ownerAccount != attempt.binding.accountId || it.partition.origin != attempt.binding.origin }) {
             failureLocked(EnterpriseAccessError.ACCESS_DENIED); return false
         }
@@ -245,7 +248,8 @@ class EnterpriseContextFlow(
         mutable.value = mutable.value.copy(contexts = page.contexts.toList(), catalogConfirmed = true,
             selected = if (restricted == null) selected else selected?.copy(status = restricted.status),
             companySeenInScan = mutable.value.companySeenInScan || page.contexts.isNotEmpty(),
-            nextAfterOrganizationId = page.nextAfterOrganizationId, error = null)
+            nextAfterOrganizationId = page.nextAfterOrganizationId, error = null,
+            suspended = if (later) mutable.value.suspended else page.suspended)
         return true
     }
 

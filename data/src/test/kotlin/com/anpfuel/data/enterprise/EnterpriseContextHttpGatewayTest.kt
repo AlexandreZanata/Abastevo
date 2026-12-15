@@ -347,12 +347,25 @@ class EnterpriseContextHttpGatewayTest {
         assertEquals(1, fixture.requests.size)
     }
 
+    @Test fun `a suspended access carries only the company name and an older server sends none`() = runBlocking {
+        for ((names, expected) in listOf(null to emptyList(), JSONArray() to emptyList(),
+            JSONArray().put(JSONObject().put("name", "Synthetic company B")) to listOf("Synthetic company B"))) {
+            val body = page().apply { if (names != null) put("suspended_memberships", names) }
+            val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true) else response(request, body.toString()) }
+            val result = fixture.gateway.list(fixture.open()) as EnterpriseAccessResult.Ok
+            assertEquals(expected, result.value.suspended)
+            assertEquals(1, result.value.contexts.size)
+        }
+    }
+
     @Test fun `duplicate malformed unsorted oversized and backward pages refuse honestly`() = runBlocking {
         val bodies = listOf(
             page(listOf(metadata(), metadata())), page(listOf(metadata(b), metadata())), page(List(101) { metadata() }),
             page().put("next_after_org_id", "invalid"), page().put("next_after_org_id", JSONObject.NULL),
             page(listOf(metadata(b)), a), page(listOf(metadata().put("name", "\nprivate"))),
             page(listOf(metadata().put("membership_id", "bad"))),
+            page().put("suspended_memberships", JSONArray().put(JSONObject().put("name", "\nprivate"))),
+            page().put("suspended_memberships", JSONArray().put("Synthetic company")),
         )
         for (value in bodies) {
             val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true) else response(request, value.toString()) }

@@ -9906,3 +9906,14 @@ operator path; it does not enable anything by itself.
   the vehicle and records what the panel shows. The trip keeps its missing
   reading and its review; the company receives a reading with Ana as author and
   this morning's time.
+- **B-BR-EMP-644 — Name the company that suspended an access (JRN-03).** The
+  first page of the account's company list also returns the display names of the
+  companies where its membership is `SUSPENDED`, at most 20. A name is all it
+  returns: no identifier, role or record. The web panel and the phone show each
+  name with the reason and the person to contact, and offer nothing to open.
+  An ended membership and a closed company are not named. Another account, a
+  later page and a company that returned the access show no notice.
+- **BUC-EMP-353 — See why a company is missing.** Bruno works for companies A
+  and B, and B suspends his access. He opens the company list on the phone: A
+  still opens and B appears with "Seu acesso a esta empresa está suspenso" and
+  no action. When B returns the access, the notice disappears and B opens again.

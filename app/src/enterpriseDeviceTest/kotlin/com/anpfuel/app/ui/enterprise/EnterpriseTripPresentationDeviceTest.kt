@@ -255,6 +255,7 @@ class EnterpriseTripPresentationDeviceTest {
                         Text(stringResource(R.string.enterprise_context_intro))
                         ContextOption(a, true) {}
                         ContextOption(b, true) {}
+                        SuspendedAccess("Empresa de teste C")
                     }
                 }
             }
@@ -264,6 +265,8 @@ class EnterpriseTripPresentationDeviceTest {
         evidence("companies")
         compose.onNodeWithTag("enterprise-context-option-${b.partition.organizationId}").performScrollTo().assertIsDisplayed()
             .assertHasClickAction().assertIsEnabled()
+        compose.onNodeWithTag("enterprise-context-suspended").performScrollTo().assertTextContains("Empresa de teste C")
+            .assertTextContains("Seu acesso a esta empresa está suspenso. Fale com a empresa.").assertHasNoClickAction()
         evidence("suspension")
     }
 

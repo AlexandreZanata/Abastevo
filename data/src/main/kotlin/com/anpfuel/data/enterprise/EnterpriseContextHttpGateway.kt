@@ -34,7 +34,10 @@ class EnterpriseContextHttpGateway(
             require(afterOrganizationId == null || contexts.all { it.partition.organizationId > afterOrganizationId })
             val next = root.strictString("next_after_org_id").ifEmpty { null }
             require(next == null || afterOrganizationId == null || next > afterOrganizationId)
-            EnterpriseContextPage(contexts, next)
+            // An older server sends no notice of suspended access.
+            val suspended = if (root.has("suspended_memberships")) root.getJSONArray("suspended_memberships")
+                .let { names -> (0 until names.length()).map { names.getJSONObject(it).strictString("name") } } else emptyList()
+            EnterpriseContextPage(contexts, next, suspended)
         }
     }
 

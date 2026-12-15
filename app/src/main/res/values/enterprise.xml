@@ -68,6 +68,7 @@
     <string name="enterprise_context_home">Company mode</string>
     <string name="enterprise_context_current">You are in %1$s</string>
     <string name="enterprise_context_suspended">Company suspended</string>
+    <string name="enterprise_context_access_suspended">Your access to this company is suspended. Talk to the company.</string>
     <string name="enterprise_context_archived">Company archived</string>
     <string name="enterprise_context_setup">Setup incomplete</string>
     <string name="enterprise_context_reason_billing">Suspension reason: billing</string>
