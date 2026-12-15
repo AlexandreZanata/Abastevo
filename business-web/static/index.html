@@ -751,22 +751,31 @@
           <div id="agreements-body" hidden>
             <section id="agreements-section" aria-labelledby="agreements-list-title"><h3 id="agreements-list-title">Convênios com postos</h3><ul id="agreements-list" class="record-list" aria-labelledby="agreements-list-title"></ul>
               <details><summary>Propor novo convênio</summary>
-                <form id="agreement-propose-form" autocomplete="off">
-                  <div class="field-grid"><div><label for="agreement-station-input">Identificador do posto</label><input id="agreement-station-input" required></div><div><label for="agreement-label-input">Nome da empresa no convênio</label><input id="agreement-label-input" maxlength="80" placeholder="Transportes Vale"></div><div><label for="agreement-from-input">Válido de</label><input id="agreement-from-input" type="datetime-local" required></div><div><label for="agreement-until-input">Válido até</label><input id="agreement-until-input" type="datetime-local" required></div><div><label for="agreement-product-input">Produto negociado</label><select id="agreement-product-input"><option value="DIESEL_S10">Diesel S10</option><option value="DIESEL_S500">Diesel S500</option><option value="GASOLINE_REGULAR">Gasolina comum</option><option value="ETHANOL">Etanol</option></select></div><div><label for="agreement-price-input">Preço negociado (R$ por litro)</label><input id="agreement-price-input" type="number" min="0.001" max="1000" step="0.001" value="5.999" required></div></div>
-                  <div class="state-actions"><button id="agreement-propose-button" class="button-primary" type="button">Propor convênio</button><button id="agreement-suspend-button" class="button-quiet" type="button">Suspender convênio ativo</button><button id="agreement-end-button" class="button-quiet" type="button">Encerrar convênio</button></div>
+                <form id="agreement-station-form" class="inline-form" autocomplete="off">
+                  <label for="agreement-cnpj-input">CNPJ do posto</label><input id="agreement-cnpj-input" maxlength="20" required><button class="button-quiet" type="submit">Buscar posto</button>
+                </form>
+                <p id="agreement-station-found"></p>
+                <form id="agreement-propose-form" autocomplete="off" hidden>
+                  <div class="field-grid"><div><label for="agreement-label-input">Nome da empresa no convênio</label><input id="agreement-label-input" maxlength="80" required></div><div><label for="agreement-product-input">Produto negociado</label><select id="agreement-product-input"><option value="DIESEL_S10">Diesel S10</option><option value="DIESEL_S500">Diesel S500</option><option value="GASOLINE_REGULAR">Gasolina comum</option><option value="ETHANOL">Etanol</option></select></div><div><label for="agreement-price-input">Preço negociado (R$ por litro)</label><input id="agreement-price-input" type="number" min="0.001" max="1000" step="0.001" required></div><div><label for="agreement-from-input">Válido de</label><input id="agreement-from-input" type="datetime-local" required></div><div><label for="agreement-until-input">Válido até</label><input id="agreement-until-input" type="datetime-local" required></div></div>
+                  <button class="button-primary" type="submit">Propor convênio</button>
                 </form>
               </details>
             </section>
             <section id="authorizations-section" aria-labelledby="authorizations-title"><h3 id="authorizations-title">Autorizações de abastecimento</h3><ul id="authorizations-list" class="record-list" aria-labelledby="authorizations-title"></ul>
               <div id="authorization-code-note" aria-live="polite"></div>
-              <details><summary>Emitir autorização</summary>
+              <p id="authorization-unavailable" class="field-help" hidden></p>
+              <details id="authorization-issue-section"><summary>Emitir autorização</summary>
                 <form id="authorization-issue-form" autocomplete="off">
-                  <div class="field-grid"><div><label for="authorization-employee-input">Identificador do funcionário</label><input id="authorization-employee-input" required></div><div><label for="authorization-product-input">Produto autorizado</label><select id="authorization-product-input"><option value="DIESEL_S10">Diesel S10</option><option value="DIESEL_S500">Diesel S500</option><option value="GASOLINE_REGULAR">Gasolina comum</option><option value="ETHANOL">Etanol</option></select></div><div><label for="authorization-quantity-input">Limite de volume (litros)</label><input id="authorization-quantity-input" type="number" min="0.001" step="0.001" value="200" required></div><div><label for="authorization-total-input">Limite de valor (R$)</label><input id="authorization-total-input" type="number" min="0.01" step="0.01" value="3000" required></div><div><label for="authorization-until-input">Válido até</label><input id="authorization-until-input" type="datetime-local" required></div></div>
-                  <div class="state-actions"><button id="authorization-issue-button" class="button-primary" type="button">Emitir autorização</button><button id="authorization-cancel-button" class="button-quiet" type="button">Cancelar autorização emitida</button></div>
+                  <div class="field-grid"><div><label for="authorization-agreement-input">Convênio ativo</label><select id="authorization-agreement-input" required></select></div><div><label for="authorization-product-input">Produto autorizado</label><select id="authorization-product-input" required></select></div><div><label for="authorization-employee-input">Funcionário</label><select id="authorization-employee-input" required></select></div><div><label for="authorization-quantity-input">Limite de volume</label><input id="authorization-quantity-input" type="number" min="0.001" step="0.001" required></div><div><label for="authorization-total-input">Limite de valor (R$)</label><input id="authorization-total-input" type="number" min="0.01" step="0.01" required></div><div><label for="authorization-until-input">Válido até</label><input id="authorization-until-input" type="datetime-local" required></div></div>
+                  <button class="button-primary" type="submit">Emitir autorização</button>
                 </form>
               </details>
             </section>
             <section id="redemptions-section" aria-labelledby="redemptions-title"><h3 id="redemptions-title">Resgates confirmados</h3><ul id="redemptions-list" class="record-list" aria-labelledby="redemptions-title"></ul></section>
+            <form id="agreements-decision-form" autocomplete="off" hidden>
+              <label id="agreements-decision-label" for="agreements-decision-reason"></label><textarea id="agreements-decision-reason" maxlength="280" required></textarea>
+              <div class="state-actions"><button id="agreements-decision-confirm" class="button-primary" type="submit"></button><button id="agreements-decision-cancel" class="button-quiet" type="button">Voltar</button></div>
+            </form>
           </div>
         </section>
       </section>

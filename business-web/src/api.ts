@@ -227,6 +227,22 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:station-agreements\/(?:list|propose|[0-9a-f-]{36}\/(?:read|suspend|end))|fueling-authorizations\/(?:list|issue|[0-9a-f-]{36}\/cancel)|fueling-redemptions\/list)$/.test(path)) throw new ApiError('denied');
     return this.#private(path, body, signal, JSON_LIMIT);
   }
+  // The public directory answers anyone; no session, token or company travels.
+  async publicStation(cnpj: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    if (!/^[A-Z0-9]{12}[0-9]{2}$/.test(cnpj)) throw new ApiError('invalid');
+    try {
+      const response = await this.send('/v1/stations/by-cnpj/' + cnpj, {
+        method: 'GET', headers: { Accept: 'application/json' }, credentials: 'omit',
+        redirect: 'error', referrerPolicy: 'no-referrer', signal: bounded(signal),
+      });
+      if (response.ok) return await this.#json(response);
+      await response.body?.cancel();
+      throw new ApiError(response.status === 404 ? 'denied' : response.status === 400 ? 'invalid' : response.status === 429 ? 'limited' : 'unavailable');
+    } catch (error) {
+      if (signal?.aborted) throw new ApiError('cancelled');
+      throw error instanceof ApiError ? error : new ApiError('unavailable');
+    }
+  }
   // EMP-CHECK-004 (EDR-329): only the audited document content path, with its
   // own bound; never reachable through privatePost.
   async privateContent(path: string, body: unknown, signal?: AbortSignal): Promise<Record<string, unknown>> {

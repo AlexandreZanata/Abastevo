@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compile, deferred } from './support.mjs';
 const { load, cleanup } = compile();
 process.on('exit', cleanup);
-const { AgreementsController, AGREEMENTS_NO_ACCESS, agreementsAccess } = await load('agreements');
+const { AgreementsApi, AgreementsController, AGREEMENTS_NO_ACCESS, agreementsAccess } = await load('agreements');
 const { ApiError } = await load('api');
 const { agreementLine, authorizationLine, redemptionLine } = await load('agreementspanel');
 
@@ -155,4 +155,39 @@ test('agreement lines show pt-BR labels, money and dates, never raw codes or int
   const redemption = redemptionLine({ id: 'r1', agreementId: 'a1', authorizationId: 'v1', stationId: 's1', employeeId: 'e1', product: 'DIESEL_S10', unit: 'L', quantityMilli: 50000, priceMilliBrl: 5999, totalCentavos: 29995, confirmedAt: '2026-12-02T10:00:00Z' });
   assert.match(redemption, /50 L a R\$\s5,999\/L · total R\$\s299,95/);
   for (const text of [line, auth, redemption]) assert.doesNotMatch(text, /DIESEL_S10|ETHANOL|ISSUED|ACTIVE|milli|centavos|T\d\d:\d\d/);
+});
+
+test('an unanswered agreement command keeps its operation; a different request gets a new one', async () => {
+  const sent = []; let answered = false;
+  const s = source({ async applyAgreement(_org, id, action, body) { sent.push([id, action, body]); if (!answered) throw new ApiError('unavailable'); return { agreement: null, replayed: true }; } });
+  const ctrl = new AgreementsController(s.source, () => {});
+  ctrl.select(authority(['agree.agreement.manage']));
+  await new Promise(r => setTimeout(r, 10));
+  const org = '00000000-0000-4000-8000-000000000001';
+  assert.equal(await ctrl.apply(org, 'a1', 'SUSPEND', 2, 'Revisão contratual'), false);
+  answered = true;
+  assert.equal(await ctrl.apply(org, 'a1', 'SUSPEND', 2, 'Revisão contratual'), true);
+  assert.equal(await ctrl.apply(org, 'a2', 'SUSPEND', 2, 'Revisão contratual'), true);
+  assert.equal(sent[0][2].operation_id, sent[1][2].operation_id);
+  assert.notEqual(sent[1][2].operation_id, sent[2][2].operation_id);
+  assert.equal(sent[2][2].schema_version, 1);
+});
+
+test('a station is found by its exact CNPJ and a repeated authorization never shows a code', async () => {
+  const id = '00000000-0000-4000-8000-000000000077', cnpj = '12345678000195', asked = [];
+  const answers = { station_id: id, display_name: 'Posto Exemplo', cnpj_normalized: cnpj };
+  const api = new AgreementsApi({ async publicStation(value) { asked.push(value); return answers; }, async privatePost() { return {}; } });
+  assert.deepEqual(await api.findStation(cnpj), { id, name: 'Posto Exemplo', cnpj });
+  answers.cnpj_normalized = '99999999000199';
+  await assert.rejects(api.findStation(cnpj), { kind: 'unavailable' });
+  assert.deepEqual(asked, [cnpj, cnpj]);
+
+  const s = source({ async issueAuthorization() { return { authorization: null, code: 'must-not-show', replayed: true }; }, async findStation() { throw new ApiError('denied', 'NOT_FOUND'); } });
+  const ctrl = new AgreementsController(s.source, () => {});
+  ctrl.select(authority(['agree.agreement.manage', 'agree.authorization.issue']));
+  await new Promise(r => setTimeout(r, 10));
+  await ctrl.issue('00000000-0000-4000-8000-000000000001', 'a1', 'e1', 'DIESEL_S10', 'L', 1, 1, '2026-12-10T23:59:59Z');
+  assert.equal(ctrl.state.lastCode, ''); assert.match(ctrl.state.message, /já tinha sido emitida/);
+  await ctrl.find(cnpj);
+  assert.equal(ctrl.state.station, null); assert.match(ctrl.state.message, /Nenhum posto/);
 });
