@@ -62,8 +62,8 @@ test('Refusing a held fact needs a reason. Only the unmodified original operatio
   }
 });
 
-test('Neither self-review, an expired fact nor the absence of meter correction authority can resolve an operation', async () => {
-  for (const patch of [{ author_membership_id: auth.organization.membershipId }, { author_account_id: auth.accountId }, { state: 'EXPIRED_UNRESOLVED' }]) {
+test('Neither self-review, a resolved fact nor the absence of meter correction authority can resolve an operation', async () => {
+  for (const patch of [{ author_membership_id: auth.organization.membershipId }, { author_account_id: auth.accountId }, { state: 'RESOLVED_ACCEPTED', revision: 2, resolution: resolution({ decision: 'ACCEPT', reason: '', operation_id: uuid(80) }) }]) {
     const { c, calls } = client(undefined, { ...view, ...patch });
     await c.list(''); await c.open(id); await c.resolve('ACCEPT', ''); await c.resolve('REFUSE', 'Razão');
     assert.equal(calls.length, 2);

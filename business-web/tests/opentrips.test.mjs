@@ -39,7 +39,7 @@ test('the two queues reach only their own routes', async () => {
   const allowed = ['trips/open/list', 'trips/' + trip + '/close', 'trips/' + trip + '/handover', 'trips/' + trip + '/handover/receivers/list',
     'sync/reviews/trips/list', 'sync/reviews/trips/' + held + '/read', 'sync/reviews/trips/' + held + '/resolve'];
   for (const tail of allowed) await api.privatePost(base + tail, {});
-  for (const tail of ['trips/handovers/list', 'trips/mine/list', 'trips/' + trip + '/close/', 'trips/' + trip + '/handover/receivers', 'sync/reviews/fuelings/list', 'sync/reviews/trips/' + held + '/accept']) {
+  for (const tail of ['trips/handovers/list', 'trips/mine/list', 'trips/' + trip + '/close/', 'trips/' + trip + '/handover/receivers', 'sync/reviews/incidents/list', 'sync/reviews/trips/' + held + '/accept']) {
     await assert.rejects(api.privatePost(base + tail, {}), { kind: 'denied' });
   }
   assert.equal(calls.length, allowed.length);

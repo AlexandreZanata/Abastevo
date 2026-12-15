@@ -1,5 +1,5 @@
 import { type ApiError, type CompanyTransport } from './api.js';
-import { HELD, resolution } from './heldreadings.js';
+import { HELD, resolution, undecided } from './heldreadings.js';
 import { formatMeter, KINDS } from './meters.js';
 import { type Authority, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
@@ -53,7 +53,7 @@ export class HeldTrips extends CompanyPanel<State> {
   // Only a held start can create its trip. Any other held fact is kept for
   // history and can only be refused with a reason.
   acceptable(item: HeldTrip): boolean { return item.kind === 'trip.start'; }
-  decidable(item: HeldTrip): boolean { return this.active && item.state === 'OPEN' && !item.own; }
+  decidable(item: HeldTrip): boolean { return this.active && undecided(item.state) && !item.own; }
   protected refused(error: ApiError): string {
     if (error.kind === 'conflict' && error.code !== 'SELF_APPROVAL' && error.code !== 'PERIOD_LOCKED') {
       return 'O servidor não registrou a decisão. O registro mudou ou o veículo tem outra viagem no mesmo período. Consulte novamente.';

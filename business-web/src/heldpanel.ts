@@ -1,6 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { moment } from './format.js';
-import { CAUSES, HELD, HeldReadings } from './heldreadings.js';
+import { CAUSES, HELD, HeldReadings, undecided } from './heldreadings.js';
 import { formatMeter, KINDS } from './meters.js';
 
 export function mountHeldReadings(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {
@@ -40,8 +40,8 @@ export function mountHeldReadings(doc: Document, browser: Window, api: CompanyTr
       ['Recebida em', moment(detail.received)], ['Prazo da análise', moment(detail.expires)]];
     if (detail.resolution) fields.push(['Decisão em', moment(detail.resolution.at)], ['Motivo', detail.resolution.reason || 'Sem motivo informado']);
     for (const [name, value] of fields) el('fields').append(node('dt', name), node('dd', value));
-    el('decision').hidden = detail.state !== 'OPEN' || detail.own;
-    el('note').textContent = detail.state !== 'OPEN' ? '' : detail.own ? 'Outra pessoa deve analisar seu registro.' :
+    el('decision').hidden = !undecided(detail.state) || detail.own;
+    el('note').textContent = !undecided(detail.state) ? '' : detail.own ? 'Outra pessoa deve analisar seu registro.' :
       'A aceitação mantém o valor e o instante informados pelo dispositivo. A recusa não aplica a leitura.';
     if (changed) el('heading').focus();
   }
@@ -53,7 +53,7 @@ export function mountHeldReadings(doc: Document, browser: Window, api: CompanyTr
   action.onchange = () => { reason.required = action.value === 'REFUSE'; };
   el('decision').onsubmit = e => {
     e.preventDefault();
-    if (!current || c.locked || current.own || current.state !== 'OPEN' || !action.value) return;
+    if (!current || c.locked || current.own || !undecided(current.state) || !action.value) return;
     if (browser.confirm(action.selectedOptions[0].text + ' esta leitura em ' + c.state.authority!.organization.name + '?\n' +
       formatMeter(current.kind, current.value) + ' · ' + moment(current.at) + '\n' + CAUSES[current.code] + '\n' + reason.value)) {
       void c.resolve(action.value as 'ACCEPT' | 'REFUSE', reason.value);

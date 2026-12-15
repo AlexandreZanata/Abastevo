@@ -3,7 +3,9 @@ import { KINDS, MeterSession, readingData } from './meters.js';
 import { type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 
-export const HELD = { OPEN: 'Aguardando decisão', EXPIRED_UNRESOLVED: 'Prazo encerrado', RESOLVED_ACCEPTED: 'Aceita', RESOLVED_REFUSED: 'Recusada' };
+export const HELD = { OPEN: 'Aguardando decisão', EXPIRED_UNRESOLVED: 'Prazo vencido, sem decisão', RESOLVED_ACCEPTED: 'Aceita', RESOLVED_REFUSED: 'Recusada' };
+// The deadline escalates an item and never closes it: it can be resolved late.
+export const undecided = (state: keyof typeof HELD): boolean => state === 'OPEN' || state === 'EXPIRED_UNRESOLVED';
 export const CAUSES = { PERMISSION_CHANGED: 'Mudança de permissão', ASSET_UNAVAILABLE: 'Veículo indisponível',
   ACCESS_ENDED_BEFORE_RECEIPT: 'Vínculo encerrado antes do recebimento', ORG_SUSPENDED_GRACE: 'Empresa suspensa', PLAN_CHANGED: 'Mudança de plano' };
 const route = 'sync/reviews/meter-readings/';
@@ -80,7 +82,7 @@ export class HeldReadings extends MeterSession<View> {
   }
   async resolve(decision: 'ACCEPT' | 'REFUSE', reason: string) {
     const item = this.state.detail;
-    if (this.locked || !item || item.state !== 'OPEN' || item.own || decision !== 'ACCEPT' && decision !== 'REFUSE') return;
+    if (this.locked || !item || !undecided(item.state) || item.own || decision !== 'ACCEPT' && decision !== 'REFUSE') return;
     if (!validReason(reason, decision === 'REFUSE')) { this.show({ message: 'Confira o motivo. Para recusar, informe até 280 caracteres.' }); return; }
     await this.write(route + item.id + '/resolve', { revision: item.revision, decision, reason }, (raw, operation) => {
       const answer = resolution(raw.resolution, item);
