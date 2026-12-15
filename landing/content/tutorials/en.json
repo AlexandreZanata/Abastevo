@@ -758,10 +758,10 @@
       "steps": {
         "tu26-s1": {
           "title": "Add vehicle",
-          "instruction": "Open “Vehicles” from the shortcut at the bottom of home or “My vehicles” in “Profile”. Tap “+” to add one.",
+          "instruction": "Open “Vehicles” at the bottom of Home or “My vehicles” in Profile. Tap “Add vehicle” to register your first vehicle.",
           "expected": "“Add vehicle” opens. The first vehicle is free. Premium lets you add up to 3 vehicles on this device.",
           "recovery": "To add a second or third vehicle, tap “View Premium”. If you already subscribe, sign in to the same account and use “Restore purchase”.",
-          "visual": "Empty Vehicles screen with the 3-vehicle tip and add button."
+          "visual": "The “Your first vehicle” card explains the free vehicle and Premium limit above the “Add vehicle” button."
         },
         "tu26-s2": {
           "title": "Tank capacity (liters)",

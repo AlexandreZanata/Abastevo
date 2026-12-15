@@ -758,10 +758,10 @@
       "steps": {
         "tu26-s1": {
           "title": "Agregar vehículo",
-          "instruction": "Abre “Vehículos” desde el acceso al final del inicio o “Mis vehículos” en “Perfil”. Toca “+” para agregar uno.",
+          "instruction": "Abre “Vehículos” al final de Inicio o “Mis vehículos” en Perfil. Toca “Agregar vehículo” para registrar el primero.",
           "expected": "Se abre “Agregar vehículo”. El primer vehículo es gratis. Con Premium puedes registrar hasta 3 vehículos en este dispositivo.",
           "recovery": "Para agregar un segundo o tercer vehículo, toca “Ver Premium”. Si ya tienes una suscripción, entra con la misma cuenta y usa “Restaurar compra”.",
-          "visual": "Pantalla de Vehículos vacía con la indicación de hasta 3 vehículos y el botón para agregar."
+          "visual": "La tarjeta “Tu primer vehículo” explica el registro gratuito y el límite de Premium sobre el botón “Agregar vehículo”."
         },
         "tu26-s2": {
           "title": "Capacidad del tanque (litros)",

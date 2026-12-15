@@ -1160,10 +1160,11 @@
       "steps": [
         {
           "file": "01-no-vehicles.png",
-          "caption": "\"Veículos\" starts empty; the + button adds a vehicle.",
+          "caption": "The empty garage explains the free vehicle and Premium limit. Tap \"Adicionar veículo\" to start.",
           "strings": [
             "vehicle_empty_message",
-            "vehicle_empty_hint"
+            "vehicle_empty_hint",
+            "vehicle_add"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleScreen.kt"
@@ -1175,9 +1176,9 @@
             "city": "sorriso-mt",
             "notes": "Guest Compose state rendered locally in the debug app on the tutorial emulator with synthetic vehicle data."
           },
-          "sha256": "d89376bdfd64b39e2286278b2414269344284466ade7f5dc7b023c481fdf881a",
+          "sha256": "8bd7956afd1011df32e787a70a13217c38324a968969ca7dc088c54c0d875f32",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "cd6eadbfe511d3d31f883625bb4e79a414f013c5"
+          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
         },
         {
           "file": "02-name-and-tank.png",
@@ -1233,7 +1234,7 @@
           },
           "sha256": "dc314a3b24d556bd7b0fbd512eb9f80818717bc69bce378d06b504302caac134",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "cd6eadbfe511d3d31f883625bb4e79a414f013c5"
+          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
         },
         {
           "file": "05-tank-fill-cost.png",
@@ -1691,9 +1692,9 @@
             "emulatorArtifact": true,
             "notes": "Synthetic signed-in state rendered locally in the debug app on the tutorial emulator. No account, credentials or purchases."
           },
-          "sha256": "cd3e6d0eb8068a2b61dc7263a7ddd505988da9f7142a65ebe8a2027b81576435",
+          "sha256": "9e7397588550bcb6c888969cded9261b45742686d706f1704184fc7e6f5cb147",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "7b2e7fa42c3bf5dad06f95de7eea5bab7fac4627"
+          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
         },
         {
           "file": "02-shift-and-earnings.png",
@@ -1713,8 +1714,8 @@
             "account": "signed-in",
             "knownIssue": "Shift and earnings labels are hard-coded Portuguese in DriverWorkScreen.kt (not string resources)."
           },
-          "sha256": "74465b10e5df0d088aa73b2248d478bc249e7eee5ef660ffc7cfbc14fd86573a",
-          "appSourceCommit": "7b2e7fa42c3bf5dad06f95de7eea5bab7fac4627"
+          "sha256": "98b789e8b5a6d0522a9c41d054adf15cb3fd0662a3d6148dbfe2efb451662525",
+          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
         }
       ]
     },
