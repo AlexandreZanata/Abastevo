@@ -352,6 +352,22 @@ flowchart LR
 
 ### 4.16 Correcting a returned record
 
+**Current Android trip flow.** After the device receives an accepted submission receipt, open the trip and choose
+“Consultar decisão da empresa”. The signed author reads the current decision for this organization through
+`POST /v1/orgs/{org_id}/trips/mine/{trip_id}/review/read`. The detail shows the review status, revision and recorded
+time. A return or rejection also shows the manager’s reason. A failed lookup keeps the local trip and offers another
+check. The reason stays in memory for the open trip only and is cleared on a context or session change.
+
+Only a current `RETURNED` decision offers “Reenviar para revisão”. The action requires a connection to recheck the
+same decision. A changed answer replaces the display and stops the send. The device queues a fresh `trip.submit`
+with the exact returned revision and the existing trip identity. The first return has revision 1 and sequence 3.
+Acceptance of that resubmission advances to revision 2 and sequence 4. An approval at revision 2 and sequence 6
+is shown only after a fresh lookup. A lost connection after saving leaves the operation available for normal retry.
+The sealed trip index preserves each submission and receipt reference across process death.
+
+The current trip action resubmits an existing record. The wider target below still covers editing fields,
+offline review lookup, other record types, notifications and the home list of returned items.
+
 Screens: [expenses-finance](modules/expenses-finance.md) (my submissions), plus the record's module. Offline (BR-REV-005).
 **Steps.** 1) A notification, or "Returned to me" on the home, opens the record with the reviewer's reason at the top. 2) The author edits the fields or adds the missing receipt. 3) "Reenviar" saves a new version on the device; the review state stays `RETURNED` until the server accepts it. 4) If the record changed meanwhile, it shows "Precisa de revisão" and both versions are kept.
 

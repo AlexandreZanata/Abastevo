@@ -56,7 +56,15 @@
     <string name="enterprise_trips_review_awaiting">Проверка: ожидает утверждения</string>
     <string name="enterprise_trips_review_needs">Проверка: отправка требует проверки</string>
     <string name="enterprise_trips_review_refused">Проверка: отправка не принята</string>
-    <string name="enterprise_trips_review_not_received">Решение компании пока не получено на этом устройстве.</string>
+    <string name="enterprise_trips_review_not_received">Проверьте решение компании при подключении к сети.</string>
+    <string name="enterprise_trips_review_approved">Поездка одобрена</string>
+    <string name="enterprise_trips_review_returned">Возвращено на доработку</string>
+    <string name="enterprise_trips_review_rejected">Поездка отклонена</string>
+    <string name="enterprise_trips_review_checking">На рассмотрении</string>
+    <string name="enterprise_trips_review_recorded">Версия %1$d · %2$s</string>
+    <string name="enterprise_trips_review_unavailable">Не удалось подтвердить решение. Проверьте подключение и доступ к компании.</string>
+    <string name="enterprise_trips_review_resubmit">Отправить на повторную проверку</string>
+    <string name="enterprise_trips_review_refresh">Посмотреть решение компании</string>
     <string name="enterprise_trips_waiting_start_review">Остальные записи этой поездки ждут проверки начала компанией.</string>
     <string name="enterprise_trips_start_refused_notice">Компания не приняла это начало. Остальные записи остаются на этом устройстве.</string>
     <string name="enterprise_trips_send_now">Отправить сейчас</string>

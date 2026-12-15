@@ -137,6 +137,9 @@ class TripViewModel @Inject constructor(
             // The session ended with the finish (B-BR-EMP-499): release the listener now instead of at the next watchdog tick.
             state.value.tracking?.session(tripId)?.takeIf { it.state == TrackingSessionState.ENDED }?.let { tracking.release(it.sessionId) }
         }
+    fun review(tripId: String, resubmitRevision: Long?, renderedEpoch: Long, generation: Long) =
+        action(renderedEpoch, generation, online = true) { flow.review(tripId, resubmitRevision, renderedEpoch, generation) }
+
     fun markReady(tripId: String, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation) { flow.markReady(tripId, renderedEpoch, generation) }
     /** EMP-TRIP-021: the planned trip of a confirmed mission; offline like every other save (B-BR-EMP-529). */

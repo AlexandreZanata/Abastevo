@@ -11,6 +11,29 @@ backend's company plane (`/v1/org-access/*`, `/v1/orgs/{org_id}/*`), which
 decides all authority. It is not the admin panel (`admin-web/`) or a station
 portal.
 
+### Cross-client mission check
+
+Build this app first. The opt-in Go test `TestMissionNativeSourceFixture`
+(tags `integration nativefixture`, run from the organization adapters package)
+uses a private directory under `/data/dev` and a disposable PostGIS database.
+Set `EMP_TRIP021_NATIVE_FIXTURE_DIR` to that directory with mode 0700 and
+`EMP_TRIP021_BROWSER=1` to create both assignments through Chromium and
+verify the completed mission after the Android test. Playwright needs its
+Chromium binary available. The browser serves only local static assets and
+contacts the fixture on loopback over TLS. Manager proof stays on stdin.
+
+For the review loop set `EMP_TRIP021_BROWSER=review`. Run the first five
+methods of `EnterpriseMissionNativeDeviceTest` in order in separate processes
+on an isolated API 36 emulator. Install the private fixture as specified by
+the device test. Disconnect its local TLS bridge after stage 1, signal
+`reassign` in the fixture directory after stage 2, wait for `reassigned`
+and restore the bridge after stage 3. Pass `-e enterpriseReview 1` to stages
+5 through 7. After stage 5 create the empty marker `return`, wait for
+`return-done`, then run stage 6. Signal `approve`, wait for `approve-done`,
+then run stage 7 and signal `stop`. The fixture checks both organizations,
+one linked trip, seven accepted operations, one return and one approval of
+revision two. No private proof, payload or receipt should enter logs.
+
 ## Layout
 
 | Path | Contents |

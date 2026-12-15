@@ -56,7 +56,15 @@
     <string name="enterprise_trips_review_awaiting">Review: awaiting approval</string>
     <string name="enterprise_trips_review_needs">Review: the submission needs review</string>
     <string name="enterprise_trips_review_refused">Review: the submission was not accepted</string>
-    <string name="enterprise_trips_review_not_received">The company\'s decision is not received on this device yet.</string>
+    <string name="enterprise_trips_review_not_received">Check online for the company decision.</string>
+    <string name="enterprise_trips_review_approved">Trip approved</string>
+    <string name="enterprise_trips_review_returned">Returned for correction</string>
+    <string name="enterprise_trips_review_rejected">Trip rejected</string>
+    <string name="enterprise_trips_review_checking">Under review</string>
+    <string name="enterprise_trips_review_recorded">Revision %1$d · %2$s</string>
+    <string name="enterprise_trips_review_unavailable">Could not confirm the decision. Check your connection and company access.</string>
+    <string name="enterprise_trips_review_resubmit">Resubmit for review</string>
+    <string name="enterprise_trips_review_refresh">Check company decision</string>
     <string name="enterprise_trips_waiting_start_review">The other records of this trip wait for the company\'s review of its start.</string>
     <string name="enterprise_trips_start_refused_notice">The company did not accept this start. Its other records stay on this device.</string>
     <string name="enterprise_trips_send_now">Send now</string>

@@ -56,7 +56,15 @@
     <string name="enterprise_trips_review_awaiting">Revisión: pendiente de aprobación</string>
     <string name="enterprise_trips_review_needs">Revisión: el envío necesita revisión</string>
     <string name="enterprise_trips_review_refused">Revisión: el envío no fue aceptado</string>
-    <string name="enterprise_trips_review_not_received">La decisión de la empresa aún no se recibe en este dispositivo.</string>
+    <string name="enterprise_trips_review_not_received">Consulta la decisión de la empresa cuando tengas conexión.</string>
+    <string name="enterprise_trips_review_approved">Viaje aprobado</string>
+    <string name="enterprise_trips_review_returned">Devuelto para corrección</string>
+    <string name="enterprise_trips_review_rejected">Viaje rechazado</string>
+    <string name="enterprise_trips_review_checking">En revisión</string>
+    <string name="enterprise_trips_review_recorded">Revisión %1$d · %2$s</string>
+    <string name="enterprise_trips_review_unavailable">No se pudo confirmar la decisión. Comprueba tu conexión y el acceso a la empresa.</string>
+    <string name="enterprise_trips_review_resubmit">Volver a enviar para revisión</string>
+    <string name="enterprise_trips_review_refresh">Consultar decisión de la empresa</string>
     <string name="enterprise_trips_waiting_start_review">Los demás registros de este viaje esperan la revisión del inicio por la empresa.</string>
     <string name="enterprise_trips_start_refused_notice">La empresa no aceptó este inicio. Sus demás registros quedan en este dispositivo.</string>
     <string name="enterprise_trips_send_now">Enviar ahora</string>

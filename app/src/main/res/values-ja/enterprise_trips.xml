@@ -56,7 +56,15 @@
     <string name="enterprise_trips_review_awaiting">確認: 承認待ち</string>
     <string name="enterprise_trips_review_needs">確認: 提出は確認が必要です</string>
     <string name="enterprise_trips_review_refused">確認: 提出は受理されませんでした</string>
-    <string name="enterprise_trips_review_not_received">会社の判断はまだこの端末に届いていません。</string>
+    <string name="enterprise_trips_review_not_received">オンラインで会社の判断を確認してください。</string>
+    <string name="enterprise_trips_review_approved">走行が承認されました</string>
+    <string name="enterprise_trips_review_returned">修正のため差し戻されました</string>
+    <string name="enterprise_trips_review_rejected">走行が却下されました</string>
+    <string name="enterprise_trips_review_checking">審査中</string>
+    <string name="enterprise_trips_review_recorded">改訂 %1$d · %2$s</string>
+    <string name="enterprise_trips_review_unavailable">判断を確認できませんでした。接続と会社へのアクセス権を確認してください。</string>
+    <string name="enterprise_trips_review_resubmit">審査に再提出</string>
+    <string name="enterprise_trips_review_refresh">会社の判断を確認</string>
     <string name="enterprise_trips_waiting_start_review">この運行のほかの記録は、開始に対する会社の確認を待っています。</string>
     <string name="enterprise_trips_start_refused_notice">会社はこの開始を受理しませんでした。ほかの記録はこの端末に残ります。</string>
     <string name="enterprise_trips_send_now">今すぐ送信</string>

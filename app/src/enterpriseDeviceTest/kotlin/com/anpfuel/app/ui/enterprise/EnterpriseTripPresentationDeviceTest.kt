@@ -95,6 +95,7 @@ class EnterpriseTripPresentationDeviceTest {
         val logs = mutableListOf<Triple<String, TripLogbookType, String?>>()
         val finishes = mutableListOf<TripCapture>()
         val ready = mutableListOf<String>()
+        val reviews = mutableListOf<Pair<String, Long?>>()
         var sends = 0
         val opened = mutableListOf<String?>()
     }
@@ -111,7 +112,8 @@ class EnterpriseTripPresentationDeviceTest {
                     TripPanel(current, connected, assets, {}, {}, { calls.opened += it }, {},
                         { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
                         { choice, _, capture -> calls.starts += choice to capture }, { trip, type, text -> calls.logs += Triple(trip, type, text) },
-                        { _, capture -> calls.finishes += capture }, { _, _ -> warnings }, { calls.ready += it }, { calls.sends++ })
+                        { _, capture -> calls.finishes += capture }, { _, _ -> warnings }, { calls.ready += it }, { calls.sends++ },
+                        onReview = { trip, revision -> calls.reviews += trip to revision })
                 }
             }
         }
@@ -148,11 +150,28 @@ class EnterpriseTripPresentationDeviceTest {
         compose.onNodeWithTag("enterprise-trip-sync-finish", useUnmergedTree = true).onChildren().assertAny(hasText("Salvo neste aparelho", substring = true))
         update(state(view(trip, listOf(start, stop, note, finish, submit).associateWith { ack(it, revision = if (it == finish) 2 else 1) }), open = id(10)))
         compose.onNodeWithTag("enterprise-trip-review").assertTextEquals("Revisão: aguardando aprovação")
-        compose.onNodeWithText("A decisão da empresa ainda não é recebida neste aparelho.").assertExists()
+        compose.onNodeWithText("Consulte a decisão da empresa quando estiver online.").assertExists()
+        compose.onNodeWithTag("enterprise-trip-review-refresh").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf(id(10) to null), calls.reviews)
         compose.onAllNodesWithText("Aprovado", substring = true).assertCountEquals(0)
         scrollTo("enterprise-trip-send")
         compose.onNodeWithTag("enterprise-trip-send").assertIsEnabled().performClick()
         assertEquals(1, calls.sends)
+    }
+
+    @Test fun aReturnShowsItsOwnReasonAndRevisionAndApprovalRemovesTheResubmitAction() {
+        val accepted = state(view(book(), listOf(start, stop, note, finish, submit).associateWith { ack(it) }), open = id(10))
+        val returned = TripAuthorReview(id(10), TripReviewState.RETURNED, 1, 3,
+            "Conferir o encerramento da viagem", EnterpriseTime.parseInstant("2026-11-15T17:00:00Z"))
+        val (calls, update) = render(accepted.copy(authorReview = returned))
+        compose.onNodeWithTag("enterprise-trip-review").assertTextEquals("Devolvida para correção")
+        compose.onNodeWithTag("enterprise-trip-review-reason").assertTextEquals(returned.reason)
+        compose.onNodeWithTag("enterprise-trip-resubmit").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf(id(10) to 1L), calls.reviews)
+        update(accepted.copy(authorReview = returned.copy(state = TripReviewState.APPROVED, revision = 2, sequence = 6, reason = "")))
+        compose.onNodeWithTag("enterprise-trip-review").assertTextEquals("Viagem aprovada")
+        compose.onNodeWithTag("enterprise-trip-resubmit").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-trip-review-reason").assertDoesNotExist()
     }
 
     @Test fun aHeldStartShowsNeedsReviewWithItsReasonAndItsWaitingChildren() {

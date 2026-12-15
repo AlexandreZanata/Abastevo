@@ -49,7 +49,10 @@ object TripPresentation {
             is TripOperationFact.Start -> fact.tripId.takeIf { fact.assetId == trip.assetId && operationId == trip.startOperationId }
             is TripOperationFact.Event -> fact.tripId.takeIf { operationId in trip.eventOperationIds }
             is TripOperationFact.Finish -> fact.tripId.takeIf { operationId == trip.finishOperationId }
-            is TripOperationFact.Submit -> fact.tripId.takeIf { operationId == trip.submitOperationId }
+            is TripOperationFact.Submit -> fact.tripId.takeIf {
+                if (operationId == trip.submitOperationId) fact.revision == 1L
+                else fact.dependsOn.isEmpty() && trip.resubmissions.any { it.operationId == operationId && it.revision == fact.revision }
+            }
             is TripOperationFact.Lifecycle -> fact.tripId.takeIf { trip.lifecycle.any { it.operationId == operationId && it.command == fact.command } }
         }
         require(owner == trip.tripId) { "Foreign trip record" }
@@ -63,7 +66,8 @@ object TripPresentation {
         val events = trip.eventOperationIds.map { record(entries, it, trip) }.sortedWith(compareBy(
             { it.fact.declared.occurredAt }, { (it.fact as TripOperationFact.Event).eventId }))
         val finish = trip.finishOperationId?.let { record(entries, it, trip) }
-        val submission = trip.submitOperationId?.let { record(entries, it, trip) }
+        val submission = (listOfNotNull(trip.submitOperationId) + trip.resubmissions.map { it.operationId })
+            .map { record(entries, it, trip) }.lastOrNull()
         val lifecycle = trip.lifecycle.map { record(entries, it.operationId, trip) }
         val review = when (submission?.sync) {
             null -> TripReviewLine.NOT_READY

@@ -16,6 +16,7 @@ import com.anpfuel.application.enterprise.trip.EnterpriseTripStartHints
 import com.anpfuel.application.enterprise.trip.MissionUnreachable
 import com.anpfuel.application.enterprise.trip.TripCapture
 import com.anpfuel.application.enterprise.trip.TripMeterChoice
+import com.anpfuel.application.enterprise.trip.TripFlow
 import com.anpfuel.application.portable.*
 import com.anpfuel.data.di.EnterpriseModule
 import com.anpfuel.data.enterprise.fleet.EnterpriseReferenceHttpClient
@@ -49,6 +50,8 @@ import com.anpfuel.domain.enterprise.trip.TripMissionOperations
 import com.anpfuel.domain.enterprise.trip.TripMissionResponse
 import com.anpfuel.domain.enterprise.trip.TripMissionState
 import com.anpfuel.domain.enterprise.trip.TripView
+import com.anpfuel.domain.enterprise.trip.TripOperationFact
+import com.anpfuel.domain.enterprise.trip.TripReviewState
 import com.anpfuel.domain.portable.PortableAuth
 import java.io.Closeable
 import java.io.File
@@ -76,6 +79,8 @@ import org.junit.runner.RunWith
  * the driver removes the route; stage 2 answers both missions offline; the owner reassigns the second mission; stage 3 keeps
  * both answers across a process death; the route returns for stage 4 (one answer confirmed, the reassigned one denied alone,
  * the planned trip started, paused and resumed) and stage 5 (the finish completes the mission).
+ * Optional enterpriseReview=1 extends stage 5 with a submission. After a manager returns that trip on the web,
+ * stage 6 reads the driver's own reason and resubmits. A subsequent web approval is checked in stage 7.
  */
 @RunWith(AndroidJUnit4::class)
 class EnterpriseMissionNativeDeviceTest {
@@ -201,6 +206,8 @@ class EnterpriseMissionNativeDeviceTest {
         } finally { graph.close() }
     }
 
+    private val withWebReview: Boolean get() = InstrumentationRegistry.getArguments().getString("enterpriseReview") == "1"
+
     @Test
     fun stage5TheFinishCompletesTheMission(): Unit = runBlocking {
         val fixture = readFixture(fixtureFile())
@@ -218,6 +225,66 @@ class EnterpriseMissionNativeDeviceTest {
             val inbox = graph.missions.refresh(graph.source.account(), a.context(fixture))
             assertEquals(TripMissionState.COMPLETED, inbox.missions.single { it.missionId == fixture.missions[0] }.state)
             assertEquals(setOf(MissionAction.OPEN_TRIP), inbox.missions.single { it.missionId == fixture.missions[0] }.actions)
+            if (withWebReview) {
+                graph.trips.markReady(graph.source.account(), a.partition(fixture), tripId)
+                graph.deliverUntil(a) { graph.trip(a).submission?.sync == EnterpriseSyncStatus.ACCEPTED }
+                graph.mark(5)
+            }
+        } finally {
+            if (!withWebReview) graph.cleanup()
+            graph.close()
+        }
+    }
+
+    @Test
+    fun stage6DriverReadsReturnAndResubmitsOnce(): Unit = runBlocking {
+        check(withWebReview)
+        val fixture = readFixture(fixtureFile())
+        val graph = Graph(context, fixture, seed = false)
+        try {
+            graph.requireStage(5)
+            val a = fixture.organizations.first()
+            val original = graph.trip(a).trip
+            val flow = graph.openReview(a, original.tripId)
+            try {
+                val decision = requireNotNull(flow.state.value.authorReview)
+                assertEquals(TripReviewState.RETURNED, decision.state)
+                assertEquals(1L, decision.revision)
+                assertEquals(3L, decision.sequence)
+                assertTrue("The manager's reason must reach its author", decision.reason == "Conferir o encerramento da viagem")
+                val generation = flow.state.value.generation
+                val epoch = requireNotNull(flow.state.value.epoch)
+                flow.review(original.tripId, decision.revision, epoch, generation)
+                flow.review(original.tripId, decision.revision, epoch, generation)
+                val saved = graph.trip(a)
+                assertEquals(1, saved.trip.resubmissions.size)
+                assertTrue(saved.trip.submitOperationId == original.submitOperationId && saved.trip.lastSubmitId != original.lastSubmitId)
+                assertEquals(decision.revision, (saved.submission!!.fact as TripOperationFact.Submit).revision)
+                assertEquals(EnterpriseSyncStatus.SAVED_ON_DEVICE, saved.submission!!.sync)
+                graph.deliverUntil(a) { graph.trip(a).submission?.sync == EnterpriseSyncStatus.ACCEPTED }
+                graph.mark(6)
+            } finally { flow.close() }
+        } finally { graph.close() }
+    }
+
+    @Test
+    fun stage7DriverReadsApprovalAndCleansUp(): Unit = runBlocking {
+        check(withWebReview)
+        val fixture = readFixture(fixtureFile())
+        val graph = Graph(context, fixture, seed = false)
+        try {
+            graph.requireStage(6)
+            val a = fixture.organizations.first()
+            val trip = graph.trip(a).trip
+            assertEquals(1, trip.resubmissions.size)
+            val flow = graph.openReview(a, trip.tripId)
+            try {
+                val decision = requireNotNull(flow.state.value.authorReview)
+                assertEquals(TripReviewState.APPROVED, decision.state)
+                assertEquals(2L, decision.revision)
+                assertEquals(6L, decision.sequence)
+                assertTrue(decision.revision == trip.reviewRevision && decision.reason.isEmpty())
+            } finally { flow.close() }
         } finally {
             graph.cleanup()
             graph.close()
@@ -291,6 +358,17 @@ class EnterpriseMissionNativeDeviceTest {
         val trips = EnterpriseTripService(source, delivery::save, tripStore, hints, clock::read, { ZoneId.systemDefault() }, missions = missionStore)
         val missions = EnterpriseMissionService(source, delivery::save, missionStore, EnterpriseMissionHttpGateway(company), tripStore, clock::read,
             { ZoneId.systemDefault() })
+
+        suspend fun openReview(organization: Organization, tripId: String): TripFlow {
+            val flow = TripFlow(source, trips, fence, reviews = EnterpriseMissionHttpGateway(company)) { account, partition ->
+                delivery.dispatch(account, partition)
+            }
+            flow.open(organization.context(fixture), fence.epoch)
+            flow.openTrip(tripId, fence.epoch, flow.state.value.generation)
+            flow.review(tripId, null, fence.epoch, flow.state.value.generation)
+            assertNull("An online own review must be readable", flow.state.value.reviewFailed)
+            return flow
+        }
 
         suspend fun inbox(organization: Organization): MissionInboxView = missions.inbox(source.account(), organization.partition(fixture))
         suspend fun answers(organization: Organization) = missionStore.read(source.attempt(source.account(), organization.partition(fixture))).entries

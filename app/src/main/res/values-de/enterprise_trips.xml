@@ -56,7 +56,15 @@
     <string name="enterprise_trips_review_awaiting">Prüfung: wartet auf Freigabe</string>
     <string name="enterprise_trips_review_needs">Prüfung: die Einreichung muss geprüft werden</string>
     <string name="enterprise_trips_review_refused">Prüfung: die Einreichung wurde nicht angenommen</string>
-    <string name="enterprise_trips_review_not_received">Die Entscheidung des Unternehmens wird auf diesem Gerät noch nicht empfangen.</string>
+    <string name="enterprise_trips_review_not_received">Prüfe die Entscheidung des Unternehmens, wenn du online bist.</string>
+    <string name="enterprise_trips_review_approved">Fahrt genehmigt</string>
+    <string name="enterprise_trips_review_returned">Zur Korrektur zurückgegeben</string>
+    <string name="enterprise_trips_review_rejected">Fahrt abgelehnt</string>
+    <string name="enterprise_trips_review_checking">In Prüfung</string>
+    <string name="enterprise_trips_review_recorded">Version %1$d · %2$s</string>
+    <string name="enterprise_trips_review_unavailable">Entscheidung konnte nicht bestätigt werden. Prüfe Verbindung und Unternehmenszugang.</string>
+    <string name="enterprise_trips_review_resubmit">Erneut zur Prüfung senden</string>
+    <string name="enterprise_trips_review_refresh">Entscheidung des Unternehmens abrufen</string>
     <string name="enterprise_trips_waiting_start_review">Die übrigen Einträge dieser Fahrt warten auf die Prüfung des Starts durch das Unternehmen.</string>
     <string name="enterprise_trips_start_refused_notice">Das Unternehmen hat diesen Start nicht angenommen. Die übrigen Einträge bleiben auf diesem Gerät.</string>
     <string name="enterprise_trips_send_now">Jetzt senden</string>

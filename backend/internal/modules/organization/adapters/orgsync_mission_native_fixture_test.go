@@ -48,6 +48,8 @@ import (
 // of the second mission to another member through the real mission store,
 // made when the device driver asks for it while the device is offline.
 func TestMissionNativeSourceFixture(t *testing.T) {
+	// Exercise the complete product runtime with the provisioned role, including trip start dependencies.
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	const host = "api.anpfuel.example.invalid"
 	const origin = "https://" + host
 	dir := os.Getenv("EMP_TRIP021_NATIVE_FIXTURE_DIR")
@@ -102,8 +104,13 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 		}
 		return created.MissionID
 	}
-	first := planned("Cliente Norte, doca 3", "Entrega programada")
-	reassigned := planned("Cliente Sul, portão 2", "Coleta programada")
+	var first, reassigned string
+	review := os.Getenv("EMP_TRIP021_BROWSER") == "review"
+	web := review || os.Getenv("EMP_TRIP021_BROWSER") == "1"
+	if !web {
+		first = planned("Cliente Norte, doca 3", "Entrega programada")
+		reassigned = planned("Cliente Sul, portão 2", "Coleta programada")
+	}
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows,identity_contributors,identity_keys,identity_challenges,identity_idempotency,account_contributor_bindings,account_binding_audit,account_session_refresh_history TO "+role); err != nil {
 		t.Fatal(err)
 	}
@@ -171,12 +178,7 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 		}
 		mu.Unlock()
 		if intake {
-			// Synthetic acknowledgements only (operation identifiers, digests, results, codes); the request is never logged.
-			body := answer.Body.String()
-			if len(body) > 4096 {
-				body = body[:4096]
-			}
-			t.Logf("intake answer %d (%d operations) %s", answer.Code, len(shape.Operations), body)
+			t.Logf("intake answer %d (%d operations)", answer.Code, len(shape.Operations))
 		} else {
 			t.Logf("company own mission list answer %d", answer.Code)
 		}
@@ -206,6 +208,10 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 	server.StartTLS()
 	defer server.Close()
 	port := server.Listener.Addr().(*net.TCPAddr).Port
+	var panel func(string)
+	if web {
+		first, reassigned, panel = planInBrowser(t, x, port, der)
+	}
 	write := func(name string, value []byte) {
 		t.Helper()
 		path := filepath.Join(dir, name)
@@ -238,6 +244,7 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 	write("fixture.json", fixture)
 	t.Log("ordinary two-organization signed mission source ready; proof remains in private fixture")
 	moved := false
+	reviews := 0
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -253,6 +260,18 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 				moved = true
 				write("reassigned", []byte("1"))
 				t.Log("the second mission is now another member's")
+			}
+			// The host signals a review only after the previous process has
+			// observed the signed receipt. The decision must come from Chromium.
+			if review && reviews < 2 {
+				phase := []string{"return", "approve"}[reviews]
+				if _, err := os.Stat(filepath.Join(dir, phase)); err == nil {
+					panel(phase)
+					reviews++
+					write(phase+"-done", []byte("1"))
+				} else if !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
 			}
 			if _, err := os.Stat(filepath.Join(dir, "stop")); os.IsNotExist(err) {
 				continue
@@ -312,7 +331,23 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 			t.Logf("native mission counts %+v", c)
 			// One accepted answer (the reassigned one stored nothing), one linked trip completed with a pause and a resume,
 			// and its five operations (answer, start, pause, resume, finish) each accepted once.
-			if c != (counts{answers: 1, linked: 1, trips: 1, completed: 1, transitions: 2, operations: 5, acks: 5}) {
+			want := counts{answers: 1, linked: 1, trips: 1, completed: 1, transitions: 2, operations: 5, acks: 5}
+			if review {
+				// One submission and one resubmission, never a second trip.
+				want.operations += 2
+				want.acks += 2
+				var events string
+				if err := x.f.Admin.QueryRow(t.Context(), `SELECT string_agg(e.kind||':'||e.revision,',' ORDER BY e.sequence)
+					FROM org_trip_review_entries e
+					JOIN org_trip_mission_links l ON (l.org_id,l.trip_id)=(e.org_id,e.trip_id)
+					WHERE l.org_id=$1 AND l.mission_id=$2`, orgA, first).Scan(&events); err != nil {
+					t.Fatal(err)
+				}
+				if reviews != 2 || events != "SUBMIT:1,OPEN:1,RETURN:1,RESUBMIT:2,OPEN:2,APPROVE:2" {
+					t.Fatal("missing or duplicate trip review transition")
+				}
+			}
+			if c != want {
 				t.Fatalf("native mission effects differ: %+v", c)
 			}
 			var states string
@@ -321,7 +356,10 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 				t.Fatal(err)
 			}
 			if states != "COMPLETED:"+person.member+",ASSIGNED:"+second.source.MembershipID {
-				t.Fatal("mission heads differ", states)
+				t.Fatal("mission heads differ")
+			}
+			if web {
+				panel("verify")
 			}
 			return
 		}
