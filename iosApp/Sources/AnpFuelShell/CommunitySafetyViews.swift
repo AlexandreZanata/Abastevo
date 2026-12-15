@@ -139,7 +139,7 @@ private struct CommunityReportSheet: View {
                             Text(reason.label).tag(reason)
                         }
                     }
-                    TextField(String(localized: "android.safety_report_detail_hint"), text: $detail, axis: .vertical)
+                    FormField(String(localized: "android.safety_report_detail_hint"), text: $detail, axis: .vertical)
                         .lineLimit(2...5)
                     let used = CommunitySafetyWire.normalizedUserDetail(detail)?.unicodeScalars.count ?? 0
                     let maximum = CommunitySafetyWire.maxUserDetailScalars
@@ -152,8 +152,11 @@ private struct CommunityReportSheet: View {
                             Text(reason.label).tag(reason)
                         }
                     }
-                    TextField(String(localized: "android.forum_report_detail_hint"), text: $detail, axis: .vertical)
-                        .lineLimit(2...5)
+                    TextField(
+                        String(localized: "android.forum_report_detail_hint"), text: $detail,
+                        prompt: Text(String(localized: "android.forum_report_detail_hint")).foregroundStyle(.secondary), axis: .vertical
+                    )
+                    .lineLimit(2...5)
                 case .station:
                     Text(String(localized: "android.station_page_report_copy"))
                     CardPicker(String(localized: "android.forum_report_dialog_reason_prompt"), selection: $stationReason) {
@@ -235,6 +238,7 @@ private struct CommunityReportSheet: View {
 }
 
 public struct CommunitySafetyNoticeLine: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var model: CommunitySafetyViewModel
 
     public init(model: CommunitySafetyViewModel) {
@@ -244,7 +248,7 @@ public struct CommunitySafetyNoticeLine: View {
     public var body: some View {
         if let notice = model.notice {
             Text(notice.label)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(AbastevoTheme.accent(scheme))
                 .font(.bodySmall)
         }
     }

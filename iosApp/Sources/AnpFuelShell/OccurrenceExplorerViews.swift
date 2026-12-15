@@ -265,8 +265,8 @@ private struct OccurrenceFilterView: View {
                     ) { $0?.label ?? String(localized: "android.occurrence_all") }
                 }
                 PageSection(String(localized: "android.occurrence_filter_period")) {
-                    TextField(String(localized: "quality.occurrences.from_day"), text: $fromDay)
-                    TextField(String(localized: "quality.occurrences.to_day"), text: $toDay)
+                    FormField(String(localized: "quality.occurrences.from_day"), text: $fromDay)
+                    FormField(String(localized: "quality.occurrences.to_day"), text: $toDay)
                 }
                 HStack(spacing: 8) {
                     Button(String(localized: "android.occurrence_clear")) {

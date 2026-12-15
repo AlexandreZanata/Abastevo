@@ -141,14 +141,14 @@ struct AccountCodeJourneyView: View {
                 Text(String(localized: "android.auth_recovery_address_hint")).font(.bodyMedium).foregroundStyle(.secondary)
             }
             if journey == .signUp {
-                TextField(String(localized: "android.auth_public_name"), text: $access.form.name)
+                FormField(String(localized: "android.auth_public_name"), text: $access.form.name)
                     .textContentType(.name)
                     .autocorrectionDisabled()
                 Text(String(localized: "android.auth_name_helper"))
                     .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
-            TextField(String(localized: "android.auth_email_label"), text: $access.form.email)
+            FormField(String(localized: "android.auth_email_label"), text: $access.form.email)
                 .keyboardType(.emailAddress)
                 .textContentType(.emailAddress)
                 .textInputAutocapitalization(.never)
@@ -178,7 +178,7 @@ struct AccountCodeJourneyView: View {
             if journey == .recovery {
                 Text(String(localized: "android.auth_recovery_warning")).font(.bodyMedium).foregroundStyle(.secondary)
             }
-            TextField(String(localized: "android.auth_code_label"), text: codeBinding)
+            FormField(String(localized: "android.auth_code_label"), text: codeBinding)
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
             Button { access.verifyCode(for: journey) { dismiss() } } label: {
@@ -222,7 +222,7 @@ struct AccountReauthenticationSection: View {
                 .font(.bodyMedium)
                 .foregroundStyle(.secondary)
             if access.profile?.hasAccountKey != false {
-                SecureField(String(localized: "android.auth_key_label"), text: $access.keyEntry)
+                FormField(String(localized: "android.auth_key_label"), text: $access.keyEntry, isSecure: true)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button { access.reauthenticateWithKey() } label: {
@@ -360,7 +360,7 @@ struct PublicNameEditView: View {
     var body: some View {
         CardPage {
             PageSection {
-                TextField(String(localized: "android.auth_public_name"), text: $name)
+                FormField(String(localized: "android.auth_public_name"), text: $name)
                     .textContentType(.name)
                     .autocorrectionDisabled()
             } footer: {

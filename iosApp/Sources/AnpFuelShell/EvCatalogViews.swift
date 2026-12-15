@@ -25,7 +25,7 @@ public struct EvChargingExploreSheetView: View {
                     }
                 }
         }
-        .fullScreenCover(isPresented: $showingSuggestion) {
+        .pageCover(isPresented: $showingSuggestion) {
             SuggestStationSheetView(viewModel: viewModel, chargingSite: true)
         }
     }
@@ -45,7 +45,7 @@ struct EvExploreContent: View {
             PageSection(String(localized: "ev.catalog.catalog")) {
                 EvCatalogStatusView(ev: ev)
             }
-            TextField(String(localized: "ev.catalog.search"), text: $ev.filter.query)
+            FormField(String(localized: "ev.catalog.search"), text: $ev.filter.query)
             SegmentedChoice(
                 label: String(localized: "ev.catalog.scope"), options: EvCatalogScope.allCases.map { ($0, $0.label) }, selection: $ev.scope
             )
@@ -455,7 +455,7 @@ struct EvPlannerContent: View {
         CardPage {
             PageSection(String(localized: "android.enterprise_assets_kind_vehicle")) {
                 if electricVehicles.isEmpty {
-                    TextField(String(localized: "ev.trip.battery_kwh"), text: $manualBatteryText)
+                    FormField(String(localized: "ev.trip.battery_kwh"), text: $manualBatteryText)
                         .decimalKeyboard()
                     Text(String(localized: "ev.trip.register_vehicle"))
                         .font(.bodySmall)
@@ -470,7 +470,7 @@ struct EvPlannerContent: View {
                         Text(String(localized: "ev.trip.battery_value", defaultValue: "Usable battery: \(EvText.energy(vehicle.batteryCapacityWh))"))
                             .font(.bodySmall)
                         if vehicle.propulsion == .plugInHybrid {
-                            TextField(String(localized: "android.ev_phev_share"), text: $phevShareText)
+                            FormField(String(localized: "android.ev_phev_share"), text: $phevShareText)
                                 .decimalKeyboard()
                         }
                     }
@@ -482,25 +482,17 @@ struct EvPlannerContent: View {
                 }
             }
             PageSection(String(localized: "ev.trip.energy")) {
-                LabeledField(title: String(localized: "android.ev_soc")) {
-                    TextField("30", text: $socText).decimalKeyboard()
-                }
-                LabeledField(title: String(localized: "android.ev_reserve")) {
-                    TextField("10", text: $reserveText).decimalKeyboard()
-                }
-                LabeledField(title: String(localized: "android.ev_target")) {
-                    TextField("80", text: $targetText).decimalKeyboard()
-                }
-                LabeledField(title: String(localized: "android.ev_consumption")) {
-                    TextField("180", text: $consumptionText).decimalKeyboard()
-                }
+                FormField(String(localized: "android.ev_soc"), text: $socText).decimalKeyboard()
+                FormField(String(localized: "android.ev_reserve"), text: $reserveText).decimalKeyboard()
+                FormField(String(localized: "android.ev_target"), text: $targetText).decimalKeyboard()
+                FormField(String(localized: "android.ev_consumption"), text: $consumptionText).decimalKeyboard()
             }
             PageSection(String(localized: "ev.trip.route")) {
                 Toggle(String(localized: "ev.trip.from_current"), isOn: $useCurrentLocation)
                 if !useCurrentLocation {
-                    TextField(String(localized: "ev.trip.origin"), text: $originText)
+                    FormField(String(localized: "ev.trip.origin"), text: $originText)
                 }
-                TextField(String(localized: "ev.trip.destination"), text: $destinationText)
+                FormField(String(localized: "ev.trip.destination"), text: $destinationText)
                 if isPlanning {
                     HStack {
                         ProgressView()

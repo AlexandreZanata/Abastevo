@@ -779,10 +779,10 @@ private struct StationMapPanel: View {
             guard !Task.isCancelled else { return }
             await dossier.load(seed, on: viewModel)
         }
-        .fullScreenCover(item: $route) { target in
+        .pageCover(item: $route) { target in
             NativeRouteSheetView(viewModel: viewModel, station: target, source: source)
         }
-        .fullScreenCover(item: $report, onDismiss: { retry = UUID() }) { target in
+        .pageCover(item: $report, onDismiss: { retry = UUID() }) { target in
             CapturePriceSheetView(viewModel: viewModel, station: target)
         }
     }
@@ -873,7 +873,7 @@ private struct StationMapPanel: View {
                 Text(String(localized: "station.dossier.not_found"))
             } else if dossier.priceState == .unavailable {
                 Text(String(localized: "android.map_sheet_price_load_failed"))
-                Button(String(localized: "android.feed_retry")) { retry = UUID() }
+                Button(String(localized: "android.feed_retry")) { retry = UUID() }.buttonStyle(.abastevoText)
             } else if source == .community, let quote = dossier.community[fuel], quote.availability == .disputed {
                 Text(String(localized: "station.dossier.community_disputed"))
             } else if source == .community, let quote = dossier.community[fuel],

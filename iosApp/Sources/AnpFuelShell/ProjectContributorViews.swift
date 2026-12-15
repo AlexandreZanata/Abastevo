@@ -395,7 +395,7 @@ private struct ContributorSelfView: View {
         }
         if !model.claims.contains(where: \.isPending) {
             PageSection {
-                TextField(String(localized: "android.claim_login_label"), text: $model.login)
+                FormField(String(localized: "android.claim_login_label"), text: $model.login)
                     .autocorrectionDisabled()
                 Button(String(localized: "android.claim_open_button")) { model.requestCode(on: app) }
                     .buttonStyle(.abastevoWideFilled)
@@ -416,7 +416,7 @@ private struct ContributorSelfView: View {
                 }
                 if claim.isPending {
                     if model.issued?.claimId != claim.id, let code = claim.code { verificationCode(code) }
-                    TextField(String(localized: "android.claim_gist_label"), text: $model.gist).autocorrectionDisabled()
+                    FormField(String(localized: "android.claim_gist_label"), text: $model.gist).autocorrectionDisabled()
                     Button(String(localized: "android.claim_prove_button")) {
                         let gist = model.gist.trimmingCharacters(in: .whitespacesAndNewlines)
                         if ProjectContributorWire.validGist(gist) {
@@ -465,7 +465,7 @@ private struct ContributorSelfView: View {
     private var profileFields: some View {
         if model.profile?.exists == false { Text(String(localized: "android.profile_empty")) }
         PageSection {
-            TextField(String(localized: "android.profile_name_label"), text: $model.draft.displayName)
+            FormField(String(localized: "android.profile_name_label"), text: $model.draft.displayName)
             if attemptedSave, model.draft.issue == .name {
                 Text(String(localized: "android.profile_name_error")).foregroundStyle(AbastevoTheme.errorRed)
             }
@@ -508,6 +508,6 @@ private struct ContributorSelfView: View {
         CardPicker(String(localized: "android.profile_platform_label"), selection: binding.platform) {
             ForEach(ProjectHandle.platforms, id: \.self) { platform in Text(platform).tag(platform) }
         }
-        TextField(String(localized: "android.profile_handle_label"), text: binding.handle).autocorrectionDisabled()
+        FormField(String(localized: "android.profile_handle_label"), text: binding.handle).autocorrectionDisabled()
     }
 }

@@ -494,6 +494,7 @@ public struct StationDetailSheetView: View {
                             Text(String(localized: "android.station_page_participation_pending"))
                                 .font(.bodySmall)
                                 .foregroundStyle(.secondary)
+                            Button(String(localized: "android.action_retry"), action: retry).buttonStyle(.abastevoOutlined)
                         }
                     }
                 }
@@ -502,10 +503,10 @@ public struct StationDetailSheetView: View {
             .task(id: read) {
                 await dossier.load(station, on: viewModel)
             }
-            .fullScreenCover(item: $captureTarget) { target in
+            .pageCover(item: $captureTarget) { target in
                 CapturePriceSheetView(viewModel: viewModel, station: target)
             }
-            .fullScreenCover(isPresented: $showRoute) {
+            .pageCover(isPresented: $showRoute) {
                 let station = displayStation
                 NativeRouteSheetView(viewModel: viewModel, station: station)
             }
@@ -568,7 +569,7 @@ public struct StationDetailSheetView: View {
                  : String(localized: "android.station_profile_unavailable"))
                 .font(.bodyMedium)
                 .foregroundStyle(AbastevoTheme.muted(scheme))
-            Button(String(localized: "android.feed_retry"), action: retry).buttonStyle(.abastevoText)
+            Button(String(localized: "android.feed_retry"), action: retry).buttonStyle(.abastevoWideOutlined)
         }
         Button { showRoute = true } label: {
             Text(String(localized: "android.map_route_go")).frame(maxWidth: .infinity)
@@ -703,7 +704,7 @@ public struct LocationPickerSheetView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .fullScreenCover(isPresented: $showWeeks) { WeekPickerSheetView(viewModel: viewModel).abastevoDefaults() }
+            .pageCover(isPresented: $showWeeks) { WeekPickerSheetView(viewModel: viewModel) }
             .onDisappear { lookup?.cancel() }
             .pageTitle(String(localized: "android.location_picker_title"))
             .toolbar {
@@ -868,7 +869,7 @@ private struct VehicleTankCarousel: View {
             loaded = (request, cards)
         }
         .task(id: pendingRouteID) { await resolvePendingRoute() }
-        .fullScreenCover(item: $routeTarget) { target in
+        .pageCover(item: $routeTarget) { target in
             NativeRouteSheetView(viewModel: app, station: target, source: .anp)
         }
     }

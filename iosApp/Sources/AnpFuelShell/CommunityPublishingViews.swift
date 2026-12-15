@@ -151,7 +151,7 @@ public struct StationCommentComposerCard: View {
         EnergiaCard {
             Text(String(localized: "community.comment_fuel", defaultValue: "Your comment · \(fuel.localizedName)"))
                 .font(.titleMedium)
-            TextField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
+            FormField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
                 .lineLimit(1...4)
             HStack {
                 Text("\(scalars.formatted())/\(PortableText.maxCommentScalars.formatted())")
@@ -270,14 +270,17 @@ public struct ForumCommentComposer: View {
     @ObservedObject var viewModel: AppStateViewModel
     let postId: String
     @Binding var replyingTo: ForumPublicComment?
+    /// Grows each time the reader asks to comment.
+    let requests: Int
     @FocusState private var composerFocused: Bool
     @State private var text = ""
     @State private var notice: String?
 
     public init(
-        viewModel: AppStateViewModel, postId: String, replyingTo: Binding<ForumPublicComment?> = .constant(nil)
+        viewModel: AppStateViewModel, postId: String, replyingTo: Binding<ForumPublicComment?> = .constant(nil), requests: Int = 0
     ) {
         self.viewModel = viewModel
+        self.requests = requests
         self.postId = postId
         _replyingTo = replyingTo
     }
@@ -292,12 +295,16 @@ public struct ForumCommentComposer: View {
                 Button(String(localized: "android.forum_cancel_reply")) { replyingTo = nil }
                     .buttonStyle(.borderless)
             }
-            TextField(String(localized: "android.forum_comment_composer_hint"), text: $text, axis: .vertical)
-                .lineLimit(2...5)
-                .focused($composerFocused)
-                .onChange(of: replyingTo?.id) { _, id in
-                    if id != nil { composerFocused = true }
-                }
+            TextField(
+                String(localized: "android.forum_comment_composer_hint"), text: $text,
+                prompt: Text(String(localized: "android.forum_comment_composer_hint")).foregroundStyle(.secondary), axis: .vertical
+            )
+            .lineLimit(2...5)
+            .focused($composerFocused)
+            .onChange(of: replyingTo?.id) { _, id in
+                if id != nil { composerFocused = true }
+            }
+            .onChange(of: requests) { _, _ in composerFocused = true }
             HStack {
                 Text("\(scalars.formatted())/\(PortableText.maxCommentScalars.formatted())")
                     .font(.bodySmall)

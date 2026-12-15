@@ -42,7 +42,7 @@ struct EnterpriseTripLifecycleControls: View {
                         if selected.action == .cancel {
                             Text(String(localized: "enterprise.trip_cancel.explanation"))
                         }
-                        TextField(
+                        FormField(
                             selected.action == .cancel ? String(localized: "enterprise.trip_transition.reason_required")
                                 : String(localized: "enterprise.trip_transition.reason_optional"),
                             text: $reason

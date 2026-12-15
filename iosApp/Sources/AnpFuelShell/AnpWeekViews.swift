@@ -49,6 +49,7 @@ struct AnpReferencePriceCard: View {
 
 /// Download progress, readiness, verification and messages shared by Explore and the pickers.
 struct AnpSyncStatusView: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var anp: AnpSurveyModel
     var showVerification = false
 
@@ -62,7 +63,7 @@ struct AnpSyncStatusView: View {
                         ProgressView()
                     }
                     Button(String(localized: "android.map_cancel")) { anp.cancelSync() }
-                        .font(.bodySmall)
+                        .buttonStyle(.abastevoText)
                 }
                 Text(progressText(progress))
                     .font(.bodySmall)
@@ -107,7 +108,7 @@ struct AnpSyncStatusView: View {
             if let notice = anp.notice {
                 Text(noticeText(notice))
                     .font(.bodySmall)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(AbastevoTheme.accent(scheme))
             }
             if let error = anp.syncError, !anp.isSyncing {
                 Text(error)

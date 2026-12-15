@@ -383,6 +383,8 @@ public struct AbastevoBottomTabBar: View {
                     ForEach(AppTab.allCases) { tab in item(tab) }
                 }
                 .padding(.horizontal, 4)
+                // As the native bar: four names always fit, and a long press shows one large.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
         }
         .frame(maxWidth: .infinity)
@@ -417,6 +419,10 @@ public struct AbastevoBottomTabBar: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(tab.title))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityShowsLargeContentViewer {
+            AbIcon(tab.selectedIcon)
+            Text(tab.title)
+        }
         .id(tab)
     }
 }

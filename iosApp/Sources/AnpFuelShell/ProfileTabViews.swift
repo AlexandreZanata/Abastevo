@@ -284,7 +284,7 @@ private struct AccountKeyLoginView: View {
                 Text(String(localized: "android.auth_key_login_copy"))
                     .font(.bodyMedium)
                     .foregroundStyle(AbastevoTheme.muted(scheme))
-                SecureField(String(localized: "android.auth_key_label"), text: $key)
+                FormField(String(localized: "android.auth_key_label"), text: $key, isSecure: true)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button { viewModel.loginWithAccountKey(key) } label: {
@@ -570,6 +570,7 @@ private struct DriverAccessCard: View {
 
 /// The running shift and the finished ones.
 private struct DriverShiftView: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let vehicleId: String?
 
@@ -592,25 +593,23 @@ private struct DriverShiftView: View {
                     if let active = activeShift {
                         Text(String(localized: "driver.active_shift", defaultValue: "Shift in progress · Starting odometer \(active.startOdometerKm.formatted()) km"))
                             .font(.titleMedium)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(AbastevoTheme.accent(scheme))
                         if let started = formattedDate(active.startedAtLabel) {
                             Text(String(localized: "driver.started", defaultValue: "Started \(started)")).foregroundStyle(.secondary)
                         }
                         DriverGpsControls(viewModel: viewModel, shiftId: active.id)
                         if availableGpsDistance(for: active) != nil {
-                            LabeledContent(String(localized: "driver.distance_source")) {
-                                Picker(String(localized: "driver.distance_source"), selection: $distanceBasis) {
-                                    Text(String(localized: "driver.odometer_source")).tag(DriverShiftDistanceBasis.odometer)
-                                    Text(String(localized: "driver.gps_source")).tag(DriverShiftDistanceBasis.gpsEstimate)
-                                }
+                            CardPicker(String(localized: "driver.distance_source"), selection: $distanceBasis) {
+                                Text(String(localized: "driver.odometer_source")).tag(DriverShiftDistanceBasis.odometer)
+                                Text(String(localized: "driver.gps_source")).tag(DriverShiftDistanceBasis.gpsEstimate)
                             }
                         }
                         if distanceBasis == .odometer || availableGpsDistance(for: active) == nil {
-                            TextField(String(localized: "driver.end_odometer"), text: $endKmText)
+                            FormField(String(localized: "driver.end_odometer"), text: $endKmText)
                         }
-                        TextField(String(localized: "driver.gross_earnings"), text: $grossReaisText)
-                        TextField(String(localized: "driver.fuel_cost"), text: $fuelReaisText)
-                        TextField(String(localized: "driver.declared_duration"), text: $minutesText)
+                        FormField(String(localized: "driver.gross_earnings"), text: $grossReaisText)
+                        FormField(String(localized: "driver.fuel_cost"), text: $fuelReaisText)
+                        FormField(String(localized: "driver.declared_duration"), text: $minutesText)
                         Button { finishShift(active) } label: {
                             Text(String(localized: "driver.end_shift")).frame(maxWidth: .infinity)
                         }
@@ -618,15 +617,13 @@ private struct DriverShiftView: View {
                     } else if viewModel.snapshot.vehicles.isEmpty {
                         Text(String(localized: "driver.vehicle_required")).foregroundStyle(.secondary)
                     } else {
-                        LabeledContent(String(localized: "driver.vehicle")) {
-                            Picker(String(localized: "driver.vehicle"), selection: $driverVehicleId) {
-                                Text(String(localized: "driver.select_vehicle")).tag(nil as String?)
-                                ForEach(viewModel.snapshot.vehicles) { vehicle in
-                                    Text(vehicle.name).tag(Optional(vehicle.id))
-                                }
+                        CardPicker(String(localized: "driver.vehicle"), selection: $driverVehicleId) {
+                            Text(String(localized: "driver.select_vehicle")).tag(nil as String?)
+                            ForEach(viewModel.snapshot.vehicles) { vehicle in
+                                Text(vehicle.name).tag(Optional(vehicle.id))
                             }
                         }
-                        TextField(String(localized: "driver.start_odometer"), text: $startKmText)
+                        FormField(String(localized: "driver.start_odometer"), text: $startKmText)
                         Button(action: startShift) { Text(String(localized: "driver.start_shift")).frame(maxWidth: .infinity) }
                             .buttonStyle(.abastevoFilled)
                             .disabled(driverVehicleId == nil)
@@ -730,6 +727,7 @@ private struct DriverShiftView: View {
 }
 
 public struct ArcadeGamesSheetView: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
 
@@ -786,7 +784,7 @@ public struct ArcadeGamesSheetView: View {
                                     }
                                     if gameState.pickupLane == laneIdx {
                                         Image(systemName: "fuelpump.fill")
-                                            .foregroundStyle(Color.accentColor)
+                                            .foregroundStyle(AbastevoTheme.accent(scheme))
                                             .offset(y: CGFloat(gameState.pickupProgress * 110))
                                     }
                                     Spacer()

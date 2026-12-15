@@ -3,6 +3,7 @@ import AnpFuelCore
 
 @MainActor
 public struct MasterFaqSheetView: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var survey: AnpSurveyModel
@@ -38,7 +39,7 @@ public struct MasterFaqSheetView: View {
     public var body: some View {
         NavigationStack {
             CardPage {
-                TextField(String(localized: "android.master_explore_hint"), text: Binding(
+                FormField(String(localized: "android.master_explore_hint"), text: Binding(
                     get: { question },
                     set: { input in
                         question = input
@@ -69,6 +70,7 @@ public struct MasterFaqSheetView: View {
                         faqRow(q: String(localized: "explore.faq.offline_question"), a: String(localized: "explore.faq.offline_answer"))
                         faqRow(q: String(localized: "explore.faq.photos_question"), a: String(localized: "explore.faq.photos_answer"))
                     }
+                    .tint(AbastevoTheme.primary(scheme))
                 }
             }
             .pageTitle(String(localized: "android.master_explore_open"))
@@ -80,13 +82,13 @@ public struct MasterFaqSheetView: View {
             }
         }
         .onAppear { if week == nil { week = survey.displayWeek } }
-        .sheet(isPresented: $showingActions) {
+        .pageCover(isPresented: $showingActions) {
             if case let .official(.actions, state) = intent {
                 OfficialOccurrenceExplorerView(viewModel: app, initialFilter: OccurrenceFilter(state: state))
             }
         }
-        .fullScreenCover(isPresented: $showingGarage) { VehiclesAndLedgerSheetView(viewModel: app) }
-        .fullScreenCover(isPresented: $showingCharging) { EvChargingExploreSheetView(viewModel: app) }
+        .pageCover(isPresented: $showingGarage) { VehiclesAndLedgerSheetView(viewModel: app) }
+        .pageCover(isPresented: $showingCharging) { EvChargingExploreSheetView(viewModel: app) }
     }
 
     private func ask(_ text: String) {
@@ -411,7 +413,7 @@ private struct ExplorePriceResults: View {
         .pageTitle(String(localized: "android.master_explore_results"))
         .task(id: ticket) { await load(ticket) }
         .task(id: lookingUp) { if let id = lookingUp { await open(id) } }
-        .fullScreenCover(item: $selectedStation) { station in StationDetailSheetView(viewModel: app, station: station) }
+        .pageCover(item: $selectedStation) { station in StationDetailSheetView(viewModel: app, station: station) }
         .alert(String(localized: "android.occurrence_unavailable"), isPresented: $lookupFailed) {
             Button(String(localized: "android.feed_close")) {}
         }
@@ -611,7 +613,7 @@ private struct ExploreAssaySearch: View {
                         reset()
                     }
                 }
-                TextField(String(localized: "capture.station"), text: $name)
+                FormField(String(localized: "capture.station"), text: $name)
                 Button(String(localized: "android.map_search")) { search(next: false) }
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(city == nil || StationDossierCodec.normalizedSearch(name).isEmpty || app.isOfflineSimulation)

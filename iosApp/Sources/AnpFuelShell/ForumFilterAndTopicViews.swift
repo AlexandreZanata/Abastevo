@@ -40,7 +40,7 @@ struct ForumFeedFilterSheet: View {
                         Text(verbatim: state).tag(Optional(state))
                     }
                 }
-                TextField(String(localized: "android.forum_filter_ibge", defaultValue: "Municipality IBGE code (optional)"), text: $municipality)
+                FormField(String(localized: "android.forum_filter_ibge", defaultValue: "Municipality IBGE code (optional)"), text: $municipality)
                     .keyboardType(.numberPad)
                     .onChange(of: municipality) { _, value in
                         let digits = String(value.filter(\.isASCII).filter(\.isNumber).prefix(7))
@@ -55,7 +55,7 @@ struct ForumFeedFilterSheet: View {
                     }
                 }
                 ForumFuelChips(fuel: $fuel)
-                TextField(String(localized: "android.forum_filter_station", defaultValue: "Station ID (optional)"), text: $station)
+                FormField(String(localized: "android.forum_filter_station", defaultValue: "Station ID (optional)"), text: $station)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .onChange(of: station) { _, value in
@@ -108,7 +108,7 @@ struct ForumRegionFields: View {
                     Text(verbatim: state).tag(Optional(state))
                 }
             }
-            TextField(String(localized: "android.forum_topic_municipality_label", defaultValue: "City IBGE code (optional)"), text: $municipality)
+            FormField(String(localized: "android.forum_topic_municipality_label", defaultValue: "City IBGE code (optional)"), text: $municipality)
                 .keyboardType(.numberPad)
                 .onChange(of: municipality) { _, value in
                     let digits = String(value.filter(\.isASCII).filter(\.isNumber).prefix(7))
@@ -197,7 +197,10 @@ struct ForumTopicEditSheet: View {
         NavigationStack {
             CardPage(spacing: 16) {
                 VStack(spacing: 4) {
-                    TextField(String(localized: "forum.title_hint"), text: $title)
+                    FormField(
+                        String(localized: "android.forum_topic_title_label"), text: $title,
+                        prompt: String(localized: "android.forum_topic_title_hint")
+                    )
                     TextCounter(text: title, limit: CommunityWire.maxTopicTitleScalars)
                 }
                 ChipPicker(
@@ -206,8 +209,11 @@ struct ForumTopicEditSheet: View {
                     selection: $category
                 ) { code in categories.first { $0.code == code }?.name ?? code }
                 VStack(spacing: 4) {
-                    TextField(String(localized: "forum.body_hint"), text: $bodyText, axis: .vertical)
-                        .lineLimit(5...15)
+                    FormField(
+                        String(localized: "android.forum_topic_body_label"), text: $bodyText,
+                        prompt: String(localized: "android.forum_topic_body_hint"), axis: .vertical
+                    )
+                    .lineLimit(5...15)
                     TextCounter(text: bodyText, limit: CommunityWire.maxTopicBodyScalars)
                 }
                 ForumRegionFields(uf: $uf, municipality: $municipality)

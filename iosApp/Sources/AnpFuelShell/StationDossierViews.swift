@@ -139,7 +139,7 @@ struct StationDossierPricesCard: View {
                 .font(.bodySmall)
         } else if dossier.priceState == .unavailable {
             Text(String(localized: "android.community_unavailable_retry"))
-            Button(String(localized: "android.feed_retry"), action: retry)
+            Button(String(localized: "android.feed_retry"), action: retry).buttonStyle(.abastevoText)
         } else {
             Text(String(localized: "android.station_page_community_empty"))
         }
@@ -205,6 +205,7 @@ struct StationLinkedPlacesCard: View {
                         Label(place.name.isEmpty ? String(localized: "android.charging_place_unnamed") : place.name,
                               systemImage: "bolt.car")
                     }
+                    .buttonStyle(.abastevoText)
                 }
             }
             .sheet(item: $selectedPlace) { place in

@@ -373,7 +373,7 @@ struct EnterpriseInvitationView: View {
             } else {
                 PageSection {
                     Text(String(localized: "android.enterprise_invitation_intro"))
-                    TextField(String(localized: "android.enterprise_invitation_code_label"), text: $code)
+                    FormField(String(localized: "android.enterprise_invitation_code_label"), text: $code)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled(true)
                     Button(String(localized: "android.enterprise_invitation_preview")) {
@@ -417,10 +417,10 @@ struct EnterpriseEvidenceFields: View {
                 .formatted(.number.grouping(.never).precision(.fractionLength(1)))
             let hoursExample = (Decimal(360_025) / 100)
                 .formatted(.number.grouping(.never).precision(.fractionLength(2)))
-            TextField(selected.kind == .odometer ? String(localized: "enterprise.meter.km_example", defaultValue: "Reading in km, e.g. \(odometerExample)") : String(localized: "enterprise.meter.hours_example", defaultValue: "Reading in hours, e.g. \(hoursExample)"), text: $valueText)
+            FormField(selected.kind == .odometer ? String(localized: "enterprise.meter.km_example", defaultValue: "Reading in km, e.g. \(odometerExample)") : String(localized: "enterprise.meter.hours_example", defaultValue: "Reading in hours, e.g. \(hoursExample)"), text: $valueText)
                 .keyboardType(.decimalPad)
         } else {
-            TextField(String(localized: "android.enterprise_trips_absence_reason"), text: $reasonText, axis: .vertical)
+            FormField(String(localized: "android.enterprise_trips_absence_reason"), text: $reasonText, axis: .vertical)
         }
     }
 
@@ -796,7 +796,7 @@ struct EnterpriseChecklistView: View {
                     }
                     EnterpriseChecklistAnswerChips(item: item, selection: answerBinding(item.position - 1))
                     if answers[item.position - 1] == EnterpriseChecklistAnswer.notOk {
-                        TextField(String(localized: "android.enterprise_checklists_note"), text: noteBinding(item.position - 1))
+                        FormField(String(localized: "android.enterprise_checklists_note"), text: noteBinding(item.position - 1))
                         if item.photoOnNotOk {
                             Text(String(localized: "enterprise.checklist.photo_unavailable"))
                                 .font(.bodySmall)

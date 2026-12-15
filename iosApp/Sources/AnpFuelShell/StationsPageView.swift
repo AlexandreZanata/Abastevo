@@ -103,8 +103,8 @@ struct StationsPageView: View {
         .onChange(of: phase) { _, state in if state == .background { cancelLookup() } }
         .onDisappear { cancelLookup() }
         .sheet(isPresented: $showWeeks) { WeekPickerSheetView(viewModel: app, inSheet: true).abastevoDefaults() }
-        .fullScreenCover(item: $details) { StationDetailSheetView(viewModel: app, station: $0) }
-        .fullScreenCover(item: $route) { NativeRouteSheetView(viewModel: app, station: $0) }
+        .pageCover(item: $details) { StationDetailSheetView(viewModel: app, station: $0) }
+        .pageCover(item: $route) { NativeRouteSheetView(viewModel: app, station: $0) }
         .task(id: pending) {
             guard let token = pending else { return }
             await nearest(token, in: scope)
@@ -342,7 +342,7 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: 12) {
             AbIcon("search").foregroundStyle(AbastevoTheme.muted(scheme))
-            TextField(placeholder, text: $text)
+            TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundStyle(AbastevoTheme.muted(scheme)))
                 .textFieldStyle(.plain)
                 .font(.bodyLarge)
                 .autocorrectionDisabled()

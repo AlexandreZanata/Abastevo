@@ -97,7 +97,14 @@ public struct AbastevoRootView: View {
     }
 
     private func page<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
-        AbastevoPage(onSelectTab: { viewModel.selectTab($0) }, content: content)
+        AbastevoPage(onSelectTab: { openTab($0) }, content: content)
+    }
+
+    /// The bar may be used from a page over other pages, so all of them leave together.
+    private func openTab(_ tab: AppTab) {
+        viewModel.activeSheet = nil
+        viewModel.selectedStation = nil
+        viewModel.selectTab(tab)
     }
 
     private var mainFourTabShell: some View {
@@ -137,6 +144,7 @@ public struct AbastevoRootView: View {
                 onSelectTab: { viewModel.selectTab($0) }
             )
         }
+        .environment(\.tabOpener, TabOpener(closesPages: false, open: { openTab($0) }))
     }
 
     @ViewBuilder

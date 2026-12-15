@@ -155,7 +155,7 @@ struct EnterpriseReturnChecklistView: View {
                 }
             ))
             if let answer {
-                TextField(String(localized: "android.enterprise_checklists_note"), text: Binding(
+                FormField(String(localized: "android.enterprise_checklists_note"), text: Binding(
                     get: { noteEdits[item.position] ?? note }, set: { value in
                         if value.unicodeScalars.count <= 140 { noteEdits[item.position] = value == note ? nil : value }
                     }

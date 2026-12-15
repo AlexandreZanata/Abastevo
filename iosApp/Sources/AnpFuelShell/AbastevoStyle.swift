@@ -129,6 +129,8 @@ private struct PageTitle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Links and plain buttons in the page take the green of Android's text buttons; the bar stays white.
+            .tint(AbastevoTheme.accent(scheme))
             .scrollContentBackground(.hidden)
             .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
             .navigationTitle(title)
@@ -162,6 +164,78 @@ private struct OutlinedField: ViewModifier {
                     .allowsHitTesting(false)
             }
             .listRowSeparator(.hidden)
+    }
+}
+
+/// Android's labeled field: the label fills an empty field and moves onto the border when it is used,
+/// so a filled field still says what it holds.
+struct FormField: View {
+    @Environment(\.colorScheme) private var scheme
+    @FocusState private var isFocused: Bool
+    @Binding private var text: String
+    private let label: String
+    private let prompt: String
+    private let axis: Axis
+    private let isSecure: Bool
+
+    /// `prompt` is the example shown while an empty field is being edited.
+    init(_ label: String, text: Binding<String>, prompt: String = "", axis: Axis = .horizontal, isSecure: Bool = false) {
+        self.label = label
+        _text = text
+        self.prompt = prompt
+        self.axis = axis
+        self.isSecure = isSecure
+    }
+
+    var body: some View {
+        let floats = isFocused || !text.isEmpty
+        let hint: Text = Text(verbatim: floats ? prompt : label).foregroundStyle(AbastevoTheme.muted(scheme))
+        Group {
+            if isSecure {
+                SecureField(text: $text, prompt: hint) { Text(label) }
+            } else {
+                TextField(text: $text, prompt: hint, axis: axis) { Text(label) }
+            }
+        }
+        .focused($isFocused)
+        .textFieldStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(minHeight: 52)
+        .overlay { border(cut: floats) }
+        .overlay(alignment: .topLeading) {
+            if floats {
+                onBorder(caption.foregroundStyle(isFocused ? AbastevoTheme.primary(scheme) : AbastevoTheme.muted(scheme)))
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    /// The label opens a gap in the line, whatever surface is behind the field.
+    private func border(cut: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(isFocused ? AbastevoTheme.primary(scheme) : AbastevoTheme.outline(scheme), lineWidth: isFocused ? 2 : 1)
+            .overlay(alignment: .topLeading) {
+                if cut { onBorder(caption.hidden().background(Color.black)).blendMode(.destinationOut) }
+            }
+            .compositingGroup()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private var caption: some View {
+        Text(label)
+            .font(.bodySmall)
+            .lineLimit(1)
+            .padding(.horizontal, 4)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func onBorder<Caption: View>(_ caption: Caption) -> some View {
+        caption
+            .padding(.horizontal, 12)
+            .alignmentGuide(.top) { $0[VerticalAlignment.center] }
     }
 }
 
@@ -199,26 +273,101 @@ struct PageBackButton: View {
         Button(action: action) {
             Image(systemName: "chevron.backward").fontWeight(.semibold)
         }
+        .tint(.white)
         .accessibilityLabel(String(localized: "android.action_back"))
+    }
+}
+
+/// How a page leaves for one of the tabs.
+struct TabOpener {
+    /// Also leaves the pages already open. The tabs themselves have none to leave.
+    var closesPages = true
+    let open: (AppTab) -> Void
+}
+
+private struct TabOpenerKey: EnvironmentKey {
+    static let defaultValue: TabOpener? = nil
+}
+
+extension EnvironmentValues {
+    var tabOpener: TabOpener? {
+        get { self[TabOpenerKey.self] }
+        set { self[TabOpenerKey.self] = newValue }
     }
 }
 
 /// Android keeps the bottom bar on inner pages. A page covers the shell, so it carries its own.
 struct AbastevoPage<Content: View>: View {
-    @Environment(\.dismiss) private var dismiss
     let onSelectTab: (AppTab) -> Void
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(spacing: 0) {
             content().frame(maxWidth: .infinity, maxHeight: .infinity)
-            AbastevoBottomTabBar(selectedTab: nil) { tab in
-                dismiss()
-                onSelectTab(tab)
-            }
+            AbastevoBottomTabBar(selectedTab: nil, onSelectTab: onSelectTab)
         }
         .background(AbastevoTheme.ink.ignoresSafeArea())
+        .environment(\.tabOpener, TabOpener(open: onSelectTab))
         .abastevoDefaults()
+    }
+}
+
+/// A cover starts without the styles of the page under it, so it takes them, and the tab bar, again.
+private struct CoverPage<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    let opener: TabOpener?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if let opener {
+            AbastevoPage(onSelectTab: { tab in
+                if !opener.closesPages { dismiss() }
+                opener.open(tab)
+            }, content: content)
+        } else {
+            content().abastevoDefaults()
+        }
+    }
+}
+
+private struct FlagPageCover<Page: View>: ViewModifier {
+    @Environment(\.tabOpener) private var opener
+    @Binding var isPresented: Bool
+    let onDismiss: (() -> Void)?
+    let page: () -> Page
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(isPresented: $isPresented, onDismiss: onDismiss) {
+            CoverPage(opener: opener, content: page)
+        }
+    }
+}
+
+private struct ItemPageCover<Item: Identifiable, Page: View>: ViewModifier {
+    @Environment(\.tabOpener) private var opener
+    @Binding var item: Item?
+    let onDismiss: (() -> Void)?
+    let page: (Item) -> Page
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(item: $item, onDismiss: onDismiss) { value in
+            CoverPage(opener: opener) { page(value) }
+        }
+    }
+}
+
+extension View {
+    /// Opens a page over another one, with the bottom bar Android keeps there.
+    func pageCover<Page: View>(
+        isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Page
+    ) -> some View {
+        modifier(FlagPageCover(isPresented: isPresented, onDismiss: onDismiss, page: content))
+    }
+
+    func pageCover<Item: Identifiable, Page: View>(
+        item: Binding<Item?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (Item) -> Page
+    ) -> some View {
+        modifier(ItemPageCover(item: item, onDismiss: onDismiss, page: content))
     }
 }
 

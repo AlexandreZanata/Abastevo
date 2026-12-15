@@ -240,7 +240,7 @@ private struct EnterpriseFuelingCapture: View {
                         Text(payment.fieldTitle).tag(payment)
                     }
                 }
-                TextField(String(localized: "android.enterprise_fuelings_place"), text: $form.place)
+                FormField(String(localized: "android.enterprise_fuelings_place"), text: $form.place)
             }
             if let asset {
                 PageSection(String(localized: "android.enterprise_fuelings_reading")) {
@@ -250,7 +250,7 @@ private struct EnterpriseFuelingCapture: View {
                         Toggle(String(localized: "android.enterprise_fuelings_reading_absent"), isOn: $withoutReading)
                     }
                     if withoutReading || asset.meters.isEmpty {
-                        TextField(String(localized: "android.enterprise_fuelings_absence_reason"), text: $reason)
+                        FormField(String(localized: "android.enterprise_fuelings_absence_reason"), text: $reason)
                     } else {
                         CardPicker(String(localized: "android.enterprise_fuelings_reading"), selection: $meterId) {
                             Text(String(localized: "enterprise.fueling.select_meter")).tag(nil as String?)
@@ -325,7 +325,7 @@ private struct EnterpriseFuelingCapture: View {
     }
 
     private func decimal(_ title: String, text: Binding<String>) -> some View {
-        TextField(title, text: text)
+        FormField(title, text: text)
             #if os(iOS)
             .keyboardType(.decimalPad)
             #endif

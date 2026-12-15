@@ -431,7 +431,7 @@ public struct CapturePriceSheetView: View {
                 if let preview { CaptureCropSheet(image: preview, read: reread) }
             }
             #endif
-            .fullScreenCover(isPresented: $showCity) {
+            .pageCover(isPresented: $showCity) {
                 LocationPickerSheetView(viewModel: viewModel)
             }
             #if os(iOS) && canImport(AVFoundation)
@@ -2098,7 +2098,7 @@ public struct ForumFeedSheetView: View {
                         .accessibilityLabel(String(localized: "android.feed_refresh"))
                 }
             }
-            .fullScreenCover(isPresented: $showNewDraft) {
+            .pageCover(isPresented: $showNewDraft) {
                 ForumNewTopicSheetView(viewModel: viewModel, categories: categories)
             }
             .sheet(isPresented: $showFilters) {
@@ -2327,6 +2327,7 @@ public struct ForumPostDetailView: View {
     @State private var removing: ForumPublicComment?
     @State private var editingTopic: ForumOwnerTopic?
     @State private var removingTopic = false
+    @State private var commentRequests = 0
     let post: ForumPublicPost
 
     public init(viewModel: AppStateViewModel, post: ForumPublicPost) {
@@ -2355,8 +2356,6 @@ public struct ForumPostDetailView: View {
                         Text(String(localized: "android.forum_comments_disabled")).foregroundStyle(.secondary)
                     } else {
                         discussionSection
-                        ForumCommentComposer(viewModel: viewModel, postId: post.id, replyingTo: $discussion.replyingTo)
-                            .forumRow(scheme)
                     }
                 }
             }
@@ -2368,10 +2367,12 @@ public struct ForumPostDetailView: View {
                         Button(String(localized: "android.forum_retry")) {
                             Task { await discussion.refreshAfterConflict(viewModel) }
                         }
+                        .buttonStyle(.abastevoText)
                     } else if discussion.pending != nil {
                         Button(String(localized: "android.forum_retry")) {
                             Task { await discussion.retry(viewModel) }
                         }
+                        .buttonStyle(.abastevoText)
                         .disabled(discussion.isWriting)
                     }
                 }
@@ -2489,6 +2490,14 @@ public struct ForumPostDetailView: View {
                 }
                 RowDivider()
                 HStack {
+                    if detail.commentsEnabled != false {
+                        Button { commentRequests += 1 } label: {
+                            ForumActionIcon(name: "chat_bubble_outline", count: Int64(discussion.comments.content.items.count))
+                        }
+                        .buttonStyle(.borderless)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel(String(localized: "android.forum_action_comment"))
+                    }
                     reactionBar(to: .post(post.id), counts: detail.reactionCounts, spread: true)
                     if detail.id == post.id { ForumPublicShare(post: post).frame(maxWidth: .infinity) }
                 }
@@ -2540,12 +2549,15 @@ public struct ForumPostDetailView: View {
                 .accessibilityValue(sortTitle)
                 .disabled(discussion.comments.isLoading)
             }
+            ForumCommentComposer(
+                viewModel: viewModel, postId: post.id, replyingTo: $discussion.replyingTo, requests: commentRequests
+            )
             let visible = discussion.comments.content.items.filter(commentIsVisible)
             if visible.isEmpty, !discussion.comments.isLoading, discussion.comments.issue == nil {
                 Text(String(localized: "forum.no_comments")).foregroundStyle(.secondary)
             }
             ForEach(visible) { comment in
-                commentRow(comment)
+                commentRow(comment, continues: hasReplies(below: comment))
                 if comment.replyCount > 0 {
                     repliesSection(for: comment)
                 }
@@ -2556,10 +2568,12 @@ public struct ForumPostDetailView: View {
                 Button(String(localized: "android.forum_retry")) {
                     Task { await discussion.loadComments(viewModel, reset: true) }
                 }
+                .buttonStyle(.abastevoText)
             } else if !discussion.comments.isLoading, discussion.comments.content.nextCursor != nil {
                 Button(String(localized: "android.forum_load_more")) {
                     Task { await discussion.loadComments(viewModel, reset: false) }
                 }
+                .buttonStyle(.abastevoText)
             }
         }
         .forumRow(scheme)
@@ -2573,43 +2587,61 @@ public struct ForumPostDetailView: View {
         }
     }
 
+    private func topReply(of parent: ForumPublicComment) -> ForumPublicComment? {
+        guard !discussion.expanded.contains(parent.id), let reply = parent.topReply?.comment, commentIsVisible(reply) else { return nil }
+        return reply
+    }
+
+    private func shownReplies(to parent: ForumPublicComment) -> [ForumPublicComment] {
+        guard discussion.expanded.contains(parent.id) else { return [] }
+        return discussion.replies[parent.id]?.content.items.filter(commentIsVisible) ?? []
+    }
+
+    private func hasReplies(below parent: ForumPublicComment) -> Bool {
+        topReply(of: parent) != nil || !shownReplies(to: parent).isEmpty
+    }
+
     @ViewBuilder
     private func repliesSection(for parent: ForumPublicComment) -> some View {
         let isExpanded = discussion.expanded.contains(parent.id)
-        Button(isExpanded
-               ? String(localized: "android.forum_hide_replies")
-               : String(localized: "android.forum_replies_count", defaultValue: "Replies (\(parent.replyCount))")) {
-            Task { await discussion.toggleReplies(for: parent, host: viewModel) }
-        }
-        .buttonStyle(.borderless)
+        let preview = topReply(of: parent)
+        if let preview { replyRow(preview) }
         if isExpanded {
             let page = discussion.replies[parent.id]
-            ForEach(page?.content.items.filter(commentIsVisible) ?? []) { reply in
-                commentRow(reply)
-                    .padding(.leading, 52)
+            let shown = shownReplies(to: parent)
+            ForEach(shown) { reply in
+                replyRow(reply, continues: reply.id != shown.last?.id)
             }
             if page?.isLoading == true {
-                ProgressView()
+                ProgressView().padding(.leading, 52)
             } else if let issue = page?.issue {
                 Text(issue).foregroundStyle(.secondary)
                 Button(String(localized: "android.forum_retry")) {
                     Task { await discussion.loadReplies(for: parent, host: viewModel, first: true) }
                 }
+                .buttonStyle(.abastevoText)
             } else if page?.content.nextCursor != nil {
                 Button(String(localized: "android.forum_show_more_replies")) {
                     Task { await discussion.loadReplies(for: parent, host: viewModel, first: false) }
                 }
+                .buttonStyle(.abastevoText)
+                .padding(.leading, 44)
             }
-        } else if let preview = parent.topReply?.comment, commentIsVisible(preview) {
-            HStack(alignment: .top, spacing: 12) {
-                ForumAvatar(author: ForumAuthor(alias: preview.publicAlias), size: 32)
-                VStack(alignment: .leading, spacing: 4) {
-                    ForumAuthorLine(author: ForumAuthor(alias: preview.publicAlias), publishedAt: preview.createdAt)
-                    Text(preview.bodyText).font(.bodyMedium).lineLimit(2)
-                }
-            }
-            .padding(.leading, 52)
         }
+        // The button only promises replies that are not on screen yet.
+        if isExpanded || parent.replyCount > (preview == nil ? 0 : 1) {
+            Button(isExpanded
+                   ? String(localized: "android.forum_hide_replies")
+                   : String(localized: "android.forum_replies_count", defaultValue: "Replies (\(parent.replyCount))")) {
+                Task { await discussion.toggleReplies(for: parent, host: viewModel) }
+            }
+            .buttonStyle(.abastevoText)
+            .padding(.leading, 44)
+        }
+    }
+
+    private func replyRow(_ reply: ForumPublicComment, continues: Bool = false) -> some View {
+        commentRow(reply, continues: continues).padding(.leading, 52)
     }
 
     private func commentIsVisible(_ comment: ForumPublicComment) -> Bool {
@@ -2618,10 +2650,12 @@ public struct ForumPostDetailView: View {
             && !discussion.submittedCommentIds.contains(comment.id.lowercased())
     }
 
-    private func commentRow(_ comment: ForumPublicComment) -> some View {
+    /// `continues` draws Android's line from the avatar to the next reply of the conversation.
+    private func commentRow(_ comment: ForumPublicComment, continues: Bool = false) -> some View {
         let author = ForumAuthor(alias: comment.publicAlias)
+        let portrait: CGFloat = comment.depth == 0 ? 40 : 32
         return HStack(alignment: .top, spacing: 12) {
-            ForumAvatar(author: author, size: comment.depth == 0 ? 40 : 32)
+            ForumAvatar(author: author, size: portrait)
             VStack(alignment: .leading, spacing: 4) {
                 ForumAuthorLine(author: author, publishedAt: comment.createdAt)
                 Text(comment.bodyText).font(.bodyMedium)
@@ -2651,6 +2685,17 @@ public struct ForumPostDetailView: View {
                     }
                 }
                 .padding(.leading, -12)
+            }
+        }
+        .background(alignment: .topLeading) {
+            if continues {
+                Rectangle()
+                    .fill(AbastevoTheme.cardBorder(scheme))
+                    .frame(width: 2)
+                    .frame(maxHeight: .infinity)
+                    .padding(.top, portrait + 4)
+                    .padding(.leading, portrait / 2 - 1)
+                    .padding(.bottom, -8)
             }
         }
     }
@@ -2716,8 +2761,11 @@ private struct ForumEditCommentSheet: View {
     var body: some View {
         NavigationStack {
             CardPage {
-                TextField(String(localized: "android.forum_comment_composer_hint"), text: $text, axis: .vertical)
-                    .lineLimit(3...8)
+                TextField(
+                    String(localized: "android.forum_comment_composer_hint"), text: $text,
+                    prompt: Text(String(localized: "android.forum_comment_composer_hint")).foregroundStyle(.secondary), axis: .vertical
+                )
+                .lineLimit(3...8)
                 if let notice = discussion.actionNotice {
                     Text(notice).foregroundStyle(.secondary)
                 }
@@ -2780,7 +2828,10 @@ public struct ForumNewTopicSheetView: View {
             CardPage(spacing: 16) {
                 if let errorText { PageNotice(text: errorText, isError: true) }
                 VStack(spacing: 4) {
-                    TextField(String(localized: "forum.title_hint"), text: $title)
+                    FormField(
+                        String(localized: "android.forum_topic_title_label"), text: $title,
+                        prompt: String(localized: "android.forum_topic_title_hint")
+                    )
                     TextCounter(text: title, limit: CommunityWire.maxTopicTitleScalars)
                 }
                 ChipPicker(
@@ -2788,14 +2839,20 @@ public struct ForumNewTopicSheetView: View {
                     values: categories.map(\.code), selection: $categoryCode
                 ) { code in categories.first { $0.code == code }?.name ?? code }
                 VStack(spacing: 4) {
-                    TextField(String(localized: "forum.body_hint"), text: $bodyText, axis: .vertical)
-                        .lineLimit(5...15)
+                    FormField(
+                        String(localized: "android.forum_topic_body_label"), text: $bodyText,
+                        prompt: String(localized: "android.forum_topic_body_hint"), axis: .vertical
+                    )
+                    .lineLimit(5...15)
                     TextCounter(text: bodyText, limit: CommunityWire.maxTopicBodyScalars)
                 }
                 ForumRegionFields(uf: $uf, municipality: $municipality)
                 ForumFuelChips(fuel: $fuel)
-                TextField(String(localized: "android.forum_topic_alias_label"), text: $alias)
-                    .textInputAutocapitalization(.words)
+                FormField(
+                    String(localized: "android.forum_topic_alias_label"), text: $alias,
+                    prompt: String(localized: "android.forum_topic_alias_hint")
+                )
+                .textInputAutocapitalization(.words)
                 Text(String(localized: "forum.moderation_notice"))
                     .font(.bodySmall)
                     .foregroundStyle(AbastevoTheme.muted(scheme))

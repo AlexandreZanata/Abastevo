@@ -194,7 +194,7 @@ struct LedgerHomeView: View {
             .onAppear { ledger.refresh() }
             .task { await ledger.refreshPremiumProof() }
             .navigationDestination(item: $page) { destination($0) }
-            .fullScreenCover(isPresented: $showPremium, onDismiss: {
+            .pageCover(isPresented: $showPremium, onDismiss: {
                 Task {
                     guard let context = premiumContext, context == viewModel.vehicleEditorContext else { return }
                     await ledger.refreshPremiumProof()
@@ -670,7 +670,7 @@ struct LedgerEntryEditorView: View {
             }
 
             PageSection(String(localized: "ledger.note")) {
-                TextField(String(localized: "ledger.note_limit"), text: $form.note)
+                FormField(String(localized: "ledger.note_limit"), text: $form.note)
             }
 
             if let errorText {
@@ -752,7 +752,7 @@ struct LedgerEntryEditorView: View {
 
     @ViewBuilder
     private func decimalField(_ title: String, text: Binding<String>) -> some View {
-        TextField(title, text: text)
+        FormField(title, text: text)
             #if os(iOS)
             .keyboardType(.decimalPad)
             #endif

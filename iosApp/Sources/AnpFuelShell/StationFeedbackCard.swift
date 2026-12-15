@@ -150,10 +150,11 @@ struct StationFeedbackCard: View {
         if let ratingError {
             Text(ratingError).font(.bodySmall)
             Button(String(localized: "android.action_retry")) { Task { await loadStats() } }
+                .buttonStyle(.abastevoText)
         }
         if scope.accountId == nil {
             Button(String(localized: "android.station_feedback_guest")) { app.activeSheet = .auth }
-                .font(.bodySmall)
+                .buttonStyle(.abastevoOutlined)
         } else {
             HStack(spacing: 0) {
                 ForEach(1...5, id: \.self) { stars in
@@ -179,7 +180,9 @@ struct StationFeedbackCard: View {
             .disabled(isWriting || selectedStars == 0)
             Button(String(localized: "android.station_feedback_delete_rating"), role: .destructive) {
                 startWrite(.removeRating)
-            }.disabled(isWriting)
+            }
+            .buttonStyle(.abastevoText)
+            .disabled(isWriting)
         }
     }
 
@@ -190,6 +193,7 @@ struct StationFeedbackCard: View {
         } else if let commentError {
             Text(commentError).font(.bodySmall)
             Button(String(localized: "android.action_retry")) { Task { await loadComments(after: cursor) } }
+                .buttonStyle(.abastevoText)
                 .disabled(loadingComments)
         } else if comments.isEmpty {
             Text(String(localized: "android.station_page_feedback_empty")).font(.bodyMedium)
@@ -209,15 +213,17 @@ struct StationFeedbackCard: View {
                     Button(String(localized: "station.feedback.show_replies")) {
                         Task { await loadReplies(to: comment, after: replyCursors[comment.id]) }
                     }
+                    .buttonStyle(.abastevoText)
                     .disabled(loadingReplies[comment.id] != nil)
-                    .font(.bodySmall)
                 }
             }
         }
         if let cursor {
             Button(String(localized: "android.station_feedback_show_more")) {
                 Task { await loadComments(after: cursor) }
-            }.disabled(loadingComments)
+            }
+            .buttonStyle(.abastevoText)
+            .disabled(loadingComments)
         }
     }
 
@@ -250,7 +256,7 @@ struct StationFeedbackCard: View {
                     if scope.accountId == nil { app.activeSheet = .auth }
                     else { editor = Editor(mode: .reply, comment: comment) }
                 }
-                .font(.bodySmall)
+                .buttonStyle(.abastevoText)
                 .disabled(isWriting)
             }
         }
@@ -492,7 +498,7 @@ private struct StationFeedbackEditor: View {
     var body: some View {
         NavigationStack {
             CardPage {
-                TextField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
+                FormField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
                     .lineLimit(3...8)
             }
             .pageTitle(title)

@@ -175,7 +175,7 @@ struct QualityReportScreen: View {
                 if let reason = selected.reviewReason { Text(reasonLabel(reason)).foregroundStyle(.secondary) }
             }
             if editable {
-                TextField(String(localized: "android.quality_reports_day"), text: $openedDay)
+                FormField(String(localized: "android.quality_reports_day"), text: $openedDay)
                     .keyboardType(.numbersAndPunctuation)
                 ChipPicker(
                     title: String(localized: "android.quality_reports_experience"), values: QualityReportSymptom.allCases,
@@ -183,7 +183,7 @@ struct QualityReportScreen: View {
                 )
             }
             if editable || canAppeal {
-                TextField(String(localized: "android.quality_reports_text"), text: $reportText, axis: .vertical)
+                FormField(String(localized: "android.quality_reports_text"), text: $reportText, axis: .vertical)
                     .lineLimit(3...8)
                 Text(String(localized: "android.quality_reports_text_limit")).font(.bodySmall).foregroundStyle(.secondary)
             }
@@ -428,6 +428,6 @@ private struct QualityReportStationPicker: View {
             }
         }
         .pageTitle(String(localized: "android.quality_reports_choose_station"))
-        .fullScreenCover(item: $selected) { station in StationDetailSheetView(viewModel: viewModel, station: station) }
+        .pageCover(item: $selected) { station in StationDetailSheetView(viewModel: viewModel, station: station) }
     }
 }

@@ -59,6 +59,7 @@ struct StationBusinessProfileCard: View {
                         }
                     }
                     Button(String(localized: "android.station_profile_claim")) { showOwner = true }
+                        .buttonStyle(.abastevoWideOutlined)
                         .disabled(pending || stale || key.offline)
                 } else if !pending {
                     Text(String(localized: "android.station_profile_unavailable"))
@@ -66,6 +67,7 @@ struct StationBusinessProfileCard: View {
                 }
                 if stale || key.offline || (!pending && profile == nil) {
                     Button(String(localized: "android.action_retry")) { Task { await load(key) } }
+                        .buttonStyle(.abastevoOutlined)
                         .disabled(pending || key.offline)
                 }
             }
@@ -73,7 +75,7 @@ struct StationBusinessProfileCard: View {
             .onChange(of: key) { old, next in
                 if !next.sameStation(as: old) || next.offline { showOwner = false }
             }
-            .fullScreenCover(isPresented: $showOwner) {
+            .pageCover(isPresented: $showOwner) {
                 StationRepresentationSheet(viewModel: viewModel, stationId: key.stationId, fuel: fuel)
             }
         }
@@ -571,7 +573,7 @@ private struct StationRepresentationSheet: View {
             await model.refresh()
         }
         .onDisappear { model.clearPrivateState() }
-        .fullScreenCover(isPresented: $showSignIn) { AuthSheetView(viewModel: viewModel) }
+        .pageCover(isPresented: $showSignIn) { AuthSheetView(viewModel: viewModel) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
             guard let target = importClaim else { return }
             importClaim = nil
@@ -649,10 +651,8 @@ private struct StationManagementView: View {
             if model.managementScopes.contains("profile.edit") {
                 PageSection(String(localized: "android.station_profile_title")) {
                     ForEach(StationBusinessField.allCases) { field in
-                        LabeledField(title: field.title) {
-                            TextField(field.title, text: fieldBinding(field), axis: .vertical)
-                                .lineLimit(1...5)
-                        }
+                        FormField(field.title, text: fieldBinding(field), axis: .vertical)
+                            .lineLimit(1...5)
                     }
                     if !model.changed.isEmpty && !StationRepresentationRules.validateBusinessFields(model.changed) {
                         Text(String(localized: "android.station_management_invalid")).font(.bodySmall).foregroundStyle(.secondary)
@@ -668,7 +668,7 @@ private struct StationManagementView: View {
                     CardPicker(String(localized: "android.map_filter_fuel"), selection: $model.fuel) {
                         ForEach(FuelProduct.allCases) { fuel in Text(fuel.localizedName).tag(fuel) }
                     }
-                    TextField(String(localized: "android.station_management_reply_text"), text: $model.reply, axis: .vertical)
+                    FormField(String(localized: "android.station_management_reply_text"), text: $model.reply, axis: .vertical)
                         .lineLimit(2...5)
                     let count = PortableText.countScalars(PortableText.normalize(model.reply))
                     Text(String(localized: "android.station_management_reply_count", defaultValue: "\(count) / 280 characters"))

@@ -56,7 +56,7 @@ struct VehicleEditorView: View {
     var body: some View {
         CardPage(spacing: 16) {
             if loaded {
-                TextField(String(localized: "android.vehicle_name_hint"), text: $draft.name)
+                FormField(String(localized: "android.vehicle_name_hint"), text: $draft.name)
                 titled(String(localized: "android.vehicle_propulsion_label")) {
                     FlowRow {
                         // A change clears the inputs it cannot use, as Android's editor does.
@@ -68,7 +68,7 @@ struct VehicleEditorView: View {
                     }
                 }
                 if draft.propulsion.supportsFuel {
-                    TextField(String(localized: "android.vehicle_tank_capacity_hint"), text: $draft.tankLiters).decimalKeyboard()
+                    FormField(String(localized: "android.vehicle_tank_capacity_hint"), text: $draft.tankLiters).decimalKeyboard()
                 }
                 if draft.propulsion.supportsElectric { batteryFields }
                 photoSection
@@ -109,7 +109,7 @@ struct VehicleEditorView: View {
 
     @ViewBuilder
     private var batteryFields: some View {
-        TextField(String(localized: "android.vehicle_battery_capacity_hint"), text: $draft.batteryKwh).decimalKeyboard()
+        FormField(String(localized: "android.vehicle_battery_capacity_hint"), text: $draft.batteryKwh).decimalKeyboard()
         titled(String(localized: "android.vehicle_charge_connector_label")) {
             FlowRow {
                 ForEach(ChargingConnector.vehicleChoices, id: \.self) { option in
@@ -156,6 +156,7 @@ struct VehicleEditorView: View {
                         .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .onChange(of: draft.priceDropAlertEnabled) { _, enabled in

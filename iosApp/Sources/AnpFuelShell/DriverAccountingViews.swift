@@ -162,7 +162,7 @@ struct DriverAccountingView: View {
     }
 
     private func moneyField(_ label: String, text: Binding<String>) -> some View {
-        TextField(label, text: text).keyboardType(.decimalPad)
+        FormField(label, text: text).keyboardType(.decimalPad)
     }
 
     private func parse(_ text: String) -> Int64? {

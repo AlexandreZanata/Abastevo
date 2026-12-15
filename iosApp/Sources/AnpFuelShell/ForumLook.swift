@@ -263,15 +263,15 @@ struct ForumBodyText: View {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .heading(let text):
-                    Text(text).font(.titleMediumBold).padding(.top, 8).accessibilityAddTraits(.isHeader)
+                    wrapped(text).font(.titleMediumBold).padding(.top, 8).accessibilityAddTraits(.isHeader)
                 case .paragraph(let text):
-                    Text(text).font(.bodyLarge)
+                    wrapped(text).font(.bodyLarge)
                 case .bullets(let items):
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(verbatim: "•")
-                                Text(item)
+                                wrapped(item)
                             }
                         }
                     }
@@ -281,6 +281,11 @@ struct ForumBodyText: View {
         }
         .textSelection(.enabled)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A selectable text in a list row measures one line; it has to take the height its width needs.
+    private func wrapped(_ text: String) -> some View {
+        Text(text).fixedSize(horizontal: false, vertical: true)
     }
 }
 

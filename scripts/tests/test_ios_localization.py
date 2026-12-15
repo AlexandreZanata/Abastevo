@@ -42,7 +42,7 @@ VIEW_TEXT_CALLS = {
     "NoticeRow",
     "CardPicker",
     "ChipPicker",
-    "LabeledField",
+    "FormField",
     "GroupTitle",
 }
 # A file and literal may be added only when that text is intentionally identical

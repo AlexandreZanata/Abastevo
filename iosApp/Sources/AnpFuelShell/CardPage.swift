@@ -211,23 +211,6 @@ struct CardPicker<Value: Hashable, Options: View>: View {
     }
 }
 
-/// Outlined field whose label stays visible while it holds a value.
-struct LabeledField<Field: View>: View {
-    @Environment(\.colorScheme) private var scheme
-    let title: String
-    @ViewBuilder let field: () -> Field
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.labelLarge)
-                .foregroundStyle(AbastevoTheme.muted(scheme))
-                .accessibilityHidden(true)
-            field().accessibilityLabel(title)
-        }
-    }
-}
-
 /// Titled choice between a few options, shown as Android's chips.
 struct ChipPicker<Value: Hashable>: View {
     @Environment(\.colorScheme) private var scheme

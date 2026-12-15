@@ -107,10 +107,10 @@ private struct EnterpriseExpenseFields: View {
                 Text(EnterpriseCoordinator.categoryLabel(code)).tag(Optional(code))
             }
         }
-        TextField(String(localized: "android.enterprise_expenses_paid"), text: $draft.paid)
+        FormField(String(localized: "android.enterprise_expenses_paid"), text: $draft.paid)
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("enterprise-expense-paid")
-        TextField(String(localized: "android.enterprise_expenses_company"), text: $draft.company)
+        FormField(String(localized: "android.enterprise_expenses_company"), text: $draft.company)
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("enterprise-expense-company")
         Text(String(localized: "android.enterprise_expenses_company_hint")).font(.bodySmall).foregroundStyle(.secondary)

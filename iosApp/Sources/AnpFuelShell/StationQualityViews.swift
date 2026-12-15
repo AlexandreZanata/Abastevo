@@ -145,7 +145,7 @@ struct StationQualityView: View {
         .task(id: input) { await load() }
         .task(id: viewModel.officialQualityScope) { await loadRevisions() }
         .refreshable { await load() }
-        .fullScreenCover(item: $detail) { item in
+        .pageCover(item: $detail) { item in
             NavigationStack {
                 switch item {
                 case .sample(let assay, let revision, let selectedFuel):

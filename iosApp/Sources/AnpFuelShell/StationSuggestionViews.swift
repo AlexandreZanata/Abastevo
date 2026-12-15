@@ -80,7 +80,7 @@ public struct SuggestStationSheetView: View {
             }
             .onChange(of: completed) { _, _ in Task { await refresh() } }
             .refreshable { await refresh() }
-            .fullScreenCover(isPresented: $openingCityPicker) {
+            .pageCover(isPresented: $openingCityPicker) {
                 LocationPickerSheetView(viewModel: viewModel)
             }
             .confirmationDialog(
@@ -99,7 +99,7 @@ public struct SuggestStationSheetView: View {
                 Button(String(localized: "android.suggest_new_form")) { resetForm() }
             } else {
                 Toggle(String(localized: "station.suggestion.charging"), isOn: $isChargingSite)
-                TextField(
+                FormField(
                     isChargingSite ? String(localized: "android.charging_suggestion_name_optional") : String(localized: "android.suggest_display"),
                     text: $displayName
                 )
@@ -108,12 +108,12 @@ public struct SuggestStationSheetView: View {
                 }
                 .buttonStyle(.plain)
                 if isChargingSite {
-                    TextField(String(localized: "android.charging_suggestion_address"), text: $address)
+                    FormField(String(localized: "android.charging_suggestion_address"), text: $address)
                     Text(String(localized: "android.charging_suggestion_help"))
                         .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 } else {
-                    TextField(String(localized: "android.suggest_cnpj"), text: $cnpj)
+                    FormField(String(localized: "android.suggest_cnpj"), text: $cnpj)
                         #if os(iOS)
                         .textInputAutocapitalization(.characters)
                         #endif
@@ -490,7 +490,7 @@ private struct StationCorrectionForm: View {
                 edited()
             }
             if field != .operatingStatus {
-                TextField(Self.label(field), text: Binding(get: { text }, set: { value in
+                FormField(Self.label(field), text: Binding(get: { text }, set: { value in
                     guard value != text else { return }
                     text = value
                     edited()

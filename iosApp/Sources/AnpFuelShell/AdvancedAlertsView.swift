@@ -343,11 +343,11 @@ private struct AdvancedAlertEditor: View {
             ForEach(AdvancedAlertCondition.allCases) { condition in Text(conditionLabel(condition)).tag(condition) }
         }
         if draft.wrappedValue.kind == .threshold {
-            TextField(String(localized: "alerts.threshold_amount"), text: draft.threshold).keyboardType(.decimalPad)
+            FormField(String(localized: "alerts.threshold_amount"), text: draft.threshold).keyboardType(.decimalPad)
         } else {
-            TextField(String(localized: "alerts.drop_amount"), text: draft.drop).keyboardType(.decimalPad)
-            TextField(String(localized: "alerts.drop_percent"), text: draft.percent).keyboardType(.decimalPad)
-            TextField(String(localized: "alerts.baseline"), text: draft.baseline).keyboardType(.numberPad)
+            FormField(String(localized: "alerts.drop_amount"), text: draft.drop).keyboardType(.decimalPad)
+            FormField(String(localized: "alerts.drop_percent"), text: draft.percent).keyboardType(.decimalPad)
+            FormField(String(localized: "alerts.baseline"), text: draft.baseline).keyboardType(.numberPad)
         }
     }
 

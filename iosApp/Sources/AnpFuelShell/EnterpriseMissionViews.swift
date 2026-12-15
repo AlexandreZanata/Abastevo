@@ -169,7 +169,7 @@ private struct EnterpriseMissionDetailView: View {
                     .buttonStyle(.abastevoWideFilled)
                 Button(String(localized: "android.enterprise_missions_decline")) { decline.toggle() }
                 if decline {
-                    TextField(String(localized: "android.enterprise_missions_decline_reason"), text: $reason, axis: .vertical)
+                    FormField(String(localized: "android.enterprise_missions_decline_reason"), text: $reason, axis: .vertical)
                     Button(String(localized: "android.enterprise_missions_save_decline")) { respond(.decline) }
                         .disabled(!EnterpriseValues.isValidText(reason, maxScalars: EnterpriseValues.maxReasonScalars))
                 }
