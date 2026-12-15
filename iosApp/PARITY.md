@@ -148,6 +148,13 @@ Android references: `TrainingConsentHttpClient`, `TrainingConsentViewModel`, `Tr
 
 Android references: `MapDiscoveryViewModel`, `SavedViewModel`, `GeoExchange`, `StrictXml`, `NativeRouteViewModel`, `GuidanceViewModel`, `GuidanceService`, `GuidancePolicy` and `LocalGuidanceVoice`. Acceptance needs station and Apple search, safe GPX import/export, a good driving fix, a deliberate deviation, GPS loss, permission denial, lock-screen voice and background updates, provider error and explicit end. Verify offline download and routing in Apple Maps on the physical device.
 
+## B-BR-IOS-CTB / BUC-IOS-CTB — Project contributors
+
+- Follow CTB-02–04, CTB-07–10, CTB-12 and CTB-14 in docs/product/admin-tiers.md and Android ContributorsScreen, ClaimScreen and ProfileEditScreen. Offer Profile and Community entry points to the anonymous project list. Keep the server order, opaque cursor, public role labels, month and verified GitHub login. Open only the server-provided HTTPS link matching its allowed platform and handle. No public account IDs or ranking effects.
+- Use the six existing session-only POST routes under /v1/contributor. The server checks family_id and access_token and owns eligibility, quotas, proof and approval. Verify the account, session family and API origin before and after each private exchange. Keep drafts, codes and operation identifiers in memory only and clear private presentation on owner change, backgrounding or exit. No provider credentials or direct GitHub requests.
+- Reuse one operation ID per pending login submission. Only pending claims accept a public Gist ID or withdrawal. Proof verification and approval are distinct. Treat uncertain delivery as a reason to re-read the owner state. Do not replay a profile mutation automatically. The initial profile is hidden. Publishing needs explicit consent, a normalized name and at most two distinct supported platform handles. Send no link URL, account identifier or self-assigned role. Only the server may authorize an edit or expose a profile.
+- Check in staging with separate eligible and ineligible sessions, quota and conflict responses, interrupted submissions, sign-out and changed origin. Verify the local-only expiring clipboard copy, accessibility, private data removal and allowlisted link opening on a device.
+
 ## B-BR-IOS-VEHICLE / BUC-IOS-VEHICLE — Vehicles, ledger records and ledger sync
 
 - One new local vehicle is free, including guests. A second or third follows Android's `VehicleAdmissionRule`: `vehicles.multiple` from a server Premium status seen within 900 seconds, or a lease bounded by min(seen + 24 h, paid-through) for the same account and origin. The ceiling stays three. Held vehicles stay readable and removable, and removal keeps their records.

@@ -2549,58 +2549,6 @@ public struct ForumNewTopicSheetView: View {
     }
 }
 
-public struct ContributorsSheetView: View {
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject var viewModel: AppStateViewModel
-    @State private var contributors: [PublicContributor] = []
-    @State private var readState: PublicReadState = .loading
-
-    public var body: some View {
-        NavigationStack {
-            List {
-                switch readState {
-                case .loading:
-                    ProgressView()
-                case .unavailable:
-                    Text(String(localized: "community.contributors_unavailable")).foregroundStyle(.secondary)
-                case .loaded:
-                    if contributors.isEmpty {
-                        Text(String(localized: "community.no_profiles")).foregroundStyle(.secondary)
-                    }
-                    ForEach(contributors.indices, id: \.self) { index in
-                        let contributor = contributors[index]
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(contributor.displayName).font(.headline)
-                            if let roles = contributor.roles, !roles.isEmpty {
-                                Text(roles.joined(separator: " · "))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle(String(localized: "community.contributors"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
-                }
-            }
-            .task {
-                do {
-                    let loaded = try await viewModel.socialReadClient().fetchContributors()
-                    guard !Task.isCancelled else { return }
-                    contributors = loaded
-                    readState = .loaded
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    readState = .unavailable
-                }
-            }
-        }
-    }
-}
-
 public struct MyContributionsSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel

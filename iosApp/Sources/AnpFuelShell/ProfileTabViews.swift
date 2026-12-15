@@ -27,6 +27,14 @@ public struct ProfileRootView: View {
                     enterpriseAndGamesSection
                     appearanceSection
                     expertAndPrivacySection
+                    EnergiaCard {
+                        profileNavRow(
+                            icon: "person.2.fill", title: String(localized: "android.contributors_entry_title"),
+                            subtitle: String(localized: "android.contributors_entry_subtitle")
+                        ) {
+                            viewModel.activeSheet = .contributors
+                        }
+                    }
                 }
                 .padding(16)
             }

@@ -116,6 +116,8 @@ public struct PublicContributor: Decodable, Sendable {
     public let displayName: String
     public let contributorSince: String
     public let roles: [String]?
+    public let githubLogin: String?
+    public let links: [ProjectContributorLink]?
 }
 
 public struct PublicStationComment: Decodable, Identifiable, Sendable {
@@ -590,9 +592,7 @@ public final class AbastevoHttpClient: AuthAccountApi {
     }
 
     public func fetchContributors() async throws -> [PublicContributor] {
-        let data = try await publicRead(path: "/v1/contributors")
-        return try Self.decodePublicPage(data, as: PublicContributor.self)
-            .filter { !$0.displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        try await projectContributors(cursor: nil).items
     }
 
     public func fetchStationComments(stationId: String, fuel: FuelProduct) async throws -> [PublicStationComment] {
