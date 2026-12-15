@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
 import com.anpfuel.app.ui.enterprise.attachment.localFailureText
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
@@ -77,8 +78,16 @@ internal class ExpenseTarget(val choice: EnterpriseAssetChoice, val label: Strin
 private sealed interface ExpenseMode {
     data object Home : ExpenseMode
     data object Picker : ExpenseMode
-    class Form(val target: ExpenseTarget) : ExpenseMode
-    class Receipt(val expenseId: String) : ExpenseMode
+    class Form(val target: ExpenseTarget) : ExpenseMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.EXPENSE
+        val category = mutableStateOf<String?>(null)
+        val paid = mutableStateOf("")
+        val company = mutableStateOf("")
+        val payer = mutableStateOf<ExpensePayer?>(null)
+    }
+    class Receipt(val expenseId: String) : ExpenseMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.EXPENSE
+    }
 }
 
 @Composable
@@ -101,7 +110,11 @@ internal fun ExpensePanel(
     // A durable save closes the form and drops the unsaved photo; a refusal or failure keeps both.
     LaunchedEffect(state.lastSaved) { if (state.lastSaved != null && mode is ExpenseMode.Form) { capture?.reset?.invoke(); mode = ExpenseMode.Home } }
     LaunchedEffect(state.lastAttached) { if (state.lastAttached != null && mode is ExpenseMode.Receipt) { capture?.reset?.invoke(); mode = ExpenseMode.Home } }
-    LaunchedEffect(state.context?.partition, state.epoch) { capture?.reset?.invoke(); mode = ExpenseMode.Home }
+    LaunchedEffect(state.context?.partition, state.epoch) {
+        val restored = capture?.returning as? ExpenseMode
+        if (restored == null) capture?.reset?.invoke()
+        mode = restored ?: ExpenseMode.Home
+    }
     when (val current = mode) {
         ExpenseMode.Picker -> EnterpriseAssetPicker(
             state = assets, connected = connected,
@@ -133,7 +146,7 @@ internal fun ExpensePanel(
                         Text(stringResource(if (open == null && current is ExpenseMode.Home) R.string.enterprise_expenses_back_home else R.string.enterprise_expenses_back_list))
                     }
                     Text(stringResource(R.string.enterprise_expenses_synthetic_notice), style = MaterialTheme.typography.bodySmall)
-                    Feedback(state, connected)
+                    if (current !is ExpenseMode.Form) Feedback(state, connected)
                 }
             }
             if (state.error != null || state.unlockRequired || state.unrecoverable) item {
@@ -150,13 +163,13 @@ internal fun ExpensePanel(
                 }
             } else when (current) {
                 is ExpenseMode.Form -> item {
-                    ExpenseFormCard(current.target, state.busy, capture,
+                    ExpenseFormCard(current, state.busy, capture, feedback = { Feedback(state, connected) },
                         onChange = { onPick(); mode = ExpenseMode.Picker },
                         onCancel = { capture?.reset?.invoke(); mode = ExpenseMode.Home }) { form, draft -> onSave(current.target.choice, form, draft) }
                 }
                 is ExpenseMode.Receipt -> if (capture != null) item {
                     ReceiptCaptureCard(stringResource(R.string.enterprise_expenses_receipt_title), capture, state.busy,
-                        onSave = { onAttach(current.expenseId, it) }, onCancel = { capture.reset(); mode = ExpenseMode.Home })
+                        onSave = { onAttach(current.expenseId, it) }, onCancel = { capture.reset(); mode = ExpenseMode.Home }, editor = current)
                 }
                 else -> if (open != null) item {
                     Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state.busy, capture != null,
@@ -287,12 +300,14 @@ private fun Choice(text: String, selected: Boolean, tag: String, onSelect: () ->
 }
 
 @Composable
-private fun ExpenseFormCard(target: ExpenseTarget, busy: Boolean, capture: ReceiptCaptureUi?, onChange: () -> Unit, onCancel: () -> Unit,
+private fun ExpenseFormCard(editor: ExpenseMode.Form, busy: Boolean, capture: ReceiptCaptureUi?,
+    feedback: @Composable () -> Unit, onChange: () -> Unit, onCancel: () -> Unit,
     onSave: (ExpenseForm, ReceiptDraft?) -> Unit) {
-    var category by remember(target) { mutableStateOf<String?>(null) }
-    var paid by remember(target) { mutableStateOf("") }
-    var company by remember(target) { mutableStateOf("") }
-    var payer by remember(target) { mutableStateOf<ExpensePayer?>(null) }
+    val target = editor.target
+    var category by editor.category
+    var paid by editor.paid
+    var company by editor.company
+    var payer by editor.payer
     // Every field is explicit (B-BR-EMP-519): no category, payer or company share is ever assumed.
     val form = category?.let { c -> payer?.takeIf { paid.isNotBlank() && company.isNotBlank() }?.let { p -> ExpenseForm(c, paid, company, p) } }
     ExpenseCard(Modifier.testTag("enterprise-expense-form")) {
@@ -309,7 +324,9 @@ private fun ExpenseFormCard(target: ExpenseTarget, busy: Boolean, capture: Recei
         Text(stringResource(R.string.enterprise_expenses_payer), style = MaterialTheme.typography.titleSmall)
         ExpensePayer.entries.forEach { p -> Choice(stringResource(payerText(p.name)), payer == p, "enterprise-expense-payer-${p.name}") { payer = p } }
         if (capture != null) ReceiptCaptureCard(stringResource(R.string.enterprise_expenses_receipt_optional), capture, busy,
-            onSave = null, onCancel = null, onUsePaid = { paid = it })
+            onSave = null, onCancel = null, editor = editor, onUsePaid = { paid = it })
+        // Keep rejection and save progress next to the action, even when the list header is off screen.
+        feedback()
         Button(onClick = { form?.let { onSave(it, capture?.state?.draft) } }, enabled = !busy && form != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-expense-save")) { Text(stringResource(R.string.enterprise_expenses_save)) }
         TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-cancel")) {

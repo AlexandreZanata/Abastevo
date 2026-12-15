@@ -137,6 +137,11 @@ Each flow names the module that specifies its screens. Diagrams show the main pa
 
 ### 4.1 Activation: invitation and managed corporate access
 
+**Current Android invitation flow.** A signed-in user can choose “Ver minhas empresas” on the code screen or
+after accepting an invitation that still needs a manager’s confirmation. The app clears the code and consent
+and requests the signed membership list. A pending invitation never activates a membership by itself. The
+user can check again without submitting the invitation a second time. A declined invitation ends the flow.
+
 Screens: [identity](modules/identity.md), SCR-PRIV-01, SCR-PRIV-05. Online only. Journeys JRN-01 and JRN-02.
 **Steps.** 1) Invitation: the employee opens the link, or types the code under "Tenho um convite", and signs in with their own account if needed. 2) The app shows the organization's name and what joining means: the company sees what is recorded in enterprise mode; personal data stays personal. 3) Corporate access: the employee chooses "Ativar acesso corporativo", types the activation code and sets the local unlock. 4) Both paths show what the company collects (SCR-PRIV-01), with nothing pre-ticked, and then open the enterprise home. 5) An expired, revoked, used or locked invitation or code says that it no longer works and that the company issues a new one.
 
@@ -153,6 +158,11 @@ flowchart LR
 ```
 
 ### 4.2 Choosing context
+
+**Current Android company status.** The selector and the fixed header distinguish incomplete setup, suspension
+and archival of the organization. An active member can still open an available context to inspect saved work.
+The details include the supplied suspension reason and the time the app checked the status. A suspension of
+the organization differs from a suspension of the individual’s access. The server rechecks each operation.
 
 Screen: SCR-AUTH-04 (UC-AUTH-04, UC-OFFL-05). Journey JRN-03.
 **Steps.** 1) The user taps the organization header, or the "Modo empresa" card in Perfil. 2) A bottom sheet lists personal mode and each organization, with its state and its count of pending sends. 3) Choosing one opens that context's home and announces "Você está em" followed by the name. 4) A suspended membership is listed disabled with the reason. Offline, the list is the last known one, marked as not confirmed. 5) With a trip in progress, the sheet says that the trip and its tracking continue; the tracking indicator follows the user (§5.4).
@@ -253,6 +263,14 @@ flowchart LR
 ```
 
 ### 4.9 Fueling with receipt capture
+
+**Current Android photo return.** A system camera or image picker can cover the app completely. The screen
+withdraws its sessions and local handles as on any background transition. For a pending picker alone, the
+current trip photo target or fueling or expense editor stays in memory. Returning to the same company, account,
+employee and membership after exactly that transition reopens the protected local list before showing the form.
+Switching context, changing session, closing the screen or losing the process discards the draft. Only an
+explicit save seals a receipt for retry. The record and each image continue to show their own delivery status.
+Only synthetic receipts are permitted during validation.
 
 Screens: [fuelings](modules/fuelings.md), [documents](modules/documents.md). Offline, except with an agreement voucher code, which is online-only. Journey JRN-01.
 **Steps.** 1) "Abastecimento" on the home or on the trip screen opens the camera on the receipt. "Sem comprovante agora" skips the photo. 2) The photo is checked for legibility on the device; the driver keeps it or retakes it. 3) The form has the asset and product already filled, and asks for quantity, total paid and the meter reading. Unit price, fill level and place are optional. 4) Missing quantity or total blocks saving (BR-MONEY-006). An arithmetic difference or a volume above the tank is a warning, not a block (BR-MONEY-005). 5) "Registrar" saves on the device and marks the fueling ready to send; the photo is sent after the record (BR-OFFL-015).

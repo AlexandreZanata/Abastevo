@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
 import com.anpfuel.app.ui.enterprise.attachment.localFailureText
 import com.anpfuel.app.ui.enterprise.checklist.DepartureChecklistLine
@@ -112,7 +113,9 @@ private sealed interface TripMode {
     class Event(val tripId: String) : TripMode
     class Finish(val tripId: String) : TripMode
     /** EMP-DOC-004: a photo of the reading carried by one record (owner operation and its METER_READING target). */
-    class Photo(val ownerOperationId: String, val target: AttachmentTarget) : TripMode
+    class Photo(val ownerOperationId: String, val target: AttachmentTarget) : TripMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.TRIP
+    }
     /** EMP-CHECK-002: the chosen vehicle's departure checklist, returning to the same start form. */
     class Checklist(val start: Start) : TripMode
 }
@@ -177,7 +180,11 @@ internal fun TripPanel(
     }
     // A sealed photo closes its sheet and drops the unsaved copy; a refusal or failure keeps it for another attempt.
     LaunchedEffect(state.lastAttached) { if (state.lastAttached != null && mode is TripMode.Photo) { capture?.reset?.invoke(); mode = TripMode.Home } }
-    LaunchedEffect(state.context?.partition, state.epoch) { capture?.reset?.invoke(); mode = TripMode.Home }
+    LaunchedEffect(state.context?.partition, state.epoch) {
+        val restored = capture?.returning as? TripMode
+        if (restored == null) capture?.reset?.invoke()
+        mode = restored ?: TripMode.Home
+    }
     val photo: (String, AttachmentTarget) -> Unit = { owner, target -> capture?.reset?.invoke(); mode = TripMode.Photo(owner, target) }
     when (val current = mode) {
         is TripMode.Picker -> EnterpriseAssetPicker(
@@ -262,7 +269,7 @@ internal fun TripPanel(
                 is TripMode.Photo -> if (capture != null) item {
                     ReceiptCaptureCard(stringResource(R.string.enterprise_receipts_title_reading), capture, state.busy,
                         onSave = { onAttach(current.ownerOperationId, current.target, it) },
-                        onCancel = { capture.reset(); mode = TripMode.Home })
+                        onCancel = { capture.reset(); mode = TripMode.Home }, editor = current)
                 }
                 else -> if (open != null) {
                     tripDetail(open, connected, state.busy, onEvent = { mode = TripMode.Event(open.trip.tripId) },

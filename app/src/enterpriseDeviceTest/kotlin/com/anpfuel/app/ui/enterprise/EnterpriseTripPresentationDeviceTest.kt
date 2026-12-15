@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.enterprise
 
 import android.content.res.Configuration
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -215,7 +216,16 @@ class EnterpriseTripPresentationDeviceTest {
         runner.waitForIdleSync()
         // Compose can finish before the window opens or SurfaceFlinger presents a changed decision.
         runner.uiAutomation.waitForIdle(450, 5_000)
-        val image = requireNotNull(runner.uiAutomation.takeScreenshot())
+        var ready: android.graphics.Bitmap? = null
+        compose.waitUntil(10_000) {
+            val frame = requireNotNull(runner.uiAutomation.takeScreenshot())
+            // Skip the monochrome launch window, outside the system status and navigation bands.
+            val colors = mutableSetOf<Int>()
+            for (x in 1..40) for (y in 4..36) colors += frame.getPixel(frame.width * x / 41, frame.height * y / 40)
+            if (colors.size > 8) ready = frame else frame.recycle()
+            ready != null
+        }
+        val image = requireNotNull(ready)
         try {
             java.io.File(runner.targetContext.cacheDir, "enterprise-$name.png").outputStream().use {
                 check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
@@ -269,6 +279,39 @@ class EnterpriseTripPresentationDeviceTest {
         compose.onNodeWithTag("enterprise-trip-review").performScrollTo().assertIsDisplayed().assertTextEquals("Viagem aprovada")
         compose.onNodeWithTag("enterprise-trip-resubmit").assertDoesNotExist()
         evidence("approved")
+    }
+
+    @Test fun androidAccessibilityReportsTheReasonAndTheKeyboardCanResubmitOnce() {
+        val accepted = state(view(book(), listOf(start, stop, note, finish, submit).associateWith { ack(it) }), open = id(10))
+        val returned = TripAuthorReview(id(10), TripReviewState.RETURNED, 1, 3,
+            "Conferir o encerramento da viagem", EnterpriseTime.parseInstant("2026-11-15T17:00:00Z"))
+        val (calls, _) = render(accepted.copy(authorReview = returned), framed = true)
+        val action = compose.onNodeWithTag("enterprise-trip-resubmit").performScrollTo()
+        action.assertIsDisplayed().assertHasClickAction()
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.waitForIdle(450, 5_000)
+        // Compose draws virtual accessibility descendants. Query their actual text and actions,
+        // including action labels inherited from children of a merged button.
+        fun AccessibilityNodeInfo.hasLabel(label: String, clickable: Boolean = false): Boolean {
+            val canClick = clickable || isEnabled && actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }
+            if (isVisibleToUser && (text?.contains(label) == true || contentDescription?.contains(label) == true) &&
+                (label == returned.reason || canClick)) return true
+            return (0 until childCount).any { getChild(it)?.hasLabel(label, canClick) == true }
+        }
+        compose.waitUntil(10_000) {
+            val window = automation.rootInActiveWindow
+            window != null && window.hasLabel(returned.reason) && window.hasLabel("Reenviar para revisão")
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // Use real Tab navigation so Android leaves touch mode and the user can reach this button.
+        for (step in 1..12) {
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
+            compose.waitForIdle()
+            if (compose.onAllNodes(hasTestTag("enterprise-trip-resubmit") and isFocused()).fetchSemanticsNodes().isNotEmpty()) break
+        }
+        action.assertIsFocused()
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ENTER)
+        compose.runOnIdle { assertEquals(listOf(id(10) to 1L), calls.reviews) }
     }
 
     @Test fun aHeldStartShowsNeedsReviewWithItsReasonAndItsWaitingChildren() {

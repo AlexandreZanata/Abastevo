@@ -26,6 +26,8 @@ import androidx.work.WorkManager
 import com.anpfuel.app.MainActivity
 import com.anpfuel.app.R
 import com.anpfuel.app.locale.AppLocaleHolder
+import com.anpfuel.application.enterprise.EnterpriseContextGateway
+import com.anpfuel.application.enterprise.EnterpriseMembershipHints
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
@@ -62,6 +64,8 @@ annotation class EnterpriseRetainSyntheticSession
 class EnterpriseContextDeviceTest {
     @Inject lateinit var scenario: EnterpriseDeviceScenario
     @Inject lateinit var contexts: EnterpriseContextDeviceScenario
+    @Inject lateinit var gateway: EnterpriseContextGateway
+    @Inject lateinit var links: EnterpriseMembershipHints
     @Inject lateinit var auth: AuthFlow
     @Inject lateinit var sessions: AuthSessionStore
     @Inject lateinit var preferences: UserPreferencesDataStore
@@ -154,13 +158,18 @@ class EnterpriseContextDeviceTest {
     @Test
     fun twoCompaniesUseCurrentSourceAndPersonalReturnIsExplicit() {
         contexts.paginated = true
+        // Perfil probes an unknown link once. The context screen then performs its own signed read
+        // even with a remembered membership. Count both cold and previously linked installations exactly.
+        val binding = requireNotNull(gateway.currentBinding())
+        val probe = if (links.linked(binding.accountId, binding.origin) == null) 1 else 0
         enter()
         await(option(EnterpriseContextDeviceScenario.ORGANIZATION_A))
+        assertEquals(probe + 1, contexts.lists.get())
         compose.onNodeWithTag(option(EnterpriseContextDeviceScenario.ORGANIZATION_B)).assertDoesNotExist()
         select(EnterpriseContextDeviceScenario.ORGANIZATION_A, EnterpriseContextDeviceScenario.COMPANY_A)
         switcher()
         compose.onNodeWithTag("enterprise-context-refresh").performScrollTo().performClick()
-        compose.waitUntil(10_000L) { contexts.lists.get() == 2 && contexts.completedReads.get() == 2 }
+        compose.waitUntil(10_000L) { contexts.lists.get() == probe + 2 && contexts.completedReads.get() == 2 }
         compose.waitForIdle()
         compose.onNodeWithTag("enterprise-context-header-name")
             .assertTextContains(EnterpriseContextDeviceScenario.COMPANY_A, substring = true)
@@ -168,7 +177,7 @@ class EnterpriseContextDeviceTest {
         compose.onNodeWithTag("enterprise-context-next").performScrollTo().performClick()
         await(option(EnterpriseContextDeviceScenario.ORGANIZATION_B))
         compose.onNodeWithTag(option(EnterpriseContextDeviceScenario.ORGANIZATION_A)).assertDoesNotExist()
-        assertEquals(3, contexts.lists.get())
+        assertEquals(probe + 3, contexts.lists.get())
         select(EnterpriseContextDeviceScenario.ORGANIZATION_B, EnterpriseContextDeviceScenario.COMPANY_B)
         switcher()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)

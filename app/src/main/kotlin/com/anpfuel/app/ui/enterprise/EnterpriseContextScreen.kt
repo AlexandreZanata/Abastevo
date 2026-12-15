@@ -52,6 +52,8 @@ import com.anpfuel.app.ui.auth.SecureAccountWindow
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptPickerReturn
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureViewModel
 import com.anpfuel.app.ui.enterprise.attachment.rememberSystemReceiptPickers
 import com.anpfuel.app.ui.enterprise.checklist.ChecklistActions
@@ -124,9 +126,11 @@ fun EnterpriseContextScreen(
     // EMP-DOC-004: one capture sheet owner; its unsaved photo stays in memory only (B-BR-EMP-453).
     val receiptState by receiptViewModel.state.collectAsState()
     val receiptPickers = rememberSystemReceiptPickers(receiptViewModel)
-    val receiptCapture = if (receiptViewModel.enabled && state.selected?.offersNewWork == true) {
-        ReceiptCaptureUi(receiptState, receiptPickers, receiptViewModel::reset, receiptViewModel.readMoney)
-    } else null
+    val receiptReturn = remember { ReceiptPickerReturn() }
+    fun discardReceipt() {
+        receiptReturn.clear()
+        receiptViewModel.reset()
+    }
     var showTrips by remember { mutableStateOf(false) }
     var tripsFor by remember { mutableStateOf<EnterpriseContextSummary?>(null) }
     val fuelingState by fuelingViewModel.state.collectAsState()
@@ -150,6 +154,12 @@ fun EnterpriseContextScreen(
     var resumed by remember { mutableStateOf(false) }
     // Old UI callbacks retain their rendered primitive, never the newer delegate.
     val renderedEpoch = viewModel.epochs.collectAsState().value
+    val receiptCapture = if (receiptViewModel.enabled && renderedSelected != null && renderedSelected.offersNewWork) {
+        ReceiptCaptureUi(receiptState, receiptPickers, ::discardReceipt, receiptViewModel.readMoney).apply {
+            returning = receiptReturn.restored(renderedSelected, renderedEpoch)
+            beforePick = { editor -> receiptReturn.begin(editor, renderedSelected, renderedEpoch, viewModel.backgroundEpoch) }
+        }
+    } else null
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var choosing by remember { mutableStateOf(false) }
     var recovery by remember { mutableStateOf<Pair<EnterpriseContextSummary, Long>?>(null) }
@@ -169,26 +179,26 @@ fun EnterpriseContextScreen(
         assetsFor = null
     }
     // SCR-TRIP-01 (EMP-TRIP-005): withdrawn with the same gestures and lifecycle as "Meus ativos".
-    fun closeTrips() {
+    fun closeTrips(keepEditor: Boolean = false) {
         tripViewModel.withdraw()
         // An unsaved photo never survives its context (B-BR-EMP-453).
-        receiptViewModel.reset()
+        if (!keepEditor) discardReceipt()
         // The trip start's departure line borrows the checklist owner (EMP-CHECK-002); it leaves with the trips.
         if (!showChecklists) checklistViewModel.withdraw()
         showTrips = false
         tripsFor = null
     }
     // SCR-FUEL-01/02 (EMP-FUEL-011): withdrawn with the same gestures and lifecycle as the trips.
-    fun closeFuelings() {
+    fun closeFuelings(keepEditor: Boolean = false) {
         fuelingViewModel.withdraw()
-        receiptViewModel.reset()
+        if (!keepEditor) discardReceipt()
         showFuelings = false
         fuelingsFor = null
     }
     // SCR-EXP-01 (EMP-EXP-004): withdrawn with the same gestures and lifecycle as the fuelings.
-    fun closeExpenses() {
+    fun closeExpenses(keepEditor: Boolean = false) {
         expenseViewModel.withdraw()
-        receiptViewModel.reset()
+        if (!keepEditor) discardReceipt()
         showExpenses = false
         expensesFor = null
     }
@@ -274,15 +284,41 @@ fun EnterpriseContextScreen(
     SecureAccountWindow()
     DisposableEffect(viewModel, syncViewModel, assetsViewModel, tripViewModel, fuelingViewModel, checklistViewModel, expenseViewModel, receiptViewModel) {
         onDispose { syncViewModel.withdraw(); assetsViewModel.withdraw(); tripViewModel.withdraw(); fuelingViewModel.withdraw()
-            checklistViewModel.withdraw(); expenseViewModel.withdraw(); receiptViewModel.reset(); trackingViewModel.withdraw(); viewModel.unconfirm() }
+            checklistViewModel.withdraw(); expenseViewModel.withdraw(); discardReceipt(); trackingViewModel.withdraw(); viewModel.unconfirm() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         resumed = true; syncViewModel.invalidateIfStale(); assetsViewModel.invalidateIfStale(); tripViewModel.invalidateIfStale()
         fuelingViewModel.invalidateIfStale(); checklistViewModel.invalidateIfStale(); expenseViewModel.invalidateIfStale(); viewModel.invalidateIfStale()
+        if (receiptReturn.waiting) {
+            val selected = viewModel.state.value.selected
+            val epoch = viewModel.epochs.value
+            val editor = receiptReturn.resume(selected, epoch, viewModel.backgroundEpoch)
+            if (selected == null || editor == null || !receiptViewModel.enabled) discardReceipt()
+            else when (editor.area) {
+                ReceiptEditor.Area.FUELING -> {
+                    fuelingViewModel.open(selected, epoch)
+                    fuelingsFor = selected
+                    showFuelings = true
+                }
+                ReceiptEditor.Area.EXPENSE -> {
+                    expenseViewModel.open(selected, epoch)
+                    expensesFor = selected
+                    showExpenses = true
+                }
+                ReceiptEditor.Area.TRIP -> {
+                    tripViewModel.open(selected, epoch)
+                    tripsFor = selected
+                    showTrips = true
+                }
+            }
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        resumed = false; showSync = false; openedFor = null; recovery = null; syncViewModel.withdraw(); closeAssets(); closeTrips(); closeFuelings()
-        closeExpenses(); closeChecklists(); closeMyTracking(); viewModel.unconfirm()
+        // An external camera or image picker also backgrounds this activity. Withdraw all leases as usual.
+        val keepEditor = receiptReturn.stop(receiptPickers.pending && (showTrips || showExpenses || showFuelings))
+        resumed = false; showSync = false; openedFor = null; recovery = null; syncViewModel.withdraw(); closeAssets()
+        closeTrips(keepEditor); closeFuelings(keepEditor); closeExpenses(keepEditor)
+        closeChecklists(); closeMyTracking(); viewModel.unconfirm()
     }
     LaunchedEffect(renderedSelected, renderedEpoch, resumed, choosing, state.busy, state.selectionConfirmed) {
         val selected = renderedSelected

@@ -175,7 +175,13 @@ class EnterpriseInvitationDeviceTest {
         result(R.string.enterprise_invitation_pending)
         compose.onNodeWithTag("enterprise-invitation-contexts").performScrollTo().assertIsEnabled()
         compose.onNodeWithText(compose.activity.getString(R.string.enterprise_invitation_active)).assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-invitation-contexts").performClick()
+        awaitTag("enterprise-context-chooser")
+        compose.onNodeWithTag("enterprise-invitation-code").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-home").assertDoesNotExist()
+        assertEquals(1, scenario.accepts.get())
         assertTrue(sessions.load()?.accountId == EnterpriseDeviceScenario.ACCOUNT)
+        assertSecureWindow()
     }
 
     @Test

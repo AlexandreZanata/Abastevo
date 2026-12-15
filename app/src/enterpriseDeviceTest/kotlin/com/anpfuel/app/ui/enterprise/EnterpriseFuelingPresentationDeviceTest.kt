@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptPickerReturn
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptPickers
 import com.anpfuel.app.ui.enterprise.fueling.FuelingPanel
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
@@ -78,7 +79,7 @@ class EnterpriseFuelingPresentationDeviceTest {
     }
     private class Calls { val saved = mutableListOf<Pair<FuelingForm, ReceiptDraft?>>(); var sends = 0 }
 
-    private fun render(initial: FuelingViewState, connected: Boolean = true,
+    private fun render(initial: FuelingViewState, connected: Boolean = true, pickerReturn: ReceiptPickerReturn? = null,
         readMoney: (suspend (ReceiptDraft) -> ReceiptMoneyReading?)? = null): Pair<Calls, (FuelingViewState) -> Unit> {
         val calls = Calls()
         var current by mutableStateOf(initial)
@@ -92,6 +93,10 @@ class EnterpriseFuelingPresentationDeviceTest {
                     finally { bitmap.recycle() }
                 }
                 val original = (ReceiptIntake.inspect(bytes, ReceiptSource.IMPORT) as ReceiptInspection.Accepted).original
+                if (pickerReturn != null) {
+                    assertTrue(pickerReturn.stop(pickerPending = true))
+                    current = FuelingViewState()
+                }
                 draft = ReceiptDraft(original, LegibilityHint.NOT_CHECKED)
             }
         }
@@ -101,14 +106,44 @@ class EnterpriseFuelingPresentationDeviceTest {
         compose.setContent {
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
                 MaterialTheme {
+                    if (current.context == null) return@MaterialTheme
+                    val capture = if (readMoney == null && pickerReturn == null) null else
+                        ReceiptCaptureUi(ReceiptCaptureState(draft), pickers, { draft = null }, readMoney).apply {
+                            returning = pickerReturn?.restored(current.context, requireNotNull(current.epoch))
+                            beforePick = { editor -> pickerReturn?.begin(editor, context, requireNotNull(current.epoch), 0) }
+                        }
                     FuelingPanel(current, connected, assets, {}, {}, {}, {}, { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
                         { _, form, draft -> calls.saved += form to draft },
                         { form -> FuelingWarnings(form.paidTotal == "970,00", emptyList()) }, { calls.sends++ },
-                        capture = if (readMoney == null) null else ReceiptCaptureUi(ReceiptCaptureState(draft), pickers, { draft = null }, readMoney))
+                        capture = capture)
                 }
             }
         }
         return calls to { next -> current = next }
+    }
+
+    @Test fun aFullScreenPickerRestoresTheSameOfflineFormOnlyAfterItsProtectedReload() {
+        val pending = ReceiptPickerReturn()
+        val (calls, update) = render(state(open = false), connected = false, pickerReturn = pending)
+        compose.onNodeWithTag("enterprise-fueling-new").performClick()
+        compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performClick()
+        compose.onNodeWithTag("enterprise-fueling-quantity").performScrollTo().performTextInput("50")
+        compose.onNodeWithTag("enterprise-fueling-paid").performScrollTo().performTextInput("324,50")
+        compose.onNodeWithTag("enterprise-fueling-reading-value").performScrollTo().performTextInput("184532")
+        compose.onNodeWithTag("enterprise-receipt-import").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-fueling-panel").assertDoesNotExist()
+        compose.runOnIdle {
+            assertNotNull(pending.resume(context, 1, 1))
+            update(state(open = false).copy(epoch = 1, loaded = false, busy = true))
+        }
+        compose.onNodeWithTag("enterprise-fueling-save").assertDoesNotExist()
+        update(state(open = false).copy(epoch = 1))
+        compose.onNodeWithTag("enterprise-fueling-paid").performScrollTo().assertTextContains("324,50")
+        compose.onNodeWithTag("enterprise-fueling-save").performScrollTo().assertIsEnabled().performClick()
+        val (form, draft) = calls.saved.single()
+        assertEquals("50", form.quantity)
+        assertEquals("324,50", form.paidTotal)
+        assertNotNull(draft)
     }
 
     @Test fun anOfflineFuelingIsSavedNotAcceptedAndSendingNeedsAConnection() {

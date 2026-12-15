@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
 import com.anpfuel.app.ui.enterprise.attachment.localFailureText
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
@@ -88,8 +89,24 @@ internal class FuelingTarget(val choice: EnterpriseAssetChoice, val label: Strin
 private sealed interface FuelingMode {
     data object Home : FuelingMode
     data object Picker : FuelingMode
-    class Form(val target: FuelingTarget) : FuelingMode
-    class Receipt(val fuelingId: String) : FuelingMode
+    class Form(val target: FuelingTarget) : FuelingMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.FUELING
+        val product = mutableStateOf(target.products.first())
+        val quantity = mutableStateOf("")
+        val paid = mutableStateOf("")
+        val discount = mutableStateOf("")
+        val price = mutableStateOf("")
+        val fill = mutableStateOf(FillLevel.FULL)
+        val payer = mutableStateOf(Payer.COMPANY)
+        val payment = mutableStateOf(PaymentMethod.FUEL_CARD)
+        val meter = mutableIntStateOf(if (target.meters.isEmpty()) -1 else 0)
+        val reading = mutableStateOf("")
+        val reason = mutableStateOf("")
+        val place = mutableStateOf("")
+    }
+    class Receipt(val fuelingId: String) : FuelingMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.FUELING
+    }
 }
 
 /** The payment methods offered offline (EDR-296): an agreement voucher is online-only and internal stock belongs to F6. */
@@ -121,7 +138,11 @@ internal fun FuelingPanel(
     // A durable save closes the form and drops the unsaved photo; a refusal or failure keeps both.
     LaunchedEffect(state.lastSaved) { if (state.lastSaved != null && mode is FuelingMode.Form) { capture?.reset?.invoke(); mode = FuelingMode.Home } }
     LaunchedEffect(state.lastAttached) { if (state.lastAttached != null && mode is FuelingMode.Receipt) { capture?.reset?.invoke(); mode = FuelingMode.Home } }
-    LaunchedEffect(state.context?.partition, state.epoch) { capture?.reset?.invoke(); mode = FuelingMode.Home }
+    LaunchedEffect(state.context?.partition, state.epoch) {
+        val restored = capture?.returning as? FuelingMode
+        if (restored == null) capture?.reset?.invoke()
+        mode = restored ?: FuelingMode.Home
+    }
     when (val current = mode) {
         FuelingMode.Picker -> EnterpriseAssetPicker(
             state = assets, connected = connected,
@@ -154,7 +175,7 @@ internal fun FuelingPanel(
                         Text(stringResource(if (open == null && current is FuelingMode.Home) R.string.enterprise_fuelings_back_home else R.string.enterprise_fuelings_back_list))
                     }
                     Text(stringResource(R.string.enterprise_fuelings_synthetic_notice), style = MaterialTheme.typography.bodySmall)
-                    Feedback(state, connected)
+                    if (current !is FuelingMode.Form) Feedback(state, connected)
                 }
             }
             if (state.error != null || state.unlockRequired || state.unrecoverable) item {
@@ -171,13 +192,13 @@ internal fun FuelingPanel(
                 }
             } else when (current) {
                 is FuelingMode.Form -> item {
-                    FuelingFormCard(current.target, state.busy, capture, warnings,
+                    FuelingFormCard(current, state.busy, capture, feedback = { Feedback(state, connected) }, warnings = warnings,
                         onChange = { onPick(); mode = FuelingMode.Picker },
                         onCancel = { capture?.reset?.invoke(); mode = FuelingMode.Home }) { form, draft -> onSave(current.target.choice, form, draft) }
                 }
                 is FuelingMode.Receipt -> if (capture != null) item {
                     ReceiptCaptureCard(stringResource(R.string.enterprise_fuelings_receipt_title), capture, state.busy,
-                        onSave = { onAttach(current.fuelingId, it) }, onCancel = { capture.reset(); mode = FuelingMode.Home })
+                        onSave = { onAttach(current.fuelingId, it) }, onCancel = { capture.reset(); mode = FuelingMode.Home }, editor = current)
                 }
                 else -> if (open != null) item {
                     Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state.busy, capture != null,
@@ -340,20 +361,22 @@ private fun Choice(text: String, selected: Boolean, tag: String, onSelect: () ->
 }
 
 @Composable
-private fun FuelingFormCard(target: FuelingTarget, busy: Boolean, capture: ReceiptCaptureUi?, warnings: (FuelingForm) -> FuelingWarnings, onChange: () -> Unit,
+private fun FuelingFormCard(editor: FuelingMode.Form, busy: Boolean, capture: ReceiptCaptureUi?,
+    feedback: @Composable () -> Unit, warnings: (FuelingForm) -> FuelingWarnings, onChange: () -> Unit,
     onCancel: () -> Unit, onSave: (FuelingForm, ReceiptDraft?) -> Unit) {
-    var product by remember(target) { mutableStateOf(target.products.first()) }
-    var quantity by remember(target) { mutableStateOf("") }
-    var paid by remember(target) { mutableStateOf("") }
-    var discount by remember(target) { mutableStateOf("") }
-    var price by remember(target) { mutableStateOf("") }
-    var fill by remember(target) { mutableStateOf(FillLevel.FULL) }
-    var payer by remember(target) { mutableStateOf(Payer.COMPANY) }
-    var payment by remember(target) { mutableStateOf(PaymentMethod.FUEL_CARD) }
-    var meter by remember(target) { mutableIntStateOf(if (target.meters.isEmpty()) -1 else 0) }
-    var reading by remember(target) { mutableStateOf("") }
-    var reason by remember(target) { mutableStateOf("") }
-    var place by remember(target) { mutableStateOf("") }
+    val target = editor.target
+    var product by editor.product
+    var quantity by editor.quantity
+    var paid by editor.paid
+    var discount by editor.discount
+    var price by editor.price
+    var fill by editor.fill
+    var payer by editor.payer
+    var payment by editor.payment
+    var meter by editor.meter
+    var reading by editor.reading
+    var reason by editor.reason
+    var place by editor.place
     val capture1 = if (meter < 0) reason.takeIf { it.isNotBlank() }?.let { TripCapture.Absent(it) }
         else reading.trim().takeIf { it.isNotEmpty() }?.let { raw ->
             val m = target.meters[meter]
@@ -403,7 +426,9 @@ private fun FuelingFormCard(target: FuelingTarget, busy: Boolean, capture: Recei
         if (flags != null && ReadingFlag.READING_BELOW_PREVIOUS in flags.reading) Notice(stringResource(R.string.enterprise_fuelings_warning_below), Modifier.testTag("enterprise-fueling-warning-reading"))
         else if (flags != null && ReadingFlag.IMPLAUSIBLE_RATE in flags.reading) Notice(stringResource(R.string.enterprise_fuelings_warning_rate), Modifier.testTag("enterprise-fueling-warning-reading"))
         if (capture != null) ReceiptCaptureCard(stringResource(R.string.enterprise_fuelings_receipt_optional), capture, busy,
-            onSave = null, onCancel = null, onUsePaid = { paid = it }, onUseDiscount = { discount = it })
+            onSave = null, onCancel = null, editor = editor, onUsePaid = { paid = it }, onUseDiscount = { discount = it })
+        // Keep rejection and save progress next to the action, even when the list header is off screen.
+        feedback()
         Button(onClick = { form?.let { onSave(it, capture?.state?.draft) } }, enabled = !busy && form != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-fueling-save")) { Text(stringResource(R.string.enterprise_fuelings_save)) }
         TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-cancel")) {
