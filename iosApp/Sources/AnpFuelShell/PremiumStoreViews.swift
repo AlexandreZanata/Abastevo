@@ -765,11 +765,9 @@ public struct PremiumStoreSheetView: View {
     @ViewBuilder
     private var capabilitiesSection: some View {
         if let status = model.status, status.isPremiumActive {
+            // Only what this app delivers (B-BR-STORE-13). Nothing here uses the bundle's cloud capabilities.
             let labels = [
-                ("vehicles.multiple", String(localized: "android.premium_capability_vehicles")),
-                ("cloud.sync", String(localized: "android.premium_capability_cloud_sync")),
-                ("cloud.backup", String(localized: "android.premium_capability_cloud_backup")),
-                ("cloud.restore", String(localized: "android.premium_capability_cloud_restore")),
+                ("vehicles.multiple", String(localized: "android.premium_vehicle_benefit")),
                 ("alerts.advanced", String(localized: "android.premium_capability_advanced_alerts")),
                 ("professional.write", String(localized: "android.premium_capability_professional_write")),
                 ("professional.report", String(localized: "android.premium_capability_professional_report")),
