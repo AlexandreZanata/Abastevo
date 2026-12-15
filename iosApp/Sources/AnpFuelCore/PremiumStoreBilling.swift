@@ -22,6 +22,25 @@ public struct PremiumStoreOfferWire: Decodable, Equatable, Sendable {
     public let products: [PremiumStoreProductWire]
     public let accountBinding: String
     public let managementUrl: String
+
+    fileprivate var isValidAppleOffer: Bool {
+        guard provider == PremiumStoreBilling.appStoreProvider,
+              managementUrl == "https://apps.apple.com/account/subscriptions",
+              let token = UUID(uuidString: accountBinding),
+              token.uuidString.lowercased() == accountBinding,
+              !products.isEmpty,
+              Set(products.map(\.productId)).count == products.count else { return false }
+        return products.allSatisfy { item in
+            item.planIds.isEmpty && item.productId.range(
+                of: #"\A[A-Za-z0-9._-]{1,150}\z"#, options: .regularExpression
+            ) != nil
+        }
+    }
+
+    public func matches(productId: String, accountToken: UUID?) -> Bool {
+        isValidAppleOffer && accountToken?.uuidString.lowercased() == accountBinding
+            && products.contains { $0.productId == productId }
+    }
 }
 
 public struct PremiumStatusWire: Decodable, Equatable, Sendable {
@@ -50,7 +69,13 @@ public struct PremiumStatusWire: Decodable, Equatable, Sendable {
         retainedDataAccess = try values.decode(Bool.self, forKey: .retainedDataAccess)
         paymentsConfigured = try values.decode(Bool.self, forKey: .paymentsConfigured)
         tiers = try values.decodeIfPresent([PremiumTierWire].self, forKey: .tiers) ?? []
-        storeOffers = try values.decodeIfPresent([PremiumStoreOfferWire].self, forKey: .storeOffers) ?? []
+        // A malformed catalog can disable sales, but cannot erase verified access.
+        storeOffers = (try? values.decode([PremiumStoreOfferWire].self, forKey: .storeOffers)) ?? []
+        guard policyVersion == 1, retainedDataAccess, reason.count <= 64,
+              Set(capabilities).count == capabilities.count,
+              capabilities.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 64 }),
+              tiers.allSatisfy({ !$0.tier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.tier.count <= 32 })
+        else { throw PremiumApiError.invalid }
     }
 
     /// True while any source grants the Premium bundle.
@@ -60,7 +85,22 @@ public struct PremiumStatusWire: Decodable, Equatable, Sendable {
 
     /// The App Store offer, if the server sells through the App Store.
     public var appStoreOffer: PremiumStoreOfferWire? {
-        return storeOffers.first { $0.provider == PremiumStoreBilling.appStoreProvider }
+        let apple = storeOffers.filter { $0.provider == PremiumStoreBilling.appStoreProvider }
+        guard paymentsConfigured, reason != "account-inactive", apple.count == 1,
+              let only = apple.first, only.isValidAppleOffer else { return nil }
+        return only
+    }
+
+    /// An explicit open-ended admin grant can cover one offline lease (Android VehiclePremiumAccess).
+    public func vehicleAccessEnd(observedAtMillis: Int64) -> Int64? {
+        guard isPremiumActive, capabilities.contains(VehicleCapabilityLease.capability) else { return nil }
+        if let validUntil {
+            guard let end = LedgerTime.parse(validUntil), end > observedAtMillis else { return nil }
+            return end
+        }
+        guard tiers.contains(where: { $0.source == "admin" && $0.validUntil == nil }) else { return nil }
+        let end = observedAtMillis.addingReportingOverflow(VehicleCapabilityLease.offlineLeaseMillis)
+        return end.overflow ? nil : end.partialValue
     }
 }
 
@@ -79,7 +119,7 @@ public enum PremiumApiError: Error, Equatable {
     case unavailable
 }
 
-public enum PremiumPurchaseKind: String, Sendable {
+public enum PremiumPurchaseKind: String, Hashable, Sendable {
     case verify
     case restore
 }
@@ -87,13 +127,23 @@ public enum PremiumPurchaseKind: String, Sendable {
 /// Sends a purchase command signed by the device key bound to the account
 /// and returns the success body. `SignedRequestTransport` implements it.
 public protocol PremiumRequestSigner: Sendable {
-    func premiumSignedPost(path: String, body: Data) async throws -> Data
+    func premiumSignedPost(
+        path: String, body: Data, accountId: String, familyId: String, operationId: String
+    ) async throws -> Data
 }
 
 extension SignedRequestTransport: PremiumRequestSigner {
-    public func premiumSignedPost(path: String, body: Data) async throws -> Data {
+    public func premiumSignedPost(
+        path: String, body: Data, accountId: String, familyId: String, operationId: String
+    ) async throws -> Data {
+        guard let scope = ownerScope(), scope.hasPrefix("account:\(accountId):") else {
+            throw PremiumApiError.authRequired
+        }
         do {
-            return try await signedRequest(method: "POST", path: path, body: body).body
+            return try await signedRequest(
+                method: "POST", path: path, body: body, idempotencyKey: operationId,
+                expectedOwnerScope: scope, expectedSessionFamilyId: familyId
+            ).body
         } catch let error as SignedTransportError {
             throw PremiumStoreBilling.error(signedTransport: error)
         }
@@ -104,6 +154,9 @@ extension SignedRequestTransport: PremiumRequestSigner {
 public enum PremiumPurchaseAvailability: Equatable {
     /// Premium is already active from some source; no second purchase.
     case active
+    case pending
+    case managed
+    case unknown
     /// The server does not sell through the App Store now.
     case unavailable
     /// Products and the appAccountToken to attach to the purchase.
@@ -115,6 +168,41 @@ public enum PremiumPurchaseAvailability: Equatable {
 public enum PremiumFinishDecision: Equatable {
     case finish
     case keepForRetry
+}
+
+/// In-memory only. Verify and restore have different server payload hashes.
+/// Neither the original transaction identifier nor a receipt belongs in preferences or logs.
+public struct PremiumPurchaseAttempts {
+    public struct Key: Hashable {
+        private let owner: String
+        private let origin: String
+        private let kind: PremiumPurchaseKind
+        private let originalId: UInt64
+
+        public init(owner: String, origin: String, kind: PremiumPurchaseKind, originalId: UInt64) {
+            self.owner = owner
+            self.origin = origin
+            self.kind = kind
+            self.originalId = originalId
+        }
+    }
+
+    private var operations: [Key: String] = [:]
+    private var inFlight: Set<Key> = []
+
+    public init() {}
+
+    public mutating func acquire(_ key: Key) -> String? {
+        guard inFlight.insert(key).inserted else { return nil }
+        let id = operations[key] ?? UUID().uuidString.lowercased()
+        operations[key] = id
+        return id
+    }
+
+    public mutating func release(_ key: Key, decision: PremiumFinishDecision) {
+        inFlight.remove(key)
+        if decision == .finish { operations[key] = nil }
+    }
 }
 
 public enum PremiumStoreBilling {
@@ -129,13 +217,31 @@ public enum PremiumStoreBilling {
         if status.isPremiumActive {
             return .active
         }
-        guard let offer = status.appStoreOffer,
-              let token = UUID(uuidString: offer.accountBinding),
-              !offer.products.isEmpty else {
-            return .unavailable
+        switch status.state {
+        case "PENDING": return .pending
+        case "ACTIVE", "CANCELED", "GRACE", "HOLD", "PAUSED": return .managed
+        case "NONE", "EXPIRED", "REVOKED": break
+        default: return .unknown
         }
-        let ids = offer.products.map(\.productId).filter { !$0.isEmpty }
-        return ids.isEmpty ? .unavailable : .available(productIds: ids, appAccountToken: token)
+        guard status.capabilities.isEmpty, status.tiers.isEmpty,
+              let offer = status.appStoreOffer,
+              let token = UUID(uuidString: offer.accountBinding) else { return .unavailable }
+        return .available(productIds: offer.products.map(\.productId), appAccountToken: token)
+    }
+
+    /// Android's single free month, using the introductory terms and eligibility from StoreKit.
+    public static func highlightsTrial(
+        eligible: Bool, freeTrial: Bool, price: Decimal, introductoryMonths: Int,
+        periodCount: Int, renewalPrice: Decimal, monthlyOrYearly: Bool
+    ) -> Bool {
+        eligible && freeTrial && price == 0 && introductoryMonths == 1
+            && periodCount == 1 && renewalPrice > 0 && monthlyOrYearly
+    }
+
+    public static func receipt(_ data: Data, operationId: String) throws -> PremiumReceiptWire {
+        guard let receipt = try? decoder().decode(PremiumReceiptWire.self, from: data),
+              receipt.operationId == operationId else { throw PremiumApiError.unavailable }
+        return receipt
     }
 
     /// Accepted or definitively refused purchases are finished; transport,
@@ -155,11 +261,14 @@ public enum PremiumStoreBilling {
     public static func error(signedTransport error: SignedTransportError) -> PremiumApiError {
         switch error {
         case .refused(let status, let code, _):
+            // A challenge, key registration or binding failure is not a purchase verdict.
+            if status == 400 && code != "subscription.invalid" { return .unavailable }
+            if status == 403 && code != "subscription.proof-denied" { return .authRequired }
             return Self.error(httpStatus: status, code: code)
         case .sessionRequired, .identityUnavailable, .signingUnavailable:
             return .authRequired
         case .invalidRequest:
-            return .invalid
+            return .unavailable
         case .originUnavailable, .offline, .oversizedResponse, .invalidResponse:
             return .unavailable
         }
@@ -203,16 +312,18 @@ public enum PremiumStoreBilling {
 }
 
 extension AbastevoHttpClient {
-    public func fetchPremiumStatus(familyId: String, accessToken: String) async throws -> PremiumStatusWire {
+    public func fetchPremiumStatus(
+        familyId: String, accessToken: String, environment: ApiEnvironment
+    ) async throws -> PremiumStatusWire {
         let body = try JSONSerialization.data(
             withJSONObject: ["family_id": familyId, "access_token": accessToken],
             options: [.sortedKeys]
         )
-        let data = try await premiumPost(path: PremiumStoreBilling.statusPath, body: body)
+        let data = try await premiumPost(path: PremiumStoreBilling.statusPath, body: body, environment: environment)
         do {
             return try PremiumStoreBilling.decoder().decode(PremiumStatusWire.self, from: data)
         } catch {
-            throw PremiumApiError.unavailable
+            throw PremiumApiError.invalid
         }
     }
 
@@ -224,6 +335,7 @@ extension AbastevoHttpClient {
         operationId: String,
         familyId: String,
         accessToken: String,
+        accountId: String,
         signer: PremiumRequestSigner
     ) async throws -> PremiumReceiptWire {
         let path = PremiumStoreBilling.purchasePath(kind)
@@ -235,29 +347,29 @@ extension AbastevoHttpClient {
         )
         let data: Data
         do {
-            data = try await signer.premiumSignedPost(path: path, body: body)
+            data = try await signer.premiumSignedPost(
+                path: path, body: body, accountId: accountId, familyId: familyId,
+                operationId: operationId.lowercased()
+            )
         } catch let error as PremiumApiError {
             throw error
         } catch {
             throw PremiumApiError.unavailable
         }
-        do {
-            return try PremiumStoreBilling.decoder().decode(PremiumReceiptWire.self, from: data)
-        } catch {
-            throw PremiumApiError.unavailable
-        }
+        return try PremiumStoreBilling.receipt(data, operationId: operationId.lowercased())
     }
 
-    private func premiumPost(path: String, body: Data) async throws -> Data {
+    private func premiumPost(path: String, body: Data, environment: ApiEnvironment) async throws -> Data {
         guard let url = environment.join(path) else { throw PremiumApiError.invalid }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.httpBody = body
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let exchange: (Data, URLResponse)
         do {
-            exchange = try await session.data(for: request)
+            exchange = try await session.data(for: request, delegate: RedirectRefusal())
         } catch {
             throw PremiumApiError.unavailable
         }

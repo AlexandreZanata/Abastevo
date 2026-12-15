@@ -44,6 +44,7 @@ public struct AbastevoRootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                viewModel.premiumStore.foregrounded()
                 viewModel.driverGPS.verifyOwner()
                 viewModel.navigation.foregrounded()
                 viewModel.driverAccounting.foregrounded()

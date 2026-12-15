@@ -181,8 +181,17 @@ public final class LedgerCoordinator: ObservableObject {
     public func admissionForNewVehicle() -> VehicleAdmissionOutcome {
         guard let host else { return .premiumRequired }
         let scope = currentScope
+        let now = Self.nowMillis()
+        let session: PortableAuth.Session?
+        switch host.authFlow.rehydrate() {
+        case .active(let stored), .needsRefresh(let stored):
+            session = stored
+        case .pendingKeyAccount, .loggedOut:
+            session = nil
+        }
         let state: LedgerSyncState?
-        if let scope {
+        if let scope, !host.isAuthWorking, let session, session.accountId == scope.accountId,
+           !session.familyId.isEmpty, session.absoluteExpiresAt > now / 1000 {
             state = syncState?.scope == scope ? syncState : store.load(scope: scope)
         } else {
             state = nil
@@ -193,7 +202,7 @@ public final class LedgerCoordinator: ObservableObject {
             origin: host.snapshot.apiEnvironment.origin,
             observation: state?.premiumObservation,
             lease: state?.vehicleLease,
-            nowMillis: Self.nowMillis()
+            nowMillis: now
         )
     }
 
@@ -210,31 +219,34 @@ public final class LedgerCoordinator: ObservableObject {
         }
     }
 
-    /// Fresh server proof for admission and capability resume: reads the Premium status and records when it was seen.
     public func refreshPremiumProof() async {
-        guard let host, !host.isOfflineSimulation, let scope = currentScope else { return }
-        let premium = host.premiumStore
-        await premium.refresh()
-        guard currentScope == scope, premium.phase == .idle, let status = premium.status else { return }
-        let observation = PremiumCapabilityObservation(
-            accountId: scope.accountId,
-            origin: scope.origin,
-            observedAtMillis: Self.nowMillis(),
-            active: status.isPremiumActive,
-            capabilities: status.capabilities,
-            validUntilMillis: status.validUntil.flatMap { LedgerTime.parse($0) }
-        )
+        guard let host, !host.isOfflineSimulation, currentScope != nil else { return }
+        await host.premiumStore.refresh(withPlans: false)
+    }
+
+    /// Called synchronously for the exact owner of a verified status or receipt. A refusal clears the lease.
+    func applyPremiumStatus(_ status: PremiumStatusWire?, accountId: String, origin: String) {
+        guard let scope = currentScope, scope.accountId == accountId, scope.origin == origin else { return }
+        let now = Self.nowMillis()
+        let observation = status.map { fresh in
+            PremiumCapabilityObservation(
+                accountId: accountId, origin: origin, observedAtMillis: now,
+                active: fresh.isPremiumActive, capabilities: fresh.capabilities,
+                validUntilMillis: fresh.validUntil.flatMap { LedgerTime.parse($0) }
+                    ?? fresh.vehicleAccessEnd(observedAtMillis: now)
+            )
+        }
         mutate { state in
             var next = state
             next.premiumObservation = observation
-            next.vehicleLease = observation.vehicleLease()
-            if observation.grants("professional.write") && next.paidUploadsPaused {
+            next.vehicleLease = observation?.vehicleLease()
+            if observation?.grants("professional.write") == true && next.paidUploadsPaused {
                 next.paidUploadsPaused = false
                 next.pauseCode = nil
             }
             return next
         }
-        dispatchPending()
+        if observation != nil { dispatchPending() }
     }
 
     // MARK: - Sync

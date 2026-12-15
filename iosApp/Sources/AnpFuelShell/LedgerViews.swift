@@ -123,6 +123,9 @@ struct LedgerHomeView: View {
     let close: () -> Void
 
     @State private var pendingDelete: LedgerEntryRecord?
+    @State private var showPremium = false
+    @State private var premiumContext: VehicleEditorContext?
+    @State private var resumeVehicle = false
 
     var body: some View {
         let vehicles = viewModel.snapshot.vehicles
@@ -222,6 +225,20 @@ struct LedgerHomeView: View {
             }
             .onAppear { ledger.refresh() }
             .task { await ledger.refreshPremiumProof() }
+            .navigationDestination(isPresented: $resumeVehicle) {
+                VehicleEditorView(viewModel: viewModel, existing: nil)
+            }
+            .sheet(isPresented: $showPremium, onDismiss: {
+                Task {
+                    guard let context = premiumContext, context == viewModel.vehicleEditorContext else { return }
+                    await ledger.refreshPremiumProof()
+                    if context == viewModel.vehicleEditorContext, ledger.admissionForNewVehicle() == .accept {
+                        resumeVehicle = true
+                    }
+                }
+            }) {
+                PremiumStoreSheetView(model: viewModel.premiumStore)
+            }
             .alert(
                 String(localized: "android.ledger_entry_delete_confirm"),
                 isPresented: Binding(
@@ -284,7 +301,10 @@ struct LedgerHomeView: View {
                 if viewModel.currentAccountIdOrNil == nil {
                     Button(String(localized: "ledger.sign_in_free")) { viewModel.activeSheet = .auth }
                 } else {
-                    Button(String(localized: "ledger.explore_premium")) { viewModel.activeSheet = .premium }
+                    Button(String(localized: "ledger.explore_premium")) {
+                        premiumContext = viewModel.vehicleEditorContext
+                        showPremium = true
+                    }
                     Button(String(localized: "android.premium_refresh_status")) {
                         Task { await ledger.refreshPremiumProof() }
                     }

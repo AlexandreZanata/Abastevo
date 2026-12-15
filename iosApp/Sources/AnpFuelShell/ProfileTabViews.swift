@@ -31,7 +31,7 @@ public struct ProfileRootView: View {
                         .foregroundStyle(AbastevoTheme.accentLight)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(alias).font(.headline)
-                        Text(String(localized: "profile.free_account"))
+                        Text(String(localized: "android.account_screen_title"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -49,13 +49,7 @@ public struct ProfileRootView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.bordered)
-                Button {
-                    viewModel.activeSheet = .premium
-                } label: {
-                    Label(String(localized: "premium.title"), systemImage: "crown.fill")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.bordered)
+                PremiumEntryButton { viewModel.activeSheet = .premium }
             } else {
                 Text(String(localized: "android.profile_guest_title"))
                     .font(.headline)
@@ -256,6 +250,7 @@ public struct AccountManagementSheetView: View {
             List {
                 if viewModel.currentAccountIdOrNil != nil {
                     AccountProfileSection(viewModel: viewModel, access: viewModel.accountAccess)
+                    PremiumEntryButton(compact: true) { viewModel.activeSheet = .premium }
                 }
 
                 if let alias = viewModel.signedInAlias {
@@ -293,7 +288,7 @@ public struct AccountManagementSheetView: View {
                 }
                 Button(String(localized: "android.action_cancel"), role: .cancel) {}
             } message: {
-                Text(String(localized: "account.deletion_notice"))
+                Text([String(localized: "account.deletion_notice"), String(localized: "premium.delete_warning")].joined(separator: "\n\n"))
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

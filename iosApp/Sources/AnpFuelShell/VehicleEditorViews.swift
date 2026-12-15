@@ -42,6 +42,8 @@ struct VehicleEditorView: View {
     @State private var loaded = false
     @State private var loadingPhoto = false
     @State private var showPermissionsHint = false
+    @State private var saving = false
+    @State private var saveTask: Task<Void, Never>?
 
     var body: some View {
         Form {
@@ -70,12 +72,14 @@ struct VehicleEditorView: View {
                 if !loaded { Button(String(localized: "android.action_retry"), action: load) }
             }
         }
+        .disabled(saving)
+        .onDisappear { saveTask?.cancel() }
         .navigationTitle(existing == nil ? String(localized: "android.vehicle_add") : String(localized: "android.vehicle_edit"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(String(localized: "android.vehicle_save"), action: save)
-                    .disabled(!loaded || loadingPhoto || pickerItem != processedItem || context != viewModel.vehicleEditorContext)
+                    .disabled(saving || !loaded || loadingPhoto || pickerItem != processedItem || context != viewModel.vehicleEditorContext)
             }
         }
         .task { load() }
@@ -250,7 +254,21 @@ struct VehicleEditorView: View {
     }
 
     private func save() {
-        guard let context, !loadingPhoto, pickerItem == processedItem else { return }
+        guard let context, !saving, !loadingPhoto, pickerItem == processedItem else { return }
+        guard existing == nil, !viewModel.snapshot.vehicles.isEmpty else {
+            commit(context)
+            return
+        }
+        saving = true
+        saveTask = Task {
+            defer { saving = false }
+            await viewModel.ledger.refreshPremiumProof()
+            guard !Task.isCancelled, context == viewModel.vehicleEditorContext else { return }
+            commit(context)
+        }
+    }
+
+    private func commit(_ context: VehicleEditorContext) {
         switch viewModel.saveVehicle(draft, editing: existing?.id, photo: photoChoice, context: context) {
         case .success:
             dismiss()

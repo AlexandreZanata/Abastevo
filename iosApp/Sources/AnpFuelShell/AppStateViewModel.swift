@@ -30,6 +30,7 @@ public final class AppStateViewModel: ObservableObject {
     @Published public var isOfflineSimulation: Bool = false {
         didSet {
             if oldValue != isOfflineSimulation {
+                if !isOfflineSimulation { premiumStore.foregrounded() }
                 configureTrainingConsent()
                 driverAccounting.contextChanged()
                 reloadCityData()
@@ -144,9 +145,13 @@ public final class AppStateViewModel: ObservableObject {
 
     /// StoreKit 2 Premium; the server verifies every App Store transaction.
     public lazy var premiumStore: PremiumStoreModel = PremiumStoreModel(
-        client: httpClient,
-        session: { [weak self] in self?.authFlow.currentSession() },
-        signer: { [weak self] in self?.premiumRequestSigner() }
+        client: httpClient, authFlow: authFlow,
+        signer: { [weak self] in self?.premiumRequestSigner() },
+        isOffline: { [weak self] in self?.isOfflineSimulation ?? true },
+        isAuthenticating: { [weak self] in self?.isAuthWorking ?? true },
+        onStatus: { [weak self] status, account, origin in
+            self?.ledger.applyPremiumStatus(status, accountId: account, origin: origin)
+        }
     )
 
     /// Verified sign-up, key recovery, public name and recovery e-mail (B-BR-IOS-ID).
@@ -215,6 +220,7 @@ public final class AppStateViewModel: ObservableObject {
             self?.isOfflineSimulation ?? false
         }
         identity.start()
+        premiumStore.start()
         anpSurvey.attach(self)
         evCatalog.attach(self)
         anpSurvey.$weekLabel.assign(to: &$surveyWeekTitle)
@@ -416,6 +422,7 @@ public final class AppStateViewModel: ObservableObject {
         advancedAlerts.purge()
         let previousDriverOrigin = snapshot.apiEnvironment.origin
         snapshot.driverShifts.removeAll { $0.ownerApiOrigin == nil || $0.ownerApiOrigin == previousDriverOrigin }
+        premiumStore.invalidate()
         snapshot.apiEnvironment = env
         refreshSavedMap()
         httpClient.environment = env
@@ -632,6 +639,7 @@ public final class AppStateViewModel: ObservableObject {
         self.authFlowState = state
         driverGPS.verifyOwner()
         if previousAccount != currentAccountIdOrNil {
+            premiumStore.invalidate()
             navigation.stop()
             navigationDestination = nil
         }
@@ -767,6 +775,7 @@ public final class AppStateViewModel: ObservableObject {
     func completeSignIn() {
         rehydrateAuth()
         identity.afterSignIn()
+        premiumStore.foregrounded()
     }
 
     /// Runs one blocking `AuthFlow` call off the main actor and applies its result on the main actor.
@@ -788,6 +797,7 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     public func logout() {
+        premiumStore.invalidate()
         let ownerId = currentAccountIdOrNil
         let cleanup = purgeSavedAndEstimatedData(accountId: ownerId, origin: snapshot.apiEnvironment.origin)
         driverAccounting.purge()
@@ -820,6 +830,7 @@ public final class AppStateViewModel: ObservableObject {
             return
         }
         let flow = authFlow
+        premiumStore.invalidate()
         runAuth({ flow.deleteAccount() }) { viewModel, result in
             switch result {
             case .ok:
