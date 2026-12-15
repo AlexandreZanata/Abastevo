@@ -166,6 +166,7 @@ class EnterpriseMyAssetsPresentationDeviceTest {
         compose.runOnIdle { readings = MeterReadingViewState(error = EnterpriseAccessError.UNAVAILABLE) }
         compose.onAllNodes(hasTestTag("enterprise-reading-value")).assertCountEquals(0)
         compose.runOnIdle { readings = kept }
+        scrollTo("enterprise-reading-card")
         compose.onNodeWithTag("enterprise-reading-value").performScrollTo().performTextInput("123.470,2")
         scrollTo("enterprise-reading-card")
     }

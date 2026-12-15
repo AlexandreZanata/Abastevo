@@ -180,7 +180,7 @@ class EnterpriseChecklistPresentationDeviceTest {
         update(state(stale))
         // The expired notice is a descendant of a non-merging container card.
         compose.onNodeWithTag("enterprise-checklist-expired").onChildren().assertAny(hasText("Este checklist passou da validade", substring = true))
-        compose.onNodeWithTag("enterprise-checklist-start-again").performClick()
+        compose.onNodeWithTag("enterprise-checklist-start-again").performScrollTo().performClick()
         assertEquals(1, calls.starts)
     }
 

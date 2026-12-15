@@ -78,7 +78,7 @@ class EnterpriseRouteHandoffPresentationDeviceTest {
         scrollTo("enterprise-route-notice")
         compose.onNodeWithTag("enterprise-route-notice").assertTextEquals("Esta navegação não é registrada na viagem e não envia sua posição.")
         scrollTo("enterprise-route-navigate")
-        compose.onNodeWithTag("enterprise-route-navigate").assertTextEquals("Navegar").performClick()
+        compose.onNodeWithTag("enterprise-route-navigate").assertTextEquals("Navegar").performScrollTo().performClick()
         assertEquals(listOf("Cliente Norte, doca 3"), navigated)
     }
 

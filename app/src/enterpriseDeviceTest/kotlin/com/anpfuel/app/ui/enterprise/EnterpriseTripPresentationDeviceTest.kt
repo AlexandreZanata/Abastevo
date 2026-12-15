@@ -158,9 +158,9 @@ class EnterpriseTripPresentationDeviceTest {
             compose.onAllNodesWithText("Aceito pela empresa", substring = true).assertCountEquals(0)
         }
         // Occurrence order: the 12:30 note before the 13:00 stop, whatever the creation order.
-        val noteTop = compose.onNodeWithTag("enterprise-trip-record-event-${id(211)}").fetchSemanticsNode().positionInRoot.y
-        val stopTop = compose.onNodeWithTag("enterprise-trip-record-event-${id(210)}").fetchSemanticsNode().positionInRoot.y
-        assertTrue(noteTop < stopTop)
+        // The list's own index, since a small screen never composes both records at once.
+        val index = compose.onNodeWithTag("enterprise-trip-panel").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.IndexForKey]
+        assertTrue(index("record-" + note.operationId) in 0 until index("record-" + stop.operationId))
         scrollTo("enterprise-trip-send")
         compose.onNodeWithTag("enterprise-trip-send").assertIsNotEnabled()
         assertEquals(0, calls.sends)
@@ -339,12 +339,12 @@ class EnterpriseTripPresentationDeviceTest {
     @Test fun theStartUsesThePickerAndSavesOnlyACompleteEntry() {
         val (calls, update) = render(state())
         compose.onNodeWithTag("enterprise-trip-empty").assertExists()
-        compose.onNodeWithTag("enterprise-trip-start").performClick()
-        compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performClick()
+        compose.onNodeWithTag("enterprise-trip-start").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performScrollTo().performClick()
         compose.onNodeWithTag("enterprise-trip-chosen").assertTextContains("Caminhão sintético", substring = true)
         compose.onNodeWithTag("enterprise-trip-save-start").assertIsNotEnabled()
-        compose.onNodeWithTag("enterprise-trip-reading-value").performTextInput("184320,5")
-        compose.onNodeWithTag("enterprise-trip-save-start").performClick()
+        compose.onNodeWithTag("enterprise-trip-reading-value").performScrollTo().performTextInput("184320,5")
+        compose.onNodeWithTag("enterprise-trip-save-start").performScrollTo().performClick()
         val (choice, capture) = calls.starts.single()
         assertEquals(id(20), choice.assetId)
         assertEquals("184320.5", (capture as TripCapture.Reading).raw)
@@ -389,23 +389,23 @@ class EnterpriseTripPresentationDeviceTest {
         val (calls, update) = render(state(view(open), open = id(10)), warnings = listOf(ReadingFlag.READING_BELOW_PREVIOUS))
         compose.onNodeWithTag("enterprise-trip-ready").assertDoesNotExist()
         scrollTo("enterprise-trip-add-event")
-        compose.onNodeWithTag("enterprise-trip-add-event").performClick()
-        compose.onNodeWithTag("enterprise-trip-event-NOTE").performClick()
+        compose.onNodeWithTag("enterprise-trip-add-event").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-trip-event-NOTE").performScrollTo().performClick()
         compose.onNodeWithTag("enterprise-trip-save-event").assertIsNotEnabled()
-        compose.onNodeWithTag("enterprise-trip-event-text").performTextInput("Entrega conferida")
-        compose.onNodeWithTag("enterprise-trip-save-event").performClick()
+        compose.onNodeWithTag("enterprise-trip-event-text").performScrollTo().performTextInput("Entrega conferida")
+        compose.onNodeWithTag("enterprise-trip-save-event").performScrollTo().performClick()
         assertEquals(Triple(id(10), TripLogbookType.NOTE, "Entrega conferida"), calls.logs.single())
         update(state(view(open), open = id(10), saved = id(201)))
         scrollTo("enterprise-trip-finish")
-        compose.onNodeWithTag("enterprise-trip-finish").performClick()
-        compose.onNodeWithTag("enterprise-trip-reading-value").performTextInput("184000")
+        compose.onNodeWithTag("enterprise-trip-finish").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-trip-reading-value").performScrollTo().performTextInput("184000")
         compose.onNodeWithTag("enterprise-trip-warning").assertTextContains("menor que a de saída", substring = true)
-        compose.onNodeWithTag("enterprise-trip-save-finish").assertIsEnabled().performClick()
+        compose.onNodeWithTag("enterprise-trip-save-finish").performScrollTo().assertIsEnabled().performClick()
         assertEquals("184000", (calls.finishes.single() as TripCapture.Reading).raw)
         update(state(view(book(submitted = false)), open = id(10), saved = id(300)))
         scrollTo("enterprise-trip-ready")
         compose.onNodeWithTag("enterprise-trip-add-event").assertDoesNotExist()
-        compose.onNodeWithTag("enterprise-trip-ready").performClick()
+        compose.onNodeWithTag("enterprise-trip-ready").performScrollTo().performClick()
         assertEquals(listOf(id(10)), calls.ready)
     }
 
@@ -439,7 +439,7 @@ class EnterpriseTripPresentationDeviceTest {
         compose.onAllNodesWithText("válid", substring = true, ignoreCase = true).assertCountEquals(0)
         compose.onAllNodesWithText("Aprovad", substring = true).assertCountEquals(0)
         scrollTo("enterprise-trip-ready")
-        compose.onNodeWithTag("enterprise-trip-ready").performClick()
+        compose.onNodeWithTag("enterprise-trip-ready").performScrollTo().performClick()
         assertEquals(listOf(id(10)), calls.ready)
         // An unreadable attachment index is never shown as stored.
         update(ready.copy(attachmentsUnavailable = true, attachments = emptyMap()))
