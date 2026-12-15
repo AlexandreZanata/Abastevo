@@ -46,6 +46,11 @@ jobs:
         working-directory: iosApp
         run: |
           xcodebuild -version
+          # A fresh runner can answer before CoreSimulator lists any device.
+          for _ in 1 2 3 4 5 6; do
+            xcrun simctl list devices available | grep -q 'iPhone 17 (' && break
+            sleep 10
+          done
           xcodebuild test -project AnpFuel.xcodeproj -scheme AnpFuel \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' \
             CODE_SIGNING_ALLOWED=NO
