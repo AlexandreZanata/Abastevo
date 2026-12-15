@@ -1000,3 +1000,24 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+
+  - engine: postgresql
+    queries: db/queries/driverprofile
+    schema:
+      - db/migrations/000001_enable_postgis.sql
+      - db/migrations/000002_directory.sql
+      - db/migrations/000004_identity.sql
+      - db/migrations/000008_community.sql
+      - db/migrations/000009_attribution.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000022_account_bindings.sql
+      - db/migrations/000054_community_helpfulness.sql
+      - db/migrations/000308_community_driver_aliases.sql
+      - db/migrations/000309_community_driver_photos.sql
+    gen:
+      go:
+        package: driverprofile
+        out: db/queries/driverprofile
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true

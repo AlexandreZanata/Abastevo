@@ -1056,6 +1056,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	registerCommunitySafety(router, safetyDeps, newSafetyStore(safetyDeps))
+	registerDriverProfiles(router, safetyDeps, cfg.R2)
 
 	// B-BR-FOR-18 live conversations: one LISTEN connection per process feeds
 	// the open SSE streams; no websocket, broker or polling (B-BR-FOR-16).

@@ -5706,6 +5706,168 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /v1/community/drivers/ranking:
+    get:
+      summary: List top contributors by station location.
+      description: National by default. A municipality requires its matching state. Count distinct visible validated prices per active public driver. Sort by descending count, then alias.
+      operationId: rankCommunityDrivers
+      tags: [community]
+      security: []
+      parameters:
+        - {name: state, in: query, schema: {type: string, pattern: '^[A-Z]{2}$'}}
+        - {name: municipality_code, in: query, schema: {type: string, pattern: '^[0-9]{7}$'}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        '200':
+          description: Success.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityDriverRanking'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/drivers/{public_alias}:
+    get:
+      summary: Read a public driver profile.
+      description: The total includes all eligible prices in Brazil, independent of any ranking scope.
+      operationId: readCommunityDriver
+      tags: [community]
+      security: []
+      parameters:
+        - {name: public_alias, in: path, required: true, schema: {$ref: '#/components/schemas/CommunityDriverAlias'}}
+      responses:
+        '200':
+          description: Success.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityDriver'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/drivers/{public_alias}/photo:
+    get:
+      summary: Read an optional public profile photo.
+      description: Return a metadata-stripped baseline JPEG. No direct object URL or storage identifier is exposed.
+      operationId: readCommunityDriverPhoto
+      tags: [community]
+      security: []
+      parameters:
+        - {name: public_alias, in: path, required: true, schema: {$ref: '#/components/schemas/CommunityDriverAlias'}}
+      responses:
+        '200':
+          description: Success.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/drivers/me:
+    post:
+      summary: Find the signed driver’s own profile.
+      description: Signed session and active contributor key required. The account comes exclusively from the session.
+      operationId: readOwnCommunityDriver
+      tags: [community]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetySessionRequest'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityDriver'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413':
+          description: Command body exceeds its size limit.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/drivers/me/photo:
+    post:
+      summary: Publish or replace the signed driver’s photo.
+      description: Signed owner only. Explicit publication consent and an upright JPEG are required. The previous photo stays published until the replacement succeeds.
+      operationId: publishCommunityDriverPhoto
+      tags: [community]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommunityDriverPhotoRequest'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityDriver'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: A newer operation superseded the upload.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '413':
+          description: Command body exceeds its size limit.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/drivers/me/photo/remove:
+    post:
+      summary: Remove the signed driver’s public photo.
+      description: Signed owner only. Revoke access and cancel outstanding uploads immediately. Delete private objects asynchronously with confirmation.
+      operationId: removeCommunityDriverPhoto
+      tags: [community]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetySessionRequest'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityDriver'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413':
+          description: Command body exceeds its size limit.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /v1/community/summary:
     get:
       summary: Full municipal community price statistics (anonymous).
@@ -48792,6 +48954,42 @@ components:
         replayed:
           type: boolean
           description: Indicates whether this response is an idempotent replay of an existing report.
+    CommunityDriverAlias:
+      type: string
+      description: Independent random public alias. No login name, private account or contributor identifier.
+      pattern: '^[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$'
+    CommunityDriver:
+      type: object
+      additionalProperties: false
+      required: [public_alias, contributions, has_photo]
+      properties:
+        public_alias: {$ref: '#/components/schemas/CommunityDriverAlias'}
+        contributions: {type: integer, format: int64, minimum: 0}
+        has_photo: {type: boolean}
+    CommunityDriverRanking:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/CommunityDriver'}
+    CommunityDriverPhotoRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, jpeg_base64, publish]
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, maxLength: 512}
+        jpeg_base64:
+          description: Standard base64 of one upright, baseline JPEG up to 512 KiB and 1024 pixels per side.
+          type: string
+          contentEncoding: base64
+          contentMediaType: image/jpeg
+          minLength: 4
+          maxLength: 699052
+        publish: {type: boolean, const: true}
     SafetySessionRequest:
       type: object
       description: Signed session envelope.
