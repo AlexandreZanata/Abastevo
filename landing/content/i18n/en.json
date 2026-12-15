@@ -262,6 +262,8 @@
     "toolFallback": "The interactive calculator needs JavaScript. Without it, the math is still simple: follow the formula and the worked example below.",
     "calculate": "Calculate",
     "toolPrivacy": "The math runs in your browser. Nothing you type is sent or stored.",
+    "samplePrices": "Average prices from the link for the week ending",
+    "sampleEdit": "Check the prices at the pump and edit the values if needed.",
     "toolPrices": "Reference prices for the math",
     "toolPricesBody": "Use the price you saw at the pump or check the {prices}, with the collection date. A reference price is a sample from the surveyed week, not a guarantee of today's price at the station.",
     "otherTools": "Other tools",

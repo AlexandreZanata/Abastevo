@@ -107,14 +107,25 @@ func (g *generator) hasParityPage() bool {
 	return ok
 }
 
-// parityLine is the ratio of one area for its own page, or "" when the area
-// has no ratio or the build has no ratio page to link.
-func (g *generator) parityLine(level, code string) string {
+type areaParity struct {
+	Ratio, SampleFragment, CalculatorLabel string
+}
+
+// Keep the exact ratio separate from the rounded prices shown in the table.
+// Only a co-hosted calculator consumes this fragment, which never reaches
+// the server. Match the calculator's R$30 per litre input limit.
+func (g *generator) parityLine(level, code string) *areaParity {
 	row, ok := g.parity[parityKey(level, code)]
 	if !ok || !g.hasParityPage() {
-		return ""
+		return nil
 	}
-	return row.Ratio
+	line := &areaParity{Ratio: row.Ratio}
+	if g.opts.LandingURL != "" && g.opts.LandingURL == g.siteURL && g.latest != nil &&
+		row.EthanolMean > 0 && row.EthanolMean <= 30_000 && row.GasolineMean > 0 && row.GasolineMean <= 30_000 {
+		line.SampleFragment = fmt.Sprintf("#medias=%d,%d,%s", row.EthanolMean, row.GasolineMean, g.latest.SurveyEnd)
+		line.CalculatorLabel = g.locales["pt-BR"].text("ratio.calculate")
+	}
+	return line
 }
 
 // parityModule links the ratio page from the two fuel hubs it compares.

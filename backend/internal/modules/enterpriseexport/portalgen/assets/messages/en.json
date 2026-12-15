@@ -177,6 +177,7 @@
     "ranking.tie": "{position} ({ties} tied)",
     "ranking.warning": "The ranking applies to the area and dates shown. Other stations and current prices may differ.",
     "ratio.link": "Ethanol-to-gasoline price ratio",
+    "ratio.calculate": "Compare these average prices for your car",
     "ratio.summary": "The ratio of the sample means for ethanol and regular gasoline is {ratio}, based on the survey shown.",
     "reading.coverage": "In the ANP survey for {period}, the sample for {fuel} in {place} covers {stations}.",
     "reading.states": "States covered: {states}.",

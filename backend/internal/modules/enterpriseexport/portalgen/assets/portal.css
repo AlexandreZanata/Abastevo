@@ -296,6 +296,22 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 @media print { .app-invite { display: none; } }
 
 /* Quiet arrow links */
+.sample-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: .75rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 .9375rem/1.35 var(--font-display);
+  text-align: center;
+  text-decoration: none;
+  text-wrap: balance;
+}
+.sample-link:hover { background: var(--surface-2); }
+.sample-link::after { content: ""; flex: none; width: 18px; height: 18px; margin-left: .75rem; background: currentColor; mask: var(--arrow) center / contain no-repeat; }
 .links { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
 .links a { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-family: var(--font-display); font-size: 0.9375rem; font-weight: 700; color: var(--ink); text-decoration: none; }
 .links a::after { content: ""; width: 18px; height: 18px; flex: none; background: currentColor; -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; transition: transform 160ms ease; }

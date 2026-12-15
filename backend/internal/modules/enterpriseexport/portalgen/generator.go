@@ -281,8 +281,7 @@ type statePage struct {
 	Rankings       []rankingView
 	Municipalities []municipalityLink
 	Comparison     *comparisonView
-	// Parity is the ethanol to gasoline ratio of the state, "" without one.
-	Parity string
+	Parity         *areaParity
 }
 
 type municipalityPage struct {
@@ -300,8 +299,7 @@ type municipalityPage struct {
 	Population    int
 	Comparison    *comparisonView
 	FAQ           []faqItem
-	// Parity is the ethanol to gasoline ratio of the city, "" without one.
-	Parity string
+	Parity        *areaParity
 }
 
 type stationView struct {

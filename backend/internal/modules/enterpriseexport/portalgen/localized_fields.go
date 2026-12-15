@@ -235,16 +235,24 @@ func (data *localizedPage) addRankings(p localizedPortal, rankings []rankingView
 	}
 }
 
-func (p localizedPortal) addRatio(data *localizedPage, ratio string) {
-	if ratio == "" {
+func (p localizedPortal) addRatio(data *localizedPage, area *areaParity) {
+	if area == nil {
 		return
 	}
+	ratio := area.Ratio
 	if p.Code == "en" {
 		ratio = strings.Replace(ratio, ",", ".", 1)
 	}
-	data.Notes = append(data.Notes, localizedNote{
+	note := localizedNote{
 		Title: p.text("ratio.link"), Body: p.text("ratio.summary", "ratio", ratio), SourceHref: parityRoute,
-	})
+	}
+	if area.SampleFragment != "" {
+		link := p.localizedEditorialResource("/ferramentas/etanol-ou-gasolina/")
+		link.Label = p.text("ratio.calculate")
+		link.Href += area.SampleFragment
+		note.Calculator = &link
+	}
+	data.Notes = append(data.Notes, note)
 }
 
 func (p localizedPortal) surveyFAQ(period string) faqItem {

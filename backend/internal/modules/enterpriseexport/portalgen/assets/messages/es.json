@@ -177,6 +177,7 @@
     "ranking.tie": "{position} ({ties} en empate)",
     "ranking.warning": "La clasificación corresponde a la zona y las fechas indicadas. Otras estaciones y los precios vigentes pueden diferir.",
     "ratio.link": "Relación de precios entre etanol y gasolina",
+    "ratio.calculate": "Comparar estos precios medios para mi auto",
     "ratio.summary": "La relación entre las medias muestrales del etanol y la gasolina regular es {ratio}, según la encuesta indicada.",
     "reading.coverage": "En la encuesta de la ANP del período {period}, la muestra de {fuel} en {place} abarca {stations}.",
     "reading.states": "Estados incluidos: {states}.",

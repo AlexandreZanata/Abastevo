@@ -316,6 +316,15 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   relation between two means: it says the general rule and that each car's
   break-even differs, links the calculator and the guide of the landing, and
   never says “compensa”, “hoje” or “esta semana”.
+  On the shared site a state or city ratio also opens the local-language
+  calculator with editable sample means. Its fragment carries, in order,
+  ethanol and regular gasoline in thousandths of a real per litre and the
+  survey end date, for example `#medias=4250,6250,2026-10-17`. It carries
+  no place, station, account or user input. Both means must fit the tool's
+  price limits. The browser treats the fragment as unverified link data,
+  never as a live price or an official statistic. A manual query takes
+  precedence and edits stay in the form. The ratio page uses exact sums,
+  while the calculator uses the displayed three-decimal prices.
 
 ## Page fields (public allowlist)
 

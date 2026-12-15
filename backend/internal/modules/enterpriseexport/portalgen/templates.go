@@ -161,7 +161,8 @@ const templates = `
   </table>
 </div>{{else}}<div class="notice"><strong>Sem resumo nesta pesquisa.</strong><p>Não há observações compatíveis para este recorte.</p></div>{{end}}{{end}}
 
-{{define "parityLine"}}{{if .}}<p>Etanol ÷ gasolina comum nesta amostra: {{.}} (referência geral: 70%). <a href="/precos/etanol-ou-gasolina/">Ver por estado e cidade</a></p>{{end}}{{end}}
+{{define "parityLine"}}{{with .}}<p>Etanol ÷ gasolina comum nesta amostra: {{.Ratio}} (referência geral: 70%). <a href="/precos/etanol-ou-gasolina/">Ver por estado e cidade</a></p>
+  {{if .SampleFragment}}<p><a class="sample-link" href="{{print "/ferramentas/etanol-ou-gasolina/" .SampleFragment}}">{{.CalculatorLabel}}</a></p>{{end}}{{end}}{{end}}
 
 {{define "parityTable"}}<div class="table-wrap"><table>
     <caption>Relação entre as médias da amostra de etanol hidratado e de gasolina comum; cálculo abastevo</caption>
