@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +57,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EnterpriseFuelingPresentationDeviceTest {
     @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 1) val review = EnterpriseScreenReview(compose)
     private fun id(n: Int) = "7b0e2a54-0000-4000-8000-" + n.toString().padStart(12, '0')
     private val partition = EnterprisePartition.of(id(1), "https://example.invalid", id(2))
     private val context = EnterpriseContextSummary(partition, id(3), "Synthetic company A", id(5))
@@ -114,8 +114,8 @@ class EnterpriseFuelingPresentationDeviceTest {
         val localized = app.createConfigurationContext(configuration)
         compose.setContent {
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
-                MaterialTheme {
-                    if (current.context == null) return@MaterialTheme
+                ReviewTheme {
+                    if (current.context == null) return@ReviewTheme
                     val capture = if (readMoney == null && pickerReturn == null) null else
                         ReceiptCaptureUi(ReceiptCaptureState(draft), pickers, { draft = null }, readMoney).apply {
                             returning = pickerReturn?.restored(current.context, requireNotNull(current.epoch))

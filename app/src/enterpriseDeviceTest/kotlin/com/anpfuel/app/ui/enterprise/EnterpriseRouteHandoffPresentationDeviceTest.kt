@@ -1,7 +1,6 @@
 package com.anpfuel.app.ui.enterprise
 
 import android.content.res.Configuration
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +33,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EnterpriseRouteHandoffPresentationDeviceTest {
     @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 1) val review = EnterpriseScreenReview(compose)
     private fun id(n: Int) = "7b0e2a54-0000-4000-8000-" + n.toString().padStart(12, '0')
     private val partition = EnterprisePartition.of(id(1), "https://example.invalid", id(2))
     private val context = EnterpriseContextSummary(partition, id(3), "Synthetic company A", id(5))
@@ -60,7 +60,7 @@ class EnterpriseRouteHandoffPresentationDeviceTest {
         val localized = application.createConfigurationContext(configuration)
         compose.setContent {
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
-                MaterialTheme {
+                ReviewTheme {
                     TripPanel(state, true, MyAssetsViewState(), {}, {}, {}, {}, { _, _ -> null }, { _, _, _ -> }, { _, _, _ -> }, { _, _ -> },
                         { _, _ -> emptyList() }, {}, {}, missionsEnabled = true, onNavigate = { navigated += it })
                 }

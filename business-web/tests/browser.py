@@ -29,6 +29,7 @@ import psycopg
 from psycopg import sql
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import Error as PlaywrightError, sync_playwright, expect
+from panels import walk
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "business-web/dist"
@@ -1846,6 +1847,10 @@ def employee_checks(browser, origin, dsn):
     page.locator("#organization-open").click()
     expect(page.locator("#employee-access")).to_be_visible()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    captures = os.environ.get("EMP_PANEL_SCREENSHOTS")
+    panels, problems = walk(page, Path(captures) if captures else None)
+    assert not problems, "\n".join(sorted(set(problems)))
+    print("PASS: " + str(len(panels)) + " company panels with names, labels, contrast, target size and reflow at three widths, both themes and 200% text")
     add_employee("fresh-refusal")
     issue("DRIVER:SELF")
     page.route("**/v1/orgs/" + org_id + "/employees/list", lambda route: route.fulfill(status=401, content_type="application/json", headers={"Cache-Control": "no-store"}, body='{"error":{"code":"FRESH_AUTH_REQUIRED"}}'))
