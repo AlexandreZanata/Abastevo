@@ -267,6 +267,8 @@ class IosLocalizationTests(unittest.TestCase):
             "AnpFuel": ["InfoPlist.xcstrings", "Localizable.xcstrings"],
             "AnpFuelCore": ["Resources/Localizable.xcstrings"],
             "AnpFuelCoreTests": [],
+            # The UI tests find controls by the app's own translated copy.
+            "AnpFuelUITests": ["Localizable.xcstrings"],
         }
         self.assertEqual(set(targets), set(expected))
         for target, expected_paths in expected.items():

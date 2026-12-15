@@ -53,4 +53,17 @@ jobs:
           done
           xcodebuild test -project AnpFuel.xcodeproj -scheme AnpFuel \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' \
+            -resultBundlePath "$RUNNER_TEMP/ios.xcresult" \
             CODE_SIGNING_ALLOWED=NO
+      - name: Export the screens visited by the UI tests
+        if: ${{ !cancelled() }}
+        run: |
+          test -d "$RUNNER_TEMP/ios.xcresult" || exit 0
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ios.xcresult" --output-path "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+          retention-days: 7

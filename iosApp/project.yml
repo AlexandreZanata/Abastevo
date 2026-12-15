@@ -217,6 +217,19 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.anpfuel.core.tests
+  AnpFuelUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/AnpFuelUITests
+      - path: Sources/AnpFuelShell/Localizable.xcstrings
+        buildPhase: resources
+    dependencies:
+      - target: AnpFuel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.anpfuel.app.uitests
+        TEST_TARGET_NAME: AnpFuel
 schemes:
   AnpFuel:
     build:
@@ -224,6 +237,8 @@ schemes:
         AnpFuel: all
         AnpFuelCore: all
         AnpFuelCoreTests: [test]
+        AnpFuelUITests: [test]
     test:
       targets:
         - AnpFuelCoreTests
+        - AnpFuelUITests
