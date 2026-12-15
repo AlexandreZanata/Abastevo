@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_savings_overline">%1$s · %2$d L</string>
+    <string name="home_savings_amount">%1$s menos</string>
+    <string name="home_savings_detail">Al precio más bajo de la encuesta (%1$s/L), en vez del promedio de la ciudad (%2$s/L).</string>
+    <string name="home_savings_ethanol_ratio">Etanol al %1$d%% del precio de la gasolina</string>
+    <string name="home_savings_ethanol_below" formatted="false">Por debajo del 70%, el etanol suele convenir en un auto flex.</string>
+    <string name="home_savings_ethanol_even" formatted="false">Al 70%, ambos suelen costar lo mismo por km.</string>
+    <string name="home_savings_ethanol_above" formatted="false">Por encima del 70%, la gasolina suele convenir en un auto flex.</string>
+    <string name="home_savings_action">Ver estaciones por precio</string>
+    <string name="home_savings_source">Encuesta ANP, %1$s. Confirma el precio en el surtidor.</string>
+    <string name="home_savings_share">Compartir esta diferencia</string>
+    <string name="home_savings_share_text">%1$s en %2$s: %3$s/L en el precio más bajo relevado y %4$s/L en el promedio de la ciudad. Son %5$s menos en %6$d L. Relevamiento ANP, %7$s.\n\nMira las estaciones en Abastevo: %8$s</string>
+</resources>

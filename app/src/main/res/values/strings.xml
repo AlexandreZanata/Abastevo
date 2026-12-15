@@ -632,7 +632,7 @@
     <string name="settings_share_section">Share</string>
     <string name="settings_share_app">Share app</string>
     <string name="settings_share_app_message">Check out Abastevo — weekly fuel prices for your city, from ANP data and the community: %1$s</string>
-    <string name="app_share_url" translatable="false">https://abastevo.com.br/</string>
+    <string name="app_share_url" translatable="false" formatted="false">https://play.google.com/store/apps/details?id=com.abastevo&amp;referrer=utm_source%3Dapp%26utm_medium%3Dshare</string>
 
     <!-- Accessibility (Phase 9.3) -->
     <string name="a11y_loading">Loading content</string>
