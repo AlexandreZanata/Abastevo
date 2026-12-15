@@ -211,6 +211,11 @@ form .button-primary { width: 100%; }
 .active-overview h1 { font-size: 1.5rem; margin-bottom: .5rem; }
 .active-overview p { max-width: none; margin-block: .5rem; }
 .active-overview .state-actions { margin-top: 1rem; }
+#stock-entry fieldset { min-inline-size: 0; margin: 1rem 0; border: 0; padding: 0; }
+#stock-entry legend { font-weight: 700; margin-block-end: 1rem; }
+#stock-entry :where(select,input:not([type=checkbox])) { max-width: 100%; width: 100%; }
+#stock-entry button { margin-block-start: .75rem; }
+#stock-status:empty, #stock-ledger:empty { display: none; }
 #intel-activation { margin-block: 1.5rem; }
 #intel-activation dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
 #intel-activation dl div { min-width: 0; padding-block: .75rem; border-block-start: 1px solid var(--line); }

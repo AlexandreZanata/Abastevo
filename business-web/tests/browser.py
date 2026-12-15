@@ -403,7 +403,7 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
     def change(action, revision, **extra):
         response = context.request.post(root + "/lifecycle/change", headers=headers, data=dict(
             schema_version=1, operation_id=str(uuid.uuid4()), action=action, revision=revision, **extra))
-        assert response.status == 200, "Synthetic lifecycle command failed"
+        assert response.status == 200, f"Synthetic lifecycle command {action} failed ({response.status})"
         return response.json()
 
     preview = context.request.post(root + "/lifecycle/open-items", headers=headers, data={})
@@ -1026,6 +1026,83 @@ def setup_checks(browser, origin, dsn):
     context.close()
     print("PASS: actual TLS/ordinary PostGIS setup creation/retry/reload recovery, default-off capability, persisted incomplete checklist, activation replay, all settings/pickers/history/conflict, read-only/foreign/session/dirty-revocation/late-response isolation, keyboard and mobile")
 
+def stock_checks(page, dsn, org, asset):
+    page.locator("#intel-tank-create summary").click()
+    tanks = page.locator("#intel-stock-list")
+    for name in ["Base de teste", "Reserva de teste"]:
+        page.locator("#intel-tank-name").fill(name)
+        page.locator("#intel-tank-form button").click()
+        expect(tanks).to_contain_text(name)
+    page.locator("#stock-entry summary").click()
+    source = page.locator("#stock-tank")
+    source.select_option(value=source.locator("option", has_text="Base de teste").get_attribute("value"))
+    lines = page.locator("#stock-ledger li")
+    status = page.locator("#stock-status")
+
+    def submit(volume, message="Movimentação confirmada"):
+        page.locator("#stock-volume").fill(volume)
+        page.locator("#stock-save").click()
+        expect(status).to_contain_text(message)
+        expect(page.locator("#stock-history")).to_be_enabled()
+
+    calls = []
+
+    def lose_receipt(route):
+        response = route.fetch(max_redirects=0)
+        assert response.status in [200, 201]
+        calls.append((route.request.post_data_json, response.json()["replayed"]))
+        if len(calls) == 1:
+            route.abort()
+        else:
+            route.fulfill(response=response)
+
+    path = "**/v1/orgs/" + org + "/stock/movements/record"
+    page.route(path, lose_receipt)
+    page.locator("#stock-amount").fill("600,00")
+    submit("100,000", "Resultado não confirmado")
+    expect(page.locator("#stock-save")).to_be_disabled()
+    page.locator("#stock-retry").click()
+    expect(status).to_contain_text("Movimentação confirmada")
+    expect(tanks).to_contain_text("600,00")
+    assert len(calls) == 2 and calls == [(calls[0][0], False), (calls[0][0], True)]
+    page.unroute(path, lose_receipt)
+
+    kind = page.locator("#stock-kind")
+    kind.select_option("DISPENSE")
+    page.locator("#stock-asset").select_option(asset)
+    page.locator("#stock-fill").select_option("FULL")
+    submit("200", "Saldo insuficiente")
+    submit("40")
+    expect(tanks).to_contain_text("360,00")
+    expect(page.locator("#intel-kpi-list li").filter(has_text="Gasto com combustível")).to_contain_text("240,00")
+    page.locator("#stock-history").click()
+    expect(lines).to_have_count(2)
+    kind.select_option("TRANSFER")
+    page.locator("#stock-destination").select_option(index=1)
+    submit("10")
+    kind.select_option("RECONCILE")
+    page.locator("#stock-apply").check()
+    page.locator("#stock-reason").fill("Conferência sintética")
+    submit("49")
+    kind.select_option("ADJUST")
+    page.locator("#stock-reason").fill("Diferença sintética")
+    submit("1")
+    page.locator("#stock-history").click()
+    expect(lines).to_have_count(6)
+    expect(page.locator("#stock-ledger")).to_contain_text("Ajustada")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT quantity_milli FROM org_fuel_tanks WHERE org_id=%s ORDER BY 1",
+                          (org,)).fetchall() == [(10000,), (50000,)]
+        assert db.execute("SELECT count(*) FROM org_fuel_tank_movements WHERE org_id=%s", (org,)).fetchone() == (6,)
+        assert db.execute("SELECT quantity_milli FROM org_internal_fuelings WHERE org_id=%s AND asset_id=%s",
+                          (org, asset)).fetchall() == [(40000,)]
+        assert db.execute("""SELECT company_centavos, review_state FROM org_operating_cost_entries
+            WHERE org_id=%s AND asset_id=%s AND origin_kind='INTERNAL_STOCK_DISPENSE'""",
+                          (org, asset)).fetchall() == [(24000, "APPROVED")]
+    print("PASS: lost receipt reply, shortage, one recognized dispense cost, transfer, measurement and reasoned adjustment")
+
+
 def employee_checks(browser, origin, dsn):
     import json
     import uuid
@@ -1055,8 +1132,9 @@ def employee_checks(browser, origin, dsn):
     activated = context.request.post(origin + "/v1/orgs/" + org_id + "/organization/activate", headers=headers,
         data={"schema_version": 1, "operation_id": str(uuid.uuid4()), "revision": organization.json()["revision"]})
     assert activated.status == 200, "Synthetic organization activation failed"
+    second_name = "Empresa B sintética IDN016 " + secrets.token_hex(3)
     other = context.request.post(origin + "/v1/org-access/organizations/create", headers=headers, data={
-        "schema_version": 1, "operation_id": str(uuid.uuid4()), "name": "Empresa B sintética IDN016 " + secrets.token_hex(3),
+        "schema_version": 1, "operation_id": str(uuid.uuid4()), "name": second_name,
         "time_zone": "America/Cuiaba", "kinds": ["OTHER"], "unit_name": "Unidade B sintética",
         "terms": {"version": terms_version, "digest": terms_digest, "accepted": True}})
     assert other.status == 201, "Second synthetic organization setup failed"
@@ -1420,6 +1498,10 @@ def employee_checks(browser, origin, dsn):
     page.locator("#organization-select").select_option(other_org)
     page.locator("#organization-open").click()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    # The previous panel can still be idle during context validation.
+    # Wait for the verified target before sending a name-confirmed request.
+    expect(page.locator("#selected-company")).to_have_text(second_name)
+    expect(page.locator("#workspace")).to_have_attribute("aria-busy", "false")
     inbox_checks(page, context, origin, headers, other_org, other.json()["membership_id"], organization.json()["membership_id"])
     connector_checks(page, context, origin, headers, dsn, other_org, org_id)
     period_checks(page, context, origin, headers, dsn, other_org, org_id)
@@ -1520,6 +1602,7 @@ def employee_checks(browser, origin, dsn):
         expect(readings.locator("li")).to_have_count(20)
     page.locator("#intel-include-pending").check()
     expect(readings).to_contain_text("0 pendentes")
+    stock_checks(page, dsn, other_org, asset)
     with psycopg.connect(dsn) as db:
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (other_org,))
         assert db.execute("SELECT count(*) FROM org_assets WHERE org_id=%s", (other_org,)).fetchone() == (1,)
@@ -1544,6 +1627,9 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#fleet-heading")).to_be_empty()
     expect(target).to_be_hidden()
     expect(target).not_to_contain_text("SYN-01")
+    expect(page.locator("#stock-tank")).to_be_empty()
+    expect(page.locator("#stock-ledger")).to_be_empty()
+    expect(page.locator("#stock-reason")).to_have_value("")
     expect(page.locator("#overview-summary")).to_be_empty()
     expect(page.locator("#fleet-name")).to_have_value("")
     expect(page.locator("#connections-list")).to_be_empty()

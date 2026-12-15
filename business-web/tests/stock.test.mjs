@@ -51,3 +51,18 @@ test('server history and replay are scoped to this exact tank, product and quant
   assert.throws(()=>stockHistory(tank,{}));
   assert.throws(()=>stockHistory(tank,{...history,movements:[m,m]}));
 });
+
+test('UC-STOCK-02: dispense only queries active assets without filtering the historical dashboard', async () => {
+  const { IntelligenceApi } = await load('intelligence');
+  const calls = [];
+  const api = new IntelligenceApi({
+    async privatePost(path, body) {
+      calls.push({path,body});
+      return {items:[],next_cursor:''};
+    }
+  });
+  const signal = new AbortController().signal;
+  await api.targets(uuid(1),'ASSET','',signal,true);
+  await api.targets(uuid(1),'ASSET','',signal);
+  assert.deepEqual(calls.map(c=>c.body), [{limit:20,state:'ACTIVE'},{limit:20}]);
+});

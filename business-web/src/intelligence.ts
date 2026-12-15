@@ -141,7 +141,7 @@ export function allowedDimension(auth: Authority | null, dimension: string): boo
 }
 
 export interface IntelligenceSource {
-  targets(orgId: string, dimension: string, cursor: string, signal: AbortSignal): Promise<{items: Choice[]; nextCursor: string}>;
+  targets(orgId: string, dimension: string, cursor: string, signal: AbortSignal, activeOnly?: boolean): Promise<{items: Choice[]; nextCursor: string}>;
   kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId?: string, signal?: AbortSignal): Promise<Overview>;
   listFindings(orgId: string): Promise<{ findings: FindingItem[] }>;
   decideFinding(orgId: string, payload: Record<string, unknown>): Promise<void>;
@@ -205,14 +205,14 @@ const initialIntelligence = (): IntelligenceState => ({
 export class IntelligenceApi implements IntelligenceSource {
   constructor(private readonly api: CompanyTransport) {}
 
-  async targets(org: string, dimension: string, cursor: string, signal: AbortSignal) {
+  async targets(org: string, dimension: string, cursor: string, signal: AbortSignal, activeOnly = false) {
     const fleet = new FleetApi(this.api);
     if (dimension === 'UNIT') {
       const page = await fleet.units(org, cursor, signal);
       return { ...page, items: page.items.map(u => ({id: u.id, name: [u.name, u.code].filter(Boolean).join(' · ')})) };
     }
     if (dimension !== 'ASSET') throw new ApiError('invalid');
-    const page = await fleet.assets(org, '', cursor, signal);
+    const page = await fleet.assets(org, activeOnly ? 'ACTIVE' : '', cursor, signal);
     return { ...page, items: page.items.map(a => ({id: a.id, name: [a.name, a.fleet_number, a.plate].filter(Boolean).join(' · ')})) };
   }
 

@@ -1,10 +1,12 @@
+import { mountStock, scaledStock } from './stock.js';
 import { type Authority } from './model.js';
 import { type Activation, IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
-import { count, duration, dateTime, kpiValue, money, product, quantity, toMilli } from './format.js';
+import { count, duration, dateTime, kpiValue, money, product, quantity } from './format.js';
 
 // Fixed pt-BR copy over the server's vocabulary; unknown codes are never echoed.
 export const INSUFFICIENCY: Record<string, string> = {
   NO_CLOSED_INTERVAL: 'ainda não há intervalo fechado entre abastecimentos', METHOD_UNSUPPORTED: 'método de cálculo não disponível para este recorte',
+  METER_GAP: 'faltam leituras na troca de medidor',
   NO_DISTANCE_BASIS: 'faltam leituras de hodômetro válidas', NO_HOUR_BASIS: 'faltam leituras de horímetro válidas', ZERO_DENOMINATOR: 'a base do cálculo é zero',
   NO_AVAILABILITY_HISTORY: 'sem histórico de disponibilidade', MIXED_DRIVERS: 'intervalos com motoristas diferentes', ZERO_BASELINE: 'o período de comparação é zero',
   METHOD_MISMATCH: 'métodos de cálculo diferentes entre períodos', NO_REFERENCE: 'sem preço de referência', PLACE_UNKNOWN: 'local do abastecimento não identificado',
@@ -66,7 +68,7 @@ export function kpiLine(k: KpiValueItem): string {
   if (k.pendingCentavos !== undefined) {
     parts.push(k.approvedCount + (k.approvedCount === 1 ? ' aprovado' : ' aprovados'));
     parts.push(k.pendingCount + (k.pendingCount === 1 ? ' pendente ' : ' pendentes ') + '(' + money(k.pendingCentavos) + ')');
-  } else if (['IND-003', 'IND-004', 'IND-006'].includes(k.indicatorId) && k.approvedCount > 0) {
+  } else if (['IND-003', 'IND-004', 'IND-005', 'IND-006', 'IND-007'].includes(k.indicatorId) && k.approvedCount > 0) {
     parts.push(k.approvedCount + (k.approvedCount === 1 ? ' intervalo fechado' : ' intervalos fechados'));
   }
   if (k.excludedCount > 0) parts.push(k.excludedCount + (k.excludedCount === 1 ? ' excluído' : ' excluídos'));
@@ -102,6 +104,7 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
   dimension.after(label, choice, more);
   let identity = '';
   const controller = new IntelligenceController(source, render, sessionLost);
+  const stock = mountStock(doc,browser,source, message => controller.refresh(message),sessionLost);
   const txt = (tag: 'li' | 'p', value: string): HTMLElement => {
     const n = doc.createElement(tag);
     n.textContent = value;
@@ -138,6 +141,7 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     el('intel-body').hidden = !open;
     el('intel-load').hidden = !open;
     if (!open) {
+      stock.clear();
       for (const list of root.querySelectorAll('ul,ol')) list.replaceChildren();
       choice.replaceChildren();
       root.removeAttribute('aria-busy');
@@ -185,11 +189,13 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
       ...state.workOrders.map(w => `OS nº ${w.number}: ${WO_KINDS[w.kind] ?? 'Manutenção'} · ${WO_STATES[w.state] ?? 'Situação não confirmada'}${w.description ? ` · ${w.description}` : ''}${w.holdOpen ? ' · veículo indisponível' : ''}`),
     ];
     section(state, (['plans', 'workOrders'] as IntelligenceSection[]).filter(has), 'intel-maint-list', 'Nenhum plano preventivo ou ordem de serviço ativa.', maintenance);
-    section(state, ['tanks'], 'intel-stock-list', 'Nenhum tanque interno cadastrado.', state.tanks.map(t => `${t.name || 'Tanque'} · ${product(t.product)} · saldo ${quantity(t.quantityMilli, t.unit)} · valor em estoque ${money(t.valueCentavos)}`));
+    section(state, ['tanks'], 'intel-stock-list', 'Nenhum tanque interno cadastrado.', state.tanks.map(t => `${t.name || 'Tanque'}${t.state === 'ARCHIVED' ? ' (arquivado)' : ''} · ${product(t.product)} · saldo ${quantity(t.quantityMilli, t.unit)} · valor em estoque ${money(t.valueCentavos)}`));
     section(state, ['audit'], 'intel-audit-list', 'Nenhum evento de auditoria recente.', state.auditEvents.map(auditLine));
     for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) {
+      if (control.closest('#stock-entry')) continue;
       control.disabled = state.phase === 'loading' || (control === choice && !state.targets.length);
     }
+    stock.render(state);
   }
 
   el('intel-load').addEventListener('click', () => { void controller.refresh(); });
@@ -203,7 +209,9 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
   el('intel-include-pending').addEventListener('change', filters);
   el('intel-tank-form').addEventListener('submit', ev => {
     ev.preventDefault();
-    const capacity = toMilli(el<HTMLInputElement>('intel-tank-cap').value);
+    let capacity = 0;
+    try { capacity = scaledStock(el<HTMLInputElement>('intel-tank-cap').value,3); }
+    catch { el('intel-status').textContent = 'Informe a capacidade em litros com até três casas decimais.'; }
     if (!Number.isSafeInteger(capacity) || capacity <= 0) { el<HTMLInputElement>('intel-tank-cap').focus(); return; }
     void controller.createTank(browser.crypto.randomUUID(), el<HTMLInputElement>('intel-tank-name').value.trim(), el<HTMLSelectElement>('intel-tank-product').value, 'L', capacity);
   });

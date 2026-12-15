@@ -122,3 +122,233 @@ export function verifiedStockResult(command:Row, raw:Row):void {
     }
   }
 }
+
+// A browser losing a write response can only repeat that exact operation.
+// The command and every choice are discarded when the active company changes.
+export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
+  reload:(message:string)=>Promise<void>, lost?:(message:string)=>void) {
+  const parent = doc.getElementById('intel-stock-section')!;
+  const add = <K extends keyof HTMLElementTagNameMap>(host:HTMLElement, tag:K, text='') => {
+    const node = doc.createElement(tag);
+    node.textContent = text;
+    host.append(node);
+    return node;
+  };
+  const root = add(parent,'details');
+  root.id = 'stock-entry';
+  root.hidden = true;
+  add(root,'summary','Movimentar estoque e consultar histórico');
+  const form = add(root,'form');
+  form.autocomplete = 'off';
+  const fields = add(form,'fieldset');
+  add(fields,'legend','Movimentação de estoque');
+  const grid = add(fields,'div');
+  grid.className = 'field-grid';
+  const button = (host:HTMLElement, id:string, text:string) => {
+    const b = add(host,'button',text);
+    b.id = 'stock-'+id;
+    b.type = 'button';
+    b.className = 'button-quiet';
+    return b;
+  };
+  const field = <K extends 'select'|'input'>(tag:K, id:string, title:string) => {
+    const box = add(grid,'div');
+    const label = add(box,'label',title);
+    const input = add(box,tag);
+    label.htmlFor = input.id = 'stock-'+id;
+    return {box,label,input};
+  };
+  const option = (select:HTMLSelectElement,value:string,label:string) => { add(select,'option',label).value = value; };
+  const tank = field('select','tank','Tanque de origem');
+  const kind = field('select','kind','Operação');
+  for (const [id,title] of Object.entries(actions)) option(kind.input,id,title);
+  const volume = field('input','volume','Quantidade');
+  const total = field('input','amount','Valor total pago (R$)');
+  volume.input.inputMode = total.input.inputMode = 'decimal';
+  const asset = field('select','asset','Veículo ou máquina');
+  const more = button(asset.box,'more','Mais veículos');
+  const fill = field('select','fill','Nível após abastecer');
+  for (const [code,title] of Object.entries({UNKNOWN:'Não informado',PARTIAL:'Parcial',FULL:'Cheio'})) option(fill.input,code,title);
+  const destination = field('select','destination','Tanque de destino');
+  const reason = field('input','reason','Motivo');
+  reason.input.maxLength = 500;
+  const adjust = field('input','apply','Ajustar o saldo conforme a medição');
+  adjust.input.type = 'checkbox';
+  const help = add(fields,'p');
+  help.className = 'field-help';
+  const save = button(fields,'save','Registrar movimentação');
+  save.type = 'submit';
+  save.className = 'button-primary';
+  const status = add(root,'p');
+  status.id = 'stock-status';
+  status.setAttribute('role','status');
+  const retry = button(root,'retry','Reenviar a mesma operação');
+  retry.hidden = true;
+  const history = button(root,'history','Consultar histórico do tanque');
+  const list = add(root,'ul');
+  list.id = 'stock-ledger';
+  list.className = 'record-list';
+
+  let scope = new AbortController(), company = '', companyName = '', tanks:StockTankItem[] = [];
+  let assets:string[] = [], cursor = '', allowed = false, pending:Row|undefined;
+  let working = false, loading = false;
+  const selected = () => tanks.find(t=>t.id === tank.input.value);
+  function lock() {
+    fields.disabled = working || loading || !!pending;
+    history.disabled = working || loading || !selected();
+    more.hidden = !cursor && !!assets.length;
+    more.textContent = assets.length ? 'Mais veículos' : 'Carregar veículos';
+    retry.hidden = !pending || working;
+    retry.disabled = loading;
+  }
+  function clear() {
+    scope.abort();
+    scope = new AbortController();
+    company = companyName = cursor = '';
+    tanks = []; assets = []; working = loading = false; pending = undefined;
+    root.hidden = true; root.open = false;
+    form.reset();
+    for (const node of [tank.input,asset.input,destination.input,list,status,help]) node.replaceChildren();
+    lock();
+  }
+  function describe() {
+    const t = selected(), k = kind.input.value;
+    total.box.hidden = k !== 'RECEIPT';
+    asset.box.hidden = fill.box.hidden = k !== 'DISPENSE';
+    destination.box.hidden = k !== 'TRANSFER';
+    reason.box.hidden = k !== 'RECONCILE' && k !== 'ADJUST';
+    adjust.box.hidden = k !== 'RECONCILE';
+    volume.label.textContent = (k === 'RECONCILE' ? 'Quantidade medida' : k === 'ADJUST' ? 'Variação com sinal' : 'Quantidade')+
+      (t ? ' ('+units[t.unit]+')' : '');
+    const prior = destination.input.value;
+    destination.input.replaceChildren();
+    option(destination.input,'','Selecione um tanque compatível');
+    if (t) for (const candidate of tanks.filter(v=>compatible(t,v))) option(destination.input,candidate.id,candidate.name);
+    if (t && tanks.some(v=>v.id === prior && compatible(t,v))) destination.input.value = prior;
+    help.textContent = !t ? 'Escolha um tanque para consultar seu saldo.' :
+      'Saldo de '+quantity(t.quantityMilli,t.unit)+' · '+money(t.valueCentavos)+'. '+({
+        RECEIPT:'A compra aumenta o estoque. O custo é reconhecido na retirada.',
+        DISPENSE:'O servidor calcula o custo pelo valor médio e registra o abastecimento.',
+        TRANSFER:'O destino precisa usar o mesmo produto e unidade.',
+        ADJUST:'Para reduzir o saldo, use uma quantidade negativa. Informe o motivo.',
+        RECONCILE:'A medição só altera o saldo se você marcar a opção de ajuste e informar o motivo.',
+      }[k] ?? '');
+    save.hidden = !t || t.state !== 'ACTIVE';
+    lock();
+  }
+  function render(state:IntelligenceState) {
+    const auth = state.authority;
+    if (!auth || !auth.permissions?.includes('stock.movement.record') || !auth.permissions.includes('stock.tank.manage')) {
+      clear(); return;
+    }
+    if (auth.organization.id !== company) clear();
+    company = auth.organization.id;
+    companyName = auth.organization.name;
+    loading = state.phase === 'loading';
+    allowed = auth.permissions.includes('fleet.asset.read');
+    kind.input.querySelector<HTMLOptionElement>('[value="DISPENSE"]')!.disabled = !allowed;
+    if (state.failed.includes('tanks') || !state.loaded.includes('tanks')) {
+      if (!pending) { clear(); return; }
+      loading = true;
+    }
+    const prior = tank.input.value;
+    tanks = state.tanks;
+    tank.input.replaceChildren();
+    option(tank.input,'','Selecione um tanque');
+    for (const t of tanks) option(tank.input,t.id,t.name+' · '+product(t.product)+(t.state === 'ARCHIVED' ? ' · Arquivado' : ''));
+    if (tanks.some(t=>t.id === prior)) tank.input.value = prior;
+    else list.replaceChildren();
+    root.hidden = !tanks.length && !pending;
+    describe();
+  }
+
+  async function run(work:(signal:AbortSignal)=>Promise<void>) {
+    if (!company || working || loading) return;
+    const signal = scope.signal;
+    working = true; lock();
+    status.textContent = 'Aguardando confirmação do servidor…';
+    try { await work(signal); }
+    catch (e) {
+      if (signal.aborted) return;
+      if (e instanceof ApiError && (e.kind === 'fresh' || e.kind === 'unauthenticated')) {
+        clear(); lost?.('Entre novamente para consultar o estoque.'); return;
+      }
+      if (e instanceof ApiError && ['denied','invalid','conflict','limited'].includes(e.kind)) pending = undefined;
+      if (pending) {
+        status.textContent = 'Resultado não confirmado. Reenvie a mesma operação para evitar duplicidade.';
+      } else if (e instanceof ApiError && e.code === 'STOCK_INSUFFICIENT') {
+        status.textContent = 'Saldo insuficiente. Consulte o histórico antes de tentar novamente.';
+      } else if (e instanceof ApiError && e.kind === 'denied') {
+        clear(); await reload('Acesso ao estoque atualizado.');
+      } else {
+        status.textContent = 'Não foi possível confirmar a operação. Confira os dados e tente novamente.';
+      }
+    } finally {
+      if (!signal.aborted) { working = false; lock(); }
+    }
+  }
+  more.onclick = () => void run(async signal => {
+    if (!allowed) return;
+    const page = await api.targets(company,'ASSET',cursor,signal,true);
+    if (signal.aborted) return;
+    if (!assets.length) { asset.input.replaceChildren(); option(asset.input,'','Selecione um veículo ou máquina'); }
+    for (const item of page.items) {
+      if (!assets.includes(item.id)) { option(asset.input,item.id,item.name); assets.push(item.id); }
+    }
+    cursor = page.nextCursor;
+    status.textContent = assets.length ? 'Veículos e máquinas atualizados.' : 'Nenhum veículo ou máquina disponível.';
+  });
+  history.onclick = () => void run(async signal => {
+    const t = selected();
+    if (!t) return;
+    list.replaceChildren();
+    const lines = stockHistory(t,await api.movements(company,t.id,signal));
+    if (signal.aborted) return;
+    for (const line of lines) add(list,'li',line);
+    status.textContent = lines.length ? 'Até 200 movimentos e 100 medições recentes.' : 'Sem movimentações ou medições neste tanque.';
+  });
+  function submit() {
+    void run(async signal => {
+      const command = pending;
+      if (!command) return;
+      const result = await api.recordMovement(company,command,signal);
+      if (signal.aborted) return;
+      verifiedStockResult(command,result);
+      pending = undefined;
+      list.replaceChildren();
+      volume.input.value = total.input.value = reason.input.value = '';
+      adjust.input.checked = false;
+      status.textContent = 'Movimentação confirmada. Consulte o histórico para conferir o saldo.';
+      await reload('Estoque atualizado.');
+    });
+  }
+  retry.onclick = submit;
+  form.onsubmit = event => {
+    event.preventDefault();
+    const t = selected();
+    if (working || loading || pending || !t) return;
+    try {
+      const cmd = movement(t,{kind:kind.input.value, volume:volume.input.value, amount:total.input.value, reason:reason.input.value,
+        fill:fill.input.value, asset:asset.input.value,destination:destination.input.value,adjust:adjust.input.checked},tanks,assets,browser.crypto.randomUUID());
+      const review = [companyName, actions[kind.input.value as keyof typeof actions], t.name,
+        quantity(cmd.quantity_milli ?? cmd.measured_milli ?? cmd.delta_milli,t.unit)];
+      if (cmd.kind === 'RECEIPT') review.push(money(cmd.amount_centavos));
+      if (cmd.kind === 'TRANSFER') review.push('Destino: '+destination.input.selectedOptions[0]!.text);
+      if (cmd.kind === 'DISPENSE') review.push(asset.input.selectedOptions[0]!.text);
+      if (cmd.kind === 'RECONCILE' && cmd.apply_adjustment) review.push('Ajustar saldo');
+      if (!browser.confirm(review.join(' · ')+'\nConfirmar movimentação?')) return;
+      pending = cmd;
+      submit();
+    } catch {
+      status.textContent = 'Confira os campos. Use até três casas na quantidade e duas no valor. Ajustes exigem motivo.';
+    }
+  };
+  tank.input.onchange = kind.input.onchange = () => {
+    list.replaceChildren(); status.textContent = '';
+    volume.input.value = total.input.value = reason.input.value = '';
+    adjust.input.checked = false;
+    describe();
+    if (kind.input.value === 'DISPENSE' && allowed && !assets.length) more.click();
+  };
+  return {render, clear};
+}
