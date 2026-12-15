@@ -31,6 +31,10 @@ class PhotoStationChoiceTest {
         val one = row(1, 24.0)
         val mapped = row(2, 55.0, quality = StationLocationQuality.OSM_MAPPED)
         val page = listOf(
+            Case("one nearby and a more distant branch", listOf(one, row(20, 165.0)), one),
+            Case("only a distant station", listOf(row(21, 130.0)), null),
+            Case("poor accuracy", listOf(one), null, accuracy = 75.0),
+            Case("a competitor may overlap", listOf(one, row(22, 108.0)), null),
             Case("single reviewed", listOf(one), one),
             Case("mapped with distant alternate", listOf(mapped, row(3, 500.0)), mapped),
             Case("duplicate UUID", listOf(one, one), one),

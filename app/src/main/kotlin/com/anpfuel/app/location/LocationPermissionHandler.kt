@@ -84,11 +84,15 @@ class LocationPermissionHandler @Inject constructor(
     @Suppress("DEPRECATION")
     suspend fun getFreshCaptureFix(): CaptureFix? {
         if (!hasLocationPermission()) return null
-        val manager=context.getSystemService(LocationManager::class.java)
-        val location=lastKnownLocationCandidates(manager).filter { isFresh(it) }.maxByOrNull { it.time }
-            ?: withTimeoutOrNull(DEFAULT_FIX_TIMEOUT_MILLIS) { awaitSingleFix(manager) }
+        val manager = context.getSystemService(LocationManager::class.java)
+        val enabled = manager.getProviders(true).filterNot { it == LocationManager.PASSIVE_PROVIDER }
+        if (enabled.isEmpty()) return null
+        // A two-minute city fix can be several stations behind a moving driver.
+        fun usable(location: Location) = location.provider in enabled && location.hasAccuracy() &&
+            System.currentTimeMillis() - location.time in 0L..5_000L
+        val location = lastKnownLocationCandidates(manager).filter(::usable).minByOrNull { it.accuracy }
+            ?: withTimeoutOrNull(DEFAULT_FIX_TIMEOUT_MILLIS) { awaitSingleFix(manager) }?.takeIf(::usable)
             ?: return null
-        if (!isFresh(location) || !location.hasAccuracy()) return null
         return CaptureFix(
             location.latitude,location.longitude,location.accuracy.toDouble(),location.time,
             hasLocationPermission(),!location.provider.isNullOrBlank(),

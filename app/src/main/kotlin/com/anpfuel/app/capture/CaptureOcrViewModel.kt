@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.app.location.DeviceCityFollowGate
 import com.anpfuel.app.location.LocationPermissionHandler
+import com.anpfuel.application.port.CaptureFix
+import com.anpfuel.domain.rule.GeoDistanceRule
+import com.anpfuel.domain.valueobject.GeoCoordinates
 import com.anpfuel.application.port.CaptureOcrFlagProvider
 import com.anpfuel.application.port.CaptureLocationSource
 import com.anpfuel.application.port.PhotoCaptureGate
@@ -165,8 +168,8 @@ class CaptureOcrViewModel @Inject constructor(
 
     fun changeNominalStation() {
         if (_reviewUri.value != null || _gateBusy.value || submitting) return
-        locateJob?.cancel()
-        _locationAssist.value = StationLocationAssist.Dismissed
+        enterManualMode()
+        entryHadTarget = false
         bindTarget(null, null); pickStation(null); _selectedNominalStation.value = null
         searchStations(_stationQuery.value)
     }
@@ -180,15 +183,12 @@ class CaptureOcrViewModel @Inject constructor(
      */
     fun searchStations(query: String) {
         if (!normalSearchActive || _reviewUri.value != null || _gateBusy.value || submitting) return
+        if (query.isNotBlank()) enterManualMode()
         _stationQuery.value = query.take(100); _stationResults.value = emptyList(); pickStation(null); _selectedNominalStation.value = null
         val ticket = ++searchGeneration
         stationSearch?.cancel(); _stationSearchBusy.value = false; _stationSearchFailed.value = false
         val city = _stationCity.value ?: return
         val trimmed = _stationQuery.value.trim()
-        if (trimmed.isNotEmpty() && _locationAssist.value == StationLocationAssist.Locating) {
-            locateJob?.cancel()
-            _locationAssist.value = StationLocationAssist.Dismissed
-        }
         if (trimmed.length == 1) return
         val choices = (_locationAssist.value as? StationLocationAssist.Choices)?.nearby.orEmpty()
         _stationResults.value = DeviceProximityRule.photoSearch(choices, city, trimmed)
@@ -210,8 +210,7 @@ class CaptureOcrViewModel @Inject constructor(
     fun selectStation(id: String) {
         if (normalSearchActive && _reviewUri.value == null && !_gateBusy.value && !submitting) {
             val station = _stationResults.value.firstOrNull { it.stationId == id } ?: return
-            locateJob?.cancel()
-            _locationAssist.value = StationLocationAssist.Dismissed
+            enterManualMode()
             bindTarget(null, null)
             pickStation(id); _selectedNominalStation.value = station
         }
@@ -252,35 +251,92 @@ class CaptureOcrViewModel @Inject constructor(
         }
     }
 
-    /**
-     * B-BR-LOC-01/03 — one fix and one nearby read: move the picker (and,
-     * unless the person chose a city by hand this session, the preferred
-     * city) to where the device is, then pre-select the station it stands at.
-     * The fix is never stored and never travels with the submission.
-     */
-    fun locateNearestStation() {
+    fun enterManualMode() {
+        locateJob?.cancel()
+        _locationAssist.value = StationLocationAssist.Dismissed
+        lastLookup = null
+    }
+
+    fun resumeLocationAssist() {
+        if (!locationAssistAllowed()) return
+        _locationAssist.value = StationLocationAssist.Idle
+        if (_stationQuery.value.isNotEmpty()) searchStations("")
+        if (hasLocationPermission()) locateNearestStation()
+    }
+
+    /** Keep one transient fix only while the picker is visible. Never persist or submit it. */
+    private var lastLookup: CaptureFix? = null
+
+    suspend fun watchStationPicker() {
+        try {
+            while (true) {
+                if (locationAssistBegun && locationAssistAllowed() &&
+                    _locationAssist.value != StationLocationAssist.Dismissed && locateJob?.isActive != true) {
+                    if (hasLocationPermission()) {
+                        locateNearestStation(refresh = true)
+                        locateJob?.join()
+                    } else if (_locationAssist.value !is StationLocationAssist.PermissionDenied &&
+                        _locationAssist.value != StationLocationAssist.Idle) {
+                        withdrawSuggestion()
+                        _locationAssist.value = StationLocationAssist.PermissionDenied(true)
+                    }
+                }
+                kotlinx.coroutines.delay(5_000)
+            }
+        } finally {
+            locateJob?.cancel()
+            lastLookup = null
+        }
+    }
+
+    private fun withdrawSuggestion() {
+        if (_locationAssist.value is StationLocationAssist.Suggested) {
+            pickStation(null)
+            _selectedNominalStation.value = null
+        }
+    }
+
+    private fun sameLookup(fix: CaptureFix): Boolean {
+        val last = lastLookup ?: return false
+        return fix.capturedAtMillis - last.capturedAtMillis in 0L until 30_000L &&
+            fix.simulated == last.simulated && fix.sourceInfoPresent == last.sourceInfoPresent &&
+            fix.accuracyMeters == last.accuracyMeters &&
+            GeoDistanceRule.distanceMeters(
+                GeoCoordinates.of(last.latitude, last.longitude),
+                GeoCoordinates.of(fix.latitude, fix.longitude),
+            ) < 3.0
+    }
+
+    fun locateNearestStation(refresh: Boolean = false) {
         val follow = followDeviceCity ?: return
         if (!locationAssistAllowed() || _locationAssist.value == StationLocationAssist.Dismissed) return
         locateJob?.cancel()
-        _locationAssist.value = StationLocationAssist.Locating
+        if (_locationAssist.value !is StationLocationAssist.Suggested && (!refresh ||
+            _locationAssist.value == StationLocationAssist.Idle)) _locationAssist.value = StationLocationAssist.Locating
         locateJob = viewModelScope.launch {
             try {
                 val fix = locationHandler.getFreshCaptureFix()?.takeIf { it.permissionGranted }
+                ensureActive()
+                if (!locationAssistAllowed()) return@launch
+                if (refresh && fix != null && sameLookup(fix)) return@launch
                 val surroundings = fix?.let { follow.surroundings(DeviceLocation.of(it.latitude, it.longitude)) }
                 ensureActive()
+                if (!locationAssistAllowed()) return@launch
+                lastLookup = null
                 if (fix == null || surroundings == null) {
+                    withdrawSuggestion()
                     _locationAssist.value = StationLocationAssist.Unavailable
                     return@launch
                 }
-                if (!locationAssistAllowed() || _pickedStationId.value != null) {
-                    _locationAssist.value = StationLocationAssist.Idle
-                    return@launch
-                }
+                lastLookup = fix
                 val deviceCity = surroundings.city
                 val accuracy = fix.accuracyMeters.takeIf { fix.sourceInfoPresent && !fix.simulated }
                 val choices = DeviceProximityRule.photoChoices(surroundings.stations, accuracy ?: Double.NaN, deviceCity)
                 val manualConflict = cityFollowGate?.isSuppressed == true &&
                     (_stationCity.value?.code != deviceCity?.code || _stationCity.value?.state != deviceCity?.state)
+                if (manualConflict || choices.suggestion == null || deviceCity != _stationCity.value) {
+                    withdrawSuggestion()
+                }
                 if (choices.plausible.isNotEmpty() && (manualConflict || choices.suggestion == null)) {
                     _locationAssist.value = StationLocationAssist.Choices(choices.plausible)
                     // The preferred city lookup may still be in flight. Let it
@@ -291,7 +347,7 @@ class CaptureOcrViewModel @Inject constructor(
                 deviceCity?.takeIf { it != _stationCity.value }?.let { city ->
                     if (cityFollowGate?.isSuppressed != true) follow.follow(city)
                     ensureActive()
-                    if (!locationAssistAllowed() || _pickedStationId.value != null) return@launch
+                    if (!locationAssistAllowed()) return@launch
                     moveStationSearchTo(city)
                 }
                 val suggestion = choices.suggestion
@@ -299,12 +355,19 @@ class CaptureOcrViewModel @Inject constructor(
                     _locationAssist.value = StationLocationAssist.NoneNearby
                     return@launch
                 }
+                ++searchGeneration
+                stationSearch?.cancel()
+                _stationSearchBusy.value = false
                 pickStation(suggestion.station.stationId)
                 _selectedNominalStation.value = suggestion.station
                 _locationAssist.value = StationLocationAssist.Suggested(suggestion.station.stationId, suggestion.distanceMeters)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                ensureActive()
+                if (!locationAssistAllowed()) return@launch
+                lastLookup = null
+                withdrawSuggestion()
                 _locationAssist.value = StationLocationAssist.Unavailable
             }
         }
@@ -317,7 +380,9 @@ class CaptureOcrViewModel @Inject constructor(
     }
 
     private fun locationAssistAllowed(): Boolean =
-        !entryHadTarget && _target.value == null && _reviewUri.value == null && !_gateBusy.value && !submitting
+        !entryHadTarget && _target.value == null && _reviewUri.value == null && !_gateBusy.value && !submitting &&
+            pendingReceipt == null && pendingUri() == null &&
+            (_pickedStationId.value == null || _locationAssist.value is StationLocationAssist.Suggested)
 
     /** Lists the device city's stations; a name typed for the old city rarely fits the new one. */
     private fun moveStationSearchTo(city: com.anpfuel.domain.community.FeedCity) {

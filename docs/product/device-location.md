@@ -1,7 +1,7 @@
 # Device location: city follow and station pre-selection
 
 Drivers who work from city to city rarely change the selected city by hand.
-The Android app uses one device fix to bring the city they are in and, when
+The Android app uses foreground location to bring the city they are in and, when
 they contribute a price photo, the station they are standing at. Manual
 selection always stays available and wins.
 
@@ -11,9 +11,9 @@ selection always stays available and wins.
   context-free Contribute entry) asks for location permission when it is not
   granted. Denial keeps the manual flow and offers "Use my location" to ask
   again. A target passed by a station page is never replaced.
-- With a fix, the app makes one anonymous `GET /v1/stations/nearby` read
+- With a fix, the app makes an anonymous `GET /v1/stations/nearby` read
   (15 km radius, 10 stations). For a photo, suggest one pinned station only
-  if its distance plus reported horizontal uncertainty fits within 250 m,
+  if its distance plus reported horizontal uncertainty fits within 100 m,
   it is the sole plausible UUID, and the catalog municipality and UF agree.
   Another pin whose uncertainty interval reaches the radius counts as an
   alternative. At a border or with a conflicting manual choice, keep the
@@ -66,3 +66,15 @@ location. Only the resulting city is stored, exactly as a manual choice is.
 
 Code: `DeviceProximityRule` (domain), `FollowDeviceCityUseCase`
 (application), `CaptureOcrViewModel` and `HomeViewModel` (app).
+
+### B-BR-LOC-01 · Live contribution picker
+
+On the resumed contribution picker, suggest one station when its distance plus
+reported uncertainty fits within 100 m, accuracy is at most 50 m, no second
+pin could be inside that radius and municipality and state agree. Keep the
+wider 250 m search for manual comparison. A new fix can replace or withdraw
+only a suggestion. A typed search, manual choice, map target, open camera or
+review freezes the choice. Returning to nearby mode is explicit. Do not store
+the fix or use it as proof. Renew an expiring camera authorization before a
+new shutter request, never after the photo. Keep retries bound to the same
+owner, origin and station. A delayed result uses the original shutter time.

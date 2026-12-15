@@ -36,6 +36,9 @@ object DeviceProximityRule {
             .filter { it.station.hasPin && it.distanceMeters.isFinite() && it.distanceMeters in 0.0..PRESELECT_MAX_METERS }
             .minByOrNull { it.distanceMeters }
 
+    const val PHOTO_RADIUS_METERS = 100.0
+    const val PHOTO_ACCURACY_METERS = 50.0
+
     /** A photo needs a unique station, not just the first result in distance order. */
     data class PhotoChoices(
         val plausible: List<NearbyServerStation>,
@@ -47,9 +50,10 @@ object DeviceProximityRule {
         val nearby = stations.filter {
             it.station.hasPin && it.distanceMeters in 0.0..(PRESELECT_MAX_METERS + (accuracy ?: 0.0))
         }.sortedBy { it.distanceMeters }.distinctBy { it.station.stationId }
-        val suggestion = nearby.singleOrNull()?.takeIf {
-            city != null && belongsTo(it.station, city) && accuracy != null &&
-                it.distanceMeters + accuracy <= PRESELECT_MAX_METERS
+        val suggestion = accuracy?.takeIf { it <= PHOTO_ACCURACY_METERS }?.let { margin ->
+            nearby.singleOrNull { it.distanceMeters <= PHOTO_RADIUS_METERS + margin }?.takeIf {
+                city != null && belongsTo(it.station, city) && it.distanceMeters + margin <= PHOTO_RADIUS_METERS
+            }
         }
         return PhotoChoices(nearby, suggestion)
     }

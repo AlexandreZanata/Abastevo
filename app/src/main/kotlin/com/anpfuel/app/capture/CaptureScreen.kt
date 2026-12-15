@@ -209,7 +209,7 @@ fun CaptureScreen(
     val useMyLocation: () -> Unit = {
         val assist = locationAssist
         when {
-            viewModel.hasLocationPermission() -> viewModel.locateNearestStation()
+            viewModel.hasLocationPermission() -> viewModel.resumeLocationAssist()
             assist is StationLocationAssist.PermissionDenied && !assist.canAskAgain -> context.openAppSettings()
             else -> requestLocationPermission()
         }
@@ -225,12 +225,11 @@ fun CaptureScreen(
             if (viewModel.beginLocationAssist() == LocationAssistStart.REQUEST_PERMISSION) requestLocationPermission()
         }
     }
-    // Back from system settings with location allowed: locate without another tap.
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            if (viewModel.locationAssist.value is StationLocationAssist.PermissionDenied && viewModel.hasLocationPermission()) {
-                viewModel.locateNearestStation()
+    LaunchedEffect(lifecycleOwner, liveCamera, reviewUri) {
+        if (!liveCamera && reviewUri == null) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.watchStationPicker()
             }
         }
     }

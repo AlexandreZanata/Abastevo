@@ -137,6 +137,27 @@ class StationLocationAssistTest {
         }
 
     @Test
+    fun `live updates can replace automatic picks and withdraw a lost fix`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        coEvery { follow.surroundings(fix) } returnsMany listOf(1, 2).map { id ->
+            DeviceSurroundings(listOf(NearbyServerStation(station(id), 22.0)), home)
+        }
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Suggested }
+        vm.locateNearestStation()
+        idle()
+        assertEquals(station(2), vm.selectedNominalStation.value)
+        coEvery { locations.getFreshCaptureFix() } returns null
+        vm.locateNearestStation()
+        idle()
+        assertNull(vm.pickedStationId.value)
+        assertNull(vm.selectedNominalStation.value)
+        assertEquals(StationLocationAssist.Unavailable, vm.locationAssist.value)
+    }
+
+    @Test
     fun `pre-selects the station the driver is at`() = runTest(dispatcher) {
         val atStation = station(1, "Posto Alfa")
         coEvery { follow.surroundings(fix) } returns DeviceSurroundings(listOf(NearbyServerStation(atStation, 42.0)), home)
