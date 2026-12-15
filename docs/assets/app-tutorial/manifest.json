@@ -1484,6 +1484,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/safety/BlockedUsersScreen.kt"
@@ -1589,14 +1590,14 @@
     {
       "id": "community",
       "title": "Community tab",
-      "summary": "Entry point for contributing prices, the forum and the community price feed.",
+      "summary": "Contribute prices, browse the city feed, open the forum and compare validated contribution totals by city, state or Brazil.",
       "landingTargets": [
         "/como-usar/comunidade/"
       ],
       "steps": [
         {
           "file": "01-community-tab.png",
-          "caption": "\"Comunidade\" opens the price contribution, the Abastevo forum and the community price feed.",
+          "caption": "Open \"Comunidade\" to contribute a price. The current app also offers \"Ranking de contribuições\", with a public alias, validated totals and an optional profile photo.",
           "strings": [
             "forum_card_title",
             "forum_screen_title",
@@ -1604,9 +1605,11 @@
             "home_community_prices_title"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
@@ -1816,7 +1819,7 @@
     {
       "id": "contribute-price",
       "title": "Contribute a price with a photo",
-      "summary": "Choose the station, photograph the price board, review the reading or type the price, and send it to the community queue.",
+      "summary": "Confirm a nearby suggestion or search by name, photograph the board, check the readings and send the reviewed prices.",
       "landingTargets": [
         "/como-usar/fotografar-preco/",
         "/como-usar/minhas-contribuicoes/"
@@ -1824,7 +1827,7 @@
       "steps": [
         {
           "file": "01-choose-station.png",
-          "caption": "\"Colaborar com preço\" first asks which station the price belongs to.",
+          "caption": "Tap \"Colaborar com preço\". With location enabled a close and unambiguous station can appear automatically. Check the address or compare \"Por perto\" choices.",
           "strings": [
             "capture_pick_station",
             "capture_choose_city",
@@ -1832,10 +1835,12 @@
             "capture_station_name"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt"
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationCorrectionDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt"
           ],
@@ -1847,16 +1852,18 @@
         },
         {
           "file": "02-search-station.png",
-          "caption": "Search the station by name.",
+          "caption": "Use \"Buscar por nome\", check the city and type at least two characters. Select the right branch by its address.",
           "strings": [
             "suggest_display",
             "capture_station_name"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt"
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationCorrectionDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt"
           ],
@@ -1868,17 +1875,19 @@
         },
         {
           "file": "03-station-selected.png",
-          "caption": "With the station selected, tap \"Fotografar preço\".",
+          "caption": "Confirm the selected station or use \"Trocar posto\". Tap \"Fotografar preço\" when the address matches.",
           "strings": [
             "capture_change_station",
             "capture_screen_title",
             "capture_take_photo"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt"
           ],
           "context": {
             "city": "sorriso-mt",
@@ -1905,7 +1914,7 @@
         },
         {
           "file": "05-phone-camera.png",
-          "caption": "The phone camera opens; photograph only the price board. (Emulator test scene — not a price board.)",
+          "caption": "Keep fuel names and prices in view. The in-app camera checks authorization again at the shutter. This frozen capture shows the emulator test scene.",
           "strings": [],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
@@ -1925,7 +1934,7 @@
         },
         {
           "file": "06-photo-attached.png",
-          "caption": "The photo is attached; crop to the frame or read it again. With no readable board the app asks you to type the prices.",
+          "caption": "Check the fuel and amount. Crop the original, use \"Ler de novo\" to retry recognition or choose another photo. Changing the station requires discarding the draft.",
           "strings": [
             "capture_crop",
             "capture_reanalyze",
@@ -1946,7 +1955,7 @@
         },
         {
           "file": "07-type-price-and-send.png",
-          "caption": "Add the fuel, type the price (R$ 6,25) and tap \"Enviar\"; blank fuels are not sent.",
+          "caption": "Use \"Escolher combustível\" for an unlabelled price or \"Adicionar combustível\" for a missing one. Check the decimal digits and standard price, then explicitly send the reviewed rows. Blank fields are omitted.",
           "strings": [
             "capture_add_fuel",
             "capture_review_hint"

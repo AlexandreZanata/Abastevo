@@ -26,3 +26,5 @@ These are two different public stations in Sorriso, MT, with a synthetic origin.
 The December 2026 survey price illustrates a dated observation. Check the current
 offer at the station. The [public site's November capture set](../../assets/app-tutorial/README.md)
 uses a different survey period.
+
+To report a new price, follow the [contribution and ranking guide](../contribution/README.md).
