@@ -100,6 +100,36 @@ export interface ConsolidationGrantItem {
   revision: number;
 }
 
+const ACTIVATION_FIELDS = [
+  'invitations_issued', 'invitations_accepted', 'missions_created', 'missions_completed',
+  'seconds_to_first_completed_mission', 'sync_accepted', 'sync_rejected', 'sync_sent_to_review', 'sync_pending_review',
+] as const;
+export type Activation = Partial<Record<typeof ACTIVATION_FIELDS[number], number>>;
+interface Overview { values: KpiValueItem[]; activation?: Activation }
+
+function parseActivation(raw: unknown, dimension: string): Activation | undefined {
+  if (raw === undefined) return undefined;
+  if (dimension !== 'ORG') throw new ApiError('unavailable');
+  const source = record(raw), result: Activation = {};
+  for (const key of ACTIVATION_FIELDS) {
+    if (!(key in source)) continue;
+    const value = source[key];
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new ApiError('unavailable');
+    result[key] = value;
+  }
+  const validCounts = (completed?: number, total?: number): boolean =>
+    completed === undefined ? total === undefined : total !== undefined && completed <= total;
+  const sync = [result.sync_accepted, result.sync_sent_to_review, result.sync_rejected].filter(n => n !== undefined);
+  if (!Object.keys(result).length || !validCounts(result.invitations_accepted, result.invitations_issued) ||
+      !validCounts(result.missions_completed, result.missions_created) ||
+      (result.seconds_to_first_completed_mission !== undefined && !result.missions_completed) ||
+      (sync.length !== 0 && sync.length !== 3) ||
+      (result.sync_pending_review !== undefined && (result.sync_sent_to_review === undefined || result.sync_pending_review > result.sync_sent_to_review))) {
+    throw new ApiError('unavailable');
+  }
+  return result;
+}
+
 interface Choice { id: string; name: string }
 export function allowedDimension(auth: Authority | null, dimension: string): boolean {
   const permissions = auth?.permissions ?? [];
@@ -110,7 +140,7 @@ export function allowedDimension(auth: Authority | null, dimension: string): boo
 
 export interface IntelligenceSource {
   targets(orgId: string, dimension: string, cursor: string, signal: AbortSignal): Promise<{items: Choice[]; nextCursor: string}>;
-  kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId?: string, signal?: AbortSignal): Promise<{ values: KpiValueItem[] }>;
+  kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId?: string, signal?: AbortSignal): Promise<Overview>;
   listFindings(orgId: string): Promise<{ findings: FindingItem[] }>;
   decideFinding(orgId: string, payload: Record<string, unknown>): Promise<void>;
   listAudit(orgId: string): Promise<{ events: AuditEventItem[] }>;
@@ -149,6 +179,7 @@ export interface IntelligenceState {
   targets: Choice[];
   nextCursor: string;
   includePending: boolean;
+  activation?: Activation;
   kpis: KpiValueItem[];
   findings: FindingItem[];
   auditEvents: AuditEventItem[];
@@ -182,7 +213,7 @@ export class IntelligenceApi implements IntelligenceSource {
     return { ...page, items: page.items.map(a => ({id: a.id, name: [a.name, a.fleet_number, a.plate].filter(Boolean).join(' · ')})) };
   }
 
-  async kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId = '', signal?: AbortSignal): Promise<{ values: KpiValueItem[] }> {
+  async kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId = '', signal?: AbortSignal): Promise<Overview> {
     if (dimension === 'ORG' ? dimensionId !== '' : !['UNIT','ASSET'].includes(dimension) || !isUuid(dimensionId)) {
       throw new ApiError('invalid');
     }
@@ -215,7 +246,7 @@ export class IntelligenceApi implements IntelligenceSource {
         unit: r.unit, sampleSmall: r.sample_small, insufficiencyReason: reason, approvedCount: count(r.approved_count),
         pendingCount: count(r.pending_count), pendingCentavos: pending, excludedCount: count(r.excluded_count) };
     });
-    return { values };
+    return { values, activation: parseActivation(ov.activation, dimension) };
   }
 
   async listFindings(orgId: string): Promise<{ findings: FindingItem[] }> {
@@ -391,7 +422,7 @@ export class IntelligenceController {
     const changed = this.state.dimension !== dimension;
     if (dimensionId && (changed || !this.state.targets.some(t => t.id === dimensionId))) return;
     this.#cancel();
-    this.state = { ...this.state, dimension, dimensionId, includePending, kpis: [],
+    this.state = { ...this.state, dimension, dimensionId, includePending, kpis: [], activation: undefined,
       loaded: this.state.loaded.filter(key => key !== 'kpis'), failed: this.state.failed.filter(key => key !== 'kpis'),
       ...(changed && { targets: [], nextCursor: '' }) };
     if (dimension !== 'ORG' && !dimensionId) {
@@ -433,9 +464,12 @@ export class IntelligenceController {
 
   async #read(section: IntelligenceSection, orgId: string, next: IntelligenceState): Promise<void> {
     switch (section) {
-      case 'kpis':
-        next.kpis = (await this.source.kpiOverview(orgId, next.dimension, next.includePending, next.dimensionId, this.#readScope.signal)).values;
+      case 'kpis': {
+        const result = await this.source.kpiOverview(orgId, next.dimension, next.includePending, next.dimensionId, this.#readScope.signal);
+        next.kpis = result.values;
+        next.activation = result.activation;
         return;
+      }
       case 'findings': next.findings = (await this.source.listFindings(orgId)).findings; return;
       case 'audit': next.auditEvents = (await this.source.listAudit(orgId)).events; return;
       case 'plans': { const res = await this.source.listPlans(orgId); next.plans = res.plans; next.complianceCount = res.compliance.length; return; }
@@ -475,7 +509,7 @@ export class IntelligenceController {
       }
     }
     for (const section of failed) {
-      if (section === 'kpis') next.kpis = [];
+      if (section === 'kpis') { next.kpis = []; next.activation = undefined; }
       if (section === 'findings') next.findings = [];
       if (section === 'audit') next.auditEvents = [];
       if (section === 'plans') { next.plans = []; next.complianceCount = 0; }

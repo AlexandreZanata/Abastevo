@@ -211,6 +211,10 @@ form .button-primary { width: 100%; }
 .active-overview h1 { font-size: 1.5rem; margin-bottom: .5rem; }
 .active-overview p { max-width: none; margin-block: .5rem; }
 .active-overview .state-actions { margin-top: 1rem; }
+#intel-activation { margin-block: 1.5rem; }
+#intel-activation dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
+#intel-activation dl div { min-width: 0; padding-block: .75rem; border-block-start: 1px solid var(--line); }
+#intel-activation dd { font: 700 1.25rem var(--font-display); margin: .375rem 0 0; font-variant-numeric: tabular-nums; }
 #overview-summary { display: flex; flex-wrap: wrap; gap: 1rem; }
 #overview-summary:empty, #overview-status:empty { display: none; }
 #overview-summary div { flex: 1 1 9rem; padding-block: .75rem; border-block-start: 1px solid var(--line); }

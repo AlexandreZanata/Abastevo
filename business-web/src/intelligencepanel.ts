@@ -1,6 +1,6 @@
 import { type Authority } from './model.js';
-import { IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
-import { dateTime, kpiValue, money, product, quantity, toMilli } from './format.js';
+import { type Activation, IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
+import { count, duration, dateTime, kpiValue, money, product, quantity, toMilli } from './format.js';
 
 // Fixed pt-BR copy over the server's vocabulary; unknown codes are never echoed.
 export const INSUFFICIENCY: Record<string, string> = {
@@ -38,6 +38,26 @@ export const auditLine = (e: { action: string; reason: string; occurredAt: strin
 const UNAVAILABLE = 'Não foi possível consultar esta seção agora.';
 const WAITING = 'Aguardando a consulta ao servidor.';
 
+// A missing field means no authority or no result. Only the API can supply zero.
+export function activationRows(a?: Activation): [string, string][] {
+  if (!a) return [];
+  const rows: [string, string][] = [];
+  if (a.invitations_accepted !== undefined) {
+    rows.push(['Convites aceitos', count(a.invitations_accepted) + ' de ' + count(a.invitations_issued) + (a.invitations_issued === 1 ? ' emitido' : ' emitidos')]);
+  }
+  if (a.missions_completed !== undefined) {
+    rows.push(['Missões concluídas', count(a.missions_completed) + ' de ' + count(a.missions_created) + (a.missions_created === 1 ? ' criada' : ' criadas')]);
+  }
+  if (a.seconds_to_first_completed_mission !== undefined) {
+    rows.push(['Da criação da empresa à primeira missão concluída', duration(a.seconds_to_first_completed_mission)]);
+  }
+  if (a.sync_accepted !== undefined) rows.push(['Envios aceitos', count(a.sync_accepted)]);
+  if (a.sync_rejected !== undefined) rows.push(['Envios recusados', count(a.sync_rejected)]);
+  if (a.sync_sent_to_review !== undefined) rows.push(['Encaminhados para revisão', count(a.sync_sent_to_review)]);
+  if (a.sync_pending_review !== undefined) rows.push(['Aguardando revisão', count(a.sync_pending_review)]);
+  return rows;
+}
+
 export function kpiLine(k: KpiValueItem): string {
   const name = k.namePt || 'Indicador';
   const parts = [k.status === 'COMPUTED'
@@ -59,6 +79,17 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     if (!node) throw new Error('Intelligence panel is incomplete');
     return node as T;
   };
+  const activation = doc.createElement('section');
+  activation.hidden = true;
+  activation.id = 'intel-activation';
+  const title = doc.createElement('h4');
+  title.textContent = 'Ativação e envios da empresa';
+  const numbers = doc.createElement('dl');
+  const note = doc.createElement('p');
+  note.className = 'field-help';
+  note.textContent = 'Os envios incluem apenas operações recebidas pelo servidor que você pode acompanhar. Um envio aceito ainda pode precisar de aprovação.';
+  activation.append(title, numbers, note);
+  el('intel-filters').after(activation);
   const dimension = el<HTMLSelectElement>('intel-dimension');
   const choice = doc.createElement('select');
   choice.id = 'intel-target';
@@ -93,6 +124,17 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     root.hidden = state.phase === 'closed' && state.message === '';
     el('intel-status').textContent = state.message;
     const open = state.phase !== 'closed';
+    const rows = activationRows(open ? state.activation : undefined);
+    numbers.replaceChildren();
+    for (const [name, value] of rows) {
+      const group = doc.createElement('div'), term = doc.createElement('dt'), detail = doc.createElement('dd');
+      term.textContent = name;
+      detail.textContent = value;
+      group.append(term, detail);
+      numbers.append(group);
+    }
+    activation.hidden = rows.length === 0;
+    note.hidden = state.activation?.sync_accepted === undefined;
     el('intel-body').hidden = !open;
     el('intel-load').hidden = !open;
     if (!open) {

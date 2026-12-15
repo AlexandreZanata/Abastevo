@@ -52,18 +52,16 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		var openFindings, pendingReview, syncReview, unrecDocs int
+		var openFindings, pendingReview, unrecDocs int
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_findings WHERE org_id=$1::uuid AND state IN('OPEN','IN_REVIEW')`, org).Scan(&openFindings); err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		if err := tx.QueryRow(ctx, `
-			SELECT COUNT(*)
-			FROM org_sync_review_items i
-			WHERE i.org_id=$1::uuid
-			  AND NOT EXISTS (
-			    SELECT 1 FROM org_sync_review_resolutions r
-			    WHERE r.org_id=i.org_id AND r.review_item_id=i.id
-			  )`, org).Scan(&syncReview); err != nil {
+		allowed, err := s.Authority.ActivationPermissionsTx(ctx, tx, scope, actor, member)
+		if err != nil {
+			return app.KPIOverviewView{}, err
+		}
+		activation, err := readActivation(ctx, queries, org, allowed)
+		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_work_orders WHERE org_id=$1::uuid AND state IN('REQUESTED','QUOTED')`, org).Scan(&pendingReview); err != nil {
@@ -166,7 +164,7 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 			{IndicatorID: "IND-012", NamePT: "Disponibilidade da frota", Status: avail.Status, InsufficiencyReason: string(avail.Reason), ValueRational: avail.Ratio, DisplayValue: avail.Percent1DP, Unit: "%", Numerator: avail.AvailableSeconds, Denominator: avail.ActiveSeconds, MethodVersion: intel.KPIVersion},
 			{IndicatorID: "IND-013", NamePT: "Registros aguardando revisão", Status: "COMPUTED", DisplayValue: strconv.Itoa(pendingReview), Unit: "count", Numerator: int64(pendingReview), MethodVersion: intel.KPIVersion},
 			{IndicatorID: "IND-014", NamePT: "Documentos não conciliados", Status: "COMPUTED", DisplayValue: strconv.Itoa(unrecDocs), Unit: "count", Numerator: int64(unrecDocs), MethodVersion: intel.KPIVersion},
-			{IndicatorID: "IND-015", NamePT: "Envios offline aguardando decisão", Status: "COMPUTED", DisplayValue: strconv.Itoa(syncReview), Unit: "count", Numerator: int64(syncReview), MethodVersion: intel.KPIVersion},
+			syncReviewValue(activation),
 			{IndicatorID: "IND-019", NamePT: "Achados em aberto", Status: "COMPUTED", DisplayValue: strconv.Itoa(openFindings), Unit: "count", Numerator: int64(openFindings), MethodVersion: intel.KPIVersion},
 		}...)
 		if hasDistBasis && totalDistM > 0 {
@@ -180,7 +178,9 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 			values = append(values, app.KPIValueView{IndicatorID: "IND-016", NamePT: "Diferença em relação à referência", Status: "INSUFFICIENT_DATA", InsufficiencyReason: string(intel.ReasonNoReference), Unit: "centavos", MethodVersion: intel.PriceMethodologyVersion})
 		}
 
-		return completeOverview(q, values, cmps, false), nil
+		out := completeOverview(q, values, cmps, false)
+		out.Activation = activation
+		return out, nil
 	})
 }
 

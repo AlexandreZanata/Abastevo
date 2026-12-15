@@ -299,7 +299,27 @@ type PriceComparisonView struct {
 	DisplayNote            string `json:"display_note,omitempty"`
 }
 
+// ActivationPermissions are per-source, organization-wide decisions made
+// inside the current dashboard transaction. They are never request inputs.
+type ActivationPermissions struct {
+	Invitations, Missions, Trips, Meters, Fuelings, Expenses bool
+}
+
+// Pointers distinguish zero from missing authority or an unknown duration.
+type ActivationView struct {
+	InvitationsIssued              *int64 `json:"invitations_issued,omitempty"`
+	InvitationsAccepted            *int64 `json:"invitations_accepted,omitempty"`
+	MissionsCreated                *int64 `json:"missions_created,omitempty"`
+	MissionsCompleted              *int64 `json:"missions_completed,omitempty"`
+	SecondsToFirstCompletedMission *int64 `json:"seconds_to_first_completed_mission,omitempty"`
+	SyncAccepted                   *int64 `json:"sync_accepted,omitempty"`
+	SyncRejected                   *int64 `json:"sync_rejected,omitempty"`
+	SyncSentToReview               *int64 `json:"sync_sent_to_review,omitempty"`
+	SyncPendingReview              *int64 `json:"sync_pending_review,omitempty"`
+}
+
 type KPIOverviewView struct {
+	Activation       *ActivationView       `json:"activation,omitempty"`
 	DimensionID      string                `json:"dimension_id,omitempty"`
 	Dimension        string                `json:"dimension"`
 	IncludePending   bool                  `json:"include_pending"`

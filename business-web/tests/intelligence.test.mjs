@@ -244,3 +244,32 @@ test('scoping clears totals, paginates authorized choices and drops late reads a
   assert.equal(ctrl.state.dimension, 'ORG');
   assert.equal(calls.length, 6);
 });
+
+test('activation counts only server-confirmed work and omits inaccessible or unknown metrics', async () => {
+  const { IntelligenceApi } = await load('intelligence');
+  const { activationRows } = await load('intelligencepanel');
+  const activation = { invitations_issued: 3, invitations_accepted: 2, missions_created: 4, missions_completed: 1,
+    seconds_to_first_completed_mission: 3710, sync_accepted: 10, sync_rejected: 0, sync_sent_to_review: 1 };
+  const overview = { dimension: 'ORG', include_pending: false, values: [], activation };
+  const api = new IntelligenceApi({privatePost: async () => ({ data_mode: 'SYNTHETIC', overview })});
+  const loadRows = async () => activationRows((await api.kpiOverview('org', 'ORG', false)).activation);
+  assert.deepEqual(await loadRows(), [
+    ['Convites aceitos', '2 de 3 emitidos'], ['Missões concluídas', '1 de 4 criadas'],
+    ['Da criação da empresa à primeira missão concluída', '1 h 1 min'],
+    ['Envios aceitos', '10'], ['Envios recusados', '0'], ['Encaminhados para revisão', '1'],
+  ]);
+  overview.activation = {sync_accepted: 4, sync_rejected: 2, sync_sent_to_review: 2, sync_pending_review: 1};
+  assert.equal((await loadRows()).length, 4);
+  for (const invalid of [{invitations_issued: 0, invitations_accepted: 1}, {sync_accepted: null},
+    {missions_completed: -1}, {missions_created: 1, missions_completed: 0, seconds_to_first_completed_mission: 0},
+    {missions_created: 1}, {sync_accepted: 4}, {sync_pending_review: -1}]) {
+    overview.activation = invalid;
+    await assert.rejects(loadRows(), ApiError);
+  }
+  overview.dimension = 'ASSET';
+  overview.dimension_id = fleetID;
+  overview.activation = activation;
+  await assert.rejects(api.kpiOverview('org', 'ASSET', false, fleetID), ApiError);
+  delete overview.activation;
+  assert.deepEqual(activationRows((await api.kpiOverview('org','ASSET',false,fleetID)).activation), []);
+});

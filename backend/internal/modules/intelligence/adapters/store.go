@@ -28,6 +28,7 @@ var (
 )
 
 type Authority interface {
+	ActivationPermissionsTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member string) (app.ActivationPermissions, error)
 	CheckManagementTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member string, target string, policy access.Policy, ownTarget bool) error
 }
 

@@ -957,6 +957,7 @@ sql:
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
+      - db/migrations/000188_employee_invitations.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
@@ -966,6 +967,7 @@ sql:
       - db/migrations/000202_org_sensitive_access_events.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000226_organization_trip_reviews.sql
+      - db/migrations/000227_organization_trip_missions.sql
       - db/migrations/000244_organization_expenses.sql
       - db/migrations/000259_organization_f6_management_intelligence.sql
       - db/migrations/000279_organization_fueling_review_decisions.sql

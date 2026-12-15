@@ -27039,6 +27039,14 @@ paths:
         return INSUFFICIENT_DATA without a display value for indicators without reliable
         attribution. Amounts are approved by default. include_pending adds explicitly
         labeled submitted and in-review costs only. Consumption always requires approval.
+        An unfiltered ORG response may include overview.activation with nonnegative integer
+        totals. invitations_issued and invitations_accepted require fresh idn.invitation.manage.
+        missions_created, missions_completed and seconds_to_first_completed_mission require
+        trip.mission.manage. Elapsed seconds run from organization creation to the first
+        server-confirmed completion and are absent until completion. sync_accepted,
+        sync_rejected and sync_sent_to_review count unique receipts for authorized types.
+        sync_pending_review covers unresolved authorized trip and meter queues.
+        Fields without current organization-wide authority are omitted.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:

@@ -20,6 +20,14 @@ The session hints expose `rpt.export.run` only with current fresh proof and orga
 
 For BR-RPT-013 the server applies category, actor, action, target type, target ID and an inclusive start and exclusive end in a single scoped query before limiting results. Each sensitive access has one audit row. Neither its access reference nor the capability is returned. `TestAuditFilterThroughActualCompanyHTTP` covers unknown and foreign targets, timestamp boundaries and malformed filters. `TestManagementF6EndToEndFlow` checks one issuance and one delivery for each private download.
 
+### Activation metrics in the company overview
+
+For the onboarding journey the `kpi.dashboard.read` organization overview can include `activation` when no unit, asset or reporting date is selected. The server verifies the current organization-level grants of the membership inside the dashboard transaction. Unavailable sections are omitted. A visible zero means there were no such rows. The response contains totals and elapsed whole seconds only.
+
+- Invitation counts require `idn.invitation.manage` and fresh company authentication. Each issued invitation counts once, including replacements. Accepted invitations are those in `ACCEPTED`.
+- Mission counts require `trip.mission.manage`. A completion requires the recorded `COMPLETE` transition from a linked trip. Elapsed time starts at organization creation and ends at the earliest such server confirmation, including any delay before offline synchronization. Until completion, the elapsed value is omitted.
+- Sync counts use each acknowledged operation once. They cover mission responses, trips, meter readings, purchases and direct expenses only when their management or review permission covers the organization. Device retries without a server receipt and GPS tracks are excluded. Accepted, rejected and sent-for-review totals reflect the original acknowledgement. Open review counts and IND-015 require an authorized trip or meter queue and exclude resolved items. These counts disclose no operation, person, device, location or document identifiers.
+
 ## 1. Purpose
 
 Managers need to know what the fleet costs and consumes, where a record deserves a second look, and how to take the data out of the system. This module turns approved facts into figures with a stated method, raises differences for human review without accusing anyone, and produces files that say what they contain. The expected result is that every number can be traced to its records and its method, every missing input is shown as missing, and every finding ends with a justified human decision.
