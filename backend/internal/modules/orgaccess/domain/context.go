@@ -46,10 +46,15 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	for _, permission := range []Permission{"doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read",
 		"kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record",
 		"gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage",
-		"org.structure.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review"} {
+		"org.structure.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "exp.expense.review"} {
 		if _, e := CoveringRules(scope, member, assignments, permission, facts, now); e == nil {
 			permissions = append(permissions, permission)
 		}
+	}
+	// A member may read only their own submissions through the SELF selector.
+	own := ResourceFacts{OrgID: scope.OrgID(), ID: member, AssignedTo: member}
+	if _, e := CoveringRules(scope, member, assignments, "exp.expense.read", own, now); e == nil {
+		permissions = append(permissions, "exp.expense.read")
 	}
 	// Agreement routes resolve the organization as the fleet party of a
 	// station agreement; the hint uses the same facts.

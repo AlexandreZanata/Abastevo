@@ -112,7 +112,7 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 		t.Fatal("selected context controls")
 	}
 	for _, permission := range []string{"org.structure.manage", "auth.role.assign", "idn.membership.manage", "fleet.asset.manage", "fleet.asset.assign",
-		"trip.mission.manage", "trip.trip.review", "meter.reading.correct", "fuel.fueling.review"} {
+		"trip.mission.manage", "trip.trip.review", "meter.reading.correct", "fuel.fueling.review", "exp.expense.review", "exp.expense.read", "exp.expense.record"} {
 		if !slices.Contains(view["permissions"].([]any), any(permission)) {
 			t.Fatal("fresh owner is missing a panel control", permission)
 		}
@@ -139,10 +139,10 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 		t.Fatal(e)
 	}
 	view = call("/v1/org-access/contexts/read", selected, 200, nil)
-	// A stale proof retains just the current read hints for the employee,
+	// A stale proof retains operational expense correction and current employee,
 	// document, plan, Data usage and fleet panels and the management,
 	// operations and agreement reads; no fresh-only control survives.
-	wantReadHints := []any{"idn.employee.read", "doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read", "kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record", "gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage", "org.structure.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "agree.agreement.manage", "agree.authorization.issue"}
+	wantReadHints := []any{"idn.employee.read", "doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read", "kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record", "gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage", "org.structure.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "exp.expense.review", "exp.expense.read", "agree.agreement.manage", "agree.authorization.issue", "exp.expense.record"}
 	if hints := view["permissions"].([]any); !slices.Equal(hints, wantReadHints) || len(view["invitation_grants"].([]any)) != 0 {
 		t.Fatal("stale proof enabled private management", hints)
 	}

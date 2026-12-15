@@ -27,6 +27,7 @@ import (
 	documentapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/application"
 	documentdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/domain"
 	expensepg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/adapters"
+	expenseweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/adapters/http"
 	fleetpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/adapters"
 	fleetweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/adapters/http"
 	fleetapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
@@ -182,6 +183,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, maintpg.RunAuditDefinitions()...)
 	definitions = append(definitions, trippg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, fuelpg.ReviewAuditDefinitions()...)
+	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, trippg.ClosureAuditDefinitions()...)
 	definitions = append(definitions, trippg.HandoverAuditDefinitions()...)
 	definitions = append(definitions, trippg.MissionAuditDefinitions()...)
@@ -240,6 +242,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "trip.mission", Permissions: []string{"trip.mission.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic mission create, assign and cancel commands inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "trip.close", Permissions: []string{"trip.trip.close_for_other"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic supervisor trip closures and handovers (EMP-TRIP-012) inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "trip.review", Permissions: []string{"trip.trip.review"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic trip review decisions inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
+		{Class: "expense.review", Permissions: []string{"exp.expense.review", "exp.expense.record"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Direct expense decisions and corrections inherit the synthetic identity v1 write allowance."},
 		{Class: "fueling.review", Permissions: []string{"fuel.fueling.review"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Fueling review decisions inherit the existing synthetic identity v1 write allowance."},
 		{Class: "fin.period", Permissions: []string{"fin.period.close", "fin.period.reopen"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic period lock, reopen and re-lock commands inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "rpt.export", Permissions: []string{"rpt.export.run"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic export requests inherit identity v1 write 200/hour on every organization/account/web axis besides the three-open-job limit; production measurement and cleanup remain required."},
@@ -538,6 +541,9 @@ func Register(router chi.Router, o Options) error {
 	if err := tripweb.RegisterHandover(router, tripapp.HandoverService{Enabled: true, Repository: tripHandovers}, cookies, gateway, tripHandoverAuthorization); err != nil {
 		return err
 	}
+	if err := tripweb.RegisterOwnReview(router, tripapp.OwnReviewService{Enabled: true, Repository: tripHandovers}, cookies, gateway, tripHandoverAuthorization); err != nil {
+		return err
+	}
 	// EMP-TRIP-010 (EDR-309): the member's planned-versus-observed read of an
 	// own trip under the same own-trips policy and authority.
 	tripStops := &trippg.StopsStore{Pool: o.Pool, Authority: tripHandovers.Authority}
@@ -552,6 +558,13 @@ func Register(router chi.Router, o Options) error {
 		Audit: auditStore, Allocations: assets, Readings: reviews}
 	conflictAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: tripweb.ConflictRecords{}, Structure: heldTripStructure, Now: time.Now}
 	if err := tripweb.RegisterConflicts(router, tripapp.ConflictService{Enabled: true, Repository: conflicts}, cookies, gateway, conflictAuthorization); err != nil {
+		return err
+	}
+	expenseStructure := &orgpg.ResourceStructure{Kind: orgpg.ExpenseReviewStructure, Pool: o.Pool}
+	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Audit: auditStore, Periods: reviewpg.PeriodGate{},
+		Authority: orgpg.ExpenseReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: expenseStructure}}
+	expenseAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: expenseStructure, Now: time.Now}
+	if err := expenseweb.RegisterReview(router, expenseReviews, cookies, gateway, expenseAuthorization); err != nil {
 		return err
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}

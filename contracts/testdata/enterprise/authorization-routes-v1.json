@@ -226,24 +226,30 @@
   },
   {
    "permission": "exp.expense.read",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Expense and expense-category routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/expenses/mine/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/expenses/mine/list",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/read"
+   ]
   },
   {
    "permission": "exp.expense.record",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Expense and expense-category routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/resubmit",
+   "routes": [
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/resubmit"
+   ]
   },
   {
    "permission": "exp.expense.review",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Expense and expense-category routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/expenses/review/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/expenses/review/list",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/decide",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/read"
+   ]
   },
   {
    "permission": "fin.payable.read",
@@ -878,6 +884,7 @@
     "POST /v1/orgs/{org_id}/missions/mine/list",
     "POST /v1/orgs/{org_id}/tracking/policy/mine",
     "POST /v1/orgs/{org_id}/trips/mine/list",
+    "POST /v1/orgs/{org_id}/trips/mine/{trip_id}/review/read",
     "POST /v1/orgs/{org_id}/trips/mine/{trip_id}/stops/read"
    ],
    "reason": ""

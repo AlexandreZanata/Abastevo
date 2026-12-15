@@ -14998,6 +14998,361 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/review/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseExpenseReviewList
+      summary: List direct expenses pending review
+      description: Requires organization-wide exp.expense.review. By default includes SUBMITTED and IN_REVIEW. Set history to true to include all direct expenses.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Private direct expenses ordered by UUID with a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseReviewPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/review/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseExpenseReviewRead
+      summary: Read one scoped direct expense and its review history
+      description: Requires current review authority over the stored direct expense. Document links do not grant content access.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Server-confirmed direct expense revision, review sequence and state.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseReviewView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/review/decide:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseExpenseReviewDecide
+      summary: Review a submitted direct expense
+      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewDecision'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              revision: 1
+              decision: OPEN
+      responses:
+        '200':
+          description: Server-confirmed direct expense revision, review sequence and state.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseReviewResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/mine/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnExpenseList
+      summary: List my direct expenses returned for correction
+      description: Only the current author receives their direct expenses. Set history to true to include every state.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Private direct expenses ordered by UUID with a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseReviewPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/mine/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnExpenseRead
+      summary: Read my direct expense and its decision history
+      description: Only the authoring membership may read this submission. Receipt content requires separate audited authority.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Server-confirmed direct expense revision, review sequence and state.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseReviewView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/mine/resubmit:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnExpenseResubmit
+      summary: Correct and resubmit my returned expense
+      description: Only the original author can resubmit. The source, reporting day and asset remain fixed. The company amount must not exceed the paid total. A closed period returns 409 PERIOD_LOCKED.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.record
+        write: true
+        fresh: false
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseCorrection'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              revision: 3
+              category: TOLL
+              payer: EMPLOYEE
+              paid_centavos: '1250'
+              company_centavos: '1250'
+      responses:
+        '200':
+          description: Server-confirmed direct expense revision, review sequence and state.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseReviewResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fuelings/review/list:
     post:
       tags:
@@ -23206,6 +23561,67 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/trips/mine/{trip_id}/review/read:
+    post:
+      tags:
+      - enterprise-trips
+      operationId: enterpriseTripMineReviewRead
+      summary: Read the current field review of a trip I submitted
+      description: Company session and exact Origin/CSRF. Requires the current member's own-trips
+        permission and the same submitting membership. No reviewer identity or amendment is returned.
+        Unknown, unsubmitted and foreign trips are indistinguishable. Only RETURNED permits resubmission
+        at the returned revision. An accepted resubmission advances that revision once.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: trip.trip.start
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: trip_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseTripOwnReviewRequest'
+            example: {}
+      responses:
+        '200':
+          description: Latest field submission or decision for the submitting membership.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseTripOwnReview'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/trips/mine/{trip_id}/stops/read:
     post:
       tags:
@@ -30409,6 +30825,38 @@ components:
         sequence: 1
         kind: TEXT
         text: Cliente Jardim Primavera
+    EnterpriseTripOwnReviewRequest:
+      type: object
+      additionalProperties: false
+      properties: {}
+      example: {}
+    EnterpriseTripOwnReview:
+      type: object
+      additionalProperties: false
+      required: [trip_id, review_state, sequence, revision, reason, recorded_at, data_mode]
+      properties:
+        trip_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        review_state:
+          type: string
+          enum: [SUBMITTED, IN_REVIEW, RETURNED, REJECTED, APPROVED]
+        sequence:
+          type: integer
+          minimum: 1
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        reason:
+          description: Decision reason for RETURNED or REJECTED. Empty in all other states.
+          type: string
+          maxLength: 280
+        recorded_at:
+          type: string
+          format: date-time
+        data_mode:
+          type: string
+          const: SYNTHETIC
     EnterpriseTripStopsReadRequest:
       description: Empty body; the trip is the path selector.
       type: object
@@ -42365,7 +42813,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 33
+          maxItems: 36
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -42400,6 +42848,9 @@ components:
             - trip.mission.manage
             - trip.trip.review
             - fuel.fueling.review
+            - exp.expense.review
+            - exp.expense.read
+            - exp.expense.record
             - agree.agreement.manage
             - agree.authorization.issue
             - data.key.manage
@@ -50253,6 +50704,231 @@ components:
           $ref: '#/components/schemas/EnterpriseDataWatch'
         replayed:
           type: boolean
+    EnterpriseExpenseReviewDecision:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, decision]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Expected sequence of the current review record.
+        decision:
+          type: string
+          enum: [OPEN, APPROVE, RETURN, REJECT]
+        reason:
+          type: string
+          maxLength: 280
+    EnterpriseExpenseCorrection:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, category, payer, paid_centavos, company_centavos]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Expected sequence of the current review record.
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER]
+        payer:
+          type: string
+          enum: [COMPANY, EMPLOYEE]
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        company_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+    EnterpriseExpenseReviewListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        cursor:
+          type: string
+          maxLength: 2048
+        history:
+          type: boolean
+          default: false
+    EnterpriseExpenseReviewPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseExpenseReviewItem'
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC]
+    EnterpriseExpenseReviewItem:
+      type: object
+      additionalProperties: false
+      required: [expense_id, asset_id, reporting_day, category, payer, paid_centavos, company_centavos, sequence, revision, state]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER]
+        payer:
+          type: string
+          enum: [COMPANY, EMPLOYEE]
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        company_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        sequence:
+          type: integer
+          format: int64
+          minimum: 1
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Submitted revision. Only a correction increments this value.
+        state:
+          type: string
+          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
+    EnterpriseExpenseReviewView:
+      type: object
+      additionalProperties: false
+      required: [expense_id, asset_id, reporting_day, category, payer, paid_centavos, company_centavos, sequence, revision, state, history, attachments]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER]
+        payer:
+          type: string
+          enum: [COMPANY, EMPLOYEE]
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        company_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        sequence:
+          type: integer
+          format: int64
+          minimum: 1
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Submitted revision. Only a correction increments this value.
+        state:
+          type: string
+          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
+        history:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, recorded_at, reason, category, payer, paid_centavos, company_centavos, sequence, revision, state]
+            properties:
+              kind:
+                type: string
+                enum: [SUBMIT, RESUBMIT, OPEN, APPROVE, RETURN, REJECT]
+              recorded_at:
+                type: string
+                format: date-time
+              reason:
+                type: string
+                maxLength: 280
+              category:
+                type: string
+                enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER]
+              payer:
+                type: string
+                enum: [COMPANY, EMPLOYEE]
+              paid_centavos:
+                type: string
+                pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+              company_centavos:
+                type: string
+                pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+              sequence:
+                type: integer
+                format: int64
+                minimum: 1
+              revision:
+                type: integer
+                format: int64
+                minimum: 1
+                description: Submitted revision. Only a correction increments this value.
+              state:
+                type: string
+                enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
+        attachments:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [document_id, storage_state]
+            properties:
+              document_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              storage_state:
+                type: string
+                enum: [UPLOADING, RECEIVED, STORED, QUARANTINED, FAILED, REPLACED, DELETED]
+    EnterpriseExpenseReviewResult:
+      type: object
+      additionalProperties: false
+      required: [sequence, revision, state, replayed]
+      properties:
+        replayed:
+          type: boolean
+        sequence:
+          type: integer
+          format: int64
+          minimum: 1
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Submitted revision. Only a correction increments this value.
+        state:
+          type: string
+          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
     EnterpriseFuelingReviewDecision:
       type: object
       additionalProperties: false

@@ -1,0 +1,250 @@
+package adapters
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/expense"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
+	reviewapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const reviewTarget = "expense.review"
+
+func reviewAction(kind review.Kind) string { return reviewTarget + "." + strings.ToLower(string(kind)) }
+
+func ReviewAuditDefinitions() []audit.Definition {
+	var definitions []audit.Definition
+	for _, kind := range []review.Kind{review.Open, review.Approve, review.Return, review.Reject, review.Resubmit} {
+		definitions = append(definitions, audit.Definition{Action: reviewAction(kind), TargetType: reviewTarget})
+	}
+	return definitions
+}
+
+type ReviewAuthority interface {
+	CheckExpenseReviewTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, app.ReviewAction) error
+}
+
+type ReviewStore struct {
+	Pool      *pgxpool.Pool
+	Authority ReviewAuthority
+	Audit     auditing.TransactionRunner
+	Periods   reviewapp.PeriodGate
+}
+
+// Own endpoints first prove the member's own selector. The source query
+// also demands exact authorship, including before an idempotent replay.
+func (s ReviewStore) transaction(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction, run func(pgx.Tx, *q.Queries) error) error {
+	if s.Pool == nil || s.Authority == nil || s.Audit == nil || s.Periods == nil || app.ReviewPolicy(action).Permission == "" {
+		return app.ErrUnavailable
+	}
+	if scope.Validate() != nil || actor.Validate() != nil || !audit.ValidID(member) || !audit.ValidID(target) {
+		return app.ErrNotFound
+	}
+	if action.Own() {
+		target = member
+	}
+	return database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+		check := func() error { return s.Authority.CheckExpenseReviewTx(ctx, tx, scope, actor, member, target, action) }
+		if err := check(); err != nil {
+			return err
+		}
+		if err := run(tx, q.New(tx)); err != nil {
+			return err
+		}
+		if !action.Write() {
+			return check()
+		}
+		return nil
+	})
+}
+
+func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, action app.ReviewAction, filter app.ReviewFilter) (app.ReviewPage, error) {
+	if action.Write() || filter.Limit < 1 || filter.Limit > 100 || filter.AfterID != "" && !audit.ValidID(filter.AfterID) {
+		return app.ReviewPage{}, review.ErrInvalid
+	}
+	org := scope.OrgID().String()
+	var page app.ReviewPage
+	err := s.transaction(ctx, scope, actor, member, org, action, func(_ pgx.Tx, queries *q.Queries) error {
+		rows, err := queries.ExpenseReviewQueue(ctx, q.ExpenseReviewQueueParams{OrgID: org, AfterID: filter.AfterID, Mine: action.Own(), Member: member, History: filter.History, RowLimit: int32(filter.Limit + 1)})
+		if err != nil {
+			return err
+		}
+		page.Items = make([]app.ReviewItem, 0, min(len(rows), filter.Limit))
+		for i, r := range rows {
+			if i == filter.Limit {
+				page.NextID = page.Items[i-1].ExpenseID
+				break
+			}
+			state, err := review.ParseState(r.State)
+			if err != nil {
+				return app.ErrUnavailable
+			}
+			page.Items = append(page.Items, app.ReviewItem{
+				ReviewStatus: app.ReviewStatus{Sequence: r.Sequence, Revision: r.Revision, State: state},
+				Amounts:      app.Amounts{Category: r.Category, Payer: r.Payer, Paid: r.PaidCentavos, Company: r.CompanyCentavos},
+				ExpenseID:    r.ExpenseID, AssetID: r.AssetID, ReportingDay: r.ReportingDay,
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return app.ReviewPage{}, err
+	}
+	return page, nil
+}
+
+func reviewSource(ctx context.Context, queries *q.Queries, scope kernel.OrgScope, actor organization.CompanyActor, member, id string, action app.ReviewAction) (q.ExpenseReviewSourceRow, error) {
+	source, err := queries.ExpenseReviewSource(ctx, q.ExpenseReviewSourceParams{OrgID: scope.OrgID().String(), AccountID: actor.AccountID, Member: member, ExpenseID: id, Mine: action.Own()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return source, app.ErrNotFound
+	}
+	if err != nil {
+		return source, err
+	}
+	if !source.ReceivedAt.Valid || source.ReceivedAt.InfinityModifier != pgtype.Finite || !audit.ValidID(source.AuthorEmployee) || !audit.ValidID(source.AuthorAccount) {
+		return source, app.ErrUnavailable
+	}
+	if action.Own() && (source.AuthorAccount != actor.AccountID || source.AuthorMembership != member || source.AuthorEmployee != source.ActorEmployee) {
+		return source, app.ErrNotFound
+	}
+	return source, nil
+}
+
+func reviewHistory(ctx context.Context, queries *q.Queries, org, id string, source q.ExpenseReviewSourceRow) ([]app.ReviewEntry, error) {
+	rows, err := queries.ExpenseReviewHistory(ctx, q.ExpenseReviewHistoryParams{OrgID: org, ExpenseID: id})
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]app.ReviewEntry, 1, len(rows)+1)
+	entries[0] = app.ReviewEntry{
+		ReviewStatus: app.ReviewStatus{Sequence: 1, Revision: 1, State: review.Submitted},
+		Amounts:      app.Amounts{Category: source.Category, Payer: source.Payer, Paid: source.PaidCentavos, Company: source.CompanyCentavos},
+		Kind:         review.Submit, RecordedAt: orgtime.FormatInstant(source.ReceivedAt.Time),
+	}
+	for _, r := range rows {
+		if !r.RecordedAt.Valid || r.RecordedAt.InfinityModifier != pgtype.Finite {
+			return nil, app.ErrUnavailable
+		}
+		entries = append(entries, app.ReviewEntry{
+			ReviewStatus: app.ReviewStatus{Sequence: r.Sequence, Revision: r.Revision, State: review.State(r.State)},
+			Amounts:      app.Amounts{Category: r.Category, Payer: r.Payer, Paid: r.PaidCentavos, Company: r.CompanyCentavos},
+			Kind:         review.Kind(r.Kind), Reason: r.Reason, RecordedAt: orgtime.FormatInstant(r.RecordedAt.Time),
+		})
+	}
+	return entries, nil
+}
+
+func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, action app.ReviewAction, id string) (app.ReviewView, error) {
+	if action.Write() {
+		return app.ReviewView{}, review.ErrInvalid
+	}
+	var view app.ReviewView
+	org := scope.OrgID().String()
+	err := s.transaction(ctx, scope, actor, member, id, action, func(_ pgx.Tx, queries *q.Queries) error {
+		source, err := reviewSource(ctx, queries, scope, actor, member, id, action)
+		if err != nil {
+			return err
+		}
+		history, err := reviewHistory(ctx, queries, org, id, source)
+		if err != nil {
+			return err
+		}
+		if _, err = app.ReplayReview(history); err != nil {
+			return err
+		}
+		head := history[len(history)-1]
+		view.ReviewItem = app.ReviewItem{ReviewStatus: head.ReviewStatus, Amounts: head.Amounts, ExpenseID: id, AssetID: source.AssetID, ReportingDay: source.ReportingDay}
+		view.History = history
+		links, err := queries.ExpenseReviewAttachments(ctx, q.ExpenseReviewAttachmentsParams{OrgID: org, ExpenseID: id})
+		if err != nil {
+			return err
+		}
+		view.Attachments = make([]app.ReviewAttachment, 0, len(links))
+		for _, link := range links {
+			view.Attachments = append(view.Attachments, app.ReviewAttachment{DocumentID: link.DocumentID, StorageState: link.StorageState})
+		}
+		return nil
+	})
+	if err != nil {
+		return app.ReviewView{}, err
+	}
+	return view, nil
+}
+
+func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, action app.ReviewAction, id, operation string, input app.ReviewInput) (app.ReviewStatus, bool, error) {
+	if !audit.ValidID(operation) || !action.Write() || action == app.OwnResubmit && input.Decision != review.Resubmit || action == app.ReviewDecide && input.Decision.Role() != review.RoleReviewer {
+		return app.ReviewStatus{}, false, review.ErrInvalid
+	}
+	org := scope.OrgID().String()
+	data, err := json.Marshal([]any{1, org, id, member, input})
+	if err != nil {
+		return app.ReviewStatus{}, false, app.ErrUnavailable
+	}
+	hash := sha256.Sum256(data)
+	event := audit.Event{OperationID: operation, ActorID: actor.AccountID, Action: reviewAction(input.Decision), TargetType: reviewTarget, TargetID: id, RequestHash: hex.EncodeToString(hash[:])}
+	var result app.ReviewStatus
+	var replayed bool
+	err = s.transaction(ctx, scope, actor, member, id, action, func(tx pgx.Tx, queries *q.Queries) error {
+		source, err := reviewSource(ctx, queries, scope, actor, member, id, action)
+		if err != nil {
+			return err
+		}
+		replayed, err = s.Audit.RecordChangeTx(ctx, tx, scope, event, func(ctx context.Context, tx pgx.Tx) error {
+			history, err := reviewHistory(ctx, queries, org, id, source)
+			if err != nil {
+				return err
+			}
+			// An employee-paid DIRECT expense has no beneficiary other than
+			// its author. Both identities use the current merged employee.
+			author := review.Identity{Accounts: []string{source.AuthorAccount}, Memberships: []string{source.AuthorMembership}, Employees: []string{source.AuthorEmployee}}
+			facts := review.Facts{Actor: review.Identity{Accounts: []string{actor.AccountID}, Memberships: []string{member}, Employees: []string{source.ActorEmployee}}, Author: author, Beneficiary: &author, Permitted: true}
+			entry, err := app.ApplyDecision(history, facts, input)
+			if err != nil {
+				return err
+			}
+			period, err := s.Periods.StateForDayTx(ctx, tx, scope, source.ReportingDay)
+			if err != nil || period.Day != source.ReportingDay || period.Validate() != nil {
+				return app.ErrUnavailable
+			}
+			if !period.Writable() {
+				return app.ErrPeriodLocked
+			}
+			return queries.InsertExpenseReview(ctx, q.InsertExpenseReviewParams{
+				OrgID: org, ExpenseID: id, ReviewSequence: entry.Sequence, Revision: entry.Revision, Kind: string(entry.Kind), State: string(entry.State), Reason: entry.Reason, Member: member, OperationID: operation,
+				Category: entry.Category, Payer: entry.Payer, PaidCentavos: entry.Paid, CompanyCentavos: entry.Company,
+			})
+		})
+		if err != nil {
+			return err
+		}
+		row, err := queries.ReadExpenseDecision(ctx, q.ReadExpenseDecisionParams{OrgID: org, ExpenseID: id, OperationID: operation})
+		if err != nil {
+			return err
+		}
+		state, err := review.ParseState(row.State)
+		if err != nil {
+			return app.ErrUnavailable
+		}
+		result = app.ReviewStatus{Sequence: row.Sequence, Revision: row.Revision, State: state}
+		return nil
+	})
+	if err != nil {
+		return app.ReviewStatus{}, false, err
+	}
+	return result, replayed, nil
+}

@@ -30,6 +30,53 @@ The organization owns expense, allocation, review case, approval step, payable, 
 
 **UC-BUDG-01 — Reserve a limit.** An authorized request selects its scoped line and amount. A transaction checks the remaining capacity and creates one active hold, or follows the allowed exception workflow. Release and expiry restore capacity once.
 
+### Single-level review of a direct expense
+
+BR-EXP-001, BR-APPR-001 and UC-APPR-01 apply to the signed
+`expense.submit` record. The original expense remains immutable. Its receipt
+is sequence 1 of revision 1 in `SUBMITTED`. Decisions and corrections append
+to that record. A fueling expense stays with its [fueling review](fuelings.md)
+and never enters this queue.
+
+Company endpoints are POST under `/v1/orgs/{org_id}/expenses`, with a
+company session, Origin and CSRF proof. The server checks the current
+organization, membership and scope on every request, including retries.
+
+- `/review/list` uses organization-wide `exp.expense.review` and returns
+  submitted and open records. `/{expense_id}/review/read` checks the
+  stored asset, unit, cost centre and team as applicable. Detail includes
+  the decision history, exact submitted amounts and document link metadata.
+  Content requires separate authorization and audited access.
+- `/{expense_id}/review/decide` requires fresh proof and an independent
+  reviewer. Open the submission before approving, returning or rejecting
+  it. Return and rejection require a reason. Only approval recognizes the
+  current company amount in this review. No payment is initiated.
+- `/mine/list` and `/{expense_id}/mine/read` require `exp.expense.read`
+  and show only the current member's direct expenses. The default list
+  shows returned items. Both lists accept `history: true` for all states
+  and a cursor bound to the account, membership, organization, filter,
+  route and page size.
+- `/{expense_id}/mine/resubmit` requires `exp.expense.record` and the
+  original author. Only a returned expense can be resubmitted. The author
+  supplies the corrected category, payer, total and company share in exact
+  centavos. The share cannot exceed the total. A new revision starts at
+  `SUBMITTED` with the same source, asset and reporting day. Earlier
+  values, attachments, decisions and reasons remain available.
+
+For both writes the command's `revision` names the current **sequence**.
+The result includes that sequence and the submitted revision separately.
+The server serializes decisions and period changes on the organization
+root. New writes require a writable period for the original reporting
+day. An authorized retry replays the stored result, including after period
+closure. Reusing an operation ID for changed input or judging a stale
+sequence fails without adding a decision or another expense.
+
+Migration 000306 adds an empty, organization-scoped decision log. The old
+reader still sees exactly one signed expense per origin. Recovery rolls
+back a failed migration transaction and retries the same file. On an
+application rollback close review admission and retain all decisions and
+audit events for the upgraded reader.
+
 ## 6. States and transitions
 
 Expenses use BR-REV states plus void, preserving revisions. Approval steps use pending, approved, returned, rejected or explicitly skipped under their policy. Payables are open, partially settled, settled or cancelled. The payable state is derived from the exact obligation and its settlement entries; only an explicit, reasoned cancellation of an open payable sets cancelled (B-BR-EMP-196). Advances retain their requested, approved, paid and accounted stages. Holds are active, consumed, released or expired. Periods are open, locked or reopened. In F3 a period is the organization-wide calendar month of reporting days; record commands read it through the period gate at receipt (B-BR-EMP-211..214). The [state catalog](../state-model.md) is canonical. Every transition checks actor, scope, current revision and required reason. A locked-period correction uses authorized reopening or an open-period adjustment.

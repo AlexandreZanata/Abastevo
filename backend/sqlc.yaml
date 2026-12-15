@@ -930,9 +930,14 @@ sql:
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
       - db/migrations/000198_organization_meters.sql
+      - db/migrations/000199_organization_meter_reviews.sql
       - db/migrations/000201_organization_asset_lifecycle.sql
+      - db/migrations/000205_org_documents.sql
+      - db/migrations/000209_org_document_links.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000257_organization_expense_document_links.sql
+      - db/migrations/000306_organization_expense_reviews.sql
     gen:
       go:
         package: expense

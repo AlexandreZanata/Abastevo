@@ -210,6 +210,14 @@ func (s *AccountContextStore) current(ctx context.Context, tx pgx.Tx, actor app.
 	if e != nil {
 		return empty, e
 	}
+	// A correction is an operational write on the original author's own
+	// record. The current role and writable organization are still required.
+	if writable {
+		own := permissions.ResourceFacts{OrgID: scope.OrgID(), ID: member, AssignedTo: member}
+		if _, err := permissions.CoveringRules(scope, member, candidates, "exp.expense.record", own, now.Time); err == nil {
+			result.Permissions = append(result.Permissions, "exp.expense.record")
+		}
+	}
 	if fresh {
 		facts := permissions.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
 		if _, err := permissions.CoveringRules(scope, member, candidates, "data.key.manage", facts, now.Time); err == nil {

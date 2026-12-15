@@ -239,6 +239,8 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/documents/{document_id}/content/read",
 	"/v1/orgs/{org_id}/employees/list",
 	"/v1/orgs/{org_id}/employees/{employee_id}/read",
+	"/v1/orgs/{org_id}/expenses/mine/list",
+	"/v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
 	"/v1/orgs/{org_id}/fleet/assets/list",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/attachments/list",
@@ -283,6 +285,7 @@ var auditorPositiveWrites = []string{
 // organization route of the actual composed company HTTP entry and ordinary
 // runtime PostGIS, plus the personal boundaries and foreign records.
 func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	_, oracle := matrixOracle(t)
 	routes := auditorRoutes(t)
 	fx := devicesFixture(t)
@@ -334,6 +337,12 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 		t.Fatal("auditor employee list", len(items))
 	}
 	call("/v1/orgs/{org_id}/employees/{employee_id}/read", map[string]any{}, 200, "", "")
+	// Even an organization-wide read grant on the own-submission routes
+	// returns only this membership's records. No signed receipt exists here.
+	if mine := call("/v1/orgs/{org_id}/expenses/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
+		t.Fatal("auditor has a foreign expense")
+	}
+	call("/v1/orgs/{org_id}/expenses/{expense_id}/mine/read", map[string]any{}, 404, "NOT_FOUND", "")
 	call("/v1/orgs/{org_id}/settings/read", map[string]any{}, 200, "", "")
 	call("/v1/orgs/{org_id}/settings/history", map[string]any{"limit": 1}, 200, "", "")
 	call("/v1/orgs/{org_id}/settings/revision/read", map[string]any{"revision": 1}, 200, "", "")
@@ -504,7 +513,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 226 || positive != 37 || denied != 189 {
+	if len(routes) != 233 || positive != 39 || denied != 194 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 

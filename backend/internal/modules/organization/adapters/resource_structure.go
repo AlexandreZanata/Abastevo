@@ -54,6 +54,8 @@ const (
 	GeofenceStructure
 	// FuelingReviewStructure resolves the stored allocation and team snapshot.
 	FuelingReviewStructure
+	// ExpenseReviewStructure uses a direct cost's stored allocation and author teams at receipt.
+	ExpenseReviewStructure
 )
 
 // ResourceStructure is the EMP-AUTH-006 structural scope lookup for one
@@ -97,6 +99,11 @@ const fuelingReviewStructure = `SELECT f.asset_id::text,COALESCE(f.unit_id::text
  COALESCE((SELECT array_agg(DISTINCT l.team_id::text) FROM org_team_links l WHERE l.org_id=f.org_id AND l.employee_id IN(f.author_employee_id,f.responsible_employee_id)
   AND l.started_at<=f.received_at AND(l.ended_at IS NULL OR l.ended_at>f.received_at)),'{}'::text[])
 FROM org_fuelings f WHERE f.org_id=$1 AND f.id=$2`
+
+const expenseReviewStructure = `SELECT e.asset_id::text,COALESCE(e.unit_id::text,''),COALESCE(e.cost_centre_id::text,''),
+ COALESCE((SELECT array_agg(DISTINCT l.team_id::text) FROM org_team_links l WHERE l.org_id=e.org_id AND l.employee_id=e.author_employee_id
+  AND l.started_at<=e.received_at AND(l.ended_at IS NULL OR l.ended_at>e.received_at)),'{}'::text[])
+FROM org_expenses e WHERE e.org_id=$1 AND e.id=$2 AND e.origin_kind='DIRECT'`
 
 // heldTripStructure reads only immutable held facts, the retained
 // allocation periods and team link periods (half-open, at the receipt).
@@ -222,10 +229,14 @@ func (r *ResourceStructure) resolveTx(ctx context.Context, tx pgx.Tx, scope kern
 	// stored structure; EMP-GPS-012 (EDR-281): a recorded-track read uses the
 	// same snapshot; EMP-TRIP-012 (EDR-255): a handover covers the trip
 	// through it too.
-	case r.Kind == FuelingReviewStructure && policy.Permission == "fuel.fueling.review",
+	case r.Kind == ExpenseReviewStructure && policy.Permission == "exp.expense.review",
+		r.Kind == FuelingReviewStructure && policy.Permission == "fuel.fueling.review",
 		r.Kind == TripStructure && (policy.Permission == "trip.trip.review" || policy.Permission == "meter.reading.correct" || policy.Permission == "trip.trip.close_for_other" || policy.Permission == "gps.track.read" || policy.Permission == "gps.location.read_live"):
 		query := tripStructure
-		if r.Kind == FuelingReviewStructure {
+		switch r.Kind {
+		case ExpenseReviewStructure:
+			query = expenseReviewStructure
+		case FuelingReviewStructure:
 			query = fuelingReviewStructure
 		}
 		var teams []string
