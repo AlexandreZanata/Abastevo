@@ -119,7 +119,12 @@ export function mountTemplatePanel(doc: Document, browser: Window, api: CompanyT
       const photo = doc.createElement('input'), photoLabel = node('label', 'Exigir foto em caso de problema');
       photo.id = 'templates-photo-' + position; photo.type = 'checkbox'; photo.checked = item.photo_on_not_ok;
       photoLabel.htmlFor = photo.id; photoLabel.className = 'check-label'; photoLabel.prepend(photo);
-      group.append(label, name, kindLabel, kind, photoLabel);
+      // B-BR-EMP-439: without the run-photo channel the phone cannot finish this item as not OK.
+      const limit = node('p', 'O app ainda não envia fotos de checklist. Com esta opção, o motorista não consegue concluir este item como Não OK.');
+      limit.id = photo.id + '-limit'; limit.className = 'field-help'; limit.hidden = !photo.checked;
+      photo.setAttribute('aria-describedby', limit.id);
+      photo.onchange = () => { limit.hidden = !photo.checked; };
+      group.append(label, name, kindLabel, kind, photoLabel, limit);
       const controls = node('div', ''); controls.className = 'state-actions';
       function move(destination: number) {
         const all = readRows();

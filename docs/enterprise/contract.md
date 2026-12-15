@@ -7537,7 +7537,8 @@ Evidence.
   latest valid departure run of the chosen vehicle and disables the start
   while it is `BLOCKING` (the device effect of BR-CHECK-006). Items that
   require a photo when not OK cannot be completed `NOT_OK` until the
-  run-photo channel exists, and the screen says so. Strings exist in the
+  run-photo channel exists, and the screen says so. The company panel gives
+  the same limit under the photo option while a template is being written. Strings exist in the
   eight app locales; the visual direction is the app's (black solid header
   and bars, white containers, light by default, no grey fills).
 - **BUC-EMP-222 — Fill a departure checklist with no connection.** A driver
