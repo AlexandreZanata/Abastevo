@@ -1,0 +1,150 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compile, deferred, uuid } from './support.mjs';
+const { load, cleanup } = compile();
+process.on('exit', cleanup);
+const { ApiError, CompanyApi } = await load('api');
+const { Meters, parseReading, choices, formatMeter, baseValue } = await load('meters');
+
+const org = uuid(1), asset = { id: uuid(2), name: 'Caminhão sintético' };
+const meter = { id: uuid(3), label: 'Painel', kind: 'ODOMETER' }, at = '2026-11-26T09:15:00Z';
+const authority = (permissions = ['fleet.asset.read', 'meter.reading.correct'], id = org) =>
+  ({ accountId: uuid(6), organization: { id, membershipId: uuid(7), name: 'Empresa sintética' }, permissions });
+const base = '/v1/orgs/' + org + '/fleet/assets/' + asset.id + '/meters/' + meter.id + '/';
+const data = { data_mode: 'SYNTHETIC' };
+const anchor = { id: uuid(8), value: '53000000', state: 'VALID', occurred_at: at, received_at: at, entry_zone: 'UTC',
+  device_offset_seconds: 0, origin: 'METER_INSTALLATION', author_membership_id: uuid(9), operation_id: uuid(10),
+  method: 'TYPED', capture: { kind: 'WEB_SESSION', id: uuid(11) } };
+const latest = { ...data, ...meter, unit: 'm', asset_id: asset.id, installed_at: at, segments: 1, opening_reading_id: anchor.id, segment_id: uuid(12), latest: anchor };
+const history = { ...anchor, revision: 0, recorded_state: 'VALID', flags: [], retroactive: false, supersedes: null, superseded_by: null, reason: null };
+const suspect = { ...history, id: uuid(13), value: '50000000', state: 'SUSPECT', recorded_state: 'SUSPECT', revision: 1,
+  origin: 'FUELING', flags: ['READING_BELOW_PREVIOUS'], previous_reading_id: anchor.id, next_reading_id: null };
+const valid = { ...suspect, state: 'VALID', revision: 2, flags: [], reason: 'Conferido' };
+const page = (items = [history, suspect], next_cursor = '') => ({ ...data, items, next_cursor, evaluated_at: at });
+const reason = 'Valor conferido';
+const ack = (decision, id = suspect.id, revision = 2) => ({ ...data, asset_id: asset.id, meter_id: meter.id, decision, replayed: false,
+  reading: { reading_id: id, revision, flags: [], state: decision.startsWith('CONFIRM') ? 'VALID' : 'VOIDED' },
+  replacement: decision === 'SUPERSEDE' ? { reading_id: uuid(14), state: 'VALID', revision: 1, flags: [] } : null, reevaluated: [] });
+function client(handler = () => undefined, a = authority()) {
+  const calls = [], lost = [];
+  const c = new Meters({ async privatePost(path, body, signal) {
+    const tail = path.slice(base.length); calls.push({ tail, body, signal });
+    return handler(tail, body) ?? (tail === 'latest' ? latest : tail.endsWith('decide') ? ack(body.decision) : page());
+  } }, () => {}, message => lost.push(message));
+  c.open(a, asset, [meter]);
+  return { c, calls, lost };
+}
+
+test('Meter inputs preserve metres and seconds without rounding, exponential syntax, or assuming a decimal hour is a minute', () => {
+  assert.equal(baseValue('ODOMETER', '53100,005'), '53100005');
+  assert.equal(baseValue('HOUR_METER', '1,25'), '4500');
+  assert.equal(baseValue('HOUR_METER', '1:15:04'), '4504');
+  assert.match(formatMeter('HOUR_METER', '4504'), /1 h 15 min 4 s/);
+  for (const [kind, input] of [['ODOMETER', '1,0001'], ['ODOMETER', '1e3'], ['HOUR_METER', '0.001'], ['HOUR_METER', '1:60:00'],
+    ['HOUR_METER', '1000001'], ['ODOMETER', '-1']]) assert.throws(() => baseValue(kind, input));
+});
+
+test('Meter history rejects malformed values, flags, cross-asset latest readings and repeated cursors', async () => {
+  for (const patch of [{ value: 123 }, { revision: -1 }, { flags: ['UNKNOWN'] }, { flags: [] }, { recorded_state: 'REJECTED' }, { capture: {} }]) {
+    assert.throws(() => parseReading({ ...suspect, ...patch }, meter.kind));
+  }
+  for (const patch of [{ asset_id: uuid(30) }, { id: uuid(31) }, { unit: 's' }, { segments: 0 }, { opening_reading_id: '' }, { kind: 'HOUR_METER' }]) {
+    const { c } = client(tail => tail === 'latest' ? { ...latest, ...patch } : undefined);
+    await c.list(meter.id); assert.equal(c.state.phase, 'failed'); assert.equal(c.state.items.length, 0);
+  }
+  const cursor = client(tail => tail === 'readings/list' ? page([history], 'fixed') : undefined);
+  await cursor.c.list(meter.id, 'VALID'); await cursor.c.list(meter.id, 'VALID', true);
+  assert.equal(cursor.c.state.phase, 'failed'); assert.equal(cursor.calls.at(-1).body.cursor, 'fixed');
+});
+
+test('History requires fleet read, suspect neighbours and decisions require independent correction access', async () => {
+  const { c, calls } = client(undefined, authority(['meter.reading.correct']));
+  await c.list(meter.id); assert.equal(calls.length, 0);
+  c.open(authority(['fleet.asset.read']), asset, [meter]);
+  await c.list(uuid(55)); await c.list(meter.id, 'QUEUE'); assert.equal(calls.length, 0);
+  await c.list(meter.id); await c.decide(suspect.id, 'VOID', reason);
+  assert.equal(calls.length, 2); assert.equal(c.state.items.length, 2);
+  assert.doesNotMatch(JSON.stringify(c.state.items), new RegExp(anchor.capture.id));
+});
+
+test('Only eligible flags allow confirmation and neither anchors nor voided readings can be changed', async () => {
+  assert.deepEqual(choices(parseReading(history, meter.kind), latest), []);
+  assert.deepEqual(choices(parseReading({ ...valid, state: 'VOIDED' }, meter.kind), latest), []);
+  const marked = flags => parseReading({ ...suspect, flags }, meter.kind);
+  assert.ok(!choices(marked(['READING_ABOVE_NEXT']), latest).includes('CONFIRM'));
+  assert.ok(!choices(marked(['READING_BELOW_PREVIOUS','FUTURE_INSTANT']), latest).includes('CONFIRM'));
+  assert.ok(choices(marked(['IMPLAUSIBLE_RATE', 'FUTURE_INSTANT']), latest).includes('CONFIRM'));
+  assert.ok(!choices(marked(['POSSIBLE_ROLLOVER']), latest).includes('CONFIRM_ROLLOVER'));
+  assert.ok(choices(marked(['POSSIBLE_ROLLOVER']), { ...latest, modulus: '100000000' }).includes('CONFIRM_ROLLOVER'));
+  const { c, calls } = client();
+  await c.list(meter.id);
+  await c.decide(suspect.id, 'CONFIRM', reason); await c.decide(suspect.id, 'VOID', ' ');
+  await c.decide(anchor.id, 'VOID', reason); await c.decide(suspect.id, 'SUPERSEDE', reason, '1,0001');
+  assert.equal(calls.length, 2);
+});
+
+test('Supersession pins the reason, exact base units and revision, retries the same command and reloads the series', async () => {
+  let once = true;
+  const { c, calls } = client(tail => {
+    if (tail === 'readings/suspect/list') return page(once ? [suspect] : []);
+    if (tail.endsWith('/decide') && once) { once = false; throw new ApiError('unavailable'); }
+  });
+  await c.list(meter.id, 'QUEUE');
+  assert.equal(c.state.items[0].previous, anchor.id);
+  await c.decide(suspect.id, 'SUPERSEDE', reason, '53100,005');
+  assert.equal(c.retryable, true);
+  await c.decide(suspect.id, 'VOID', 'alterado'); await c.retry();
+  const changes = calls.filter(x => x.body.operation_id);
+  assert.equal(changes.length, 2); assert.deepEqual(changes[0].body, changes[1].body);
+  assert.equal(changes[0].tail, 'readings/' + suspect.id + '/decide');
+  assert.deepEqual(changes[0].body, { schema_version: 1, revision: 1, operation_id: changes[0].body.operation_id, decision: 'SUPERSEDE',
+    reason, kind: 'ODOMETER', value: '53100005' });
+  assert.equal(c.state.phase, 'ready'); assert.equal(c.state.items.length, 0);
+});
+
+test('A revision of zero is valid. Approval locks and conflicts never replay a stale operation', async () => {
+  const zero = { ...valid, revision: 0, recorded_state: 'VALID', reason: null };
+  const { c, calls } = client(tail => {
+    if (tail === 'readings/list') return page([zero]);
+    if (tail.endsWith('/decide')) throw new ApiError('conflict', 'AMENDMENT_REQUIRED');
+  });
+  await c.list(meter.id); await c.decide(zero.id, 'VOID', reason); await c.retry();
+  assert.equal(calls[2].body.revision, 0); assert.match(c.state.message, /aprovado/);
+  assert.equal(calls.filter(x => x.body.operation_id).length, 1);
+});
+
+test('Changing vehicles cancels pending reads and proof loss clears private readings', async () => {
+  const answer = deferred();
+  const { c, calls } = client(() => answer.promise);
+  const pending = c.list(meter.id); c.open(authority(), { ...asset, id: uuid(50) }, []); answer.resolve(latest); await pending;
+  assert.ok(calls[0].signal.aborted); assert.equal(c.state.items.length, 0); assert.equal(c.state.latest, null);
+  const fresh = client(() => { throw new ApiError('fresh'); });
+  await fresh.c.list(meter.id); assert.equal(fresh.lost.length, 1); assert.equal(fresh.c.state.authority, null);
+});
+
+test('Only the required latest, history, suspect and decision paths are admitted by company transport', async () => {
+  const api = new CompanyApi(() => assert.fail());
+  for (const tail of ['latest', 'readings/list', 'readings/suspect/list', 'readings/' + suspect.id + '/decide']) {
+    await assert.rejects(api.privatePost(base + tail, {}), e => e.kind === 'unauthenticated');
+  }
+  for (const tail of ['latest/', 'readings/delete', 'readings/suspect/decide', 'readings/' + suspect.id + '/decide?rev=1', 'readings/' + suspect.id + '/write']) {
+    await assert.rejects(api.privatePost(base + tail, {}), e => e.kind === 'denied');
+  }
+});
+
+test('Rollover needs the observed flag and modulus and reports the server-calculated usage of a new segment', async () => {
+  const rollover = { ...suspect, value: '120000', flags: ['POSSIBLE_ROLLOVER'] };
+  let changed = false;
+  const { c, calls } = client((tail, body) => {
+    if (tail === 'latest') return { ...latest, modulus: '100000000', ...(changed && { segments: 2, segment_id: uuid(43), opening_reading_id: suspect.id }) };
+    if (tail === 'readings/suspect/list') return page(changed ? [] : [rollover]);
+    if (tail.endsWith('/decide')) {
+      changed = true;
+      return { ...ack(body.decision), boundary: { meter_id: meter.id, closed_segment_id: latest.segment_id, opened_segment_id: uuid(43),
+        opening_reading_id: suspect.id, change: 'ROLLOVER', implied_usage: { status: 'OK', value: '170000' } } };
+    }
+  });
+  await c.list(meter.id, 'QUEUE'); await c.decide(suspect.id, 'CONFIRM_ROLLOVER', reason);
+  assert.equal(calls[2].body.decision, 'CONFIRM_ROLLOVER'); assert.equal(c.state.latest.segments, 2);
+  assert.match(c.state.message, /170 km/);
+});

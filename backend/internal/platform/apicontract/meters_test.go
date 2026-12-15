@@ -100,6 +100,18 @@ func TestMeterContractRejectsLossyValuesAndInconsistentUnits(t *testing.T) {
 	raw, _ = json.Marshal(view.Example)
 	var v map[string]any
 	_ = json.Unmarshal(raw, &v)
+	for _, field := range []string{"segments", "opening_reading_id"} {
+		delete(v, field)
+		if view.VisitJSON(v) == nil {
+			t.Fatal("missing meter change basis", field)
+		}
+		_ = json.Unmarshal(raw, &v)
+	}
+	v["segments"] = float64(0)
+	if view.VisitJSON(v) == nil {
+		t.Fatal("zero segment revision")
+	}
+	_ = json.Unmarshal(raw, &v)
 	v["unit"] = "s"
 	if view.VisitJSON(v) == nil {
 		t.Fatal("odometer reinterpreted as seconds")

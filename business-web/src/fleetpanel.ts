@@ -3,6 +3,7 @@ import {EmployeeAccessApi, type Employee, type Page} from './employees.js';
 import {FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep,
   type Asset, type Assignment, type Unit, type Action} from './fleet.js';
 import {PRODUCTS, dateTime, instant, product, quantity} from './format.js';
+import {mountMeterPanel} from './meterpanel.js';
 import {type Authority} from './model.js';
 
 async function directory<T>(read:(cursor:string)=>Promise<Page<T>>, signal:AbortSignal) {
@@ -40,6 +41,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     el('field-error').textContent = message;
     item.reportValidity();
   };
+  const history = mountMeterPanel(doc,browser,api,lost);
   const source = new FleetApi(api), commands = new FleetCommands(source), employees = new EmployeeAccessApi(api);
   const root = el('panel'), controls = el<HTMLFieldSetElement>('controls');
   const can = (p:string) => Boolean(authority?.permissions?.includes(p));
@@ -63,6 +65,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     el('field-error').textContent = '';
   }
   function clear() {
+    history.clear();
     scope.abort(); scope = new AbortController(); commands.select('');
     authority = undefined; busy = false; current = editing = undefined; retryRead = undefined;
     assets = []; units = []; people = []; cursor = filter = '';
@@ -151,6 +154,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     select('unit').value = selected || (units.length === 1 ? units[0].id : '');
   }
   function editor(asset?:Asset) {
+    history.clear();
     editing = asset;
     resetFields(); form('form').reset();
     el('form').hidden = false; el('detail').hidden = true;
@@ -202,6 +206,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   }
   async function open(id:string, preserve=false, message='') {
     await run(async (org,signal)=>{
+      history.clear();
       const [asset,meters,assigned,staff] = await Promise.all([
         source.detail(org,id,signal),
         directory(c=>source.meters(org,id,c,signal),signal),
@@ -237,6 +242,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       el('meter-form').hidden = step !== 'meter' || !manage;
       el('activate').hidden = step !== 'activate' || !manage;
       el('mission').hidden = step !== 'mission' || !can('trip.mission.manage');
+      history.open(authority!,asset,meters);
       displayAssignments(asset,assigned);
       el('next').hidden = !step;
       const copy = {

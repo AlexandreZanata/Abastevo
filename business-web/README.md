@@ -52,6 +52,7 @@ python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playw
                                               # psycopg, Go, openssl, disposable loopback
                                               # ANPFUEL_TEST_DATABASE_URL
 (cd business-web && npm run build && python3 tests/roles.py)
+(cd business-web && npm run build && python3 tests/meters.py)
 (cd business-web && npm run build && python3 tests/expensereviews.py)
 (cd business-web && npm run build && python3 tests/tripreviews.py)
 (cd business-web && npm run build && python3 tests/missionboard.py)   # synthetic routes

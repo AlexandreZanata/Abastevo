@@ -261,6 +261,47 @@
               </form>
               <button id="fleet-activate" type="button" class="button-primary" hidden>Ativar veículo</button>
               <button id="fleet-mission" type="button" class="button-primary" hidden>Planejar missão com este veículo</button>
+              <section id="meters-panel" class="employee-detail" aria-labelledby="meters-title" hidden>
+                <h4 id="meters-title">Histórico dos medidores</h4>
+                <p id="meters-company" class="field-help"></p>
+                <form id="meters-query" autocomplete="off">
+                  <div class="field-grid">
+                    <div><label for="meters-source">Medidor do veículo</label><select id="meters-source" required></select></div>
+                    <div><label for="meters-filter">Leituras do período atual do medidor</label>
+                      <select id="meters-filter">
+                        <option value="">Todas as leituras</option><option value="VALID">Válidas</option>
+                        <option value="SUSPECT">Suspeitas</option><option value="VOIDED">Anuladas</option>
+                        <option id="meters-queue" value="QUEUE" hidden>Suspeitas com leituras vizinhas</option>
+                      </select>
+                    </div>
+                  </div>
+                  <button id="meters-load" class="button-quiet" type="submit">Consultar leituras</button>
+                </form>
+                <p id="meters-status" role="status" aria-live="polite" aria-atomic="true"></p>
+                <button id="meters-retry" type="button" class="button-quiet" hidden>Tentar novamente</button>
+                <h5 id="meters-heading" tabindex="-1"></h5>
+                <p id="meters-stamp" class="field-help"></p>
+                <ul id="meters-list" class="record-list" aria-label="Histórico de leituras"></ul>
+                <button id="meters-next" type="button" class="button-quiet" hidden>Próxima página de leituras</button>
+                <form id="meters-editor" autocomplete="off" hidden>
+                  <fieldset><legend id="meters-editor-title"></legend>
+                    <label for="meters-action">Ação sobre a leitura</label><select id="meters-action" required></select>
+                    <div id="meters-correction" hidden>
+                      <label id="meters-unit" for="meters-value">Leitura corrigida</label>
+                      <input id="meters-value" maxlength="14" aria-describedby="meters-status">
+                      <label for="meters-at">Corrigir também a data e a hora (opcional, horário local)</label>
+                      <input id="meters-at" type="datetime-local" step="1">
+                      <p class="field-help">Deixe a data em branco para manter o instante original. A leitura anterior ficará no histórico.</p>
+                    </div>
+                    <label for="meters-reason">Motivo da decisão</label>
+                    <input id="meters-reason" required maxlength="560" aria-describedby="meters-status">
+                    <div class="state-actions">
+                      <button id="meters-apply" class="button-primary" type="submit">Revisar e confirmar leitura</button>
+                      <button id="meters-cancel" class="button-quiet" type="button">Cancelar decisão</button>
+                    </div>
+                  </fieldset>
+                </form>
+              </section>
               <h4>Condutores</h4>
               <ul id="fleet-assigned" class="record-list" aria-label="Histórico de condutores"></ul>
               <form id="fleet-assign" autocomplete="off" hidden>

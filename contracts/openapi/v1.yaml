@@ -20305,6 +20305,8 @@ paths:
                 - id: 7b0e2a54-0000-4000-8000-000000008401
                   asset_id: 7b0e2a54-0000-4000-8000-000000008201
                   segment_id: 7b0e2a54-0000-4000-8000-000000008402
+                  segments: 1
+                  opening_reading_id: 7b0e2a54-0000-4000-8000-000000008403
                   kind: ODOMETER
                   unit: m
                   label: Synthetic observed display
@@ -20398,6 +20400,8 @@ paths:
                 id: 7b0e2a54-0000-4000-8000-000000008401
                 asset_id: 7b0e2a54-0000-4000-8000-000000008201
                 segment_id: 7b0e2a54-0000-4000-8000-000000008402
+                segments: 1
+                opening_reading_id: 7b0e2a54-0000-4000-8000-000000008403
                 kind: ODOMETER
                 unit: m
                 label: Synthetic observed display
@@ -36659,6 +36663,13 @@ components:
           $ref: '#/components/schemas/EnterpriseUUID'
         segment_id:
           $ref: '#/components/schemas/EnterpriseUUID'
+        segments:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Current segment count of this meter. Use it as the expected revision on a reset or replacement.
+        opening_reading_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
         kind:
           type: string
           enum:
@@ -36699,6 +36710,8 @@ components:
       - id
       - asset_id
       - segment_id
+      - segments
+      - opening_reading_id
       - kind
       - unit
       - label
@@ -36708,6 +36721,8 @@ components:
         id: 7b0e2a54-0000-4000-8000-000000008401
         asset_id: 7b0e2a54-0000-4000-8000-000000008201
         segment_id: 7b0e2a54-0000-4000-8000-000000008402
+        segments: 1
+        opening_reading_id: 7b0e2a54-0000-4000-8000-000000008403
         kind: ODOMETER
         unit: m
         label: Synthetic observed display
@@ -36768,6 +36783,8 @@ components:
         - id: 7b0e2a54-0000-4000-8000-000000008401
           asset_id: 7b0e2a54-0000-4000-8000-000000008201
           segment_id: 7b0e2a54-0000-4000-8000-000000008402
+          segments: 1
+          opening_reading_id: 7b0e2a54-0000-4000-8000-000000008403
           kind: ODOMETER
           unit: m
           label: Synthetic observed display

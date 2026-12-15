@@ -60,11 +60,14 @@ func projectMeter(scope kernel.OrgScope, value app.MeterView) (map[string]any, e
 	if _, e := meter.NewSegmentRef(scope, value.Reference, value.Segment.ID()); e != nil {
 		return nil, orgapi.Unavailable
 	}
+	if _, e := meter.NewReadingRef(scope, value.Segment, value.OpeningReadingID); e != nil || value.Segments < 1 {
+		return nil, orgapi.Unavailable
+	}
 	installed := orgtime.FormatInstant(value.InstalledAt)
 	if _, e := orgtime.ParseInstant(installed); e != nil {
 		return nil, orgapi.Unavailable
 	}
-	out := map[string]any{"id": value.Reference.ID(), "asset_id": value.Reference.Asset().ID().Value(), "segment_id": value.Segment.ID(), "kind": value.Reference.Kind(), "unit": value.Reference.Kind().Unit(), "label": value.Label, "installed_at": installed, "data_mode": "SYNTHETIC"}
+	out := map[string]any{"id": value.Reference.ID(), "asset_id": value.Reference.Asset().ID().Value(), "segment_id": value.Segment.ID(), "segments": value.Segments, "opening_reading_id": value.OpeningReadingID, "kind": value.Reference.Kind(), "unit": value.Reference.Kind().Unit(), "label": value.Label, "installed_at": installed, "data_mode": "SYNTHETIC"}
 	if modulus := value.Reference.Modulus(); modulus != nil {
 		out["modulus"] = strconv.FormatInt(*modulus, 10)
 	}
