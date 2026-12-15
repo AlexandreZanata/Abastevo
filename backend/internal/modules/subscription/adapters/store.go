@@ -284,7 +284,7 @@ func (s *Store) Commit(ctx context.Context, a app.Attempt, v app.VerifiedPurchas
 	// Benefit and acknowledgement intent commit together; payload is digest-only.
 	if !v.Snapshot.Acknowledged && (v.Snapshot.State == domain.Active || v.Snapshot.State == domain.Canceled || v.Snapshot.State == domain.Grace) {
 		payload := []byte(`{"version":1,"digest":"` + a.Digest + `"}`)
-		if _, err = jobs.Enqueue(ctx, tx, "subscription-acknowledge", payload, "subscription-ack:"+a.Digest, 5, time.Time{}); err != nil {
+		if _, err = jobs.Enqueue(ctx, tx, "subscription-acknowledge", payload, "subscription-ack:"+a.Digest, domain.AcknowledgementAttempts, time.Time{}); err != nil {
 			return domain.ErrUnavailable
 		}
 	}

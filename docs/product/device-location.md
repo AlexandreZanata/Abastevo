@@ -30,6 +30,8 @@ within 15 km of the fix that names one, matched in the local IBGE catalog.
 No third-party geocoder is called: Nominatim
 ([ADR-003](../decisions/003-nominatim-reverse-geocode.md)) stays limited to
 the explicit "use my location" action in onboarding and the city picker.
+That action uses the last position Android holds; when there is none it waits
+for one new position, for at most eight seconds, before the manual list.
 
 ## B-BR-LOC-03 City follow
 

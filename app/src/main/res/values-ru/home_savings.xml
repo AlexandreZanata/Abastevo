@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_savings_overline">%1$s · %2$d л</string>
+    <string name="home_savings_amount">На %1$s меньше</string>
+    <string name="home_savings_detail">По самой низкой цене опроса (%1$s/л) вместо средней по городу (%2$s/л).</string>
+    <string name="home_savings_ethanol_ratio">Этанол — %1$d%% от цены бензина</string>
+    <string name="home_savings_ethanol_below" formatted="false">Ниже 70% этанол обычно выгоднее для flex-автомобиля.</string>
+    <string name="home_savings_ethanol_even" formatted="false">При 70% оба обычно стоят одинаково на км.</string>
+    <string name="home_savings_ethanol_above" formatted="false">Выше 70% бензин обычно выгоднее для flex-автомобиля.</string>
+    <string name="home_savings_action">АЗС по цене</string>
+    <string name="home_savings_source">Опрос ANP, %1$s. Проверьте цену на колонке.</string>
+    <string name="home_savings_share">Поделиться разницей</string>
+    <string name="home_savings_share_text">%1$s, %2$s: %3$s/л — самая низкая цена в опросе, %4$s/л — средняя по городу. Это на %5$s меньше за %6$d л. Опрос ANP, %7$s.\n\nАЗС в Abastevo: %8$s</string>
+</resources>

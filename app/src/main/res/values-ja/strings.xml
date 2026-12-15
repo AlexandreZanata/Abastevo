@@ -1150,13 +1150,6 @@
     <string name="premium_status_none">Premium プランなし</string>
     <string name="premium_status_hold">Premium 保留中</string>
     <string name="premium_status_paused">Premium 一時停止中</string>
-    <string name="premium_capability_vehicles">追加の車両</string>
-    <string name="premium_capability_cloud_sync">クラウド同期</string>
-    <string name="premium_capability_cloud_backup">クラウドバックアップ</string>
-    <string name="premium_capability_cloud_restore">クラウド復元</string>
-    <string name="premium_capability_advanced_alerts">高度なアラート</string>
-    <string name="premium_capability_professional_write">業務記録</string>
-    <string name="premium_capability_professional_report">業務レポート</string>
     <string name="action_dismiss">閉じる</string>
     <string name="map_filter_fuel_charging">燃料と充電</string>
     <string name="map_filter_fuel_product">燃料タイプ</string>

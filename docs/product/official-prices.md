@@ -336,6 +336,26 @@ ANP typically publishes weekly; the 8-day threshold allows for publication delay
 The verification is global per survey week and only applies when the
 displayed week is the newest imported week.
 
+**B-BR-HOME-SAVINGS-01 — the city's price difference in reais (Home).**
+
+Explorar answers "does choosing the station matter here?" before asking for an
+account or a vehicle. Both lines come from the displayed city and week.
+
+| Line | Rule |
+|------|------|
+| Difference | (municipal average − lowest surveyed price) × 50 L, for regular gasoline. Ethanol, Diesel S10 and Diesel S500 stand in, in that order, when the previous fuel has no usable sample. CNG and LPG never appear |
+| Ethanol ratio | Average ethanol ÷ average regular gasoline against the 70% reference, the same relation the public site states (B-BR-SEO-12). The whole percent never rounds across 70% |
+
+- Each fuel needs at least 5 surveyed stations, a positive price and a lowest
+  price below the average. Otherwise the line is absent; there is no estimate.
+- The card names the survey week and asks the driver to check the pump. It
+  states a difference in the sample, never a saving already made.
+- The button opens the station list of that fuel, lowest price first.
+- With a registered vehicle, the tank card stays first and this one follows.
+- Share sends the same figures with the city, the ANP week and the Google Play
+  link. The message carries no account, position or vehicle. The link names the
+  app share as its source, which Google Play reports only as install totals.
+
 ---
 
 ## Privacy and compliance

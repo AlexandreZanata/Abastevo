@@ -1150,13 +1150,6 @@
     <string name="premium_status_none">无 Premium 方案</string>
     <string name="premium_status_hold">Premium 暂停</string>
     <string name="premium_status_paused">Premium 已暂停</string>
-    <string name="premium_capability_vehicles">额外车辆</string>
-    <string name="premium_capability_cloud_sync">云同步</string>
-    <string name="premium_capability_cloud_backup">云备份</string>
-    <string name="premium_capability_cloud_restore">云恢复</string>
-    <string name="premium_capability_advanced_alerts">高级提醒</string>
-    <string name="premium_capability_professional_write">专业记录</string>
-    <string name="premium_capability_professional_report">专业报告</string>
     <string name="action_dismiss">关闭</string>
     <string name="map_filter_fuel_charging">燃油与充电</string>
     <string name="map_filter_fuel_product">燃油类型</string>

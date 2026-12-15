@@ -630,14 +630,21 @@ class HomeViewModelTest {
             sortOrder = sortOrder,
         )
 
-    private fun sampleAveragePrice(product: FuelProduct, average: String?) =
+    private fun sampleAveragePrice(
+        product: FuelProduct,
+        average: String?,
+        minimum: String? = null,
+        stations: Int? = null,
+    ) =
         com.anpfuel.domain.model.AveragePrice.create(
             priceSurveyId = com.anpfuel.domain.valueobject.DomainId.generate(),
             surveyWeek = surveyWeek,
             state = state,
             municipality = municipality,
             fuelProduct = product,
+            stationCount = stations,
             average = average?.let { PriceAmount.of(it) },
+            minimum = minimum?.let { PriceAmount.of(it) },
         )
 
     private fun tankEstimate(vehicle: Vehicle, total: String): TankFillCostEstimate =
@@ -658,6 +665,36 @@ class HomeViewModelTest {
             com.anpfuel.domain.community.CommunitySummaryPrice(FuelProduct.ETHANOL,amount,4000,5000,65,now.minusSeconds(60),now.plusSeconds(3600),
                 com.anpfuel.domain.community.CommunityConfirmationCounts(19, 5, 7))),now)
     }
+    @Test fun `savings follow the displayed week and disappear when the city has no usable sample`() = runTest(dispatcher) {
+        stubReadyHome(
+            vehicles = emptyList(),
+            tankItems = emptyList(),
+            prices = listOf(
+                sampleAveragePrice(FuelProduct.GASOLINE_REGULAR, "6.34", minimum = "5.49", stations = 210),
+                sampleAveragePrice(FuelProduct.ETHANOL, "4.43", minimum = "3.49", stations = 210),
+            ),
+        )
+        viewModel.load(Locale.forLanguageTag("pt-BR"))
+        advanceUntilIdle()
+
+        val savings = requireNotNull(viewModel.uiState.value.savings)
+        assertEquals(FuelProduct.GASOLINE_REGULAR, savings.fuelProduct)
+        assertEquals("R$ 42,50", savings.amountFormatted.replace('\u00a0', ' '))
+        // 69.9% stays below the reference instead of reading "70%".
+        assertEquals(69, savings.ethanolPercent)
+        assertEquals(com.anpfuel.domain.rule.EthanolParityPosition.BELOW, savings.ethanolPosition)
+
+        stubReadyHome(
+            vehicles = emptyList(),
+            tankItems = emptyList(),
+            prices = listOf(sampleAveragePrice(FuelProduct.GASOLINE_REGULAR, "6.34", minimum = "5.49", stations = 2)),
+        )
+        viewModel.load(Locale.forLanguageTag("pt-BR"))
+        advanceUntilIdle()
+
+        assertEquals(null, viewModel.uiState.value.savings)
+    }
+
     @Test fun `community source uses all three statistics without ANP cache GPS or sync`()=runTest(dispatcher) {
         val city=summaryCity();coEvery {communitySummary.city()} returns city;coEvery {communitySummary(city)} returns summary(city)
         viewModel.selectPriceSource(HomePriceSource.COMMUNITY,Locale.US);viewModel.refreshCommunity();advanceUntilIdle()

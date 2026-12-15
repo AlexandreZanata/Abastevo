@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_savings_overline">%1$s · %2$d L</string>
+    <string name="home_savings_amount">%1$s de moins</string>
+    <string name="home_savings_detail">Au prix relevé le plus bas (%1$s/L), au lieu de la moyenne de la ville (%2$s/L).</string>
+    <string name="home_savings_ethanol_ratio">Éthanol à %1$d %% du prix de l’essence</string>
+    <string name="home_savings_ethanol_below" formatted="false">Sous 70 %, l’éthanol est souvent avantageux avec une voiture flex.</string>
+    <string name="home_savings_ethanol_even" formatted="false">À 70 %, les deux coûtent en général autant au km.</string>
+    <string name="home_savings_ethanol_above" formatted="false">Au-dessus de 70 %, l’essence est souvent avantageuse avec une voiture flex.</string>
+    <string name="home_savings_action">Voir les stations par prix</string>
+    <string name="home_savings_source">Enquête ANP, %1$s. Vérifiez le prix à la pompe.</string>
+    <string name="home_savings_share">Partager cet écart</string>
+    <string name="home_savings_share_text">%1$s à %2$s : %3$s/L au prix relevé le plus bas et %4$s/L en moyenne dans la ville. Soit %5$s de moins pour %6$d L. Relevé ANP, %7$s.\n\nVoir les stations sur Abastevo : %8$s</string>
+</resources>

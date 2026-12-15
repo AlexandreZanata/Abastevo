@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_savings_overline">%1$s · %2$d 升</string>
+    <string name="home_savings_amount">少花 %1$s</string>
+    <string name="home_savings_detail">按调查最低价（%1$s/升）而非城市均价（%2$s/升）加油。</string>
+    <string name="home_savings_ethanol_ratio">乙醇为汽油价格的 %1$d%%</string>
+    <string name="home_savings_ethanol_below" formatted="false">低于 70% 时，灵活燃料车通常用乙醇更划算。</string>
+    <string name="home_savings_ethanol_even" formatted="false">在 70% 时，两者每公里费用通常相同。</string>
+    <string name="home_savings_ethanol_above" formatted="false">高于 70% 时，灵活燃料车通常用汽油更划算。</string>
+    <string name="home_savings_action">按价格查看加油站</string>
+    <string name="home_savings_source">ANP 调查，%1$s。请以加油机价格为准。</string>
+    <string name="home_savings_share">分享这一差价</string>
+    <string name="home_savings_share_text">%2$s的%1$s：调查最低价%3$s/升，全市均价%4$s/升。%6$d升可少花%5$s。ANP调查，%7$s。\n\n在 Abastevo 查看加油站：%8$s</string>
+</resources>

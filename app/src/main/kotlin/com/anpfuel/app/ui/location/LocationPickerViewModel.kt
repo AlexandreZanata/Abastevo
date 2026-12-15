@@ -249,7 +249,7 @@ class LocationPickerViewModel @Inject constructor(
         _uiState.update { it.copy(locationResolveError = null) }
 
         if (locationPermissionHandler.hasLocationPermission()) {
-            resolveDeviceLocation(locationPermissionHandler.getLastKnownLocation())
+            locateDevice()
         } else {
             viewModelScope.launch {
                 _locationPermissionRequest.emit(Unit)
@@ -257,8 +257,18 @@ class LocationPickerViewModel @Inject constructor(
         }
     }
 
-    fun onLocationPermissionGranted() {
-        resolveDeviceLocation(locationPermissionHandler.getLastKnownLocation())
+    fun onLocationPermissionGranted() = locateDevice()
+
+    /** A phone without a cached position still gets one bounded fix before the error. */
+    private fun locateDevice() {
+        if (_uiState.value.isResolvingLocation) return
+        _uiState.update { it.copy(isResolvingLocation = true, locationResolveError = null) }
+        viewModelScope.launch {
+            val location = locationPermissionHandler.getLastKnownLocation()
+                ?: locationPermissionHandler.getCurrentLocation()
+            _uiState.update { it.copy(isResolvingLocation = false) }
+            resolveDeviceLocation(location)
+        }
     }
 
     fun onLocationPermissionDenied() {
