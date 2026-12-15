@@ -4,6 +4,16 @@
     "reviewedBy": "AI review (Codex)",
     "reviewedAt": "2026-12-14"
   },
+  "share": {
+    "guide": "Share guide",
+    "tool": "Share calculator",
+    "whatsapp": "Send via WhatsApp",
+    "copy": "Copy link",
+    "copied": "Link copied.",
+    "manual": "Copy the selected link below.",
+    "unavailable": "Choose another way to send the link.",
+    "privacy": "The link opens the calculator without your entries."
+  },
   "appInvite": {
     "guide": {
       "title": "Compare prices before you fill up",

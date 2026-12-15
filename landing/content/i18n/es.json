@@ -4,6 +4,16 @@
     "reviewedBy": "AI review (Codex)",
     "reviewedAt": "2026-12-14"
   },
+  "share": {
+    "guide": "Compartir guía",
+    "tool": "Compartir calculadora",
+    "whatsapp": "Enviar por WhatsApp",
+    "copy": "Copiar enlace",
+    "copied": "Enlace copiado.",
+    "manual": "Copia el enlace seleccionado abajo.",
+    "unavailable": "Elige otra forma de enviar el enlace.",
+    "privacy": "El enlace abre la calculadora sin los valores ingresados."
+  },
   "appInvite": {
     "guide": {
       "title": "Compara precios antes de cargar combustible",

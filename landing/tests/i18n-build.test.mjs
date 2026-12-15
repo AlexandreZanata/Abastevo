@@ -95,6 +95,7 @@ test('multilingual build: reviewed pages, hubs, sitemap, head and switcher', () 
     assert.ok(stale.includes('El original en portugués se actualizó el 17 de noviembre de 2026.'), 'stale note is visible in Spanish');
     assert.equal(hreflangs(stale).length, 0, 'stale page has no hreflang');
     assert.ok(!stale.includes('rel="canonical"'), 'noindex stale page has no canonical');
+    assert.ok(!stale.includes('data-page-share'), 'a stale guide has no share action');
 
     // Reviewed group: pt-BR + en + es, reciprocal, with x-default and og:locale:alternate.
     const pt = read(outDir, 'guias/etanol-ou-gasolina/index.html');
@@ -501,6 +502,7 @@ La cuenta divide el precio del etanol entre el precio de la gasolina.
     const staleTool = read(outDir, 'es/herramientas/calculadora-stale/index.html');
     assert.ok(staleTool.includes('<meta name="robots" content="noindex,follow">'), 'stale tool is noindex,follow');
     assert.ok(!staleTool.includes('rel="canonical"'), 'stale tool omits canonical');
+    assert.ok(!staleTool.includes('data-page-share'), 'a stale calculator has no share action');
     assert.ok(staleTool.includes('El original en portugués se actualizó el 17 de noviembre de 2026.'), 'stale tool renders staleNote');
     assert.equal(hreflangs(staleTool).length, 0, 'stale tool omits hreflang');
     assert.ok(!read(outDir, 'sitemap.xml').includes('/es/herramientas/calculadora-stale/'), 'stale tool stays out of sitemap');

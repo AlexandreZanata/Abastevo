@@ -83,7 +83,23 @@ function renderPlayButton(locale, storeUrl, campaign) {
   return `<a href="${escapeHtml(link.href)}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer"><span class="store-btn-icon" aria-hidden="true"><svg fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg></span><span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
 }
 
-function addAppInvite(html, entry, locale, storeUrl) {
+function renderShareActions(entry, locale, origin) {
+  const url = origin + entry.route;
+  const label = (key) => escapeHtml(t(locale, `share.${key}`));
+  const tool = entry.kind === 'tool';
+  const title = label(tool ? 'tool' : 'guide');
+  return `<div class="page-share" role="group" aria-label="${title}" data-page-share
+          data-copied="${label('copied')}" data-manual="${label('manual')}" data-unavailable="${label('unavailable')}">
+          <button type="button" data-share-native hidden>${title}</button>
+          <a data-share-fallback href="https://wa.me/?text=${encodeURIComponent(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${label('whatsapp')}</a>
+          <button type="button" data-share-copy hidden>${label('copy')}</button>
+          ${tool ? `<small>${label('privacy')}</small>` : ''}
+          <span data-share-status role="status"></span>
+          <input type="text" data-share-url aria-label="${label('copy')}" value="${escapeHtml(url)}" readonly hidden>
+        </div>`;
+}
+
+function addPageActions(html, entry, locale, storeUrl, shareOrigin) {
   if (!entry.indexable || entry.stale) return html;
   let family;
   let before = '</article>';
@@ -99,15 +115,18 @@ function addAppInvite(html, entry, locale, storeUrl) {
   } else {
     return html;
   }
-  if (!html.includes(before)) throw new Error(`Missing app invitation placement for ${entry.route}`);
-  const invite = `<aside class="app-invite" aria-labelledby="app-invite-title">
+  const share = shareOrigin && ['guide', 'html-guide', 'tool'].includes(entry.kind)
+    ? renderShareActions(entry, locale, shareOrigin) : '';
+  if (!storeUrl && !share) return html;
+  if (!html.includes(before)) throw new Error(`Missing action placement for ${entry.route}`);
+  const invite = storeUrl ? `<aside class="app-invite" aria-labelledby="app-invite-title">
           <div>
             <strong id="app-invite-title">${escapeHtml(t(locale, `appInvite.${family}.title`))}</strong>
             <p>${escapeHtml(t(locale, `appInvite.${family}.body`))}</p>
           </div>
           ${renderPlayButton(locale, storeUrl, family)}
-        </aside>`;
-  return html.replace(before, () => `${invite}\n        ${before}`);
+        </aside>` : '';
+  return html.replace(before, () => [share, invite, before].filter(Boolean).join('\n        '));
 }
 
 export function copyAppAssets(staticAppDir, outAppDir) {
@@ -399,6 +418,7 @@ export function build(options = {}) {
     const sharedHeader = sharedChrome('header');
     const sharedFooter = sharedChrome('footer');
     const isPreview = process.env.PREVIEW === '1';
+    const shareOrigin = !isPreview && origin === 'https://abastevo.com.br' ? origin : null;
 
     const pages = [];
     for (const entry of site.registry.values()) {
@@ -425,7 +445,7 @@ export function build(options = {}) {
       } else {
         throw new Error(`Unknown page kind for ${entry.route}: ${entry.kind}`);
       }
-      if (storeState === 'published') html = addAppInvite(html, entry, locale, storeUrl);
+      html = addPageActions(html, entry, locale, storeState === 'published' ? storeUrl : null, shareOrigin);
       // Shared chrome markers: generated pages and "shared" pages take both,
       // locale pages take the localized chrome.
       const chrome = entry.chrome || 'shared';

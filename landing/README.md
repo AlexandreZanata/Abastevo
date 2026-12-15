@@ -97,6 +97,13 @@ the referring URL, search terms, calculator inputs and identifiers. Keep
 the canonical store URL in structured data. Play listing interactions
 do not establish completed installs, paid subscriptions or revenue.
 
+On the public domain, indexable guides and calculators share only their
+localized canonical URL. A reader can open the system share sheet or copy
+the link. Browsers without Web Share and pages without JavaScript offer a
+plain WhatsApp link without a recipient or referrer. Cancellation does
+nothing. If clipboard access fails, the reader can copy the selected URL
+manually. Never share the current browser URL, calculator values or results.
+
 ## Rules
 
 - Essential content and navigation work without JavaScript; scripts only

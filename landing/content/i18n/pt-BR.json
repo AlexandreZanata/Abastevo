@@ -4,6 +4,16 @@
     "reviewedBy": "Equipe Editorial Abastevo",
     "reviewedAt": "2026-11-18"
   },
+  "share": {
+    "guide": "Compartilhar guia",
+    "tool": "Compartilhar calculadora",
+    "whatsapp": "Enviar pelo WhatsApp",
+    "copy": "Copiar link",
+    "copied": "Link copiado.",
+    "manual": "Copie o link selecionado abaixo.",
+    "unavailable": "Escolha uma das opções para enviar o link.",
+    "privacy": "O link abre a calculadora sem os valores preenchidos."
+  },
   "appInvite": {
     "guide": {
       "title": "Compare antes de abastecer",
