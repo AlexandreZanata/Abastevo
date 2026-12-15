@@ -16,7 +16,8 @@ SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,f.quantity
  f.fill,h.state,f.occurred_at,f.occurred_submicro,
  COALESCE(r.value,0)::bigint AS reading,
  COALESCE(org_meter_reading_segment(f.org_id,f.meter_id,f.reading_id)::text,'')::text AS segment_id,
- COALESCE(m.kind='ODOMETER' AND org_meter_reading_state(f.org_id,f.meter_id,f.reading_id)='VALID',false)::boolean AS valid_reading,
+ COALESCE(m.kind='HOUR_METER',false)::boolean AS hour_meter,
+ COALESCE(org_meter_reading_state(f.org_id,f.meter_id,f.reading_id)='VALID',false)::boolean AS valid_reading,
  COALESCE(h.fuel_entered_tank,true)::boolean AS entered_tank,
  COALESCE((SELECT count(*)=1 AND bool_and(t.unit='L') FROM org_asset_tanks t
   WHERE (t.org_id,t.asset_id)=(f.org_id,f.asset_id) AND t.role<>'ADDITIVE'),false)::boolean AS single_tank,
@@ -35,7 +36,7 @@ WHERE f.org_id=$1::text::uuid AND ($2::text='' OR f.asset_id=NULLIF($2::text,'')
  AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
 UNION ALL
 SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_centavos,x.fill,x.review_state,
- x.occurred_at,0::smallint,0::bigint,''::text,false,true,false,true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
+ x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,false,true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
 FROM org_internal_fuelings x WHERE x.org_id=$1::text::uuid AND ($2::text='' OR x.asset_id=NULLIF($2::text,'')::uuid)
  AND x.product<>'ARLA_32' AND x.occurred_at<=statement_timestamp()
 ORDER BY asset_id,occurred_at,occurred_submicro,id
@@ -59,6 +60,7 @@ type FuelMeasurementsRow struct {
 	OccurredSubmicro int16              `json:"occurred_submicro"`
 	Reading          int64              `json:"reading"`
 	SegmentID        string             `json:"segment_id"`
+	HourMeter        bool               `json:"hour_meter"`
 	ValidReading     bool               `json:"valid_reading"`
 	EnteredTank      bool               `json:"entered_tank"`
 	SingleTank       bool               `json:"single_tank"`
@@ -92,6 +94,7 @@ func (q *Queries) FuelMeasurements(ctx context.Context, arg FuelMeasurementsPara
 			&i.OccurredSubmicro,
 			&i.Reading,
 			&i.SegmentID,
+			&i.HourMeter,
 			&i.ValidReading,
 			&i.EnteredTank,
 			&i.SingleTank,

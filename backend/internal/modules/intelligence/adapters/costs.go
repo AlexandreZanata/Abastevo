@@ -101,11 +101,11 @@ func costTotals(ctx context.Context, tx pgx.Tx, org string, cutoff *time.Time, w
 	return totals, rows.Err()
 }
 
-func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org string, w costWindow) (app.KPIValueView, intel.ConsumptionSummary, int, error) {
+func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org string, w costWindow) ([]app.KPIValueView, error) {
 	volume := app.KPIValueView{IndicatorID: "IND-002", NamePT: "Volume por produto", Status: "COMPUTED", Unit: "mL", Denominator: 1, MethodVersion: intel.KPIVersion}
 	rows, err := queries.FuelMeasurements(ctx, intelligence.FuelMeasurementsParams{OrgID: org, AssetID: w.asset})
 	if err != nil {
-		return volume, intel.ConsumptionSummary{}, 0, err
+		return nil, err
 	}
 	var product string
 	measurements := make([]intel.FuelMeasurement, 0, len(rows))
@@ -130,7 +130,7 @@ func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org stri
 			}
 		}
 		measurements = append(measurements, intel.FuelMeasurement{AssetID: r.AssetID, Product: r.Product, Unit: r.Unit, Segment: r.SegmentID,
-			Approved: approved && inUnit, Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: r.Compatible, Full: r.Fill == "FULL",
+			HourMeter: r.HourMeter, Approved: approved && inUnit, Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: r.Compatible, Full: r.Fill == "FULL",
 			InPeriod: inPeriod, Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos})
 	}
 	if volume.Status == "COMPUTED" {
@@ -139,5 +139,7 @@ func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org stri
 		volume.Numerator = 0
 	}
 	intervals, excluded := intel.ClosedIntervals(measurements)
-	return volume, intel.ComputeDistanceConsumption(intervals), excluded, nil
+	values := append([]app.KPIValueView{volume}, consumptionValues(intel.ComputeDistanceConsumption(intervals), excluded, false)...)
+	hours, omitted := intel.ClosedHourIntervals(measurements)
+	return append(values, consumptionValues(intel.ComputeHourConsumption(hours), omitted, true)...), nil
 }

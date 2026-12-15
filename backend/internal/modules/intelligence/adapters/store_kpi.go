@@ -34,17 +34,21 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		volume, cons, excluded, err := fuelIndicators(ctx, queries, org, w)
+		fuel, err := fuelIndicators(ctx, queries, org, w)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
 		values := []app.KPIValueView{
 			totals["FUEL"].value("IND-001", "Gasto com combustível", q.IncludePending),
-			volume,
 			totals["ALL"].value("IND-008", "Custo operacional total", q.IncludePending),
 			totals["MAINTENANCE"].value("IND-011", "Custo de manutenção", q.IncludePending),
 		}
-		values = append(values, consumptionValues(cons, excluded)...)
+		values = append(values, fuel...)
+		usage, err := usageIndicators(ctx, queries, org, w)
+		if err != nil {
+			return app.KPIOverviewView{}, err
+		}
+		values = append(values, usage...)
 		if w != (costWindow{}) {
 			return completeOverview(q, values, []app.PriceComparisonView{}, true), nil
 		}
@@ -72,35 +76,6 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		}
 
 		pendingReview += totals["ALL"].directPending + int(pendingTrips)
-		// Distance usage per asset using VALID odometer readings
-		rRows, err := tx.Query(ctx, `
-			SELECT m.asset_id::text, MIN(r.value), MAX(r.value), COUNT(*)
-			FROM org_meter_readings r JOIN org_meters m ON m.org_id=r.org_id AND m.id=r.meter_id
-			WHERE r.org_id=$1::uuid AND m.kind='ODOMETER' AND r.state='VALID'
-			GROUP BY m.asset_id`, org)
-		if err != nil {
-			return app.KPIOverviewView{}, err
-		}
-		var totalDistM int64
-		hasDistBasis := false
-		for rRows.Next() {
-			var aid string
-			var minV, maxV, cnt int64
-			if err := rRows.Scan(&aid, &minV, &maxV, &cnt); err != nil {
-				rRows.Close()
-				return app.KPIOverviewView{}, err
-			}
-			if cnt >= 2 && maxV > minV {
-				totalDistM += maxV - minV
-				hasDistBasis = true
-			}
-		}
-		if err := rRows.Err(); err != nil {
-			rRows.Close()
-			return app.KPIOverviewView{}, err
-		}
-		rRows.Close()
-
 		// Availability from ACTIVE assets minus merged maintenance holds over 30d window
 		var activeAssets int64
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_assets WHERE org_id=$1::uuid AND state='ACTIVE'`, org).Scan(&activeAssets); err != nil {
@@ -167,11 +142,6 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 			syncReviewValue(activation),
 			{IndicatorID: "IND-019", NamePT: "Achados em aberto", Status: "COMPUTED", DisplayValue: strconv.Itoa(openFindings), Unit: "count", Numerator: int64(openFindings), MethodVersion: intel.KPIVersion},
 		}...)
-		if hasDistBasis && totalDistM > 0 {
-			values = append(values, app.KPIValueView{IndicatorID: "IND-017", NamePT: "Distância percorrida", Status: "COMPUTED", DisplayValue: strconv.FormatInt(totalDistM, 10), Unit: "m", Numerator: totalDistM, MethodVersion: intel.KPIVersion})
-		} else {
-			values = append(values, app.KPIValueView{IndicatorID: "IND-017", NamePT: "Distância percorrida", Status: "INSUFFICIENT_DATA", InsufficiencyReason: string(intel.ReasonNoDistanceBasis), Unit: "m", MethodVersion: intel.KPIVersion})
-		}
 		if comparedN > 0 {
 			values = append(values, app.KPIValueView{IndicatorID: "IND-016", NamePT: fmt.Sprintf("Diferença em relação à referência (%d de %d comparados)", comparedN, totalCmp), Status: "COMPUTED", DisplayValue: strconv.FormatInt(priceDiffSum, 10), Unit: "centavos", Numerator: priceDiffSum, ApprovedCount: comparedN, MethodVersion: intel.PriceMethodologyVersion})
 		} else {
@@ -184,11 +154,17 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 	})
 }
 
-func consumptionValues(cons intel.ConsumptionSummary, excluded int) []app.KPIValueView {
+func consumptionValues(cons intel.ConsumptionSummary, excluded int, hours bool) []app.KPIValueView {
 	values := []app.KPIValueView{
 		{IndicatorID: "IND-003", NamePT: "Consumo (km/L)", Unit: "km/L"},
 		{IndicatorID: "IND-004", NamePT: "Consumo (L/100 km)", Unit: "L/100km"},
 		{IndicatorID: "IND-006", NamePT: "Custo de combustível por km", Unit: "centavos/km"},
+	}
+	if hours {
+		values = []app.KPIValueView{
+			{IndicatorID: "IND-005", NamePT: "Consumo por hora (L/h)", Unit: "L/h"},
+			{IndicatorID: "IND-007", NamePT: "Custo de combustível por hora", Unit: "centavos/h"},
+		}
 	}
 	for i := range values {
 		v := &values[i]
@@ -196,7 +172,12 @@ func consumptionValues(cons intel.ConsumptionSummary, excluded int) []app.KPIVal
 		v.ApprovedCount, v.ExcludedCount = cons.SampleCount, excluded
 		v.SampleSmall, v.MethodVersion = cons.SmallSample, intel.KPIVersion
 	}
-	if cons.Status == "COMPUTED" {
+	if cons.Status == "COMPUTED" && hours {
+		values[0].ValueRational, values[0].DisplayValue = cons.LitresPerHourRat, cons.LitresPerHour2DP
+		values[0].Numerator, values[0].Denominator = cons.QuantityMilli, cons.HourSeconds
+		values[1].DisplayValue = strconv.FormatInt(cons.CentsPerHourRounded, 10)
+		values[1].Numerator, values[1].Denominator = cons.CostCentavos, cons.HourSeconds
+	} else if cons.Status == "COMPUTED" {
 		values[0].ValueRational, values[0].DisplayValue = cons.KmPerUnitRat, cons.KmPerUnit2DP
 		values[0].Numerator, values[0].Denominator = cons.DistanceM, cons.QuantityMilli
 		values[1].DisplayValue = cons.LitresPer100Km2DP

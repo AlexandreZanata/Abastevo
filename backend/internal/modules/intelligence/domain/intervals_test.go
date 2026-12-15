@@ -66,3 +66,36 @@ func TestDistanceCostRefusesOverflowAndSkipsEmptySamples(t *testing.T) {
 		t.Fatal("invalid samples entered the evidence count", got)
 	}
 }
+
+func TestClosedHourIntervalsKeepTimeAndDistanceSeparate(t *testing.T) {
+	first := FuelMeasurement{AssetID: "machine", Product: "DIESEL_S10", Unit: "L", Segment: "hours", Approved: true, Valid: true, SingleTank: true, Compatible: true, Full: true, Reading: 7200, Quantity: 60000, Cents: 45000, HourMeter: true}
+	partial := first
+	partial.Reading, partial.Full, partial.Quantity, partial.Cents = 9000, false, 5000, 3245
+	last := first
+	last.Reading, last.InPeriod, last.Quantity, last.Cents = 14400, true, 15000, 9735
+	events := []FuelMeasurement{first, partial, last}
+	hours, excluded := ClosedHourIntervals(events)
+	if len(hours) != 1 || excluded != 0 || hours[0].HourSeconds != 7200 || hours[0].DistanceM != 0 || hours[0].QuantityMilli != 20000 || hours[0].CostCentavos != 12980 {
+		t.Fatal("invalid hour-meter interval", hours, excluded)
+	}
+	if got := ComputeHourConsumption(hours); got.Status != "COMPUTED" || got.LitresPerHour2DP != "10.00" || got.CentsPerHourRounded != 6490 {
+		t.Fatal("hour consumption or cost", got)
+	}
+	if distance, _ := ClosedIntervals(events); len(distance) > 0 {
+		t.Fatal("hours included in kilometres")
+	}
+	partial.HourMeter = false
+	if v, n := ClosedHourIntervals([]FuelMeasurement{first, partial, last}); len(v) != 0 || n != 1 {
+		t.Fatal("distance purchase silently skipped")
+	}
+	const max = 1<<63 - 1
+	for _, v := range [][]RatioInterval{
+		{{Product: first.Product, HourSeconds: 1, QuantityMilli: 1, CostCentavos: max}},
+		{hours[0], {Product: "ETHANOL", HourSeconds: 600, QuantityMilli: 5000}},
+		{hours[0], {Product: first.Product, HourSeconds: max, QuantityMilli: 1}},
+	} {
+		if got := ComputeHourConsumption(v); got.Status != "INSUFFICIENT_DATA" || got.Reason != ReasonMethodUnsupported {
+			t.Fatal("unreliable hour ratio", got)
+		}
+	}
+}

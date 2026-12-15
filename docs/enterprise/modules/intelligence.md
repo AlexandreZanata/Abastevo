@@ -28,6 +28,12 @@ For the onboarding journey the `kpi.dashboard.read` organization overview can in
 - Mission counts require `trip.mission.manage`. A completion requires the recorded `COMPLETE` transition from a linked trip. Elapsed time starts at organization creation and ends at the earliest such server confirmation, including any delay before offline synchronization. Until completion, the elapsed value is omitted.
 - Sync counts use each acknowledged operation once. They cover mission responses, trips, meter readings, purchases and direct expenses only when their management or review permission covers the organization. Device retries without a server receipt and GPS tracks are excluded. Accepted, rejected and sent-for-review totals reflect the original acknowledgement. Open review counts and IND-015 require an authorized trip or meter queue and exclude resolved items. These counts disclose no operation, person, device, location or document identifiers.
 
+### Observed usage and hour-meter consumption
+
+IND-017 and IND-018 use the current valid readings of the selected organization or asset. Each unit window uses the asset's effective unit assignment at the instant of each reading. Separate assignments to the same unit have separate windows. Readings without a known unit cannot be attributed to a unit. The reporting dates use the unit time zone, falling back to the organization zone. At least two distinct observed instants are needed per window. Usage follows the segment chain in [fleet §10.3](fleet.md#103-usage-formulas). A final reading missing from a replacement yields `METER_GAP` across that boundary. The overview sums eligible windows and counts exclusions. No window crosses another unit's assignment.
+
+IND-005 and IND-007 use the same approved full-fill rules as IND-003, with seconds from a single hour-meter segment. The server sends litres per hour with two decimals and centavos per hour as an integer. A missing, pending or incompatible purchase invalidates the span. Distance and operating time never share a denominator.
+
 ## 1. Purpose
 
 Managers need to know what the fleet costs and consumes, where a record deserves a second look, and how to take the data out of the system. This module turns approved facts into figures with a stated method, raises differences for human review without accusing anyone, and produces files that say what they contain. The expected result is that every number can be traced to its records and its method, every missing input is shown as missing, and every finding ends with a justified human decision.
