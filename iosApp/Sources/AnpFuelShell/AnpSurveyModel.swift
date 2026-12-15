@@ -296,7 +296,7 @@ public final class AnpSurveyModel: ObservableObject {
     /// Weekly automatic refresh on foreground, Wi-Fi only (Android periodic `SyncWorker`).
     public func automaticSyncIfDue(now: Date = Date()) {
         guard let host, !host.isOfflineSimulation, !isSyncing, !isLoadingCatalog,
-              host.snapshot.termsAccepted, host.snapshot.onboardingCompleted, !manifests.isEmpty else { return }
+              host.hasAcceptedTerms, host.snapshot.onboardingCompleted, !manifests.isEmpty else { return }
         let state = service.store.loadState()
         guard AnpOfficialRules.shouldRunAutomaticCheck(
             lastCheckEpochSeconds: state.lastCatalogCheckEpochSeconds, nowEpochSeconds: Int64(now.timeIntervalSince1970)

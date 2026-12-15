@@ -18,6 +18,9 @@ public struct AppValidationError: LocalizedError {
 @MainActor
 public final class AppStateViewModel: ObservableObject {
     @Published public var snapshot: PersistedAppSnapshot
+    @Published private(set) var acceptedTerms: TermsAcceptance?
+    @Published private(set) var termsDocumentsChanged = false
+    var hasAcceptedTerms: Bool { acceptedTerms != nil }
     @Published private(set) var skippedSetup = false
     @Published private(set) var followedCity: Municipality?
     private var previousCityCode: String?
@@ -158,7 +161,7 @@ public final class AppStateViewModel: ObservableObject {
         client: httpClient, authFlow: authFlow,
         signer: { [weak self] in self?.premiumRequestSigner() },
         isOffline: { [weak self] in self?.isOfflineSimulation ?? true },
-        isAuthenticating: { [weak self] in self?.isAuthWorking ?? true },
+        isAuthenticating: { [weak self] in self?.hasAcceptedTerms != true || self?.isAuthWorking == true },
         onStatus: { [weak self] status, account, origin in
             self?.ledger.applyPremiumStatus(status, accountId: account, origin: origin)
         }
@@ -175,6 +178,10 @@ public final class AppStateViewModel: ObservableObject {
 
     public init(store: IosLocalStore = IosLocalStore()) {
         self.store = store
+        let record = store.readTerms()
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        self.acceptedTerms = record?.isCurrent(nowMillis: now) == true ? record : nil
+        self.termsDocumentsChanged = record?.documentsChanged == true
         let continuousLocation = ActiveNavigationLocation()
         self.navigation = NavigationCoordinator(location: continuousLocation)
         self.driverGPS = DriverGpsCoordinator(location: continuousLocation)
@@ -218,22 +225,35 @@ public final class AppStateViewModel: ObservableObject {
         self.publicReadCache = PublicReadCache()
         self.enterprise = EnterpriseCoordinator(sessions: AuthFlowSessionSource(flow: authFlow), identity: identity)
         _ = self.photoFlow.sweepExpired()
-        rehydrateAuth()
-        reloadCityData()
         identityRelay = identity.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }
         identity.isOfflineProbe = { [weak self] in
-            self?.isOfflineSimulation ?? false
+            self?.hasAcceptedTerms != true || self?.isOfflineSimulation == true
         }
         enterprise.isOfflineProbe = { [weak self] in
-            self?.isOfflineSimulation ?? false
+            self?.hasAcceptedTerms != true || self?.isOfflineSimulation == true
         }
-        identity.start()
-        premiumStore.start()
         anpSurvey.attach(self)
-        evCatalog.attach(self)
         anpSurvey.$weekLabel.assign(to: &$surveyWeekTitle)
+        if hasAcceptedTerms { resumeAfterAcceptance() }
+    }
+
+    private var servicesStarted = false
+
+    private func resumeAfterAcceptance() {
+        guard hasAcceptedTerms else { return }
+        rehydrateAuth()
+        reloadCityData()
+        if servicesStarted {
+            identity.dispatchPending()
+            premiumStore.foregrounded()
+        } else {
+            servicesStarted = true
+            identity.start()
+            premiumStore.start()
+            evCatalog.attach(self)
+        }
     }
 
     public var selectedMunicipality: Municipality? { municipalityCatalog.municipality(code: snapshot.selectedMunicipalityCode) }
@@ -322,9 +342,53 @@ public final class AppStateViewModel: ObservableObject {
 
     // MARK: - Terms & Onboarding
 
-    public func acceptTerms() {
-        snapshot.termsAccepted = true
-        persist()
+    func acceptTerms(ticked: Bool) -> Bool {
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        guard acceptedTerms == nil, let saved = store.acceptTerms(ticked: ticked, nowMillis: now),
+              saved.isCurrent(nowMillis: now) else { return false }
+        termsDocumentsChanged = false
+        acceptedTerms = saved
+        resumeAfterAcceptance()
+        anpSurvey.automaticSyncIfDue()
+        return true
+    }
+
+    func revokeTerms() -> Bool {
+        guard store.revokeTerms() else { return false }
+        closeTermsGate(changed: false)
+        return true
+    }
+
+    func recheckTerms() {
+        guard hasAcceptedTerms else { return }
+        let saved = store.readTerms()
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        if let saved, saved.isCurrent(nowMillis: now) {
+            if acceptedTerms != saved { acceptedTerms = saved }
+        } else {
+            closeTermsGate(changed: saved?.documentsChanged == true)
+        }
+    }
+
+    private func closeTermsGate(changed: Bool) {
+        termsDocumentsChanged = changed
+        acceptedTerms = nil
+        activeSheet = nil
+        selectedStation = nil
+        navigation.stop()
+        driverGPS.stop()
+        navigationDestination = nil
+        directoryRead?.cancel()
+        communityRead?.cancel()
+        cityReadGeneration = UUID()
+        anpSurvey.cancelSync()
+        premiumStore.invalidate()
+        trainingConsent.backgrounded()
+        driverAccounting.backgrounded()
+        explorePath = NavigationPath()
+        communityPath = NavigationPath()
+        mapPath = NavigationPath()
+        profilePath = NavigationPath()
     }
 
     /// Publish a preference only after its atomic write succeeds.

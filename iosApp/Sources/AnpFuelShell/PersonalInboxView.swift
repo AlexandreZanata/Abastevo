@@ -217,7 +217,7 @@ extension PersonalInboxModel {
     nonisolated static let refreshIdentifier = "com.anpfuel.app.personal-inbox"
 
     func schedule(on host: AppStateViewModel) {
-        guard host.snapshot.termsAccepted, !host.isOfflineSimulation, host.currentAccountIdOrNil != nil else { return }
+        guard host.hasAcceptedTerms, !host.isOfflineSimulation, host.currentAccountIdOrNil != nil else { return }
         enqueueRefresh()
     }
 
@@ -229,7 +229,7 @@ extension PersonalInboxModel {
     }
 
     func runScheduledRefresh(on host: AppStateViewModel) async {
-        guard host.snapshot.termsAccepted, !host.isOfflineSimulation else { return }
+        guard host.hasAcceptedTerms, !host.isOfflineSimulation else { return }
         guard UIApplication.shared.isProtectedDataAvailable else { enqueueRefresh(); return }
         guard host.currentAccountIdOrNil != nil else { return }
         enqueueRefresh()

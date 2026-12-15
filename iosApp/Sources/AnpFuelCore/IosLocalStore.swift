@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 /// Offline-first local persistence (backup-excluded per SEC05-D) and complete
 /// Brazilian seed catalog synchronized with `main`.
@@ -187,5 +188,96 @@ public final class IosLocalStore {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? mutableUrl.setResourceValues(values)
+    }
+}
+
+/// B-BR-TA01..06. Change both identifiers with the published documents and Android PublishedLegalDocuments.
+public struct TermsAcceptance: Equatable, Sendable {
+    public static let currentTerms = "2026-11"
+    public static let currentPrivacy = "1.0"
+    public let termsVersion: String
+    public let privacyVersion: String
+    public let acceptedAtMillis: Int64
+
+    public var documentsChanged: Bool {
+        termsVersion != Self.currentTerms || privacyVersion != Self.currentPrivacy
+    }
+
+    public func isCurrent(nowMillis: Int64) -> Bool {
+        guard nowMillis > 0, acceptedAtMillis > 0, !documentsChanged else { return false }
+        return acceptedAtMillis <= nowMillis || acceptedAtMillis - nowMillis <= 600_000
+    }
+
+    static func record(ticked: Bool, nowMillis: Int64) -> TermsAcceptance? {
+        guard ticked, nowMillis > 0 else { return nil }
+        return Self(termsVersion: currentTerms, privacyVersion: currentPrivacy, acceptedAtMillis: nowMillis)
+    }
+
+    static func decode(_ data: Data) -> TermsAcceptance? {
+        func valid(_ version: String) -> Bool {
+            (1...32).contains(version.utf8.count) && version.utf8.allSatisfy { (33...126).contains($0) }
+        }
+        guard data.count <= 512,
+              let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              Set(body.keys) == ["terms_version", "privacy_version", "accepted_at"],
+              let terms = body["terms_version"] as? String, valid(terms),
+              let privacy = body["privacy_version"] as? String, valid(privacy),
+              let instant = body["accepted_at"] as? NSNumber, CFGetTypeID(instant) != CFBooleanGetTypeID(),
+              !["d", "f"].contains(String(cString: instant.objCType)), instant.int64Value > 0,
+              NSNumber(value: instant.int64Value) == instant else { return nil }
+        return Self(termsVersion: terms, privacyVersion: privacy, acceptedAtMillis: instant.int64Value)
+    }
+}
+
+public extension IosLocalStore {
+    /// Separate from the v3 snapshot. Its legacy Boolean proves neither a date nor a document version.
+    private var termsURL: URL { fileUrl.deletingLastPathComponent().appendingPathComponent("terms-acceptance-v1.json") }
+
+    private func readTermsLocked() -> TermsAcceptance? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: termsURL.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let handle = try? FileHandle(forReadingFrom: termsURL) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: 513) else { return nil }
+        return TermsAcceptance.decode(data)
+    }
+
+    func readTerms() -> TermsAcceptance? {
+        lock.lock()
+        defer { lock.unlock() }
+        return readTermsLocked()
+    }
+
+    func acceptTerms(ticked: Bool, nowMillis: Int64) -> TermsAcceptance? {
+        guard let record = TermsAcceptance.record(ticked: ticked, nowMillis: nowMillis) else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            let data = try JSONSerialization.data(withJSONObject: [
+                "terms_version": record.termsVersion, "privacy_version": record.privacyVersion,
+                "accepted_at": record.acceptedAtMillis
+            ] as [String: Any], options: [.sortedKeys])
+            try data.write(to: termsURL, options: .atomic)
+            Self.excludeFromBackup(termsURL)
+            guard readTermsLocked() == record else { return nil }
+            return record
+        } catch {
+            return nil
+        }
+    }
+
+    func revokeTerms() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            let attributes = try FileManager.default.attributesOfItem(atPath: termsURL.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular else { return false }
+            try FileManager.default.removeItem(at: termsURL)
+            return !FileManager.default.fileExists(atPath: termsURL.path)
+        } catch let failure as CocoaError where failure.code == .fileReadNoSuchFile || failure.code == .fileNoSuchFile {
+            return true
+        } catch {
+            return false
+        }
     }
 }

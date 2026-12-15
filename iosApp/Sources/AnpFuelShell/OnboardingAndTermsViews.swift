@@ -6,85 +6,153 @@ public struct TermsGateView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @State private var hasReadSummary = false
 
-    private static let termsURL = URL(string: "https://abastevo.com.br/termos/")
-    private static let privacyURL = URL(string: "https://abastevo.com.br/privacidade/")
+    @State private var declined = false
+    @State private var saveFailed = false
 
     public var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 12) {
-                        Text(String(localized: "onboarding.brand_initial"))
-                            .font(.system(size: 28, weight: .black, design: .rounded))
-                            .foregroundStyle(AbastevoTheme.accentDark)
-                            .frame(width: 48, height: 48)
-                            .background(AbastevoTheme.ink)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(String(localized: "brand.name"))
-                                .font(.title2.bold())
-                            Text(String(localized: "onboarding.tagline"))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    EnergiaCard {
-                        Text(String(localized: "android.terms_gate_title"))
+                    if declined {
+                        Text(String(localized: "terms.declined"))
                             .font(.headline)
-                        Text(String(localized: "onboarding.separate_sources"))
-                            .font(.body)
-                        Label(String(localized: "onboarding.official_separate"), systemImage: "checkmark.seal.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(.blue)
-                        Label(String(localized: "onboarding.no_paid_ranking"), systemImage: "shield.checkered")
-                            .font(.subheadline)
-                            .foregroundStyle(AbastevoTheme.accentLight)
-                        Label(String(localized: "onboarding.location"), systemImage: "location.fill")
-                            .font(.subheadline)
-                        Label(String(localized: "onboarding.photo_retention"), systemImage: "clock.arrow.circlepath")
-                            .font(.subheadline)
+                            .accessibilityAddTraits(.isHeader)
+                        Button(String(localized: "terms.review_again")) { declined = false }
+                            .buttonStyle(.borderedProminent)
+                            .tint(AbastevoTheme.ink)
+                    } else {
+                        termsContent
                     }
-
-                    EnergiaCard {
-                        Text(String(localized: "onboarding.terms_title"))
-                            .font(.headline)
-                        Text(String(localized: "onboarding.operator_summary"))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        if let termsURL = Self.termsURL {
-                            Link(String(localized: "android.terms_gate_read_terms"), destination: termsURL)
-                                .font(.footnote.bold())
-                        }
-                        if let privacyURL = Self.privacyURL {
-                            Link(String(localized: "android.terms_gate_read_privacy"), destination: privacyURL)
-                                .font(.footnote.bold())
-                        }
-                    }
-
-                    Toggle(String(localized: "android.terms_gate_check"), isOn: $hasReadSummary)
-                        .font(.subheadline)
-                    Text(String(localized: "android.terms_gate_optional_note"))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-
-                    Button {
-                        IosHaptics.success()
-                        viewModel.acceptTerms()
-                    } label: {
-                        Text(String(localized: "android.terms_gate_accept"))
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
-                    .disabled(!hasReadSummary)
                 }
+                .frame(maxWidth: 640, alignment: .leading)
                 .padding(20)
             }
             .navigationTitle(String(localized: "onboarding.terms_navigation"))
         }
+    }
+
+    @ViewBuilder
+    private var termsContent: some View {
+        HStack(spacing: 12) {
+            Text(String(localized: "onboarding.brand_initial"))
+                .font(.system(size: 28, weight: .black, design: .rounded))
+                .foregroundStyle(AbastevoTheme.accentDark)
+                .frame(width: 48, height: 48)
+                .background(AbastevoTheme.ink)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "brand.name"))
+                    .font(.title2.bold())
+                Text(String(localized: "onboarding.tagline"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+
+        EnergiaCard {
+            Text(String(localized: "android.terms_gate_title"))
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.terms_gate_intro"))
+            if viewModel.termsDocumentsChanged {
+                Text(String(localized: "android.terms_gate_changed")).bold()
+            }
+            Label(String(localized: "android.terms_gate_point_purpose"), systemImage: "fuelpump")
+            Label(String(localized: "android.terms_gate_point_community"), systemImage: "person.2")
+            Label(String(localized: "android.terms_gate_point_privacy"), systemImage: "lock.shield")
+        }
+        EnergiaCard {
+            Text(String(localized: "onboarding.terms_title")).font(.headline)
+            Text(String(localized: "onboarding.operator_summary")).font(.footnote).foregroundStyle(.secondary)
+            TermsDocumentLinks(includeDeletion: false)
+            Text(TermsDocumentLinks.versions(TermsAcceptance.currentTerms, TermsAcceptance.currentPrivacy))
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+
+        Toggle(String(localized: "android.terms_gate_check"), isOn: $hasReadSummary)
+            .onChange(of: hasReadSummary) { _, checked in if checked { saveFailed = false } }
+        Text(String(localized: "android.terms_gate_optional_note"))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        if saveFailed {
+            TermsFailureText(message: String(localized: "android.terms_gate_failed"))
+        }
+        Button {
+            let ticked = hasReadSummary
+            hasReadSummary = false
+            if viewModel.acceptTerms(ticked: ticked) {
+                IosHaptics.success()
+            } else {
+                saveFailed = true
+            }
+        } label: {
+            Text(String(localized: "android.terms_gate_accept"))
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(AbastevoTheme.ink)
+        .disabled(!hasReadSummary)
+        Button {
+            hasReadSummary = false
+            saveFailed = false
+            declined = true
+        } label: {
+            Text(String(localized: "terms.decline")).frame(maxWidth: .infinity, minHeight: 44)
+        }
+    }
+}
+
+private struct TermsFailureText: View {
+    let message: String
+    @AccessibilityFocusState private var focused: Bool
+
+    var body: some View {
+        Text(message).foregroundStyle(AbastevoTheme.errorRed)
+            .textSelection(.enabled)
+            .accessibilityFocused($focused)
+            .onAppear { focused = true }
+    }
+}
+
+private struct TermsDocumentLinks: View {
+    @Environment(\.openURL) private var openURL
+    @State private var failedAddress: String?
+    let includeDeletion: Bool
+
+    static func versions(_ terms: String, _ privacy: String) -> String {
+        String(format: String(localized: "android.terms_gate_versions"), terms, privacy)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            document(String(localized: "android.terms_gate_read_terms"), "https://abastevo.com.br/termos/")
+            document(String(localized: "android.terms_gate_read_privacy"), "https://abastevo.com.br/privacidade/")
+            if includeDeletion {
+                document(String(localized: "android.privacy_external_deletion"), "https://abastevo.com.br/excluir-conta/")
+            }
+            if let failedAddress {
+                TermsFailureText(message: String(format: String(localized: "android.terms_gate_open_failed"), failedAddress))
+            }
+        }
+    }
+
+    private func document(_ title: String, _ address: String) -> some View {
+        Button {
+            failedAddress = nil
+            guard let url = URL(string: address) else {
+                failedAddress = address
+                return
+            }
+            openURL(url) { accepted in
+                if !accepted { failedAddress = address }
+            }
+        } label: {
+            Label(title, systemImage: "arrow.up.right.square")
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+        .accessibilityAddTraits(.isLink)
     }
 }
 
@@ -394,29 +462,65 @@ extension View {
 
 public struct PrivacyDocumentSheet: View {
     @Environment(\.dismiss) private var dismiss
-
-    private static let privacyURL = URL(string: "https://abastevo.com.br/privacidade/")
+    @ObservedObject var viewModel: AppStateViewModel
+    @State private var confirming = false
+    @State private var removalFailed = false
 
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(String(localized: "privacy.policy_title"))
-                        .font(.title3.bold())
-                    Text(String(localized: "privacy.controller"))
-                        .font(.subheadline.bold())
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(String(localized: "privacy.controller")).font(.subheadline.bold())
                     Text(String(localized: "privacy.policy_summary"))
-                        .font(.body)
-                    if let privacyURL = Self.privacyURL {
-                        Link(String(localized: "android.privacy_full_policy"), destination: privacyURL)
+                    if let record = viewModel.acceptedTerms {
+                        acceptanceCard(record)
+                    }
+                    EnergiaCard {
+                        Text(String(localized: "android.privacy_rights_heading"))
+                            .font(.headline).accessibilityAddTraits(.isHeader)
+                        Text(String(localized: "android.privacy_rights_body")).textSelection(.enabled)
+                        Button(String(localized: "privacy.ocr_consent")) {
+                            viewModel.activeSheet = .trainingConsent
+                        }
                     }
                 }
+                .frame(maxWidth: 640, alignment: .leading)
                 .padding(20)
             }
+            .navigationTitle(String(localized: "privacy.policy_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.feed_close")) { dismiss() }
                 }
+            }
+            .alert(String(localized: "android.terms_revoke_title"), isPresented: $confirming) {
+                Button(String(localized: "android.terms_revoke_confirm"), role: .destructive) {
+                    removalFailed = !viewModel.revokeTerms()
+                }
+                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            } message: {
+                Text(String(localized: "android.terms_revoke_body"))
+            }
+        }
+    }
+
+    private func acceptanceCard(_ record: TermsAcceptance) -> some View {
+        let local = Date(timeIntervalSince1970: TimeInterval(record.acceptedAtMillis) / 1_000)
+            .formatted(date: .abbreviated, time: .shortened)
+        return EnergiaCard {
+            Text(String(localized: "android.terms_record_heading"))
+                .font(.headline).accessibilityAddTraits(.isHeader)
+            Text(String(format: String(localized: "android.terms_record_accepted"), local))
+            Text(TermsDocumentLinks.versions(record.termsVersion, record.privacyVersion))
+                .font(.footnote).foregroundStyle(.secondary)
+            TermsDocumentLinks(includeDeletion: true)
+            Button(String(localized: "android.terms_revoke"), role: .destructive) {
+                removalFailed = false
+                confirming = true
+            }
+            .buttonStyle(.bordered)
+            if removalFailed {
+                TermsFailureText(message: String(localized: "android.terms_revoke_failed"))
             }
         }
     }

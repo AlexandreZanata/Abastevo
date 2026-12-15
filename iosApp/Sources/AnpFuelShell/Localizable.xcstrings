@@ -45263,6 +45263,59 @@
       },
       "comment": "Android resource: privacy_digest"
     },
+    "android.privacy_external_deletion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account and data deletion on the website"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir conta e dados pelo site"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar cuenta y datos en el sitio web"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto und Daten auf der Website löschen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le compte et les données sur le site"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウェブサイトでアカウントとデータを削除"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить аккаунт и данные на сайте"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在网站上删除账号和数据"
+          }
+        }
+      }
+    },
     "android.privacy_finish_reading": {
       "extractionState": "manual",
       "localizations": {
@@ -45316,60 +45369,6 @@
         }
       },
       "comment": "Android resource: privacy_finish_reading"
-    },
-    "android.privacy_full_policy": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Read the full privacy policy"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ler a política de privacidade completa"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leer la política de privacidad completa"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vollständige Datenschutzerklärung lesen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lire la politique de confidentialité complète"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "プライバシーポリシー全文を読む"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Читать полную политику конфиденциальности"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "阅读完整隐私政策"
-          }
-        }
-      },
-      "comment": "Android resource: privacy_full_policy"
     },
     "android.privacy_modal_hint": {
       "extractionState": "manual",
@@ -59316,6 +59315,59 @@
       },
       "comment": "Android resource: terms_gate_accept"
     },
+    "android.terms_gate_changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The documents changed since your last acceptance. Read and accept them again to continue."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os documentos foram atualizados desde o seu último aceite. Leia e aceite novamente para continuar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los documentos se actualizaron desde tu última aceptación. Léelos y acéptalos de nuevo para continuar."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Dokumente wurden seit Ihrer letzten Zustimmung aktualisiert. Bitte lesen und akzeptieren Sie sie erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les documents ont été mis à jour depuis votre dernière acceptation. Lisez-les et acceptez-les à nouveau pour continuer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回の同意以降に文書が更新されました。続けるにはもう一度読んで同意してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Документы обновились с момента вашего последнего согласия. Прочитайте и примите их снова, чтобы продолжить."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自您上次接受以来,文件已更新。请重新阅读并接受后继续。"
+          }
+        }
+      }
+    },
     "android.terms_gate_check": {
       "extractionState": "manual",
       "localizations": {
@@ -59370,6 +59422,165 @@
       },
       "comment": "Android resource: terms_gate_check"
     },
+    "android.terms_gate_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The acceptance could not be recorded on this device. Try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível registrar o aceite neste aparelho. Tente novamente."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo registrar la aceptación en este dispositivo. Inténtalo de nuevo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Zustimmung konnte auf diesem Gerät nicht gespeichert werden. Bitte erneut versuchen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'enregistrer l'acceptation sur cet appareil. Réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末に同意を記録できませんでした。もう一度お試しください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить согласие на этом устройстве. Повторите попытку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在此设备上记录接受。请重试。"
+          }
+        }
+      }
+    },
+    "android.terms_gate_intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use Abastevo, read and accept the Terms of Use and the Privacy Policy."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para usar o Abastevo, leia e aceite os Termos de Uso e a Política de Privacidade."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para usar Abastevo, lee y acepta los Términos de Uso y la Política de Privacidad."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um Abastevo zu nutzen, lesen und akzeptieren Sie die Nutzungsbedingungen und die Datenschutzerklärung."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour utiliser Abastevo, lisez et acceptez les Conditions d'utilisation et la Politique de confidentialité."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo を使うには、利用規約とプライバシーポリシーを読んで同意してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы пользоваться Abastevo, прочитайте и примите Условия использования и Политику конфиденциальности."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要使用 Abastevo,请阅读并接受《使用条款》和《隐私政策》。"
+          }
+        }
+      }
+    },
+    "android.terms_gate_open_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The browser could not be opened. Open this address in your browser: %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir o navegador. Acesse este endereço no seu navegador: %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo abrir el navegador. Abre esta dirección en tu navegador: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Browser konnte nicht geöffnet werden. Öffnen Sie diese Adresse im Browser: %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'ouvrir le navigateur. Ouvrez cette adresse dans votre navigateur : %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラウザを開けませんでした。次のアドレスをブラウザで開いてください: %1$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть браузер. Откройте этот адрес в браузере: %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开浏览器。请在浏览器中访问此地址:%1$@"
+          }
+        }
+      }
+    },
     "android.terms_gate_optional_note": {
       "extractionState": "manual",
       "localizations": {
@@ -59423,6 +59634,165 @@
         }
       },
       "comment": "Android resource: terms_gate_optional_note"
+    },
+    "android.terms_gate_point_community": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices, photos, ratings and comments you send must be real and follow the community rules and moderation."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preços, fotos, avaliações e comentários que você enviar devem ser reais e seguem as regras da comunidade e a moderação."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los precios, fotos, valoraciones y comentarios que envíes deben ser reales y siguen las reglas de la comunidad y la moderación."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preise, Fotos, Bewertungen und Kommentare, die Sie senden, müssen echt sein und folgen den Community-Regeln und der Moderation."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les prix, photos, avis et commentaires que vous envoyez doivent être réels et suivent les règles de la communauté et la modération."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信する価格・写真・評価・コメントは実際のものでなければならず、コミュニティのルールとモデレーションに従います。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цены, фото, оценки и комментарии, которые вы отправляете, должны быть настоящими и подчиняются правилам сообщества и модерации."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您提交的价格、照片、评价和评论必须真实,并遵守社区规则和审核。"
+          }
+        }
+      }
+    },
+    "android.terms_gate_point_privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Privacy Policy explains which data is processed, why, and how to exercise your rights."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Política de Privacidade explica quais dados são tratados, para quê e como exercer seus direitos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Política de Privacidad explica qué datos se tratan, para qué y cómo ejercer tus derechos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datenschutzerklärung erläutert, welche Daten wofür verarbeitet werden und wie Sie Ihre Rechte ausüben."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Politique de confidentialité explique quelles données sont traitées, pourquoi et comment exercer vos droits."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシーポリシーは、どのデータを何のために扱うか、権利の行使方法を説明しています。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Политика конфиденциальности объясняет, какие данные обрабатываются, зачем и как воспользоваться своими правами."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "《隐私政策》说明处理哪些数据、用途以及如何行使您的权利。"
+          }
+        }
+      }
+    },
+    "android.terms_gate_point_purpose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo is a community platform to look up and share fuel prices. It does not sell fuel and is not affiliated with ANP."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Abastevo é uma plataforma comunitária para consultar e compartilhar preços de combustíveis. Não vende combustível e não é afiliado à ANP."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo es una plataforma comunitaria para consultar y compartir precios de combustibles. No vende combustible ni está afiliada a la ANP."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo ist eine Community-Plattform zum Nachschlagen und Teilen von Kraftstoffpreisen. Sie verkauft keinen Kraftstoff und ist nicht mit der ANP verbunden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo est une plateforme communautaire pour consulter et partager les prix des carburants. Elle ne vend pas de carburant et n'est pas affiliée à l'ANP."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo は燃料価格を調べて共有するコミュニティプラットフォームです。燃料の販売は行わず、ANP とは無関係です。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo — общественная платформа для просмотра и публикации цен на топливо. Она не продаёт топливо и не связана с ANP."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastevo 是一个用于查询和分享燃油价格的社区平台。它不销售燃油,也与 ANP 无关联。"
+          }
+        }
+      }
     },
     "android.terms_gate_read_privacy": {
       "extractionState": "manual",
@@ -59585,6 +59955,430 @@
         }
       },
       "comment": "Android resource: terms_gate_title"
+    },
+    "android.terms_gate_versions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of Use: version %1$@ · Privacy Policy: version %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termos de Uso: versão %1$@ · Política de Privacidade: versão %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Términos de Uso: versión %1$@ · Política de Privacidad: versión %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzungsbedingungen: Version %1$@ · Datenschutzerklärung: Version %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditions d'utilisation : version %1$@ · Politique de confidentialité : version %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用規約: バージョン %1$@ · プライバシーポリシー: バージョン %2$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Условия использования: версия %1$@ · Политика конфиденциальности: версия %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用条款:版本 %1$@ · 隐私政策:版本 %2$@"
+          }
+        }
+      }
+    },
+    "android.terms_record_accepted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepted on this device on %1$@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceitos neste aparelho em %1$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceptados en este dispositivo el %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Gerät akzeptiert am %1$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acceptées sur cet appareil le %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ にこの端末で同意済み。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приняты на этом устройстве %1$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已于 %1$@ 在此设备上接受。"
+          }
+        }
+      }
+    },
+    "android.terms_record_heading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of Use and Privacy Policy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termos de Uso e Política de Privacidade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Términos de Uso y Política de Privacidad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzungsbedingungen und Datenschutzerklärung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditions d'utilisation et Politique de confidentialité"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用規約とプライバシーポリシー"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Условия использования и Политика конфиденциальности"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用条款和隐私政策"
+          }
+        }
+      }
+    },
+    "android.terms_revoke": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoke acceptance"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revogar aceite"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revocar aceptación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zustimmung widerrufen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Révoquer l'acceptation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意を取り消す"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отозвать согласие"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销接受"
+          }
+        }
+      }
+    },
+    "android.terms_revoke_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app returns to the terms screen and can only be used after a new acceptance. Your account and server data are not deleted; use account deletion for that."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O app volta para a tela de termos e só pode ser usado depois de um novo aceite. Sua conta e seus dados no servidor não são apagados; para isso use a exclusão de conta."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La app vuelve a la pantalla de términos y solo se puede usar tras una nueva aceptación. Tu cuenta y tus datos en el servidor no se borran; para eso usa la eliminación de cuenta."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die App kehrt zum Bedingungen-Bildschirm zurück und kann erst nach erneuter Zustimmung genutzt werden. Ihr Konto und Ihre Serverdaten werden nicht gelöscht; nutzen Sie dafür die Kontolöschung."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'application revient à l'écran des conditions et ne peut être utilisée qu'après une nouvelle acceptation. Votre compte et vos données sur le serveur ne sont pas supprimés ; utilisez pour cela la suppression du compte."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリは規約画面に戻り、再度同意するまで使用できません。アカウントとサーバー上のデータは削除されません。削除にはアカウント削除を使用してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложение вернётся к экрану условий, и им можно будет пользоваться только после нового согласия. Аккаунт и данные на сервере не удаляются; для этого используйте удаление аккаунта."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用将返回条款页面,只有重新接受后才能使用。您的账户和服务器上的数据不会被删除;如需删除,请使用账户删除。"
+          }
+        }
+      }
+    },
+    "android.terms_revoke_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoke"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revogar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revocar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widerrufen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Révoquer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り消す"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отозвать"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销"
+          }
+        }
+      }
+    },
+    "android.terms_revoke_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The record could not be removed. Try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível remover o registro. Tente novamente."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo eliminar el registro. Inténtalo de nuevo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Eintrag konnte nicht entfernt werden. Bitte erneut versuchen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de supprimer l'enregistrement. Réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録を削除できませんでした。もう一度お試しください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить запись. Повторите попытку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法删除记录。请重试。"
+          }
+        }
+      }
+    },
+    "android.terms_revoke_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoke the acceptance?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revogar o aceite?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Revocar la aceptación?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zustimmung widerrufen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Révoquer l'acceptation ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意を取り消しますか?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отозвать согласие?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销接受?"
+          }
+        }
+      }
     },
     "android.training_consent_regrant": {
       "extractionState": "manual",
@@ -111404,165 +112198,6 @@
         }
       }
     },
-    "onboarding.location": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "For city and proximity checks, GPS runs once on request. Your precise location is never published."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na verificação de cidade e proximidade, o GPS é usado uma vez mediante solicitação. Sua localização precisa nunca é publicada."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para comprobar la ciudad y la cercanía, el GPS se usa una vez cuando lo solicitas. Tu ubicación exacta nunca se publica."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Für Stadt- und Umgebungsprüfungen wird GPS auf Anfrage einmalig genutzt. Dein genauer Standort wird nie veröffentlicht."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pour vérifier la ville et la proximité, le GPS est utilisé une fois sur demande. Votre position exacte n’est jamais publiée."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "都市や近接の確認では、要求時に一度だけGPSを使用します。正確な位置情報が公開されることはありません。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для проверки города и близости GPS используется однократно по запросу. Ваше точное местоположение не публикуется."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "验证城市和距离时，仅在你发出请求后使用一次 GPS。你的精确位置不会公开。"
-          }
-        }
-      }
-    },
-    "onboarding.no_paid_ranking": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Payment never affects trust or station ranking."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sem ranking pago: pagamento nunca altera confiança ou posição de postos."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El pago nunca afecta la confianza ni la posición de las estaciones."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zahlungen wirken sich nicht auf das Vertrauen oder die Rangfolge von Tankstellen aus."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les paiements n’affectent jamais la confiance ni le classement des stations."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "支払いが信頼性や給油所の順位に影響を与えることはありません。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Оплата не влияет на доверие или рейтинг АЗС."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "付款不会影响信任度或加油站排名。"
-          }
-        }
-      }
-    },
-    "onboarding.official_separate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Official ANP data and community prices are always shown separately."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dados oficiais da ANP nunca se misturam com preços da comunidade."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los datos oficiales de la ANP y los precios de la comunidad siempre se muestran por separado."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offizielle ANP-Daten und Community-Preise werden immer getrennt angezeigt."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les données officielles de l’ANP et les prix de la communauté sont toujours affichés séparément."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ANPの公式データとコミュニティ価格は常に分けて表示します。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Официальные данные ANP и цены сообщества всегда отображаются отдельно."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ANP 官方数据和社区价格始终分开显示。"
-          }
-        }
-      }
-    },
     "onboarding.operator_summary": {
       "extractionState": "manual",
       "localizations": {
@@ -111612,112 +112247,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "运营方：ZAFLAS INOVA SIMPLES (I.S.)，CNPJ 67.852.667/0001-93。免费账号为可选项。你可以匿名离线查看价格、地图和历史记录。"
-          }
-        }
-      }
-    },
-    "onboarding.photo_retention": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Submitted photos expire on this device after 24 hours and are excluded from cloud backups."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos enviadas expiram localmente em 24 horas e nunca vão para backup em nuvem."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las fotos enviadas caducan en este dispositivo a las 24 horas y quedan fuera de las copias en la nube."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gesendete Fotos laufen auf dem Gerät nach 24 Stunden ab und sind von Cloud-Backups ausgeschlossen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les photos envoyées expirent sur cet appareil après 24 heures et sont exclues des sauvegardes dans le cloud."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "送信した写真は端末上で24時間後に期限切れとなり、クラウドバックアップの対象外です。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отправленные фото удаляются с устройства через 24 часа и не попадают в облачные резервные копии."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提交的照片在此设备上保留 24 小时，不纳入云备份。"
-          }
-        }
-      }
-    },
-    "onboarding.separate_sources": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abastevo shows official ANP data and community observations separately, with clear sources and free access."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O abastevo reúne dados oficiais da ANP e observações enviadas pela comunidade de forma separada, transparente e gratuita."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abastevo muestra por separado los datos oficiales de la ANP y las observaciones comunitarias, con fuentes claras y acceso gratuito."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abastevo zeigt offizielle ANP-Daten und Community-Meldungen getrennt, mit klaren Quellen und kostenlosem Zugriff."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abastevo présente séparément les données officielles de l’ANP et les observations de la communauté, avec des sources claires et un accès gratuit."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AbastevoはANPの公式データとコミュニティからの報告を分けて表示し、情報源を明示して無料で提供します。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abastevo отдельно показывает официальные данные ANP и наблюдения сообщества, с указанием источников и бесплатным доступом."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abastevo 分开显示 ANP 官方数据和社区观测记录，明确标注来源并免费提供。"
           }
         }
       }
@@ -120304,6 +120833,165 @@
           "stringUnit": {
             "state": "translated",
             "value": "暂无价格"
+          }
+        }
+      }
+    },
+    "terms.decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I don’t accept"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não aceito"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No acepto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich stimme nicht zu"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je refuse"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意しない"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не принимаю"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不同意"
+          }
+        }
+      }
+    },
+    "terms.declined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You declined the terms. You can close Abastevo or review the documents again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você recusou os termos. Pode fechar o Abastevo ou ler os documentos novamente."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Has rechazado los términos. Puedes cerrar Abastevo o volver a leer los documentos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast die Bedingungen abgelehnt. Du kannst Abastevo schließen oder die Dokumente erneut lesen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez refusé les conditions. Vous pouvez fermer Abastevo ou relire les documents."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用規約に同意しませんでした。Abastevo を閉じるか、文書をもう一度確認できます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы отказались принять условия. Можно закрыть Abastevo или снова прочитать документы."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已拒绝这些条款。你可以关闭 Abastevo 或重新阅读文档。"
+          }
+        }
+      }
+    },
+    "terms.review_again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review documents"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rever documentos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar documentos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumente erneut lesen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relire les documents"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文書を確認する"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочитать документы снова"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新阅读文档"
           }
         }
       }

@@ -30,25 +30,31 @@ public struct AbastevoRootView: View {
 
     public var body: some View {
         Group {
-            if !viewModel.snapshot.termsAccepted {
+            if !viewModel.hasAcceptedTerms {
                 TermsGateView(viewModel: viewModel)
-            } else if !viewModel.snapshot.onboardingCompleted && !viewModel.skippedSetup {
-                OnboardingFlowView(viewModel: viewModel)
             } else {
-                mainFourTabShell
+                Group {
+                    if !viewModel.snapshot.onboardingCompleted && !viewModel.skippedSetup {
+                        OnboardingFlowView(viewModel: viewModel)
+                    } else {
+                        mainFourTabShell
+                    }
+                }
+                .sheet(item: $viewModel.selectedStation) { station in
+                    StationDetailSheetView(viewModel: viewModel, station: station)
+                }
+                .sheet(item: $viewModel.activeSheet) { sheet in
+                    sheetDestination(sheet)
+                }
+                .sheet(item: $viewModel.navigationDestination) { destination in
+                    ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
+                }
             }
-        }
-        .sheet(item: $viewModel.selectedStation) { station in
-            StationDetailSheetView(viewModel: viewModel, station: station)
-        }
-        .sheet(item: $viewModel.activeSheet) { sheet in
-            sheetDestination(sheet)
-        }
-        .sheet(item: $viewModel.navigationDestination) { destination in
-            ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                viewModel.recheckTerms()
+                guard viewModel.hasAcceptedTerms else { return }
                 viewModel.premiumStore.foregrounded()
                 viewModel.driverGPS.verifyOwner()
                 viewModel.navigation.foregrounded()
@@ -64,7 +70,8 @@ public struct AbastevoRootView: View {
                 viewModel.driverAccounting.backgrounded()
             }
         }
-        .task {
+        .task(id: viewModel.hasAcceptedTerms) {
+            guard viewModel.hasAcceptedTerms else { return }
             if scenePhase == .active {
                 viewModel.trainingConsent.foregrounded()
                 viewModel.driverAccounting.foregrounded()
@@ -169,7 +176,7 @@ public struct AbastevoRootView: View {
         case .help:
             HelpSheetView()
         case .privacy:
-            PrivacyDocumentSheet()
+            PrivacyDocumentSheet(viewModel: viewModel)
         }
     }
 }
