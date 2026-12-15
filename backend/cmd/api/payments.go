@@ -17,10 +17,7 @@ import (
 )
 
 const (
-	// payCatalogVersion is the frozen catalog lineage. Production builds
-	// carry zero sellable offers: PAY-01 keeps production prices unresolved
-	// and every sale channel disabled, so checkout always fails closed.
-	payCatalogVersion = "pay-catalog-v1"
+	payCatalogVersion = paydomain.CatalogV1
 	// payConsentVersion mirrors the tested Pix Automático consent text.
 	payConsentVersion = "consent-v1"
 	// payMandateMonths is the default Pix Automático mandate window.
@@ -117,10 +114,7 @@ func composePayments(payments config.PaymentsConfig, pool *pgxpool.Pool, clock f
 		clock = time.Now
 	}
 	store := payadapters.NewStore(pool)
-	catalog, err := paydomain.NewCatalog(payCatalogVersion)
-	if err != nil {
-		catalog = paydomain.Catalog{}
-	}
+	catalog := payments.PersonalCatalog()
 	preflight := payments.Preflight()
 	comp := paymentsComposition{Store: store, Catalog: catalog, Preflight: preflight}
 
@@ -137,7 +131,7 @@ func composePayments(payments config.PaymentsConfig, pool *pgxpool.Pool, clock f
 				Environment: stripeEnv, MerchantID: payments.Stripe.MerchantID,
 				PriceID: payments.Stripe.PriceID, CatalogVersion: catalog.Version,
 				ReturnOrigin:    payments.ReturnOrigin,
-				NewSalesEnabled: payments.Stripe.NewSalesEnabled,
+				NewSalesEnabled: catalog.Offers[paydomain.PremiumMonthlyID].SaleEnabled,
 				LeaseTTL:        payServiceLease,
 			},
 		}

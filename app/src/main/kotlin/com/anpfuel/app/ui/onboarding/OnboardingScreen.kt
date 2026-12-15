@@ -1,75 +1,81 @@
 package com.anpfuel.app.ui.onboarding
 
 import android.Manifest
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.LocalGasStation
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.anpfuel.app.ui.theme.AnpContainerDefaults
-import com.anpfuel.app.ui.designsystem.TextButton
-import com.anpfuel.app.ui.theme.AbastevoSpacing
-import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import com.anpfuel.app.ui.components.AnpScaffold
-import com.anpfuel.app.ui.components.AnpTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.accessibility.headingSemantics
+import com.anpfuel.app.ui.components.AnpScaffold
+import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.GeocodingAttributionFooter
 import com.anpfuel.app.ui.components.LoadingState
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
+import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.app.ui.theme.AbastevoSpacing
+import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
 import com.anpfuel.app.ui.weekpicker.WeekPickerConfirmDialog
-import com.anpfuel.app.ui.weekpicker.WeekPickerContent
-import com.anpfuel.app.ui.weekpicker.WeekPickerUiState
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeek
 import java.time.LocalDate
@@ -147,7 +153,7 @@ fun OnboardingScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun OnboardingContent(
+internal fun OnboardingContent(
     uiState: OnboardingUiState,
     onNextPage: () -> Unit,
     onPreviousPage: () -> Unit,
@@ -165,17 +171,42 @@ private fun OnboardingContent(
     modifier: Modifier = Modifier,
 ) {
     val titleRes = when (uiState.step) {
-        OnboardingStep.INTRO -> R.string.onboarding_title_welcome
+        OnboardingStep.INTRO -> R.string.app_name
         OnboardingStep.LOCATION_PROMPT -> R.string.onboarding_location_top_title
         OnboardingStep.WEEK_PICKER, OnboardingStep.SYNCING -> R.string.week_picker_title
     }
 
+    BackHandler(enabled = uiState.step == OnboardingStep.INTRO && uiState.pageIndex > 0) {
+        onPreviousPage()
+    }
+    val canLeavePicker = uiState.step == OnboardingStep.WEEK_PICKER
+    BackHandler(enabled = canLeavePicker, onBack = onBackToIntro)
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             AnpTopAppBar(
-                title = { Text(text = stringResource(titleRes)) },
-                onNavigateUp = if (uiState.step == OnboardingStep.WEEK_PICKER && !uiState.isLoadingCatalog) {
+                title = {
+                    if (uiState.step == OnboardingStep.INTRO) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
+                        ) {
+                            Image(
+                                painterResource(R.drawable.ic_abastevo_logo),
+                                contentDescription = null,
+                                modifier = Modifier.size(32.dp),
+                            )
+                            Text(
+                                text = stringResource(titleRes).replaceFirstChar { it.titlecase() },
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    } else {
+                        Text(text = stringResource(titleRes))
+                    }
+                },
+                onNavigateUp = if (canLeavePicker) {
                     onBackToIntro
                 } else {
                     null
@@ -190,24 +221,24 @@ private fun OnboardingContent(
     ) { innerPadding ->
         when (uiState.step) {
             OnboardingStep.SYNCING -> {
-                LoadingState(
-                    message = stringResource(R.string.sync_progress_discovering),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                )
+                val week = uiState.pendingWeekSelection?.surveyWeek
+                Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+                    LoadingState(
+                        message = week?.let {
+                            stringResource(
+                                R.string.onboarding_setup_import,
+                                SurveyWeekFormatter.formatRangeCompact(it, LocalConfiguration.current.locales[0]),
+                            )
+                        },
+                        modifier = Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    )
+                }
             }
 
             OnboardingStep.WEEK_PICKER -> {
-                WeekPickerContent(
-                    uiState = WeekPickerUiState(
-                        catalog = uiState.catalog,
-                        isLoadingCatalog = uiState.isLoadingCatalog,
-                        catalogError = uiState.catalogError,
-                        syncError = uiState.error,
-                        showSkipAction = true,
-                    ),
-                    onUseLatestWeek = onUseLatestWeekAndSync,
+                FirstSurveyStep(
+                    state = uiState,
+                    onUseLatest = onUseLatestWeekAndSync,
                     onSelectWeek = onSelectWeek,
                     onRetryCatalog = onRetryCatalog,
                     onRetrySync = onRetrySync,
@@ -235,6 +266,7 @@ private fun OnboardingContent(
 
             OnboardingStep.LOCATION_PROMPT -> {
                 LocationPromptStep(
+                    surveyWeek = uiState.pendingWeekSelection?.surveyWeek,
                     isResolvingLocation = uiState.isResolvingLocation,
                     onUseDeviceLocation = onUseDeviceLocation,
                     onChooseManualLocation = onChooseManualLocation,
@@ -277,40 +309,45 @@ private fun OnboardingIntroContent(
             .collect(onPageSelected)
     }
 
-    Column(
-        modifier = modifier
-            .padding(horizontal = AbastevoSpacing.xl, vertical = AbastevoSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.lg),
-    ) {
-        OnboardingIntroHeader(
-            pageIndex = uiState.pageIndex,
-            pageCount = uiState.pageCount,
-            showSkip = !uiState.isOnLastPage,
-            onSkipIntro = onSkipIntro,
-        )
-
-        HorizontalPager(
-            state = pagerState,
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.TopCenter) {
+        // On short displays let the whole tour scroll, including actions. With enough
+        // room, keep actions anchored while a very long translation scrolls in its page.
+        val fontScale = LocalDensity.current.fontScale
+        val compact = maxHeight < 360.dp * fontScale
+        val scroll = rememberScrollState()
+        LaunchedEffect(uiState.pageIndex) { scroll.scrollTo(0) }
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) { page ->
-            OnboardingPageContent(page = OnboardingPage.entries[page])
+                .widthIn(max = 560.dp)
+                .fillMaxSize()
+                .then(if (compact) Modifier.verticalScroll(scroll) else Modifier)
+                .padding(horizontal = AbastevoSpacing.screenGutter, vertical = AbastevoSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
+        ) {
+            OnboardingIntroHeader(
+                pageIndex = uiState.pageIndex,
+                pageCount = uiState.pageCount,
+                showSkip = !uiState.isOnLastPage,
+                onSkipIntro = onSkipIntro,
+            )
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth().then(
+                    if (compact) Modifier.height(240.dp * fontScale) else Modifier.weight(1f),
+                ),
+            ) { page ->
+                OnboardingPageContent(page = OnboardingPage.entries[page])
+            }
+
+            OnboardingIntroActions(
+                uiState = uiState,
+                onNextPage = onNextPage,
+                onPreviousPage = onPreviousPage,
+                onProceedToWeekPicker = onProceedToWeekPicker,
+                onSkipSync = onSkipSync,
+            )
         }
-
-        OnboardingPageIndicator(
-            pageIndex = uiState.pageIndex,
-            pageCount = uiState.pageCount,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-
-        OnboardingIntroActions(
-            uiState = uiState,
-            onNextPage = onNextPage,
-            onPreviousPage = onPreviousPage,
-            onProceedToWeekPicker = onProceedToWeekPicker,
-            onSkipSync = onSkipSync,
-        )
     }
 }
 
@@ -329,11 +366,17 @@ private fun OnboardingIntroHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.onboarding_step_counter, pageIndex + 1, pageCount),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
+        ) {
+            Text(
+                text = stringResource(R.string.onboarding_step_counter, pageIndex + 1, pageCount),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OnboardingPageIndicator(pageIndex, pageCount)
+        }
         if (showSkip) {
             TextButton(
                 onClick = onSkipIntro,
@@ -346,21 +389,15 @@ private fun OnboardingIntroHeader(
 }
 
 private data class OnboardingPageCopy(
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
     @StringRes val title: Int,
     @StringRes val body: Int,
 )
 
 private fun OnboardingPage.pageCopy(): OnboardingPageCopy = when (this) {
     OnboardingPage.PRICES -> OnboardingPageCopy(
-        icon = Icons.Outlined.LocalGasStation,
-        title = R.string.onboarding_title_prices,
-        body = R.string.onboarding_body_anp_source,
-    )
-    OnboardingPage.MAP -> OnboardingPageCopy(
-        icon = Icons.Outlined.Map,
-        title = R.string.onboarding_title_map,
-        body = R.string.onboarding_body_map,
+        title = R.string.onboarding_compare_title,
+        body = R.string.onboarding_compare_body,
     )
     OnboardingPage.OFFLINE -> OnboardingPageCopy(
         icon = Icons.Outlined.CloudOff,
@@ -370,12 +407,17 @@ private fun OnboardingPage.pageCopy(): OnboardingPageCopy = when (this) {
     OnboardingPage.CONTRIBUTE -> OnboardingPageCopy(
         icon = Icons.Outlined.PhotoCamera,
         title = R.string.onboarding_title_contribute,
-        body = R.string.onboarding_body_contribute,
+        body = R.string.onboarding_community_body,
+    )
+    OnboardingPage.PREMIUM -> OnboardingPageCopy(
+        icon = Icons.Outlined.DirectionsCar,
+        title = R.string.onboarding_premium_title,
+        body = R.string.onboarding_premium_body,
     )
     OnboardingPage.WEEK_CHOICE -> OnboardingPageCopy(
         icon = Icons.Outlined.CalendarMonth,
         title = R.string.onboarding_title_ready,
-        body = R.string.onboarding_body_ready,
+        body = R.string.onboarding_week_body,
     )
 }
 
@@ -384,8 +426,10 @@ private fun OnboardingPageContent(page: OnboardingPage) {
     val copy = page.pageCopy()
     val title = stringResource(copy.title)
     val body = stringResource(copy.body)
-    val titleStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center)
-    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center)
+    val welcome = page == OnboardingPage.PRICES
+    val alignment = if (welcome) TextAlign.Start else TextAlign.Center
+    val titleStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = alignment)
+    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = alignment)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
@@ -408,18 +452,33 @@ private fun OnboardingPageContent(page: OnboardingPage) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (ringSize != null) {
-                OnboardingHero(icon = copy.icon, ringSize = ringSize)
+                if (copy.icon == null) {
+                    Image(
+                        painter = painterResource(R.drawable.home_community_hero),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.CenterEnd,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(ringSize)
+                            .clip(AnpContainerDefaults.containerShape()),
+                    )
+                } else {
+                    OnboardingHero(icon = copy.icon, ringSize = ringSize)
+                }
             }
             Text(
                 text = title,
                 style = titleStyle,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
+                    .fillMaxWidth()
                     .padding(top = AbastevoSpacing.sm)
                     .headingSemantics(),
             )
             Text(
                 text = body,
+                modifier = Modifier.fillMaxWidth(),
                 style = bodyStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -481,7 +540,7 @@ private fun OnboardingPageIndicator(
                     .size(width = width, height = OnboardingDotSize)
                     .background(
                         color = if (selected) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.secondary
                         } else {
                             MaterialTheme.colorScheme.outline
                         },
@@ -504,7 +563,19 @@ private fun OnboardingIntroActions(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
     ) {
-        if (uiState.isOnLastPage) {
+        if (uiState.page == OnboardingPage.PRICES) {
+            Button(onClick = onProceedToWeekPicker, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.onboarding_view_prices),
+                    modifier = Modifier.weight(1f, fill = false).padding(end = AbastevoSpacing.sm),
+                    textAlign = TextAlign.Center,
+                )
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+            OutlinedButton(onClick = onNextPage, modifier = Modifier.fillMaxWidth()) {
+                Text(text = stringResource(R.string.onboarding_take_tour), textAlign = TextAlign.Center)
+            }
+        } else if (uiState.isOnLastPage) {
             Button(
                 onClick = onProceedToWeekPicker,
                 modifier = Modifier.fillMaxWidth(),
@@ -522,10 +593,8 @@ private fun OnboardingIntroActions(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
             ) {
-                if (uiState.pageIndex > 0) {
-                    OutlinedButton(onClick = onPreviousPage, modifier = Modifier.weight(1f)) {
-                        Text(text = stringResource(R.string.action_back))
-                    }
+                OutlinedButton(onClick = onPreviousPage, modifier = Modifier.weight(1f)) {
+                    Text(text = stringResource(R.string.action_back))
                 }
                 Button(
                     onClick = onNextPage,

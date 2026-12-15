@@ -46,6 +46,8 @@ enum class AuthStep {
 sealed interface AuthUiError {
     data object InvalidInput : AuthUiError
     data object WrongCode : AuthUiError
+    data object MailDeliveryUnavailable : AuthUiError
+    data object CodeCooldown : AuthUiError
     data object WrongKey : AuthUiError
     data object ExpiredCode : AuthUiError
     data object LockedCode : AuthUiError
@@ -178,7 +180,9 @@ class AuthViewModel @Inject constructor(
     fun beginRecovery() = openEntry(AuthStep.RECOVERY_FORM, CodePurpose.RECOVERY)
 
     private fun openEntry(step: AuthStep, purpose: CodePurpose = CodePurpose.SIGNUP) {
-        if (_uiState.value.step != AuthStep.ENTRY) return
+        val current = _uiState.value.step
+        val lostKey = current == AuthStep.KEY_ENTRY && step == AuthStep.RECOVERY_FORM
+        if (current != AuthStep.ENTRY && !lostKey) return
         refreshGeneration++
         resetResend()
         _uiState.value = AuthUiState(step = step, purpose = purpose)
@@ -205,7 +209,7 @@ class AuthViewModel @Inject constructor(
     }
 
     fun onCodeChange(value: String) {
-        _uiState.update { it.copy(code = value.filter { digit -> digit in '0'..'9' }.take(6), error = null) }
+        _uiState.update { it.copy(code = value.filter { digit -> digit in '0'..'9' }.take(PortableAuth.CODE_DIGITS), error = null) }
     }
 
     fun onRequestCode(locale: String) {
@@ -566,6 +570,8 @@ class AuthViewModel @Inject constructor(
             AuthFlow.CLIENT_INVALID -> AuthUiError.InvalidInput
             AuthFlow.SECURE_STORAGE_UNAVAILABLE -> AuthUiError.SecureStorage
             PortableAuth.Verdict.CODE_UNKNOWN, PortableAuth.Verdict.CODE_CONSUMED -> AuthUiError.WrongCode
+            "mail-delivery-unavailable" -> AuthUiError.MailDeliveryUnavailable
+            "code-resend-cooldown" -> AuthUiError.CodeCooldown
             "key-invalid" -> AuthUiError.WrongKey
             "username-invalid" -> AuthUiError.InvalidInput
             PortableAuth.Verdict.CODE_EXPIRED -> AuthUiError.ExpiredCode

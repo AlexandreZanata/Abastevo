@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	paydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/payments/domain"
 )
 
 // Payment configuration is deliberately separate from business enablement:
@@ -18,14 +20,15 @@ const (
 	keyPaymentsCatalogVersion = "ANPFUEL_PAYMENTS_CATALOG_VERSION"
 	keyPaymentsReturnOrigin   = "ANPFUEL_PAYMENTS_RETURN_ORIGIN"
 
-	keyStripeMode        = "ANPFUEL_STRIPE_MODE"
-	keyStripeSecret      = "ANPFUEL_STRIPE_SECRET_KEY"
-	keyStripeWebhook     = "ANPFUEL_STRIPE_WEBHOOK_SECRET"
-	keyStripeMerchant    = "ANPFUEL_STRIPE_MERCHANT_ID"
-	keyStripePrice       = "ANPFUEL_STRIPE_PRICE_ID"
-	keyStripePortal      = "ANPFUEL_STRIPE_PORTAL_CONFIGURATION_ID"
-	keyStripeNewSales    = "ANPFUEL_STRIPE_CARD_NEW_SALES_ENABLED"
-	keyStripeMaintenance = "ANPFUEL_STRIPE_MAINTENANCE_ENABLED"
+	keyStripeMode          = "ANPFUEL_STRIPE_MODE"
+	keyStripeSecret        = "ANPFUEL_STRIPE_SECRET_KEY"
+	keyStripeWebhook       = "ANPFUEL_STRIPE_WEBHOOK_SECRET"
+	keyStripeMerchant      = "ANPFUEL_STRIPE_MERCHANT_ID"
+	keyStripePrice         = "ANPFUEL_STRIPE_PRICE_ID"
+	keyStripePriceCentavos = "ANPFUEL_STRIPE_PRICE_CENTAVOS"
+	keyStripePortal        = "ANPFUEL_STRIPE_PORTAL_CONFIGURATION_ID"
+	keyStripeNewSales      = "ANPFUEL_STRIPE_CARD_NEW_SALES_ENABLED"
+	keyStripeMaintenance   = "ANPFUEL_STRIPE_MAINTENANCE_ENABLED"
 
 	keyAsaasMode                  = "ANPFUEL_ASAAS_MODE"
 	keyAsaasAPIKey                = "ANPFUEL_ASAAS_API_KEY"
@@ -34,7 +37,7 @@ const (
 	keyAsaasManualNewSales        = "ANPFUEL_ASAAS_PIX_MANUAL_NEW_SALES_ENABLED"
 	keyAsaasAutomaticNewSales     = "ANPFUEL_ASAAS_PIX_AUTOMATIC_NEW_SALES_ENABLED"
 	keyAsaasMaintenance           = "ANPFUEL_ASAAS_MAINTENANCE_ENABLED"
-	defaultPaymentsCatalogVersion = "pay-catalog-v1"
+	defaultPaymentsCatalogVersion = paydomain.CatalogV1
 )
 
 const (
@@ -55,6 +58,7 @@ type StripePaymentConfig struct {
 	WebhookSecret      string
 	MerchantID         string
 	PriceID            string
+	PriceCentavos      int64
 	PortalConfigID     string
 	NewSalesEnabled    bool
 	MaintenanceEnabled bool
@@ -149,6 +153,16 @@ func loadPayments(getenv func(string) (string, bool), env Environment) PaymentsC
 	if raw, present := getenv(keyStripePrice); present {
 		cfg.Stripe.PriceID = strings.TrimSpace(raw)
 	}
+	if raw, present := getenv(keyStripePriceCentavos); present && raw != "" {
+		amount, err := strconv.ParseUint(raw, 10, 63)
+		if err == nil && paydomain.BRL(int64(amount)).Positive() == nil {
+			cfg.Stripe.PriceCentavos = int64(amount)
+		} else {
+			cfg.StripeIssues = append(cfg.StripeIssues, keyStripePriceCentavos+" must be positive integer centavos")
+		}
+	} else if cfg.Stripe.Mode == "test" && cfg.Stripe.NewSalesEnabled {
+		cfg.StripeIssues = append(cfg.StripeIssues, keyStripePriceCentavos+" is required for test card sales")
+	}
 	if raw, present := getenv(keyStripePortal); present {
 		cfg.Stripe.PortalConfigID = strings.TrimSpace(raw)
 	}
@@ -223,10 +237,39 @@ func loadPayments(getenv func(string) (string, bool), env Environment) PaymentsC
 	return cfg
 }
 
+func (p PaymentsConfig) testStripeCatalogConfigured() bool {
+	return p.Stripe.Mode == "test" && p.Stripe.ExpectedMode == "test" &&
+		p.CatalogVersion == paydomain.CatalogV1 && paydomain.BRL(p.Stripe.PriceCentavos).Positive() == nil
+}
+
+// PersonalCatalog supplies the same versioned offer to checkout and settlement.
+// Turning off sales removes quote permission but retains the amount and rights
+// needed to reconcile existing orders. No live or Pix offer is admitted here.
+func (p PaymentsConfig) PersonalCatalog() paydomain.Catalog {
+	var offers []paydomain.Offer
+	if p.testStripeCatalogConfigured() {
+		offers = append(offers, paydomain.Offer{
+			ID: paydomain.PremiumMonthlyID, Family: "premium", Term: paydomain.TermMonthly,
+			Price: paydomain.BRL(p.Stripe.PriceCentavos), Capabilities: paydomain.PremiumCapabilityList(),
+			Channels:    map[paydomain.Channel]bool{paydomain.ChannelCard: true},
+			SaleEnabled: p.Preflight().Stripe.NewSalesReady,
+		})
+	}
+	catalog, err := paydomain.NewCatalog(defaultPaymentsCatalogVersion, offers...)
+	if err != nil {
+		return paydomain.Catalog{}
+	}
+	return catalog
+}
+
 func (p PaymentsConfig) Preflight() PaymentsPreflight {
 	catalogOK := p.CatalogVersion != ""
+	stripeCatalogOK := catalogOK
+	if p.Stripe.Mode == "test" {
+		stripeCatalogOK = p.testStripeCatalogConfigured()
+	}
 	stripeMaintenance := p.Stripe.MaintenanceEnabled && stripeCredentialsReady(p.Stripe)
-	stripeSales := stripeMaintenance && validStripePrice(p.Stripe.PriceID) && p.ReturnOrigin != "" && catalogOK
+	stripeSales := stripeMaintenance && validStripePrice(p.Stripe.PriceID) && p.ReturnOrigin != "" && stripeCatalogOK
 	asaasMaintenance := p.Asaas.MaintenanceEnabled && asaasCredentialsReady(p.Asaas)
 	manualSales := asaasMaintenance && p.Asaas.PixManualNewSalesEnabled && catalogOK
 	autoSales := asaasMaintenance && p.Asaas.PixAutomaticNewSalesEnabled && catalogOK
@@ -244,11 +287,11 @@ func (p PaymentsConfig) Preflight() PaymentsPreflight {
 			WebhookConfigured:      validStripeWebhook(p.Stripe.WebhookSecret),
 			PriceConfigured:        validStripePrice(p.Stripe.PriceID),
 			PortalConfigured:       validStripePortal(p.Stripe.PortalConfigID),
-			CatalogConfigured:      catalogOK,
+			CatalogConfigured:      stripeCatalogOK,
 			ReturnOriginConfigured: p.ReturnOrigin != "",
 			Reason: saleReason(p.Stripe.NewSalesEnabled, stripeSales, p.Stripe.Configured,
 				p.Stripe.MaintenanceEnabled, p.Stripe.Mode == p.Stripe.ExpectedMode,
-				p.ReturnOrigin != "", catalogOK, p.StripeIssues),
+				p.ReturnOrigin != "", stripeCatalogOK, p.StripeIssues),
 			Issues: append(append([]string(nil), commonIssues...), p.StripeIssues...),
 		},
 		PixManual: PaymentChannelPreflight{

@@ -38,13 +38,17 @@ capabilities and provider mapping.
 | Capabilities | `cloud.sync`, `cloud.backup`, `cloud.restore`, `alerts.advanced`, `professional.write`, `professional.report`, `vehicles.multiple` |
 | Channels | card, conventional Pix, Pix Automático (independent) |
 | Production amount | **UNRESOLVED** |
-| Test amount | `1234` centavos, synthetic only |
+| Test amount | Unit fixtures use `1234` synthetic centavos. An isolated Stripe test catalog requires an explicit integer amount matching the server-selected Price. |
 | Sale | **DISABLED** |
 
 The capability list is the existing verified Premium bundle. Web payments extend
 the existing subscription/access owner; they do not create a second entitlement
 or grant free features retroactively. Free status/export/deletion and existing
 local data remain outside paid checks.
+
+Only isolated Stripe test mode can load the personal card offer. The same
+offer stays resolvable for settlement when new sales are disabled. An annual
+Price or a Price in a live provider account does not activate a personal offer.
 
 ### Enterprise candidate
 

@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	checkoutReturnPath = "/billing/checkout/return"
-	checkoutCancelPath = "/billing/checkout/cancel"
+	checkoutReturnPath = "/billing/checkout/return/"
+	checkoutCancelPath = "/billing/checkout/cancel/"
 	checkoutLeaseTTL   = 30 * time.Second
 )
 
@@ -246,7 +246,7 @@ func (s *Service) configLease() time.Duration {
 }
 
 func (s *Service) successURL() string {
-	return strings.TrimRight(s.Config.ReturnOrigin, "/") + checkoutReturnPath + "?session_id={CHECKOUT_SESSION_ID}"
+	return strings.TrimRight(s.Config.ReturnOrigin, "/") + checkoutReturnPath
 }
 
 func (s *Service) cancelURL() string {

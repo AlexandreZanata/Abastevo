@@ -1173,41 +1173,66 @@ a.store-pill {
 .landing-home .lp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 
 /* Hero */
-.landing-home .hero { overflow: visible; padding-block: clamp(2.5rem, 7vw, 5.5rem); background: var(--page); }
-.landing-home .lp-hero { display: grid; gap: 3rem; align-items: center; }
+.landing-home .hero { overflow: visible; padding-block: clamp(1.75rem, 4vw, 3.5rem); background: var(--page); }
+.landing-home .lp-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(1.5rem, 3vw, 2.75rem); align-items: center; }
 
-.landing-home .kicker { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 1.5rem; font-family: var(--display); font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.landing-home .kicker { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; font-family: var(--display); font-size: 0.875rem; font-weight: 700; color: var(--accent); }
 .landing-home .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.landing-home .lp-title { margin-bottom: 1.25rem; font-size: clamp(2.5rem, 1.4rem + 4.6vw, 4.25rem); font-weight: 800; line-height: 1.04; letter-spacing: -0.045em; color: var(--ink); }
+.landing-home .lp-title { margin-bottom: 1rem; font-size: clamp(2.25rem, 1.3rem + 5vw, 3.75rem); font-weight: 800; line-height: 1.06; letter-spacing: -0.045em; text-wrap: balance; color: var(--ink); }
 .landing-home .lp-title span { color: inherit; }
-.landing-home .lp-lead { max-width: 32rem; margin-bottom: 2rem; font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); color: var(--muted); }
+.landing-home .lp-lead { max-width: 32rem; margin-bottom: clamp(1.25rem, 2vw, 1.75rem); font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); line-height: 1.45; color: var(--muted); }
+.landing-home .billing-return { flex: 1; display: grid; align-content: center; }
+.landing-home .billing-return .shell { max-width: 40rem; }
+.landing-home .billing-return .lp-actions { margin-top: 1.5rem; }
 .landing-home .not-found { flex: 1; display: grid; align-content: center; }
 .landing-home .not-found .lp-hero { align-items: center; }
 .landing-home .not-found-art { display: block; width: 100%; height: auto; border-radius: 24px; }
-.landing-home .lp-search { max-width: 30rem; }
-.landing-home .field-stack { position: relative; display: grid; gap: 0.75rem; margin-bottom: 1rem; }
-.landing-home .field { position: relative; display: flex; align-items: center; min-height: 56px; border-radius: 10px; background: var(--surface); cursor: text; }
+.landing-home .lp-download { display: flex; flex-wrap: wrap; gap: .75rem; }
+.landing-home .lp-download a { min-height: 58px; padding: .625rem 1.25rem; border-radius: 12px; }
+.landing-home .lp-download .store-btn { gap: .875rem; border: 0; background: var(--btn); color: var(--on-btn); }
+.landing-home .lp-download .store-btn:hover { background: var(--btn-hover); filter: none; }
+.landing-home .lp-download .store-btn-icon { color: #63e7b3; }
+.landing-home .lp-download .store-btn-text strong { font-size: 1rem; }
+.landing-home .lp-download .store-btn-text small { font-size: .8125rem; color: #e0e0e0; opacity: 1; }
+.landing-home .lp-download .text-link { gap: .75rem; border-color: var(--line-interactive); }
+.landing-home .fine { max-width: 30rem; margin-top: 1rem; font-size: .9375rem; line-height: 1.45; color: var(--muted); }
+.landing-home .lp-search { grid-column: 1 / -1; padding-top: clamp(1.25rem, 2.5vw, 2rem); border-top: 1px solid var(--line); }
+.landing-home .search-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin-bottom: 1rem; }
+.landing-home .search-heading h2 { font-size: clamp(1.25rem, 1rem + 1vw, 1.625rem); font-weight: 800; letter-spacing: -.03em; }
+.landing-home .search-heading p { display: flex; gap: .375rem; align-items: center; font-size: .9375rem; color: var(--muted); }
+.landing-home .search-heading svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.landing-home .field-stack { display: grid; gap: .75rem; }
+.landing-home .lp-search .btn-dark { gap: .875rem; background: var(--accent); }
+.landing-home .lp-search .btn-dark:hover { background: var(--green-text); }
+.landing-home .field { position: relative; display: flex; align-items: center; min-width: 0; min-height: 56px; border-radius: 10px; background: var(--surface); cursor: text; }
 .landing-home .field:focus-within { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--ink); }
 .landing-home .field-icon { position: absolute; left: 0.875rem; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--page); color: var(--ink); pointer-events: none; }
 .landing-home .field-icon svg { width: 16px; height: 16px; }
-.landing-home .field select, .landing-home .field input { width: 100%; min-height: 56px; padding: 0 1rem 0 3.5rem; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; appearance: none; -webkit-appearance: none; }
+.landing-home .field select, .landing-home .field input { width: 100%; min-width: 0; min-height: 56px; padding: 0 1rem 0 3.5rem; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; appearance: none; -webkit-appearance: none; }
 .landing-home .field select { cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 1rem center / 18px no-repeat; }
 .landing-home .field select:focus, .landing-home .field input:focus { outline: none; }
 .landing-home .field input::placeholder { color: var(--muted); font-weight: 500; }
-/* Hairline from one icon chip to the next: the two fields read as one search. */
-.landing-home .field-rail { position: absolute; left: calc(0.875rem + 13.5px); top: 42px; height: calc(100% - 84px); width: 1px; background: #bdbdbd; }
-.landing-home .fine { max-width: 30rem; margin-top: 1.5rem; font-size: 0.875rem; color: var(--muted); }
-.landing-home .lp-hero-art { position: relative; aspect-ratio: 1 / 0.9; overflow: hidden; border-radius: 24px; background: var(--surface); }
+.landing-home .lp-hero-art { position: relative; aspect-ratio: 1.2; overflow: hidden; border-radius: 24px; background: var(--surface); }
 .landing-home .lp-hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 29.999rem) {
+  .landing-home .lp-download { gap: .5rem; }
+  .landing-home .lp-download a { flex: 1 0 auto; justify-content: center; padding-inline: .75rem; font-size: .9375rem; }
+  .landing-home .lp-download .store-btn { gap: .625rem; }
+  .landing-home .lp-download .store-btn-text strong { font-size: .9375rem; }
+}
+@media (min-width: 40rem) {
+  .landing-home .field-stack { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+  .landing-home .lp-search .btn-dark { grid-column: 1 / -1; }
+}
+@media (min-width: 54rem) {
+  .landing-home .hero .lp-hero { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: clamp(2rem, 5vw, 4rem); }
+  .landing-home .hero .lp-title { font-size: clamp(2.75rem, 4.8vw, 4.25rem); }
+  .landing-home .lp-hero-art { grid-column: 2; grid-row: 1; align-self: stretch; aspect-ratio: auto; min-height: min(35vw, 26rem); }
+  .landing-home .field-stack { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto; }
+  .landing-home .lp-search .btn-dark { grid-column: auto; }
+}
 @media (min-width: 64rem) {
-  /* Same rhythm as the features: the art tile spans exactly from the kicker
-     to the closing note, and the copy column sets the row height. */
-  .landing-home .lp-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 4rem; align-items: stretch; }
-  .landing-home .lp-hero-copy { display: flex; flex-direction: column; justify-content: space-between; }
-  .landing-home .lp-hero-copy .kicker { align-self: flex-start; margin-top: -0.2em; }
-  .landing-home .lp-hero-copy .fine { margin-bottom: -0.25em; }
-  .landing-home .lp-hero-art { aspect-ratio: auto; min-height: 32rem; }
-  .landing-home .lp-title { font-size: clamp(2.75rem, 4.6vw, 4.25rem); }
+  .landing-home .not-found .lp-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 4rem; }
 }
 
 /* Blocks */

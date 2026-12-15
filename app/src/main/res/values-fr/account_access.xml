@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_create_with_email">Créer un compte par e-mail</string>
+    <string name="auth_entry_benefits">Partagez les prix et évaluez les stations.</string>
+    <string name="auth_recovery_address_hint">Saisissez l’adresse e-mail de récupération associée à votre compte.</string>
+    <string name="auth_recovery_warning">La validation du code remplace votre ancienne clé et ferme vos sessions sur les autres appareils.</string>
+    <string name="auth_error_mail_delivery">Impossible d’envoyer le code. Réessayez plus tard.</string>
+    <string name="auth_error_code_cooldown">Patientez un instant avant de demander un autre code.</string>
+    <string name="auth_google_proof_unavailable">Pour confirmer votre identité, utilisez une version de l’application qui permet la connexion avec Google.</string>
+</resources>

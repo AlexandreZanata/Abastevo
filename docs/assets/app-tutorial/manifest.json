@@ -36,7 +36,7 @@
         -55.711
       ]
     },
-    "accounts": "guest unless context.account is signed-in; signed-in steps used a throwaway username-only account that was deleted through the app at the end",
+    "accounts": "Guest unless context.account is signed-in. The original signed-in steps used a throwaway username-only account deleted through the app at the end. Steps marked as synthetic use local Compose state without a real account.",
     "writes": "nothing was submitted to the community, forum or corrections (drafts only); local-only vehicle 'Meu carro' (50 L), one fuel-log entry and one favourite",
     "format": "opaque RGB PNG, 1080x1920, optipng -o2 (lossless)"
   },
@@ -44,7 +44,7 @@
     {
       "id": "first-open",
       "title": "First open: terms and welcome",
-      "summary": "Accept the Terms of Use and Privacy Policy, read the welcome pages and choose how to find the city.",
+      "summary": "Accept the Terms of Use and Privacy Policy. Start with prices or take the optional tour, then choose how to find the city.",
       "landingTargets": [
         "/como-usar/",
         "/como-usar/conta-e-privacidade/",
@@ -83,73 +83,134 @@
         },
         {
           "file": "03-welcome.png",
-          "caption": "Welcome page: the app shows the weekly ANP survey prices.",
+          "caption": "\"Consultar preços\" starts the weekly ANP and city flow without an account. \"Conhecer o app\" opens the optional tour.",
           "strings": [
-            "onboarding_body_anp_source"
+            "onboarding_compare_title",
+            "onboarding_compare_body",
+            "onboarding_view_prices",
+            "onboarding_take_tour",
+            "onboarding_action_skip_intro",
+            "onboarding_step_counter"
           ],
-          "extraSources": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
+          ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
-          "context": {},
-          "sha256": "53b6f2fe881df0437ed189b17d0ba9720b3bac93b58aeb9aa76cd4f3c40b9227"
+          "context": {
+            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+          },
+          "sha256": "25cb5603acbe1b0258523862d91e6daf0d3680e0df6f25e2a59e65735ee4ee66",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "04-works-offline.png",
           "caption": "After the first sync the averages work without internet.",
           "strings": [
-            "onboarding_title_offline"
+            "onboarding_title_offline",
+            "onboarding_body_offline"
           ],
-          "extraSources": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
+          ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
-          "context": {},
-          "sha256": "2ca10e645c8b0c0f62eafbe91a6e74c89f38e6c69530c30e5161facbea5490d2"
+          "context": {
+            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+          },
+          "sha256": "7a8ce52e2e0212c8095c5109ab8d5fca425cd6f55fdd9a73bd25bd794947f5cc",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "05-community-rules.png",
-          "caption": "Contribution rules: photograph only public price boards and never invent prices.",
+          "caption": "Share legible prices from a safe public place. The next page explains the free first vehicle and optional Premium plan.",
           "strings": [
-            "onboarding_title_contribute"
+            "onboarding_title_contribute",
+            "onboarding_community_body"
           ],
-          "extraSources": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
+          ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
-          "context": {},
-          "sha256": "6d42faa5ce08dda4d5f98ea8753aa77253a200766d9d2ce0ff7343e98814599f"
+          "context": {
+            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+          },
+          "sha256": "0ab365fe0c8e222beee7b500ac14bdd0e6f5412134bd9c5ffbfd2609eaaee055",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "06-choose-survey-week.png",
-          "caption": "Choose which ANP survey week to download now, or skip and sync later.",
+          "caption": "Confirm the most recent ANP survey by date or expand earlier weeks. \"Pular por enquanto\" opens Home without syncing.",
           "strings": [
-            "onboarding_title_ready",
+            "week_picker_title",
+            "onboarding_setup_step_week",
+            "onboarding_setup_step_city",
+            "onboarding_setup_week",
+            "onboarding_setup_week_hint",
+            "onboarding_setup_latest",
+            "onboarding_setup_use_week",
+            "onboarding_setup_older",
             "onboarding_action_skip"
           ],
-          "extraSources": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
+          ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
           ],
-          "context": {},
-          "sha256": "0a05cacf3c2c005ae7826f63e3f99ad8b1cb33c9021480dd509e05d873d7fc46"
+          "context": {
+            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+          },
+          "sha256": "073cf5bcf4ab471b24df7b596114146ce5c0e7af2eeaa30b3db9b1bfe545dc02",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "07-find-city.png",
-          "caption": "Find the city once with the device location, or choose it manually.",
+          "caption": "Check the imported week, then tap \"Escolher minha cidade\" or opt in to device location.",
           "strings": [
             "onboarding_location_top_title",
-            "onboarding_location_prompt_title",
-            "onboarding_location_choose_manual"
+            "onboarding_setup_step_week",
+            "onboarding_setup_step_city",
+            "onboarding_setup_city",
+            "onboarding_setup_city_hint",
+            "onboarding_setup_week_done",
+            "onboarding_setup_manual",
+            "onboarding_location_use_device"
           ],
           "extraSources": [],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/LocationPromptStep.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt"
           ],
-          "context": {},
-          "sha256": "fb3ad1e771adb0c99e1a745e96ce5217bb0a0da931cba33e80103e87f57e7ee8"
+          "context": {
+            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+          },
+          "sha256": "d6082b13c8866c686d5bd9c212246122c9265468a92b1f745716919ffc9824d5",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         }
       ]
     },
@@ -176,7 +237,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "838f46fac0bd7d60aee02f63205e4662f2ddc4f793fc14a8742784c3d163669c"
+          "sha256": "e8f8d067f4082c4ef0f517e0ac27bc17e80426637860f7cf7569741ad83c8890",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "02-search-state.png",
@@ -191,7 +254,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "a40cb3e1a6835e1f9040c91d074f743d982773d2e5bfe0b1e64ad9c2a48b46d7"
+          "sha256": "73fa9999d439c5159c0237164b0970008d60088a1888f58084cf8ad87b5e82a3",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "03-municipality-list.png",
@@ -208,7 +273,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "34700999246046a544b63c2f60db05fd79817c9558a0a37aadc4b13ace738a9e"
+          "sha256": "390ea62f35bc2bb48f9d3e6a83e745501dae368c9acee609e774b85aa57a70fc",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "04-search-municipality.png",
@@ -224,7 +291,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "c385710c62cf8070f51e810f06f2ad5f4f9ed1de077ef835db63c787ae638328"
+          "sha256": "0b84a5c3f4ad40548fd1ec3935a1b5657f9a76722125eeaba19d434fe10bebd2",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "05-home-with-city.png",
@@ -907,7 +976,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "6b5580957a898d5c337f895a0310ddf81eddf7f9a4178207f15aa169c26a658c"
+          "sha256": "eaeee52b7adca4e6a0d291fde6fc6813897beef8de10288599e57bb24b4de68b",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "02-week-list.png",
@@ -1081,7 +1152,7 @@
     {
       "id": "vehicles",
       "title": "Vehicles, tank-fill cost and fuel log",
-      "summary": "Register up to three vehicles, see the cost to fill the tank, turn on price-drop alerts and log fill-ups.",
+      "summary": "Register one vehicle for free or up to three with Premium, check the cost to fill the tank, turn on price-drop alerts and log fill-ups.",
       "landingTargets": [
         "/como-usar/veiculos/",
         "/ferramentas/"
@@ -1101,9 +1172,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Guest Compose state rendered locally in the debug app on the tutorial emulator with synthetic vehicle data."
           },
-          "sha256": "b97918a192d36180e0b9e4513e9e342e7360b3fac83c7f9ffcf607eb8362af0f"
+          "sha256": "d89376bdfd64b39e2286278b2414269344284466ade7f5dc7b023c481fdf881a",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "cd6eadbfe511d3d31f883625bb4e79a414f013c5"
         },
         {
           "file": "02-name-and-tank.png",
@@ -1154,9 +1228,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Guest Compose state rendered locally in the debug app on the tutorial emulator with synthetic vehicle data."
           },
-          "sha256": "f61a04895f86240514679390074517cdf8f69fbddd55e65883a0ab5ebac3b472"
+          "sha256": "dc314a3b24d556bd7b0fbd512eb9f80818717bc69bce378d06b504302caac134",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "cd6eadbfe511d3d31f883625bb4e79a414f013c5"
         },
         {
           "file": "05-tank-fill-cost.png",
@@ -1368,24 +1445,41 @@
         },
         {
           "file": "03-premium-status.png",
-          "caption": "Premium shows the plan status; paid purchase is disabled in this version and never affects trust.",
+          "caption": "Premium shows the status and subscription actions for an account without an active plan. Payment never affects trust.",
           "strings": [
+            "premium_section_title",
+            "premium_status_none",
+            "premium_retained",
             "premium_status_section_title",
-            "premium_restore"
+            "premium_actions_section_title",
+            "premium_refresh_status",
+            "premium_manage",
+            "premium_restore",
+            "premium_restore_note"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumStoreComponents.kt"
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumPresentation.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumStoreComponents.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumTrialCard.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "emulatorArtifact": true,
+            "notes": "Synthetic signed-in state rendered locally in the debug app on the tutorial emulator. No account, credentials or purchases."
           },
-          "sha256": "86cf7249592b95f2b9fc07abe05c8c8c57696d31fd5a32e520c5b7adbc237a9f"
+          "sha256": "61da718d2c3857aad070baa0c9de6b8a8ff5306c808162e321c8f90dfca6b3fa",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "0bccb8ddb632b74350621f05097c52e9d474d5c7"
         },
         {
           "file": "04-project-contributors.png",
@@ -1462,7 +1556,7 @@
     {
       "id": "account",
       "title": "Free account: create and delete",
-      "summary": "Create a free account with only a username, see the signed-in profile and delete the account.",
+      "summary": "Create a free account with Google when available or with a verified email, see the signed-in profile and delete the account.",
       "landingTargets": [
         "/como-usar/conta-e-privacidade/",
         "/excluir-conta/"
@@ -1487,7 +1581,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "f36693b5c0314adb4418cb127e4347e067064c1b94d01b09aae412c9b63857de"
+          "sha256": "a559f7889d7364cd26f55a1e3a5e03054ea16db2956f85c90fae817c9c750f36",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "cd6eadbfe511d3d31f883625bb4e79a414f013c5"
         },
         {
           "file": "02-signed-in-profile.png",
@@ -1556,9 +1652,13 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "emulatorArtifact": true,
+            "notes": "Synthetic signed-in state rendered locally in the debug app on the tutorial emulator. No account, credentials or purchases."
           },
-          "sha256": "0594ce30b632797a996d6a40bd6bd1f385ec073361c717e712bcc738ac18a1b3"
+          "sha256": "b3b73516d4bc63f6a09b228e31c50555761c9fc7222a73b92f4bde0276cb8008",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "cd6eadbfe511d3d31f883625bb4e79a414f013c5"
         },
         {
           "file": "02-shift-and-earnings.png",
@@ -2070,7 +2170,7 @@
     {
       "feature": "account",
       "afterStep": "01-guest-profile.png",
-      "text": "Tap \"Criar conta\", fill in \"Nome público\" and \"E-mail\", tap \"Enviar código\", then enter the emailed \"Código de 6 dígitos\" and tap \"Verificar código\". The account screens are protected with FLAG_SECURE so the account key never appears in screenshots.",
+      "text": "If \"Continuar com o Google\" is available, choose a Google Account and confirm the public name. Existing key users should select \"Entrar com a chave\" first and then \"Vincular Google\" from Profile. To use email, tap \"Criar conta por e-mail\", fill in \"Nome público\" and \"E-mail\", tap \"Enviar código\", then enter the emailed \"Código de 6 dígitos\" and tap \"Verificar código\". Choose \"Perdi minha chave\" to use the recovery email. Verifying the recovery code replaces the key and signs out other devices. FLAG_SECURE protects account screens.",
       "sources": [
         "app/src/main/kotlin/com/anpfuel/app/ui/auth/AuthScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt"

@@ -15,7 +15,9 @@ import (
 )
 
 const (
-	PolicyVersion = 1
+	PolicyVersion    = 1
+	CatalogV1        = "pay-catalog-v1"
+	PremiumMonthlyID = "premium.monthly"
 
 	CurrencyBRL     = "BRL"
 	BillingTimezone = "America/Sao_Paulo"

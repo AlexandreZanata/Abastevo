@@ -143,16 +143,21 @@ outlines and indicators.
   with navy text. Community and owner messages never use the green accent
   container as a card fill.
 - **Onboarding intro** (first run, `ui/onboarding/OnboardingScreen.kt`):
-  five swipeable pages (official ANP prices, stations on the map, offline,
-  honest contributions, survey week choice). Each page has a white ring with
-  the `hero` circle and a `chrome.accent` icon, a centered title and muted
-  body. The text always fits first: on short screens the ring shrinks into
-  the room left (down to 96dp) and below that it is dropped
-  (`OnboardingHeroSizing`). A "Step N of 5" counter sits top left with a bordered "Skip" text
-  action on the right that jumps to the last page; decorative dots (a black
-  pill for the current page, `outline` dots for the rest) sit above
-  Back/Next. The last page offers the filled "Get started" and the outlined
-  "Skip for now".
+  the first page reuses the local station photo and brand mark. Its filled
+  button starts the weekly ANP and city flow directly, and the outlined
+  button continues the optional tour. Five swipeable pages cover price and
+  map discovery, offline averages, honest contributions, the free and
+  Premium vehicle limits, and survey weeks. Secondary pages use the chrome
+  accent icon on the hero circle. Text takes priority over illustrations,
+  which shrink or disappear on short screens (`OnboardingHeroSizing`).
+  The step counter and decorative dots share the top row with a bordered
+  "Skip" action that jumps to the last page. Back returns to the previous
+  page. The final "Skip for now" opens Home without downloading prices.
+- **First price lookup** uses two labeled steps, week and city. A dated
+  ANP card carries the selected week through download and city setup. The
+  newest week is the primary option. Previous weeks expand on demand.
+  Manual city selection comes first and device location stays optional.
+  Both steps scroll on short screens and with large text.
 - **Empty states** (`EmptyState`): a white outlined card with a black icon
   badge, the message as title, an optional hint and an optional outlined
   action that leads out of the empty state.

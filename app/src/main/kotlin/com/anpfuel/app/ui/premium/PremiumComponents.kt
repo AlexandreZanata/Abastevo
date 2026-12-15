@@ -16,19 +16,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.anpfuel.app.ui.designsystem.Button
-import com.anpfuel.app.ui.designsystem.TextButton
-import com.anpfuel.domain.premium.PremiumState
-import com.anpfuel.domain.premium.PremiumStatus
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.accessibility.liveRegionSemantics
 import com.anpfuel.app.ui.components.SkeletonLine
+import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.PremiumColors
+import com.anpfuel.domain.premium.PremiumState
+import com.anpfuel.domain.premium.PremiumStatus
 
 @Composable
 internal fun PremiumSignedOutCard(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
@@ -55,6 +57,7 @@ internal fun PremiumSignedOutCard(onSignIn: () -> Unit, modifier: Modifier = Mod
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() },
             )
+            PremiumVehicleBenefit()
             Text(
                 text = stringResource(R.string.premium_signed_out_message),
                 style = MaterialTheme.typography.bodyMedium,
@@ -169,10 +172,11 @@ internal fun PremiumNoticeCard(
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = stringResource(premiumNoticeMessageRes(notice)),
+                modifier = Modifier.liveRegionSemantics(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (premiumNoticeIsError(notice)) {
                     MaterialTheme.colorScheme.error
@@ -180,15 +184,13 @@ internal fun PremiumNoticeCard(
                     MaterialTheme.colorScheme.onSurface
                 },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (action != null) {
-                    TextButton(onClick = action) {
-                        Text(stringResource(actionLabel))
-                    }
+            if (action != null) {
+                Button(onClick = action, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(actionLabel))
                 }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.action_dismiss))
-                }
+            }
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.action_dismiss))
             }
         }
     }
@@ -233,12 +235,12 @@ internal fun PremiumStatusCard(status: PremiumStatus?, modifier: Modifier = Modi
                     text = stringResource(premiumStateLabelRes(status?.state)),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                if (status != null && premiumShowsAccessUntil(status.state, status.validUntil)) {
+                val date = if (status != null && premiumShowsAccessUntil(status.state, status.validUntil)) {
+                    premiumAccessDate(status.validUntil, LocalConfiguration.current.locales[0])
+                } else null
+                if (date != null) {
                     Text(
-                        text = stringResource(
-                            R.string.premium_valid_until,
-                            status.validUntil!!.take(10),
-                        ),
+                        text = stringResource(R.string.premium_valid_until, date),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

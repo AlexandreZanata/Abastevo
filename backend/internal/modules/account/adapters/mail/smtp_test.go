@@ -227,6 +227,39 @@ func TestSMTPDeliversSingleMIMECopyOverVerifiedTLS(t *testing.T) {
 	}
 }
 
+func TestSMTPSenderNameIsOneMailboxAndNeverChangesEnvelope(t *testing.T) {
+	fixture := newSMTPFixture(t, false, true, false, "")
+	cfg := fixture.config(t, "starttls")
+	for _, bad := range []string{"fake\r\nBcc: other@example.invalid", "\tbad", " \n", "misleading\u202ename", strings.Repeat("x", 81)} {
+		cfg.FromName = bad
+		if _, err := NewSMTP(cfg); !errors.Is(err, domain.ErrMailDelivery) {
+			t.Fatal("unsafe sender label was accepted")
+		}
+	}
+	cfg.FromName = "Notificações, Exemplo"
+	sender, err := NewSMTP(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.SendCodeWithPurpose(t.Context(), testTo, testCode, domain.CodePurposeRecovery, "pt-BR"); err != nil {
+		t.Fatal(err)
+	}
+	msg, err := mail.ReadMessage(strings.NewReader(<-fixture.messages))
+	if err != nil {
+		t.Fatal(err)
+	}
+	addresses, err := msg.Header.AddressList("From")
+	if err != nil || len(addresses) != 1 || addresses[0].Name != cfg.FromName || addresses[0].Address != testFrom {
+		t.Fatal("display name changed the sender address")
+	}
+	for len(fixture.commands) > 0 {
+		if command := <-fixture.commands; strings.HasPrefix(command, "MAIL FROM:<"+testFrom+">") {
+			return
+		}
+	}
+	t.Fatal("original envelope sender missing")
+}
+
 func TestSMTPRefusesPlaintextUntrustedCertificateAndHeaderControls(t *testing.T) {
 	for _, tt := range []struct {
 		name              string

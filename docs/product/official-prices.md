@@ -64,7 +64,7 @@ flowchart LR
 ### Journey steps (business language)
 
 1. **Launch** — App checks `activeSurveyWeek` preference and local database for imported `SurveyWeek` records (BR-018, BR-019).
-2. **Onboarding (first run)** — Five intro pages explain the data source (ANP), stations on the map, the offline model, honest contributions and the weekly cadence. **Skip** jumps to the last page, which still asks for the week. User **selects survey week** (UC-009) before first sync, or skips the sync and syncs later from Home.
+2. **Onboarding (first run)** — The first page offers a direct route to weekly ANP prices and city selection without an account. The optional tour explains station discovery on the map, offline averages, honest community contributions, the optional Premium vehicle limit and the survey week. **Skip** jumps to the final page. Both entry points show the latest dated survey and let the driver explicitly choose it or confirm an earlier week before download (UC-009). A failed download can be retried for that same week. Show the selected survey when asking for a city. Manual selection needs no permission and suppresses a second location prompt for this session. Skipping sync opens Home without recording a successful import. A completed onboarding is never reset by a tour update.
 3. **Week selection** — User picks **latest week** or a historical week from the gov.br catalog; optional operational notes shown per week block.
 4. **Sync** — Targeted download/import for the selected week only (UC-001 scoped); progress visible.
 5. **Home** — Show selected city (or prompt to select), **active week chip** (tap to change week), prices per `FuelProduct` with vector icons, and tank fill cost cards (UC-011).
@@ -266,7 +266,7 @@ Rules referenced by use cases. Full list maintained in [glossary.md](glossary.md
 | BR-017 | Intelligent search ranking tiers |
 | BR-018 | Week selection required before sync when auto-download latest is disabled |
 | BR-019 | Active survey week overrides default-latest display |
-| BR-020 | Latest survey week auto-selected and synced unless user opts out |
+| BR-020 | Automatic updates after the explicit first-run survey choice |
 | BR-021 | Nominatim reverse geocode compliance (rate limit, cache, attribution) |
 | BR-022 | One `FuelProduct` per `Vehicle` |
 | BR-023 | Tank fill cost and alert price resolution (station → average fallback) |

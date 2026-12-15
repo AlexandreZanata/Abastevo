@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_signup_with_email">Or sign up with email</string>
+    <string name="auth_google_existing_key_hint">Already have an account key? Sign in with it first, then link Google in Profile.</string>
+    <string name="premium_vehicle_benefit">Up to 3 vehicles on this device</string>
+    <string name="premium_vehicle_benefit_detail">Track fuel costs for each vehicle separately. Your first vehicle is free.</string>
+</resources>

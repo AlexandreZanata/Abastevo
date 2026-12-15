@@ -12,6 +12,7 @@
 //
 //	ANPFUEL_SANDBOX_STRIPE_SECRET       sk_test_* restricted key
 //	ANPFUEL_SANDBOX_STRIPE_PRICE        price_* test price
+//	ANPFUEL_STRIPE_PRICE_CENTAVOS       explicit BRL minor units for checkout (optional synthetic fixture override)
 //	ANPFUEL_SANDBOX_STRIPE_MERCHANT     acct_* test merchant
 //	ANPFUEL_SANDBOX_STRIPE_PORTAL       bpc_* portal configuration (optional)
 //	ANPFUEL_SANDBOX_STRIPE_SUBSCRIPTION sub_* operator-supplied test subscription (cancel journey)
@@ -28,6 +29,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -73,7 +75,9 @@ func sandboxStripeProvider(t *testing.T, creds sandboxStripeConfig) *StripeProvi
 		t.Fatal("stripe sandbox key must be a test-mode key")
 	}
 	// Test environment is hardcoded: the harness cannot address live.
-	return NewStripeProvider(creds.secret, domain.EnvironmentTest, nil)
+	provider := NewStripeProvider(creds.secret, domain.EnvironmentTest, nil)
+	provider.Merchant = creds.merchant
+	return provider
 }
 
 func sandboxAsaasProvider(t *testing.T, creds sandboxAsaasConfig) *AsaasProvider {
@@ -87,8 +91,16 @@ func sandboxAsaasProvider(t *testing.T, creds sandboxAsaasConfig) *AsaasProvider
 
 func sandboxCheckoutOrder(t *testing.T, accountID string) domain.Order {
 	t.Helper()
+	price := domain.BRL(1234)
+	if raw, present := os.LookupEnv("ANPFUEL_STRIPE_PRICE_CENTAVOS"); present {
+		centavos, err := strconv.ParseUint(raw, 10, 63)
+		if err != nil || domain.BRL(int64(centavos)).Positive() != nil {
+			t.Fatal("invalid test Price in centavos")
+		}
+		price = domain.BRL(int64(centavos))
+	}
 	offer := domain.Offer{
-		ID: "premium.monthly", Family: "premium", Term: domain.TermMonthly, Price: domain.BRL(1234),
+		ID: domain.PremiumMonthlyID, Family: "premium", Term: domain.TermMonthly, Price: price,
 		Capabilities: domain.PremiumCapabilityList(),
 		Channels:     map[domain.Channel]bool{domain.ChannelCard: true},
 		SaleEnabled:  true,
@@ -145,6 +157,7 @@ func TestSandboxStripeCheckoutRecovery(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	accountID := sandboxUUID(t, "stripe-account")
+	order := sandboxCheckoutOrder(t, accountID)
 
 	customer, err := provider.EnsureCustomer(ctx, app.CustomerRequest{
 		AccountID: accountID, Environment: domain.EnvironmentTest, MerchantID: stripeCreds.merchant,
@@ -152,12 +165,11 @@ func TestSandboxStripeCheckoutRecovery(t *testing.T) {
 	if err != nil || customer.ID == "" {
 		t.Fatalf("customer err=%v", classifySandbox(err))
 	}
-	order := sandboxCheckoutOrder(t, accountID)
 	session, err := provider.CreateCheckout(ctx, app.CheckoutRequest{
 		Order: order, CustomerID: customer.ID, PriceID: stripeCreds.price,
 		MerchantID: stripeCreds.merchant, Environment: domain.EnvironmentTest,
-		SuccessURL: "https://app.example.invalid/billing/checkout/return?session_id={CHECKOUT_SESSION_ID}",
-		CancelURL:  "https://app.example.invalid/billing/checkout/cancel",
+		SuccessURL: "https://app.example.invalid/billing/checkout/return/",
+		CancelURL:  "https://app.example.invalid/billing/checkout/cancel/",
 		// One key per operation: repeats of this checkout reuse it while
 		// any other operation mints its own.
 		IdempotencyKey: sandboxOperationKey("checkout", order.ID),

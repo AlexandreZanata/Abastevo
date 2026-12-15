@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -180,6 +181,46 @@ func pay20DualConfig() config.PaymentsConfig {
 			MerchantID:         "11111111-1111-4111-8111-111111111111",
 			MaintenanceEnabled: true, Configured: true,
 		},
+	}
+}
+
+func TestPersonalStripeCatalogOnlyQuotesExplicitTestCard(t *testing.T) {
+	cfg := pay20DualConfig()
+	cfg.Stripe.NewSalesEnabled = true
+	cfg.Stripe.PriceCentavos = 1000
+	comp := composePayments(cfg, nil, time.Now, nil)
+	request := paydomain.QuoteRequest{OfferID: "premium.monthly", Channel: paydomain.ChannelCard}
+	quote, err := comp.Catalog.Quote(request, time.Now())
+	if err != nil || quote.Term != paydomain.TermMonthly || !quote.Amount.Equal(paydomain.BRL(1000)) ||
+		quote.Family != "premium" || !comp.Checkout.Config.NewSalesEnabled || len(comp.Catalog.Offers) != 1 ||
+		!slices.Equal(quote.Capabilities, paydomain.PremiumCapabilityList()) {
+		t.Fatalf("wrong monthly offer: %+v err=%v", quote, err)
+	}
+	for _, channel := range []paydomain.Channel{paydomain.ChannelPixManual, paydomain.ChannelPixAutomatic} {
+		_, err := comp.Catalog.Quote(paydomain.QuoteRequest{OfferID: request.OfferID, Channel: channel}, time.Now())
+		if !errors.Is(err, paydomain.ErrChannelUnsupported) {
+			t.Fatalf("unapproved channel %s: %v", channel, err)
+		}
+	}
+	for name, change := range map[string]func(*config.PaymentsConfig){
+		"sales disabled": func(c *config.PaymentsConfig) { c.Stripe.NewSalesEnabled = false },
+		"missing amount": func(c *config.PaymentsConfig) { c.Stripe.PriceCentavos = 0 },
+		"missing Price":  func(c *config.PaymentsConfig) { c.Stripe.PriceID = "" },
+		"missing origin": func(c *config.PaymentsConfig) { c.ReturnOrigin = "" },
+		"live": func(c *config.PaymentsConfig) {
+			c.Stripe.Mode, c.Stripe.ExpectedMode = "live", "live"
+			c.Stripe.SecretKey = "sk_" + "live_" + strings.Repeat("synthetic", 4)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			blocked := cfg
+			change(&blocked)
+			runtime := composePayments(blocked, nil, time.Now, nil)
+			if _, err := runtime.Catalog.Quote(request, time.Now()); err == nil ||
+				runtime.Checkout.Config.NewSalesEnabled || !runtime.Preflight.Stripe.MaintenanceReady {
+				t.Fatalf("unexpected sales/maintenance state: %+v", runtime.Preflight.Stripe)
+			}
+		})
 	}
 }
 

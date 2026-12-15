@@ -1,0 +1,65 @@
+{
+  "feature": {
+    "headline": [
+      "Combustível",
+      "sem mistério."
+    ],
+    "alt": "Abastevo. Combustível sem mistério. Um carro abastece em um posto ao entardecer."
+  },
+  "phone": [
+    {
+      "name": "precos-anp",
+      "shot": "fuel-prices/01-anp-average-cards.png",
+      "headline": [
+        "Quanto custa",
+        "na sua cidade?"
+      ],
+      "alt": "Médias de etanol e gasolina na cidade de São Paulo, com semana da pesquisa da ANP e quantidade de postos."
+    },
+    {
+      "name": "posto-a-posto",
+      "shot": "stations/02-station-cards.png",
+      "headline": [
+        "O preço de",
+        "cada posto"
+      ],
+      "alt": "Lista de postos em São Paulo com preço do etanol, endereço e data da coleta."
+    },
+    {
+      "name": "mapa-offline",
+      "shot": "map/01-stations-on-map.png",
+      "headline": [
+        "Postos no mapa",
+        "até sem sinal"
+      ],
+      "alt": "Mapa de Sorriso com postos, filtros e a opção de baixar a região para consultar sem internet."
+    },
+    {
+      "name": "tanque",
+      "shot": "vehicles/05-tank-fill-cost.png",
+      "headline": [
+        "Quanto custa",
+        "encher o tanque?"
+      ],
+      "alt": "Custo estimado para encher o tanque de 50 litros do carro cadastrado, com o posto de referência em Sorriso."
+    },
+    {
+      "name": "historico",
+      "shot": "history/01-weekly-history.png",
+      "headline": [
+        "A gasolina",
+        "subiu ou caiu?"
+      ],
+      "alt": "Gráfico das médias semanais da gasolina comum em Sorriso, com os valores por semana da pesquisa."
+    },
+    {
+      "name": "veiculos-premium",
+      "shot": "vehicles/02-name-and-tank.png",
+      "headline": [
+        "Seu carro.",
+        "Sua moto."
+      ],
+      "alt": "Cadastro de veículo com nome, propulsão e capacidade do tanque. O Premium permite adicionar outros veículos."
+    }
+  ]
+}

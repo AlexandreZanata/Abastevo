@@ -14,8 +14,9 @@ emulator for the public tutorials (`/como-usar/`, guides and tools pages on
 
 ## Capture conditions (summary)
 
-Debug build of the commit in `manifest.json` (`capture.appSourceCommit`),
-talking to `https://abastevo.com.br`, on a dedicated API 36 emulator
+Debug builds use the commit in `manifest.json` for each step, defaulting
+to `capture.appSourceCommit`. The app uses `https://abastevo.com.br`
+on a dedicated API 36 emulator
 (`google_apis` x86_64, Pixel 7 profile): system and app locale pt-BR, time zone
 America/Sao_Paulo, light theme, System UI demo mode (10:00, full battery,
 Wi-Fi only), `wm size 1080x1920` at 420 dpi, on-screen keyboard disabled.
@@ -29,9 +30,10 @@ stations are spread out). Full list and the reproduction commands:
   week 8–14 Nov 2026 (plus three earlier weeks downloaded in the app).
 - Locations are synthetic emulator fixes on public city-centre points; no
   contributor GPS appears.
-- Signed-in steps used a throwaway username-only account that was deleted
-  through the app at the end. Nothing was submitted to the community, forum or
-  corrections queue: comment, topic and price screens are unsent drafts.
+- The original signed-in steps used a throwaway account deleted through the
+  app at the end. Premium status and Driver hub use synthetic Compose state
+  on the emulator without an account or purchase. Comment, topic and price
+  screens show unsent drafts.
 - Screens protected with `FLAG_SECURE` (account key, account management,
   company mode, private quality reports) are never captured; their steps are
   described in text below.
@@ -56,7 +58,7 @@ not edit this section by hand.
 
 ### First open: terms and welcome
 
-Accept the Terms of Use and Privacy Policy, read the welcome pages and choose how to find the city.
+Accept the Terms of Use and Privacy Policy. Start with prices or take the optional tour, then choose how to find the city.
 
 Landing pages: `/como-usar/`, `/como-usar/conta-e-privacidade/`, `/termos/`, `/privacidade/`
 
@@ -64,11 +66,11 @@ Landing pages: `/como-usar/`, `/como-usar/conta-e-privacidade/`, `/termos/`, `/p
 |---|---|---|
 | 01 | [`first-open/01-terms-gate.png`](first-open/01-terms-gate.png) | On first open the app shows the Terms of Use and Privacy Policy before anything else. |
 | 02 | [`first-open/02-accept-terms.png`](first-open/02-accept-terms.png) | Tick the acceptance box; "Aceitar e continuar" only works after a real tick. |
-| 03 | [`first-open/03-welcome.png`](first-open/03-welcome.png) | Welcome page: the app shows the weekly ANP survey prices. |
+| 03 | [`first-open/03-welcome.png`](first-open/03-welcome.png) | "Consultar preços" starts the weekly ANP and city flow without an account. "Conhecer o app" opens the optional tour. |
 | 04 | [`first-open/04-works-offline.png`](first-open/04-works-offline.png) | After the first sync the averages work without internet. |
-| 05 | [`first-open/05-community-rules.png`](first-open/05-community-rules.png) | Contribution rules: photograph only public price boards and never invent prices. |
-| 06 | [`first-open/06-choose-survey-week.png`](first-open/06-choose-survey-week.png) | Choose which ANP survey week to download now, or skip and sync later. |
-| 07 | [`first-open/07-find-city.png`](first-open/07-find-city.png) | Find the city once with the device location, or choose it manually. |
+| 05 | [`first-open/05-community-rules.png`](first-open/05-community-rules.png) | Share legible prices from a safe public place. The next page explains the free first vehicle and optional Premium plan. |
+| 06 | [`first-open/06-choose-survey-week.png`](first-open/06-choose-survey-week.png) | Confirm the most recent ANP survey by date or expand earlier weeks. "Pular por enquanto" opens Home without syncing. |
+| 07 | [`first-open/07-find-city.png`](first-open/07-find-city.png) | Check the imported week, then tap "Escolher minha cidade" or opt in to device location. |
 
 ### Choose the city
 
@@ -179,7 +181,7 @@ Landing pages: `/como-usar/historico/`
 
 ### Vehicles, tank-fill cost and fuel log
 
-Register up to three vehicles, see the cost to fill the tank, turn on price-drop alerts and log fill-ups.
+Register one vehicle for free or up to three with Premium, check the cost to fill the tank, turn on price-drop alerts and log fill-ups.
 
 Landing pages: `/como-usar/veiculos/`, `/ferramentas/`
 
@@ -217,7 +219,7 @@ Landing pages: `/como-usar/conta-e-privacidade/`, `/contribuidores/`
 |---|---|---|
 | 01 | [`profile-and-tools/01-tools-list.png`](profile-and-tools/01-tools-list.png) | "Ferramentas e referências": games, company mode, vehicles, settings and contributions. _(sorriso-mt)_ |
 | 02 | [`profile-and-tools/02-more-tools.png`](profile-and-tools/02-more-tools.png) | More tools: ANP history, surveyed stations, survey week, help and privacy. _(sorriso-mt)_ |
-| 03 | [`profile-and-tools/03-premium-status.png`](profile-and-tools/03-premium-status.png) | Premium shows the plan status; paid purchase is disabled in this version and never affects trust. _(sorriso-mt; signed in)_ |
+| 03 | [`profile-and-tools/03-premium-status.png`](profile-and-tools/03-premium-status.png) | Premium shows the status and subscription actions for an account without an active plan. Payment never affects trust. _(sorriso-mt; emulator test scene; signed in)_ |
 | 04 | [`profile-and-tools/04-project-contributors.png`](profile-and-tools/04-project-contributors.png) | "Contribuidores do projeto" lists approved contributor profiles. _(sorriso-mt; signed in)_ |
 
 > Not captured (after step 04): "Modo empresa", "Entrar em uma empresa" and "Meus relatos privados" are FLAG_SECURE screens and are not captured.
@@ -235,7 +237,7 @@ Landing pages: `/como-usar/ajuda-e-regras/`, `/como-usar/conta-e-privacidade/`, 
 
 ### Free account: create and delete
 
-Create a free account with only a username, see the signed-in profile and delete the account.
+Create a free account with Google when available or with a verified email, see the signed-in profile and delete the account.
 
 Landing pages: `/como-usar/conta-e-privacidade/`, `/excluir-conta/`
 
@@ -245,7 +247,7 @@ Landing pages: `/como-usar/conta-e-privacidade/`, `/excluir-conta/`
 | 02 | [`account/02-signed-in-profile.png`](account/02-signed-in-profile.png) | After creating the account (public name and verified email, no password) Profile shows "Conectado". _(sorriso-mt; signed in)_ |
 | 03 | [`account/03-after-account-deletion.png`](account/03-after-account-deletion.png) | After "Gerenciar conta → Excluir minha conta → Sim, excluir" the app returns to guest mode. _(sorriso-mt)_ |
 
-> Not captured (after step 01): Tap "Criar conta", fill in "Nome público" and "E-mail", tap "Enviar código", then enter the emailed "Código de 6 dígitos" and tap "Verificar código". The account screens are protected with FLAG_SECURE so the account key never appears in screenshots.
+> Not captured (after step 01): If "Continuar com o Google" is available, choose a Google Account and confirm the public name. Existing key users should select "Entrar com a chave" first and then "Vincular Google" from Profile. To use email, tap "Criar conta por e-mail", fill in "Nome público" and "E-mail", tap "Enviar código", then enter the emailed "Código de 6 dígitos" and tap "Verificar código". Choose "Perdi minha chave" to use the recovery email. Verifying the recovery code replaces the key and signs out other devices. FLAG_SECURE protects account screens.
 
 > Not captured (after step 02): To delete: Profile → "Gerenciar conta" → "Excluir minha conta" → "Sim, excluir". This screen is FLAG_SECURE; the web path is /excluir-conta/.
 
@@ -257,7 +259,7 @@ Landing pages: `/como-usar/veiculos/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`driver-hub/01-driver-hub.png`](driver-hub/01-driver-hub.png) | "Central do motorista" shows the vehicle in use, quick expense entries and work tracking (Premium gate shown). _(sorriso-mt; signed in)_ |
+| 01 | [`driver-hub/01-driver-hub.png`](driver-hub/01-driver-hub.png) | "Central do motorista" shows the vehicle in use, quick expense entries and work tracking (Premium gate shown). _(sorriso-mt; emulator test scene; signed in)_ |
 | 02 | [`driver-hub/02-shift-and-earnings.png`](driver-hub/02-shift-and-earnings.png) | "Turno e ganhos": start a shift with the odometer and record the day's net earnings. _(sorriso-mt; signed in)_ **Known issue:** Shift and earnings labels are hard-coded Portuguese in DriverWorkScreen.kt (not string resources). |
 
 ### Community tab

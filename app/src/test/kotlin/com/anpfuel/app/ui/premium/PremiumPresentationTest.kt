@@ -3,6 +3,9 @@ package com.anpfuel.app.ui.premium
 import com.anpfuel.app.R
 import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.StoreBillingPeriod
+import com.anpfuel.domain.premium.StorePlan
+import java.time.ZoneId
+import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -10,6 +13,19 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PremiumPresentationTest {
+
+    @Test
+    fun `trial terms never apply to neighboring paid plans and catalog order stays intact`() {
+        val monthly = StorePlan("abastevo_premium", "monthly", "test-m", "R$ 10,00", StoreBillingPeriod.parse("P1M"))
+        val yearly = StorePlan("abastevo_premium", "yearly", "test-y", "R$ 100,00", StoreBillingPeriod.parse("P1Y"))
+        val trial = monthly.copy(hasOneMonthFreeTrial = true)
+        val annualTrial = yearly.copy(hasOneMonthFreeTrial = true)
+        assertEquals(emptyList<List<StorePlan>>(), premiumOfferGroups(emptyList()))
+        assertEquals(listOf(listOf(monthly, yearly)), premiumOfferGroups(listOf(monthly, yearly)))
+        assertEquals(listOf(listOf(trial, annualTrial)), premiumOfferGroups(listOf(trial, annualTrial)))
+        assertEquals(listOf(listOf(trial), listOf(yearly)), premiumOfferGroups(listOf(trial, yearly)))
+        assertEquals(listOf(listOf(yearly), listOf(trial)), premiumOfferGroups(listOf(yearly, trial)))
+    }
 
     @Test
     fun `every verified state has its own label`() {
@@ -33,6 +49,15 @@ class PremiumPresentationTest {
                 assertFalse(premiumShowsAccessUntil(state, date), "$state must not imply access")
             }
         assertFalse(premiumShowsAccessUntil(PremiumState.ACTIVE, null))
+    }
+
+    @Test
+    fun `paid through uses the local calendar day and suppresses invalid dates`() {
+        val locale = Locale.US
+        val zone = ZoneId.of("America/Cuiaba")
+        assertEquals("Nov 30, 2026", premiumAccessDate("2026-12-01T02:00:00Z", locale, zone))
+        assertEquals("Dec 1, 2026", premiumAccessDate("2026-12-01T04:00:00Z", locale, zone))
+        assertNull(premiumAccessDate("2026-12-09 invalid", locale, zone))
     }
 
     @Test

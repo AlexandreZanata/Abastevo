@@ -33,7 +33,9 @@ import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -112,24 +114,28 @@ class VehicleViewModel @Inject constructor(
     private val _notificationPermissionRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val notificationPermissionRequest: SharedFlow<Unit> = _notificationPermissionRequest.asSharedFlow()
 
-    private var lastAdmissionOutcome: AdmissionOutcome? = null
+    private var resumeAfterPremium = false
+    private var admissionJob: Job? = null
 
     fun load() {
-        viewModelScope.launch {
+        admissionJob?.cancel()
+        admissionJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, errorMessage = null) }
             runCatching {
                 val vehicles = listVehiclesUseCase()
-                val admission = runCatching { getVehicleAdmissionStatusUseCase() }.getOrNull()
-                lastAdmissionOutcome = admission?.outcomeForNew
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         vehicles = vehicles,
-                        canAddVehicle = admission?.outcomeForNew != AdmissionOutcome.CAPACITY_EXCEEDED &&
-                            vehicles.size < MaxRegisteredVehiclesRule.MAX_VEHICLES,
+                        canAddVehicle = vehicles.size < MaxRegisteredVehiclesRule.MAX_VEHICLES,
                     )
                 }
+                if (resumeAfterPremium) {
+                    resumeAfterPremium = false
+                    if (_uiState.value.canAddVehicle) checkExtraSlot(returning = true)
+                }
             }.onFailure { error ->
+                if (error is CancellationException) throw error
                 val appError = AppErrorResolver.fromThrowable(error)
                 _uiState.update {
                     it.copy(
@@ -143,17 +149,38 @@ class VehicleViewModel @Inject constructor(
     }
 
     fun startAddVehicle() {
-        if (!_uiState.value.canAddVehicle) {
-            return
+        val state = _uiState.value
+        if (!state.canAddVehicle || state.showForm || admissionJob?.isActive == true) return
+        if (state.vehicles.isEmpty()) {
+            openNewVehicleForm()
+        } else {
+            admissionJob = viewModelScope.launch { checkExtraSlot(returning = false) }
         }
-        // MEX-08 honest Premium entry: a second distinct vehicle needs
-        // the vehicles.multiple capability; the form stays closed and
-        // held data is untouched. Never a fake grant. Enforcement still
-        // happens atomically on save.
-        if (lastAdmissionOutcome == AdmissionOutcome.PREMIUM_REQUIRED) {
-            _uiState.update { it.copy(showPremiumRequired = true) }
-            return
+    }
+
+    fun openPremiumForVehicle() {
+        resumeAfterPremium = true
+        dismissPremiumRequired()
+    }
+
+    private suspend fun checkExtraSlot(returning: Boolean) {
+        _uiState.update { it.copy(isLoading = true, error = null, errorMessage = null) }
+        try {
+            when (getVehicleAdmissionStatusUseCase().outcomeForNew) {
+                AdmissionOutcome.ACCEPT -> if (!_uiState.value.showForm) openNewVehicleForm()
+                AdmissionOutcome.CAPACITY_EXCEEDED -> _uiState.update { it.copy(canAddVehicle = false) }
+                else -> _uiState.update { it.copy(showPremiumRequired = !returning) }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            _uiState.update { it.copy(error = AppErrorResolver.fromThrowable(error), errorMessage = error.message) }
+        } finally {
+            _uiState.update { it.copy(isLoading = false) }
         }
+    }
+
+    private fun openNewVehicleForm() {
         _uiState.update {
             it.copy(
                 showForm = true,
@@ -426,6 +453,7 @@ class VehicleViewModel @Inject constructor(
     }
 
     fun saveVehicle(locale: Locale) {
+        if (_uiState.value.isSaving) return
         val form = _uiState.value.form
         val validationError = validateForm(form)
         if (validationError != null) {
@@ -468,10 +496,10 @@ class VehicleViewModel @Inject constructor(
             _uiState.value.vehicles.firstOrNull { it.id == id }
         }
 
+        val targetId = editingId ?: DomainId.generate()
+        _uiState.update { it.copy(isSaving = true, error = null, errorMessage = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null, errorMessage = null) }
             runCatching {
-                val targetId = editingId ?: DomainId.generate()
                 var photoPath = previousVehicle?.photoPath
                 if (form.removeExistingPhoto && photoPath != null) {
                     vehiclePhotoStore.deletePhoto(targetId)
@@ -519,6 +547,10 @@ class VehicleViewModel @Inject constructor(
                 dismissForm()
                 load()
             }.onFailure { error ->
+                if (error is VehicleAdmissionRefused && editingId == null && form.pendingPhotoBytes != null) {
+                    // The draft still holds the chosen bytes. A retry will use a new vehicle ID.
+                    withContext(photoIoDispatcher) { vehiclePhotoStore.deletePhoto(targetId) }
+                }
                 // MEX-08: an atomic race refusal surfaces honestly without
                 // weakening the gate — premium shows the entry, ceiling
                 // stays silent, anything else is a normal error.

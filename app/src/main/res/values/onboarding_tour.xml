@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_compare_title">Compare fuel prices before you fill up</string>
+    <string name="onboarding_compare_body">Download the weekly ANP survey, choose your city and find stations on the map. It’s free, with no account required.</string>
+    <string name="onboarding_view_prices">Check local prices</string>
+    <string name="onboarding_take_tour">Take a tour</string>
+    <string name="onboarding_community_body">Help other drivers compare real prices. From a safe public place, photograph only the price board. Make sure the prices are legible and specify the payment terms. Never invent a price.</string>
+    <string name="onboarding_premium_title">More than one vehicle?</string>
+    <string name="onboarding_premium_body">Track your first vehicle for free. With optional Premium, manage up to 3 vehicles on this device. See plans in Profile.</string>
+    <string name="onboarding_week_body">Choose a week from the ANP survey, then select your city. You can change both on the home screen.</string>
+    <string name="onboarding_setup_week">Which week would you like to see?</string>
+    <string name="onboarding_setup_week_hint">ANP publishes fuel prices weekly. Start with the latest survey or choose another date.</string>
+    <string name="onboarding_setup_latest">Latest</string>
+    <string name="onboarding_setup_older">See earlier weeks</string>
+    <string name="onboarding_setup_close">Hide earlier weeks</string>
+    <string name="onboarding_setup_use_week">Use this week</string>
+    <string name="onboarding_setup_city">Where do you fill up?</string>
+    <string name="onboarding_setup_city_hint">Choose your city to compare prices at local stations. You can also use your device’s location.</string>
+    <string name="onboarding_setup_manual">Choose my city</string>
+    <string name="onboarding_setup_import">Preparing prices for %1$s…</string>
+    <string name="onboarding_setup_empty">No weeks are available right now.</string>
+    <string name="onboarding_setup_week_done">ANP survey</string>
+    <string name="onboarding_setup_step_week">Week</string>
+    <string name="onboarding_setup_step_city">City</string>
+</resources>

@@ -10,7 +10,13 @@ import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.premium.AdmissionOutcome
 import com.anpfuel.domain.premium.VehicleAdmissionRefused
 import com.anpfuel.domain.premium.VehicleAdmissionResult
-import com.anpfuel.domain.premium.VehicleServerProof
+import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
+import com.anpfuel.domain.portable.PortableAuth
+import com.anpfuel.domain.premium.PremiumState
+import com.anpfuel.domain.premium.PremiumStatus
+import com.anpfuel.domain.repository.PremiumStatusGateway
+import com.anpfuel.domain.repository.VehicleAdmissionGuard
+import java.time.Instant
 import com.anpfuel.domain.repository.DomainEventPublisher
 import com.anpfuel.domain.repository.VehicleAdmissionRepository
 import com.anpfuel.domain.repository.VehicleRepository
@@ -39,6 +45,13 @@ class VehicleUseCasesTest {
     private val eventPublisher = mockk<DomainEventPublisher>()
     private val admissionRepository = mockk<VehicleAdmissionRepository>()
     private val sessions = mockk<AuthSessionStore>()
+    private val gateway = mockk<PremiumStatusGateway>()
+    private val now = Instant.parse("2026-10-21T14:00:00Z")
+    private val owner = PortableAuth.Session("family", "owner", "token", "refresh", Long.MAX_VALUE, Long.MAX_VALUE)
+    private val active = PremiumStatus(
+        1, PremiumState.ACTIVE, "verified", setOf("vehicles.multiple"),
+        now.plusSeconds(600).toString(), true, true, PremiumStatus.MANAGEMENT_URL,
+    )
 
     private lateinit var listVehiclesUseCase: ListVehiclesUseCase
     private lateinit var getVehicleUseCase: GetVehicleUseCase
@@ -53,8 +66,9 @@ class VehicleUseCasesTest {
             vehicleRepository = vehicleRepository,
             eventPublisher = eventPublisher,
             admissionRepository = admissionRepository,
-            sessions = sessions,
-            origin = "https://api.example.test",
+            access = VehiclePremiumAccess(
+                admissionRepository, sessions, "https://api.example.test", GetPremiumStatusUseCase(gateway, sessions),
+            ) { now },
         )
         deleteVehicleUseCase = DeleteVehicleUseCase(
             vehicleRepository = vehicleRepository,
@@ -89,13 +103,13 @@ class VehicleUseCasesTest {
         coEvery { admissionRepository.countVehicles() } returns 0
         coEvery { sessions.load() } returns null
         coEvery { admissionRepository.loadLease(any(), any()) } returns null
-        coEvery { admissionRepository.admit(vehicle, false) } returns VehicleAdmissionResult.AdmittedAsNew
+        coEvery { admissionRepository.admit(vehicle, null) } returns VehicleAdmissionResult.AdmittedAsNew
 
         val result = saveVehicleUseCase.invoke(vehicle)
 
         assertEquals(vehicle, result.vehicle)
         assertTrue(result.events.any { it is VehicleRegistered })
-        coVerify(exactly = 1) { admissionRepository.admit(vehicle, false) }
+        coVerify(exactly = 1) { admissionRepository.admit(vehicle, null) }
     }
 
     @Test
@@ -106,12 +120,12 @@ class VehicleUseCasesTest {
         coEvery { admissionRepository.countVehicles() } returns 1
         coEvery { sessions.load() } returns null
         coEvery { admissionRepository.loadLease(any(), any()) } returns null
-        coEvery { admissionRepository.admit(updated, false) } returns VehicleAdmissionResult.Replayed
+        coEvery { admissionRepository.admit(updated, null) } returns VehicleAdmissionResult.Replayed
 
         val result = saveVehicleUseCase.invoke(updated)
 
         assertTrue(result.events.any { it is VehicleUpdated })
-        coVerify(exactly = 1) { admissionRepository.admit(updated, false) }
+        coVerify(exactly = 1) { admissionRepository.admit(updated, null) }
     }
 
     @Test
@@ -121,7 +135,7 @@ class VehicleUseCasesTest {
         coEvery { admissionRepository.countVehicles() } returns 0
         coEvery { sessions.load() } returns null
         coEvery { admissionRepository.loadLease(any(), any()) } returns null
-        coEvery { admissionRepository.admit(vehicle, false) } returns VehicleAdmissionResult.AdmittedAsNew
+        coEvery { admissionRepository.admit(vehicle, null) } returns VehicleAdmissionResult.AdmittedAsNew
 
         val result = saveVehicleUseCase.invoke(vehicle)
 
@@ -163,23 +177,43 @@ class VehicleUseCasesTest {
     @Test
     fun freshServerProofAdmitsSecondVehicleWithoutLocalLease() = runTest {
         val vehicle = sampleVehicle()
-        val proven = SaveVehicleUseCase(
-            vehicleRepository = vehicleRepository,
-            eventPublisher = eventPublisher,
-            admissionRepository = admissionRepository,
-            sessions = sessions,
-            origin = "https://api.example.test",
-            serverProof = VehicleServerProof.Fresh(java.time.Instant.now()),
-        )
         coEvery { vehicleRepository.findById(vehicle.id) } returns null
         coEvery { admissionRepository.countVehicles() } returns 1
-        coEvery { sessions.load() } returns null
-        coEvery { admissionRepository.admit(vehicle, true) } returns VehicleAdmissionResult.AdmittedAsNew
+        coEvery { sessions.load() } returns owner
+        coEvery { gateway.status("family", "token") } returns active
+        coEvery { admissionRepository.saveLease(any()) } returns Unit
+        coEvery { admissionRepository.admit(vehicle, any()) } coAnswers {
+            assertTrue(secondArg<VehicleAdmissionGuard>().isCurrent())
+            VehicleAdmissionResult.AdmittedAsNew
+        }
 
-        val result = proven.invoke(vehicle)
+        val result = saveVehicleUseCase.invoke(vehicle)
 
         assertEquals(vehicle, result.vehicle)
-        coVerify(exactly = 1) { admissionRepository.admit(vehicle, true) }
+        coVerify(exactly = 1) { admissionRepository.admit(vehicle, any()) }
+        coVerify(exactly = 0) { admissionRepository.loadLease(any(), any()) }
+    }
+
+    @Test
+    fun lostSessionAtAtomicWriteCannotUseThePreviousAccountGrant() = runTest {
+        val vehicle = sampleVehicle()
+        var current: PortableAuth.Session? = owner
+        coEvery { vehicleRepository.findById(vehicle.id) } returns null
+        coEvery { admissionRepository.countVehicles() } returns 2
+        coEvery { sessions.load() } answers { current }
+        coEvery { gateway.status("family", "token") } returns active
+        coEvery { admissionRepository.saveLease(any()) } returns Unit
+        coEvery { admissionRepository.admit(vehicle, any()) } coAnswers {
+            current = null
+            if (!secondArg<VehicleAdmissionGuard>().isCurrent()) {
+                throw VehicleAdmissionRefused(AdmissionOutcome.PREMIUM_REQUIRED)
+            }
+            VehicleAdmissionResult.AdmittedAsNew
+        }
+
+        val failure = runCatching { saveVehicleUseCase(vehicle) }.exceptionOrNull()
+        assertEquals(AdmissionOutcome.PREMIUM_REQUIRED, (failure as VehicleAdmissionRefused).outcome)
+        coVerify(exactly = 0) { eventPublisher.publish(any()) }
     }
 
     @Test

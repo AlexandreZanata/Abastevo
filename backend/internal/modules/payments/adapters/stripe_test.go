@@ -62,7 +62,7 @@ func testOrder(t *testing.T) domain.Order {
 }
 
 func TestStripeEnsureCustomerBindsOwnerAndIdempotency(t *testing.T) {
-	provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	provider := stripeCheckoutTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/customers" || r.Method != http.MethodPost {
 			t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
 		}
@@ -100,7 +100,7 @@ func TestStripeEnsureCustomerBindsOwnerAndIdempotency(t *testing.T) {
 
 func TestStripeCreateCheckoutStrictShape(t *testing.T) {
 	order := testOrder(t)
-	provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	provider := stripeCheckoutTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/checkout/sessions" || r.Method != http.MethodPost {
 			t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
 		}
@@ -116,12 +116,15 @@ func TestStripeCreateCheckoutStrictShape(t *testing.T) {
 		form := r.Form
 		checks := map[string]string{
 			"mode": "subscription", "customer": "cus_synthetic",
+			"currency": "brl", "adaptive_pricing[enabled]": "false",
 			"client_reference_id": order.ID, "allow_promotion_codes": "false",
 			"line_items[0][price]": "price_synthetic", "line_items[0][quantity]": "1",
 			"metadata[order_id]": order.ID, "metadata[account_id]": order.AccountID,
-			"subscription_data[metadata][order_id]": order.ID,
-			"success_url":                           "https://app.example.invalid/billing/checkout/return?session_id={CHECKOUT_SESSION_ID}",
-			"cancel_url":                            "https://app.example.invalid/billing/checkout/cancel",
+			"metadata[abastevo_billing_scope]":                    "personal",
+			"subscription_data[metadata][abastevo_billing_scope]": "personal",
+			"subscription_data[metadata][order_id]":               order.ID,
+			"success_url":                                         "https://app.example.invalid/billing/checkout/return/",
+			"cancel_url":                                          "https://app.example.invalid/billing/checkout/cancel/",
 		}
 		for key, want := range checks {
 			if got := form.Get(key); got != want {
@@ -148,8 +151,8 @@ func TestStripeCreateCheckoutStrictShape(t *testing.T) {
 	session, err := provider.CreateCheckout(context.Background(), app.CheckoutRequest{
 		Order: order, CustomerID: "cus_synthetic", PriceID: "price_synthetic",
 		MerchantID: "acct_synthetic", Environment: domain.EnvironmentTest,
-		SuccessURL:     "https://app.example.invalid/billing/checkout/return?session_id={CHECKOUT_SESSION_ID}",
-		CancelURL:      "https://app.example.invalid/billing/checkout/cancel",
+		SuccessURL:     "https://app.example.invalid/billing/checkout/return/",
+		CancelURL:      "https://app.example.invalid/billing/checkout/cancel/",
 		IdempotencyKey: "pay:checkout:op_1",
 	})
 	if err != nil {
@@ -217,7 +220,7 @@ func TestStripeErrorMapping(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			order := testOrder(t)
-			provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			provider := stripeCheckoutTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = w.Write([]byte(tc.body))
 			}))
@@ -251,7 +254,7 @@ func TestStripeRejectsWrongCustomerOrAmount(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			provider := stripeCheckoutTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				_ = json.NewEncoder(w).Encode(response)
 			}))
 			_, err := provider.CreateCheckout(context.Background(), app.CheckoutRequest{
@@ -280,7 +283,7 @@ func TestStripeFindCheckoutListErrorIsNotAbsence(t *testing.T) {
 }
 
 func TestStripeEnsureCustomerRejectsForeignMetadata(t *testing.T) {
-	provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	provider := stripeCheckoutTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"id": "cus_synthetic", "object": "customer", "livemode": false,
 			"metadata": map[string]string{"account_id": "foreign"},

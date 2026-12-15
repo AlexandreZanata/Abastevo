@@ -2,11 +2,12 @@ package com.anpfuel.app.ui.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.anpfuel.app.ui.weekpicker.WeekPickerSelectionPolicy
-import com.anpfuel.application.error.AppError
-import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.app.location.DeviceCityFollowGate
 import com.anpfuel.app.location.LocationPermissionHandler
+import com.anpfuel.app.ui.weekpicker.WeekPickerSelectionPolicy
+import com.anpfuel.application.error.AppError
+import com.anpfuel.application.error.AppErrorResolver
+import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
 import com.anpfuel.application.usecase.onboarding.CompleteLocationPromptUseCase
 import com.anpfuel.application.usecase.onboarding.CompleteOnboardingResult
@@ -15,19 +16,25 @@ import com.anpfuel.application.usecase.onboarding.OnboardingSelectWeekAndSyncRes
 import com.anpfuel.application.usecase.onboarding.OnboardingSelectWeekAndSyncUseCase
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogOutcome
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogUseCase
+import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.valueobject.DeviceLocation
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class OnboardingStep {
@@ -40,9 +47,9 @@ enum class OnboardingStep {
 /** Intro pages in display order; the last one leads to the survey week choice. */
 enum class OnboardingPage {
     PRICES,
-    MAP,
     OFFLINE,
     CONTRIBUTE,
+    PREMIUM,
     WEEK_CHOICE,
 }
 
@@ -86,11 +93,15 @@ class OnboardingViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(OnboardingUiState())
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
-    private val _navigation = MutableSharedFlow<OnboardingNavigation>(extraBufferCapacity = 1)
-    val navigation: SharedFlow<OnboardingNavigation> = _navigation.asSharedFlow()
+    // A save may finish between screen collectors during rotation. Deliver the destination once.
+    private val navigationChannel = Channel<OnboardingNavigation>(Channel.BUFFERED)
+    val navigation: Flow<OnboardingNavigation> = navigationChannel.receiveAsFlow()
 
     private val _locationPermissionRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val locationPermissionRequest: SharedFlow<Unit> = _locationPermissionRequest.asSharedFlow()
+
+    private var catalogJob: Job? = null
+    private var leaving = false
 
     fun onNextPage() {
         _uiState.update { state ->
@@ -122,38 +133,25 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun proceedToWeekPicker() {
-        if (_uiState.value.isLoadingCatalog || _uiState.value.step == OnboardingStep.SYNCING) {
+        val current = _uiState.value
+        if (leaving || current.isLoadingCatalog || current.step !in setOf(OnboardingStep.INTRO, OnboardingStep.WEEK_PICKER)) {
             return
         }
-
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    step = OnboardingStep.WEEK_PICKER,
-                    isLoadingCatalog = true,
-                    catalogError = null,
-                    error = null,
-                )
+        // Recommend the newest week, but let the driver confirm a date before the first import.
+        _uiState.value = OnboardingUiState(
+            step = OnboardingStep.WEEK_PICKER,
+            pageIndex = current.pageIndex,
+            isLoadingCatalog = true,
+        )
+        catalogJob = viewModelScope.launch {
+            val discovery = try {
+                discoverSurveyWeekCatalogUseCase()
+            } catch (error: DomainException) {
+                DiscoverSurveyWeekCatalogOutcome.Failure(AppErrorResolver.fromThrowable(error))
             }
-
-            when (val outcome = discoverSurveyWeekCatalogUseCase()) {
+            if (!isActive) return@launch
+            when (val outcome = discovery) {
                 is DiscoverSurveyWeekCatalogOutcome.Success -> {
-                    val preferences = userPreferencesRepository.getPreferences()
-                    if (preferences.autoDownloadLatestWeek) {
-                        val latestEntry = outcome.catalog.firstOrNull()
-                        if (latestEntry != null) {
-                            _uiState.update {
-                                it.copy(
-                                    catalog = outcome.catalog,
-                                    isLoadingCatalog = false,
-                                    catalogError = null,
-                                )
-                            }
-                            selectWeekAndSync(latestEntry, SurveyWeekSelectionMode.LATEST)
-                            return@launch
-                        }
-                    }
-
                     _uiState.update {
                         it.copy(
                             catalog = outcome.catalog,
@@ -185,10 +183,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun selectWeekAndSync(entry: SurveyWeekCatalogEntry) {
-        if (_uiState.value.step == OnboardingStep.SYNCING) {
-            return
-        }
-
+        if (!canSelect(entry)) return
         val catalog = _uiState.value.catalog
         if (WeekPickerSelectionPolicy.requiresConfirmation(catalog, entry)) {
             _uiState.update { it.copy(pendingConfirmation = entry) }
@@ -220,31 +215,35 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun skipSync() {
+        if (leaving || _uiState.value.step == OnboardingStep.SYNCING) return
+        leaving = true
+        catalogJob?.cancel()
+        cityFollowGate?.claimPermissionPrompt()
         viewModelScope.launch {
             completeOnboardingUseCase.skipSync()
-            _navigation.emit(OnboardingNavigation.ToHome)
+            navigationChannel.send(OnboardingNavigation.ToHome)
         }
     }
 
     fun backToIntro() {
-        _uiState.update {
-            it.copy(
-                step = OnboardingStep.INTRO,
-                catalogError = null,
-                error = null,
-            )
-        }
+        if (leaving || _uiState.value.step != OnboardingStep.WEEK_PICKER) return
+        catalogJob?.cancel()
+        _uiState.update { OnboardingUiState(pageIndex = it.pageIndex) }
     }
 
     fun onChooseManualLocation() {
+        if (leaving || _uiState.value.isResolvingLocation) return
+        leaving = true
+        // Respect the manual path even when Home resumes behind the picker.
+        cityFollowGate?.claimPermissionPrompt()
         viewModelScope.launch {
             completeLocationPromptUseCase()
-            _navigation.emit(OnboardingNavigation.ToLocation)
+            navigationChannel.send(OnboardingNavigation.ToLocation)
         }
     }
 
     fun onUseDeviceLocationClick() {
-        if (_uiState.value.isResolvingLocation) {
+        if (leaving || _uiState.value.isResolvingLocation) {
             return
         }
 
@@ -263,38 +262,21 @@ class OnboardingViewModel @Inject constructor(
         onResolveDeviceLocation(locationPermissionHandler.getLastKnownLocation())
     }
 
-    fun onLocationPermissionDenied() {
-        viewModelScope.launch {
-            completeLocationPromptUseCase()
-            _navigation.emit(OnboardingNavigation.ToLocation)
-        }
-    }
+    fun onLocationPermissionDenied() = onChooseManualLocation()
 
     fun onResolveDeviceLocation(location: DeviceLocation?) {
-        if (_uiState.value.isResolvingLocation) {
-            return
-        }
-
+        if (leaving || _uiState.value.isResolvingLocation) return
         if (location == null) {
-            viewModelScope.launch {
-                completeLocationPromptUseCase()
-                _navigation.emit(OnboardingNavigation.ToLocation)
-            }
+            onChooseManualLocation()
             return
         }
-
+        _uiState.update { it.copy(isResolvingLocation = true) }
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isResolvingLocation = true,
-                )
-            }
-
             when (resolveDeviceLocationUseCase(location)) {
                 is ResolveDeviceLocationOutcome.Success -> {
                     completeLocationPromptUseCase()
                     _uiState.update { it.copy(isResolvingLocation = false) }
-                    _navigation.emit(OnboardingNavigation.ToHome)
+                    navigationChannel.send(OnboardingNavigation.ToHome)
                 }
 
                 ResolveDeviceLocationOutcome.MunicipalityNotInCatalog,
@@ -305,31 +287,34 @@ class OnboardingViewModel @Inject constructor(
                 -> {
                     completeLocationPromptUseCase()
                     _uiState.update { it.copy(isResolvingLocation = false) }
-                    _navigation.emit(OnboardingNavigation.ToLocation)
+                    navigationChannel.send(OnboardingNavigation.ToLocation)
                 }
             }
         }
+    }
+
+    private fun canSelect(entry: SurveyWeekCatalogEntry): Boolean {
+        val state = _uiState.value
+        return !leaving && state.step == OnboardingStep.WEEK_PICKER &&
+            !state.isLoadingCatalog && state.pendingConfirmation == null && entry in state.catalog
     }
 
     private fun selectWeekAndSync(
         entry: SurveyWeekCatalogEntry,
         selectionMode: SurveyWeekSelectionMode,
     ) {
-        if (_uiState.value.step == OnboardingStep.SYNCING) {
-            return
+        if (!canSelect(entry)) return
+        // Close the tap window before launch, including on a retry.
+        _uiState.update {
+            it.copy(
+                step = OnboardingStep.SYNCING,
+                error = null,
+                pendingConfirmation = null,
+                pendingWeekSelection = entry,
+                pendingSelectionMode = selectionMode,
+            )
         }
-
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    step = OnboardingStep.SYNCING,
-                    error = null,
-                    pendingConfirmation = null,
-                    pendingWeekSelection = entry,
-                    pendingSelectionMode = selectionMode,
-                )
-            }
-
             when (
                 val result = onboardingSelectWeekAndSyncUseCase(
                     catalogEntry = entry,
@@ -378,12 +363,12 @@ class OnboardingViewModel @Inject constructor(
         when {
             !preferences.preferredMunicipality.isNullOrBlank() -> {
                 _uiState.update { it.copy(step = OnboardingStep.SYNCING, error = null) }
-                _navigation.emit(OnboardingNavigation.ToHome)
+                navigationChannel.send(OnboardingNavigation.ToHome)
             }
 
             preferences.locationPromptCompleted -> {
                 _uiState.update { it.copy(step = OnboardingStep.SYNCING, error = null) }
-                _navigation.emit(OnboardingNavigation.ToLocation)
+                navigationChannel.send(OnboardingNavigation.ToLocation)
             }
 
             else -> {

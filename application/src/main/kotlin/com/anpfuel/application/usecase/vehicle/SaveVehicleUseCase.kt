@@ -1,10 +1,8 @@
 package com.anpfuel.application.usecase.vehicle
 
-import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.domain.event.DomainEvent
 import com.anpfuel.domain.event.PriceDropAlertConfigured
 import com.anpfuel.domain.event.VehicleRegistered
-import com.anpfuel.domain.event.VehicleRemoved
 import com.anpfuel.domain.event.VehicleUpdated
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.premium.AdmissionAuthority
@@ -12,11 +10,9 @@ import com.anpfuel.domain.premium.AdmissionOutcome
 import com.anpfuel.domain.premium.AdmissionScope
 import com.anpfuel.domain.premium.VehicleAdmissionRefused
 import com.anpfuel.domain.premium.VehicleAdmissionRule
-import com.anpfuel.domain.premium.VehicleServerProof
 import com.anpfuel.domain.repository.DomainEventPublisher
 import com.anpfuel.domain.repository.VehicleAdmissionRepository
 import com.anpfuel.domain.repository.VehicleRepository
-import java.time.Instant
 
 data class SaveVehicleResult(
     val vehicle: Vehicle,
@@ -36,30 +32,25 @@ class SaveVehicleUseCase(
     private val vehicleRepository: VehicleRepository,
     private val eventPublisher: DomainEventPublisher,
     private val admissionRepository: VehicleAdmissionRepository,
-    private val sessions: AuthSessionStore,
-    private val origin: String,
-    private val serverProof: VehicleServerProof = VehicleServerProof.Stale,
-    private val now: () -> Instant = Instant::now,
+    private val access: VehiclePremiumAccess,
 ) {
 
     suspend operator fun invoke(vehicle: Vehicle): SaveVehicleResult {
         val existing = vehicleRepository.findById(vehicle.id)
-        val accountId = sessions.load()?.accountId ?: LOCAL_OWNER
-        val authority = resolveAuthority(accountId)
         val outcome = VehicleAdmissionRule.decide(
             AdmissionScope.LOCAL,
-            authority,
+            AdmissionAuthority.NONE,
             admissionRepository.countVehicles(),
             if (existing == null) 1 else 0,
         )
-        if (outcome != AdmissionOutcome.ACCEPT) {
-            throw VehicleAdmissionRefused(outcome)
+        when (outcome) {
+            AdmissionOutcome.ACCEPT -> admissionRepository.admit(vehicle, null)
+            AdmissionOutcome.PREMIUM_REQUIRED -> access.withGuard { guard ->
+                if (guard?.isCurrent() != true) throw VehicleAdmissionRefused(outcome)
+                admissionRepository.admit(vehicle, guard)
+            }
+            else -> throw VehicleAdmissionRefused(outcome)
         }
-        admissionRepository.admit(
-            vehicle,
-            hasPaidCapability = authority == AdmissionAuthority.SERVER_VERIFIED ||
-                authority == AdmissionAuthority.LOCAL_VALID_LEASE,
-        )
 
         val events = buildList {
             if (existing == null) {
@@ -105,13 +96,6 @@ class SaveVehicleUseCase(
         )
     }
 
-    internal suspend fun resolveAuthority(accountId: String): AdmissionAuthority {
-        val server = VehicleAdmissionRule.resolveServerAuthority(serverProof, now())
-        if (server == AdmissionAuthority.SERVER_VERIFIED) return server
-        val lease = admissionRepository.loadLease(accountId, origin)
-        return VehicleAdmissionRule.resolveLocalAuthority(lease, accountId, origin, now())
-    }
-
     internal fun shouldPublishPriceDropAlertConfigured(
         existing: Vehicle?,
         updated: Vehicle,
@@ -121,9 +105,5 @@ class SaveVehicleUseCase(
         }
         return existing.priceDropAlertEnabled != updated.priceDropAlertEnabled ||
             existing.priceSource != updated.priceSource
-    }
-
-    companion object {
-        const val LOCAL_OWNER = "local"
     }
 }

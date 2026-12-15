@@ -1,6 +1,6 @@
 # Vehicle registration policy
 
-Date: 2026-10-21. State: HOSTED_SOURCE_IMPLEMENTED / LOCAL_RUNTIME_PENDING.
+Registration policy v2 for hosted and local vehicles.
 Rules: B-BR-MEX-01/02/06; BUC-MEX-01/04; amends B-BR-PR01/02/04/05/06.
 [Machine limits](../../contracts/premium/policy-v1.json) contain an additive v2
 amendment; [worked examples](../../contracts/testdata/premium/vehicle-registration-v2.json)
@@ -9,9 +9,9 @@ are synthetic contract acceptance, not persistence or billing acceptance.
 ## Registration and authority
 
 One new local vehicle is free, including guest/offline operation. Creating a
-second or third requires the planned `vehicles.multiple` capability in the one
+second or third requires the `vehicles.multiple` capability in the one
 existing Premium bundle. The MEX-07 hosted implementation grants this capability through the existing
-verified subscription evaluator; local admission remains MEX-08/EE-19 pending. Unknown/missing
+verified subscription evaluator. Unknown/missing
 capability versions cannot grant extra registrations. The technical bound stays
 three; it is not an unlimited entitlement or a promise to sell three slots.
 No new product, price, trial, provider enrollment or manual grant path is added.
@@ -36,6 +36,16 @@ The end is exclusive; rollback/future verification, wrong owner/origin, revoked
 authority, unknown policy or elapsed lease refuse extra creation. Server proof
 freshness remains 900 seconds, exclusive. Outages cannot renew either deadline.
 Free operation and held-data rights do not depend on renewing a paid lease.
+
+On Android, requesting an extra slot checks the signed-in account's Premium
+status. The dialog opens Premium on the current navigation stack. Returning
+after a purchase or restore checks the account again and resumes the vehicle
+form only when admitted. An open draft survives the round trip. Saving a new
+extra vehicle repeats the check and validates the session and time bounds at
+the local write. A verified denial invalidates that account's lease for the
+current API origin. Only transport outages can reuse an unexpired lease.
+Viewing the list, editing a held vehicle and registering the first one do not
+require any subscription request.
 
 ## Existing data, lapse and upgrade
 

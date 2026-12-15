@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="premium_trial_title">1 か月無料</string>
+    <string name="premium_trial_renewal">無料期間終了後は%1$s</string>
+    <string name="premium_trial_terms">自動更新されます。料金が発生しないようにするには、無料期間が終了する前に Google Play で解約してください。</string>
+    <string name="premium_trial_start">無料トライアルを開始</string>
+</resources>

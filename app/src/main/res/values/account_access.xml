@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_create_with_email">Create account with email</string>
+    <string name="auth_entry_benefits">Share fuel prices and rate stations.</string>
+    <string name="auth_recovery_address_hint">Enter the recovery email linked to your account.</string>
+    <string name="auth_recovery_warning">Verifying this code replaces your old key and signs you out on other devices.</string>
+    <string name="auth_error_mail_delivery">We couldn’t send a code. Please try again later.</string>
+    <string name="auth_error_code_cooldown">Wait a moment before requesting another code.</string>
+    <string name="auth_google_proof_unavailable">To confirm your identity, use a version of the app with Google sign-in available.</string>
+</resources>

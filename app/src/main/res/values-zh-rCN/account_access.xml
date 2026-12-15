@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_create_with_email">使用邮箱创建账号</string>
+    <string name="auth_entry_benefits">分享油价，评价加油站。</string>
+    <string name="auth_recovery_address_hint">请输入与账号关联的找回邮箱。</string>
+    <string name="auth_recovery_warning">验证此验证码后，旧密钥将被替换，你也将在其他设备上退出登录。</string>
+    <string name="auth_error_mail_delivery">无法发送验证码，请稍后重试。</string>
+    <string name="auth_error_code_cooldown">请稍等片刻再申请新的验证码。</string>
+    <string name="auth_google_proof_unavailable">请使用支持 Google 登录的应用版本验证身份。</string>
+</resources>

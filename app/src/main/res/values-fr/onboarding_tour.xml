@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_compare_title">Comparez avant de faire le plein</string>
+    <string name="onboarding_compare_body">Téléchargez le relevé hebdomadaire de l’ANP, choisissez votre ville et repérez les stations sur la carte. La consultation est gratuite, sans compte.</string>
+    <string name="onboarding_view_prices">Voir les prix</string>
+    <string name="onboarding_take_tour">Découvrir l’application</string>
+    <string name="onboarding_community_body">Aidez les autres à comparer les prix réels. Depuis un lieu public sûr, photographiez uniquement le panneau des tarifs. Vérifiez la lisibilité des prix et précisez le mode de paiement. N’inventez jamais de prix.</string>
+    <string name="onboarding_premium_title">Plusieurs véhicules ?</string>
+    <string name="onboarding_premium_body">Le premier véhicule est gratuit. L’abonnement Premium facultatif permet de suivre jusqu’à 3 véhicules sur cet appareil. Consultez les offres dans Profil.</string>
+    <string name="onboarding_week_body">Choisissez la semaine du relevé de l’ANP, puis votre ville. Vous pouvez modifier ces deux choix sur l’écran d’accueil.</string>
+    <string name="onboarding_setup_week">Quelle semaine souhaitez-vous consulter ?</string>
+    <string name="onboarding_setup_week_hint">L’ANP publie les prix chaque semaine. Commencez par le dernier relevé ou choisissez une autre date.</string>
+    <string name="onboarding_setup_latest">Le plus récent</string>
+    <string name="onboarding_setup_older">Voir les semaines précédentes</string>
+    <string name="onboarding_setup_close">Masquer les semaines précédentes</string>
+    <string name="onboarding_setup_use_week">Choisir cette semaine</string>
+    <string name="onboarding_setup_city">Où faites-vous le plein ?</string>
+    <string name="onboarding_setup_city_hint">Choisissez votre ville pour comparer les prix des stations. Vous pouvez aussi utiliser la position de votre appareil.</string>
+    <string name="onboarding_setup_manual">Choisir ma ville</string>
+    <string name="onboarding_setup_import">Préparation des prix pour %1$s…</string>
+    <string name="onboarding_setup_empty">Aucune semaine disponible pour le moment.</string>
+    <string name="onboarding_setup_week_done">Relevé de l’ANP</string>
+    <string name="onboarding_setup_step_week">Semaine</string>
+    <string name="onboarding_setup_step_city">Ville</string>
+</resources>

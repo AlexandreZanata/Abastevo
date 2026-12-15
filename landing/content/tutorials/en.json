@@ -1,5 +1,5 @@
 {
-  "lastmod": "2026-11-24",
+  "lastmod": "2026-12-14",
   "common": {
     "metaLabel": "App tutorial",
     "available": "Available",
@@ -24,7 +24,7 @@
     "context": "Lesson",
     "stepCount": "{total} steps",
     "describedCount": "{total} described without screenshots",
-    "portuguese": "The original Portuguese screenshots were captured on November 17, 2026, in an emulator using public ANP data."
+    "portuguese": "The original Portuguese screenshots were captured in November and December 2026 in an emulator using public ANP data."
   },
   "hub": {
     "title": "How to use the Abastevo app",
@@ -51,7 +51,7 @@
       }
     ],
     "sourcesTitle": "Sources and screenshot context",
-    "sources": "Original screenshots in Portuguese were taken on November 17, 2026, in an emulator with synthetic location and public ANP data. They show the November 8–14, 2026 survey unless a step says otherwise, or a stated empty state. Check the station for its current pump price. Protected screens and screens with known defects have text instructions."
+    "sources": "Original screenshots in Portuguese were taken in November and December 2026 in an emulator with synthetic location and public ANP data. They show the November 8–14, 2026 survey unless a step says otherwise, or a stated empty state. Check the station for its current pump price. Protected screens and screens with known defects have text instructions."
   },
   "pending": {
     "TU01": {
@@ -126,7 +126,7 @@
       "steps": {
         "tu02-s1": {
           "title": "Choose manually",
-          "instruction": "When you first open the app, it asks “Find your city automatically?” Tap “Use my location” to detect your city once, or “Choose manually” to choose from the list.",
+          "instruction": "After the first sync, the app asks “Find your city automatically?” Tap “Use my location” to detect your city once, or “Choose manually” to choose from the list.",
           "expected": "“Choose manually” opens “Select location” with the state list.",
           "recovery": "You can still choose a city manually if you deny location permission.",
           "visual": "First-launch prompt with “Use my location” and “Choose manually”."
@@ -231,9 +231,9 @@
       "steps": {
         "tu06-s1": {
           "title": "Get started",
-          "instruction": "On first launch, “Choose a survey week” asks which ANP week to download. Tap “Get started” to choose, or “Skip for now” to sync later.",
-          "expected": "“Get started” opens the available weeks.",
-          "recovery": "If you skip, you can sync later on the home screen or in Settings.",
+          "instruction": "On the first screen, tap “Check local prices”. To take the tour, tap “Take a tour” and then “Get started” on the last page.",
+          "expected": "By default, the app downloads the latest ANP survey. If you turned off automatic downloads, choose a week from the list.",
+          "recovery": "To sync later, tap “Skip” and then “Skip for now”.",
           "visual": "First-launch screen titled “Choose a survey week”, with “Get started” and “Skip for now”."
         },
         "tu06-s2": {
@@ -493,7 +493,7 @@
     "TU13": {
       "slug": "account-privacy-and-deletion",
       "title": "Account, privacy and deletion",
-      "description": "Accept Abastevo's terms, create a free account with a public name and a recovery email, review privacy information and learn how to delete your account and data.",
+      "description": "Accept Abastevo's terms, create a free account by email or with Google when available, review privacy information and learn how to delete your account and data.",
       "summary": "8 steps, 2 described without screenshots, covering terms, free account, privacy and account deletion.",
       "related": {
         "/privacidade/": "Privacy policy",
@@ -521,14 +521,14 @@
           "title": "Sign in or create a free account",
           "instruction": "You can check prices without an account. In “Profile”, “Guest mode” offers “Sign in or create free account” so you can rate, comment and vote.",
           "expected": "The button opens “Free account”.",
-          "recovery": "If you already have an account, choose “Sign in with key”. If you lost the key, choose “I lost my key” to receive a code at your recovery email and get a new key.",
+          "recovery": "If you already have an account, use the same sign-in method as before. If you linked Google, tap “Continue with Google” and choose the same account.",
           "visual": "Guest profile with the account button, Driver hub, private reports and Dark theme turned off."
         },
         "tu13-s4": {
           "title": "Create account",
-          "instruction": "Tap “Create account”, fill in “Public name” and “Email”, then tap “Send code”. Enter the 6-digit code from your email and tap “Verify code”. Your name appears on the forum and in comments; your email stays private and is used only to verify and recover the account. There is no password.",
-          "expected": "“Your account is ready” shows your account key. Keep it safe so you can access the account on another device.",
-          "recovery": "If the name is refused, use 2–40 characters with at least two letters and no reserved words such as “Abastevo” or “Suporte”. If you lose the key, choose “I lost my key” with the same email.",
+          "instruction": "If you see “Continue with Google”, choose your Google Account and confirm your public name on your first visit. For email, tap “Create account with email”, fill in “Public name” and “Email”, then tap “Send code”. Enter the 6-digit code from your email and tap “Verify code”.",
+          "expected": "Your name appears on the forum and in comments. Your email stays private. If the app shows your account key, keep it safe.",
+          "recovery": "Already have a key? Use “Sign in with key” first, then “Link Google” from Profile. If you lost your key, tap “I lost my key” and enter your recovery email. Verifying the code replaces your old key and signs you out on other devices.",
           "visual": "Account screens are protected from screenshots so account keys never appear in images."
         },
         "tu13-s5": {
@@ -758,8 +758,8 @@
         "tu26-s1": {
           "title": "Add vehicle",
           "instruction": "Open “Vehicles” from the shortcut at the bottom of home or “My vehicles” in “Profile”. Tap “+” to add one.",
-          "expected": "“Add vehicle” opens. You can add up to 3 vehicles.",
-          "recovery": "Vehicles stay on the device. You can use this feature as a guest.",
+          "expected": "“Add vehicle” opens. The first vehicle is free. Premium lets you add up to 3 vehicles on this device.",
+          "recovery": "To add a second or third vehicle, tap “View Premium”. If you already subscribe, sign in to the same account and use “Restore purchase”.",
           "visual": "Empty Vehicles screen with the 3-vehicle tip and add button."
         },
         "tu26-s2": {
@@ -946,8 +946,8 @@
       "steps": {
         "tu30-s1": {
           "title": "Contribute honestly",
-          "instruction": "In the welcome screens, “Contribute honestly” summarizes the contribution rules.",
-          "expected": "Photograph price boards only from safe public places, make prices readable, select the exact conditions and never invent prices or people.",
+          "instruction": "On the first screen, tap “Take a tour” and then “Next” to reach “Contribute honestly”.",
+          "expected": "Help other drivers with real prices. Photograph only the price board from a safe public place. Check that prices are readable and specify the payment terms. Never invent prices.",
           "recovery": "“Back” returns to the previous welcome screen.",
           "visual": "Welcome screen with the contribution rules and Back and Next buttons."
         },

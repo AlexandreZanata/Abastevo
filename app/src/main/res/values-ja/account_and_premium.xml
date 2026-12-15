@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_signup_with_email">またはメールアドレスで登録</string>
+    <string name="auth_google_existing_key_hint">アカウントキーをお持ちの場合は、先にキーでログインしてから、プロフィールで Google と連携してください。</string>
+    <string name="premium_vehicle_benefit">この端末に最大 3 台まで登録</string>
+    <string name="premium_vehicle_benefit_detail">車両ごとに燃料費を管理できます。1 台目は無料です。</string>
+</resources>

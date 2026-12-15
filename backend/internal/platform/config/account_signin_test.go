@@ -44,6 +44,16 @@ func TestAccountSMTPConfigRequiresEveryValueAndReadableSecret(t *testing.T) {
 		}
 		values[key] = old
 	}
+	values["ANPFUEL_SMTP_FROM_NAME"] = "Notificações do exemplo"
+	cfg, err = load(envFunc(values))
+	if err != nil || cfg.SMTP.FromName != values["ANPFUEL_SMTP_FROM_NAME"] {
+		t.Fatal("missing configured sender display name")
+	}
+	values["ANPFUEL_SMTP_FROM_NAME"] = "private\nBcc: other@example.invalid"
+	if _, err := load(envFunc(values)); err == nil || strings.Contains(err.Error(), "private") {
+		t.Fatal("unsafe sender name must fail without revealing its value")
+	}
+	delete(values, "ANPFUEL_SMTP_FROM_NAME")
 	values["ANPFUEL_SMTP_PASSWORD_FILE"] += ".missing"
 	if _, err := load(envFunc(values)); err == nil || strings.Contains(err.Error(), secretFile) {
 		t.Errorf("unreadable file error must redact path: %v", err)

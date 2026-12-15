@@ -333,8 +333,8 @@ func TestStartCreatesServerPricedCheckout(t *testing.T) {
 		provider.last.PriceID != "price_synthetic" || provider.last.IdempotencyKey != "pay:checkout:"+testOperation {
 		t.Fatalf("checkout request = %+v", provider.last)
 	}
-	if provider.last.SuccessURL != "https://app.example.invalid/billing/checkout/return?session_id={CHECKOUT_SESSION_ID}" ||
-		provider.last.CancelURL != "https://app.example.invalid/billing/checkout/cancel" {
+	if provider.last.SuccessURL != "https://app.example.invalid/billing/checkout/return/" ||
+		provider.last.CancelURL != "https://app.example.invalid/billing/checkout/cancel/" {
 		t.Fatalf("return URLs = %q %q", provider.last.SuccessURL, provider.last.CancelURL)
 	}
 	if store.state("stripe-checkout:"+testOperation) != "SUCCEEDED" {

@@ -3,13 +3,33 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	paymentsapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/payments/application"
 	paydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/payments/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	platform "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
+
+func TestPersonalStripeWorkerRetainsSettlementPriceWhenSalesStop(t *testing.T) {
+	cfg := config.Config{Payments: config.PaymentsConfig{
+		CatalogVersion: "pay-catalog-v1",
+		Stripe: config.StripePaymentConfig{
+			Mode: "test", ExpectedMode: "test", Configured: true, MaintenanceEnabled: true,
+			SecretKey: "sk_test_" + strings.Repeat("synthetic", 4), WebhookSecret: "whsec_" + strings.Repeat("w", 32),
+			MerchantID: "acct_synthetic", PriceID: "price_synthetic", PriceCentavos: 1625,
+		},
+	}}
+	handler := composePaymentInbox(cfg, nil, time.Now)
+	settlement := handler.Router.Settlement.(*paymentsapp.SettlementService)
+	offer, found := settlement.Catalog.Offers["premium.monthly"]
+	if !found || offer.SaleEnabled || !offer.Price.Equal(paydomain.BRL(1625)) || len(offer.Channels) != 1 ||
+		!offer.Channels[paydomain.ChannelCard] || len(handler.Router.Channels) != 1 {
+		t.Fatalf("maintenance lost monthly price binding: %+v", settlement.Catalog)
+	}
+}
 
 func TestPAY19WorkerInboxIsolatedAndFailClosed(t *testing.T) {
 	handler := composePaymentInbox(config.Config{}, nil, time.Now)

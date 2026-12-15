@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_view_premium">Открыть Premium</string>
+    <string name="vehicle_premium_extra_slots">Первый автомобиль можно добавить бесплатно. С Premium вы можете управлять тремя автомобилями на этом устройстве. Сохранённые автомобили останутся доступны.</string>
+</resources>

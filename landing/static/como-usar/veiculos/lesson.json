@@ -8,15 +8,15 @@
     {
       "stepId": "tu26-s1",
       "image": "/assets/app/vehicles-01-no-vehicles-720w.webp",
-      "imageSha256": "819e82f3a8b7f4652b0855fb375a4fe35ced17f2afc6004ee5f0c63034e84e34",
+      "imageSha256": "b2eee0721a13d459e212a826c2f6a4705c51c5956b7d768664a61c9d57d38b42",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de veículos vazia",
       "prerequisite": "App aberto com cidade escolhida.",
       "instructionPtBr": "Abra \"Veículos\" pelo atalho no fim da tela inicial ou em \"Perfil\", na entrada \"Meus veículos\". Toque no botão \"+\" para adicionar.",
       "controlLabelPtBr": "Adicionar veículo",
-      "expectedPtBr": "A tela \"Adicionar veículo\" abre. É possível cadastrar até 3 veículos.",
-      "recoveryPtBr": "Os veículos ficam guardados só no aparelho; não é preciso ter conta.",
+      "expectedPtBr": "A tela \"Adicionar veículo\" abre. O primeiro veículo é grátis. Com o Premium, você pode cadastrar até 3 veículos neste aparelho.",
+      "recoveryPtBr": "Para adicionar o segundo ou o terceiro veículo, toque em \"Ver Premium\". Se já assinou, entre na mesma conta e use \"Restaurar compra\".",
       "altPtBr": "Tela “Veículos” vazia com o aviso “Nenhum veículo cadastrado”, a dica de adicionar até 3 veículos e o botão de adicionar no canto inferior.",
       "target": {
         "x": 880,
@@ -29,7 +29,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -92,7 +92,7 @@
     {
       "stepId": "tu26-s4",
       "image": "/assets/app/vehicles-04-vehicle-saved-720w.webp",
-      "imageSha256": "e151a95d736f8127f7538728b9f57fcc576a23d179d300a587b1049b3b879e12",
+      "imageSha256": "d2e0472b0f2bb0e622cae5af5cf4a1ed657eba94ac2d21b463c65e43871b66ad",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista com um veículo",
@@ -104,7 +104,7 @@
       "altPtBr": "Tela “Veículos” com o veículo Meu carro, gasolina comum, tanque de 50 L e referência “Posto mais barato”, com os ícones de lançamentos e de excluir.",
       "target": {
         "x": 36,
-        "y": 392,
+        "y": 438,
         "width": 1008,
         "height": 350
       },
@@ -113,7 +113,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },

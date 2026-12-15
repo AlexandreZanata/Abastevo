@@ -37,6 +37,7 @@ pt-BR strings, so a changed app screen points at the page or field to update.
 | `/guias/` + 3 evergreen guides | Education (P26) | Yes / Yes | Retained unchanged by the redesign |
 | `/como-usar/` | Tutorial hub: grouped chapter links, step counts, availability labels | Yes / Yes | New in redesign (LR15); crawlable links, no placeholders |
 | `/como-usar/<slug>/` | 30 chapters, one per TU01–TU30 slug frozen in the tutorial catalog | Yes / Yes | New in redesign (LR16–LR24); pending chapters show a factual note, never invented screens |
+| `/billing/checkout/return/` and `/billing/checkout/cancel/` | Stripe return and recovery instructions | No / No | Static guidance only. Neither page reads a session identifier, confirms a payment or changes access. |
 | `/404.html` | Real 404 | No / No | Short message with links to home and repository |
 
 This contract does not cover a blog, dashboards, forms, analytics or a newsletter. Guides, city pages and translations are owned by the [organic growth and multilingual contract](organic-growth-i18n-plan.md), per decision 026.
@@ -92,23 +93,44 @@ Frozen strings for the home page. Section order matches the [wireframes](#visual
 **H1 (owner-approved):** `Mais informação para quem vive na estrada.` The visible heading comes from `home.hero.title` in each locale dictionary. The page title metadata retains the descriptive fuel-price wording.
 **Language picker:** The shared header marks the current language and offers plain links to published translations, falling back to the corresponding locale home. Draft languages are omitted.
 **Lead:** `Encontre preços de combustíveis, veja dados da ANP e conte com a comunidade de motoristas.`
-**Status line:** `Em desenvolvimento. O aplicativo para Android ainda não foi publicado.`
-**Hero buttons:** `Ver no GitHub` (open-source project, official CC0 GitHub mark, new tab) + `Em breve no Google Play` (honest non-link pill in prelaunch with official CC0 Play mark; verified store link only when published, new tab). No cheapest/savings/coverage/ranking promises anywhere: "melhor preço", "pagando menos", station counts, live maps and ratings are forbidden. Illustrated scenery and map lights are decorative, never station coordinates or coverage evidence.
-**Secondary action:** `Copiar link` copies the repository URL without navigation.
-**Store notice [prelaunch]:** `Em breve na Google Play` (plain text). **[published]:** `Ver na Google Play`, one link or the official badge, in one place only.
+**Android installation and guest search.** The shared home template places the
+app actions before a separate, account-free price search. The form keeps its
+native state picker, optional station query and localized search destination.
+Phone layouts keep both actions and search ahead of the decorative artwork.
+
+- A published build places the verified `com.abastevo` Google Play link in
+  the hero and again in the Android card after the gallery. Both use the
+  same validated URL and translated labels. The outline action leads to
+  `#aplicativo`. The GitHub card keeps its repository and copy actions.
+- A prelaunch build keeps only the gallery link in the hero and a static
+  availability notice on the Android card. It omits store links, installation
+  metadata and Google sign-in instructions from the home.
+- Published homes invite readers to create a free account **inside the
+  Android app** for forum participation. The Android card gives the exact
+  Profile steps. “Continue with Google” depends on the app configuration,
+  so show it as an option when available and retain “Create account” as the
+  alternative. The site collects no credentials or payment information.
+- All three languages follow this flow without JavaScript. A shared template
+  change updates the sitemap dates for all three homes. Keep price sources
+  separate and avoid claims of guaranteed savings, coverage or rankings.
 
 **Illustrative comparison** (heading `Comunidade e ANP, lado a lado`; label `Exemplo ilustrativo · dados fictícios`): two cards with the fictional place `Posto Exemplo` and the fictional value `R$ X,XX`; the community card reads `Observação enviada por pessoa · há algumas horas · apoio visível`; the ANP card reads `Levantamento publicado pela ANP · semana da pesquisa · não é preço da bomba agora`. Example values are always visibly fictional (no realistic price); text alternative: “Exemplo ilustrativo com dados fictícios: a mesma pergunta respondida pela comunidade e pela referência da ANP.”
 
-**Como funciona:** `1 Consulte` — `Escolha cidade e combustível e veja os preços disponíveis, cada um com fonte, data e condição.` · `2 Confira` — `Veja se o preço vem da comunidade ou da referência da ANP e quando foi registrado.` · `3 Contribua` — `Quando o app estiver disponível, será possível enviar a foto de um preço (planejado).`
+**Explore.** The contribution card opens the localized price-photo tutorial.
+It describes sending the observed pump price from the app. The other cards
+lead to station search, methodology and official enforcement records.
 
-**Para quem é** (optional; include only if each line stays verifiable): `Motorista particular` — `Quem abastece com frequência e quer comparar informações com fonte e data.` · `Motorista de aplicativo` — `Quem roda muito e precisa estimar o custo de encher o tanque.` · `Pequeno frotista` — `Quem cuida de poucos veículos e quer organizar o custo de abastecer.` (vehicle profiles and tank estimate are E1).
+**Audience.** Everyday drivers compare dated prices, rideshare drivers
+estimate the cost of a fill-up and small fleet operators can compare cities
+when planning fuel stops. The home makes no fleet management offer.
 
 **O projeto:** `Código aberto, com fonte e data à vista. Participar da comunidade será gratuito; pagamento nunca aumenta a confiança de um preço (planejado).` plus link `Ver código no GitHub`.
 **Privacidade em resumo** (each line must stay true at publication, see legal pages): `Consultar preços não exige conta nem localização.` · `Este site não usa cookies nem rastreadores.` · `Fotos de comprovação serão privadas, apagadas em até 24 h (política do projeto).` · `Código aberto sob licença MIT.`
 
-**Aplicativo / Acompanhe o projeto:** `Android · Em breve na Google Play` and `Acompanhe o projeto pelo GitHub; este site não pede cadastro nem e-mail. Ainda não há versões publicadas.` Link: repository. The repository currently has **no releases and an empty releases feed** (checked 2026-10-05), so the Releases page and `releases.atom` links appear only after a first release exists; the older release on the upstream repository is not linked.
-
-**Perguntas frequentes** (native `<details>`; answers to be written from the sources named, no rich-result goal): `Como saber o preço de combustível de um posto?` (describe source/date/condition display and the “desconhecido” outcome; E2, future wording) · `O que é a pesquisa de preços da ANP?` (verify against the [official ANP page](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas) when writing the answer; a dated reference, not the pump price now) · `Qual a diferença entre preço da comunidade e da ANP?` · `O aplicativo será gratuito?` (community participation free; optional future paid benefits never raise trust; planned).
+**FAQ.** Native `<details>` explain available station prices, the dated
+[ANP survey](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas),
+community reports and free guest access. A free account allows posting and
+replying in the forum. Payment never improves price confidence or ranking.
 
 **Footer:** links `GitHub · Privacidade · Excluir conta · Termos · Contato`; text `Código aberto sob licença MIT. Não afiliado à ANP. Dados de preços da ANP: gov.br/anp. Marcas e nomes citados pertencem a seus titulares.` and a pointer to [TRADEMARKS](../../../TRADEMARKS.md). The Google brand attribution is added only at store activation, copied from the guideline current then.
 

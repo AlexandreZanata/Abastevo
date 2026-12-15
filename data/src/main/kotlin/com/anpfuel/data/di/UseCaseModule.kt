@@ -80,6 +80,7 @@ import com.anpfuel.application.usecase.vehicle.GetVehicleUseCase
 import com.anpfuel.application.usecase.vehicle.GetTankFillCostEstimatesUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
 import com.anpfuel.application.usecase.vehicle.SaveVehicleUseCase
+import com.anpfuel.application.usecase.vehicle.VehiclePremiumAccess
 import com.anpfuel.domain.repository.AddressGeocodeRepository
 import com.anpfuel.domain.repository.PriceDropAlertHistoryRepository
 import com.anpfuel.domain.repository.PriceDropNotificationRepository
@@ -462,31 +463,28 @@ object UseCaseModule {
 
     @Provides
     @Singleton
+    fun provideVehiclePremiumAccess(
+        admissionRepository: com.anpfuel.domain.repository.VehicleAdmissionRepository,
+        sessions: com.anpfuel.application.portable.AuthSessionStore,
+        @javax.inject.Named("apiOrigin") environment: com.anpfuel.data.remote.ApiEnvironment,
+        premiumStatus: com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase,
+    ): VehiclePremiumAccess = VehiclePremiumAccess(admissionRepository, sessions, environment.origin, premiumStatus)
+
+    @Provides
+    @Singleton
     fun provideSaveVehicleUseCase(
         vehicleRepository: VehicleRepository,
         eventPublisher: DomainEventPublisher,
         admissionRepository: com.anpfuel.domain.repository.VehicleAdmissionRepository,
-        sessions: com.anpfuel.application.portable.AuthSessionStore,
-        @javax.inject.Named("apiOrigin") environment: com.anpfuel.data.remote.ApiEnvironment,
-    ): SaveVehicleUseCase = SaveVehicleUseCase(
-        vehicleRepository = vehicleRepository,
-        eventPublisher = eventPublisher,
-        admissionRepository = admissionRepository,
-        sessions = sessions,
-        origin = environment.origin,
-    )
+        access: VehiclePremiumAccess,
+    ): SaveVehicleUseCase = SaveVehicleUseCase(vehicleRepository, eventPublisher, admissionRepository, access)
 
     @Provides
     @Singleton
     fun provideGetVehicleAdmissionStatusUseCase(
         admissionRepository: com.anpfuel.domain.repository.VehicleAdmissionRepository,
-        sessions: com.anpfuel.application.portable.AuthSessionStore,
-        @javax.inject.Named("apiOrigin") environment: com.anpfuel.data.remote.ApiEnvironment,
-    ): GetVehicleAdmissionStatusUseCase = GetVehicleAdmissionStatusUseCase(
-        admissionRepository = admissionRepository,
-        sessions = sessions,
-        origin = environment.origin,
-    )
+        access: VehiclePremiumAccess,
+    ): GetVehicleAdmissionStatusUseCase = GetVehicleAdmissionStatusUseCase(admissionRepository, access)
 
     @Provides
     @Singleton

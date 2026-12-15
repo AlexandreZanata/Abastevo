@@ -9,6 +9,7 @@ import com.anpfuel.data.local.entity.VehicleEntity
 import com.anpfuel.domain.premium.AdmissionOutcome
 import com.anpfuel.domain.premium.VehicleAdmissionRefused
 import com.anpfuel.domain.premium.VehicleAdmissionResult
+import com.anpfuel.domain.repository.VehicleAdmissionGuard
 
 @Dao
 interface VehicleDao {
@@ -41,7 +42,7 @@ interface VehicleDao {
         vehicle: VehicleEntity,
         freeLimit: Int,
         technicalCeiling: Int,
-        hasPaidCapability: Boolean,
+        guard: VehicleAdmissionGuard?,
     ): VehicleAdmissionResult {
         if (findById(vehicle.id) != null) {
             upsert(vehicle)
@@ -51,7 +52,7 @@ interface VehicleDao {
         if (count >= technicalCeiling) {
             throw VehicleAdmissionRefused(AdmissionOutcome.CAPACITY_EXCEEDED)
         }
-        if (count >= freeLimit && !hasPaidCapability) {
+        if (count >= freeLimit && guard?.isCurrent() != true) {
             throw VehicleAdmissionRefused(AdmissionOutcome.PREMIUM_REQUIRED)
         }
         upsert(vehicle)

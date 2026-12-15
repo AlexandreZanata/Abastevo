@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_view_premium">View Premium</string>
+    <string name="vehicle_premium_extra_slots">Your first vehicle is free. With Premium you can manage up to 3 vehicles on this device. Your saved vehicles stay available.</string>
+</resources>

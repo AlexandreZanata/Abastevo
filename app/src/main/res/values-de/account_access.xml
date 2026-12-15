@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_create_with_email">Konto per E-Mail erstellen</string>
+    <string name="auth_entry_benefits">Teile Kraftstoffpreise und bewerte Tankstellen.</string>
+    <string name="auth_recovery_address_hint">Gib die E-Mail-Adresse zur Wiederherstellung deines Kontos ein.</string>
+    <string name="auth_recovery_warning">Wenn du den Code bestätigst, wird dein alter Schlüssel ersetzt und du wirst auf den anderen Geräten abgemeldet.</string>
+    <string name="auth_error_mail_delivery">Der Code konnte nicht gesendet werden. Versuche es später erneut.</string>
+    <string name="auth_error_code_cooldown">Warte kurz, bevor du einen neuen Code anforderst.</string>
+    <string name="auth_google_proof_unavailable">Verwende zur Bestätigung deiner Identität eine App-Version mit Google-Anmeldung.</string>
+</resources>

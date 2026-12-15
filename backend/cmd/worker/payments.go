@@ -16,9 +16,6 @@ import (
 )
 
 const (
-	// payWorkerCatalogVersion mirrors the API frozen catalog lineage:
-	// zero sellable offers, settlement binds nothing unverified.
-	payWorkerCatalogVersion = "pay-catalog-v1"
 	// payWorkerConsentVersion mirrors the Pix Automático consent text.
 	payWorkerConsentVersion = "consent-v1"
 	// payWorkerMandateMonths is the default mandate window.
@@ -50,11 +47,8 @@ func composePaymentInbox(cfg config.Config, pool *pgxpool.Pool, clock func() tim
 		clock = time.Now
 	}
 	store := payadapters.NewStore(pool)
-	catalog, err := paydomain.NewCatalog(payWorkerCatalogVersion)
-	if err != nil {
-		catalog = paydomain.Catalog{}
-	}
 	payments := cfg.Payments
+	catalog := payments.PersonalCatalog()
 	preflight := payments.Preflight()
 	router := &payjobs.Router{Store: store}
 	mux := payadapters.SettlementMux{}

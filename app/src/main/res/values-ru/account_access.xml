@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_create_with_email">Создать аккаунт по почте</string>
+    <string name="auth_entry_benefits">Делитесь ценами на топливо и оценивайте АЗС.</string>
+    <string name="auth_recovery_address_hint">Укажите адрес для восстановления доступа, связанный с аккаунтом.</string>
+    <string name="auth_recovery_warning">Когда вы подтвердите код, прежний ключ будет заменён, а сеансы на других устройствах завершатся.</string>
+    <string name="auth_error_mail_delivery">Не удалось отправить код. Повторите попытку позже.</string>
+    <string name="auth_error_code_cooldown">Подождите немного, прежде чем запросить новый код.</string>
+    <string name="auth_google_proof_unavailable">Для подтверждения личности используйте версию приложения со входом через Google.</string>
+</resources>

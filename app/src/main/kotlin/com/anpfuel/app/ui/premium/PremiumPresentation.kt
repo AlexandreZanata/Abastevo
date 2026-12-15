@@ -3,6 +3,27 @@ package com.anpfuel.app.ui.premium
 import com.anpfuel.app.R
 import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.StoreBillingPeriod
+import com.anpfuel.domain.premium.StorePlan
+import java.time.DateTimeException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+/** Preserve catalog order. A free introductory period only describes the adjacent eligible plans. */
+internal fun premiumOfferGroups(plans: List<StorePlan>): List<List<StorePlan>> {
+    val groups = mutableListOf<MutableList<StorePlan>>()
+    for (plan in plans) {
+        val previous = groups.lastOrNull()
+        if (previous == null || previous.first().hasOneMonthFreeTrial != plan.hasOneMonthFreeTrial) {
+            groups.add(mutableListOf(plan))
+        } else {
+            previous.add(plan)
+        }
+    }
+    return groups
+}
 
 /**
  * Presentation-only mapping for the verified Premium status.
@@ -44,6 +65,16 @@ fun premiumShowsAccessUntil(state: PremiumState?, validUntil: String?): Boolean 
         PremiumState.CANCELED,
         PremiumState.GRACE,
     )
+
+/** A UTC timestamp can refer to a different calendar day on the device. */
+internal fun premiumAccessDate(validUntil: String?, locale: Locale, zone: ZoneId = ZoneId.systemDefault()): String? {
+    if (validUntil.isNullOrBlank()) return null
+    return try {
+        Instant.parse(validUntil).atZone(zone).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+    } catch (_: DateTimeException) {
+        null
+    }
+}
 
 fun premiumCapabilityLabelRes(capability: String): Int? =
     capabilityLabelPairs.firstOrNull { it.first == capability }?.second
