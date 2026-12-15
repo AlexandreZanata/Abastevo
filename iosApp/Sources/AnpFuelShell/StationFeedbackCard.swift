@@ -141,7 +141,7 @@ struct StationFeedbackCard: View {
         if let stats = ratingStats {
             if let mean = stats.meanTenths {
                 let value = (Decimal(mean) / 10).formatted(.number.precision(.fractionLength(1)))
-                Text(String(localized: "station.feedback.rating_summary", defaultValue: "(value) stars · ratings: (stats.count.formatted())"))
+                Text(String(localized: "station.feedback.rating_summary", defaultValue: "\(value) stars · ratings: \(stats.count.formatted())"))
                     .font(.subheadline)
             } else {
                 Text(String(localized: "android.station_page_rating_empty")).font(.subheadline)

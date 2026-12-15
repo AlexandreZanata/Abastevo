@@ -11403,7 +11403,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отправить %1$@ цен"
+            "value": "Отправить цены (%1$@)"
           }
         },
         "zh-Hans": {
@@ -37263,7 +37263,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Группа (%1$@ станций)"
+            "value": "Группа АЗС (%1$@)"
           }
         },
         "zh-Hans": {
