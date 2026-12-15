@@ -1,5 +1,27 @@
 package com.anpfuel.domain.enterprise
 
+import java.time.Instant
+
+enum class EnterpriseOrganizationState { PENDING_SETUP, ACTIVE, SUSPENDED, ARCHIVED }
+enum class EnterpriseSuspensionReason { BILLING, TERMS, SECURITY, LEGAL, OWNER_REQUEST }
+
+/** B-BR-EMP-171, SCR-ORG-12. This timestamp describes a lookup, never the start of a restriction. */
+data class EnterpriseOrganizationStatus(
+    val state: EnterpriseOrganizationState,
+    val reason: EnterpriseSuspensionReason?,
+    val observedAt: Instant,
+) {
+    init {
+        when (state) {
+            EnterpriseOrganizationState.PENDING_SETUP, EnterpriseOrganizationState.ACTIVE -> require(reason == null)
+            EnterpriseOrganizationState.SUSPENDED -> require(reason != null)
+            EnterpriseOrganizationState.ARCHIVED -> Unit // A prior suspension can still apply after restoration.
+        }
+    }
+
+    override fun toString(): String = "EnterpriseOrganizationStatus(redacted)"
+}
+
 /** Account-bound selector metadata. It contains no credentials, permissions, or offline grant. */
 data class EnterpriseContextSummary(
     val partition: EnterprisePartition,
@@ -10,6 +32,8 @@ data class EnterpriseContextSummary(
      * written only as the driver of the member's own trip start. Lists never carry it.
      */
     val employeeId: String? = null,
+    /** Absent on servers predating the optional lifecycle fields. Never an authorization grant. */
+    val status: EnterpriseOrganizationStatus? = null,
 ) {
     init {
         EnterprisePartition.requireId(membershipId)
@@ -17,6 +41,10 @@ data class EnterpriseContextSummary(
         require(organizationName.isNotBlank() && organizationName.codePointCount(0, organizationName.length) <= 120 &&
             organizationName.none { it.isISOControl() }) { "Invalid enterprise context metadata" }
     }
+    /** Presentation hints only. Intake rechecks the actual dates, rights and grace period. */
+    val offersNewWork: Boolean get() = status == null || status.state == EnterpriseOrganizationState.ACTIVE
+    val offersFinish: Boolean get() = offersNewWork || status?.state == EnterpriseOrganizationState.SUSPENDED
+
     override fun toString(): String = "EnterpriseContextSummary(redacted)"
 }
 

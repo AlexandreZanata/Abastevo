@@ -48,6 +48,7 @@ import com.anpfuel.application.enterprise.trip.EnterpriseTripProducers
 import com.anpfuel.application.enterprise.trip.EnterpriseTripService
 import com.anpfuel.application.enterprise.trip.EnterpriseTripStartHints
 import com.anpfuel.application.enterprise.trip.EnterpriseTripStore
+import com.anpfuel.application.enterprise.trip.TripAuthorReviewGateway
 import com.anpfuel.application.enterprise.trip.TripFlow
 import com.anpfuel.application.enterprise.trip.TripRelatedRecords
 import com.anpfuel.application.enterprise.trip.TripTracking
@@ -70,6 +71,7 @@ import com.anpfuel.data.enterprise.checklist.ProtectedChecklistStore
 import com.anpfuel.data.enterprise.fleet.EnterpriseReferenceHttpClient
 import com.anpfuel.data.enterprise.fleet.ProtectedReferenceCacheStore
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseQueue
+import com.anpfuel.data.worker.EnterpriseOperationScheduler
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseSyncStatusStore
 import com.anpfuel.data.enterprise.expense.ProtectedExpenseStore
 import com.anpfuel.data.enterprise.fueling.ProtectedFuelingStore
@@ -309,13 +311,13 @@ object EnterpriseModule {
     fun tripFlow(@ApplicationContext context: Context, source: EnterpriseQueueSource, service: EnterpriseTripService,
         fence: EnterpriseSessionFence, delivery: EnterpriseQueueService, receipts: EnterpriseReceipts, fuelings: EnterpriseFuelingService,
         expenses: EnterpriseExpenseService, tracking: EnterpriseTrackingService, runtime: TrackingRuntime,
-        missions: EnterpriseMissionService, device: TrackingDeviceObserver): TripFlow =
+        missions: EnterpriseMissionService, device: TrackingDeviceObserver, reviews: TripAuthorReviewGateway): TripFlow =
         // EMP-TRIP-020: the closing conference reads the same partition's own fuelings and expenses (EDR-339);
         // EMP-GPS-002: the tracking hooks of the open trip (EDR-323); EMP-TRIP-021: the missions inbox (EDR-342).
         TripFlow(source, service, fence, receipts, TripRelatedRecords(fuelings::fuelings, expenses::expenses),
             // EMP-GPS-010: the cause observed at recovery and the one session this phone collects (B-BR-EMP-544/547).
             TripTracking(tracking, runtime::running, { AndroidEnterpriseDeviceClock(context).read().boot }, device::observe,
-                { runtime.collector?.runningSessionId }), missions) { account, partition ->
+                { runtime.collector?.runningSessionId }), missions, reviews) { account, partition ->
             delivery.dispatch(account, partition)
         }
 
@@ -392,7 +394,8 @@ object EnterpriseModule {
 
     @Provides
     @Singleton
-    fun deliveryActivity(): EnterpriseDeliveryActivity = EnterpriseDeliveryActivity()
+    fun deliveryActivity(scheduler: EnterpriseOperationScheduler): EnterpriseDeliveryActivity =
+        EnterpriseDeliveryActivity(scheduler::requestDelivery)
 
     @Provides
     @Singleton
@@ -435,10 +438,10 @@ object EnterpriseModule {
     @Provides
     @Singleton
     fun attachmentService(@ApplicationContext context: Context, source: EnterpriseQueueSource, store: EnterpriseAttachmentStore,
-        transport: EnterpriseAttachmentTransport): EnterpriseAttachmentService = EnterpriseAttachmentService(
+        transport: EnterpriseAttachmentTransport, activity: EnterpriseDeliveryActivity): EnterpriseAttachmentService = EnterpriseAttachmentService(
         source, store, transport, AndroidEnterpriseDeviceClock(context)::read, Instant::now,
         entropy = { bound -> Random.Default.nextLong(bound) }, newId = { UUID.randomUUID().toString() },
-        enabled = BuildConfig.ENTERPRISE_ATTACHMENT_UPLOAD_ENABLED,
+        enabled = BuildConfig.ENTERPRISE_ATTACHMENT_UPLOAD_ENABLED, activity = activity,
     )
 
     /** EMP-DOC-004: the thin capture face of the attachment queue, off with it (EDR-293). */

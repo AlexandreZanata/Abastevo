@@ -75,6 +75,50 @@ class EnterpriseContextHttpGatewayTest {
     private fun body(request: Request): JSONObject = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
     private fun error(value: EnterpriseAccessError, result: EnterpriseAccessResult<*>) = assertEquals(EnterpriseAccessResult.Err(value), result)
 
+    @Test fun `the driver reads only the signed own review and never the manager route`() = runBlocking {
+        fun review() = JSONObject().put("trip_id", c).put("review_state", "RETURNED").put("revision", 1).put("sequence", 3)
+            .put("recorded_at", "2026-11-15T16:00:00Z").put("reason", "Conferir despesa").put("data_mode", "SYNTHETIC")
+        var reply = review()
+        val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true)
+            else response(request, reply.toString()) }
+        val gateway = com.anpfuel.data.enterprise.trip.EnterpriseMissionHttpGateway(fixture.client)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(account = b), c))
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), "../manager"))
+        assertTrue(fixture.requests.isEmpty())
+        val decision = (gateway.read(summary(), c) as EnterpriseAccessResult.Ok).value
+        assertEquals("Conferir despesa", decision.reason)
+        val request = fixture.requests.last()
+        assertEquals("/v1/orgs/$a/trips/mine/$c/review/read", request.url.encodedPath)
+        assertEquals(0, body(request).length())
+        assertNotNull(request.header("X-CSRF"))
+        assertNotNull(request.header("Cookie"))
+        assertNull(request.header("Authorization"))
+        for (bad in listOf(review().put("trip_id", b), review().put("data_mode", "OTHER"))) {
+            reply = bad
+            error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+        }
+        for (bad in listOf(review().put("reason", ""), review().put("reason", "a".repeat(281)), review().put("revision", "3"),
+            review().put("review_state", "APPROVED"), review().put("review_state", "FUTURE"), review().put("sequence", 0),
+            review().put("recorded_at", "unknown"), review().put("manager_id", b))) {
+            reply = bad
+            error(EnterpriseAccessError.UNAVAILABLE, gateway.read(summary(), c))
+        }
+    }
+
+    @Test fun `web capability hints do not grant or prevent driver access on Android`() = runBlocking {
+        val hints = JSONArray(List(38) { "web.permission.$it" })
+        val fixture = Fixture { request, index -> when (index) {
+            0 -> response(request, login().toString(), cookie = true)
+            1 -> response(request, read().put("permissions", hints).toString())
+            else -> response(request, read().put("permissions", JSONArray()).toString())
+        } }
+        val binding = fixture.open()
+        repeat(2) {
+            val value = (fixture.gateway.read(binding, summary()) as EnterpriseAccessResult.Ok).value
+            assertEquals(summary(), value)
+        }
+    }
+
     @Test fun `actual context DTOs bind account partition membership and expose minimum metadata only`() = runBlocking {
         val fixture = Fixture { request, index -> when (index) {
             0 -> response(request, login().toString(), cookie = true)
@@ -124,6 +168,46 @@ class EnterpriseContextHttpGatewayTest {
                 else response(request, read().put("employee_id", bad).toString()) }
             error(EnterpriseAccessError.UNAVAILABLE, malformed.gateway.read(malformed.open(), summary()))
         }
+    }
+
+    @Test fun `B-BR-EMP-171 closed unknown or contradictory lifecycle metadata cannot open a context`() = runBlocking {
+        for ((state, reason) in listOf("CLOSED" to "", "FUTURE" to "", "ACTIVE" to "SECURITY",
+            "SUSPENDED" to "", "ARCHIVED" to "unexpected", "PENDING_SETUP" to "BILLING")) {
+            val value = metadata().put("state", state).put("suspension_reason", reason)
+            val fixture = Fixture { request, index -> when (index) {
+                0 -> response(request, login().toString(), cookie = true)
+                1 -> response(request, page(listOf(value)).toString())
+                else -> response(request, read(value).toString())
+            } }
+            val binding = fixture.open()
+            // A failed lifecycle check must also withdraw any previous offline display hint.
+            error(EnterpriseAccessError.ACCESS_DENIED, fixture.gateway.list(binding))
+            error(EnterpriseAccessError.ACCESS_DENIED, fixture.gateway.read(binding, summary()))
+        }
+    }
+
+    @Test fun `SCR-ORG-12 two companies retain distinct notices and a read can replace the old one`() = runBlocking {
+        val archived = metadata().put("state", "ARCHIVED").put("suspension_reason", "SECURITY")
+        val active = metadata(b, c).put("state", "ACTIVE").put("suspension_reason", "")
+        val suspended = metadata().put("state", "SUSPENDED").put("suspension_reason", "TERMS")
+        val fixture = Fixture { request, index -> when (index) {
+            0 -> response(request, login().toString(), cookie = true)
+            1 -> response(request, page(listOf(archived, active)).toString())
+            else -> response(request, read(suspended).toString())
+        } }
+        val at = java.time.Instant.parse("2026-11-10T12:00:00Z")
+        val gateway = EnterpriseContextHttpGateway(fixture.client) { at }
+        val binding = (gateway.open() as EnterpriseAccessResult.Ok).value
+        val contexts = (gateway.list(binding) as EnterpriseAccessResult.Ok).value.contexts
+        assertEquals("ARCHIVED", contexts[0].status?.state?.name)
+        assertEquals("SECURITY", contexts[0].status?.reason?.name)
+        assertFalse(contexts[0].offersNewWork)
+        assertTrue(contexts[1].offersNewWork)
+        assertNull(contexts[1].status?.reason)
+        val selected = (gateway.read(binding, contexts[0]) as EnterpriseAccessResult.Ok).value
+        assertEquals("SUSPENDED", selected.status?.state?.name)
+        assertEquals("TERMS", selected.status?.reason?.name)
+        assertEquals(at, selected.status?.observedAt)
     }
 
     @Test fun `empty scanned pages retain the forward cursor and the next request sends it exactly`() = runBlocking {

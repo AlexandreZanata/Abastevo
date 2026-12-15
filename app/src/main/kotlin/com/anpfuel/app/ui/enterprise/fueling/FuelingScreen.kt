@@ -183,7 +183,7 @@ internal fun FuelingPanel(
                     Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state.busy, capture != null,
                         onReceipt = { capture?.reset?.invoke(); mode = FuelingMode.Receipt(open.fact.fuelingId) }, onSend = onSend)
                 } else {
-                    item {
+                    if (state.context?.offersNewWork == true) item {
                         Button(onClick = { onPick(); mode = FuelingMode.Picker }, enabled = !state.busy,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-fueling-new")) {
                             Text(stringResource(R.string.enterprise_fuelings_new))

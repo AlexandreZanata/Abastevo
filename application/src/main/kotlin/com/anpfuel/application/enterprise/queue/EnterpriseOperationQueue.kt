@@ -189,6 +189,7 @@ class EnterpriseQueueService(private val source: EnterpriseQueueSource, private 
             attempt.assertCurrent(); producer.save(tx, attempt, operation); attempt.assertCurrent()
         }
         attempt.assertCurrent()
+        if (saved) activity?.saved(attempt)
         saved
     }
 

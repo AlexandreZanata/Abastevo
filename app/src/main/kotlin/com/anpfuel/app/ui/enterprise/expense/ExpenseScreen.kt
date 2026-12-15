@@ -162,7 +162,7 @@ internal fun ExpensePanel(
                     Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state.busy, capture != null,
                         onReceipt = { capture?.reset?.invoke(); mode = ExpenseMode.Receipt(open.fact.expenseId) }, onSend = onSend)
                 } else {
-                    item {
+                    if (state.context?.offersNewWork == true) item {
                         Button(onClick = { onPick(); mode = ExpenseMode.Picker }, enabled = !state.busy,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-expense-new")) {
                             Text(stringResource(R.string.enterprise_expenses_new))

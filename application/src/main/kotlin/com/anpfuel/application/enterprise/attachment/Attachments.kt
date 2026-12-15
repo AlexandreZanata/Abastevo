@@ -5,6 +5,7 @@ import com.anpfuel.application.enterprise.queue.EnterpriseQueueAccountLease
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueAttempt
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueDeliveryFailure
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueSource
+import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -85,6 +86,7 @@ class EnterpriseAttachmentService(
     private val newId: () -> String,
     private val enabled: Boolean,
     private val retryPolicy: QueueRetryPolicy = QueueRetryPolicy(),
+    private val activity: EnterpriseDeliveryActivity? = null,
 ) {
     private suspend fun attempt(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): EnterpriseQueueAttempt {
         account.assertCurrent()
@@ -107,6 +109,7 @@ class EnterpriseAttachmentService(
             val attempt = attempt(source.account(), partition)
             store.capture(attempt, item, bytes)
             attempt.assertCurrent()
+            activity?.saved(attempt)
             return item
         } finally { bytes.fill(0) }
     }
@@ -220,6 +223,7 @@ class EnterpriseAttachmentService(
 
     private suspend fun record(attempt: EnterpriseQueueAttempt, expected: EnterpriseAttachment, next: EnterpriseAttachment, run: Run) {
         if (!store.transition(attempt, expected, next)) { run.pending++; return }
+        activity?.completed(attempt)
         when (next.state) {
             AttachmentState.STORED -> run.stored++
             AttachmentState.REFUSED -> run.refused++

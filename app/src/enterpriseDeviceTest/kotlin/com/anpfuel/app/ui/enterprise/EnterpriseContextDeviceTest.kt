@@ -113,7 +113,7 @@ class EnterpriseContextDeviceTest {
     private fun enter() {
         val label = compose.activity.getString(R.string.nav_profile)
         val tab = hasContentDescription(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-        compose.waitUntil(30_000L) { compose.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000L) { compose.onAllNodes(tab).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         compose.onNode(tab).performClick()
         await("enterprise-context-entry")
         compose.onNodeWithTag("enterprise-context-entry").performScrollTo().performClick()

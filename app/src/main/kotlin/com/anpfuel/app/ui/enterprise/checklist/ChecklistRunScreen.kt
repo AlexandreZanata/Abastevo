@@ -175,10 +175,10 @@ private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boole
         }
     }
     if (open != null) {
-        openRun(open, state.busy, actions)
+        openRun(open, state.busy || state.context?.offersFinish != true, actions, state.context?.offersNewWork == true)
     } else {
         state.latest?.let { latest -> item(key = "outcome-" + latest.run.runId) { Outcome(latest, connected, state.busy, actions.onSend) } }
-        if (applicable?.required == true) item(key = "start") {
+        if (state.context?.offersNewWork == true && applicable?.required == true) item(key = "start") {
             Button(onClick = actions.onStart, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-checklist-start")) {
                 Text(stringResource(R.string.enterprise_checklists_start))
             }
@@ -186,7 +186,7 @@ private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boole
     }
 }
 
-private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions: ChecklistActions) {
+private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions: ChecklistActions, offersNewWork: Boolean) {
     val run = view.run
     item(key = "progress-" + run.runId) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,7 +194,7 @@ private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions
                 modifier = Modifier.testTag("enterprise-checklist-progress").semantics { liveRegion = LiveRegionMode.Polite })
             if (view.expired) ChecklistCard(Modifier.testTag("enterprise-checklist-expired")) {
                 Notice(stringResource(R.string.enterprise_checklists_expired))
-                Button(onClick = actions.onStart, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-checklist-start-again")) {
+                if (offersNewWork) Button(onClick = actions.onStart, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-checklist-start-again")) {
                     Text(stringResource(R.string.enterprise_checklists_start_again))
                 }
             }

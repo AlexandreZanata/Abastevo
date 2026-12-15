@@ -1,6 +1,7 @@
 package com.anpfuel.application.enterprise
 
 import com.anpfuel.application.enterprise.queue.*
+import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
 import com.anpfuel.domain.enterprise.*
 import com.anpfuel.domain.enterprise.sync.*
 import kotlinx.coroutines.test.runTest
@@ -84,6 +85,32 @@ class EnterpriseOperationQueueTest {
             registry: EnterpriseQueueRegistry = EnterpriseQueueRegistry(producer)) = EnterpriseQueueService(source, queue,
             EnterpriseOperationTransport { captured, operations -> captured.assertCurrent(); sent.add(operations.map { it.operationId }); reply(operations) },
             registry, { now }, { 0 })
+    }
+
+    @Test fun `a new save signals a scoped pending reread once without claiming a send`(): Unit = runTest {
+        val fixture = Fixture()
+        var requests = 0
+        val activity = EnterpriseDeliveryActivity {
+            assertEquals(1, fixture.entries.size)
+            requests++
+            error("Synthetic unavailable scheduler")
+        }
+        val service = EnterpriseQueueService(fixture.source, fixture.queue, EnterpriseOperationTransport { _, _ ->
+            error("Saving must not call the server")
+        }, EnterpriseQueueRegistry(fixture.producer), { fixture.now }, { 0 }, activity = activity)
+        val original = op(10)
+        val before = activity.completionRevision(fixture.attempt)
+        assertTrue(service.save(partition, original))
+        assertTrue(activity.completedSince(fixture.attempt, before))
+        assertTrue(activity.current(fixture.attempt).isEmpty())
+        val saved = activity.changes.value
+        assertFalse(service.save(partition, original))
+        assertEquals(saved, activity.changes.value)
+        assertNull(fixture.entries.getValue(original.operationId).acknowledgement)
+        fixture.retained = false
+        val stale = runCatching { service.save(partition, op(11)) }
+        assertTrue(stale.exceptionOrNull() is EnterpriseLocalDenied)
+        assertEquals(1, requests)
     }
 
     /** An operation of the entity [type]/[entity] naming other entities as soft references (EMP-OFFL-013). */

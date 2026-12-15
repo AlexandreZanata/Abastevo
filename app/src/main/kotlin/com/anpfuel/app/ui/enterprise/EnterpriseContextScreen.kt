@@ -34,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -81,7 +83,13 @@ import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.EnterpriseContextState
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.checklist.ChecklistViewState
+import com.anpfuel.domain.enterprise.EnterpriseOrganizationState
+import com.anpfuel.domain.enterprise.EnterpriseOrganizationStatus
+import com.anpfuel.domain.enterprise.EnterpriseSuspensionReason
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistContext
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,7 +124,7 @@ fun EnterpriseContextScreen(
     // EMP-DOC-004: one capture sheet owner; its unsaved photo stays in memory only (B-BR-EMP-453).
     val receiptState by receiptViewModel.state.collectAsState()
     val receiptPickers = rememberSystemReceiptPickers(receiptViewModel)
-    val receiptCapture = if (receiptViewModel.enabled) {
+    val receiptCapture = if (receiptViewModel.enabled && state.selected?.offersNewWork == true) {
         ReceiptCaptureUi(receiptState, receiptPickers, receiptViewModel::reset, receiptViewModel.readMoney)
     } else null
     var showTrips by remember { mutableStateOf(false) }
@@ -332,14 +340,7 @@ fun EnterpriseContextScreen(
         topBar = {
             Column {
                 AnpTopAppBar(title = { Text(stringResource(R.string.enterprise_context_home)) })
-                state.selected?.let { selected ->
-                    Text(
-                        selected.organizationName,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                            .testTag("enterprise-context-header-name").semantics { heading() },
-                    )
-                }
+                state.selected?.let { selected -> EnterpriseOrganizationHeader(selected) }
                 // EMP-GPS-015 (B-BR-EMP-548): drawn once in the header that every enterprise screen shares, only while this phone collects.
                 if (BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED) EnterpriseTrackingIndicator(trackingActivity, state.selected?.organizationName, onOpen = {
                     val selected = state.selected
@@ -411,7 +412,7 @@ fun EnterpriseContextScreen(
         ) else if (showTrips && resumed && renderedSelected != null && !choosing &&
             tripsFor?.partition == renderedSelected.partition && tripsFor?.membershipId == renderedSelected.membershipId) TripPanel(
             // A source loss clears the owner; keep only its safe message and withhold every trip fact.
-            state = if (tripsMatch) tripState else tripState.copy(trips = emptyList(), openTripId = null, missions = null,
+            state = if (tripsMatch) tripState else tripState.copy(trips = emptyList(), openTripId = null, missions = null, authorReview = null,
                 error = tripState.error ?: EnterpriseAccessError.STALE),
             connected = connected,
             assets = if (assetsMatches) assetsState else assetsState.copy(snapshot = null, detailAssetId = null),
@@ -429,6 +430,9 @@ fun EnterpriseContextScreen(
             onFinish = { trip, final -> if (tripsMatch) tripViewModel.finish(trip, final, renderedEpoch, tripState.generation) },
             finishWarnings = { trip, final -> if (tripsMatch) tripViewModel.finishWarnings(trip, final) else emptyList() },
             onReady = { trip -> if (tripsMatch) tripViewModel.markReady(trip, renderedEpoch, tripState.generation) },
+            onReview = { trip, revision ->
+                if (tripsMatch && currentGesture()) tripViewModel.review(trip, revision, renderedEpoch, tripState.generation)
+            },
             onSend = { if (tripsMatch) tripViewModel.sendNow(renderedEpoch, tripState.generation) },
             capture = receiptCapture,
             onAttach = { owner, target, draft -> if (tripsMatch) tripViewModel.attach(owner, target, draft, renderedEpoch, tripState.generation) },
@@ -518,10 +522,10 @@ fun EnterpriseContextScreen(
                         modifier = Modifier.testTag("enterprise-context-name").semantics { heading(); liveRegion = LiveRegionMode.Polite },
                     )
                     ContextStatus(state, connected)
-                    ContextCard {
-                        Text(stringResource(R.string.enterprise_context_empty_home))
-                        Text(stringResource(R.string.enterprise_context_ownership), style = MaterialTheme.typography.bodyMedium)
+                    selected.status?.takeUnless { selected.offersNewWork }?.let { status ->
+                        ContextCard { OrganizationNotice(status) }
                     }
+                    Text(stringResource(R.string.enterprise_context_ownership), style = MaterialTheme.typography.bodyMedium)
                     if (BuildConfig.ENTERPRISE_TRIP_UI_ENABLED) TripsHomeCard(onOpen = {
                         if (currentGesture() && !viewModel.state.value.busy) {
                             tripViewModel.open(selected, renderedEpoch)
@@ -655,7 +659,7 @@ private fun ContextChooser(
         }
         ContextStatus(state, connected, catalog = true)
         if (!state.signedIn) Text(stringResource(R.string.enterprise_context_sign_in))
-        else if (state.contexts.isEmpty() && state.catalogConfirmed && !state.busy) Text(stringResource(R.string.enterprise_context_empty))
+        else if (state.contexts.isEmpty() && state.nextAfterOrganizationId == null && state.catalogConfirmed && !state.busy) Text(stringResource(R.string.enterprise_context_empty))
         for (context in state.contexts) ContextOption(
             context,
             connected && state.signedIn && !state.busy,
@@ -679,15 +683,65 @@ private fun ContextChooser(
 }
 
 @Composable
-private fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, onSelect: () -> Unit) {
+internal fun EnterpriseOrganizationHeader(selected: EnterpriseContextSummary) {
+    Text(
+        selected.organizationName,
+        style = MaterialTheme.typography.titleMedium,
+        maxLines = 2, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("enterprise-context-header-name").semantics { heading() },
+    )
+    selected.status?.takeUnless { selected.offersNewWork }?.let { status ->
+        Text(stringResource(status.title()), color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                .testTag("enterprise-context-notice").semantics { liveRegion = LiveRegionMode.Polite })
+    }
+}
+
+@Composable
+internal fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, onSelect: () -> Unit) {
     ContextCard {
         Text(context.organizationName, style = MaterialTheme.typography.titleMedium)
+        context.status?.takeUnless { context.offersNewWork }?.let { status ->
+            Text(stringResource(status.title()), style = MaterialTheme.typography.labelLarge)
+            OrganizationNotice(status)
+        }
         Button(
             onClick = onSelect,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth().testTag("enterprise-context-option-${context.partition.organizationId}"),
         ) { Text(stringResource(R.string.enterprise_context_select, context.organizationName)) }
     }
+}
+
+private fun EnterpriseOrganizationStatus.title() = when (state) {
+    EnterpriseOrganizationState.SUSPENDED -> R.string.enterprise_context_suspended
+    EnterpriseOrganizationState.ARCHIVED -> R.string.enterprise_context_archived
+    EnterpriseOrganizationState.PENDING_SETUP -> R.string.enterprise_context_setup
+    EnterpriseOrganizationState.ACTIVE -> R.string.enterprise_context_confirmed
+}
+
+/** SCR-ORG-12. Keep the compact warning in the header and the details scrollable at large font scales. */
+@Composable
+private fun OrganizationNotice(status: EnterpriseOrganizationStatus) {
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(locale, status.observedAt) {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale).withZone(ZoneId.systemDefault())
+            .format(status.observedAt)
+    }
+    status.reason?.let { reason ->
+        Text(stringResource(when (reason) {
+            EnterpriseSuspensionReason.BILLING -> R.string.enterprise_context_reason_billing
+            EnterpriseSuspensionReason.SECURITY -> R.string.enterprise_context_reason_security
+            EnterpriseSuspensionReason.TERMS -> R.string.enterprise_context_reason_terms
+            EnterpriseSuspensionReason.LEGAL -> R.string.enterprise_context_reason_legal
+            EnterpriseSuspensionReason.OWNER_REQUEST -> R.string.enterprise_context_reason_owner
+        }))
+    }
+    if (status.state == EnterpriseOrganizationState.SUSPENDED) Text(stringResource(R.string.enterprise_context_finish))
+    Text(stringResource(R.string.enterprise_context_pending_help))
+    Text(stringResource(R.string.enterprise_context_checked, date), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

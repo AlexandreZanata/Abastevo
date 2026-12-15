@@ -126,7 +126,7 @@ class EnterpriseInvitationDeviceTest {
         val label = compose.activity.getString(R.string.nav_profile)
         val tab = hasContentDescription(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         compose.waitUntil(30_000L) {
-            compose.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(tab).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         compose.onNode(tab).performClick()
         awaitTag("enterprise-invitation-entry")
@@ -173,6 +173,7 @@ class EnterpriseInvitationDeviceTest {
         compose.onNodeWithTag("enterprise-invitation-result").assertDoesNotExist()
         scenario.decisionHold!!.complete(Unit)
         result(R.string.enterprise_invitation_pending)
+        compose.onNodeWithTag("enterprise-invitation-contexts").performScrollTo().assertIsEnabled()
         compose.onNodeWithText(compose.activity.getString(R.string.enterprise_invitation_active)).assertDoesNotExist()
         assertTrue(sessions.load()?.accountId == EnterpriseDeviceScenario.ACCOUNT)
     }
