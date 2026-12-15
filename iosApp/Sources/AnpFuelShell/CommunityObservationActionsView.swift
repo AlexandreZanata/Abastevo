@@ -37,7 +37,7 @@ struct CommunityObservationActionsView: View {
     var body: some View {
         List {
             Section {
-                Text(observation.stationName).font(.headline)
+                Text(observation.stationName).font(.titleMedium)
                 Text(AbastevoTheme.formatBrlMilli(observation.amountMilli)).font(.title3)
                 Text(observation.condition.localizedLabel).foregroundStyle(.secondary)
             }
@@ -49,7 +49,7 @@ struct CommunityObservationActionsView: View {
                 retrySection
             }
         }
-        .navigationTitle(String(localized: "observation.actions.open"))
+        .pageTitle(String(localized: "observation.actions.open"))
         .task(id: scope) { await load() }
         .refreshable { await load() }
         .confirmationDialog(

@@ -55,11 +55,10 @@ public struct ContributorsSheetView: View {
                     Button(String(localized: "android.contributors_load_more")) { read(reset: false) }
                 }
             }
-            .navigationTitle(String(localized: "android.contributors_screen_title"))
-            .navigationBarTitleDisplayMode(.inline)
+            .pageTitle(String(localized: "android.contributors_screen_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
             .onAppear { read(reset: true) }
@@ -77,16 +76,16 @@ public struct ContributorsSheetView: View {
 
     private func publicRow(_ item: PublicContributor) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(item.displayName).font(.headline)
+            Text(item.displayName).font(.titleMedium)
             if let login = item.githubLogin {
                 Label(String(localized: "android.contributors_verified_badge") + " · " + login, systemImage: "checkmark.seal")
             }
             if !item.contributorSince.isEmpty {
                 Text(String(format: String(localized: "android.contributors_since"), item.contributorSince))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.bodySmall).foregroundStyle(.secondary)
             }
             if let roles = item.roles, !roles.isEmpty {
-                Text(roles.joined(separator: " · ")).font(.subheadline)
+                Text(roles.joined(separator: " · ")).font(.bodyMedium)
             }
             let links = item.links ?? []
             ForEach(links.indices, id: \.self) { index in
@@ -350,7 +349,7 @@ private struct ContributorSelfView: View {
             }
         }
         .privacySensitive()
-        .navigationTitle(editing ? String(localized: "android.contributor_profile_screen_title") : String(localized: "android.claim_screen_title"))
+        .pageTitle(editing ? String(localized: "android.contributor_profile_screen_title") : String(localized: "android.claim_screen_title"))
         .onAppear {
             visible = true
             restart()
@@ -403,7 +402,7 @@ private struct ContributorSelfView: View {
         if model.claims.isEmpty { Text(String(localized: "android.claim_empty")) }
         ForEach(model.claims) { claim in
             Section {
-                Text(claim.githubLogin).font(.headline)
+                Text(claim.githubLogin).font(.titleMedium)
                 Text(stateLabel(claim.state))
                 if let expiry = claim.expiry {
                     LabeledContent(String(localized: "contributors.claim.expires"), value: expiry.formatted(date: .abbreviated, time: .shortened))
@@ -432,7 +431,7 @@ private struct ContributorSelfView: View {
 
     @ViewBuilder
     private func verificationCode(_ code: String) -> some View {
-        Text(String(localized: "android.claim_code_title")).font(.headline)
+        Text(String(localized: "android.claim_code_title")).font(.titleMedium)
         Text(String(localized: "android.claim_code_instructions"))
         #if os(iOS)
         Text(code).font(.body.monospaced()).fixedSize(horizontal: false, vertical: true)
@@ -492,7 +491,7 @@ private struct ContributorSelfView: View {
             }
             Toggle(String(localized: "android.profile_roles_label"), isOn: $model.draft.showRoles)
             if let roles = model.profile?.roles, !roles.isEmpty {
-                Text(roles.joined(separator: " · ")).font(.footnote)
+                Text(roles.joined(separator: " · ")).font(.bodySmall)
             }
         }
         Button(String(localized: "android.profile_save_button")) {

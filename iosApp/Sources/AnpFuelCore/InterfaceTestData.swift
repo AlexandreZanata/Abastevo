@@ -1,0 +1,124 @@
+#if DEBUG && targetEnvironment(simulator)
+import Foundation
+
+/// Invented survey, stations and prices for the interface tests, so every screen can be reviewed with content.
+/// Only a debug build on a simulator contains it, and only the launch argument writes it. The origin is the
+/// offline one, so nothing here is sent or mixed with real data.
+public enum InterfaceTestData {
+    public static let argument = "-AbastevoInterfaceTestData"
+    private static let city = "5107925"
+
+    public static func installIfRequested(arguments: [String] = ProcessInfo.processInfo.arguments, now: Date = Date()) {
+        guard arguments.contains(argument) else { return }
+        let directory = IosLocalStore.defaultDirectory()
+        try? FileManager.default.removeItem(at: directory)
+        let store = IosLocalStore()
+        _ = store.acceptTerms(ticked: true, nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
+        var snapshot = PersistedAppSnapshot(
+            termsAccepted: true, onboardingCompleted: true, selectedMunicipalityCode: city, apiEnvironment: .preview
+        )
+        var preferences = AnpPreferences()
+        preferences.autoDownloadLatest = false
+        snapshot.anpPreferences = preferences
+        store.save(snapshot)
+        installWeeks(now: now)
+        installPlaces(now: now)
+    }
+
+    private struct Place {
+        let number: Int
+        let name: String
+        let brand: String
+        let address: String
+        let latitude: Double
+        let longitude: Double
+        let gasolineMilli: Int64
+        let ethanolMilli: Int64
+
+        var id: String { "00000000-0000-4000-8000-00000000000\(number)" }
+        var cnpj: String { "0000000000010\(number)" }
+    }
+
+    private static let places = [
+        Place(number: 1, name: "POSTO EXEMPLO CENTRO", brand: "BRANCA", address: "AVENIDA MODELO, 100",
+              latitude: -12.5440, longitude: -55.7130, gasolineMilli: 6_190, ethanolMilli: 4_090),
+        Place(number: 2, name: "POSTO EXEMPLO NORTE", brand: "BRANCA", address: "AVENIDA MODELO, 2200",
+              latitude: -12.5290, longitude: -55.7220, gasolineMilli: 6_290, ethanolMilli: 4_190),
+        Place(number: 3, name: "POSTO EXEMPLO SUL", brand: "BRANCA", address: "RUA FICTÍCIA, 45",
+              latitude: -12.5580, longitude: -55.7060, gasolineMilli: 6_490, ethanolMilli: 4_290),
+    ]
+
+    private static func installWeeks(now: Date) {
+        var calendar = Calendar(identifier: .gregorian)
+        guard let zone = TimeZone(secondsFromGMT: 0) else { return }
+        calendar.timeZone = zone
+        let sinceSaturday = calendar.component(.weekday, from: now) % 7
+        let store = AnpDownloadStore()
+        for age in 0..<4 {
+            guard let end = calendar.date(byAdding: .day, value: -(sinceSaturday + 7 * age), to: now),
+                  let start = calendar.date(byAdding: .day, value: -6, to: end),
+                  let week = AnpSurveyWeekRef(startIso: AnpCalendar.isoDay(start), endIso: AnpCalendar.isoDay(end)) else { continue }
+            let step = Int64(age) * 40
+            let averages = [
+                average(.gasolineRegular, 6_320 - step, 6_190 - step, 6_490 - step),
+                average(.gasolinePremium, 6_520 - step, 6_390 - step, 6_690 - step),
+                average(.ethanol, 4_190 - step, 4_090 - step, 4_290 - step),
+                average(.dieselS10, 6_590 - step, 6_390 - step, 6_790 - step),
+            ]
+            let rows = places.flatMap { place in
+                [(FuelProduct.gasolineRegular, place.gasolineMilli), (.ethanol, place.ethanolMilli)].map { product, price in
+                    AnpStationWeekPrice(
+                        cnpj: place.cnpj, tradeName: place.name, legalName: nil, brand: place.brand, address: place.address,
+                        municipality: "SORRISO", state: .MT, product: product, priceMilli: price - step,
+                        collectedOnIso: week.startIso
+                    )
+                }
+            }
+            let digest = AnpSourceFileDigest(url: AnpEndpoints.listingPageUrl, sha256: String(repeating: "0", count: 64), bytes: 1_024)
+            _ = try? store.save(
+                entry: AnpSurveyCatalogEntry(week: week, summaryUrl: "", stationUrl: "", publishedOnIso: week.endIso),
+                summary: AnpSummaryImport(week: week, averages: averages, quarantinedRows: 0), summarySource: digest,
+                stations: AnpStationImport(stations: rows, quarantinedRows: 0), stationSource: digest, scope: .MT, now: now
+            )
+        }
+    }
+
+    private static func average(_ product: FuelProduct, _ mean: Int64, _ low: Int64, _ high: Int64) -> AnpMunicipalityAverage {
+        AnpMunicipalityAverage(
+            state: .MT, municipality: "SORRISO", product: product, stationCount: 3, unit: "R$/l",
+            averageMilli: mean, minimumMilli: low, maximumMilli: high
+        )
+    }
+
+    private static func installPlaces(now: Date) {
+        let cache = PublicReadCache()
+        let origin = ApiEnvironment.preview.origin
+        let seconds = Int64(now.timeIntervalSince1970)
+        cache.saveDirectory(origin: origin, municipalityCode: city, stations: places.map { place in
+            StationRecord(
+                id: place.id, cnpj: place.cnpj, name: place.name, brand: place.brand, address: place.address,
+                neighborhood: "CENTRO", municipalityCode: city, latitude: place.latitude, longitude: place.longitude,
+                pinTier: .reviewed, officialPricesMilli: [:], officialDateLabel: "", communityObservations: []
+            )
+        }, now: now)
+        let items = places.prefix(2).enumerated().map { index, place in
+            let observed = seconds - Int64(index + 1) * 3_600
+            return CachedCommunityItem(
+                observation: CommunityPriceObservation(
+                    id: "00000000-0000-4000-8000-00000000010\(index)", stationId: place.id, stationName: place.name,
+                    municipalityCode: city, product: .gasolineRegular, amountMilli: place.gasolineMilli - 100,
+                    condition: .standard, confirmations: 2 - index, disputes: 0, helpfulCount: 0, notHelpfulCount: 0,
+                    observedAtLabel: ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: Double(observed))),
+                    observedEpochSeconds: observed, hasPhotoEvidence: false
+                ),
+                expiresAtEpochSeconds: seconds + 82_800
+            )
+        }
+        for sort in [FeedSortOrder.recent, .cheapest] {
+            cache.saveCommunityFeed(
+                origin: origin, municipalityCode: city, fuel: .gasolineRegular, sort: sort, items: items, now: now
+            )
+        }
+    }
+}
+#endif

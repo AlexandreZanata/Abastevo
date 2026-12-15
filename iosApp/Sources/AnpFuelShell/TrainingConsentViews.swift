@@ -22,10 +22,10 @@ public struct TrainingConsentSheetView: View {
                         .textSelection(.enabled)
                 }
             }
-            .navigationTitle(String(localized: "privacy.ocr_training"))
+            .pageTitle(String(localized: "privacy.ocr_training"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
             .task(id: model.reviewID) { model.refresh() }
@@ -41,7 +41,7 @@ public struct TrainingConsentSheetView: View {
         Section(String(localized: "privacy.consent_document")) {
             if TrainingTermsContract.verifiedDigestMatches() {
                 Text(String(localized: "android.privacy_terms_language"))
-                    .font(.subheadline)
+                    .font(.bodyMedium)
                     .foregroundStyle(.secondary)
                 Button(String(localized: "android.privacy_read_terms")) { showReader = true }
             } else {
@@ -73,7 +73,7 @@ public struct TrainingConsentSheetView: View {
                 Button(String(localized: "android.privacy_revoke_delete"), role: .destructive) { model.revoke() }
                     .disabled(model.isPendingRevocation)
                 Text(String(localized: "android.privacy_deletion_receipt_note"))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 if !model.isOffline, model.refusal != nil || model.isPendingRevocation {
                     Button(String(localized: "android.action_retry")) { model.refresh() }
@@ -99,7 +99,7 @@ public struct TrainingConsentSheetView: View {
                     localized: "android.privacy_recorded_details",
                     defaultValue: "Terms \(version) · decision recorded by the server on \(date.formatted(.dateTime.year().month().day().hour().minute().locale(locale)))"
                 ))
-                .font(.footnote)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             }
         } else if model.receipt?.state == .revoked {
@@ -148,11 +148,11 @@ private struct TrainingTermsReader: View {
                         localized: "android.privacy_digest",
                         defaultValue: "Document SHA-256: \(TrainingTermsContract.digestSha256)"
                     ))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                     if model.canGrant {
                         Text(String(localized: "android.privacy_modal_hint"))
-                            .font(.subheadline)
+                            .font(.bodyMedium)
                         Toggle(String(localized: "android.privacy_consent_check"), isOn: $checked)
                         Button(String(localized: "android.privacy_accept_record"), action: confirm)
                             .disabled(!checked)
@@ -168,11 +168,10 @@ private struct TrainingTermsReader: View {
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
-            .navigationTitle(String(localized: "android.privacy_read_terms"))
-            .navigationBarTitleDisplayMode(.inline)
+            .pageTitle(String(localized: "android.privacy_read_terms"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }

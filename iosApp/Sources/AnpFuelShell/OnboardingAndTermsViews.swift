@@ -4,71 +4,76 @@ import AnpFuelCore
 /// Terms precede both first-run entry points.
 public struct TermsGateView: View {
     @ObservedObject var viewModel: AppStateViewModel
+    @Environment(\.colorScheme) private var scheme
     @State private var hasReadSummary = false
 
     @State private var declined = false
     @State private var saveFailed = false
 
     public var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if declined {
-                        Text(String(localized: "terms.declined"))
-                            .font(.headline)
-                            .accessibilityAddTraits(.isHeader)
-                        Button(String(localized: "terms.review_again")) { declined = false }
-                            .buttonStyle(.abastevoFilled)
-                    } else {
-                        termsContent
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if declined {
+                    Text(String(localized: "terms.declined"))
+                        .font(.titleMedium)
+                        .accessibilityAddTraits(.isHeader)
+                    Button { declined = false } label: {
+                        Text(String(localized: "terms.review_again")).frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.abastevoFilled)
+                } else {
+                    termsContent
                 }
-                .frame(maxWidth: 640, alignment: .leading)
-                .padding(20)
             }
-            .navigationTitle(String(localized: "onboarding.terms_navigation"))
-            .navigationBarTitleDisplayMode(.inline)
+            .frame(maxWidth: 640, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 24)
         }
+        .frame(maxWidth: .infinity)
+        .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
     }
 
     @ViewBuilder
     private var termsContent: some View {
-        HStack(spacing: 12) {
-            AbastevoMark(size: 48)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(String(localized: "brand.name"))
-                    .font(.title2.bold())
-                Text(String(localized: "onboarding.tagline"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
-
-        EnergiaCard {
-            Text(String(localized: "android.terms_gate_title"))
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "android.terms_gate_intro"))
-            if viewModel.termsDocumentsChanged {
-                Text(String(localized: "android.terms_gate_changed")).bold()
-            }
-            Label(String(localized: "android.terms_gate_point_purpose"), systemImage: "fuelpump")
-            Label(String(localized: "android.terms_gate_point_community"), systemImage: "person.2")
-            Label(String(localized: "android.terms_gate_point_privacy"), systemImage: "lock.shield")
+        Text(String(localized: "android.terms_gate_title"))
+            .font(.headlineMedium)
+            .accessibilityAddTraits(.isHeader)
+        Text(String(localized: "android.terms_gate_intro")).foregroundStyle(AbastevoTheme.muted(scheme))
+        if viewModel.termsDocumentsChanged {
+            Text(String(localized: "android.terms_gate_changed")).font(.titleSmall)
         }
         EnergiaCard {
-            Text(String(localized: "onboarding.terms_title")).font(.headline)
-            Text(String(localized: "onboarding.operator_summary")).font(.footnote).foregroundStyle(.secondary)
+            Text(String(localized: "android.terms_gate_point_purpose"))
+            Text(String(localized: "android.terms_gate_point_community"))
+            Text(String(localized: "android.terms_gate_point_privacy"))
             TermsDocumentLinks(includeDeletion: false)
             Text(TermsDocumentLinks.versions(TermsAcceptance.currentTerms, TermsAcceptance.currentPrivacy))
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
         }
+        .font(.bodyMedium)
 
-        Toggle(String(localized: "android.terms_gate_check"), isOn: $hasReadSummary)
-            .onChange(of: hasReadSummary) { _, checked in if checked { saveFailed = false } }
+        Button {
+            hasReadSummary.toggle()
+            if hasReadSummary { saveFailed = false }
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                AbIcon(hasReadSummary ? "check_box" : "check_box_outline_blank")
+                    .foregroundStyle(hasReadSummary ? AbastevoTheme.primary(scheme) : AbastevoTheme.muted(scheme))
+                Text(String(localized: "android.terms_gate_check"))
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(String(localized: "android.terms_gate_check"), isOn: $hasReadSummary)
+        }
         Text(String(localized: "android.terms_gate_optional_note"))
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+            .font(.bodySmall)
+            .foregroundStyle(AbastevoTheme.muted(scheme))
         if saveFailed {
             TermsFailureText(message: String(localized: "android.terms_gate_failed"))
         }
@@ -81,10 +86,7 @@ public struct TermsGateView: View {
                 saveFailed = true
             }
         } label: {
-            Text(String(localized: "android.terms_gate_accept"))
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
+            Text(String(localized: "android.terms_gate_accept")).frame(maxWidth: .infinity)
         }
         .buttonStyle(.abastevoFilled)
         .disabled(!hasReadSummary)
@@ -93,8 +95,13 @@ public struct TermsGateView: View {
             saveFailed = false
             declined = true
         } label: {
-            Text(String(localized: "terms.decline")).frame(maxWidth: .infinity, minHeight: 44)
+            Text(String(localized: "terms.decline"))
+                .font(.labelLarge)
+                .foregroundStyle(AbastevoTheme.accent(scheme))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }
 
@@ -112,6 +119,7 @@ private struct TermsFailureText: View {
 
 private struct TermsDocumentLinks: View {
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var scheme
     @State private var failedAddress: String?
     let includeDeletion: Bool
 
@@ -143,9 +151,19 @@ private struct TermsDocumentLinks: View {
                 if !accepted { failedAddress = address }
             }
         } label: {
-            Label(title, systemImage: "arrow.up.right.square")
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.labelLarge)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                AbIcon("open_in_new", size: 22)
+            }
+            .foregroundStyle(AbastevoTheme.accent(scheme))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityAddTraits(.isLink)
     }
 }
@@ -178,7 +196,8 @@ private struct FirstSurveyFlow: View {
     @AccessibilityFocusState private var headingFocused: Bool
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            chrome
             Group {
                 switch step {
                 case .tour:
@@ -188,7 +207,7 @@ private struct FirstSurveyFlow: View {
                 case .importing(let entry):
                     setup(city: false) {
                         Text(String(localized: "android.onboarding_setup_import", defaultValue: "Preparing prices for \(AnpWeekText.range(entry.week))…"))
-                            .font(.headline)
+                            .font(.titleMedium)
                         AnpSyncStatusView(anp: anp)
                     }
                 case .city(let week):
@@ -197,10 +216,10 @@ private struct FirstSurveyFlow: View {
                         if resolvingCity {
                             ProgressView(String(localized: "android.onboarding_location_resolving"))
                         } else {
-                            action(String(localized: "android.onboarding_setup_manual"), symbol: "arrow.right", primary: true) {
+                            action(String(localized: "android.onboarding_setup_manual"), icon: "arrow_forward", style: .abastevoFilled) {
                                 finish(openPicker: true)
                             }
-                            action(String(localized: "android.onboarding_location_use_device"), symbol: "location") {
+                            action(String(localized: "android.onboarding_location_use_device"), icon: "my_location") {
                                 guard !resolvingCity else { return }
                                 resolvingCity = true
                                 Task {
@@ -210,12 +229,13 @@ private struct FirstSurveyFlow: View {
                                 }
                             }
                             Text(String(localized: "android.onboarding_location_permission_rationale"))
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.bodySmall).foregroundStyle(.secondary)
                         }
                     }
                 }
             }
-            .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(AbastevoTheme.screenBackground(scheme))
             .onAppear {
                 if step == .tour, let week = anp.displayWeek, anp.activeWeekId == week.id,
                    anp.service.store.averages(weekId: week.id)?.isEmpty == false {
@@ -228,73 +248,149 @@ private struct FirstSurveyFlow: View {
             .alert(String(localized: "anp.error.save"), isPresented: $saveFailed) {
                 Button(String(localized: "android.feed_close"), role: .cancel) {}
             }
+            AbastevoBottomTabBar(selectedTab: nil) { tab in
+                viewModel.skipSetup()
+                viewModel.selectTab(tab)
+            }
         }
+    }
+
+    /// Brand on the tour; the step's name, with a way back, while choosing week and city.
+    private var chrome: some View {
+        HStack(spacing: 8) {
+            switch step {
+            case .tour:
+                AbastevoMark(size: 32)
+                Text(String(localized: "brand.name").capitalized).font(.brandTitle)
+            case .week, .importing:
+                if step == .week {
+                    Button { step = .tour } label: {
+                        Image(systemName: "chevron.backward")
+                            .fontWeight(.semibold)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "android.action_back"))
+                    .padding(.leading, -12)
+                }
+                Text(String(localized: "android.week_picker_title")).font(.titleLarge)
+            case .city:
+                Text(String(localized: "android.onboarding_location_top_title")).font(.titleLarge)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 60)
+        .background(AbastevoTheme.ink.ignoresSafeArea(edges: .top))
     }
 
     private var tour: some View {
         let pages = [
             ("", String(localized: "android.onboarding_compare_title"), String(localized: "android.onboarding_compare_body")),
-            ("icloud.slash", String(localized: "android.onboarding_title_offline"), String(localized: "android.onboarding_body_offline")),
-            ("camera", String(localized: "android.onboarding_title_contribute"), String(localized: "android.onboarding_community_body")),
-            ("car.2", String(localized: "android.onboarding_premium_title"), String(localized: "android.onboarding_premium_body")),
-            ("calendar", String(localized: "android.onboarding_title_ready"), String(localized: "android.onboarding_week_body")),
+            ("cloud_off_outlined", String(localized: "android.onboarding_title_offline"), String(localized: "android.onboarding_body_offline")),
+            ("camera_alt_outlined", String(localized: "android.onboarding_title_contribute"), String(localized: "android.onboarding_community_body")),
+            ("directions_car_outlined", String(localized: "android.onboarding_premium_title"), String(localized: "android.onboarding_premium_body")),
+            ("calendar_month_outlined", String(localized: "android.onboarding_title_ready"), String(localized: "android.onboarding_week_body")),
         ]
-        return ScrollView {
-            VStack(spacing: 20) {
-                HStack {
-                    Text(String(localized: "brand.name")).font(.title3.bold())
-                    Spacer()
-                    if page < pages.count - 1 {
-                        Button(String(localized: "android.onboarding_action_skip_intro")) { move(to: 4) }
-                            .buttonStyle(.abastevoOutlined)
-                    }
-                }
-                ProgressView(value: Double(page + 1), total: Double(pages.count))
-                    .tint(AbastevoTheme.accent(scheme))
-                    .accessibilityLabel(String(localized: "onboarding.step_count", defaultValue: "Step \((page + 1).formatted()) of 5"))
-                if page == 0 {
-                    Color.clear
-                        .frame(height: typeSize.isAccessibilitySize ? 100 : 200)
-                        .overlay { Image("CommunityHero").resizable().scaledToFill() }
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .accessibilityHidden(true)
-                } else if !typeSize.isAccessibilitySize {
-                    Image(systemName: pages[page].0)
-                        .font(.system(size: 54, weight: .medium))
-                        .foregroundStyle(AbastevoTheme.accentDark)
-                        .frame(width: 132, height: 132)
-                        .background(AbastevoTheme.ink, in: Circle())
-                        .accessibilityHidden(true)
-                }
-                Text(pages[page].1)
-                    .font(.title.bold())
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($headingFocused)
-                    .frame(maxWidth: .infinity, alignment: page == 0 ? .leading : .center)
-                Text(pages[page].2)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: page == 0 ? .leading : .center)
-                VStack(spacing: 12) {
+        let alignment: Alignment = page == 0 ? .leading : .center
+        return VStack(spacing: 0) {
+            tourProgress(count: pages.count)
+            ScrollView {
+                VStack(spacing: 16) {
                     if page == 0 {
-                        action(String(localized: "android.onboarding_view_prices"), symbol: "arrow.right", primary: true, perform: openWeeks)
-                        action(String(localized: "android.onboarding_take_tour"), symbol: "safari") { move(to: 1) }
-                    } else if page == pages.count - 1 {
-                        action(String(localized: "android.onboarding_action_get_started"), symbol: "calendar", primary: true, perform: openWeeks)
-                        action(String(localized: "android.onboarding_action_skip"), symbol: "forward") { viewModel.skipSetup() }
-                    } else {
-                        action(String(localized: "android.action_next"), symbol: "arrow.right", primary: true) { move(to: page + 1) }
+                        Color.clear
+                            .frame(height: typeSize.isAccessibilitySize ? 100 : 180)
+                            .overlay { Image("CommunityHero").resizable().scaledToFill() }
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .accessibilityHidden(true)
+                            .padding(.bottom, 8)
+                    } else if !typeSize.isAccessibilitySize {
+                        AbIcon(pages[page].0, size: 48)
+                            .foregroundStyle(AbastevoTheme.accentDark)
+                            .frame(width: 100, height: 100)
+                            .background(AbastevoTheme.ink, in: Circle())
+                            .frame(width: 160, height: 160)
+                            .background(AbastevoTheme.cardBackground(scheme), in: Circle())
+                            .overlay { Circle().strokeBorder(AbastevoTheme.cardBorder(scheme)) }
+                            .padding(.top, 40)
+                            .padding(.bottom, 12)
                     }
-                    if page > 0 {
-                        action(String(localized: "android.action_back"), symbol: "arrow.left") { move(to: page - 1) }
+                    Text(pages[page].1)
+                        .font(.headlineMedium)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($headingFocused)
+                        .frame(maxWidth: .infinity, alignment: alignment)
+                    Text(pages[page].2)
+                        .foregroundStyle(AbastevoTheme.muted(scheme))
+                        .frame(maxWidth: .infinity, alignment: alignment)
+                }
+                .multilineTextAlignment(page == 0 ? .leading : .center)
+                .frame(maxWidth: 560)
+                .padding(16)
+                .frame(maxWidth: .infinity)
+            }
+            .id(page)
+            tourActions(last: pages.count - 1)
+                .frame(maxWidth: 560)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+        }
+    }
+
+    private func tourProgress(count: Int) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(String(format: String(localized: "android.onboarding_step_counter"), page + 1, count))
+                    .font(.labelMedium)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+                HStack(spacing: 8) {
+                    ForEach(0..<count, id: \.self) { index in
+                        Capsule()
+                            .fill(index == page ? AbastevoTheme.accent(scheme) : AbastevoTheme.outline(scheme))
+                            .frame(width: index == page ? 24 : 8, height: 8)
                     }
                 }
+                .accessibilityHidden(true)
             }
-            .multilineTextAlignment(page == 0 ? .leading : .center)
-            .frame(maxWidth: 560)
-            .padding(20)
-            .frame(maxWidth: .infinity)
+            Spacer()
+            if page < count - 1 {
+                Button(String(localized: "android.onboarding_action_skip_intro")) { move(to: count - 1) }
+                    .buttonStyle(.abastevoText)
+            }
         }
-        .id(page)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .frame(minHeight: 60)
+    }
+
+    @ViewBuilder
+    private func tourActions(last: Int) -> some View {
+        if page == 0 {
+            VStack(spacing: 8) {
+                action(String(localized: "android.onboarding_view_prices"), icon: "arrow_forward", style: .abastevoFilled, perform: openWeeks)
+                action(String(localized: "android.onboarding_take_tour")) { move(to: 1) }
+            }
+        } else {
+            VStack(spacing: 8) {
+                HStack(spacing: 12) {
+                    action(String(localized: "android.action_back")) { move(to: page - 1) }
+                    if page == last {
+                        action(String(localized: "android.onboarding_action_get_started"), style: .abastevoFilled, perform: openWeeks)
+                    } else {
+                        action(String(localized: "android.action_next"), style: .abastevoFilled) { move(to: page + 1) }
+                    }
+                }
+                if page == last { skipButton }
+            }
+        }
+    }
+
+    private var skipButton: some View {
+        Button(String(localized: "android.onboarding_action_skip")) { viewModel.skipSetup() }
+            .buttonStyle(.abastevoText)
+            .frame(maxWidth: .infinity)
     }
 
     private func move(to index: Int) {
@@ -312,32 +408,37 @@ private struct FirstSurveyFlow: View {
 
     private func setup<Content: View>(city: Bool, @ViewBuilder content: () -> Content) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 14) {
-                    stage(String(localized: "android.onboarding_setup_step_week"), icon: city ? "checkmark" : "calendar", active: !city, complete: city)
-                    stage(String(localized: "android.onboarding_setup_step_city"), icon: "mappin", active: city)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    stage(String(localized: "android.onboarding_setup_step_week"), icon: city ? "check" : "calendar_month_outlined", active: !city, complete: city)
+                    stage(String(localized: "android.onboarding_setup_step_city"), icon: "location_on_outlined", active: city)
                 }
+                .padding(.bottom, 8)
                 Text(city ? String(localized: "android.onboarding_setup_city") : String(localized: "android.onboarding_setup_week"))
-                    .font(.title.bold())
+                    .font(.headlineMedium)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($headingFocused)
                 Text(city ? String(localized: "android.onboarding_setup_city_hint") : String(localized: "android.onboarding_setup_week_hint"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
                 content()
             }
             .frame(maxWidth: 560)
-            .padding(20)
+            .padding(16)
             .frame(maxWidth: .infinity)
         }
         .id(city)
     }
 
     private func stage(_ title: String, icon: String, active: Bool, complete: Bool = false) -> some View {
-        VStack(alignment: .leading) {
-            Label(title, systemImage: icon).font(.subheadline.bold())
-            Capsule().frame(height: 4)
+        let reached = active || complete
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                AbIcon(icon, size: 18)
+                Text(title).font(.titleSmall)
+            }
+            .foregroundStyle(reached ? AbastevoTheme.accent(scheme) : AbastevoTheme.muted(scheme))
+            Capsule().fill(reached ? AbastevoTheme.accent(scheme) : AbastevoTheme.divider(scheme)).frame(height: 4)
         }
-        .foregroundStyle(active || complete ? AbastevoTheme.accent(scheme) : Color.secondary)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -350,66 +451,65 @@ private struct FirstSurveyFlow: View {
             if let error = anp.syncError, let retry {
                 EnergiaCard {
                     Text(error)
-                    action(String(localized: "android.action_retry") + " · " + AnpWeekText.compact(retry.week), symbol: "arrow.clockwise") {
+                    action(String(localized: "android.action_retry") + " · " + AnpWeekText.compact(retry.week), icon: "refresh") {
                         startImport(retry)
                     }
                 }
             }
             weekCard(latest.week, confirmed: false)
-            if let note = latest.operationalNote { Text(note).font(.footnote) }
+            if let note = latest.operationalNote { Text(note).font(.bodySmall) }
             if anp.catalog.count > 1 {
                 action(expanded ? String(localized: "android.onboarding_setup_close") : String(localized: "android.onboarding_setup_older"),
-                       symbol: expanded ? "chevron.up" : "chevron.down") { expanded.toggle() }
+                       icon: expanded ? "expand_less" : "expand_more") { expanded.toggle() }
                 if expanded {
                     ForEach(anp.catalog.dropFirst()) { entry in
-                        action(AnpWeekText.range(entry.week), symbol: "arrow.right") { confirmation = entry }
-                        if let note = entry.operationalNote { Text(note).font(.footnote) }
+                        action(AnpWeekText.compact(entry.week), icon: "arrow_forward") { confirmation = entry }
+                        if let note = entry.operationalNote { Text(note).font(.bodySmall) }
                     }
                 }
             }
         } else {
             Text(anp.catalogError ?? String(localized: "android.onboarding_setup_empty"))
-            action(String(localized: "android.action_retry"), symbol: "arrow.clockwise") { anp.loadCatalog() }
+            action(String(localized: "android.action_retry"), icon: "refresh") { anp.loadCatalog() }
         }
-        action(String(localized: "android.onboarding_action_skip"), symbol: "forward") { viewModel.skipSetup() }
-        action(String(localized: "android.action_back"), symbol: "arrow.left") { step = .tour }
+        skipButton
     }
 
     private func weekCard(_ week: AnpSurveyWeekRef, confirmed: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label(confirmed ? String(localized: "android.onboarding_setup_week_done") : String(localized: "android.onboarding_setup_latest"),
-                  systemImage: confirmed ? "checkmark.circle" : "calendar")
-                .font(.headline).foregroundStyle(AbastevoTheme.accentDark)
-            Text(AnpWeekText.range(week)).font(.title2.bold()).foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                AbIcon(confirmed ? "check" : "calendar_month_outlined", size: 20)
+                Text(confirmed ? String(localized: "android.onboarding_setup_week_done") : String(localized: "android.onboarding_setup_latest"))
+                    .font(.titleMedium)
+            }
+            .foregroundStyle(AbastevoTheme.accentDark)
+            Text(AnpWeekText.compact(week))
+                .font(.headlineSmall)
+                .foregroundStyle(.white)
+                .accessibilityLabel(AnpWeekText.range(week))
             if !confirmed, let latest = anp.catalog.first {
-                action(String(localized: "android.onboarding_setup_use_week"), symbol: "arrow.right", primary: true, inverted: true) {
+                action(String(localized: "android.onboarding_setup_use_week"), icon: "arrow_forward", style: .abastevoOnHero) {
                     startImport(latest)
                 }
             }
         }
-        .padding(20)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LinearGradient(colors: [AbastevoTheme.accentDark.opacity(0.14), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
-        .background(scheme == .dark ? AbastevoTheme.darkElevated : AbastevoTheme.ink)
+        .background(AbastevoTheme.hero(scheme))
         .abastevoCardOutline(AbastevoTheme.cardBorder(.dark))
     }
 
-    private func action(_ title: String, symbol: String, primary: Bool = false, inverted: Bool = false,
+    private func action(_ title: String, icon: String? = nil, style: AbastevoButtonStyle = .abastevoOutlined,
                         perform: @escaping () -> Void) -> some View {
-        let light = inverted || scheme == .dark
-        let fill = light ? AbastevoTheme.mist : AbastevoTheme.ink
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return Button(action: perform) {
-            Label(title, systemImage: symbol)
-                .font(.headline).multilineTextAlignment(.center)
-                .foregroundStyle(primary ? (light ? Color.black : Color.white) : Color.primary)
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(primary ? fill : .clear, in: shape)
-                .overlay(shape.stroke(primary ? Color.clear : Color.secondary, lineWidth: 1))
-                .contentShape(shape)
+        Button(action: perform) {
+            HStack(spacing: 8) {
+                Text(title)
+                if let icon { AbIcon(icon, size: 20) }
+            }
+            .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(style)
     }
 
     private func startImport(_ entry: AnpSurveyCatalogEntry) {
@@ -464,14 +564,14 @@ public struct PrivacyDocumentSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(String(localized: "privacy.controller")).font(.subheadline.bold())
+                    Text(String(localized: "privacy.controller")).font(.titleSmall)
                     Text(String(localized: "privacy.policy_summary"))
                     if let record = viewModel.acceptedTerms {
                         acceptanceCard(record)
                     }
                     EnergiaCard {
                         Text(String(localized: "android.privacy_rights_heading"))
-                            .font(.headline).accessibilityAddTraits(.isHeader)
+                            .font(.titleMedium).accessibilityAddTraits(.isHeader)
                         Text(String(localized: "android.privacy_rights_body")).textSelection(.enabled)
                         Button(String(localized: "privacy.ocr_consent")) {
                             viewModel.activeSheet = .trainingConsent
@@ -481,10 +581,10 @@ public struct PrivacyDocumentSheet: View {
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(20)
             }
-            .navigationTitle(String(localized: "privacy.policy_title"))
+            .pageTitle(String(localized: "privacy.policy_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
             .alert(String(localized: "android.terms_revoke_title"), isPresented: $confirming) {
@@ -503,10 +603,10 @@ public struct PrivacyDocumentSheet: View {
             .formatted(date: .abbreviated, time: .shortened)
         return EnergiaCard {
             Text(String(localized: "android.terms_record_heading"))
-                .font(.headline).accessibilityAddTraits(.isHeader)
+                .font(.titleMedium).accessibilityAddTraits(.isHeader)
             Text(String(format: String(localized: "android.terms_record_accepted"), local))
             Text(TermsDocumentLinks.versions(record.termsVersion, record.privacyVersion))
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.bodySmall).foregroundStyle(.secondary)
             TermsDocumentLinks(includeDeletion: true)
             Button(String(localized: "android.terms_revoke"), role: .destructive) {
                 removalFailed = false

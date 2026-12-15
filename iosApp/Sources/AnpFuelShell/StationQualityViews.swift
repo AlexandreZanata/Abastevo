@@ -21,7 +21,7 @@ struct StationQualityCard: View {
 
     var body: some View {
         EnergiaCard {
-            Text(String(localized: "station.quality.title")).font(.headline)
+            Text(String(localized: "station.quality.title")).font(.titleMedium)
             NavigationLink {
                 StationQualityView(viewModel: viewModel, station: station, fuel: fuel)
             } label: {
@@ -84,7 +84,7 @@ struct StationQualityView: View {
     var body: some View {
         List {
             Section {
-                Text(station.name).font(.headline)
+                Text(station.name).font(.titleMedium)
                 Picker(String(localized: "android.vehicle_fuel_product_label"), selection: $fuel) {
                     ForEach(FuelProduct.allCases) { product in Text(product.localizedName).tag(product) }
                 }
@@ -148,11 +148,11 @@ struct StationQualityView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "android.quality_title"))
+        .pageTitle(String(localized: "android.quality_title"))
         .task(id: input) { await load() }
         .task(id: viewModel.officialQualityScope) { await loadRevisions() }
         .refreshable { await load() }
-        .sheet(item: $detail) { item in
+        .fullScreenCover(item: $detail) { item in
             NavigationStack {
                 switch item {
                 case .sample(let assay, let revision, let selectedFuel):
@@ -299,7 +299,7 @@ private struct QualityAssayRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(assay.assayRef).font(.headline)
+            Text(assay.assayRef).font(.titleMedium)
             let observed = QualityDisplay.date(assay.sourceObservedAt ?? assay.observedOn)
             Text(String(localized: "android.quality_observed", defaultValue: "Observed \(observed)"))
             let value = [assay.resultText, assay.unit].filter { !$0.isEmpty }.joined(separator: " ")
@@ -343,8 +343,10 @@ private struct QualitySampleView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(String(localized: "android.quality_sample_title"))
-        .toolbar { Button(String(localized: "android.feed_close")) { dismiss() } }
+        .pageTitle(String(localized: "android.quality_sample_title"))
+        .toolbar {
+                ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+            }
         .task(id: viewModel.officialQualityScope) {
             sample = nil
             failed = false
@@ -371,9 +373,9 @@ private struct QualitySourceView: View {
                 if source.stale { Text(String(localized: "android.quality_stale")) }
                 ForEach(source.resources) { resource in
                     VStack(alignment: .leading, spacing: 6) {
-                        if let member = resource.memberName, !member.isEmpty { Text(member).font(.headline) }
+                        if let member = resource.memberName, !member.isEmpty { Text(member).font(.titleMedium) }
                         Text(String(localized: "android.quality_hash", defaultValue: "SHA-256: \(resource.sha256)"))
-                            .font(.caption)
+                            .font(.bodySmall)
                         Link(String(localized: "android.quality_source"), destination: resource.url)
                     }
                 }
@@ -383,8 +385,10 @@ private struct QualitySourceView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(String(localized: "android.quality_source"))
-        .toolbar { Button(String(localized: "android.feed_close")) { dismiss() } }
+        .pageTitle(String(localized: "android.quality_source"))
+        .toolbar {
+                ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+            }
         .task(id: viewModel.officialQualityScope) {
             source = nil
             failed = false

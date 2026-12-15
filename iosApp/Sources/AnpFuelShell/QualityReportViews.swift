@@ -18,7 +18,7 @@ struct QualityReportHistoryView: View {
             QualityReportScreen(viewModel: viewModel, target: nil)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.feed_close")) { dismiss() }
+                        PageBackButton { dismiss() }
                     }
                 }
         }
@@ -85,7 +85,7 @@ struct QualityReportScreen: View {
             }
         }
         .privacySensitive()
-        .navigationTitle(target == nil ? String(localized: "quality.reports.history") : String(localized: "android.quality_reports_title"))
+        .pageTitle(target == nil ? String(localized: "quality.reports.history") : String(localized: "android.quality_reports_title"))
         .task(id: input) { await resume() }
         .confirmationDialog(String(localized: "android.quality_reports_confirm_title"), isPresented: $showConfirmation) {
             if let command = confirmation, let scope = input.scope, input.active, stateScope == scope {
@@ -145,9 +145,9 @@ struct QualityReportScreen: View {
                     Task { await select(report.id, scope: scope) }
                 } label: {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(statusLabel(report.status)).font(.headline)
+                        Text(statusLabel(report.status)).font(.titleMedium)
                         if let product = FuelProduct.fromWireCode(report.fuel) { Text(product.localizedName) }
-                        Text(QualityDisplay.date(report.occurredOn)).font(.caption)
+                        Text(QualityDisplay.date(report.occurredOn)).font(.bodySmall)
                         if !report.text.isEmpty { Text(report.text).lineLimit(3) }
                     }
                 }
@@ -168,7 +168,7 @@ struct QualityReportScreen: View {
         return Section {
             if let kind {
                 Text(kind == .experience ? String(localized: "android.quality_reports_experience") : String(localized: "android.quality_reports_link"))
-                    .font(.headline)
+                    .font(.titleMedium)
             }
             if let selected {
                 Text(statusLabel(selected.status))
@@ -185,7 +185,7 @@ struct QualityReportScreen: View {
             if editable || canAppeal {
                 TextField(String(localized: "android.quality_reports_text"), text: $reportText, axis: .vertical)
                     .lineLimit(3...8)
-                Text(String(localized: "android.quality_reports_text_limit")).font(.caption).foregroundStyle(.secondary)
+                Text(String(localized: "android.quality_reports_text_limit")).font(.bodySmall).foregroundStyle(.secondary)
             }
             if editable {
                 Button(selected == nil ? String(localized: "android.quality_reports_submit") : String(localized: "android.quality_reports_edit")) {
@@ -421,7 +421,7 @@ private struct QualityReportStationPicker: View {
         List(viewModel.stations) { station in
             Button(station.name) { selected = station }
         }
-        .navigationTitle(String(localized: "android.quality_reports_choose_station"))
-        .sheet(item: $selected) { station in StationDetailSheetView(viewModel: viewModel, station: station) }
+        .pageTitle(String(localized: "android.quality_reports_choose_station"))
+        .fullScreenCover(item: $selected) { station in StationDetailSheetView(viewModel: viewModel, station: station) }
     }
 }

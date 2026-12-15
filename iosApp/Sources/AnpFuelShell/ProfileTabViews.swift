@@ -9,180 +9,154 @@ import AnpFuelCore
 /// + Enterprise Suite + Arcade Games + Training Consent + Settings/Help/Privacy.
 public struct ProfileRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
+    @Environment(\.colorScheme) private var scheme
+
+    private var signedIn: Bool { viewModel.currentAccountIdOrNil != nil }
 
     public var body: some View {
         NavigationStack(path: $viewModel.profilePath) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    accountHeaderCard
+                VStack(alignment: .leading, spacing: 16) {
+                    if let alias = viewModel.signedInAlias { memberCard(alias) } else { guestCard }
                     VStack(alignment: .leading, spacing: 8) {
                         Text(String(localized: "android.premium_section_title"))
-                            .font(.headline)
+                            .font(.titleSmall)
+                            .foregroundStyle(AbastevoTheme.goldAccent(scheme))
                             .accessibilityAddTraits(.isHeader)
-                        PremiumEntryButton(guest: viewModel.currentAccountIdOrNil == nil) {
-                            viewModel.activeSheet = .premium
-                        }
+                        PremiumEntryButton(guest: !signedIn) { viewModel.activeSheet = .premium }
                     }
-                    driverAndVehiclesSection
-                    enterpriseAndGamesSection
-                    appearanceSection
-                    expertAndPrivacySection
-                    EnergiaCard {
-                        profileNavRow(
-                            icon: "person.2.fill", title: String(localized: "android.contributors_entry_title"),
-                            subtitle: String(localized: "android.contributors_entry_subtitle")
-                        ) {
-                            viewModel.activeSheet = .contributors
-                        }
+                    RowsCard {
+                        ToolRow(
+                            icon: "directions_car", title: String(localized: "android.driver_hub_title"),
+                            subtitle: String(localized: "android.driver_hub_profile_subtitle")
+                        ) { viewModel.activeSheet = .driverHub }
+                    }
+                    Button { viewModel.activeSheet = signedIn ? .qualityReportHistory : .qualityReports } label: {
+                        Text(String(localized: "android.quality_reports_own")).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.abastevoOutlined)
+                    appearance
+                    tools
+                    GoldEntryCard(
+                        title: String(localized: "android.contributors_entry_title"),
+                        subtitle: String(localized: "android.contributors_entry_subtitle")
+                    ) {
+                        viewModel.activeSheet = .contributors
+                    } icon: {
+                        AbIcon("person_outlined")
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
             .abastevoScreen()
         }
     }
 
-    private var accountHeaderCard: some View {
+    private var guestCard: some View {
         EnergiaCard {
-            if let alias = viewModel.signedInAlias {
-                HStack {
-                    Image(systemName: "person.crop.circle.fill")
-                        .font(.largeTitle)
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(alias).font(.headline)
-                        Text(String(localized: "android.account_screen_title"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
-                Button(String(localized: "profile.account_management")) {
-                    viewModel.activeSheet = .accountManagement
-                }
-                .buttonStyle(.abastevoOutlined)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
-                    viewModel.activeSheet = .qualityReportHistory
-                } label: {
-                    Label(String(localized: "quality.reports.history"), systemImage: "flask")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.abastevoOutlined)
-            } else {
-                Text(String(localized: "android.profile_guest_title"))
-                    .font(.headline)
-                Text(String(localized: "profile.guest_summary"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Button {
-                    viewModel.activeSheet = .auth
-                } label: {
-                    Text(String(localized: "android.profile_action_sign_in"))
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.abastevoFilled)
+            Text(String(localized: "android.profile_guest_title"))
+                .font(.titleMedium)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.profile_guest_subtitle"))
+                .font(.bodyMedium)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+            Button { viewModel.activeSheet = .auth } label: {
+                Text(String(localized: "android.profile_action_sign_in")).frame(maxWidth: .infinity)
             }
+            .buttonStyle(.abastevoFilled)
         }
     }
 
-    private var driverAndVehiclesSection: some View {
-        EnergiaCard {
-            Text(String(localized: "profile.driver_vehicles_energy"))
-                .font(.headline)
-            profileNavRow(icon: "car.fill", title: String(localized: "profile.vehicles_ledger"), subtitle: String(localized: "profile.vehicles_ledger_summary")) {
-                viewModel.activeSheet = .vehiclesLedger
-            }
-            Divider()
-            profileNavRow(icon: "steeringwheel", title: String(localized: "android.driver_hub_title"), subtitle: String(localized: "android.driver_hub_profile_subtitle")) {
-                viewModel.activeSheet = .driverHub
-            }
-            Divider()
-            if viewModel.snapshot.surveyPreferences.showHistory {
-                profileNavRow(icon: "chart.line.uptrend.xyaxis", title: String(localized: "profile.history_alerts"), subtitle: String(localized: "profile.official_fuel_series")) {
-                    viewModel.activeSheet = .priceHistory
-                }
-                Divider()
-            }
-            profileNavRow(icon: "bell.badge", title: String(localized: "alerts.title"), subtitle: String(localized: "alerts.inbox")) {
-                viewModel.activeSheet = .advancedAlerts
-            }
-        }
-    }
-
-    private var enterpriseAndGamesSection: some View {
-        EnergiaCard {
-            Text(String(localized: "profile.enterprises_arcade"))
-                .font(.headline)
-            profileNavRow(icon: "building.2.fill", title: String(localized: "enterprise.title"), subtitle: String(localized: "enterprise.profile_subtitle")) {
-                viewModel.activeSheet = .enterpriseHub
-            }
-            Divider()
-            profileNavRow(icon: "gamecontroller.fill", title: String(localized: "profile.games_title"), subtitle: String(localized: "profile.game_records", defaultValue: "High scores: \(viewModel.snapshot.bestFuelRunScore.formatted()) / \(viewModel.snapshot.bestFuelFlightScore.formatted()) pts")) {
-                viewModel.activeSheet = .arcadeGames
-            }
-        }
-    }
-
-    private var appearanceSection: some View {
-        EnergiaCard {
-            Text(String(localized: "profile.appearance"))
-                .font(.headline)
-            Toggle(String(localized: "android.profile_dark_theme_title"), isOn: Binding(
-                get: { viewModel.snapshot.darkThemeEnabled ?? false },
-                set: { viewModel.setTheme(dark: $0) }
-            ))
-        }
-    }
-
-    private var expertAndPrivacySection: some View {
-        EnergiaCard {
-            Text(String(localized: "profile.tools_privacy_cache"))
-                .font(.headline)
-            profileNavRow(icon: "camera.badge.ellipsis", title: String(localized: "privacy.ocr_consent"), subtitle: String(localized: "privacy.collection_off")) {
-                viewModel.activeSheet = .trainingConsent
-            }
-            Divider()
-            profileNavRow(icon: "calendar", title: String(localized: "android.week_picker_title"), subtitle: viewModel.surveyWeekLabel) {
-                viewModel.activeSheet = .weekPicker
-            }
-            Divider()
-            profileNavRow(icon: "map.fill", title: String(localized: "profile.regional_offline_maps"), subtitle: String(localized: "profile.ios_unavailable")) {
-                viewModel.activeSheet = .mapDownloads
-            }
-            Divider()
-            profileNavRow(icon: "gearshape.fill", title: String(localized: "profile.network_settings"), subtitle: viewModel.snapshot.apiEnvironment.localizedLabel) {
-                viewModel.activeSheet = .settings
-            }
-            Divider()
-            profileNavRow(icon: "lock.shield.fill", title: String(localized: "profile.privacy_lgpd_terms"), subtitle: String(localized: "profile.privacy_rights")) {
-                viewModel.activeSheet = .privacy
-            }
-            Divider()
-            profileNavRow(icon: "questionmark.circle", title: String(localized: "android.profile_tool_help_title"), subtitle: String(localized: "profile.source_transparency")) {
-                viewModel.activeSheet = .help
-            }
-        }
-    }
-
-    private func profileNavRow(icon: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func memberCard(_ alias: String) -> some View {
+        Button { viewModel.activeSheet = .accountManagement } label: {
             HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 24)
+                AbIcon("person_outlined").foregroundStyle(AbastevoTheme.primary(scheme))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.subheadline.weight(.semibold))
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(alias)
+                        .font(.titleMedium)
+                        .foregroundStyle(AbastevoTheme.primary(scheme))
+                    Text(String(localized: "android.profile_signed_in_subtitle"))
+                        .font(.bodySmall)
+                        .foregroundStyle(AbastevoTheme.muted(scheme))
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 4)
+            .padding(16)
+            .background(AbastevoTheme.cardBackground(scheme))
+            .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityHint(String(localized: "android.profile_action_manage_account"))
+    }
+
+    private var appearance: some View {
+        let dark = viewModel.snapshot.darkThemeEnabled ?? (scheme == .dark)
+        return SettingsGroup(title: String(localized: "android.profile_appearance_section")) {
+            SettingsSwitchRow(
+                icon: dark ? "dark_mode" : "light_mode", title: String(localized: "android.profile_dark_theme_title"),
+                subtitle: dark ? String(localized: "android.profile_dark_theme_on") : String(localized: "android.profile_dark_theme_off"),
+                isOn: Binding(get: { dark }, set: { viewModel.setTheme(dark: $0) })
+            )
+        }
+    }
+
+    private var tools: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(String(localized: "android.profile_expert_tools_section"))
+                .font(.titleSmall)
+                .padding(.top, 8)
+                .accessibilityAddTraits(.isHeader)
+            RowsCard {
+                tool("settings", String(localized: "android.profile_tool_settings_title"), String(localized: "android.profile_tool_settings_subtitle"), .settings)
+                tool("directions_car", String(localized: "android.profile_tool_vehicles_title"), String(localized: "android.profile_tool_vehicles_subtitle"), .vehiclesLedger)
+                tool("assignment_turned_in", String(localized: "android.profile_tool_contributions_title"), String(localized: "android.profile_tool_contributions_subtitle"), .myContributions)
+                if viewModel.snapshot.surveyPreferences.showHistory {
+                    tool("history", String(localized: "android.profile_tool_history_title"), String(localized: "android.profile_tool_history_subtitle"), .priceHistory)
+                }
+                tool("local_gas_station", String(localized: "android.profile_tool_stations_title"), String(localized: "android.profile_tool_stations_subtitle"), .stations)
+                tool("ev_station", String(localized: "ev.catalog.title"), nil, .evExplore)
+                tool("route_outlined", String(localized: "ev.trip.title"), nil, .evTripPlanner)
+                tool("calendar_month", String(localized: "android.profile_tool_week_picker_title"), String(localized: "android.profile_tool_week_picker_subtitle"), .weekPicker)
+                tool("emoji_events_outlined", String(localized: "android.drivers_ranking"), nil, .driverRanking)
+                if signedIn {
+                    tool("person_outlined", String(localized: "android.profile_action_manage_account"), String(localized: "android.profile_signed_in_title"), .accountManagement)
+                }
+                tool("sports_esports", String(localized: "android.games_title"), String(localized: "android.games_profile_subtitle"), .arcadeGames)
+                CompanyModeRow(enterprise: viewModel.enterprise, signedIn: signedIn) { viewModel.activeSheet = .enterpriseHub }
+                RowDivider()
+                tool("business", String(localized: "android.enterprise_invitation_entry"), String(localized: "android.enterprise_invitation_entry_hint"), .enterpriseHub)
+                tool("help_outline", String(localized: "android.profile_tool_help_title"), String(localized: "android.profile_tool_help_subtitle"), .help)
+                ToolRow(
+                    icon: "lock", title: String(localized: "android.profile_tool_privacy_title"),
+                    subtitle: String(localized: "android.profile_tool_privacy_subtitle")
+                ) { viewModel.activeSheet = .privacy }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tool(_ icon: String, _ title: String, _ subtitle: String?, _ destination: AppModalSheet) -> some View {
+        ToolRow(icon: icon, title: title, subtitle: subtitle) { viewModel.activeSheet = destination }
+        RowDivider()
+    }
+}
+
+/// Company mode opens only for an account that already belongs to a company.
+private struct CompanyModeRow: View {
+    @ObservedObject var enterprise: EnterpriseCoordinator
+    let signedIn: Bool
+    let open: () -> Void
+
+    var body: some View {
+        let linked = signedIn && (enterprise.active != nil || !enterprise.contexts.isEmpty)
+        ToolRow(
+            icon: "business", title: String(localized: "android.enterprise_context_entry"),
+            subtitle: linked ? String(localized: "android.enterprise_context_intro") : String(localized: "android.enterprise_context_entry_locked"),
+            locked: !linked, action: open
+        )
     }
 }
 
@@ -247,16 +221,16 @@ public struct AuthSheetView: View {
                             ProgressView()
                         }
                         if let msg = viewModel.authStatusMessage {
-                            Text(msg).font(.subheadline)
+                            Text(msg).font(.bodyMedium)
                         }
                     }
                 }
             }
             .disabled(viewModel.isAuthWorking)
-            .navigationTitle(String(localized: "android.auth_title"))
+            .pageTitle(String(localized: "android.auth_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                         .disabled(viewModel.isAuthWorking)
                 }
             }
@@ -305,7 +279,7 @@ public struct AccountManagementSheetView: View {
                 }
             }
             .disabled(viewModel.isAuthWorking)
-            .navigationTitle(String(localized: "android.account_screen_title"))
+            .pageTitle(String(localized: "android.account_screen_title"))
             .task {
                 viewModel.accountAccess.loadProfile()
             }
@@ -319,7 +293,7 @@ public struct AccountManagementSheetView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
@@ -347,7 +321,7 @@ public struct DriverHubSheetView: View {
                 Section(String(localized: "driver.manual_shift")) {
                     if let active = activeShift {
                         Text(String(localized: "driver.active_shift", defaultValue: "Shift in progress · Starting odometer \(active.startOdometerKm.formatted()) km"))
-                            .font(.headline)
+                            .font(.titleMedium)
                             .foregroundStyle(Color.accentColor)
                         if let started = formattedDate(active.startedAtLabel) {
                             Text(String(localized: "driver.started", defaultValue: "Started \(started)")).foregroundStyle(.secondary)
@@ -380,12 +354,11 @@ public struct DriverHubSheetView: View {
                         }
                         TextField(String(localized: "driver.start_odometer"), text: $startKmText)
                         Button(String(localized: "driver.start_shift"), action: startShift)
-                        .buttonStyle(.borderedProminent)
-                        .tint(AbastevoTheme.accentLight)
+                        .buttonStyle(.abastevoFilled)
                         .disabled(driverVehicleId == nil)
                     }
                     if let shiftError {
-                        Text(shiftError).font(.caption).foregroundStyle(.red)
+                        Text(shiftError).font(.bodySmall).foregroundStyle(.red)
                     }
                 }
 
@@ -393,9 +366,9 @@ public struct DriverHubSheetView: View {
                     ForEach(closedShifts) { s in
                         VStack(alignment: .leading, spacing: 4) {
                             if let balance = s.netEarningsCentavos {
-                                Text(String(localized: "driver.saved_balance", defaultValue: "Recorded balance \(AbastevoTheme.formatCentavos(balance))")).font(.headline)
+                                Text(String(localized: "driver.saved_balance", defaultValue: "Recorded balance \(AbastevoTheme.formatCentavos(balance))")).font(.titleMedium)
                             } else {
-                                Text(String(localized: "driver.balance_unavailable")).font(.headline)
+                                Text(String(localized: "driver.balance_unavailable")).font(.titleMedium)
                             }
                             if let metres = s.distanceMetres {
                                 if s.distanceBasis == .gpsEstimate {
@@ -409,7 +382,7 @@ public struct DriverHubSheetView: View {
                                 Text(String(localized: "driver.ended", defaultValue: "Ended \(ended)"))
                             }
                             Text(String(localized: "driver.gross_and_fuel", defaultValue: "Gross \(AbastevoTheme.formatCentavos(s.grossEarningsCentavos)) · Fuel \(AbastevoTheme.formatCentavos(s.fuelCostCentavos))"))
-                                .font(.caption)
+                                .font(.bodySmall)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -434,10 +407,10 @@ public struct DriverHubSheetView: View {
             .onChange(of: viewModel.driverGPS.stoppedMetres) { _, distance in
                 if distance == nil { distanceBasis = .odometer }
             }
-            .navigationTitle(String(localized: "android.driver_hub_title"))
+            .pageTitle(String(localized: "android.driver_hub_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
@@ -516,9 +489,9 @@ public struct ArcadeGamesSheetView: View {
                 .padding(.horizontal, 16)
 
                 HStack {
-                    Text(String(localized: "arcade.score", defaultValue: "Score: \(gameState.score.formatted())")).font(.headline)
+                    Text(String(localized: "arcade.score", defaultValue: "Score: \(gameState.score.formatted())")).font(.titleMedium)
                     Spacer()
-                    Text(String(localized: "arcade.fuel", defaultValue: "Fuel: \((gameState.fuelPercent / 100).formatted(.percent.precision(.fractionLength(0))))")).font(.subheadline.bold())
+                    Text(String(localized: "arcade.fuel", defaultValue: "Fuel: \((gameState.fuelPercent / 100).formatted(.percent.precision(.fractionLength(0))))")).font(.titleSmall)
                         .foregroundStyle(gameState.fuelPercent < 25 ? .red : AbastevoTheme.accentLight)
                 }
                 .padding(.horizontal, 20)
@@ -530,11 +503,11 @@ public struct ArcadeGamesSheetView: View {
 
                     VStack {
                         HStack {
-                            Text(gameKind == .fuelRun ? String(localized: "arcade.lane", defaultValue: "Lane \(1.formatted())") : String(localized: "arcade.high")).font(.caption2)
+                            Text(gameKind == .fuelRun ? String(localized: "arcade.lane", defaultValue: "Lane \(1.formatted())") : String(localized: "arcade.high")).font(.bodySmall)
                             Spacer()
-                            Text(gameKind == .fuelRun ? String(localized: "arcade.lane", defaultValue: "Lane \(2.formatted())") : String(localized: "arcade.middle")).font(.caption2)
+                            Text(gameKind == .fuelRun ? String(localized: "arcade.lane", defaultValue: "Lane \(2.formatted())") : String(localized: "arcade.middle")).font(.bodySmall)
                             Spacer()
-                            Text(gameKind == .fuelRun ? String(localized: "arcade.lane", defaultValue: "Lane \(3.formatted())") : String(localized: "arcade.low")).font(.caption2)
+                            Text(gameKind == .fuelRun ? String(localized: "arcade.lane", defaultValue: "Lane \(3.formatted())") : String(localized: "arcade.low")).font(.bodySmall)
                         }
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 24)
@@ -571,7 +544,7 @@ public struct ArcadeGamesSheetView: View {
 
                 if gameState.isGameOver {
                     Text(String(localized: "arcade.game_over", defaultValue: "Game over! Final score: \(gameState.score.formatted())"))
-                        .font(.headline)
+                        .font(.titleMedium)
                         .foregroundStyle(.orange)
                 }
 
@@ -588,8 +561,7 @@ public struct ArcadeGamesSheetView: View {
                         }
                         isPlaying.toggle()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.accentLight)
+                    .buttonStyle(.abastevoFilled)
 
                     Button(String(localized: "arcade.right")) {
                         gameState.lane = min(2, gameState.lane + 1)
@@ -601,7 +573,7 @@ public struct ArcadeGamesSheetView: View {
                 Spacer()
             }
             .padding(.top, 12)
-            .navigationTitle(String(localized: "arcade.title"))
+            .pageTitle(String(localized: "arcade.title"))
             .onReceive(timer) { _ in
                 guard isPlaying && !gameState.isGameOver else { return }
                 tick += 1
@@ -618,7 +590,7 @@ public struct ArcadeGamesSheetView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
@@ -627,14 +599,11 @@ public struct ArcadeGamesSheetView: View {
 
 public struct SettingsSheetView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.openURL) private var openURL
     @ObservedObject var viewModel: AppStateViewModel
 
     @State private var clearTemporaryFiles = false
-
-    private var language: String {
-        let code = Bundle.main.preferredLocalizations.first ?? Locale.current.identifier
-        return Locale.current.localizedString(forIdentifier: code) ?? code
-    }
 
     /// Reads the shipped version from Info.plist so the label never drifts from the build.
     private func bundleValue(_ key: String) -> String {
@@ -643,94 +612,43 @@ public struct SettingsSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            Form {
-                SurveySettingsSections(app: viewModel, survey: viewModel.anpSurvey)
-                PublicCatalogSettingsSection(app: viewModel, catalog: viewModel.publicCatalog)
-                Section(String(localized: "android.settings_language")) {
-                    #if os(iOS)
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        Link(destination: url) {
-                            Label(language, systemImage: "globe")
-                                .frame(minHeight: 48)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    SurveySettingsSections(app: viewModel, survey: viewModel.anpSurvey) {
+                        notifications
+                        SettingsGroup(title: String(localized: "android.settings_language")) { LanguageFlagGrid() }
+                    }
+                    PublicCatalogSettingsSection(app: viewModel, catalog: viewModel.publicCatalog)
+                    SurveyStorageSection(app: viewModel, survey: viewModel.anpSurvey) {
+                        SettingsDivider()
+                        SettingsRow(
+                            icon: "delete_outline", title: String(localized: "settings.clear_cache_and_photos"),
+                            subtitle: String(localized: "settings.disk_use", defaultValue: "Approximate disk usage: \((viewModel.estimatedStorageKb() * 1_024).formatted(.byteCount(style: .file))) (excluded from iCloud backups)"),
+                            destructive: true
+                        ) { clearTemporaryFiles = true }
+                    }
+                    SettingsGroup(title: String(localized: "android.settings_section_account_privacy")) {
+                        SettingsRow(icon: "person_outlined", title: String(localized: "android.auth_account_row")) {
+                            viewModel.activeSheet = viewModel.currentAccountIdOrNil == nil ? .auth : .accountManagement
                         }
-                    } else {
-                        Text(language)
-                    }
-                    Text(String(localized: "settings.language.system_hint"))
-                        .font(.footnote).foregroundStyle(.secondary)
-                    #else
-                    Text(language)
-                    #endif
-                }
-                #if os(iOS)
-                Section(String(localized: "android.settings_notifications_section")) {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                        Link(destination: url) {
-                            Label(String(localized: "android.settings_open_notification_settings"), systemImage: "bell")
-                                .frame(minHeight: 48)
-                        }
-                    }
-                }
-                #endif
-                Section(String(localized: "android.nav_stations")) {
-                    NearbyRadiusPicker()
-                }
-
-                Section(String(localized: "settings.offline_storage")) {
-                    Text(String(localized: "settings.disk_use", defaultValue: "Approximate disk usage: \((viewModel.estimatedStorageKb() * 1_024).formatted(.byteCount(style: .file))) (excluded from iCloud backups)"))
-                        .font(.caption)
-                    Button(String(localized: "settings.clear_cache_and_photos"), role: .destructive) {
-                        clearTemporaryFiles = true
-                    }
-                }
-
-                Section(String(localized: "android.settings_section_account_privacy")) {
-                    Button {
-                        viewModel.activeSheet = viewModel.currentAccountIdOrNil == nil ? .auth : .accountManagement
-                    } label: {
-                        Label(String(localized: "android.auth_account_row"), systemImage: "person.crop.circle")
-                    }
-                    Button { viewModel.activeSheet = .privacy } label: {
-                        Label(String(localized: "android.settings_privacy_title"), systemImage: "lock.shield")
-                    }
-                    Button { viewModel.activeSheet = .help } label: {
-                        Label(String(localized: "android.help_screen_title"), systemImage: "questionmark.circle")
-                    }
-                }
-                Section(String(localized: "android.settings_section_about")) {
-                    AnpAttributionLink()
-                }
-                Section(String(localized: "android.settings_share_section")) {
-                    ShareLink(item: String(format: String(localized: "android.settings_share_app_message"), ForumPublicPost.publicHome)) {
-                        Label(String(localized: "android.settings_share_app"), systemImage: "square.and.arrow.up")
-                            .frame(minHeight: 48)
-                    }
-                }
-                DisclosureGroup(String(localized: "settings.network_server")) {
-                    Picker(String(localized: "settings.api_environment"), selection: Binding(
-                        get: { viewModel.snapshot.apiEnvironment },
-                        set: { viewModel.setApiEnvironment($0) }
-                    )) {
-                        ForEach(ApiEnvironment.allCases, id: \.self) { env in
-                            Text(env.localizedLabel).tag(env)
+                        SettingsDivider()
+                        SettingsRow(
+                            icon: "lock", title: String(localized: "android.settings_privacy_title"),
+                            subtitle: String(localized: "android.settings_privacy_subtitle")
+                        ) { viewModel.activeSheet = .privacy }
+                        SettingsDivider()
+                        SettingsRow(icon: "photo_camera_outlined", title: String(localized: "privacy.ocr_consent")) {
+                            viewModel.activeSheet = .trainingConsent
                         }
                     }
-                    .disabled(!viewModel.canSwitchApiEnvironment)
-                    if !viewModel.canSwitchApiEnvironment {
-                        Text(String(localized: "settings.sign_out_to_switch"))
-                            .font(.caption)
-                    }
-                    if let error = viewModel.apiEnvironmentError {
-                        Text(error).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Toggle(String(localized: "settings.offline_simulation"), isOn: $viewModel.isOfflineSimulation)
-                }
-
-                Section(String(localized: "settings.ios_version")) {
+                    about
+                    network
                     Text(String(localized: "settings.build_version", defaultValue: "Abastevo iOS · Version \(bundleValue("CFBundleShortVersionString")) (build \(bundleValue("CFBundleVersion")))"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.bodySmall)
+                        .foregroundStyle(AbastevoTheme.muted(scheme))
+                        .frame(maxWidth: .infinity)
                 }
+                .padding(16)
             }
             .alert(String(localized: "settings.clear_cache_and_photos"), isPresented: $clearTemporaryFiles) {
                 Button(String(localized: "android.action_cancel"), role: .cancel) {}
@@ -740,13 +658,155 @@ public struct SettingsSheetView: View {
             } message: {
                 Text(String(localized: "settings.cache.scope"))
             }
-            .navigationTitle(String(localized: "android.settings_title"))
+            .pageTitle(String(localized: "android.settings_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
+    }
+
+    private var notifications: some View {
+        SettingsGroup(title: String(localized: "android.settings_notifications_section")) {
+            SettingsRow(icon: "notifications_active_outlined", title: String(localized: "alerts.title")) {
+                viewModel.activeSheet = .advancedAlerts
+            }
+            #if os(iOS)
+            SettingsDivider()
+            SettingsRow(icon: "notifications_outlined", title: String(localized: "android.settings_open_notification_settings")) {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+            }
+            #endif
+        }
+    }
+
+    private var about: some View {
+        SettingsGroup(title: String(localized: "android.settings_section_about")) {
+            ShareLink(item: String(format: String(localized: "android.settings_share_app_message"), ForumPublicPost.publicHome)) {
+                SettingsRowLabel(icon: "share", title: String(localized: "android.settings_share_app")) {
+                    AbIcon("chevron_right").foregroundStyle(AbastevoTheme.primary(scheme))
+                }
+            }
+            .buttonStyle(.plain)
+            SettingsDivider()
+            SettingsRow(
+                icon: "open_in_new", title: String(localized: "android.settings_anp_attribution_link"),
+                subtitle: String(localized: "android.prices_anp_attribution")
+            ) {
+                if let url = URL(string: OfficialAnpAverage.anpOfficialSourceUrl) { openURL(url) }
+            }
+            SettingsDivider()
+            SettingsRow(icon: "help_outline", title: String(localized: "android.help_screen_title")) {
+                viewModel.activeSheet = .help
+            }
+        }
+    }
+
+    private var network: some View {
+        SettingsGroup(title: String(localized: "settings.network_server")) {
+            Menu {
+                Picker(String(localized: "settings.api_environment"), selection: Binding(
+                    get: { viewModel.snapshot.apiEnvironment },
+                    set: { viewModel.setApiEnvironment($0) }
+                )) {
+                    ForEach(ApiEnvironment.allCases, id: \.self) { env in
+                        Text(env.localizedLabel).tag(env)
+                    }
+                }
+            } label: {
+                SettingsRowLabel(
+                    icon: "storage_outlined", title: String(localized: "settings.api_environment"),
+                    subtitle: viewModel.snapshot.apiEnvironment.localizedLabel
+                ) {
+                    AbIcon("chevron_right").foregroundStyle(AbastevoTheme.primary(scheme))
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(!viewModel.canSwitchApiEnvironment)
+            if !viewModel.canSwitchApiEnvironment {
+                note(String(localized: "settings.sign_out_to_switch"))
+            }
+            if let error = viewModel.apiEnvironmentError { note(error) }
+            SettingsDivider()
+            SettingsSwitchRow(
+                icon: "cloud_off_outlined", title: String(localized: "settings.offline_simulation"),
+                isOn: $viewModel.isOfflineSimulation
+            )
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.bodySmall)
+            .foregroundStyle(AbastevoTheme.muted(scheme))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 54)
+            .padding(.trailing, 16)
+            .padding(.bottom, 12)
+    }
+}
+
+/// Android's flag grid. iOS owns the app language, so a flag opens the app's page in Settings.
+private struct LanguageFlagGrid: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.openURL) private var openURL
+
+    private static let flags: [(code: String, artwork: String)] = [
+        ("pt", "ic_flag_br"), ("en", "ic_flag_us"), ("es", "ic_flag_es"), ("fr", "ic_flag_fr"),
+        ("zh", "ic_flag_cn"), ("ru", "ic_flag_ru"), ("de", "ic_flag_de"), ("ja", "ic_flag_jp"),
+    ]
+
+    var body: some View {
+        let current = Bundle.main.preferredLocalizations.first ?? "en"
+        VStack(alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(Self.flags, id: \.code) { flag in
+                    cell(flag.artwork, name(flag.code), selected: current.hasPrefix(flag.code))
+                }
+            }
+            Text(String(localized: "settings.language.system_hint"))
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+                .padding(.horizontal, 4)
+        }
+        .padding(12)
+    }
+
+    private func name(_ code: String) -> String {
+        (Locale.current.localizedString(forLanguageCode: code) ?? code).capitalized
+    }
+
+    private func cell(_ artwork: String, _ name: String, selected: Bool) -> some View {
+        Button {
+            #if os(iOS)
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            #endif
+        } label: {
+            VStack(spacing: 6) {
+                Image(decorative: artwork)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                Text(name)
+                    .font(.labelSmall)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(selected ? AbastevoTheme.primary(scheme) : AbastevoTheme.muted(scheme))
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(selected ? AbastevoTheme.primary(scheme) : AbastevoTheme.divider(scheme), lineWidth: selected ? 2 : 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(String(localized: "settings.language.system_hint"))
     }
 }
 
@@ -757,7 +817,7 @@ private struct AnpAttributionLink: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Label(String(localized: "android.settings_anp_attribution_link"), systemImage: "arrow.up.right.square")
                     Text(String(localized: "android.prices_anp_attribution"))
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.bodySmall).foregroundStyle(.secondary)
                 }
             }
         }
@@ -791,88 +851,87 @@ public struct HelpSheetView: View {
                 }
                 Section(String(localized: "help.contact_source")) {
                     Text(String(localized: "help.operator"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .textSelection(.enabled)
                     AnpAttributionLink()
                 }
             }
-            .navigationTitle(String(localized: "android.profile_tool_help_title"))
+            .pageTitle(String(localized: "android.profile_tool_help_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
     }
 }
 
+/// Survey synchronization, preferences and retention, in Android's order.
 @MainActor
-private struct SurveySettingsSections: View {
+private struct SurveySettingsSections<Middle: View>: View {
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var survey: AnpSurveyModel
+    @AppStorage("stations.nearby.radius.km") private var radius = 3
     @State private var failed = false
-    @State private var cleanupFailed = false
-    @State private var confirmClearAll = false
+    @ViewBuilder let middle: () -> Middle
+
+    init(app: AppStateViewModel, survey: AnpSurveyModel, @ViewBuilder middle: @escaping () -> Middle) {
+        self.app = app
+        self.survey = survey
+        self.middle = middle
+    }
 
     private var busy: Bool { survey.isSyncing || survey.isLoadingCatalog }
 
     var body: some View {
-        Section {
-            Button {
-                Task { await survey.manualSync() }
-            } label: {
-                Label(String(localized: "android.onboarding_action_sync_now"), systemImage: "arrow.triangle.2.circlepath")
+        SettingsGroup(title: String(localized: "android.settings_sync_section")) {
+            VStack(alignment: .leading, spacing: 8) {
+                Button { Task { await survey.manualSync() } } label: {
+                    HStack(spacing: 8) {
+                        AbIcon("sync", size: 20)
+                        Text(busy ? String(localized: "android.banner_syncing") : String(localized: "android.onboarding_action_sync_now"))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.abastevoFilled)
+                .disabled(busy || app.isOfflineSimulation)
+                AnpSyncStatusView(anp: survey, showVerification: true)
             }
-            .disabled(busy || app.isOfflineSimulation)
-            Button {
+            .padding(16)
+            SettingsDivider()
+            SettingsRow(icon: "calendar_month", title: String(localized: "android.settings_change_survey_week")) {
                 app.activeSheet = .weekPicker
-            } label: {
-                Label(String(localized: "android.settings_change_survey_week"), systemImage: "calendar")
             }
             .disabled(busy)
-        } header: {
-            Text(String(localized: "android.settings_sync_section"))
-        } footer: {
-            AnpSyncStatusView(anp: survey, showVerification: true)
         }
-        Section(String(localized: "android.settings_preferences_section")) {
-            Toggle(String(localized: "android.settings_sync_station_detail"), isOn: choice(\.syncStations))
-            Toggle(String(localized: "android.settings_auto_download_latest_week"), isOn: choice(\.autoDownloadLatest))
-            Toggle(String(localized: "android.settings_sync_wifi_only"), isOn: choice(\.wifiOnly))
-            Toggle(String(localized: "android.settings_show_price_history"), isOn: choice(\.showHistory))
-            Picker(String(localized: "android.settings_retention_weeks"), selection: retention) {
-                ForEach(AnpPreferences.retentionOptions, id: \.self) { weeks in
-                    Text(String(format: String(localized: "android.settings_retention_weeks_option"), weeks)).tag(weeks)
-                }
+        SettingsGroup(title: String(localized: "android.settings_preferences_section")) {
+            SettingsSwitchRow(icon: "storefront_outlined", title: String(localized: "android.settings_sync_station_detail"), isOn: choice(\.syncStations))
+            SettingsDivider()
+            SettingsSwitchRow(icon: "download", title: String(localized: "android.settings_auto_download_latest_week"), isOn: choice(\.autoDownloadLatest))
+            SettingsDivider()
+            SettingsSwitchRow(icon: "wifi", title: String(localized: "android.settings_sync_wifi_only"), isOn: choice(\.wifiOnly))
+            SettingsDivider()
+            SettingsSwitchRow(icon: "show_chart", title: String(localized: "android.settings_show_price_history"), isOn: choice(\.showHistory))
+            if failed {
+                Text(String(localized: "anp.error.save")).font(.bodySmall).padding([.horizontal, .bottom], 16)
             }
-            if failed { Text(String(localized: "anp.error.save")).foregroundStyle(.secondary) }
         }
         .disabled(busy)
-        Section(String(localized: "android.settings_storage_usage")) {
-            LabeledContent(String(localized: "android.settings_storage_week_count"), value: survey.manifests.count.formatted())
-            LabeledContent(String(localized: "android.settings_storage_summary_rows"), value: rows(\.averageRowCount))
-            LabeledContent(String(localized: "android.settings_storage_station_rows"), value: rows(\.stationRowCount))
-            Button(String(localized: "android.settings_clear_station_cache")) {
-                cleanupFailed = !survey.clearStationCache()
-            }
-            .frame(minHeight: 44)
-            Button(String(localized: "android.settings_clear_all_cache"), role: .destructive) { confirmClearAll = true }
-                .frame(minHeight: 44)
-            if cleanupFailed { Text(String(localized: "anp.error.save")).foregroundStyle(.secondary) }
+        middle()
+        SettingsGroup(title: String(localized: "android.settings_section_search_data")) {
+            SettingsChoice(
+                title: String(localized: "android.settings_nearest_station_radius"), options: NearbySurveyRule.radii,
+                label: { String(format: String(localized: "android.settings_nearest_station_radius_option"), $0) },
+                selection: Binding(get: { NearbySurveyRule.radii.contains(radius) ? radius : 3 }, set: { radius = $0 })
+            )
+            SettingsDivider()
+            SettingsChoice(
+                title: String(localized: "android.settings_retention_weeks"), options: AnpPreferences.retentionOptions,
+                label: { String(format: String(localized: "android.settings_retention_weeks_option"), $0) },
+                selection: retention
+            )
+            .disabled(busy)
         }
-        .disabled(busy)
-        .alert(String(localized: "android.settings_clear_all_cache"), isPresented: $confirmClearAll) {
-            Button(String(localized: "android.action_cancel"), role: .cancel) {}
-            Button(String(localized: "android.settings_clear_cache_confirm_action"), role: .destructive) {
-                cleanupFailed = !app.clearImportedSurveys()
-            }
-        } message: {
-            Text(String(localized: "android.settings_clear_cache_confirm"))
-        }
-    }
-
-    private func rows(_ key: KeyPath<AnpWeekManifest, Int>) -> String {
-        survey.manifests.reduce(0) { $0 + $1[keyPath: key] }.formatted()
     }
 
     private var retention: Binding<Int> {
@@ -892,5 +951,56 @@ private struct SurveySettingsSections: View {
                 failed = !app.saveSelection(next)
             }
         )
+    }
+}
+
+/// What the imported surveys occupy and how to remove them.
+@MainActor
+private struct SurveyStorageSection<Extra: View>: View {
+    @ObservedObject var app: AppStateViewModel
+    @ObservedObject var survey: AnpSurveyModel
+    @State private var cleanupFailed = false
+    @State private var confirmClearAll = false
+    @ViewBuilder let extra: () -> Extra
+
+    init(app: AppStateViewModel, survey: AnpSurveyModel, @ViewBuilder extra: @escaping () -> Extra) {
+        self.app = app
+        self.survey = survey
+        self.extra = extra
+    }
+
+    var body: some View {
+        SettingsGroup(title: String(localized: "android.settings_storage_usage")) {
+            SettingsStat(icon: "bar_chart", title: String(localized: "android.settings_storage_summary_rows"), value: rows(\.averageRowCount))
+            SettingsDivider()
+            SettingsStat(icon: "storefront_outlined", title: String(localized: "android.settings_storage_station_rows"), value: rows(\.stationRowCount))
+            SettingsDivider()
+            SettingsStat(icon: "calendar_month", title: String(localized: "android.settings_storage_week_count"), value: survey.manifests.count.formatted())
+            SettingsDivider()
+            SettingsRow(icon: "storage_outlined", title: String(localized: "android.settings_clear_station_cache")) {
+                cleanupFailed = !survey.clearStationCache()
+            }
+            SettingsDivider()
+            SettingsRow(icon: "delete_outline", title: String(localized: "android.settings_clear_all_cache"), destructive: true) {
+                confirmClearAll = true
+            }
+            if cleanupFailed {
+                Text(String(localized: "anp.error.save")).font(.bodySmall).padding([.horizontal, .bottom], 16)
+            }
+            extra()
+        }
+        .disabled(survey.isSyncing || survey.isLoadingCatalog)
+        .alert(String(localized: "android.settings_clear_all_cache"), isPresented: $confirmClearAll) {
+            Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            Button(String(localized: "android.settings_clear_cache_confirm_action"), role: .destructive) {
+                cleanupFailed = !app.clearImportedSurveys()
+            }
+        } message: {
+            Text(String(localized: "android.settings_clear_cache_confirm"))
+        }
+    }
+
+    private func rows(_ key: KeyPath<AnpWeekManifest, Int>) -> String {
+        survey.manifests.reduce(0) { $0 + $1[keyPath: key] }.formatted()
     }
 }

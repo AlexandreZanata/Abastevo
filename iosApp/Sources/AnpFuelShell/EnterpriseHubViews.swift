@@ -17,10 +17,10 @@ public struct EnterpriseHubSheetView: View {
                 signedIn: viewModel.currentAccountIdOrNil != nil,
                 openSignIn: { viewModel.activeSheet = .auth }
             )
-            .navigationTitle(String(localized: "enterprise.title"))
+            .pageTitle(String(localized: "enterprise.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
@@ -45,9 +45,9 @@ struct EnterpriseHubContent: View {
         List {
             Section {
                 Label(String(localized: "android.enterprise_test_environment"), systemImage: "testtube.2")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.titleSmall)
                 Text(String(localized: "enterprise.context.partition_notice"))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             if !signedIn {
@@ -67,7 +67,7 @@ struct EnterpriseHubContent: View {
             }
             if let notice = enterprise.notice {
                 Section(String(localized: "enterprise.notice")) {
-                    Text(notice).font(.footnote)
+                    Text(notice).font(.bodySmall)
                 }
             }
         }
@@ -101,7 +101,7 @@ struct EnterpriseContextSections: View {
                     }
             }
             Text(String(localized: "android.enterprise_context_intro"))
-                .font(.footnote)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             if enterprise.isBusy {
                 ProgressView(String(localized: "android.enterprise_context_busy"))
@@ -111,10 +111,10 @@ struct EnterpriseContextSections: View {
                     enterprise.select(context)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "android.enterprise_context_select", defaultValue: "Enter \(context.name)")).font(.headline)
+                        Text(String(localized: "android.enterprise_context_select", defaultValue: "Enter \(context.name)")).font(.titleMedium)
                         if let state = context.state, state != "ACTIVE" {
                             Text(EnterpriseLabels.organizationState(state))
-                                .font(.caption)
+                                .font(.bodySmall)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -130,7 +130,7 @@ struct EnterpriseContextSections: View {
             .disabled(enterprise.isBusy || enterprise.isOfflineProbe())
             if let error = enterprise.accessError, error != .offline {
                 Text(EnterpriseCoordinator.accessMessage(error))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(AbastevoTheme.errorRed)
             }
         } header: {
@@ -158,13 +158,13 @@ struct EnterpriseCompanySections: View {
         let snapshot = enterprise.snapshot
         let openTrip = snapshot?.openTrip
         Section {
-            Text(String(localized: "android.enterprise_context_current", defaultValue: "You are in \(active.summary.name)")).font(.headline)
+            Text(String(localized: "android.enterprise_context_current", defaultValue: "You are in \(active.summary.name)")).font(.titleMedium)
             if active.locked {
                 Text(String(localized: "enterprise.context.locked"))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(AbastevoTheme.errorRed)
             } else {
-                Text(String(localized: "android.enterprise_context_confirmed")).font(.footnote).foregroundStyle(.secondary)
+                Text(String(localized: "android.enterprise_context_confirmed")).font(.bodySmall).foregroundStyle(.secondary)
             }
             Button(String(localized: "android.enterprise_context_personal")) {
                 enterprise.leaveCompany()
@@ -183,10 +183,10 @@ struct EnterpriseCompanySections: View {
             Section {
                 if let trip = openTrip {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(EnterpriseTripLifecycleLabels.state(trip.localState)).font(.headline)
+                        Text(EnterpriseTripLifecycleLabels.state(trip.localState)).font(.titleMedium)
                         Text(trip.assetLabel)
                         Text(String(localized: "enterprise.trip.start_time", defaultValue: "Started \(EnterpriseLabels.dateTime(millis: trip.startedAtMillis))"))
-                            .font(.caption)
+                            .font(.bodySmall)
                             .foregroundStyle(.secondary)
                     }
                     EnterpriseTripLifecycleControls(enterprise: enterprise, trip: trip)
@@ -222,18 +222,18 @@ struct EnterpriseCompanySections: View {
                 Section(String(localized: "enterprise.trip_transition.history")) {
                     ForEach(Array(ended)) { trip in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(trip.assetLabel).font(.subheadline.weight(.semibold))
+                            Text(trip.assetLabel).font(.titleSmall)
                             Text(EnterpriseTripLifecycleLabels.state(trip.localState))
                             if let id = trip.finishOperationId ?? trip.lifecycle?.last?.operationId,
                                let item = snapshot?.queue.first(where: { $0.id == id }) {
-                                Text(EnterpriseCoordinator.statusLabel(item)).font(.caption).foregroundStyle(.secondary)
+                                Text(EnterpriseCoordinator.statusLabel(item)).font(.bodySmall).foregroundStyle(.secondary)
                             }
                             if let snapshot, trip.localState == .finished, snapshot.ownsTrip(trip) {
                                 NavigationLink {
                                     EnterpriseTripReviewView(enterprise: enterprise, tripId: trip.id)
                                 } label: {
                                     Text(EnterpriseTripReviewLabels.receipt(snapshot.latestTripSubmission(trip)))
-                                        .font(.subheadline)
+                                        .font(.bodyMedium)
                                 }
                             }
                         }
@@ -252,14 +252,14 @@ struct EnterpriseCompanySections: View {
                 }
                 if !enterprise.assets.isEmpty && !enterprise.assetsConfirmed {
                     Text(String(localized: "android.enterprise_assets_not_confirmed"))
-                        .font(.footnote)
+                        .font(.bodySmall)
                         .foregroundStyle(AbastevoTheme.warningLight)
                 }
                 ForEach(enterprise.assets) { asset in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(EnterpriseCoordinator.assetLabel(asset)).font(.subheadline.weight(.semibold))
+                        Text(EnterpriseCoordinator.assetLabel(asset)).font(.titleSmall)
                         Text(EnterpriseLabels.assetStatus(asset, nowMillis: EnterpriseLabels.nowMillis()))
-                            .font(.caption)
+                            .font(.bodySmall)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -327,7 +327,7 @@ struct EnterpriseInvitationView: View {
                 }
             } else if let preview = enterprise.invitationPreview {
                 Section {
-                    Text(preview.organizationName).font(.title3.weight(.semibold))
+                    Text(preview.organizationName).font(.titleLarge)
                     Text(preview.legalEntityVerified ? String(localized: "android.enterprise_invitation_verified") : String(localized: "android.enterprise_invitation_unverified"))
                         .foregroundStyle(.secondary)
                 } header: {
@@ -344,10 +344,10 @@ struct EnterpriseInvitationView: View {
                 }
                 Section {
                     Text(String(localized: "android.enterprise_invitation_privacy"))
-                        .font(.footnote)
+                        .font(.bodySmall)
                     if preview.confirmationRequired {
                         Text(String(localized: "android.enterprise_invitation_confirmation_required"))
-                            .font(.footnote)
+                            .font(.bodySmall)
                     }
                     Toggle(String(localized: "android.enterprise_invitation_consent"), isOn: $consented)
                     Button(enterprise.invitationRetryAccept == true ? String(localized: "android.enterprise_invitation_retry") : String(localized: "android.enterprise_invitation_accept")) {
@@ -391,7 +391,7 @@ struct EnterpriseInvitationView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_invitation_title"))
+        .pageTitle(String(localized: "android.enterprise_invitation_title"))
     }
 }
 
@@ -516,7 +516,7 @@ struct EnterpriseTripStartView: View {
                 }
                 if let asset, needsReview {
                     Text(EnterpriseLabels.assetStatus(asset, nowMillis: EnterpriseLabels.nowMillis()))
-                        .font(.footnote)
+                        .font(.bodySmall)
                         .foregroundStyle(AbastevoTheme.warningLight)
                     Toggle(String(localized: "enterprise.assets.acknowledge"), isOn: $reviewAccepted)
                 }
@@ -536,7 +536,7 @@ struct EnterpriseTripStartView: View {
                         }
                     }
                     if let checklistMessage {
-                        Text(checklistMessage).font(.footnote).foregroundStyle(.secondary)
+                        Text(checklistMessage).font(.bodySmall).foregroundStyle(.secondary)
                     }
                     if checklistFailed {
                         Toggle(String(localized: "enterprise.checklist.skip"), isOn: $skipChecklist)
@@ -548,11 +548,10 @@ struct EnterpriseTripStartView: View {
             }
             Section {
                 Button(String(localized: "android.enterprise_trips_start"), action: start)
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.accentLight)
+                    .buttonStyle(.abastevoFilled)
                     .disabled(asset == nil || (needsReview && !reviewAccepted) || !checklistReady)
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
+                    Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
                 }
             } footer: {
                 Text(String(localized: "enterprise.trip.device_notice"))
@@ -563,7 +562,7 @@ struct EnterpriseTripStartView: View {
                 assetId = missionAssetId
             }
         }
-        .navigationTitle(missionId == nil ? String(localized: "android.enterprise_trips_start") : String(localized: "android.enterprise_missions_start"))
+        .pageTitle(missionId == nil ? String(localized: "android.enterprise_trips_start") : String(localized: "android.enterprise_missions_start"))
         .sheet(isPresented: $showChecklist) {
             if let applicable {
                 NavigationStack {
@@ -647,7 +646,7 @@ struct EnterpriseTripFinishView: View {
     var body: some View {
         Form {
             Section(String(localized: "enterprise.trip.title")) {
-                Text(trip.assetLabel).font(.headline)
+                Text(trip.assetLabel).font(.titleMedium)
                 Text(String(localized: "enterprise.trip.start_time", defaultValue: "Started \(EnterpriseLabels.dateTime(millis: trip.startedAtMillis))")).foregroundStyle(.secondary)
             }
             Section(String(localized: "android.enterprise_trips_final_value")) {
@@ -676,11 +675,11 @@ struct EnterpriseTripFinishView: View {
                         .disabled(binding == nil)
                 }
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
+                    Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
                 }
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_trips_finish"))
+        .pageTitle(String(localized: "android.enterprise_trips_finish"))
         .onAppear {
             if binding == nil { binding = enterprise.returnChecklistBinding(tripId: trip.id) }
             if meterId == nil {
@@ -759,19 +758,19 @@ struct EnterpriseChecklistView: View {
     var body: some View {
         Form {
             Section {
-                Text(applicable.name ?? "").font(.headline)
+                Text(applicable.name ?? "").font(.titleMedium)
                 let blocksDeparture = applicable.policyMode == "BLOCK"
                 Text(blocksDeparture
                      ? String(localized: "enterprise.checklist.critical_blocked")
                      : String(localized: "enterprise.checklist.critical_required"))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             ForEach(applicable.items) { item in
                 Section {
                     Text(item.label)
                     if item.critical {
-                        Text(String(localized: "android.enterprise_checklists_critical")).font(.caption).foregroundStyle(AbastevoTheme.errorRed)
+                        Text(String(localized: "android.enterprise_checklists_critical")).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
                     }
                     Picker(String(localized: "enterprise.checklist.answer"), selection: answerBinding(item.position - 1)) {
                         Text(String(localized: "android.enterprise_checklists_unanswered")).tag(nil as EnterpriseChecklistAnswer?)
@@ -785,7 +784,7 @@ struct EnterpriseChecklistView: View {
                         TextField(String(localized: "android.enterprise_checklists_note"), text: noteBinding(item.position - 1))
                         if item.photoOnNotOk {
                             Text(String(localized: "enterprise.checklist.photo_unavailable"))
-                                .font(.caption)
+                                .font(.bodySmall)
                                 .foregroundStyle(AbastevoTheme.warningLight)
                         }
                     }
@@ -798,13 +797,13 @@ struct EnterpriseChecklistView: View {
                 Button(String(localized: "android.enterprise_checklists_complete"), action: submit)
                     .buttonStyle(.abastevoFilled)
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
+                    Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
                 }
             } footer: {
                 Text(String(localized: "android.enterprise_checklists_company_rechecks"))
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_checklists_departure_title"))
+        .pageTitle(String(localized: "android.enterprise_checklists_departure_title"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(String(localized: "android.enterprise_trips_cancel")) { dismiss() }
@@ -903,19 +902,19 @@ struct EnterpriseQueueView: View {
                 }
                 ForEach(Array(items)) { item in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(item.summary).font(.subheadline.weight(.semibold))
-                        Text(EnterpriseCoordinator.statusLabel(item)).font(.caption)
+                        Text(item.summary).font(.titleSmall)
+                        Text(EnterpriseCoordinator.statusLabel(item)).font(.bodySmall)
                         if item.requestedCostTrip {
-                            Text(String(localized: "android.enterprise_cost_trip_requested")).font(.caption)
+                            Text(String(localized: "android.enterprise_cost_trip_requested")).font(.bodySmall)
                         }
-                        Text(EnterpriseLabels.dateTime(millis: item.createdAtMillis)).font(.caption2).foregroundStyle(.secondary)
+                        Text(EnterpriseLabels.dateTime(millis: item.createdAtMillis)).font(.bodySmall).foregroundStyle(.secondary)
                         if item.status == .exhausted || (item.status == .pending && item.attempts > 0) {
                             Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(item.id) }
-                                .font(.caption)
+                                .font(.bodySmall)
                         }
                         if let snapshot, EnterpriseQueue.canDismiss(item, in: snapshot) {
                             Button(String(localized: "enterprise.queue.dismiss")) { enterprise.dismiss(item.id) }
-                                .font(.caption)
+                                .font(.bodySmall)
                         }
                     }
                 }
@@ -926,12 +925,12 @@ struct EnterpriseQueueView: View {
                     ForEach(attachments) { item in
                         let orphan = snapshot?.queue.first(where: { $0.id == item.ownerOperationId })?.holdsOrphanCost == true
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(EnterpriseCoordinator.attachmentLabel(item, orphan: orphan)).font(.subheadline)
+                            Text(EnterpriseCoordinator.attachmentLabel(item, orphan: orphan)).font(.bodyMedium)
                             if item.status == .exhausted && !orphan {
-                                Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(item.id) }.font(.caption)
+                                Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(item.id) }.font(.bodySmall)
                             }
                             if item.status == .delivered || item.status == .refused {
-                                Button(String(localized: "enterprise.queue.dismiss")) { enterprise.dismiss(item.id) }.font(.caption)
+                                Button(String(localized: "enterprise.queue.dismiss")) { enterprise.dismiss(item.id) }.font(.bodySmall)
                             }
                         }
                     }
@@ -952,7 +951,7 @@ struct EnterpriseQueueView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "enterprise.queue.title"))
+        .pageTitle(String(localized: "enterprise.queue.title"))
         .refreshable {
             enterprise.deliverNow()
         }
@@ -1032,11 +1031,11 @@ private struct EnterpriseTripReviewView: View {
                let trip = snapshot.trips.first(where: { $0.id == tripId }) {
                 let item = snapshot.latestTripSubmission(trip)
                 Section {
-                    Text(trip.assetLabel).font(.headline)
+                    Text(trip.assetLabel).font(.titleMedium)
                     Text(String(localized: "enterprise.trip.start_time", defaultValue: "Started \(EnterpriseLabels.dateTime(millis: trip.startedAtMillis))"))
-                    Text(EnterpriseTripReviewLabels.receipt(item)).font(.subheadline)
+                    Text(EnterpriseTripReviewLabels.receipt(item)).font(.bodyMedium)
                     if let item {
-                        Text(EnterpriseCoordinator.statusLabel(item)).font(.caption).foregroundStyle(.secondary)
+                        Text(EnterpriseCoordinator.statusLabel(item)).font(.bodySmall).foregroundStyle(.secondary)
                     }
                 }
                 if snapshot.canMarkReady(trip) && enterprise.allowsTripSubmission {
@@ -1058,7 +1057,7 @@ private struct EnterpriseTripReviewView: View {
                 Text(String(localized: "enterprise.trip_transition.changed"))
             }
         }
-        .navigationTitle(String(localized: "enterprise.trip_transition.history"))
+        .pageTitle(String(localized: "enterprise.trip_transition.history"))
         .onAppear { binding = enterprise.tripReviewBinding(tripId) }
         .onChange(of: current) { _, value in
             if value != binding { clear() }
@@ -1070,11 +1069,11 @@ private struct EnterpriseTripReviewView: View {
     private func reviewSection(_ binding: EnterpriseTripReviewBinding, revision: Int64) -> some View {
         Section {
             if let decision, decision.revision == revision {
-                Text(EnterpriseTripReviewLabels.decision(decision.state)).font(.headline)
+                Text(EnterpriseTripReviewLabels.decision(decision.state)).font(.titleMedium)
                 if let time = EnterpriseValues.parseInstantMillis(decision.recordedAt) {
                     Text(String(format: String(localized: "android.enterprise_trips_review_recorded"),
                                 locale: Locale.current, decision.revision, EnterpriseLabels.dateTime(millis: time)))
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.bodyMedium).foregroundStyle(.secondary)
                 }
                 if !decision.reason.isEmpty {
                     Text(verbatim: decision.reason).privacySensitive()

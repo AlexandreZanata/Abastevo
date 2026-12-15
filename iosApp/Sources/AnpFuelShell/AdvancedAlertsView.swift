@@ -55,10 +55,10 @@ struct AdvancedAlertsView: View {
                 }
             }
             .privacySensitive()
-            .navigationTitle(String(localized: "alerts.title"))
+            .pageTitle(String(localized: "alerts.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
             .refreshable { await model.refresh(on: viewModel) }
@@ -115,7 +115,7 @@ struct AdvancedAlertsView: View {
                 get: { model.notificationsEnabled }, set: { value in Task { await model.setNotifications(value, scope: scope, on: viewModel) } }
             ))
             .disabled(model.busy)
-            Text(String(localized: "alerts.local_notifications_note")).font(.caption).foregroundStyle(.secondary)
+            Text(String(localized: "alerts.local_notifications_note")).font(.bodySmall).foregroundStyle(.secondary)
             if model.notificationPermissionDenied {
                 Text(String(localized: "alerts.notification_permission")).foregroundStyle(.secondary)
             }
@@ -133,7 +133,7 @@ struct AdvancedAlertsView: View {
             }
             Button(String(localized: "alerts.create")) { editor = Editor(existing: nil, scope: scope) }
                 .disabled(model.busy || model.pending || (model.rules?.count ?? 0) >= 20)
-            Text(String(localized: "alerts.capability_note")).font(.caption).foregroundStyle(.secondary)
+            Text(String(localized: "alerts.capability_note")).font(.bodySmall).foregroundStyle(.secondary)
         }
     }
 
@@ -142,15 +142,15 @@ struct AdvancedAlertsView: View {
             if row.payload.target.isStationTarget {
                 let stations = row.payload.target.stationIds ?? []
                 Text(String(localized: "alerts.station_count", defaultValue: "Selected stations: \(stations.count)"))
-                    .font(.headline)
+                    .font(.titleMedium)
             } else {
-                if let city = row.payload.target.city { Text(city).font(.headline) }
+                if let city = row.payload.target.city { Text(city).font(.titleMedium) }
                 Text(String(localized: "alerts.city_unavailable")).foregroundStyle(.secondary)
             }
             Text(row.enabled ? String(localized: "alerts.enabled") : String(localized: "alerts.disabled"))
             ForEach(Array(row.payload.predicates.enumerated()), id: \.offset) { _, predicate in
                 if let product = FuelProduct.fromWireCode(predicate.fuel) {
-                    Text(product.localizedName).font(.subheadline)
+                    Text(product.localizedName).font(.bodyMedium)
                 }
             }
             if row.payload.target.isStationTarget {
@@ -175,7 +175,7 @@ struct AdvancedAlertsView: View {
                 if inbox.items.isEmpty { Text(String(localized: "alerts.inbox_empty")) }
                 ForEach(inbox.items) { item in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(inboxStatus(item.status)).font(.headline)
+                        Text(inboxStatus(item.status)).font(.titleMedium)
                         if let stationId = item.stationId,
                            let station = viewModel.stations.first(where: { $0.id == stationId }) {
                             Text(station.name)
@@ -184,7 +184,7 @@ struct AdvancedAlertsView: View {
                         }
                         if let source = item.source { Text(sourceLabel(source)) }
                         if let observedAt = item.observedAt {
-                            Text(observedAt.formatted(.dateTime.year().month().day().hour().minute())).font(.caption)
+                            Text(observedAt.formatted(.dateTime.year().month().day().hour().minute())).font(.bodySmall)
                         }
                     }
                 }
@@ -312,12 +312,12 @@ private struct AdvancedAlertEditor: View {
                     } label: {
                         Text(String(localized: "alerts.station_count", defaultValue: "Selected stations: \(selectedStations.count)"))
                     }
-                    Text(String(localized: "alerts.city_unavailable")).font(.caption).foregroundStyle(.secondary)
+                    Text(String(localized: "alerts.city_unavailable")).font(.bodySmall).foregroundStyle(.secondary)
                 }
                 scheduleEditor
                 if invalid { Text(String(localized: "alerts.invalid")).foregroundStyle(.secondary) }
             }
-            .navigationTitle(existing == nil ? String(localized: "alerts.create") : String(localized: "alerts.edit"))
+            .pageTitle(existing == nil ? String(localized: "alerts.create") : String(localized: "alerts.edit"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -379,7 +379,7 @@ private struct AdvancedAlertEditor: View {
                 .environment(\.timeZone, .gmt)
             DatePicker(String(localized: "alerts.quiet_end"), selection: $quietEnd, displayedComponents: .hourAndMinute)
                 .environment(\.timeZone, .gmt)
-            Text(String(localized: "alerts.schedule_note")).font(.caption).foregroundStyle(.secondary)
+            Text(String(localized: "alerts.schedule_note")).font(.bodySmall).foregroundStyle(.secondary)
             Stepper(value: $cooldown, in: 0...168) {
                 Text(String(localized: "alerts.cooldown", defaultValue: "Cooldown hours: \(cooldown)"))
             }
@@ -491,7 +491,7 @@ private struct AdvancedAlertStationPicker: View {
             }
             if known.isEmpty { Text(String(localized: "alerts.stations_empty")) }
         }
-        .navigationTitle(String(localized: "alerts.rule_target"))
+        .pageTitle(String(localized: "alerts.rule_target"))
         .searchable(text: $search, prompt: Text(String(localized: "alerts.station_search")))
     }
 }

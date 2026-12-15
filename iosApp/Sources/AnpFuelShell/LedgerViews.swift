@@ -144,11 +144,11 @@ struct LedgerHomeView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text(vehicle.name).font(.headline)
+                                    Text(vehicle.name).font(.titleMedium)
                                     Spacer()
-                                    Text(vehicle.propulsion.localizedLabel).font(.caption).foregroundStyle(.secondary)
+                                    Text(vehicle.propulsion.localizedLabel).font(.bodySmall).foregroundStyle(.secondary)
                                 }
-                                Text(vehicleDetail(vehicle)).font(.caption).foregroundStyle(.secondary)
+                                Text(vehicleDetail(vehicle)).font(.bodySmall).foregroundStyle(.secondary)
                             }
                         }
                         .accessibilityHint(String(localized: "android.vehicle_edit"))
@@ -158,7 +158,7 @@ struct LedgerHomeView: View {
                         viewModel.removeVehicles(ids)
                     }
                     Text(String(localized: "ledger.vehicle_delete_retention"))
-                        .font(.caption2)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
 
@@ -188,8 +188,8 @@ struct LedgerHomeView: View {
                         LedgerSyncView(viewModel: viewModel, ledger: ledger)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(String(localized: "android.ledger_sync_title")).font(.subheadline.weight(.semibold))
-                            Text(syncSubtitle).font(.caption).foregroundStyle(.secondary)
+                            Text(String(localized: "android.ledger_sync_title")).font(.titleSmall)
+                            Text(syncSubtitle).font(.bodySmall).foregroundStyle(.secondary)
                         }
                     }
                     ShareLink(item: ledger.exportCsv()) {
@@ -217,10 +217,10 @@ struct LedgerHomeView: View {
                     }
                 }
             }
-            .navigationTitle(String(localized: "ledger.title"))
+            .pageTitle(String(localized: "ledger.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close"), action: close)
+                    PageBackButton(action: close)
                 }
             }
             .onAppear { ledger.refresh() }
@@ -228,7 +228,7 @@ struct LedgerHomeView: View {
             .navigationDestination(isPresented: $resumeVehicle) {
                 VehicleEditorView(viewModel: viewModel, existing: nil)
             }
-            .sheet(isPresented: $showPremium, onDismiss: {
+            .fullScreenCover(isPresented: $showPremium, onDismiss: {
                 Task {
                     guard let context = premiumContext, context == viewModel.vehicleEditorContext else { return }
                     await ledger.refreshPremiumProof()
@@ -297,7 +297,7 @@ struct LedgerHomeView: View {
                     Label(String(localized: "android.vehicle_add"), systemImage: "plus.circle")
                 }
             case .premiumRequired, .hostedAuthorityRequired:
-                Text(LedgerCoordinator.admissionMessage(admission)).font(.caption)
+                Text(LedgerCoordinator.admissionMessage(admission)).font(.bodySmall)
                 if viewModel.currentAccountIdOrNil == nil {
                     Button(String(localized: "ledger.sign_in_free")) { viewModel.activeSheet = .auth }
                 } else {
@@ -310,7 +310,7 @@ struct LedgerHomeView: View {
                     }
                 }
             case .capacityExceeded:
-                Text(LedgerCoordinator.admissionMessage(admission)).font(.caption)
+                Text(LedgerCoordinator.admissionMessage(admission)).font(.bodySmall)
             }
         }
     }
@@ -324,17 +324,17 @@ struct LedgerEntryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(entry.kind.localizedLabel).font(.subheadline.bold())
+                Text(entry.kind.localizedLabel).font(.titleSmall)
                 Spacer()
                 if entry.kind != .odometer {
-                    Text(LedgerFormat.money(entry.totalCentavos)).font(.subheadline.bold())
+                    Text(LedgerFormat.money(entry.totalCentavos)).font(.titleSmall)
                 }
             }
             Text(LedgerFormat.summary(entry, vehicles: vehicles))
-                .font(.caption)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             Text(entry.kind == .odometer ? String(localized: "ledger.odometer_legacy_local") : LedgerCoordinator.statusLabel(status))
-                .font(.caption2)
+                .font(.bodySmall)
                 .foregroundStyle(statusColor)
         }
         .accessibilityElement(children: .combine)
@@ -383,7 +383,7 @@ struct LedgerEntryEditorView: View {
             if existing?.reviewRequired == true {
                 Section {
                     Text(String(localized: "ledger.migrated_review"))
-                        .font(.caption)
+                        .font(.bodySmall)
                 }
             }
             Section(String(localized: "ledger.vehicle_and_type")) {
@@ -423,7 +423,7 @@ struct LedgerEntryEditorView: View {
                 Toggle(String(localized: "ledger.odometer_reset"), isOn: $form.opensOdometerSegment)
                 Toggle(String(localized: "ledger.unrecorded_fill"), isOn: $form.missedFillBefore)
                 Text(String(localized: "ledger.gaps_effect"))
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
 
@@ -447,7 +447,7 @@ struct LedgerEntryEditorView: View {
                 }
             }
         }
-        .navigationTitle(existing == nil ? String(localized: "android.ledger_entry_add_title") : String(localized: "android.ledger_entry_edit_title"))
+        .pageTitle(existing == nil ? String(localized: "android.ledger_entry_add_title") : String(localized: "android.ledger_entry_edit_title"))
         .alert(String(localized: "android.ledger_entry_delete_confirm"), isPresented: $confirmDelete) {
             Button(String(localized: "android.vehicle_delete"), role: .destructive) {
                 if let existing {
@@ -478,7 +478,7 @@ struct LedgerEntryEditorView: View {
                 }
             }
             Text(String(localized: "ledger.refuel_calculation"))
-                .font(.caption2)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
         }
     }
@@ -502,7 +502,7 @@ struct LedgerEntryEditorView: View {
             decimalField(String(localized: "ledger.charge_end_optional"), text: $form.socEndText)
             decimalField(String(localized: "ledger.charge_fees_optional"), text: $form.feesText)
             Text(String(localized: "ledger.charge_fees_separate"))
-                .font(.caption2)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
         }
     }
@@ -574,7 +574,7 @@ struct LedgerIndicatorsSection: View {
                     .buttonStyle(.borderless)
                     .accessibilityLabel(String(localized: "android.monthly_previous"))
                     Spacer()
-                    Text(LedgerFormat.monthLabel(year: year, month: month)).font(.subheadline.weight(.semibold))
+                    Text(LedgerFormat.monthLabel(year: year, month: month)).font(.titleSmall)
                     Spacer()
                     Button {
                         shiftMonth(1)
@@ -594,7 +594,7 @@ struct LedgerIndicatorsSection: View {
                         if let estimate = ledger.estimatedEfficiency(for: vehicle.id, in: scope)?.fallback(for: result) {
                             let value = estimate.formatted(locale: .current)
                             Text(String(localized: "android.monthly_estimated", defaultValue: "Estimated efficiency: \(value) km/L"))
-                                .font(.subheadline)
+                                .font(.bodyMedium)
                         }
                         LedgerMonthlyExportLink(report: result)
                     case .failure(let error):
@@ -627,12 +627,12 @@ struct LedgerIndicatorsContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(String(localized: "ledger.metrics.records_count", defaultValue: "Entries this month: \(result.recordCount.formatted())")).font(.caption).foregroundStyle(.secondary)
+            Text(String(localized: "ledger.metrics.records_count", defaultValue: "Entries this month: \(result.recordCount.formatted())")).font(.bodySmall).foregroundStyle(.secondary)
             LabeledContent(String(localized: "ledger.metrics.fuel_purchases"), value: LedgerFormat.money(result.purchaseCentavos))
             LabeledContent(String(localized: "android.ledger_sync_expense"), value: LedgerFormat.money(result.expenseCentavos))
             ForEach(LedgerExpenseCategory.allCases.filter { result.byCategory[$0] != nil }, id: \.self) { category in
                 LabeledContent(category.localizedLabel, value: LedgerFormat.money(result.byCategory[category]))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .padding(.leading, 6)
             }
             if result.chargeCostCentavos > 0 || result.chargeEnergyWh > 0 || result.chargeFeesCentavos > 0 {
@@ -690,7 +690,7 @@ struct LedgerIndicatorsContent: View {
                 reason: result.comparison.unknown
             )
             Text(String(localized: "ledger.metrics.basis", defaultValue: "Eligible distance: \(LedgerFormat.kilometres(result.windowNote.distanceMetres)) · calculation v\(String(LedgerBounds.calculationVersion)). Based on purchases rather than fuel inventory. Missing entries affect the result."))
-                .font(.caption2)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
         }
     }
@@ -698,15 +698,15 @@ struct LedgerIndicatorsContent: View {
     @ViewBuilder
     private func metric(title: String, value: String?, exact: String, reason: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption.weight(.semibold))
+            Text(title).font(.labelMedium)
             if let value {
-                Text(value).font(.subheadline)
+                Text(value).font(.bodyMedium)
                 if !exact.isEmpty {
                     Text(String(localized: "ledger.metrics.exact", defaultValue: "Exact: \(exact)")).font(.caption2.monospaced()).foregroundStyle(.secondary)
                 }
             } else {
                 Text(String(localized: "ledger.metrics.unavailable", defaultValue: "Unavailable: \(LedgerCoordinator.reasonLabel(reason))"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
         }
@@ -752,12 +752,12 @@ struct LedgerSyncView: View {
                         ForEach(refused) { command in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(command.isDelete ? String(localized: "ledger.sync.deletion") : command.dataset.localizedLabel)
-                                    .font(.subheadline)
-                                Text(LedgerCoordinator.codeLabel(command.lastCode)).font(.caption).foregroundStyle(.secondary)
+                                    .font(.bodyMedium)
+                                Text(LedgerCoordinator.codeLabel(command.lastCode)).font(.bodySmall).foregroundStyle(.secondary)
                             }
                         }
                         Text(String(localized: "ledger.sync.refused_next_steps"))
-                            .font(.caption2)
+                            .font(.bodySmall)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -770,7 +770,7 @@ struct LedgerSyncView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "android.ledger_sync_title"))
+        .pageTitle(String(localized: "android.ledger_sync_title"))
         .onAppear { ledger.refresh() }
         .onDisappear { ledger.cancelRestore() }
         .onChange(of: scenePhase) { _, phase in
@@ -822,17 +822,17 @@ struct LedgerSyncView: View {
                     Text(String(
                         format: String(localized: "android.ledger_sync_counts"), Int64(pending), Int64(conflicts)
                     ))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .privacySensitive()
                     if let ack = state.latestAcknowledgement(for: dataset) {
                         Text(String(
                             format: String(localized: "android.ledger_sync_last_ack"),
                             ack.revision, LedgerFormat.dateTime(millis: ack.atMillis, timeZone: .current)
                         ))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .privacySensitive()
                     } else {
-                        Text(String(localized: "android.ledger_sync_no_ack")).font(.caption)
+                        Text(String(localized: "android.ledger_sync_no_ack")).font(.bodySmall)
                     }
                 }
             }
@@ -860,25 +860,25 @@ struct LedgerSyncView: View {
             deviceSwitch
             if state.enabled, !state.consentedDatasets.isEmpty {
                 Text(String(localized: "ledger.sync.consented_datasets", defaultValue: "Authorized datasets: \(state.consentedDatasets.map(\.localizedLabel).formatted(.list(type: .and)))"))
-                    .font(.caption)
+                    .font(.bodySmall)
             }
             Text(String(localized: "ledger.sync.counts", defaultValue: "Pending: \(state.pendingCount.formatted()) · Conflicts: \(state.conflicts.count.formatted()) · Refused: \(state.refusedCount.formatted())"))
-                .font(.caption)
+                .font(.bodySmall)
             if state.paidUploadsPaused {
                 Text(String(localized: "ledger.sync.paused_explanation"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(AbastevoTheme.warningLight)
                 Button(String(localized: "ledger.explore_premium")) { viewModel.activeSheet = .premium }
             }
             if let last = state.lastSuccessAtMillis {
                 Text(String(localized: "ledger.sync.last_upload", defaultValue: "Last confirmed upload: \(LedgerFormat.dateTime(millis: last, timeZone: .current))"))
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             Button(ledger.isSyncing ? String(localized: "ledger.sync.syncing") : String(localized: "android.onboarding_action_sync_now")) { ledger.syncNow() }
                 .disabled(ledger.participation.activeDatasets(in: state).isEmpty || ledger.isSyncing || ledger.isWorking)
             Text(String(localized: "ledger.sync.local_markers"))
-                .font(.caption2)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
         }
     }
@@ -886,7 +886,7 @@ struct LedgerSyncView: View {
     private func pullSection(_ state: LedgerSyncState) -> some View {
         Section(String(localized: "ledger.sync.pull_section")) {
             Text(String(localized: "android.ledger_sync_explanation"))
-                .font(.caption)
+                .font(.bodySmall)
             if !state.enabled {
                 Text(String(localized: "ledger.restore.participation"))
                     .foregroundStyle(.secondary)
@@ -906,7 +906,7 @@ struct LedgerSyncView: View {
                         format: String(localized: "android.ledger_sync_pull_item"),
                         item.dataset.localizedLabel, item.id, item.revision
                     ))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .privacySensitive()
                 }
             } else {
@@ -981,7 +981,7 @@ struct LedgerConflictView: View {
                         versionText(conflict.current.payloadJson, dataset: conflict.dataset, empty: String(localized: "ledger.conflict.unreadable"))
                         if let revision = conflict.current.revision {
                             Text(String(localized: "ledger.conflict.revision", defaultValue: "Revision \(revision.formatted())"))
-                                .font(.caption2)
+                                .font(.bodySmall)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -1004,20 +1004,20 @@ struct LedgerConflictView: View {
                         .disabled(ledger.isWorking || !ledger.canResolve(conflict.dataset))
                     Button(String(localized: "ledger.conflict.decide_later")) { dismiss() }
                     Text(String(localized: "ledger.conflict.keep_explanation"))
-                        .font(.caption2)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
             } else {
                 Text(String(localized: "ledger.conflict.resolved")).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(String(localized: "android.ledger_entry_state_conflict"))
+        .pageTitle(String(localized: "android.ledger_entry_state_conflict"))
     }
 
     @ViewBuilder
     private func versionText(_ payload: String?, dataset: LedgerDataset, empty: String) -> some View {
         if let payload, let record = LedgerWire.decodePayload(json: payload, dataset: dataset) {
-            Text(LedgerFormat.summary(record, vehicles: viewModel.snapshot.vehicles)).font(.caption)
+            Text(LedgerFormat.summary(record, vehicles: viewModel.snapshot.vehicles)).font(.bodySmall)
         } else {
             Text(empty).foregroundStyle(.secondary)
         }

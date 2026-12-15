@@ -48,7 +48,7 @@ public struct MasterFaqSheetView: View {
                         }
                     ), axis: .vertical)
                         .onSubmit { ask(question) }
-                    Text(String(localized: "questions.hint")).font(.footnote).foregroundStyle(.secondary)
+                    Text(String(localized: "questions.hint")).font(.bodySmall).foregroundStyle(.secondary)
                     Button(String(localized: "android.master_explore_ask")) { ask(question) }
                         .buttonStyle(.abastevoFilled)
                         .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -72,11 +72,11 @@ public struct MasterFaqSheetView: View {
                     }
                 }
             }
-            .navigationTitle(String(localized: "android.master_explore_open"))
+            .pageTitle(String(localized: "android.master_explore_open"))
             .navigationDestination(item: $submitted) { query in ExplorePriceResults(app: app, query: query) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
@@ -86,8 +86,8 @@ public struct MasterFaqSheetView: View {
                 OfficialOccurrenceExplorerView(viewModel: app, initialFilter: OccurrenceFilter(state: state))
             }
         }
-        .sheet(isPresented: $showingGarage) { VehiclesAndLedgerSheetView(viewModel: app) }
-        .sheet(isPresented: $showingCharging) { EvChargingExploreSheetView(viewModel: app) }
+        .fullScreenCover(isPresented: $showingGarage) { VehiclesAndLedgerSheetView(viewModel: app) }
+        .fullScreenCover(isPresented: $showingCharging) { EvChargingExploreSheetView(viewModel: app) }
     }
 
     private func ask(_ text: String) {
@@ -140,8 +140,8 @@ public struct MasterFaqSheetView: View {
 
     @ViewBuilder
     private func official(_ kind: ExploreRecordKind, state: BrazilianState?) -> some View {
-        Text(kind.title).font(.headline)
-        Text(String(localized: "android.occurrence_no_guilt")).font(.footnote)
+        Text(kind.title).font(.titleMedium)
+        Text(String(localized: "android.occurrence_no_guilt")).font(.bodySmall)
         switch kind {
         case .actions:
             Button(String(localized: "android.master_explore_open_official")) { showingActions = true }
@@ -171,7 +171,7 @@ public struct MasterFaqSheetView: View {
             } else {
                 Button(String(localized: "android.enterprise_assets_refresh")) { survey.loadCatalog() }
             }
-            if let error = survey.catalogError { Text(error).font(.footnote) }
+            if let error = survey.catalogError { Text(error).font(.bodySmall) }
             if draft.fuel == nil && draft.fuelChoices != FuelProduct.allCases {
                 Text(String(localized: "android.master_explore_alternatives"))
                 ForEach(draft.fuelChoices) { fuel in
@@ -284,8 +284,8 @@ public struct MasterFaqSheetView: View {
 
     private func faqRow(q: String, a: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(q).font(.headline)
-            Text(a).font(.subheadline).foregroundStyle(.secondary)
+            Text(q).font(.titleMedium)
+            Text(a).font(.bodyMedium).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
     }
@@ -330,7 +330,7 @@ private struct ExploreCitySelector: View {
             if rows.isEmpty { Text(String(localized: "android.map_no_results")) }
         }
         .searchable(text: $text)
-        .navigationTitle(String(localized: "android.map_city_label"))
+        .pageTitle(String(localized: "android.map_city_label"))
     }
 }
 
@@ -350,12 +350,12 @@ private struct ExplorePriceResults: View {
     var body: some View {
         List {
             Section {
-                Text(query.fuel.localizedName + " · " + query.fuel.shortUnitLabel).font(.headline)
+                Text(query.fuel.localizedName + " · " + query.fuel.shortUnitLabel).font(.titleMedium)
                 Text(query.city?.displayTitle ?? query.state?.fullName ?? String(localized: "region.brazil"))
                 Text(query.metric.title + " · " + (query.ascending ? String(localized: "android.home_filter_lowest")
                                                     : String(localized: "android.home_filter_highest")))
                 Text(AnpWeekText.range(query.week))
-                Text(String(localized: "questions.weekly")).font(.footnote)
+                Text(String(localized: "questions.weekly")).font(.bodySmall)
             }
             if let results {
                 Section(String(localized: "ev.catalog.scope")) {
@@ -368,9 +368,9 @@ private struct ExplorePriceResults: View {
                     ForEach(results.stations) { row in
                         Button { lookingUp = row.id } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(money(Decimal(row.amountMilliBrl))).font(.headline)
+                                Text(money(Decimal(row.amountMilliBrl))).font(.titleMedium)
                                 Text(place(row.ibgeCode, row.state) + " · " + AnpWeekText.day(row.collectedOn))
-                                Label(String(localized: "capture.station"), systemImage: "chevron.right").font(.footnote)
+                                Label(String(localized: "capture.station"), systemImage: "chevron.right").font(.bodySmall)
                             }
                         }
                         .disabled(lookingUp != nil || app.isOfflineSimulation)
@@ -378,10 +378,10 @@ private struct ExplorePriceResults: View {
                     }
                     ForEach(results.areas) { row in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(place(row.ibgeCode, row.state)).font(.headline)
+                            Text(place(row.ibgeCode, row.state)).font(.titleMedium)
                             if let mean = row.meanMilliBrl { Text(money(mean)) }
                             Text(money(Decimal(row.minMilliBrl)) + " – " + money(Decimal(row.maxMilliBrl)))
-                                .font(.footnote)
+                                .font(.bodySmall)
                             LabeledContent(String(localized: "questions.spread"), value: money(Decimal(row.variationMilliBrl)))
                             LabeledContent(String(localized: "account.export.price_observations"), value: row.observations.formatted())
                         }
@@ -399,10 +399,10 @@ private struct ExplorePriceResults: View {
                 Button(String(localized: "android.master_explore_more")) { request(append: true) }
             }
         }
-        .navigationTitle(String(localized: "android.master_explore_results"))
+        .pageTitle(String(localized: "android.master_explore_results"))
         .task(id: ticket) { await load(ticket) }
         .task(id: lookingUp) { if let id = lookingUp { await open(id) } }
-        .sheet(item: $selectedStation) { station in StationDetailSheetView(viewModel: app, station: station) }
+        .fullScreenCover(item: $selectedStation) { station in StationDetailSheetView(viewModel: app, station: station) }
         .alert(String(localized: "android.occurrence_unavailable"), isPresented: $lookupFailed) {
             Button(String(localized: "android.feed_close")) {}
         }
@@ -419,9 +419,9 @@ private struct ExplorePriceResults: View {
     @ViewBuilder
     private func coverage(_ result: ExploreRanking) -> some View {
         let counts = result.coverage
-        Text(String(localized: "questions.sample")).font(.footnote)
+        Text(String(localized: "questions.sample")).font(.bodySmall)
         Text(String(localized: "android.master_explore_revision", defaultValue: "Revision \(result.source.revisionId)"))
-            .font(.caption).textSelection(.enabled)
+            .font(.bodySmall).textSelection(.enabled)
         LabeledContent(String(localized: "android.map_published"), value: timestamp(result.source.publishedAt))
         LabeledContent(String(localized: "driver.server.generated"), value: timestamp(result.generatedAt))
         LabeledContent(String(localized: "account.export.price_observations"), value: counts.sourceObservations.formatted())
@@ -507,11 +507,11 @@ private struct ExploreSanctionResults: View {
         List {
             Section(String(localized: "region.brazil")) {
                 Text(String(localized: "questions.snapshots"))
-                Text(String(localized: "android.occurrence_no_guilt")).font(.footnote)
+                Text(String(localized: "android.occurrence_no_guilt")).font(.bodySmall)
                 if let results {
                     if let revision = results.lease.revisionId {
                         Text(String(localized: "android.master_explore_revision", defaultValue: "Revision \(revision)"))
-                            .font(.caption)
+                            .font(.bodySmall)
                     }
                     if results.stale { Text(String(localized: "android.occurrence_stale")) }
                     if !results.lease.available {
@@ -524,7 +524,7 @@ private struct ExploreSanctionResults: View {
             if let results {
                 ForEach(results.items) { item in
                     VStack(alignment: .leading) {
-                        Text(item.proceedingRef).font(.headline)
+                        Text(item.proceedingRef).font(.titleMedium)
                         Text(item.status)
                         if let extracted = item.sourceClockValue ?? item.asOf ?? item.sourcePeriod {
                             LabeledContent(String(localized: "questions.extracted"), value: extracted)
@@ -547,7 +547,7 @@ private struct ExploreSanctionResults: View {
                 }
             }
         }
-        .navigationTitle(ExploreRecordKind.infractions.title)
+        .pageTitle(ExploreRecordKind.infractions.title)
         .task(id: ticket) { await load(ticket) }
         .onChange(of: app.isOfflineSimulation) { _, _ in
             append = false
@@ -613,7 +613,7 @@ private struct ExploreAssaySearch: View {
                 } label: {
                     VStack(alignment: .leading) {
                         Text(station.name)
-                        Text(station.address).font(.footnote)
+                        Text(station.address).font(.bodySmall)
                     }
                 }
             }
@@ -632,7 +632,7 @@ private struct ExploreAssaySearch: View {
         .onChange(of: name) { _, _ in reset() }
         .onChange(of: app.isOfflineSimulation) { _, _ in reset() }
         .task(id: request?.id) { if let request { await load(request) } }
-        .navigationTitle(ExploreRecordKind.assays.title)
+        .pageTitle(ExploreRecordKind.assays.title)
     }
 
     private func reset() {

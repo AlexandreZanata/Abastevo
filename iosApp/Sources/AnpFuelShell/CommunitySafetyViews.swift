@@ -144,7 +144,7 @@ private struct CommunityReportSheet: View {
                     let used = CommunitySafetyWire.normalizedUserDetail(detail)?.unicodeScalars.count ?? 0
                     let maximum = CommunitySafetyWire.maxUserDetailScalars
                     Text(String(localized: "android.safety_report_detail_counter", defaultValue: "\(used) / \(maximum)"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(detailFits ? Color.secondary : AbastevoTheme.errorRed)
                 case .forum:
                     Picker(String(localized: "android.forum_report_dialog_reason_prompt"), selection: $forumReason) {
@@ -168,7 +168,7 @@ private struct CommunityReportSheet: View {
                 if submitting { ProgressView() }
             }
             .disabled(submitting)
-            .navigationTitle(target.title)
+            .pageTitle(target.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -245,7 +245,7 @@ public struct CommunitySafetyNoticeLine: View {
         if let notice = model.notice {
             Text(notice.label)
                 .foregroundStyle(Color.accentColor)
-                .font(.footnote)
+                .font(.bodySmall)
         }
     }
 }
@@ -280,11 +280,11 @@ struct CommunityBlockedUsersSection: View {
                 }
                 ForEach(users) { user in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(user.displayLabel).font(.headline)
+                        Text(user.displayLabel).font(.titleMedium)
                         if let date = ISO8601DateFormatter().date(from: user.createdAt) {
                             let day = date.formatted(date: .abbreviated, time: .omitted)
                             Text(String(localized: "android.blocked_users_since", defaultValue: "Blocked on \(day)"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.bodySmall).foregroundStyle(.secondary)
                         }
                         Button(String(localized: "android.blocked_users_unblock")) {
                             error = nil

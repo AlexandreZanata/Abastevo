@@ -41,18 +41,18 @@ public struct MapDownloadsSheetView: View {
 
                 Section {
                     Text(String(localized: "map.offline.unavailable"))
-                        .font(.headline)
+                        .font(.titleMedium)
                     Text(String(localized: "map.offline.region_description"))
-                        .font(.footnote)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 } header: {
                     Text(String(localized: "map.offline.region_packages"))
                 }
             }
-            .navigationTitle(String(localized: "map.offline.title"))
+            .pageTitle(String(localized: "map.offline.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }

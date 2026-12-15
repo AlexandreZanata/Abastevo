@@ -56,7 +56,9 @@ public struct MapRootView: View {
     @State private var expanded = false
     @State private var recentering = false
     @State private var locationUnavailable = false
+    @State private var showFilters = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
 
     public var body: some View {
         let rows = viewModel.sortedStations
@@ -65,14 +67,11 @@ public struct MapRootView: View {
         let chargers = showEvSites ? evPinsForMap(stations) : []
         let missing = rows.filter { MapStationRoute.pin(for: $0) == nil }.count
         NavigationStack(path: $viewModel.mapPath) {
-            VStack(spacing: 0) {
-                mapToolbar
-                GeometryReader { proxy in
-                    VStack(spacing: 0) {
-                        ZStack(alignment: .bottomTrailing) {
-                            mapSurface(stations: stations, groups: groups, chargers: chargers)
-                            recenterButton
-                        }
+            GeometryReader { proxy in
+                mapSurface(stations: stations, groups: groups, chargers: chargers)
+                    .overlay(alignment: .bottomTrailing) { floatingButtons }
+                    .safeAreaInset(edge: .top, spacing: 0) { floatingSearch }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
                         if let comparison {
                             StationMapPanel(
                                 viewModel: viewModel, survey: viewModel.anpSurvey, seed: comparison,
@@ -80,10 +79,11 @@ public struct MapRootView: View {
                             )
                             .id(comparison.id)
                             .frame(height: panelHeight(proxy.size.height))
+                            .mapPanel(scheme)
+                        } else {
+                            mapActions(missing: missing)
                         }
                     }
-                }
-                if comparison == nil && missing > 0 { listOnlyNotice(missing) }
             }
             .onChange(of: viewModel.selectedMunicipality?.ibgeCode) { _, _ in resetMap() }
             .onChange(of: viewModel.snapshot.apiEnvironment) { _, _ in resetMap() }
@@ -104,15 +104,15 @@ public struct MapRootView: View {
                             groupChoice = nil
                         } label: {
                             VStack(alignment: .leading) {
-                                Text(station.name).font(.headline)
-                                Text(station.address).font(.caption)
+                                Text(station.name).font(.titleMedium)
+                                Text(station.address).font(.bodySmall)
                             }
                         }
                     }
-                    .navigationTitle(group.title)
+                    .pageTitle(group.title)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button(String(localized: "android.feed_close")) { groupChoice = nil }
+                            PageBackButton { groupChoice = nil }
                         }
                     }
                 }
@@ -120,7 +120,23 @@ public struct MapRootView: View {
             .sheet(item: $selectedEvPlace) { place in
                 EvPlaceDetailSheet(place: place, snapshot: viewModel.evCatalog.snapshot)
             }
-            .sheet(isPresented: $showSearch, onDismiss: completeMapSearchSelection) {
+            .sheet(isPresented: $showFilters) {
+                MapFiltersSheet(
+                    viewModel: viewModel,
+                    applied: MapFilters(
+                        source: source, stations: showCombustionStations, charging: showEvSites,
+                        communityOnly: communityOnly, fuel: viewModel.snapshot.selectedFuel
+                    )
+                ) { filters in
+                    source = filters.source
+                    showCombustionStations = filters.stations
+                    showEvSites = filters.charging
+                    communityOnly = filters.communityOnly
+                    viewModel.selectFuel(filters.fuel)
+                }
+                .abastevoDefaults()
+            }
+            .fullScreenCover(isPresented: $showSearch, onDismiss: completeMapSearchSelection) {
                 MapDiscoverySearchSheet(
                     viewModel: viewModel, showStations: showCombustionStations || !showEvSites,
                     showCharging: showEvSites || !showCombustionStations,
@@ -200,60 +216,89 @@ public struct MapRootView: View {
         )
     }
 
-    private var mapToolbar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button {
-                    showSearch = true
-                } label: {
-                    Label(String(localized: "android.map_search"), systemImage: "magnifyingglass")
+    private var floatingSearch: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button { showSearch = true } label: {
+                HStack(spacing: 14) {
+                    AbIcon("search")
+                    Text(String(localized: "android.map_search_hint")).font(.bodyLarge)
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.abastevoOutlined)
-                stationSourcePicker($source)
-                Picker(String(localized: "android.map_filter_fuel"), selection: Binding(
-                    get: { viewModel.snapshot.selectedFuel }, set: { viewModel.selectFuel($0) }
-                )) {
-                    ForEach(FuelProduct.allCases) { product in
-                        Text(product.localizedName).tag(product)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+                .padding(.horizontal, 20)
+                .frame(minHeight: 52)
+                .background(AbastevoTheme.cardBackground(scheme), in: Capsule())
+                .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "android.map_search"))
+            FlowRow(spacing: 8, lineSpacing: 4) {
+                Button { viewModel.activeSheet = .locationPicker } label: {
+                    floatingChip(viewModel.selectedMunicipality?.name.uppercased() ?? String(localized: "android.map_city_label")) {
+                        AbIcon("location_on", size: 20).foregroundStyle(AbastevoTheme.accent(scheme))
                     }
                 }
-                Toggle(String(localized: "map.station.community_only"), isOn: $communityOnly)
-                    .toggleStyle(.button)
-
-                Toggle(String(localized: "android.nav_stations"), isOn: $showCombustionStations)
-                    .toggleStyle(.button)
-                Toggle(String(localized: "map.electric"), isOn: $showEvSites)
-                    .toggleStyle(.button)
-
-                Button {
-                    viewModel.activeSheet = .evTripPlanner
+                .buttonStyle(.plain)
+                Menu {
+                    Picker(String(localized: "android.map_filter_source"), selection: $source) {
+                        Text(String(localized: "android.map_source_anp")).tag(MapStationSource.anp)
+                        Text(String(localized: "android.map_source_community")).tag(MapStationSource.community)
+                    }
                 } label: {
-                    Label(String(localized: "map.ev_route"), systemImage: "bolt.horizontal.fill")
+                    floatingChip(source == .anp ? String(localized: "android.map_source_anp") : String(localized: "android.map_source_community")) {
+                        FuelIcon(viewModel.snapshot.selectedFuel, size: 22)
+                    }
                 }
-                .buttonStyle(.abastevoOutlined)
-
-                Button {
-                    viewModel.activeSheet = .savedPlaces
-                } label: {
-                    Label(String(localized: "map.saved"), systemImage: "bookmark.fill")
-                }
-                .buttonStyle(.abastevoOutlined)
-
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "android.map_filter_source"))
                 ActiveNavigationResumeButton(navigation: viewModel.navigation) {
                     viewModel.navigationDestination = $0
                 }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+    }
 
-                Button {
-                    viewModel.activeSheet = .mapDownloads
-                } label: {
-                    Label(String(localized: "map.offline.action"), systemImage: "arrow.down.circle")
+    private func floatingChip<Icon: View>(_ title: String, @ViewBuilder icon: () -> Icon) -> some View {
+        HStack(spacing: 8) {
+            icon()
+            Text(title).font(.labelLarge).lineLimit(1)
+            AbIcon("keyboard_arrow_down", size: 20)
+        }
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+        .background(AbastevoTheme.cardBackground(scheme), in: Capsule())
+        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+        .contentShape(Capsule())
+    }
+
+    private func mapActions(missing: Int) -> some View {
+        VStack(spacing: 8) {
+            if missing > 0 { listOnlyNotice(missing) }
+            HStack(spacing: 10) {
+                Button { showFilters = true } label: {
+                    HStack(spacing: 8) {
+                        AbIcon("filter_alt", size: 20)
+                        Text(String(localized: "android.map_filters"))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.abastevoFilled)
+                Button { viewModel.activeSheet = .mapDownloads } label: {
+                    HStack(spacing: 8) {
+                        AbIcon("download", size: 20)
+                        Text(String(localized: "android.map_download"))
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.abastevoOutlined)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
         }
-        .background(.bar)
+        .padding(16)
+        .mapPanel(scheme)
     }
 
     private func visibleStations(_ rows: [StationRecord]) -> [StationRecord] {
@@ -330,14 +375,11 @@ public struct MapRootView: View {
                         selectedEvPlace = point.place
                     } label: {
                         VStack(spacing: 2) {
-                            Image(systemName: "bolt.car.fill")
-                                .font(.caption.bold())
-                                .foregroundStyle(.white)
-                                .padding(6)
-                                .background(AbastevoTheme.accentLight)
-                                .clipShape(Circle())
+                            AbIcon("ev_station", size: 26)
+                                .foregroundStyle(AbastevoTheme.accentLight)
+                                .shadow(color: .white, radius: 1)
                             Text(point.place.maxPowerW.map(EvText.power) ?? String(localized: "map.electric"))
-                                .font(.caption2.bold())
+                                .font(.labelSmall)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
                                 .background(.ultraThinMaterial)
@@ -380,14 +422,17 @@ public struct MapRootView: View {
         }
     }
 
-    private var recenterButton: some View {
-        VStack(alignment: .trailing, spacing: 8) {
+    private var floatingButtons: some View {
+        VStack(alignment: .trailing, spacing: 12) {
             if locationUnavailable {
                 Text(String(localized: "map.station.location_missing"))
-                    .font(.caption)
-                    .padding(8)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    .font(.bodySmall)
+                    .padding(10)
+                    .background(AbastevoTheme.cardBackground(scheme), in: RoundedRectangle(cornerRadius: 12))
             }
+            Button { showFilters = true } label: { floatingIcon("layers") }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "android.map_filters"))
             Button {
                 guard let request = viewModel.mapLocationRequest else { return }
                 recentering = true
@@ -408,50 +453,62 @@ public struct MapRootView: View {
                     ))
                 }
             } label: {
-                Image(systemName: "location.fill")
-                    .frame(width: 44, height: 44)
-                    .background(.regularMaterial, in: Circle())
+                floatingIcon("my_location")
             }
+            .buttonStyle(.plain)
             .disabled(recentering)
             .accessibilityLabel(String(localized: "android.map_guidance_recenter"))
         }
-        .padding(12)
+        .padding(16)
+    }
+
+    private func floatingIcon(_ name: String) -> some View {
+        AbIcon(name)
+            .foregroundStyle(AbastevoTheme.primary(scheme))
+            .padding(16)
+            .background(AbastevoTheme.cardBackground(scheme), in: Circle())
+            .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+            .contentShape(Circle())
     }
 
     private func listOnlyNotice(_ count: Int) -> some View {
-        HStack {
-            Image(systemName: "info.circle")
-            Text(String(localized: "map.stations_without_pin", defaultValue: "Stations without a map pin: \(count.formatted()). Find them in the list."))
-            Spacer()
-            Button(String(localized: "map.show_list")) {
-                viewModel.selectedTab = .explore
+        Button { viewModel.activeSheet = .stations } label: {
+            HStack(spacing: 8) {
+                AbIcon("info", size: 18)
+                Text(String(localized: "map.stations_without_pin", defaultValue: "Stations without a map pin: \(count.formatted()). Find them in the list."))
+                    .font(.bodySmall)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                AbIcon("chevron_right", size: 20)
             }
-            .font(.caption.bold())
+            .foregroundStyle(AbastevoTheme.muted(scheme))
+            .contentShape(Rectangle())
         }
-        .font(.caption)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(Color.secondary.opacity(0.12))
+        .buttonStyle(.plain)
+        .accessibilityHint(String(localized: "map.show_list"))
     }
 
     private func stationMapPin(_ group: StationMapGroup) -> some View {
         let selected = selectedPin == group.id
-        let color = selected ? AbastevoTheme.accentLight : AbastevoTheme.ink
-        return VStack(spacing: -2) {
-            HStack(spacing: 3) {
-                Image(systemName: "fuelpump.fill")
-                if group.stations.count > 1 { Text(group.stations.count.formatted()) }
+        return ZStack(alignment: .topTrailing) {
+            FuelIcon(viewModel.snapshot.selectedFuel, size: selected ? 40 : 28)
+                .padding(selected ? 6 : 2)
+                .background {
+                    if selected {
+                        Circle().fill(.white).overlay { Circle().strokeBorder(AbastevoTheme.ink, lineWidth: 2) }
+                    }
+                }
+            if group.stations.count > 1 {
+                Text(group.stations.count.formatted())
+                    .font(.labelSmall)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(AbastevoTheme.ink, in: Capsule())
+                    .offset(x: 8, y: -6)
             }
-            .font(selected ? .headline : .caption.bold())
-            .foregroundStyle(.white)
-            .padding(selected ? 11 : 7)
-            .background(color, in: Capsule())
-            .overlay(Capsule().stroke(.white, lineWidth: selected ? 3 : 1))
-            Image(systemName: "arrowtriangle.down.fill")
-                .font(.caption2)
-                .foregroundStyle(color)
         }
-        .shadow(radius: 2)
+        .shadow(color: .white, radius: 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(group.title)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : [.isButton])
@@ -459,14 +516,151 @@ public struct MapRootView: View {
     }
 }
 
-@MainActor
-private func stationSourcePicker(_ selection: Binding<MapStationSource>) -> some View {
-    Picker(String(localized: "android.map_filter_source"), selection: selection) {
-        Text(String(localized: "android.map_source_anp")).tag(MapStationSource.anp)
-        Text(String(localized: "android.map_source_community")).tag(MapStationSource.community)
+private extension View {
+    /// White panel with rounded top corners over the map.
+    func mapPanel(_ scheme: ColorScheme) -> some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+        return frame(maxWidth: .infinity)
+            .background(AbastevoTheme.cardBackground(scheme), in: shape)
+            .clipShape(shape)
+            .shadow(color: .black.opacity(0.15), radius: 6, y: -2)
     }
-    .pickerStyle(.segmented)
-    .fixedSize(horizontal: true, vertical: false)
+}
+
+/// ANP or community, as two pills.
+private struct StationSourcePills: View {
+    @Binding var source: MapStationSource
+
+    var body: some View {
+        FlowRow {
+            PillButton(title: String(localized: "android.map_source_anp"), selected: source == .anp) { source = .anp }
+            PillButton(title: String(localized: "android.map_source_community"), selected: source == .community) { source = .community }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "android.map_filter_source"))
+    }
+}
+
+private struct MapFilters {
+    var source: MapStationSource
+    var stations: Bool
+    var charging: Bool
+    var communityOnly: Bool
+    var fuel: FuelProduct
+}
+
+/// What the map shows. Nothing changes until Apply.
+private struct MapFiltersSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var viewModel: AppStateViewModel
+    @State private var draft: MapFilters
+    let apply: (MapFilters) -> Void
+
+    init(viewModel: AppStateViewModel, applied: MapFilters, apply: @escaping (MapFilters) -> Void) {
+        self.viewModel = viewModel
+        _draft = State(initialValue: applied)
+        self.apply = apply
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(String(localized: "android.map_filters"))
+                    .font(.titleLarge)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { dismiss() } label: {
+                    AbIcon("close").frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "android.action_dismiss"))
+            }
+            .padding(.leading, 24)
+            .padding(.trailing, 12)
+            .padding(.top, 20)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    section(String(localized: "android.map_city_label")) {
+                        Button { leave(for: .locationPicker) } label: {
+                            SelectorCard(title: viewModel.municipalityLabel) {
+                                AbIcon("search").foregroundStyle(AbastevoTheme.muted(scheme))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    section(String(localized: "android.map_filter_source")) {
+                        StationSourcePills(source: $draft.source)
+                        PillButton(
+                            title: String(localized: "map.station.community_only"), icon: draft.communityOnly ? "check" : nil,
+                            selected: draft.communityOnly
+                        ) { draft.communityOnly.toggle() }
+                    }
+                    section(String(localized: "android.map_filter_service")) {
+                        FlowRow {
+                            PillButton(title: String(localized: "android.map_filter_fuel"), icon: "local_gas_station", selected: draft.stations) {
+                                draft.stations.toggle()
+                            }
+                            PillButton(title: String(localized: "android.map_filter_charging"), icon: "ev_station", selected: draft.charging) {
+                                draft.charging.toggle()
+                            }
+                        }
+                    }
+                    if draft.stations {
+                        section(String(localized: "android.history_fuel_product_label")) {
+                            FuelSelectorMenu(selected: draft.fuel) { draft.fuel = $0 }
+                        }
+                    }
+                    RowDivider()
+                    FlowRow {
+                        PillButton(title: String(localized: "map.saved"), icon: "bookmark_border") { leave(for: .savedPlaces) }
+                        PillButton(title: String(localized: "map.ev_route"), icon: "route_outlined") { leave(for: .evTripPlanner) }
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+            }
+            RowDivider()
+            HStack(spacing: 12) {
+                Button { dismiss() } label: {
+                    Text(String(localized: "android.action_cancel")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.abastevoOutlined)
+                Button {
+                    apply(draft)
+                    dismiss()
+                } label: {
+                    Text(String(localized: "android.map_apply")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.abastevoFilled)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+        }
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.titleSmall)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+
+    /// The root owns the next page, so this sheet has to be gone before it opens.
+    private func leave(for page: AppModalSheet) {
+        dismiss()
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            viewModel.activeSheet = page
+        }
+    }
 }
 
 /// Non-modal station comparison. A single dossier read supplies all products and both sources.
@@ -483,6 +677,7 @@ private struct StationMapPanel: View {
     @State private var route: StationRecord?
     @State private var report: StationRecord?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
 
     private struct Read: Equatable {
         let origin: String
@@ -531,17 +726,33 @@ private struct StationMapPanel: View {
                     let rows = prices(local: local, now: now)
                     let current = rows.first { $0.product == fuel }
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(brand)
-                            if let metres = distance(at: now) {
-                                Text(String(localized: "android.station_straight_line", defaultValue: "\(metres.formatted()) m straight-line distance"))
-                            }
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let legal = dossier.identity?.secondaryLegalName { Text(legal) }
+                            Text(address)
+                            Text(([brand] + [distance(at: now)].compactMap { $0 }.map {
+                                String(localized: "android.station_straight_line", defaultValue: "\($0.formatted()) m straight-line distance")
+                            }).joined(separator: " · "))
                         }
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        primaryPrice(current, now: now)
+                        .font(.bodyMedium)
+                        .foregroundStyle(AbastevoTheme.muted(scheme))
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(String(localized: "android.map_sheet_price_source"))
+                                .font(.titleSmall)
+                                .foregroundStyle(AbastevoTheme.muted(scheme))
+                            StationSourcePills(source: $source)
+                            primaryPrice(current, now: now)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+                        HStack(alignment: .top, spacing: 8) {
+                            AbIcon("location_on", size: 18)
+                            Text(canRoute ? station.pinTier.localizedLabel : String(localized: "map.route.destination_unverified"))
+                        }
+                        .font(.bodySmall)
+                        .foregroundStyle(AbastevoTheme.muted(scheme))
                         actions
-                        if expanded { details(rows, current: current) }
+                        details(rows, current: current)
                     }
                 }
             }
@@ -550,7 +761,6 @@ private struct StationMapPanel: View {
             .padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(.regularMaterial)
         .accessibilityAction(.escape) {
             if expanded { expanded = false } else { close() }
         }
@@ -560,39 +770,46 @@ private struct StationMapPanel: View {
             guard !Task.isCancelled else { return }
             await dossier.load(seed, on: viewModel)
         }
-        .sheet(item: $route) { target in
+        .fullScreenCover(item: $route) { target in
             NativeRouteSheetView(viewModel: viewModel, station: target, source: source)
         }
-        .sheet(item: $report, onDismiss: { retry = UUID() }) { target in
+        .fullScreenCover(item: $report, onDismiss: { retry = UUID() }) { target in
             CapturePriceSheetView(viewModel: viewModel, station: target)
         }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Capsule()
-                .fill(.secondary)
-                .frame(width: 40, height: 5)
-                .frame(maxWidth: .infinity, minHeight: 22)
-            HStack(spacing: 4) {
-                Text(station.name)
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 8) {
+            Button { expanded.toggle() } label: {
+                Capsule()
+                    .fill(AbastevoTheme.muted(scheme))
+                    .frame(width: 32, height: 4)
+                    .frame(maxWidth: .infinity, minHeight: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(expanded ? String(localized: "android.station_collapse") : String(localized: "android.station_expand"))
+            HStack(spacing: 12) {
+                AbIcon("local_gas_station", size: 20)
+                    .foregroundStyle(AbastevoTheme.accent(scheme))
+                    .padding(9)
+                    .background(
+                        scheme == .dark ? Color(red: 0.071, green: 0.2, blue: 0.122) : Color(red: 0.867, green: 0.961, blue: 0.902),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
+                Text(String(localized: "android.map_filter_fuel"))
+                    .font(.titleSmall)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button { viewModel.toggleSavedStation(station) } label: {
-                    Image(systemName: saved ? "bookmark.fill" : "bookmark")
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel(saved ? String(localized: "android.map25_favorite_remove") : String(localized: "android.map25_favorite_add"))
-                .disabled(!canRoute || viewModel.currentSavedMapScope == nil)
                 Button(action: close) {
-                    Image(systemName: "xmark").frame(width: 44, height: 44)
+                    AbIcon("close").frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "android.feed_close"))
             }
-            if let message = viewModel.savedMapMessage {
-                Text(message).font(.caption).foregroundStyle(.secondary)
-            }
+            Text(station.name)
+                .font(.titleLarge)
+                .accessibilityAddTraits(.isHeader)
         }
         .contentShape(Rectangle())
         .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
@@ -637,12 +854,9 @@ private struct StationMapPanel: View {
     @ViewBuilder
     private func primaryPrice(_ row: Row?, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text([fuel.localizedName, source == .anp ? String(localized: "android.map_source_anp") :
-                  String(localized: "android.map_source_community")].joined(separator: " · "))
-                .font(.subheadline.bold())
+            Text(fuel.localizedName).font(.titleSmall)
             if let row {
-                Text(amount(row))
-                    .font(.title.bold().monospacedDigit())
+                Text(amount(row)).font(.headlineSmall)
                 dateAndCondition(row)
             } else if dossier.priceState == .loading {
                 ProgressView(String(localized: "android.map_sheet_loading_price"))
@@ -679,53 +893,63 @@ private struct StationMapPanel: View {
                 if week.endIso < AnpCalendar.localTodayIso() {
                     Text(String(localized: "android.station_past_survey")).bold()
                 }
-                if expanded { Text(AnpWeekText.range(week)) }
+                Text(String(format: String(localized: "android.prices_survey_week_label"), AnpWeekText.range(week)))
             }
         }
-        .font(.caption)
+        .font(.bodySmall)
         .foregroundStyle(.secondary)
     }
 
     private var actions: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-        return layout {
-            Button {
-                expanded.toggle()
-            } label: {
-                Label(expanded ? String(localized: "android.station_less") : String(localized: "android.station_details"),
-                      systemImage: expanded ? "chevron.down" : "chevron.up")
-                    .frame(minHeight: 32)
-            }
-            .accessibilityLabel(expanded ? String(localized: "android.station_collapse") : String(localized: "android.station_expand"))
-            .buttonStyle(.abastevoOutlined)
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(spacing: 8) {
             Button { route = station } label: {
-                Label(String(localized: "android.station_directions"), systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                    .frame(maxWidth: .infinity, minHeight: 32)
+                actionLabel("navigation", String(localized: "android.map_route_go"))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(AbastevoTheme.accentLight)
+            .buttonStyle(.abastevoFilled)
             .disabled(!canRoute)
+            layout {
+                Button { viewModel.selectedStation = station } label: {
+                    actionLabel("storefront_outlined", String(localized: "android.map_sheet_profile"))
+                }
+                .buttonStyle(.abastevoOutlined)
+                Button { report = station } label: {
+                    actionLabel("edit", String(localized: "android.map_sheet_report"))
+                }
+                .buttonStyle(.abastevoOutlined)
+                .disabled(!canContribute)
+            }
+            Button { viewModel.toggleSavedStation(station) } label: {
+                HStack(spacing: 8) {
+                    AbIcon(saved ? "bookmark" : "bookmark_border", size: 20)
+                    Text(saved ? String(localized: "android.map25_favorite_remove") : String(localized: "android.map25_favorite_add"))
+                        .font(.labelLarge)
+                }
+                .foregroundStyle(AbastevoTheme.accent(scheme))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canRoute || viewModel.currentSavedMapScope == nil)
+            if let message = viewModel.savedMapMessage {
+                Text(message).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
+            }
         }
+    }
+
+    private func actionLabel(_ icon: String, _ title: String) -> some View {
+        HStack(spacing: 8) {
+            AbIcon(icon, size: 20)
+            Text(title)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
     private func details(_ rows: [Row], current: Row?) -> some View {
-        Divider()
-        if let legal = dossier.identity?.secondaryLegalName {
-            Text(legal).font(.subheadline)
-        }
-        Label(address, systemImage: "mappin.and.ellipse")
-        Text(station.pinTier.localizedLabel).font(.caption).foregroundStyle(.secondary)
-        if !canRoute { Text(String(localized: "map.route.destination_unverified")).font(.caption) }
-        ScrollView(.horizontal, showsIndicators: false) { stationSourcePicker($source) }
+        RowDivider()
         if let current { tankCost(current) }
-        Button { report = station } label: {
-            Label(String(localized: "android.map_sheet_report"), systemImage: "camera")
-                .frame(maxWidth: .infinity, minHeight: 32)
-        }
-        .buttonStyle(.abastevoOutlined)
-        .disabled(!canContribute)
-        Text(String(localized: "android.station_more_prices")).font(.headline).accessibilityAddTraits(.isHeader)
+        Text(String(localized: "android.station_more_prices")).font(.titleMedium).accessibilityAddTraits(.isHeader)
         let others = rows.filter { $0.product != fuel }
         if others.isEmpty {
             if dossier.priceState == .loading {
@@ -739,8 +963,8 @@ private struct StationMapPanel: View {
         ForEach(others) { row in
             Button { viewModel.selectFuel(row.product) } label: {
                 VStack(alignment: .leading) {
-                    Text(row.product.localizedName).font(.subheadline.bold())
-                    Text(amount(row)).font(.body.monospacedDigit())
+                    Text(row.product.localizedName).font(.titleSmall)
+                    Text(amount(row)).font(.bodyLarge)
                     dateAndCondition(row)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -748,21 +972,17 @@ private struct StationMapPanel: View {
             .buttonStyle(.plain)
             Divider()
         }
-        Button { viewModel.selectedStation = station } label: {
-            Label(String(localized: "android.map_sheet_profile"), systemImage: "building.2")
-                .frame(minHeight: 44)
-        }
     }
 
     private func tankCost(_ row: Row) -> some View {
         ForEach(viewModel.snapshot.vehicles) { vehicle in
             if let total = MapStationPrice.tankMilli(vehicle: vehicle, product: row.product, unitMilli: row.price.amountMilli) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "android.home_tank_fill_cost_title")).font(.subheadline.bold())
+                    Text(String(localized: "android.home_tank_fill_cost_title")).font(.titleSmall)
                     let capacity = (Decimal(vehicle.tankCapacityMilliLiters) / 1_000).formatted()
                     Text(String(format: String(localized: "android.home_tank_fill_cost_vehicle_format"), vehicle.name, capacity))
                     Text((Decimal(total) / 1_000).formatted(.currency(code: "BRL").precision(.fractionLength(3))))
-                        .font(.headline.monospacedDigit())
+                        .font(.titleMedium.monospacedDigit())
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -801,7 +1021,7 @@ public struct NativeRouteSheetView: View {
                     }
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button(String(localized: "android.feed_close")) { dismiss() }
+                            PageBackButton { dismiss() }
                         }
                     }
                 }

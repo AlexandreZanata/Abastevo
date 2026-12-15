@@ -656,7 +656,25 @@ public final class AnpSurveyModel: ObservableObject {
 /// Display official survey dates in UTC with the user's regional format.
 enum AnpWeekText {
     static func compact(_ week: AnpSurveyWeekRef) -> String {
-        format(startIso: week.startIso, endIso: week.endIso, dateStyle: .abbreviated)
+        short(week, language: Locale.current.language.languageCode?.identifier ?? "en")
+            ?? format(startIso: week.startIso, endIso: week.endIso, dateStyle: .abbreviated)
+    }
+
+    /// Android's compact week: "8–14 nov. 2026" and "Nov 8–14, 2026". Other languages keep the system's form.
+    private static func short(_ week: AnpSurveyWeekRef, language: String) -> String? {
+        guard language == "pt" || language == "en",
+              let start = AnpCalendar.parseIsoDay(week.startIso), let end = AnpCalendar.parseIsoDay(week.endIso), start < end else { return nil }
+        let style = Date.FormatStyle(timeZone: .gmt)
+        let day = style.day(), month = style.month(.abbreviated)
+        let year = String(week.endYear)
+        guard week.startIso.prefix(4) == week.endIso.prefix(4) else { return nil }
+        let sameMonth = week.startIso.prefix(7) == week.endIso.prefix(7)
+        let (from, to) = (start.formatted(day), end.formatted(day))
+        let (first, last) = (start.formatted(month), end.formatted(month))
+        if language == "pt" {
+            return sameMonth ? "\(from)–\(to) \(last) \(year)" : "\(from) \(first) – \(to) \(last) \(year)"
+        }
+        return sameMonth ? "\(first) \(from)–\(to), \(year)" : "\(first) \(from) – \(last) \(to), \(year)"
     }
 
     static func range(_ week: AnpSurveyWeekRef) -> String {

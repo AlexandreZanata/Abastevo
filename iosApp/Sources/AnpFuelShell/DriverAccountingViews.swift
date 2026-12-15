@@ -51,7 +51,7 @@ struct DriverAccountingView: View {
                 Text(notice).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(String(localized: "driver.sync.title"))
+        .pageTitle(String(localized: "driver.sync.title"))
         .task(id: viewModel.currentAccountIdOrNil) { model.refresh() }
         .onChange(of: viewModel.currentAccountIdOrNil) { _, _ in
             shiftId = nil
@@ -133,10 +133,10 @@ struct DriverAccountingView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     let date = Date(timeIntervalSince1970: TimeInterval(entry.createdAtMillis) / 1000)
                     Text(date.formatted(date: .abbreviated, time: .shortened))
-                        .font(.subheadline)
-                    Text(stateLabel(entry.state)).font(.headline)
+                        .font(.bodyMedium)
+                    Text(stateLabel(entry.state)).font(.titleMedium)
                     if let issue = entry.issue {
-                        Text(issueLabel(issue)).font(.footnote).foregroundStyle(.secondary)
+                        Text(issueLabel(issue)).font(.bodySmall).foregroundStyle(.secondary)
                     }
                     if entry.state == .conflict {
                         Button(String(localized: "driver.sync.dismiss_conflict"), role: .destructive) {

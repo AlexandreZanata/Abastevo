@@ -31,7 +31,7 @@ struct ActiveNavigationSheetView: View {
                 if !coordinator.hasSession && coordinator.destination?.id != destination.id && destination.isRoutable {
                     // Another route may have just ended. Never reuse its preview for this station.
                     Section(String(localized: "map.route.destination")) {
-                        Text(destination.title).font(.headline)
+                        Text(destination.title).font(.titleMedium)
                         Button(String(localized: "map.route.calculate")) {
                             coordinator.prepare(destination: destination)
                             plan()
@@ -39,10 +39,10 @@ struct ActiveNavigationSheetView: View {
                     }
                 } else if shownDestination.isRoutable {
                     Section(String(localized: "map.route.destination")) {
-                        Text(shownDestination.title).font(.headline)
+                        Text(shownDestination.title).font(.titleMedium)
                         if shownDestination.approximateEntrance {
                             Label(String(localized: "android.map_route_approximate"), systemImage: "exclamationmark.triangle")
-                                .font(.subheadline)
+                                .font(.bodyMedium)
                         }
                         if coordinator.hasSession && shownDestination.id != destination.id {
                             Text(String(localized: "android.map_route_stop_first"))
@@ -55,16 +55,16 @@ struct ActiveNavigationSheetView: View {
                         if let route = coordinator.mapRoute {
                             if let progress = coordinator.progress {
                                 Text(estimate(metres: progress.remainingMeters, seconds: progress.remainingSeconds))
-                                    .font(.headline.monospacedDigit())
+                                    .font(.titleMedium.monospacedDigit())
                                 if let next = progress.nextManeuver {
-                                    Text(next.instruction).font(.headline)
+                                    Text(next.instruction).font(.titleMedium)
                                     if let distance = progress.distanceToManeuverMeters {
                                         Text(distanceText(distance)).foregroundStyle(.secondary)
                                     }
                                 }
                             } else {
                                 Text(estimate(metres: route.distance, seconds: route.expectedTravelTime))
-                                    .font(.headline.monospacedDigit())
+                                    .font(.titleMedium.monospacedDigit())
                             }
                         }
                         if coordinator.hasSession {
@@ -88,10 +88,10 @@ struct ActiveNavigationSheetView: View {
                     ContentUnavailableView(String(localized: "map.route.destination_unverified"), systemImage: "location.slash")
                 }
             }
-            .navigationTitle(String(localized: "map.route.navigation"))
+            .pageTitle(String(localized: "map.route.navigation"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
@@ -165,7 +165,7 @@ struct ActiveNavigationSheetView: View {
             case .rerouteFailed:
                 Text(String(localized: "map.active.reroute_failed"))
                 Button(String(localized: "map.route.calculate")) { coordinator.retry() }
-            case .arrived: Text(String(localized: "android.map_route_arrived")).font(.headline)
+            case .arrived: Text(String(localized: "android.map_route_arrived")).font(.titleMedium)
             }
         }
         if coordinator.voiceFailed {
@@ -186,7 +186,7 @@ struct ActiveNavigationSheetView: View {
     private var guidanceControls: some View {
         Group {
             Text(String(localized: "map.active.background_notice"))
-                .font(.footnote)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             Toggle(String(localized: "map.route.voice"), isOn: $viewModel.isVoiceGuidanceEnabled)
             Button(String(localized: "android.map_guidance_overview"), action: showWholeRoute)
@@ -215,7 +215,7 @@ struct ActiveNavigationSheetView: View {
             .disabled(coordinator.phase == .planning)
             if coordinator.mapRoute != nil {
                 Text(String(localized: "map.active.background_notice"))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 Button(String(localized: "map.active.start")) { coordinator.start() }
                     .buttonStyle(.abastevoFilled)
@@ -310,11 +310,11 @@ private struct NavigationOriginPicker: View {
                     }
                 }
             }
-            .navigationTitle(String(localized: "map.active.choose_origin"))
+            .pageTitle(String(localized: "map.active.choose_origin"))
             .searchable(text: $query, prompt: String(localized: "map.active.search_origin"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
             .task(id: term) {

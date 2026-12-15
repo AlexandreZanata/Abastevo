@@ -4,6 +4,20 @@ import CoreTransferable
 import PhotosUI
 import UniformTypeIdentifiers
 
+struct DriverRankingPage: View {
+    @Environment(\.dismiss) private var dismiss
+    let host: AppStateViewModel
+
+    var body: some View {
+        NavigationStack {
+            CommunityDriverRankingView(host: host)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+                }
+        }
+    }
+}
+
 @MainActor
 struct CommunityDriverRankingView: View {
     @ObservedObject var host: AppStateViewModel
@@ -47,11 +61,11 @@ struct CommunityDriverRankingView: View {
                 }
                 if let city = query.city {
                     Text(area == .city ? city.displayTitle : area == .state ? city.state.fullName : String(localized: "android.drivers_brazil"))
-                        .font(.headline).accessibilityAddTraits(.isHeader)
+                        .font(.titleMedium).accessibilityAddTraits(.isHeader)
                 } else {
                     Button(String(localized: "android.feed_choose_city")) { chooseCity(for: .city) }
                 }
-                Text(String(localized: "android.drivers_rules")).font(.subheadline).foregroundStyle(.secondary)
+                Text(String(localized: "android.drivers_rules")).font(.bodyMedium).foregroundStyle(.secondary)
             }
             Section {
                 if loaded != query {
@@ -66,12 +80,12 @@ struct CommunityDriverRankingView: View {
                             CommunityDriverProfileView(host: host, selected: driver)
                         } label: {
                             HStack(spacing: 12) {
-                                Text((index + 1).formatted()).font(.headline.monospacedDigit())
+                                Text((index + 1).formatted()).font(.titleMedium.monospacedDigit())
                                 DriverPortrait(driver: driver, environment: query.environment, small: true)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(driver.alias).font(.headline)
+                                    Text(driver.alias).font(.titleMedium)
                                     Text(String(localized: "android.drivers_count", defaultValue: "Verified prices · \(driver.contributions.formatted())"))
-                                        .font(.subheadline).foregroundStyle(.secondary)
+                                        .font(.bodyMedium).foregroundStyle(.secondary)
                                 }
                             }
                             .accessibilityElement(children: .combine)
@@ -80,7 +94,7 @@ struct CommunityDriverRankingView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "android.drivers_ranking"))
+        .pageTitle(String(localized: "android.drivers_ranking"))
         .onChange(of: host.selectedMunicipality) { _, city in
             area = city == nil ? .brazil : (pendingArea ?? .city)
             pendingArea = nil
@@ -245,7 +259,7 @@ private struct CommunityDriverProfileView: View {
                 VStack(spacing: 12) {
                     DriverPortrait(driver: driver, environment: context.environment, small: false)
                         .id(generation)
-                    Text(driver.alias).font(.headline)
+                    Text(driver.alias).font(.titleMedium)
                     Text(driver.contributions.formatted()).font(.largeTitle.monospacedDigit())
                     Text(String(localized: "android.drivers_total"))
                 }
@@ -268,7 +282,7 @@ private struct CommunityDriverProfileView: View {
             }
         }
         .privacySensitive()
-        .navigationTitle(pageTitle)
+        .pageTitle(pageTitle)
         #if os(iOS)
         .navigationBarBackButtonHidden(writing || preview != nil)
         #endif

@@ -327,12 +327,15 @@ class IosAppIntegrityTests(unittest.TestCase):
         # The hub is the real flow, wired to the coordinator; the placeholder is gone.
         profile = (shell / "ProfileTabViews.swift").read_text(encoding="utf-8")
         self.assertNotIn("struct EnterpriseHubSheetView", profile)
+        # As on Android: an invitation is always reachable; company mode stays closed without a company.
         self.assertRegex(
             profile,
-            r'profileNavRow\(\s*icon:\s*"building\.2\.fill",\s*'
-            r'title:\s*String\(localized:\s*"enterprise\.title"[^\n]*\),\s*'
-            r'subtitle:\s*String\(localized:\s*"enterprise\.profile_subtitle"',
+            r'tool\("business", String\(localized: "android\.enterprise_invitation_entry"\), [^\n]*, \.enterpriseHub\)',
         )
+        self.assertIn(
+            "let linked = signedIn && (enterprise.active != nil || !enterprise.contexts.isEmpty)", profile
+        )
+        self.assertRegex(profile, r'"android\.enterprise_context_entry_locked"\),\s*locked: !linked, action: open')
         self.assertIn("public struct EnterpriseHubSheetView: View", views)
         self.assertIn("enterprise: viewModel.enterprise", views)
         self.assertNotIn("ContentUnavailableView", views)

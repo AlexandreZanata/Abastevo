@@ -40,7 +40,7 @@ public struct AppleSignInSection: View {
             .frame(height: 44)
             .disabled(viewModel.isAuthWorking || viewModel.isOfflineSimulation)
             Text(String(localized: "identity.apple_privacy"))
-                .font(.caption)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             #else
             Text(String(localized: "identity.platform_unavailable"))
@@ -63,10 +63,10 @@ public struct CommunityOutboxRow: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.titleSmall)
                 .lineLimit(3)
             Text(IdentityCoordinator.statusLabel(for: item))
-                .font(.caption)
+                .font(.bodySmall)
                 .foregroundStyle(statusColor)
             HStack(spacing: 16) {
                 if item.status == .pending {
@@ -94,7 +94,7 @@ public struct CommunityOutboxRow: View {
                     }
                 }
             }
-            .font(.caption)
+            .font(.bodySmall)
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 2)
@@ -149,13 +149,13 @@ public struct StationCommentComposerCard: View {
         let legacy = viewModel.snapshot.stationComments.filter { $0.isOwn && $0.stationId == station.id }
         EnergiaCard {
             Text(String(localized: "community.comment_fuel", defaultValue: "Your comment · \(fuel.localizedName)"))
-                .font(.headline)
+                .font(.titleMedium)
             TextField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...4)
             HStack {
                 Text("\(scalars.formatted())/\(PortableText.maxCommentScalars.formatted())")
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(scalars > PortableText.maxCommentScalars ? AbastevoTheme.errorRed : Color.secondary)
                 Spacer()
                 Button(String(localized: "android.forum_comment_publish")) {
@@ -166,12 +166,12 @@ public struct StationCommentComposerCard: View {
             }
             if viewModel.currentAccountIdOrNil == nil {
                 Text(String(localized: "community.comment_draft"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             if let notice {
                 Text(notice)
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             ForEach(queued) { item in
@@ -179,10 +179,10 @@ public struct StationCommentComposerCard: View {
             }
             if !legacy.isEmpty {
                 Text(String(localized: "community.old_drafts"))
-                    .font(.caption.bold())
+                    .font(.labelMedium)
                 ForEach(legacy) { comment in
                     Text(comment.text)
-                        .font(.subheadline)
+                        .font(.bodyMedium)
                 }
             }
         }
@@ -228,11 +228,11 @@ public struct StationCommentVoteBar: View {
             }
             if let notice {
                 Text(notice)
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.caption)
+        .font(.bodySmall)
         .buttonStyle(.borderless)
         .disabled(isVoting || viewModel.currentAccountIdOrNil == nil)
     }
@@ -288,7 +288,7 @@ public struct ForumCommentComposer: View {
         Section(String(localized: "android.forum_action_comment")) {
             if let parent = replyingTo {
                 Text(String(localized: "android.forum_replying_to", defaultValue: "Replying to \(parent.publicAlias)"))
-                    .font(.caption)
+                    .font(.bodySmall)
                 Button(String(localized: "android.forum_cancel_reply")) { replyingTo = nil }
                     .buttonStyle(.borderless)
             }
@@ -300,7 +300,7 @@ public struct ForumCommentComposer: View {
                 }
             HStack {
                 Text("\(scalars.formatted())/\(PortableText.maxCommentScalars.formatted())")
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(scalars > PortableText.maxCommentScalars ? AbastevoTheme.errorRed : Color.secondary)
                 Spacer()
                 Button(String(localized: "android.forum_comment_publish")) {
@@ -310,12 +310,12 @@ public struct ForumCommentComposer: View {
             }
             if viewModel.currentAccountIdOrNil == nil {
                 Text(String(localized: "community.comment_draft"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             if let notice {
                 Text(notice)
-                    .font(.caption)
+                    .font(.bodySmall)
             }
             ForEach(mine) { item in
                 CommunityOutboxRow(viewModel: viewModel, item: item)
@@ -356,7 +356,7 @@ public struct OwnObservationHistorySection: View {
                 ProgressView()
             case .unavailable:
                 Text(String(localized: "community.owner_history_prompt"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             case .loaded:
                 if viewModel.identity.ownObservations.isEmpty {
@@ -368,19 +368,19 @@ public struct OwnObservationHistorySection: View {
                         let fuel = observation.product?.localizedName
                             ?? String(localized: "community.unknown_fuel")
                         Text("\(fuel) · \(AbastevoTheme.formatBrlMilli(observation.amountMilli))")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.titleSmall)
                         Text(IdentityCoordinator.serverStateLabel(observation.validationState))
-                            .font(.caption)
+                            .font(.bodySmall)
                             .foregroundStyle(.secondary)
                         Text(observation.receivedAt)
-                            .font(.caption2)
+                            .font(.bodySmall)
                             .foregroundStyle(.secondary)
                     }
                 }
             }
             if let notice = viewModel.identity.identityNotice {
                 Text(notice)
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             Button(String(localized: "community.owner_history_load")) {

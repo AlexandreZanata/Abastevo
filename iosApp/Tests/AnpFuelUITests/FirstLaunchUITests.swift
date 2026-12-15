@@ -21,19 +21,82 @@ final class FirstLaunchUITests: XCTestCase {
         try walk(language: "en", dark: true, textSize: "UICTContentSizeCategoryAccessibilityL")
     }
 
+    /// Every main screen with an invented survey, stations and prices, to compare with the Android captures.
     @MainActor
-    private func walk(language: String, dark: Bool, textSize: String) throws {
+    func testMainScreensWithPricesForVisualReview() throws {
+        let app = try launch(language: "pt-BR", prefix: "dados", textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"])
+        let hero = app.staticTexts[text("android.home_hero_title")]
+        XCTAssertTrue(hero.waitForExistence(timeout: 30), "Terms and setup are already done with the invented data")
+        dismissSystemAlert()
+        captureWithScroll(app, "explore", parts: 3)
+        visit("android.nav_stations", name: "stations", in: app) {
+            let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "POSTO EXEMPLO CENTRO")).firstMatch
+            reach(station, in: app)
+            station.tap()
+            let heading = app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch
+            XCTAssertTrue(heading.waitForExistence(timeout: 20))
+            captureWithScroll(app, "station", parts: 3)
+            back(in: app)
+        }
+        visit("android.nav_history", name: "history", in: app)
+        visit("android.nav_vehicles", name: "vehicles", in: app)
+        visit("android.nav_settings", name: "settings", in: app, parts: 3)
+        visit("android.nav_location", name: "city", in: app) {
+            let state = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mato Grosso,")).firstMatch
+            if state.waitForExistence(timeout: 5), state.isHittable {
+                state.tap()
+                capture(app, "city-municipalities")
+                back(in: app)
+            }
+        }
+        let weekChip = text("android.a11y_survey_week_chip_latest").components(separatedBy: "%").first ?? ""
+        let week = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", weekChip)).firstMatch
+        if week.waitForExistence(timeout: 5) {
+            week.tap()
+            XCTAssertTrue(app.buttons[text("android.week_picker_latest")].waitForExistence(timeout: 10))
+            capture(app, "weeks")
+            app.swipeUp()
+            capture(app, "weeks-b")
+            app.swipeDown()
+            app.swipeDown()
+        }
+        tabButton("community", in: app).tap()
+        captureWithScroll(app, "community", parts: 2)
+        app.swipeDown()
+        app.swipeDown()
+        visit("android.community_action_contribute", name: "capture", in: app)
+        tabButton("map", in: app).tap()
+        dismissSystemAlert()
+        capture(app, "map")
+        let filters = app.buttons[text("android.map_filters")].firstMatch
+        if filters.waitForExistence(timeout: 5) {
+            filters.tap()
+            capture(app, "map-filters")
+            app.swipeDown(velocity: .fast)
+        }
+        tabButton("profile", in: app).tap()
+        captureWithScroll(app, "profile", parts: 3)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    private func launch(language: String, prefix: String, textSize: String, extra: [String] = []) throws -> XCUIApplication {
         let tests = Bundle(for: Self.self)
         let path = try XCTUnwrap(tests.path(forResource: language, ofType: "lproj"), "The app catalog must be in the test bundle")
         copy = try XCTUnwrap(Bundle(path: path))
-        prefix = "\(language)-\(dark ? "dark" : "light")"
-
+        self.prefix = prefix
         let app = XCUIApplication()
         app.launchArguments = [
             "-AppleLanguages", "(\(language))", "-AppleLocale", language.replacingOccurrences(of: "-", with: "_"),
             "-UIPreferredContentSizeCategoryName", textSize,
-        ]
+        ] + extra
         app.launch()
+        return app
+    }
+
+    @MainActor
+    private func walk(language: String, dark: Bool, textSize: String) throws {
+        let app = try launch(language: language, prefix: "\(language)-\(dark ? "dark" : "light")", textSize: textSize)
 
         let prices = app.buttons[text("android.onboarding_view_prices")]
         let consent = app.switches[text("android.terms_gate_check")]
@@ -83,11 +146,11 @@ final class FirstLaunchUITests: XCTestCase {
                 capture(app, "\(index + 4)-\(key)-\(part)")
             }
         }
-        for key in ["android.contributors_entry_title", "android.premium_entry_title", "profile.network_settings"] {
+        for key in ["android.contributors_entry_title", "android.premium_entry_title", "android.profile_tool_settings_title"] {
             open(key, in: app)
         }
         tabButton("explore", in: app).tap()
-        open("android.master_explore_open", in: app)
+        open("android.nav_stations", in: app)
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -118,11 +181,42 @@ final class FirstLaunchUITests: XCTestCase {
         let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         reach(button, in: app)
         button.tap()
-        let close = app.buttons[text("android.feed_close")].firstMatch
+        let close = app.buttons[text("android.action_back")].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 10), title)
         capture(app, "8-\(key.split(separator: ".").last ?? "screen")")
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10), title)
+    }
+
+    /// Opens a page, records it from the top, runs the extra steps and returns.
+    @MainActor
+    private func visit(_ key: String, name: String, in app: XCUIApplication, parts: Int = 1, then steps: () -> Void = {}) {
+        let title = text(key)
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        reach(button, in: app)
+        button.tap()
+        XCTAssertTrue(app.buttons[text("android.action_back")].firstMatch.waitForExistence(timeout: 10), title)
+        captureWithScroll(app, name, parts: parts)
+        steps()
+        back(in: app)
+    }
+
+    @MainActor
+    private func back(in app: XCUIApplication) {
+        let buttons = app.buttons.matching(identifier: text("android.action_back"))
+        let hittable = buttons.allElementsBoundByIndex.last { $0.isHittable }
+        (hittable ?? buttons.firstMatch).tap()
+        _ = app.wait(for: .runningForeground, timeout: 2)
+    }
+
+    @MainActor
+    private func captureWithScroll(_ app: XCUIApplication, _ name: String, parts: Int) {
+        capture(app, name)
+        guard parts > 1 else { return }
+        for part in 2...parts {
+            app.swipeUp()
+            capture(app, "\(name)-\(part)")
+        }
     }
 
     @MainActor

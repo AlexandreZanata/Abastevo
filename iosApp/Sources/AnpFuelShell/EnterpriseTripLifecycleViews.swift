@@ -33,7 +33,7 @@ struct EnterpriseTripLifecycleControls: View {
                     Button(EnterpriseTripLifecycleLabels.action(.cancel), role: .destructive) { select(.cancel) }
                 }
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
+                    Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
                 }
             }
             .sheet(item: $choice) { selected in
@@ -52,10 +52,10 @@ struct EnterpriseTripLifecycleControls: View {
                             .disabled(selected.action == .cancel && reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
                     }
-                    .navigationTitle(EnterpriseTripLifecycleLabels.action(selected.action))
+                    .pageTitle(EnterpriseTripLifecycleLabels.action(selected.action))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button(String(localized: "android.feed_close")) { choice = nil }
+                            PageBackButton { choice = nil }
                         }
                     }
                 }

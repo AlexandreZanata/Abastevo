@@ -26,15 +26,15 @@ public struct FeedbackView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(String(localized: "feedback.remaining", defaultValue: "\(commentsRemaining.formatted()) characters left"))
-                .font(.caption)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             Text(agreementText)
-                .font(.subheadline)
+                .font(.bodyMedium)
             switch state {
             case .disabled:
                 Text(String(localized: "feedback.unavailable")).foregroundStyle(.secondary)
             case .signInRequired:
-                Text(String(localized: "android.forum_sign_in_to_participate")).font(.headline)
+                Text(String(localized: "android.forum_sign_in_to_participate")).font(.titleMedium)
             case .submitting:
                 ProgressView()
             case .rejected(let kindLabel, let message):

@@ -7,9 +7,17 @@ import AnpFuelCore
 struct AnpFuelApp: App {
     @StateObject private var viewModel = AppStateViewModel()
 
+    init() {
+        #if DEBUG && targetEnvironment(simulator)
+        InterfaceTestData.installIfRequested()
+        #endif
+        AbastevoAppearance.install()
+    }
+
     var body: some Scene {
         WindowGroup {
             AbastevoRootView(viewModel: viewModel)
+                .abastevoDefaults()
                 .preferredColorScheme(viewModel.preferredColorScheme)
         }
         #if os(iOS)
@@ -23,6 +31,7 @@ struct AnpFuelApp: App {
 public struct AbastevoRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showsWeeks = false
 
     public init(viewModel: AppStateViewModel) {
         self.viewModel = viewModel
@@ -35,19 +44,22 @@ public struct AbastevoRootView: View {
             } else {
                 Group {
                     if !viewModel.snapshot.onboardingCompleted && !viewModel.skippedSetup {
-                        OnboardingFlowView(viewModel: viewModel).statusBarStrip()
+                        OnboardingFlowView(viewModel: viewModel)
                     } else {
                         mainFourTabShell
                     }
                 }
-                .sheet(item: $viewModel.selectedStation) { station in
-                    StationDetailSheetView(viewModel: viewModel, station: station)
+                .fullScreenCover(item: $viewModel.selectedStation) { station in
+                    page { StationDetailSheetView(viewModel: viewModel, station: station) }
                 }
-                .sheet(item: $viewModel.activeSheet) { sheet in
-                    sheetDestination(sheet)
+                .sheet(isPresented: $showsWeeks) {
+                    WeekPickerSheetView(viewModel: viewModel, inSheet: true).abastevoDefaults()
                 }
-                .sheet(item: $viewModel.navigationDestination) { destination in
-                    ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
+                .fullScreenCover(item: $viewModel.activeSheet) { sheet in
+                    page { sheetDestination(sheet) }
+                }
+                .fullScreenCover(item: $viewModel.navigationDestination) { destination in
+                    ActiveNavigationSheetView(viewModel: viewModel, destination: destination).abastevoDefaults()
                 }
             }
         }
@@ -84,18 +96,27 @@ public struct AbastevoRootView: View {
         }
     }
 
+    private func page<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
+        AbastevoPage(onSelectTab: { viewModel.selectTab($0) }, content: content)
+    }
+
     private var mainFourTabShell: some View {
         VStack(spacing: 0) {
-            AbastevoTopChromeBar(
-                locationLabel: viewModel.municipalityLabel,
-                anp: viewModel.anpSurvey,
-                isOffline: viewModel.isOfflineSimulation,
-                signedInAlias: viewModel.signedInAlias,
-                onLocationTap: { viewModel.activeSheet = .locationPicker },
-                onWeekTap: { viewModel.activeSheet = .weekPicker },
-                onNotificationsTap: { viewModel.activeSheet = .personalInbox },
-                onProfileTap: { viewModel.selectTab(.profile) }
-            )
+            // The map floats its own controls, so it keeps only the black band behind the clock.
+            if viewModel.selectedTab != .map {
+                AbastevoTopChromeBar(
+                    locationLabel: viewModel.selectedMunicipality == nil
+                        ? viewModel.municipalityLabel : viewModel.municipalityLabel.uppercased(),
+                    anp: viewModel.anpSurvey,
+                    isOffline: viewModel.isOfflineSimulation,
+                    signedInAlias: viewModel.signedInAlias,
+                    showsCity: viewModel.selectedTab != .profile,
+                    onLocationTap: { viewModel.activeSheet = .locationPicker },
+                    onWeekTap: { showsWeeks = true },
+                    onNotificationsTap: { viewModel.activeSheet = .personalInbox },
+                    onProfileTap: { viewModel.selectTab(.profile) }
+                )
+            }
 
             Group {
                 switch viewModel.selectedTab {
@@ -104,7 +125,7 @@ public struct AbastevoRootView: View {
                 case .community:
                     CommunityRootView(viewModel: viewModel)
                 case .map:
-                    MapRootView(viewModel: viewModel)
+                    MapRootView(viewModel: viewModel).statusBarStrip()
                 case .profile:
                     ProfileRootView(viewModel: viewModel)
                 }
@@ -121,6 +142,8 @@ public struct AbastevoRootView: View {
     @ViewBuilder
     private func sheetDestination(_ sheet: AppModalSheet) -> some View {
         switch sheet {
+        case .stations:
+            StationsPageView(app: viewModel, anp: viewModel.anpSurvey)
         case .locationPicker:
             LocationPickerSheetView(viewModel: viewModel)
         case .weekPicker:
@@ -146,6 +169,8 @@ public struct AbastevoRootView: View {
             ContributorsSheetView(viewModel: viewModel)
         case .myContributions:
             MyContributionsSheetView(viewModel: viewModel)
+        case .driverRanking:
+            DriverRankingPage(host: viewModel)
         case .evTripPlanner:
             EvTripPlannerSheetView(viewModel: viewModel)
         case .savedPlaces:
@@ -208,7 +233,7 @@ struct TankFillView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "tankFill.cheapest")).font(.headline)
+            Text(String(localized: "tankFill.cheapest")).font(.titleMedium)
             if let result = viewModel.result {
                 Text(result.station)
                 Text(viewModel.totalText).font(.title)

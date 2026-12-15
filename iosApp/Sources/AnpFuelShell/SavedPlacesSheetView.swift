@@ -55,7 +55,7 @@ public struct SavedPlacesSheetView: View {
                     .disabled(!inventory.hasExportableRecords || operation != nil)
                     if operation != nil { ProgressView() }
                     if let status = message ?? viewModel.savedMapMessage {
-                        Text(status).font(.callout).foregroundStyle(.secondary)
+                        Text(status).font(.bodyMedium).foregroundStyle(.secondary)
                     }
                 }
                 Section(String(localized: "map.saved.places")) {
@@ -81,10 +81,10 @@ public struct SavedPlacesSheetView: View {
                     }
                 }
             }
-            .navigationTitle(String(localized: "map.saved.title"))
+            .pageTitle(String(localized: "map.saved.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
@@ -120,9 +120,9 @@ public struct SavedPlacesSheetView: View {
 
     private func row(title: String, subtitle: String?, selection: SavedMapStore.Selection) -> some View {
         VStack(alignment: .leading) {
-            Text(title).font(.headline)
+            Text(title).font(.titleMedium)
             if let subtitle, !subtitle.isEmpty {
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                Text(subtitle).font(.bodySmall).foregroundStyle(.secondary)
             }
         }
         .swipeActions(edge: .trailing) {

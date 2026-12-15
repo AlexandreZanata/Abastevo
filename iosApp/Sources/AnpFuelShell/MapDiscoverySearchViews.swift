@@ -141,8 +141,7 @@ struct MapDiscoverySearchSheet: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle(String(localized: "android.map_search"))
-            .navigationBarTitleDisplayMode(.inline)
+            .pageTitle(String(localized: "android.map_search"))
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: String(localized: "map.search_prompt"))
             .onSubmit(of: .search, submit)
@@ -156,7 +155,7 @@ struct MapDiscoverySearchSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(String(localized: "android.map_search"), action: submit)
@@ -215,7 +214,7 @@ struct MapDiscoverySearchSheet: View {
             if stations.isCurrent(scope) {
                 if stations.showsLoadedFallback {
                     Text(String(localized: "android.server_station_cached"))
-                        .font(.footnote)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 } else if stations.failure != nil {
                     Button(String(localized: "android.action_retry"), action: submit)
@@ -312,10 +311,10 @@ struct MapDiscoverySearchSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                 if let address, !address.isEmpty, address != title {
-                    Text(address).foregroundStyle(.secondary).font(.subheadline)
+                    Text(address).foregroundStyle(.secondary).font(.bodyMedium)
                 }
                 if let warning {
-                    Text(warning).foregroundStyle(.secondary).font(.footnote)
+                    Text(warning).foregroundStyle(.secondary).font(.bodySmall)
                 }
             }
         } icon: {

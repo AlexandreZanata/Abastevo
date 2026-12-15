@@ -106,7 +106,7 @@ struct LedgerServerAnalysisView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "ledger.server.analysis"))
+        .pageTitle(String(localized: "ledger.server.analysis"))
         .task(id: viewModel.accountDataExportScope?.ownerScope) {
             if viewModel.accountDataExportScope != nil { await ledger.refreshPremiumProof() }
         }
@@ -168,7 +168,7 @@ struct LedgerServerAnalysisView: View {
         Section(String(localized: "ledger.server.reports")) {
             if let generated = result.generatedDate {
                 Text(generated.formatted(date: .abbreviated, time: .shortened))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.bodySmall).foregroundStyle(.secondary)
             }
             LabeledContent(String(localized: "ledger.server.record_count"), value: result.totals.recordCount.formatted())
             LabeledContent(String(localized: "ledger.server.purchase"), value: AbastevoTheme.formatCentavos(result.totals.purchaseCentavos))
@@ -196,7 +196,7 @@ struct LedgerServerAnalysisView: View {
 
     @ViewBuilder private func coverage(_ values: [String: String], title: String) -> some View {
         if !values.isEmpty {
-            Text(title).font(.subheadline.bold())
+            Text(title).font(.titleSmall)
             ForEach(values.keys.sorted(), id: \.self) { id in
                 if let value = values[id] {
                     LabeledContent(vehicleLabel(id), value: LedgerReportedRatio(value).map(ratioText) ?? LedgerCoordinator.reasonLabel(value))
@@ -211,7 +211,7 @@ struct LedgerServerAnalysisView: View {
                 Text(issueLabel(issue)).foregroundStyle(.secondary)
             }
             if result.compatible, let baseline = result.baseline, let current = result.current {
-                Text(String(localized: "ledger.server.consumption")).font(.subheadline.bold())
+                Text(String(localized: "ledger.server.consumption")).font(.titleSmall)
                 LabeledContent(String(localized: "ledger.server.baseline"), value: ratioText(baseline))
                 LabeledContent(String(localized: "ledger.server.current"), value: ratioText(current))
                 if let change = result.changePercent {

@@ -376,7 +376,7 @@ struct PersonalInboxView: View {
                     if model.rows.isEmpty && !model.busy && !model.stale {
                         Section {
                             Label(String(localized: "android.notifications_empty_title"), systemImage: "bell")
-                                .font(.headline)
+                                .font(.titleMedium)
                             Text(String(localized: "android.notifications_empty_hint")).foregroundStyle(.secondary)
                             settings
                         }
@@ -402,10 +402,10 @@ struct PersonalInboxView: View {
                 }
             }
             .privacySensitive()
-            .navigationTitle(String(localized: "android.notifications_screen_title"))
+            .pageTitle(String(localized: "android.notifications_screen_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -517,10 +517,10 @@ private struct PersonalInboxRow: View {
         HStack(alignment: .top) {
             Image(systemName: label.icon).foregroundStyle(AbastevoTheme.accent(colorScheme)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(label.title).font(.headline)
-                Text(label.detail).font(.subheadline)
+                Text(label.title).font(.titleMedium)
+                Text(label.detail).font(.bodyMedium)
                 Text(Date(timeIntervalSince1970: Double(item.created) / 1_000), style: .relative)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.bodySmall).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             if !item.read {

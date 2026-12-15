@@ -529,36 +529,19 @@ public final class PremiumStoreModel: ObservableObject {
 }
 
 struct PremiumEntryButton: View {
-    @Environment(\.colorScheme) private var scheme
     var compact = false
     var guest = false
     let action: () -> Void
 
     var body: some View {
-        let accent = scheme == .dark ? Color(red: 1, green: 0.835, blue: 0.31) : Color(red: 0.478, green: 0.353, blue: 0)
-        let border = scheme == .dark ? Color(red: 0.69, green: 0.541, blue: 0.18) : Color(red: 0.69, green: 0.49, blue: 0)
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: "crown.fill").foregroundStyle(accent).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(compact ? String(localized: "premium.title") : String(localized: "android.premium_entry_title"))
-                        .font(.headline)
-                    if !compact {
-                        Text(guest ? String(localized: "android.premium_vehicle_benefit")
-                                   : String(localized: "android.premium_entry_subtitle"))
-                            .font(.subheadline)
-                    }
-                }
-                Spacer()
-                Image(systemName: "chevron.forward").accessibilityHidden(true)
-            }
-            .foregroundStyle(scheme == .dark ? Color(red: 1, green: 0.902, blue: 0.639) : Color(red: 0.29, green: 0.212, blue: 0))
-            .padding(14)
-            .frame(minHeight: 48)
-            .background(scheme == .dark ? Color(red: 0.227, green: 0.18, blue: 0.039) : Color(red: 1, green: 0.965, blue: 0.839))
-            .abastevoCardOutline(border)
+        GoldEntryCard(
+            title: compact ? String(localized: "premium.title") : String(localized: "android.premium_entry_title"),
+            subtitle: compact ? nil
+                : guest ? String(localized: "android.premium_vehicle_benefit") : String(localized: "android.premium_entry_subtitle"),
+            action: action
+        ) {
+            Image(systemName: "crown.fill").accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -571,7 +554,7 @@ struct PremiumGuestOverview: View {
             List {
                 Section {
                     Label(String(localized: "android.premium_vehicle_benefit"), systemImage: "car")
-                        .font(.title3.bold())
+                        .font(.titleLarge)
                         .accessibilityAddTraits(.isHeader)
                     Text(String(localized: "android.premium_vehicle_benefit_detail"))
                 }
@@ -584,10 +567,10 @@ struct PremiumGuestOverview: View {
                     .buttonStyle(.abastevoFilled)
                 }
             }
-            .navigationTitle(String(localized: "premium.title"))
+            .pageTitle(String(localized: "premium.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
@@ -633,10 +616,10 @@ public struct PremiumStoreSheetView: View {
                     if let privacy = Self.privacyUrl { Link(String(localized: "premium.privacy_policy"), destination: privacy) }
                 }
             }
-            .navigationTitle(String(localized: "premium.title"))
+            .pageTitle(String(localized: "premium.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
             .manageSubscriptionsSheet(isPresented: $model.showManageSheet)
@@ -678,11 +661,11 @@ public struct PremiumStoreSheetView: View {
                         LabeledContent(String(localized: "premium.source"), value: Self.sourceLabel(tier.source))
                         if let until = tier.validUntil, let label = Self.dateLabel(until) {
                             LabeledContent(String(localized: "premium.valid_until"), value: label)
-                                .font(.footnote)
+                                .font(.bodySmall)
                         }
                     }
                 }
-                Text(String(localized: "android.premium_retained")).font(.footnote)
+                Text(String(localized: "android.premium_retained")).font(.bodySmall)
             }
             switch model.phase {
             case .loading:
@@ -702,7 +685,7 @@ public struct PremiumStoreSheetView: View {
             case .restoring:
                 ProgressView(String(localized: "android.premium_restore"))
             case .message(let text):
-                Text(text).font(.subheadline)
+                Text(text).font(.bodyMedium)
             case .idle:
                 EmptyView()
             }
@@ -875,29 +858,29 @@ private struct PremiumPlanCard: View {
         let background = plan.trial ? AbastevoTheme.darkBg : AbastevoTheme.cardBackground(scheme)
         VStack(alignment: .leading, spacing: 12) {
             Label(plan.product.displayName, systemImage: "crown.fill")
-                .font(.headline)
+                .font(.titleMedium)
                 .foregroundStyle(plan.trial ? Color(red: 1, green: 0.835, blue: 0.31) : Color.primary)
                 .accessibilityAddTraits(.isHeader)
             if plan.trial {
                 Text(String(localized: "android.premium_trial_title"))
-                    .font(.largeTitle.bold())
+                    .font(.displaySmall)
                     .foregroundStyle(AbastevoTheme.accentDark)
                     .accessibilityAddTraits(.isHeader)
             }
             Label(String(localized: "android.premium_vehicle_benefit"), systemImage: "car")
-            Text(String(localized: "android.premium_vehicle_benefit_detail")).font(.subheadline)
+            Text(String(localized: "android.premium_vehicle_benefit_detail")).font(.bodyMedium)
             Divider()
             if plan.trial {
                 Text(String(localized: "android.premium_trial_renewal", defaultValue: "Then \(price)"))
-                    .font(.title3.bold())
-                Text(String(localized: "premium.trial_terms")).font(.subheadline)
+                    .font(.titleLarge)
+                Text(String(localized: "premium.trial_terms")).font(.bodyMedium)
             } else {
-                Text(price).font(.title3.bold())
+                Text(price).font(.titleLarge)
             }
-            Text(String(localized: "premium.store_disclosure")).font(.footnote)
+            Text(String(localized: "premium.store_disclosure")).font(.bodySmall)
             Button(action: purchase) {
                 Text(plan.trial ? String(localized: "android.premium_trial_start") : String(localized: "android.premium_store_subscribe"))
-                    .font(.headline)
+                    .font(.titleMedium)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(plan.trial || scheme == .dark ? AbastevoTheme.ink : AbastevoTheme.paper)
             }

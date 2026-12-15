@@ -54,12 +54,12 @@ struct IssuedKeySection: View {
     var body: some View {
         Section {
             Text(warning)
-                .font(.subheadline)
+                .font(.bodyMedium)
             if issued.recoverable {
                 LabeledContent(String(localized: "android.auth_public_name"), value: issued.backup.username)
             } else {
                 Text(String(localized: "android.profile_backup_username", defaultValue: "Username: \(issued.backup.username)"))
-                    .font(.subheadline.bold())
+                    .font(.titleSmall)
             }
             Text(issued.backup.accountKey)
                 .font(.body.monospaced())
@@ -119,7 +119,7 @@ struct AccountCodeJourneyView: View {
                 }
             }
         }
-        .navigationTitle(title)
+        .pageTitle(title)
         .onAppear {
             // Only the first appearance starts the journey; returning from the Apple sheet keeps it.
             if !started {
@@ -144,7 +144,7 @@ struct AccountCodeJourneyView: View {
                     .textContentType(.name)
                     .autocorrectionDisabled()
                 Text(String(localized: "android.auth_name_helper"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             TextField(String(localized: "android.auth_email_label"), text: $access.form.email)
@@ -154,7 +154,7 @@ struct AccountCodeJourneyView: View {
                 .autocorrectionDisabled()
             if journey != .recovery {
                 Text(String(localized: "android.auth_email_helper"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             if !access.codeSent {
@@ -169,7 +169,7 @@ struct AccountCodeJourneyView: View {
     private var codeSection: some View {
         Section {
             Text(String(localized: "android.auth_email_check_inbox"))
-                .font(.subheadline)
+                .font(.bodyMedium)
             TextField(String(localized: "android.auth_code_label"), text: codeBinding)
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
@@ -277,7 +277,7 @@ struct AccountProfileSection: View {
         Section {
             if let profile = access.profile {
                 if !profile.profileComplete && profile.providers.contains(PortableAuth.providerGoogle) {
-                    Text(String(localized: "auth.google.confirm_name")).font(.headline)
+                    Text(String(localized: "auth.google.confirm_name")).font(.titleMedium)
                 }
                 LabeledContent(String(localized: "android.auth_public_name"), value: profile.publicName)
                 NavigationLink {
@@ -358,7 +358,7 @@ struct PublicNameEditView: View {
             }
             AccountAccessErrorSection(error: access.error)
         }
-        .navigationTitle(String(localized: "android.auth_edit_name"))
+        .pageTitle(String(localized: "android.auth_edit_name"))
         .onAppear { access.clearError() }
     }
 }
@@ -499,7 +499,7 @@ struct GoogleSignInControl: View {
                         .frame(width: 20, height: 20)
                         .accessibilityHidden(true)
                     Text(mode == .link ? String(localized: "auth.google.link") : String(localized: "auth.google.continue"))
-                        .font(.subheadline.weight(.medium))
+                        .font(.titleSmall)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -520,9 +520,9 @@ struct GoogleSignInControl: View {
                     .buttonStyle(.borderless)
             }
             if configuration == nil {
-                Text(String(localized: "auth.google.unconfigured")).font(.footnote).foregroundStyle(.secondary)
+                Text(String(localized: "auth.google.unconfigured")).font(.bodySmall).foregroundStyle(.secondary)
             } else if viewModel.isOfflineSimulation || viewModel.snapshot.apiEnvironment != .staging {
-                Text(AccountAccessCopy.message(for: .offline)).font(.footnote).foregroundStyle(.secondary)
+                Text(AccountAccessCopy.message(for: .offline)).font(.bodySmall).foregroundStyle(.secondary)
             } else if let message = browser.message {
                 Text(message).foregroundStyle(.red)
                     .accessibilityFocused($messageFocused)
@@ -530,7 +530,7 @@ struct GoogleSignInControl: View {
                 Button(String(localized: "android.feed_close")) { browser.message = nil }
                     .buttonStyle(.borderless)
             } else if mode == .login || mode == .registration {
-                Text(String(localized: "auth.google.existing_key")).font(.footnote).foregroundStyle(.secondary)
+                Text(String(localized: "auth.google.existing_key")).font(.bodySmall).foregroundStyle(.secondary)
             }
         }
         .onDisappear { browser.stop() }

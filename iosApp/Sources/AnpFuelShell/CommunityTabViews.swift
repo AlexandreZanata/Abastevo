@@ -24,211 +24,283 @@ import UIKit
 #endif
 
 /// Community Tab + Photo Capture & OCR + Forum + Contributors + My Contributions.
+/// B-BR-FOR-01: contributing a price comes first, the forum second, the feed last.
 public struct CommunityRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
+    @State private var showsRules = false
 
     public var body: some View {
         NavigationStack(path: $viewModel.communityPath) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    // B-BR-FOR-01: Contributing a price always comes first, forum second.
-                    contributePriceCard
-                        .padding(.horizontal, 16)
-
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    contributeCard
                     forumCard
-                        .padding(.horizontal, 16)
-
-                    NavigationLink {
-                        CommunityDriverRankingView(host: viewModel)
-                    } label: {
-                        Label(String(localized: "android.drivers_ranking"), systemImage: "trophy")
-                            .frame(maxWidth: .infinity, minHeight: 36)
+                    feedHeading
+                    sortMenu
+                    FuelSelectorMenu(selected: viewModel.snapshot.selectedFuel) { viewModel.selectFuel($0) }
+                    feed
+                    Button { showsRules = true } label: {
+                        HStack(spacing: 8) {
+                            AbIcon("info", size: 18)
+                            Text(String(localized: "android.community_rules_title")).font(.labelLarge)
+                        }
+                        .foregroundStyle(AbastevoTheme.accent(scheme))
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.abastevoOutlined)
-                    .padding(.horizontal, 16)
-
-                    shortcutsRow
-                        .padding(.horizontal, 16)
-
-                    FuelProductChipsBar(
-                        selectedFuel: viewModel.snapshot.selectedFuel,
-                        onSelect: { viewModel.selectFuel($0) }
-                    )
-
-                    feedSection
-                        .padding(.horizontal, 16)
+                    .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
             .abastevoScreen()
-            .refreshable {
-                await viewModel.refreshCityData()
+            .refreshable { await viewModel.refreshCityData() }
+            .alert(String(localized: "android.community_rules_title"), isPresented: $showsRules) {
+                Button(String(localized: "android.feed_close"), role: .cancel) {}
+            } message: {
+                Text([
+                    String(localized: "android.community_rules_body"),
+                    String(localized: "android.community_moderation_body"),
+                    String(localized: "android.community_moderation_appeal"),
+                ].joined(separator: "\n\n"))
             }
         }
     }
 
-    private var contributePriceCard: some View {
-        EnergiaCard {
-            HStack(spacing: 12) {
-                Image(systemName: "camera.viewfinder")
-                    .font(.system(size: 32))
-                    .foregroundStyle(Color.accentColor)
+    private var contributeCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "android.home_hero_contribute"))
-                        .font(.headline)
-                    Text(String(localized: "community.capture_intro"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(String(localized: "android.community_card_contribute_label").uppercased())
+                        .font(.labelSmall)
+                        .foregroundStyle(AbastevoTheme.chromeMuted)
+                    Text(String(localized: "android.feed_contribute_title"))
+                        .font(.titleLarge)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(String(localized: "android.feed_contribute_hint"))
+                        .font(.bodyMedium)
+                        .foregroundStyle(AbastevoTheme.chromeMuted)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                AbIcon("sell_outlined")
+                    .padding(12)
+                    .background(AbastevoTheme.chromeControl, in: Circle())
             }
             Button {
                 IosHaptics.lightTap()
                 viewModel.activeSheet = .capturePrice
             } label: {
-                Text(String(localized: "android.capture_take_photo"))
-                    .font(.subheadline.bold())
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                HStack(spacing: 8) {
+                    AbIcon("add", size: 20)
+                    Text(String(localized: "android.community_action_contribute"))
+                }
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.abastevoFilled)
+            .buttonStyle(.abastevoOnHero)
         }
+        .foregroundStyle(.white)
+        .padding(16)
+        .background(AbastevoTheme.hero(scheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private var forumCard: some View {
-        EnergiaCard {
-            HStack {
+        Button { viewModel.activeSheet = .forumFeed } label: {
+            HStack(spacing: 12) {
+                IconBadge(icon: "forum_outlined", size: 44)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "android.forum_card_title"))
-                        .font(.headline)
-                    Text(String(localized: "community.forum_summary"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(String(localized: "android.forum_card_title")).font(.titleMediumBold)
+                    Text(String(localized: "android.forum_card_description"))
+                        .font(.bodySmall)
+                        .foregroundStyle(AbastevoTheme.muted(scheme))
                 }
-                Spacer()
-                Image(systemName: "bubble.left.and.bubble.right.fill")
-                    .font(.title2)
-                    .foregroundStyle(.tint)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                AbIcon("chevron_right")
             }
-            Button {
-                viewModel.activeSheet = .forumFeed
-            } label: {
-                Text(String(localized: "android.forum_card_cta"))
-                    .frame(maxWidth: .infinity)
+            .foregroundStyle(AbastevoTheme.primary(scheme))
+            .padding(16)
+            .background(AbastevoTheme.cardBackground(scheme))
+            .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(String(localized: "android.forum_card_cta"))
+    }
+
+    private var feedHeading: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "android.feed_prices_title"))
+                    .font(.titleMediumBold)
+                    .accessibilityAddTraits(.isHeader)
+                Text(String(localized: "android.feed_standard_prices"))
+                    .font(.bodySmall)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
             }
-            .buttonStyle(.abastevoOutlined)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { Task { await viewModel.refreshCityData() } } label: {
+                AbIcon("refresh").frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(viewModel.selectedMunicipality == nil)
+            .accessibilityLabel(String(localized: "android.feed_refresh"))
+        }
+        .padding(.trailing, -4)
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Picker(String(localized: "community.sort_order"), selection: $viewModel.feedSortOrder) {
+                ForEach(FeedSortOrder.allCases) { order in
+                    Text(sortTitle(order)).tag(order)
+                }
+            }
+        } label: {
+            SelectorCard(title: sortTitle(viewModel.feedSortOrder)) {
+                AbIcon(viewModel.feedSortOrder == .cheapest ? "trending_down" : "schedule")
+                    .foregroundStyle(AbastevoTheme.primary(scheme))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "community.sort_order"))
+        .accessibilityValue(sortTitle(viewModel.feedSortOrder))
+    }
+
+    private func sortTitle(_ order: FeedSortOrder) -> String {
+        switch order {
+        case .recent: return String(localized: "android.feed_recent")
+        case .cheapest: return String(localized: "android.feed_cheapest")
         }
     }
 
-    private var shortcutsRow: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
-            Button {
-                viewModel.activeSheet = .myContributions
-            } label: {
-                Label(String(localized: "community.my_contributions_count", defaultValue: "My contributions (\(viewModel.identity.items(of: .priceObservation).count.formatted()))"), systemImage: "tray.full.fill")
-                    .font(.caption.bold())
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.abastevoOutlined)
-
-            Button {
-                viewModel.activeSheet = .contributors
-            } label: {
-                Label(String(localized: "community.contributors"), systemImage: "person.2.fill")
-                    .font(.caption.bold())
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.abastevoOutlined)
-        }
-    }
-
-    private var feedSection: some View {
+    @ViewBuilder
+    private var feed: some View {
         let items = viewModel.visibleCommunityFeed
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(String(localized: "community.price_feed", defaultValue: "Price feed — \(viewModel.municipalityLabel)"))
-                    .font(.headline)
-                Spacer()
-                Picker(String(localized: "community.sort_order"), selection: $viewModel.feedSortOrder) {
-                    ForEach(FeedSortOrder.allCases) { order in
-                        Text(order.localizedLabel).tag(order)
-                    }
-                }
-                .pickerStyle(.menu)
+        if viewModel.selectedMunicipality == nil {
+            EmptyStateCard(
+                icon: "location_on_outlined",
+                message: String(localized: "android.feed_choose_city"),
+                hint: String(localized: "android.feed_no_city_hint"),
+                actionLabel: String(localized: "android.feed_choose_city")
+            ) { viewModel.activeSheet = .locationPicker }
+        } else if items.isEmpty && viewModel.communityReadState == .loading {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+        } else if items.isEmpty && viewModel.communityReadState == .unavailable {
+            EmptyStateCard(
+                icon: "cloud_off_outlined",
+                message: String(localized: "android.feed_unavailable"),
+                hint: String(localized: "android.feed_unavailable_hint"),
+                actionLabel: String(localized: "android.feed_retry")
+            ) { Task { await viewModel.refreshCityData() } }
+        } else if items.isEmpty {
+            EmptyStateCard(
+                icon: "sell_outlined",
+                message: String(localized: "android.feed_empty_title"),
+                hint: String(localized: "android.feed_empty_hint"),
+                actionLabel: String(localized: "android.community_action_contribute")
+            ) { viewModel.activeSheet = .capturePrice }
+        } else {
+            if let cachedAt = viewModel.communityCachedAt {
+                Text(viewModel.cachedLabel(cachedAt)).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
             }
+            ForEach(items) { observation in
+                FeedPriceCard(viewModel: viewModel, observation: observation)
+            }
+        }
+        if viewModel.communityPageUnavailable {
+            Text(String(localized: "observation.feed.page_failed"))
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+        if viewModel.isLoadingMoreCommunity {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if viewModel.nextCommunityCursor != nil {
+            Button { Task { await viewModel.loadMoreCommunity() } } label: {
+                Text(String(localized: "android.feed_load_more")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.abastevoOutlined)
+        }
+    }
+}
 
-            if viewModel.selectedMunicipality == nil {
-                Button(String(localized: "android.feed_choose_city")) { viewModel.activeSheet = .locationPicker }
-                    .buttonStyle(.abastevoOutlined)
-            } else if items.isEmpty && viewModel.communityReadState == .loading {
-                ProgressView(String(localized: "observation.feed.loading"))
-            } else if items.isEmpty && viewModel.communityReadState == .unavailable {
-                Text(String(localized: "observation.feed.unavailable"))
-                    .foregroundStyle(.secondary)
-            } else if items.isEmpty {
-                EnergiaCard {
-                    Text(String(localized: "community.fuel_empty", defaultValue: "No community observations for \(viewModel.snapshot.selectedFuel.localizedName) yet."))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Button(String(localized: "android.home_hero_contribute")) {
-                        viewModel.activeSheet = .capturePrice
+/// One community price. The whole card opens its station; the action below opens the price's votes.
+private struct FeedPriceCard: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    @Environment(\.colorScheme) private var scheme
+    let observation: CommunityPriceObservation
+
+    private var station: StationRecord? {
+        viewModel.stations.first { $0.id == observation.stationId }
+    }
+
+    private var observedAt: String {
+        let date = Date(timeIntervalSince1970: TimeInterval(observation.observedEpochSeconds))
+        return date.formatted(.dateTime.day().month(.abbreviated)) + " · " + date.formatted(date: .omitted, time: .shortened)
+    }
+
+    var body: some View {
+        EnergiaCard {
+            Button { if let station { viewModel.selectedStation = station } } label: {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(observation.stationName).font(.titleSmall)
+                            if let address = station?.address, !address.isEmpty {
+                                Text(address).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
+                            }
+                            Text(String(localized: "android.feed_community_source") + " · " + observedAt)
+                                .font(.bodySmall)
+                                .foregroundStyle(AbastevoTheme.muted(scheme))
+                        }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if station != nil { AbIcon("chevron_right", size: 20) }
                     }
-                    .font(.subheadline.bold())
-                }
-            } else {
-                ForEach(items) { obs in
-                    EnergiaCard {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(obs.stationName).font(.headline)
-                                Text("\(obs.product.localizedName) · \(obs.condition.localizedLabel)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                HStack(spacing: 8) {
-                                    Text(obs.observedAtLabel).font(.caption2).foregroundStyle(.secondary)
-                                    if obs.hasPhotoEvidence {
-                                        Label(String(localized: "community.with_photo"), systemImage: "photo")
-                                            .font(.caption2)
-                                            .foregroundStyle(Color.accentColor)
-                                    }
+                    RowDivider()
+                    HStack(spacing: 12) {
+                        FuelIcon(observation.product, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(observation.product.localizedName).font(.bodyMedium)
+                                ConfirmationBadge(count: Int64(observation.confirmations))
+                            }
+                            Text(AbastevoTheme.formatBrlMilli(observation.amountMilli))
+                                .font(.headlineSmall)
+                                .foregroundStyle(AbastevoTheme.fuelColor(observation.product, colorScheme: scheme))
+                            Text(observation.product.communityUnitLabel + " · " + observation.condition.localizedLabel)
+                                .font(.bodySmall)
+                                .foregroundStyle(AbastevoTheme.muted(scheme))
+                            if observation.hasPhotoEvidence {
+                                HStack(spacing: 4) {
+                                    AbIcon("photo_camera_outlined", size: 16)
+                                    Text(String(localized: "community.with_photo")).font(.bodySmall)
                                 }
+                                .foregroundStyle(AbastevoTheme.accent(scheme))
                             }
-                            Spacer()
-                            Text(AbastevoTheme.formatBrlMilli(obs.amountMilli))
-                                .font(.title3.bold())
                         }
-                        Label(String(localized: "community.confirmation_count", defaultValue: "Confirmations: \(obs.confirmations.formatted())"), systemImage: "hand.thumbsup")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        if let contribution = obs.contribution, viewModel.communityCachedAt == nil {
-                            NavigationLink {
-                                CommunityObservationActionsView(
-                                    viewModel: viewModel, observation: obs, reference: contribution,
-                                    origin: viewModel.snapshot.apiEnvironment.origin
-                                )
-                            } label: {
-                                Text(String(localized: "observation.actions.open"))
-                            }
-                            .buttonStyle(.abastevoOutlined)
-                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
+                .foregroundStyle(AbastevoTheme.primary(scheme))
+                .contentShape(Rectangle())
             }
-            if viewModel.communityPageUnavailable {
-                Text(String(localized: "observation.feed.page_failed"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            if viewModel.nextCommunityCursor != nil {
-                Button(String(localized: "observation.feed.more")) {
-                    Task { await viewModel.loadMoreCommunity() }
+            .buttonStyle(.plain)
+            .allowsHitTesting(station != nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(station == nil ? "" : String(localized: "android.feed_station_detail"))
+            if let contribution = observation.contribution, viewModel.communityCachedAt == nil {
+                NavigationLink {
+                    CommunityObservationActionsView(
+                        viewModel: viewModel, observation: observation, reference: contribution,
+                        origin: viewModel.snapshot.apiEnvironment.origin
+                    )
+                } label: {
+                    Text(String(localized: "observation.actions.open")).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.abastevoOutlined)
-                .disabled(viewModel.isLoadingMoreCommunity)
-                if viewModel.isLoadingMoreCommunity {
-                    ProgressView(String(localized: "observation.feed.loading"))
-                }
             }
         }
     }
@@ -317,10 +389,10 @@ public struct CapturePriceSheetView: View {
                 }
             }
             .privacySensitive()
-            .navigationTitle(String(localized: "android.capture_screen_title"))
+            .pageTitle(String(localized: "android.capture_screen_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) {
+                    PageBackButton {
                         if hasDraft { showDiscard = true }
                         else {
                             changeStation()
@@ -355,7 +427,7 @@ public struct CapturePriceSheetView: View {
                 if let preview { CaptureCropSheet(image: preview, read: reread) }
             }
             #endif
-            .sheet(isPresented: $showCity) {
+            .fullScreenCover(isPresented: $showCity) {
                 LocationPickerSheetView(viewModel: viewModel)
             }
             #if os(iOS) && canImport(AVFoundation)
@@ -507,7 +579,7 @@ public struct CapturePriceSheetView: View {
 
     private func distance(_ match: NearbyStationMatch) -> some View {
         Text(String(localized: "android.capture_nearby_distance", defaultValue: "~\(Int(match.distanceMeters.rounded()).formatted()) m away"))
-            .font(.footnote)
+            .font(.bodySmall)
     }
 
     private func cancelLookup() {
@@ -562,7 +634,7 @@ public struct CapturePriceSheetView: View {
             if recoveredDraft != nil {
                 Label(String(localized: "capture.recover_body"), systemImage: "camera")
             }
-            Text(String(localized: "capture.photo_tip")).font(.footnote).foregroundStyle(.secondary)
+            Text(String(localized: "capture.photo_tip")).font(.bodySmall).foregroundStyle(.secondary)
             #if os(iOS) && canImport(AVFoundation)
             Button {
                 showCamera = true
@@ -609,12 +681,12 @@ public struct CapturePriceSheetView: View {
             }
             #endif
             if evidenceExpired {
-                Text(String(localized: "community.photo.grantInvalid")).font(.footnote)
+                Text(String(localized: "community.photo.grantInvalid")).font(.bodySmall)
             } else if let evidence {
                 Text(String(localized: "capture.evidence_photo", defaultValue: "Photo authorized as evidence (\((evidence.bytes.count / 1024).formatted()) KiB). It will be compressed without metadata and expires after 24 hours."))
-                    .font(.footnote)
+                    .font(.bodySmall)
             } else if hasPhoto {
-                Text(String(localized: "capture.local_photo")).font(.footnote)
+                Text(String(localized: "capture.local_photo")).font(.bodySmall)
             }
             if hasPhoto {
                 Button(String(localized: "android.vehicle_remove_photo"), role: .destructive) { clearReading(keepPrice: true) }
@@ -630,14 +702,14 @@ public struct CapturePriceSheetView: View {
             let offers = suggestions.rows.filter { review.available($0.amountMilli) }
             let unknown = suggestions.orphans.filter { review.available($0) }
             if !offers.isEmpty {
-                Text(String(localized: "capture.suggestions")).font(.footnote)
+                Text(String(localized: "capture.suggestions")).font(.bodySmall)
                 ForEach(offers, id: \.product) { row in
                     let product = FuelProduct.fromOcr(row.product)
                     Button {
                         review.assign(row.amountMilli, to: product)
                     } label: {
                         VStack(alignment: .leading) {
-                            Text(product.localizedName).font(.headline)
+                            Text(product.localizedName).font(.titleMedium)
                             Text(AbastevoTheme.formatBrlMilli(row.amountMilli))
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -647,10 +719,10 @@ public struct CapturePriceSheetView: View {
                 }
             }
             if !unknown.isEmpty {
-                Text(String(localized: "capture.unassigned")).font(.footnote)
+                Text(String(localized: "capture.unassigned")).font(.bodySmall)
                 ForEach(unknown, id: \.self) { value in
                     VStack(alignment: .leading) {
-                        Text(AbastevoTheme.formatBrlMilli(value)).font(.headline.monospacedDigit())
+                        Text(AbastevoTheme.formatBrlMilli(value)).font(.titleMedium.monospacedDigit())
                         Menu {
                             ForEach(FuelProduct.allCases.filter { review.text($0).isEmpty }) { product in
                                 Button(product.localizedName) { review.assign(value, to: product) }
@@ -665,7 +737,7 @@ public struct CapturePriceSheetView: View {
                     }
                 }
             } else if suggestions.rows.isEmpty && suggestions.orphans.isEmpty {
-                Text(String(localized: "capture.read_failed")).font(.footnote)
+                Text(String(localized: "capture.read_failed")).font(.bodySmall)
             }
         }
     }
@@ -718,7 +790,7 @@ public struct CapturePriceSheetView: View {
         let text = review.text(product)
         let code = PortableMoney.code(of: PortableMoney.canonicalUserInput(text))
         return VStack(alignment: .leading, spacing: 6) {
-            Text(product.localizedName + " · " + product.shortUnitLabel).font(.headline)
+            Text(product.localizedName + " · " + product.shortUnitLabel).font(.titleMedium)
             TextField(String(localized: "capture.price_example", defaultValue: "For example: \(input(5_899))"), text: Binding(
                 get: { review.text(product) }, set: { review.edit(product, text: $0) }
             ))
@@ -727,7 +799,7 @@ public struct CapturePriceSheetView: View {
             #if os(iOS)
             .keyboardType(.decimalPad)
             #endif
-            if !text.isEmpty { Text(priceValidationLabel(code)).font(.caption) }
+            if !text.isEmpty { Text(priceValidationLabel(code)).font(.bodySmall) }
             HStack {
                 if !review.additional.isEmpty {
                     Menu {
@@ -760,7 +832,7 @@ public struct CapturePriceSheetView: View {
             .buttonStyle(.abastevoOutlined)
             if let risk = viewModel.lastLocationRisk {
                 Text(String(localized: "capture.location_status", defaultValue: "Status: \(locationLabel(risk.verdict)) · Accuracy: \(locationLabel(risk.accuracy)) · Freshness: \(locationLabel(risk.freshness))"))
-                    .font(.caption)
+                    .font(.bodySmall)
             }
         }
     }
@@ -776,7 +848,7 @@ public struct CapturePriceSheetView: View {
                         ForEach(review.products, id: \.self) { product in
                             if let amount = amounts[product] {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(product.localizedName).font(.headline)
+                                    Text(product.localizedName).font(.titleMedium)
                                     Text(AbastevoTheme.formatBrlMilli(amount) + " / " + product.shortUnitLabel)
                                 }
                                 .accessibilityElement(children: .combine)
@@ -800,7 +872,7 @@ public struct CapturePriceSheetView: View {
                 }
             }
             .privacySensitive()
-            .navigationTitle(String(localized: "capture.review"))
+            .pageTitle(String(localized: "capture.review"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { showReview = false }
@@ -1088,11 +1160,11 @@ private struct CaptureStationLabel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(station.name).font(.headline)
-            if !station.address.isEmpty { Text(station.address).font(.subheadline) }
-            if !station.neighborhood.isEmpty { Text(station.neighborhood).font(.footnote) }
+            Text(station.name).font(.titleMedium)
+            if !station.address.isEmpty { Text(station.address).font(.bodyMedium) }
+            if !station.neighborhood.isEmpty { Text(station.neighborhood).font(.bodySmall) }
             if let cnpj = BrazilianCNPJ.normalized(station.cnpj) {
-                Text(String(localized: "station.price.tax_id", defaultValue: "CNPJ: \(cnpj)")).font(.caption)
+                Text(String(localized: "station.price.tax_id", defaultValue: "CNPJ: \(cnpj)")).font(.bodySmall)
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -1143,7 +1215,7 @@ private struct ResumeCaptureSheet: View {
                 }
             }
             .privacySensitive()
-            .navigationTitle(String(localized: "capture.recover_title"))
+            .pageTitle(String(localized: "capture.recover_title"))
             .interactiveDismissDisabled()
             .task(id: retry) {
                 loading = true
@@ -1177,7 +1249,7 @@ private struct CaptureReviewReceipts: View {
                     if let price = latest.price {
                         Text(price.product.localizedName + " · " + AbastevoTheme.formatBrlMilli(price.amountMilli))
                     }
-                    Text(IdentityCoordinator.statusLabel(for: latest)).font(.headline)
+                    Text(IdentityCoordinator.statusLabel(for: latest)).font(.titleMedium)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -1218,8 +1290,8 @@ private struct CaptureStationPicker: View {
                 }
             }
             Section {
-                Text(viewModel.municipalityLabel).font(.headline)
-                Text(String(localized: "capture.verify_station")).font(.footnote)
+                Text(viewModel.municipalityLabel).font(.titleMedium)
+                Text(String(localized: "capture.verify_station")).font(.bodySmall)
                 Picker(String(localized: "android.capture_choose_title"), selection: $nearby) {
                     Text(String(localized: "android.capture_by_name")).tag(false)
                     Text(String(localized: "android.capture_around")).tag(true)
@@ -1244,7 +1316,7 @@ private struct CaptureStationPicker: View {
                 directory(lookup.scope)
             }
         }
-        .navigationTitle(String(localized: "android.capture_choose_title"))
+        .pageTitle(String(localized: "android.capture_choose_title"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -1300,7 +1372,7 @@ private struct CaptureStationPicker: View {
         } else if stations.isEmpty {
             Text(String(localized: "explore.stations.no_match"))
         } else if let cached = viewModel.directoryCachedAt {
-            Text(viewModel.cachedLabel(cached)).font(.footnote)
+            Text(viewModel.cachedLabel(cached)).font(.bodySmall)
         }
         ForEach(tooShort ? [] : stations) { station in
             row(station, scope: scope)
@@ -1332,7 +1404,7 @@ private struct CaptureStationPicker: View {
                     CaptureStationLabel(station: station)
                     if let distance {
                         Text(String(localized: "android.capture_nearby_distance", defaultValue: "~\(Int(distance.rounded()).formatted()) m away"))
-                            .font(.footnote)
+                            .font(.bodySmall)
                     }
                 }
             }
@@ -1362,7 +1434,7 @@ private struct CaptureStationDetails: View {
                 Text(String(localized: "station.dossier.not_found"))
             }
         }
-        .navigationTitle(String(localized: "android.capture_station_details"))
+        .pageTitle(String(localized: "android.capture_station_details"))
         .task(id: station.id) { await dossier.load(station, on: viewModel) }
     }
 }
@@ -1393,7 +1465,7 @@ private struct CaptureCropSheet: View {
                             }
                         }
                         .opacity(phase == .active ? 1 : 0)
-                    Text(String(localized: "capture.crop_note")).font(.footnote)
+                    Text(String(localized: "capture.crop_note")).font(.bodySmall)
                     edge(String(localized: "capture.crop_left"), value: $left, range: 0...max(0, right - 0.10))
                     edge(String(localized: "capture.crop_right"), value: $right, range: min(1, left + 0.10)...1)
                     edge(String(localized: "capture.crop_top"), value: $top, range: 0...max(0, bottom - 0.10))
@@ -1411,7 +1483,7 @@ private struct CaptureCropSheet: View {
                 .padding()
             }
             .privacySensitive()
-            .navigationTitle(String(localized: "capture.crop"))
+            .pageTitle(String(localized: "capture.crop"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -1422,7 +1494,7 @@ private struct CaptureCropSheet: View {
 
     private func edge(_ name: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
         VStack(alignment: .leading) {
-            Text(name).font(.caption)
+            Text(name).font(.bodySmall)
             Slider(value: Binding(
                 get: { value.wrappedValue },
                 set: { value.wrappedValue = min(max($0, range.lowerBound), range.upperBound) }
@@ -1541,7 +1613,7 @@ private struct BoardCameraView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Text(station.name).font(.headline)
+                Text(station.name).font(.titleMedium)
                 Spacer()
                 Button(String(localized: "android.action_cancel")) {
                     invalidate()
@@ -1565,7 +1637,7 @@ private struct BoardCameraView: View {
                     .accessibilityLabel(String(localized: "capture.photo_tip"))
                 ScrollView {
                     VStack(spacing: 8) {
-                        if let error { Text(error).font(.footnote) }
+                        if let error { Text(error).font(.bodySmall) }
                         Button {
                             takePhoto(localOnly: false)
                         } label: {
@@ -1925,10 +1997,10 @@ public struct ForumFeedSheetView: View {
                                 ForumPostDetailView(viewModel: viewModel, post: post)
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(post.title).font(.headline)
-                                    Text(postLabel(post.kind)).font(.caption).foregroundStyle(.secondary)
+                                    Text(post.title).font(.titleMedium)
+                                    Text(postLabel(post.kind)).font(.bodySmall).foregroundStyle(.secondary)
                                     if let excerpt = post.excerpt {
-                                        Text(excerpt).font(.caption).lineLimit(2)
+                                        Text(excerpt).font(.bodySmall).lineLimit(2)
                                     }
                                 }
                             }
@@ -1977,17 +2049,17 @@ public struct ForumFeedSheetView: View {
                                         Text(comment.body)
                                     }
                                 }
-                                .navigationTitle(String(localized: "forum.local_draft"))
+                                .pageTitle(String(localized: "forum.local_draft"))
                             }
                         }
                     }
                 }
             }
-            .navigationTitle(String(localized: "android.forum_screen_title"))
+            .pageTitle(String(localized: "android.forum_screen_title"))
             .searchable(text: $searchText, prompt: Text(String(localized: "forum.search.loaded_posts")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
                 if !categories.isEmpty {
                     ToolbarItem(placement: .primaryAction) {
@@ -1997,7 +2069,7 @@ public struct ForumFeedSheetView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showNewDraft) {
+            .fullScreenCover(isPresented: $showNewDraft) {
                 ForumNewTopicSheetView(viewModel: viewModel, categories: categories)
             }
             .sheet(isPresented: $showFilters) {
@@ -2159,7 +2231,7 @@ public struct ForumPostDetailView: View {
         List {
             if hidePost {
                 Section {
-                    Text(String(localized: "android.safety_topic_hidden_title")).font(.headline)
+                    Text(String(localized: "android.safety_topic_hidden_title")).font(.titleMedium)
                     Text(String(localized: "android.safety_topic_hidden_message")).foregroundStyle(.secondary)
                 }
             } else {
@@ -2190,7 +2262,7 @@ public struct ForumPostDetailView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "android.forum_detail_title"))
+        .pageTitle(String(localized: "android.forum_detail_title"))
         .task(id: viewModel.forumScreenScope) {
             editing = nil
             removing = nil
@@ -2249,9 +2321,9 @@ public struct ForumPostDetailView: View {
     private var postSection: some View {
         Section {
             if let detail = discussion.detail {
-                Text(post.title).font(.title3.bold())
+                Text(post.title).font(.titleLarge)
                 if let alias = post.publicAlias {
-                    Text(alias).font(.caption).foregroundStyle(.secondary)
+                    Text(alias).font(.bodySmall).foregroundStyle(.secondary)
                 }
                 if let body = detail.bodyText {
                     Text(body)
@@ -2353,8 +2425,8 @@ public struct ForumPostDetailView: View {
             }
         } else if let preview = parent.topReply?.comment, commentIsVisible(preview) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(preview.publicAlias).font(.caption.bold())
-                Text(preview.bodyText).font(.caption).lineLimit(2)
+                Text(preview.publicAlias).font(.labelMedium)
+                Text(preview.bodyText).font(.bodySmall).lineLimit(2)
             }
             .padding(.leading, 16)
         }
@@ -2368,7 +2440,7 @@ public struct ForumPostDetailView: View {
 
     private func commentRow(_ comment: ForumPublicComment) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(comment.publicAlias).font(.caption.bold())
+            Text(comment.publicAlias).font(.labelMedium)
             Text(comment.bodyText)
             reactionBar(to: .comment(comment.id), counts: comment.reactionCounts)
             HStack {
@@ -2491,7 +2563,7 @@ private struct ForumEditCommentSheet: View {
                 .disabled(target == nil || discussion.isWriting || discussion.pendingNeedsReview
                           || !PortableText.isValidComment(text))
             }
-            .navigationTitle(String(localized: "android.forum_edit_dialog_title"))
+            .pageTitle(String(localized: "android.forum_edit_dialog_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -2522,11 +2594,11 @@ public struct ForumNewTopicSheetView: View {
                 TextField(String(localized: "forum.body_hint"), text: $bodyText, axis: .vertical)
                     .lineLimit(4...8)
                 Text(String(localized: "forum.moderation_notice"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 if viewModel.currentAccountIdOrNil == nil {
                     Text(String(localized: "forum.topic_draft"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
                 if let errorText {
@@ -2543,7 +2615,7 @@ public struct ForumNewTopicSheetView: View {
                 .disabled(categoryCode.isEmpty)
             }
             .onAppear { categoryCode = categories.first?.code ?? "" }
-            .navigationTitle(String(localized: "android.forum_new_topic"))
+            .pageTitle(String(localized: "android.forum_new_topic"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -2575,19 +2647,19 @@ public struct MyContributionsSheetView: View {
                     Section(String(localized: "community.old_drafts")) {
                         ForEach(viewModel.snapshot.myContributions) { entry in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(entry.stationName).font(.headline)
+                                Text(entry.stationName).font(.titleMedium)
                                 Text("\(entry.product.localizedName) · \(AbastevoTheme.formatBrlMilli(entry.amountMilli))")
-                                    .font(.caption)
+                                    .font(.bodySmall)
                                     .foregroundStyle(.secondary)
                             }
                         }
                     }
                 }
             }
-            .navigationTitle(String(localized: "android.profile_contributions_section"))
+            .pageTitle(String(localized: "android.profile_contributions_section"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
             .task {

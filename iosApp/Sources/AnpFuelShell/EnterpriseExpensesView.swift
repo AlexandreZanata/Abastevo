@@ -50,10 +50,10 @@ struct EnterpriseExpensesView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 EnterpriseExpenseSummary(fact: fact, values: fact.values)
-                                Text(EnterpriseCoordinator.statusLabel(item)).font(.caption)
+                                Text(EnterpriseCoordinator.statusLabel(item)).font(.bodySmall)
                                 ForEach(snapshot.attachments.filter { item.ownsExpenseReceipt($0) }) { photo in
                                     Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: item.holdsOrphanCost))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.bodySmall).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -66,7 +66,7 @@ struct EnterpriseExpensesView: View {
                 Text(String(localized: "android.enterprise_expenses_unavailable")).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_expenses_title"))
+        .pageTitle(String(localized: "android.enterprise_expenses_title"))
     }
 }
 
@@ -115,7 +115,7 @@ private struct EnterpriseExpenseFields: View {
         TextField(String(localized: "android.enterprise_expenses_company"), text: $draft.company)
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("enterprise-expense-company")
-        Text(String(localized: "android.enterprise_expenses_company_hint")).font(.caption).foregroundStyle(.secondary)
+        Text(String(localized: "android.enterprise_expenses_company_hint")).font(.bodySmall).foregroundStyle(.secondary)
         Picker(String(localized: "android.enterprise_expenses_payer"), selection: $draft.payer) {
             Text(verbatim: "—").tag(nil as EnterpriseExpensePayer?)
             Text(String(localized: "android.enterprise_expenses_payer_company")).tag(Optional(EnterpriseExpensePayer.company))
@@ -130,9 +130,9 @@ private struct EnterpriseExpenseSummary: View {
     let values: EnterpriseExpenseValues
 
     var body: some View {
-        Text(EnterpriseCoordinator.categoryLabel(values.category)).font(.headline)
+        Text(EnterpriseCoordinator.categoryLabel(values.category)).font(.titleMedium)
         if let time = EnterpriseValues.parseInstantMillis(fact.occurredAt) {
-            Text(EnterpriseLabels.dateTime(millis: time)).font(.subheadline).foregroundStyle(.secondary)
+            Text(EnterpriseLabels.dateTime(millis: time)).font(.bodyMedium).foregroundStyle(.secondary)
         }
         Text(String(format: String(localized: "android.enterprise_expenses_amounts"), locale: Locale.current,
                     EnterpriseExpenseValues.reais(values.paid),
@@ -173,7 +173,7 @@ private struct EnterpriseExpenseView: View {
                 Text(String(localized: "android.enterprise_expenses_unavailable"))
             }
         }
-        .navigationTitle(operationId == nil ? String(localized: "android.enterprise_expenses_form_title")
+        .pageTitle(operationId == nil ? String(localized: "android.enterprise_expenses_form_title")
                          : String(localized: "android.enterprise_expenses_open"))
         .onChange(of: enterprise.active) { _, active in
             if active != company {
@@ -273,13 +273,13 @@ private struct EnterpriseExpenseDetail: View {
             if let snapshot, let item = snapshot.queue.first(where: { $0.id == operationId && $0.kind == .expense }),
                let fact = item.expenseFact(partition: company.partition, enrollment: company.enrollment) {
                 Section {
-                    if let notice { Text(notice).font(.footnote) }
+                    if let notice { Text(notice).font(.bodySmall) }
                     EnterpriseExpenseSummary(fact: fact, values: visible?.values ?? fact.values)
                     let payer = visible?.values.payer ?? fact.values.payer
                     Text(payer == .company ? String(localized: "android.enterprise_expenses_payer_company")
                          : String(localized: "android.enterprise_expenses_payer_employee"))
-                    if item.requestedCostTrip { Text(String(localized: "android.enterprise_cost_trip_requested")).font(.caption) }
-                    Text(EnterpriseCoordinator.statusLabel(item)).font(.caption).foregroundStyle(.secondary)
+                    if item.requestedCostTrip { Text(String(localized: "android.enterprise_cost_trip_requested")).font(.bodySmall) }
+                    Text(EnterpriseCoordinator.statusLabel(item)).font(.bodySmall).foregroundStyle(.secondary)
                 }
                 reviewSection(item, current: current, visible: visible, correcting: correcting)
                 receiptSection(item, snapshot: snapshot, correcting: correcting)
@@ -322,7 +322,7 @@ private struct EnterpriseExpenseDetail: View {
     ) -> some View {
         Section {
             Text(label(item.status, state: visible?.state))
-                .font(.headline).accessibilityIdentifier("enterprise-expense-review")
+                .font(.titleMedium).accessibilityIdentifier("enterprise-expense-review")
             if let visible {
                 Text(String(format: String(localized: "android.enterprise_expenses_review_version"),
                             locale: Locale.current, visible.revision))
@@ -333,9 +333,9 @@ private struct EnterpriseExpenseDetail: View {
                         .accessibilityIdentifier("enterprise-expense-review-reason")
                 }
             } else if item.status == .accepted {
-                Text(String(localized: "android.enterprise_expenses_review_original")).font(.footnote)
+                Text(String(localized: "android.enterprise_expenses_review_original")).font(.bodySmall)
             }
-            Text(String(localized: "android.enterprise_expenses_decided_by_company")).font(.footnote).foregroundStyle(.secondary)
+            Text(String(localized: "android.enterprise_expenses_decided_by_company")).font(.bodySmall).foregroundStyle(.secondary)
             if item.status == .accepted {
                 if let current {
                     if enterprise.isOfflineProbe() {

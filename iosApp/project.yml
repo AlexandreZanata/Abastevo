@@ -39,6 +39,24 @@ targets:
       - path: App/PrivacyInfo.xcprivacy
       - path: App/InfoPlist.xcstrings
         buildPhase: resources
+      - path: ../app/src/main/res/font/manrope_medium.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/manrope_semibold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/manrope_bold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/manrope_extrabold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/source_sans_3_regular.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/source_sans_3_semibold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/source_sans_3_bold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/OFL-Manrope.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/OFL-Source-Sans-3.txt
+        buildPhase: resources
       - path: ../data/src/main/assets/ibge_municipalities.json
         buildPhase: resources
     dependencies:

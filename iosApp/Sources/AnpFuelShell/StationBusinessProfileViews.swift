@@ -33,7 +33,7 @@ struct StationBusinessProfileCard: View {
         if let key {
             EnergiaCard {
                 Text(String(localized: "android.station_profile_title"))
-                    .font(.headline)
+                    .font(.titleMedium)
                     .accessibilityAddTraits(.isHeader)
                 if pending { ProgressView() }
                 if let profile, key.sameStation(as: loadedKey) {
@@ -43,12 +43,12 @@ struct StationBusinessProfileCard: View {
                          : currentBadge
                             ? String(localized: "android.station_profile_verified")
                             : String(localized: "android.station_profile_unclaimed"))
-                        .font(.subheadline.bold())
+                        .font(.titleSmall)
                     if currentBadge, let source = profile.operatorSource {
-                        Text(sourceLabel(source)).font(.caption).foregroundStyle(.secondary)
+                        Text(sourceLabel(source)).font(.bodySmall).foregroundStyle(.secondary)
                     }
                     Text(String(localized: "android.station_profile_representation_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.bodySmall).foregroundStyle(.secondary)
                     if profile.business.isEmpty {
                         Text(String(localized: "android.station_profile_empty"))
                             .foregroundStyle(.secondary)
@@ -73,7 +73,7 @@ struct StationBusinessProfileCard: View {
             .onChange(of: key) { old, next in
                 if !next.sameStation(as: old) || next.offline { showOwner = false }
             }
-            .sheet(isPresented: $showOwner) {
+            .fullScreenCover(isPresented: $showOwner) {
                 StationRepresentationSheet(viewModel: viewModel, stationId: key.stationId, fuel: fuel)
             }
         }
@@ -528,7 +528,7 @@ private struct StationRepresentationSheet: View {
                                 Text(role.title).tag(role)
                             }
                         }
-                        Text(String(localized: "android.station_claim_scopes")).font(.caption)
+                        Text(String(localized: "android.station_claim_scopes")).font(.bodySmall)
                         Button(String(localized: "android.station_claim_open")) { Task { await model.openClaim() } }
                     }
                     .disabled(model.busy)
@@ -554,11 +554,11 @@ private struct StationRepresentationSheet: View {
                     }
                 }
             }
-            .navigationTitle(String(localized: "android.station_claim_title"))
+            .pageTitle(String(localized: "android.station_claim_title"))
             .navigationDestination(isPresented: $showManagement) { StationManagementView(model: model) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }
@@ -572,7 +572,7 @@ private struct StationRepresentationSheet: View {
             await model.refresh()
         }
         .onDisappear { model.clearPrivateState() }
-        .sheet(isPresented: $showSignIn) { AuthSheetView(viewModel: viewModel) }
+        .fullScreenCover(isPresented: $showSignIn) { AuthSheetView(viewModel: viewModel) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
             guard let target = importClaim else { return }
             importClaim = nil
@@ -592,7 +592,7 @@ private struct StationRepresentationSheet: View {
         Section(claim.state.title) {
             if claim.canSupplyProof(at: Date()) && !model.proofUnavailable {
                 Text(String(localized: "android.station_claim_privacy"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 Text(String(localized: "android.station_claim_export_help"))
                 Text(verbatim: claim.declaration)
@@ -637,7 +637,7 @@ private struct StationManagementView: View {
         Form {
             Section {
                 Text(String(localized: "android.station_management_server"))
-                Text(String(localized: "android.station_management_canonical")).font(.caption)
+                Text(String(localized: "android.station_management_canonical")).font(.bodySmall)
                 if model.busy { ProgressView() }
                 if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
                 if !model.busy && model.managementScopes.isEmpty {
@@ -653,7 +653,7 @@ private struct StationManagementView: View {
                             .lineLimit(1...5)
                     }
                     if !model.changed.isEmpty && !StationRepresentationRules.validateBusinessFields(model.changed) {
-                        Text(String(localized: "android.station_management_invalid")).font(.caption).foregroundStyle(.secondary)
+                        Text(String(localized: "android.station_management_invalid")).font(.bodySmall).foregroundStyle(.secondary)
                     }
                     Button(String(localized: "android.station_management_save")) { Task { await model.save() } }
                         .disabled(!StationRepresentationRules.validateBusinessFields(model.changed))
@@ -669,14 +669,14 @@ private struct StationManagementView: View {
                         .lineLimit(2...5)
                     let count = PortableText.countScalars(PortableText.normalize(model.reply))
                     Text(String(localized: "android.station_management_reply_count", defaultValue: "\(count) / 280 characters"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.bodySmall).foregroundStyle(.secondary)
                     Button(String(localized: "android.station_management_publish")) { Task { await model.sendReply() } }
                         .disabled(!PortableText.isValidComment(model.reply))
                 }
                 .disabled(!model.canReply)
             }
         }
-        .navigationTitle(String(localized: "android.station_management_title"))
+        .pageTitle(String(localized: "android.station_management_title"))
         .task { await model.refreshManagement() }
     }
 

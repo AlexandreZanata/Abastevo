@@ -1679,6 +1679,7 @@ public enum PublicReadState: Equatable {
 }
 
 public enum AppModalSheet: String, Identifiable {
+    case stations
     case locationPicker
     case weekPicker
     case priceHistory
@@ -1691,6 +1692,7 @@ public enum AppModalSheet: String, Identifiable {
     case forumFeed
     case contributors
     case myContributions
+    case driverRanking
     case evTripPlanner
     case savedPlaces
     case mapDownloads

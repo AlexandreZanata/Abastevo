@@ -65,8 +65,10 @@ struct OfficialOccurrenceExplorerView: View {
                     currentResults
                 }
             }
-            .navigationTitle(String(localized: "android.occurrence_title"))
-            .toolbar { Button(String(localized: "android.feed_close")) { dismiss() } }
+            .pageTitle(String(localized: "android.occurrence_title"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+            }
             .task(id: request) { await load() }
             .refreshable { await load() }
             .sheet(isPresented: $showingFilters) {
@@ -131,10 +133,10 @@ struct OfficialOccurrenceExplorerView: View {
         if !stations.isEmpty {
             Section(String(localized: "quality.occurrences.stations")) {
                 Text(String(localized: "android.occurrence_company_note"))
-                    .font(.footnote)
+                    .font(.bodySmall)
                 ForEach(stations) { station in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(station.displayName).font(.headline)
+                        Text(station.displayName).font(.titleMedium)
                         Text([station.municipality, station.state].compactMap { $0 }.joined(separator: ", "))
                             .foregroundStyle(.secondary)
                         Text(String(localized: "quality.occurrences.records_count",
@@ -260,7 +262,7 @@ private struct OccurrenceFilterView: View {
                     TextField(String(localized: "quality.occurrences.to_day"), text: $toDay)
                 }
             }
-            .navigationTitle(String(localized: "android.occurrence_filter_type"))
+            .pageTitle(String(localized: "android.occurrence_filter_type"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.occurrence_clear")) { apply(OccurrenceFilter()); dismiss() }
@@ -294,7 +296,7 @@ private struct OccurrenceRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(record.procedure.isEmpty ? String(localized: "android.occurrence_action_label") : record.procedure)
-                .font(.headline)
+                .font(.titleMedium)
             let date = QualityDisplay.date(record.documentDay)
             Text(String(localized: "android.occurrence_document_day", defaultValue: "Document date: \(date)"))
             let location = [record.municipality, record.uf].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
@@ -327,7 +329,7 @@ private struct OccurrenceRecordView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(String(localized: "android.occurrence_detail_title"))
+        .pageTitle(String(localized: "android.occurrence_detail_title"))
         .task(id: viewModel.officialQualityScope) {
             detail = nil
             failed = false

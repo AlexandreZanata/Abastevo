@@ -97,7 +97,7 @@ struct DriverServerReportsView: View {
             }
         }
         .privacySensitive()
-        .navigationTitle(String(localized: "driver.server.title"))
+        .pageTitle(String(localized: "driver.server.title"))
         .task(id: viewModel.accountDataExportScope) {
             resetOwner()
             guard let scope = viewModel.accountDataExportScope else { return }
@@ -119,10 +119,10 @@ struct DriverServerReportsView: View {
             if earningsLoaded && earnings.isEmpty { Text(String(localized: "driver.server.earnings_empty")) }
             ForEach(earnings) { row in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(vehicleLabel(row.vehicleId)).font(.headline)
+                    Text(vehicleLabel(row.vehicleId)).font(.titleMedium)
                     Text(platformLabel(row.platform))
                     if let start = row.fromDate, let end = row.toDate {
-                        Text(intervalLabel(start, end, timezone: row.timezone)).font(.caption)
+                        Text(intervalLabel(start, end, timezone: row.timezone)).font(.bodySmall)
                     }
                     LabeledContent(String(localized: "driver.server.earned"), value: amount(row.money.earnedCentavos))
                     if row.needsReconciliation {
@@ -188,7 +188,7 @@ struct DriverServerReportsView: View {
     private func reportResults(_ report: DriverServerReport) -> some View {
         Section(String(localized: "driver.server.report")) {
             if let (start, end) = report.dayRange {
-                Text(intervalLabel(start, end, timezone: report.timezone)).font(.headline)
+                Text(intervalLabel(start, end, timezone: report.timezone)).font(.titleMedium)
             }
             if let generated = report.generatedDate {
                 LabeledContent(String(localized: "driver.server.generated"), value: generated.formatted(.dateTime.year().month().day().hour().minute()))

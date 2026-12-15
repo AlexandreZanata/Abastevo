@@ -81,8 +81,7 @@ struct VehicleEditorView: View {
         }
         .disabled(saving)
         .onDisappear { saveTask?.cancel() }
-        .navigationTitle(existing == nil ? String(localized: "android.vehicle_add") : String(localized: "android.vehicle_edit"))
-        .navigationBarTitleDisplayMode(.inline)
+        .pageTitle(existing == nil ? String(localized: "android.vehicle_add") : String(localized: "android.vehicle_edit"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(String(localized: "android.vehicle_save"), action: save)
@@ -162,11 +161,11 @@ struct VehicleEditorView: View {
                     }
                 }
             Text(String(localized: "android.vehicle_price_drop_alert_description"))
-                .font(.footnote)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             if showPermissionsHint {
                 Text(String(localized: "android.notification_permission_denied_hint"))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
         }

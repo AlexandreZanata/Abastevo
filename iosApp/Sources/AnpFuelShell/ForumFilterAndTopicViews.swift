@@ -77,7 +77,7 @@ struct ForumFeedFilterSheet: View {
                     dismiss()
                 }
             }
-            .navigationTitle(String(localized: "android.forum_filters_title", defaultValue: "Filter publications"))
+            .pageTitle(String(localized: "android.forum_filters_title", defaultValue: "Filter publications"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -176,12 +176,12 @@ struct ForumTopicEditSheet: View {
                 }
                 TextField(String(localized: "forum.title_hint"), text: $title)
                 Text(verbatim: "\(title.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count.formatted())/\(CommunityWire.maxTopicTitleScalars.formatted())")
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 TextField(String(localized: "forum.body_hint"), text: $bodyText, axis: .vertical)
                     .lineLimit(4...10)
                 Text(verbatim: "\(bodyText.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count.formatted())/\(CommunityWire.maxTopicBodyScalars.formatted())")
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 Picker(String(localized: "android.forum_topic_region_label", defaultValue: "State (UF) (optional)"), selection: $uf) {
                     Text(String(localized: "android.forum_filter_all_ufs", defaultValue: "All states")).tag(Optional<String>.none)
@@ -206,7 +206,7 @@ struct ForumTopicEditSheet: View {
                     Text(ForumFilterLabels.issue(.municipality)).foregroundStyle(AbastevoTheme.errorRed)
                 }
                 Text(String(localized: "forum.moderation_notice"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 if let notice = discussion.actionNotice {
                     Text(notice).foregroundStyle(.secondary)
@@ -221,7 +221,7 @@ struct ForumTopicEditSheet: View {
                     .disabled(discussion.isWriting || discussion.pendingNeedsReview
                               || !CommunityWire.isValidTopic(title: title, body: bodyText))
             }
-            .navigationTitle(String(localized: "android.forum_edit_topic", defaultValue: "Edit topic"))
+            .pageTitle(String(localized: "android.forum_edit_topic", defaultValue: "Edit topic"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }

@@ -16,11 +16,11 @@ struct LedgerEstimateEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(String(localized: "android.ledger_entry_estimate_label")).font(.subheadline.weight(.semibold))
+            Text(String(localized: "android.ledger_entry_estimate_label")).font(.titleSmall)
             if let configured {
                 let value = configured.formatted(locale: .current)
                 Text(String(localized: "android.ledger_entry_estimate_saved", defaultValue: "Using \(value) km/L for estimates"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             HStack {
@@ -42,7 +42,7 @@ struct LedgerEstimateEditor: View {
                 }
             }
             if let errorText {
-                Text(errorText).font(.caption).foregroundStyle(.secondary)
+                Text(errorText).font(.bodySmall).foregroundStyle(.secondary)
             }
         }
         .onAppear {

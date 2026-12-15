@@ -84,16 +84,16 @@ struct StationFeedbackCard: View {
     var body: some View {
         let readID = ReadID(scope: scope, blockRevision: safety.revision)
         EnergiaCard {
-            Text(String(localized: "android.station_page_experience_title")).font(.headline)
+            Text(String(localized: "android.station_page_experience_title")).font(.titleMedium)
             Text(String(localized: "android.station_page_experience_note"))
-                .font(.caption)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             ratingSection
             Divider()
-            Text(String(localized: "android.station_feedback_title")).font(.headline)
+            Text(String(localized: "android.station_feedback_title")).font(.titleMedium)
             commentSection
             if let notice {
-                Text(notice).font(.caption)
+                Text(notice).font(.bodySmall)
             }
             CommunitySafetyNoticeLine(model: safety)
         }
@@ -142,18 +142,18 @@ struct StationFeedbackCard: View {
             if let mean = stats.meanTenths {
                 let value = (Decimal(mean) / 10).formatted(.number.precision(.fractionLength(1)))
                 Text(String(localized: "station.feedback.rating_summary", defaultValue: "\(value) stars · ratings: \(stats.count.formatted())"))
-                    .font(.subheadline)
+                    .font(.bodyMedium)
             } else {
-                Text(String(localized: "android.station_page_rating_empty")).font(.subheadline)
+                Text(String(localized: "android.station_page_rating_empty")).font(.bodyMedium)
             }
         }
         if let ratingError {
-            Text(ratingError).font(.caption)
+            Text(ratingError).font(.bodySmall)
             Button(String(localized: "android.action_retry")) { Task { await loadStats() } }
         }
         if scope.accountId == nil {
             Button(String(localized: "android.station_feedback_guest")) { app.activeSheet = .auth }
-                .font(.caption)
+                .font(.bodySmall)
         } else {
             Picker(String(localized: "android.station_feedback_rate"), selection: $selectedStars) {
                 Text(String(localized: "station.feedback.choose_stars")).tag(0)
@@ -173,11 +173,11 @@ struct StationFeedbackCard: View {
         if loadingComments && comments.isEmpty {
             ProgressView(String(localized: "android.station_page_feedback_loading"))
         } else if let commentError {
-            Text(commentError).font(.caption)
+            Text(commentError).font(.bodySmall)
             Button(String(localized: "android.action_retry")) { Task { await loadComments(after: cursor) } }
                 .disabled(loadingComments)
         } else if comments.isEmpty {
-            Text(String(localized: "android.station_page_feedback_empty")).font(.subheadline)
+            Text(String(localized: "android.station_page_feedback_empty")).font(.bodyMedium)
         }
         ForEach(comments) { comment in
             if !safety.isLocallyHidden(reference(comment)) {
@@ -195,7 +195,7 @@ struct StationFeedbackCard: View {
                         Task { await loadReplies(to: comment, after: replyCursors[comment.id]) }
                     }
                     .disabled(loadingReplies[comment.id] != nil)
-                    .font(.caption)
+                    .font(.bodySmall)
                 }
             }
         }
@@ -210,7 +210,7 @@ struct StationFeedbackCard: View {
         let isOwn = ownedComments.contains(comment.id.lowercased())
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(comment.publicAlias).font(.caption.bold())
+                Text(comment.publicAlias).font(.labelMedium)
                 Spacer()
                 if isOwn {
                     Menu {
@@ -235,7 +235,7 @@ struct StationFeedbackCard: View {
                     if scope.accountId == nil { app.activeSheet = .auth }
                     else { editor = Editor(mode: .reply, comment: comment) }
                 }
-                .font(.caption)
+                .font(.bodySmall)
                 .disabled(isWriting)
             }
         }
@@ -480,7 +480,7 @@ private struct StationFeedbackEditor: View {
                 TextField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
                     .lineLimit(3...8)
             }
-            .navigationTitle(title)
+            .pageTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.map_cancel")) { dismiss() }

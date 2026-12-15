@@ -59,10 +59,10 @@ public struct SuggestStationSheetView: View {
                     requests
                 }
             }
-            .navigationTitle(isChargingSite ? String(localized: "android.charging_add_site") : String(localized: "android.suggest_title"))
+            .pageTitle(isChargingSite ? String(localized: "android.charging_add_site") : String(localized: "android.suggest_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
             .task(id: scope) {
@@ -80,7 +80,7 @@ public struct SuggestStationSheetView: View {
             }
             .onChange(of: completed) { _, _ in Task { await refresh() } }
             .refreshable { await refresh() }
-            .sheet(isPresented: $openingCityPicker) {
+            .fullScreenCover(isPresented: $openingCityPicker) {
                 LocationPickerSheetView(viewModel: viewModel)
             }
             .confirmationDialog(
@@ -107,7 +107,7 @@ public struct SuggestStationSheetView: View {
                 if isChargingSite {
                     TextField(String(localized: "android.charging_suggestion_address"), text: $address)
                     Text(String(localized: "android.charging_suggestion_help"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 } else {
                     TextField(String(localized: "android.suggest_cnpj"), text: $cnpj)
@@ -118,7 +118,7 @@ public struct SuggestStationSheetView: View {
                 }
                 if let duplicate {
                     Text(String(localized: "android.suggest_duplicate_hint", defaultValue: "Already listed as \(duplicate.name) — review will link duplicates."))
-                        .font(.caption)
+                        .font(.bodySmall)
                 }
                 if let formWarning {
                     Text(formWarning).foregroundStyle(.secondary)
@@ -131,11 +131,11 @@ public struct SuggestStationSheetView: View {
 
     private var requests: some View {
         Section(String(localized: "android.suggest_mine_title")) {
-            if let requestNotice { Text(requestNotice).font(.caption) }
+            if let requestNotice { Text(requestNotice).font(.bodySmall) }
             if isLoading { ProgressView() }
             if scope.offline {
                 Text(String(localized: "station.suggestion.status_offline"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             } else {
                 Button(String(localized: "android.suggest_refresh_status")) { Task { await refresh() } }
@@ -153,7 +153,7 @@ public struct SuggestStationSheetView: View {
             }) { item in
                 CommunityOutboxRow(viewModel: viewModel, item: item)
                 if item.status == .accepted {
-                    Text(String(localized: "android.suggest_sent")).font(.caption).foregroundStyle(.secondary)
+                    Text(String(localized: "android.suggest_sent")).font(.bodySmall).foregroundStyle(.secondary)
                 }
             }
             if items.isEmpty && queued.isEmpty && !isLoading && requestNotice == nil && !scope.offline {
@@ -171,12 +171,12 @@ public struct SuggestStationSheetView: View {
         VStack(alignment: .leading, spacing: 4) {
             let title = queued.first(where: { $0.receiptId == item.id })?.stationProposal?.label
             Text(title ?? String(localized: "station.suggestion.reference", defaultValue: "Suggestion \(String(item.id.prefix(8)))"))
-                .font(.subheadline.bold())
+                .font(.titleSmall)
             HStack {
                 Text(stateLabel(item.state))
                 if let date = item.createdDate { Text(date.formatted(date: .abbreviated, time: .shortened)) }
             }
-            .font(.caption)
+            .font(.bodySmall)
             .foregroundStyle(.secondary)
             if showsActions && item.state == .pending {
                 Button(String(localized: "android.suggest_cancel"), role: .destructive) { cancellation = item }
@@ -411,7 +411,7 @@ private struct StationCorrectionForm: View {
             Form {
                 if current {
                     Section {
-                        Text(station.name).font(.headline)
+                        Text(station.name).font(.titleMedium)
                         if !station.address.isEmpty { Text(station.address) }
                         if !online { Text(String(localized: "correction.offline")) }
                         if let failure { Text(failure).foregroundStyle(.red) }
@@ -430,10 +430,10 @@ private struct StationCorrectionForm: View {
                 }
             }
             .privacySensitive()
-            .navigationTitle(String(localized: "android.station_correction_title"))
+            .pageTitle(String(localized: "android.station_correction_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
             .task(id: request?.id) {
@@ -486,7 +486,7 @@ private struct StationCorrectionForm: View {
                     text = value
                     edited()
                 }))
-                Text(String(localized: "correction.privacy")).font(.footnote)
+                Text(String(localized: "correction.privacy")).font(.bodySmall)
                 if !text.isEmpty && draft == nil {
                     Text(String(localized: "android.suggest_invalid")).foregroundStyle(.red)
                 }
@@ -507,14 +507,14 @@ private struct StationCorrectionForm: View {
     @ViewBuilder
     private var history: some View {
         Section(String(localized: "correction.history")) {
-            Text(String(localized: "correction.window")).font(.footnote)
+            Text(String(localized: "correction.window")).font(.bodySmall)
             Button(String(localized: "android.suggest_refresh_status")) { request = Request(.history) }
                 .disabled(!online || request != nil)
             if loaded && items.isEmpty { Text(String(localized: "correction.empty")) }
         }
         ForEach(items) { item in
             Section(Self.label(item.field)) {
-                Text(Self.label(item.status)).font(.headline)
+                Text(Self.label(item.status)).font(.titleMedium)
                 Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
                 if let decision = item.decidedAt {
                     Text(String(localized: "correction.decision", defaultValue: "Decision on \(decision.formatted(date: .abbreviated, time: .shortened))"))

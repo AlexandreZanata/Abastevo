@@ -41,13 +41,13 @@ struct EnterpriseReturnChecklistView: View {
         Form {
             if let binding, loadedBinding == binding {
                 Section {
-                    Text(trip.assetLabel).font(.headline)
+                    Text(trip.assetLabel).font(.titleMedium)
                     if let template = draft?.applicable ?? book?.cached(assetId: trip.assetId) {
                         if let name = template.name { Text(name) }
                         let evaluated = Date(timeIntervalSince1970: Double(template.evaluatedAtMillis) / 1_000)
                             .formatted(.dateTime.year().month().day().hour().minute())
                         Text(String(localized: "enterprise.checklist.cached_on", defaultValue: "Company policy checked on \(evaluated)"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.bodySmall).foregroundStyle(.secondary)
                     }
                     if loading { ProgressView(String(localized: "enterprise.checklist.loading")) }
                     if let message { Text(message).foregroundStyle(.secondary) }
@@ -71,7 +71,7 @@ struct EnterpriseReturnChecklistView: View {
             }
         }
         .privacySensitive()
-        .navigationTitle(String(localized: "enterprise.checklist.return_title"))
+        .pageTitle(String(localized: "enterprise.checklist.return_title"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(String(localized: "android.enterprise_trips_cancel")) { dismiss() }
@@ -181,7 +181,7 @@ struct EnterpriseReturnChecklistView: View {
             }
             if item.photoOnNotOk && answer == .notOk {
                 Text(String(localized: "enterprise.checklist.photo_unavailable"))
-                    .font(.caption).foregroundStyle(AbastevoTheme.warningLight)
+                    .font(.bodySmall).foregroundStyle(AbastevoTheme.warningLight)
             }
         }
     }

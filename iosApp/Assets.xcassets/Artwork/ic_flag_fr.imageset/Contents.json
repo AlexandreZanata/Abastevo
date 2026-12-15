@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "ic_flag_fr.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {}
+}

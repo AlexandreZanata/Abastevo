@@ -43,12 +43,12 @@ struct EnterpriseMissionInboxView: View {
                                 EnterpriseMissionDetailView(enterprise: enterprise, id: row.id)
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.title).font(.headline)
+                                    Text(item.title).font(.titleMedium)
                                     if let state = row.state {
-                                        Text(EnterpriseMissionText.state(state)).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(EnterpriseMissionText.state(state)).font(.bodyMedium).foregroundStyle(.secondary)
                                     }
                                     if let status = EnterpriseMissionText.answer(row.response) {
-                                        Text(status).font(.footnote).foregroundStyle(.secondary)
+                                        Text(status).font(.bodySmall).foregroundStyle(.secondary)
                                     }
                                 }
                             }
@@ -59,7 +59,7 @@ struct EnterpriseMissionInboxView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_missions_section_title"))
+        .pageTitle(String(localized: "android.enterprise_missions_section_title"))
     }
 
     @ViewBuilder
@@ -130,7 +130,7 @@ private struct EnterpriseMissionDetailView: View {
                 Text(String(localized: "android.enterprise_missions_refusal_unknown")).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(row?.item?.title ?? String(localized: "android.enterprise_missions_section_title"))
+        .pageTitle(row?.item?.title ?? String(localized: "android.enterprise_missions_section_title"))
     }
 
     @ViewBuilder
@@ -217,7 +217,7 @@ private struct EnterpriseMissionTripView: View {
         List {
             if let held = enterprise.snapshot, let trip = held.trips.first(where: { $0.id == tripId }) {
                 Section {
-                    Text(trip.assetLabel).font(.headline)
+                    Text(trip.assetLabel).font(.titleMedium)
                     Text(EnterpriseTripLifecycleLabels.state(trip.localState)).foregroundStyle(.secondary)
                     let started = EnterpriseLabels.dateTime(millis: trip.startedAtMillis)
                     Text(String(localized: "enterprise.trip.start_time", defaultValue: "Started \(started)"))
@@ -241,7 +241,7 @@ private struct EnterpriseMissionTripView: View {
                 Text(String(localized: "enterprise.trip.none_open")).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_missions_open_trip"))
+        .pageTitle(String(localized: "android.enterprise_missions_open_trip"))
     }
 }
 

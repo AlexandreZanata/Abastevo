@@ -123,20 +123,24 @@ struct PublicCatalogSettingsSection: View {
     }
 
     var body: some View {
-        Section {
-            Toggle(String(localized: "android.settings_public_catalog_toggle"), isOn: Binding(
-                get: { enabled },
-                set: { value in
-                    var next = app.snapshot
-                    var settings = next.surveyPreferences
-                    settings.keepsOfflineDirectory = value
-                    next.anpPreferences = settings
-                    failed = !app.saveSelection(next)
-                    catalog.choiceChanged()
-                }
-            ))
-            if catalog.isSyncing { ProgressView() }
-            VStack(alignment: .leading, spacing: 4) {
+        SettingsGroup(title: String(localized: "android.settings_public_catalog_section")) {
+            SettingsSwitchRow(
+                icon: "location_city", title: String(localized: "android.settings_public_catalog_toggle"),
+                subtitle: String(localized: "android.settings_public_catalog_description"),
+                isOn: Binding(
+                    get: { enabled },
+                    set: { value in
+                        var next = app.snapshot
+                        var settings = next.surveyPreferences
+                        settings.keepsOfflineDirectory = value
+                        next.anpPreferences = settings
+                        failed = !app.saveSelection(next)
+                        catalog.choiceChanged()
+                    }
+                )
+            )
+            VStack(alignment: .leading, spacing: 2) {
+                if catalog.isSyncing { ProgressView() }
                 Text(status)
                 Text(String(
                     format: String(localized: "android.settings_public_catalog_size"),
@@ -145,14 +149,16 @@ struct PublicCatalogSettingsSection: View {
                 if catalog.wasCleared { Text(String(localized: "android.public_catalog_cleared")).bold() }
                 if failed { Text(String(localized: "anp.error.save")) }
             }
-            .font(.footnote)
+            .font(.bodySmall)
             .foregroundStyle(.secondary)
-            Button(String(localized: "android.settings_clear_public_catalog")) { catalog.clear() }
-                .frame(minHeight: 44)
-        } header: {
-            Text(String(localized: "android.settings_public_catalog_section"))
-        } footer: {
-            Text(String(localized: "android.settings_public_catalog_description"))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 54)
+            .padding(.trailing, 16)
+            .padding(.bottom, 12)
+            SettingsDivider()
+            SettingsRow(icon: "storage_outlined", title: String(localized: "android.settings_clear_public_catalog")) {
+                catalog.clear()
+            }
         }
     }
 }

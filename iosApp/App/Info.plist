@@ -105,5 +105,17 @@
 	<string>UIStatusBarStyleLightContent</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>manrope_medium.ttf</string>
+		<string>manrope_semibold.ttf</string>
+		<string>manrope_bold.ttf</string>
+		<string>manrope_extrabold.ttf</string>
+		<string>source_sans_3_regular.ttf</string>
+		<string>source_sans_3_semibold.ttf</string>
+		<string>source_sans_3_bold.ttf</string>
+	</array>
+	<key>UIDesignRequiresCompatibility</key>
+	<true/>
 </dict>
 </plist>

@@ -33,9 +33,9 @@ struct EnterpriseFuelingsView: View {
                                                         membershipId: membershipId, operationId: row.id)
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(fact.product.fieldTitle).font(.headline)
-                                    Text(fact.fieldQuantity).font(.subheadline)
-                                    Text(EnterpriseCoordinator.statusLabel(row)).font(.caption).foregroundStyle(.secondary)
+                                    Text(fact.product.fieldTitle).font(.titleMedium)
+                                    Text(fact.fieldQuantity).font(.bodyMedium)
+                                    Text(EnterpriseCoordinator.statusLabel(row)).font(.bodySmall).foregroundStyle(.secondary)
                                 }
                             }
                         } else {
@@ -55,7 +55,7 @@ struct EnterpriseFuelingsView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_fuelings_title"))
+        .pageTitle(String(localized: "android.enterprise_fuelings_title"))
     }
 
     private var currentSnapshot: EnterprisePartitionSnapshot? {
@@ -96,7 +96,7 @@ struct EnterpriseTripAuthorizationSection: View {
                 ProgressView(String(localized: "enterprise.fueling.authorization_loading"))
             }
             if let error = enterprise.tripFieldError {
-                Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
+                Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
             }
             if available {
                 Button(String(localized: "enterprise.fueling.authorization_refresh")) {
@@ -104,7 +104,7 @@ struct EnterpriseTripAuthorizationSection: View {
                 }
                 .disabled(!enterprise.canRefreshTripField)
             }
-            Text(String(localized: "enterprise.fueling.redemption_at_station")).font(.footnote).foregroundStyle(.secondary)
+            Text(String(localized: "enterprise.fueling.redemption_at_station")).font(.bodySmall).foregroundStyle(.secondary)
         } header: {
             Text(String(localized: "enterprise.fueling.authorization_title"))
         }
@@ -120,10 +120,10 @@ private struct EnterpriseAuthorizationNoticeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(FuelProduct.fromWireCode(notice.product)?.localizedName ?? notice.product).font(.headline)
+            Text(FuelProduct.fromWireCode(notice.product)?.localizedName ?? notice.product).font(.titleMedium)
             if notice.state(at: nowEpochSeconds) == .issued {
                 Text(limits)
-                Text(validUntil).font(.footnote).foregroundStyle(.secondary)
+                Text(validUntil).font(.bodySmall).foregroundStyle(.secondary)
             } else {
                 Text(stateText).foregroundStyle(.secondary)
             }
@@ -226,7 +226,7 @@ private struct EnterpriseFuelingCapture: View {
                 }
                 if form.hasArithmeticWarning {
                     Text(String(localized: "android.enterprise_fuelings_warning_arithmetic"))
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.bodySmall).foregroundStyle(.secondary)
                 }
             }
             Section {
@@ -260,7 +260,7 @@ private struct EnterpriseFuelingCapture: View {
                         if let meter {
                             decimal(meter.fieldTitle, text: $meterText)
                             if let warning = readingWarning {
-                                Text(warning.fieldTitle).font(.footnote).foregroundStyle(.secondary)
+                                Text(warning.fieldTitle).font(.bodySmall).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -273,10 +273,10 @@ private struct EnterpriseFuelingCapture: View {
                 Button(String(localized: "android.enterprise_fuelings_save"), action: save)
                     .buttonStyle(.abastevoFilled)
                     .disabled(!current || assetId == nil || form.product == nil || preparing || staleTrip)
-                if let errorText { Text(errorText).font(.footnote).foregroundStyle(.secondary) }
+                if let errorText { Text(errorText).font(.bodySmall).foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_fuelings_form_title"))
+        .pageTitle(String(localized: "android.enterprise_fuelings_form_title"))
         .onChange(of: assetId) { _, _ in
             linkedTripId = nil
             meterId = asset?.meters.first?.id
@@ -388,7 +388,7 @@ private struct EnterpriseFuelingDetail: View {
                     }
                     Text(EnterpriseCoordinator.statusLabel(entry))
                     if fact.linkedTripId != nil && !entry.holdsOrphanCost {
-                        Text(String(localized: "android.enterprise_cost_trip_requested")).font(.caption)
+                        Text(String(localized: "android.enterprise_cost_trip_requested")).font(.bodySmall)
                     }
                 }
                 reviewSection(entry.status, current: current)
@@ -424,13 +424,13 @@ private struct EnterpriseFuelingDetail: View {
                             }
                         }
                     }
-                    if let notice { Text(notice).font(.caption).foregroundStyle(.secondary) }
+                    if let notice { Text(notice).font(.bodySmall).foregroundStyle(.secondary) }
                 }
             } else {
                 Text(String(localized: "android.enterprise_fuelings_unavailable")).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_fuelings_open"))
+        .pageTitle(String(localized: "android.enterprise_fuelings_open"))
         .onDisappear { clearReview() }
         .onChange(of: phase) { _, value in
             if value != .active { clearReview() }
@@ -448,12 +448,12 @@ private struct EnterpriseFuelingDetail: View {
         let visible = current != nil && current == lookup && phase == .active && reviewRequest == nil && !reviewFailed ? decision : nil
         Section {
             Text(reviewLabel(status, state: visible?.state))
-                .font(.headline)
+                .font(.titleMedium)
                 .accessibilityIdentifier("enterprise-fueling-review")
             if let visible, let time = EnterpriseValues.parseInstantMillis(visible.recordedAt) {
                 Text(String(format: String(localized: "android.enterprise_trips_review_recorded"),
                             locale: Locale.current, visible.revision, EnterpriseLabels.dateTime(millis: time)))
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.bodyMedium).foregroundStyle(.secondary)
                     .accessibilityIdentifier("enterprise-fueling-review-version")
                 if !visible.reason.isEmpty {
                     Text(verbatim: String(format: String(localized: "android.enterprise_fuelings_reason"),
@@ -565,7 +565,7 @@ struct EnterpriseCostPhotoInput: View {
                 }
                 #endif
                 Text(String(localized: "enterprise.receipt.ready", defaultValue: "Photo ready (\(size)). Location and metadata removed."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.bodySmall).foregroundStyle(.secondary)
                 Button(String(localized: "android.vehicle_remove_photo"), role: .destructive) { self.bytes = nil }
             } else {
                 PhotosPicker(selection: $item, matching: .images) {
@@ -577,7 +577,7 @@ struct EnterpriseCostPhotoInput: View {
                 }
                 #endif
             }
-            if let errorText { Text(errorText).font(.caption).foregroundStyle(.secondary) }
+            if let errorText { Text(errorText).font(.bodySmall).foregroundStyle(.secondary) }
         }
         .onChange(of: item) { _, selection in
             guard let selection else { return }
