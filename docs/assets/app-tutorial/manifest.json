@@ -978,7 +978,7 @@
           },
           "sha256": "eaeee52b7adca4e6a0d291fde6fc6813897beef8de10288599e57bb24b4de68b",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
         },
         {
           "file": "02-week-list.png",
@@ -1407,9 +1407,15 @@
       "steps": [
         {
           "file": "01-tools-list.png",
-          "caption": "\"Ferramentas e referências\": games, company mode, vehicles, settings and contributions.",
+          "caption": "\"Ferramentas e referências\": settings, vehicles, contributions, ANP history, surveyed stations and survey week.",
           "strings": [
-            "profile_expert_tools_section"
+            "profile_expert_tools_section",
+            "profile_tool_settings_title",
+            "profile_tool_vehicles_title",
+            "profile_tool_contributions_title",
+            "profile_tool_history_title",
+            "profile_tool_stations_title",
+            "profile_tool_week_picker_title"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
@@ -1418,30 +1424,40 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
           },
-          "sha256": "8fa95d8fb5a8572c77e28bc2c42bf873597cc42482e51ad537915e4f749abdc0"
+          "sha256": "fecbde78d6b9f1f853ecb8b464aecdbdb441211e9955efba54c9460fae5e53bb",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
         },
         {
           "file": "02-more-tools.png",
-          "caption": "More tools: ANP history, surveyed stations, survey week, help and privacy.",
+          "caption": "More tools: games, company access and invitations, help, privacy and project contributors.",
           "strings": [
-            "profile_tool_history_title",
-            "profile_tool_stations_title",
+            "games_title",
+            "enterprise_context_entry",
+            "enterprise_context_entry_locked",
+            "enterprise_invitation_entry",
             "profile_tool_help_title",
-            "help_screen_title"
+            "profile_tool_privacy_title",
+            "contributors_entry_title"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/help/HelpScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/contributors/ContributorsEntryCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
           },
-          "sha256": "fca3ea0fb3261dc9008f57ce9cd061e5c08bb691132f6dbfd15ca2f133f1649e"
+          "sha256": "dfa9160fc33b08a06b50d8358d1a145bad4a8816b4d9e33d03885dd11d691193",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
         },
         {
           "file": "03-premium-status.png",
@@ -1479,7 +1495,7 @@
           },
           "sha256": "61da718d2c3857aad070baa0c9de6b8a8ff5306c808162e321c8f90dfca6b3fa",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "0bccb8ddb632b74350621f05097c52e9d474d5c7"
+          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
         },
         {
           "file": "04-project-contributors.png",
@@ -1564,10 +1580,12 @@
       "steps": [
         {
           "file": "01-guest-profile.png",
-          "caption": "As a guest, Profile offers \"Entrar ou criar conta gratuita\"; browsing never needs an account.",
+          "caption": "As a guest, read fuel prices without signing in. Profile offers \"Entrar ou criar conta gratuita\" and an optional Premium preview.",
           "strings": [
             "profile_guest_title",
-            "profile_action_sign_in"
+            "profile_action_sign_in",
+            "premium_entry_title",
+            "premium_vehicle_benefit"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
@@ -1575,19 +1593,23 @@
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumStoreComponents.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumTrialCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/safety/BlockedUsersScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
           },
-          "sha256": "a559f7889d7364cd26f55a1e3a5e03054ea16db2956f85c90fae817c9c750f36",
+          "sha256": "3fa9c0224601c0714a49464e7ff552ed06aff2f158e7d3d35a590b8d61286431",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "cd6eadbfe511d3d31f883625bb4e79a414f013c5"
+          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
         },
         {
           "file": "02-signed-in-profile.png",
-          "caption": "After creating the account (public name and verified email, no password) Profile shows \"Conectado\".",
+          "caption": "A signed-in Profile shows \"Conectado\" above the account’s Premium entry.",
           "strings": [
             "profile_signed_in_title",
             "premium_entry_title"
@@ -1604,24 +1626,37 @@
             "city": "sorriso-mt",
             "account": "signed-in"
           },
-          "sha256": "d5dae46a9659a1e1fc3a0634c5ef2c23345f20c272fd117195b1eda1cd206ebc"
+          "sha256": "d5dae46a9659a1e1fc3a0634c5ef2c23345f20c272fd117195b1eda1cd206ebc",
+          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
         },
         {
           "file": "03-after-account-deletion.png",
-          "caption": "After \"Gerenciar conta → Excluir minha conta → Sim, excluir\" the app returns to guest mode.",
+          "caption": "After account deletion, Profile shows the guest controls again. The Premium entry does not imply a subscription.",
           "strings": [
-            "profile_guest_title"
+            "profile_guest_title",
+            "profile_action_sign_in",
+            "premium_entry_title",
+            "premium_vehicle_benefit"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumStoreComponents.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumTrialCard.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/safety/BlockedUsersScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
           },
-          "sha256": "f36693b5c0314adb4418cb127e4347e067064c1b94d01b09aae412c9b63857de"
+          "sha256": "3fa9c0224601c0714a49464e7ff552ed06aff2f158e7d3d35a590b8d61286431",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
         }
       ]
     },
@@ -1658,7 +1693,7 @@
           },
           "sha256": "b3b73516d4bc63f6a09b228e31c50555761c9fc7222a73b92f4bde0276cb8008",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "cd6eadbfe511d3d31f883625bb4e79a414f013c5"
+          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
         },
         {
           "file": "02-shift-and-earnings.png",
@@ -2080,7 +2115,8 @@
             "city": "sorriso-mt",
             "account": "signed-in"
           },
-          "sha256": "7139e702ca09119066d109290a756677a46b546b743c5c42e68a4a6ec46cf249"
+          "sha256": "7139e702ca09119066d109290a756677a46b546b743c5c42e68a4a6ec46cf249",
+          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
         }
       ]
     },

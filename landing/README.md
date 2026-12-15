@@ -87,6 +87,14 @@ release directory. On staging, response headers and cache rules come from
 `infra/caddy/staging-web.Caddyfile`. For a Play Store launch, build with
 `--store-state published --store-url <listing>` and re-run `check` and tests.
 
+The published build offers one direct Play link on each indexable guide,
+calculator and tutorial, including their hubs. It works without JavaScript.
+The link sends a fixed campaign family (`guide`, `calculator` or `tutorial`)
+as the Play referrer, with source `abastevo_site` and medium `web`. It omits
+the referring URL, search terms, calculator inputs and identifiers. Keep
+the canonical store URL in structured data. Play listing interactions
+do not establish completed installs, paid subscriptions or revenue.
+
 ## Rules
 
 - Essential content and navigation work without JavaScript; scripts only

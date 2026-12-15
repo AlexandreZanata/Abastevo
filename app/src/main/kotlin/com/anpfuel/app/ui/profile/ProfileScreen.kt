@@ -69,9 +69,9 @@ import com.anpfuel.app.ui.theme.PremiumColors
  *
  * Implements the frozen IA Perfil hub (P19-T02 / B-BR-C05 / BUC-C01 / BUC-C03):
  * - Free account / guest exploration status and sign-in entry point
- * - Premium area entry beside the signed-in account header
+ * - Public Premium overview below the guest or signed-in account card
  * - Preserves all legacy expert tools under clearly named entries:
- *   - Vehicles (3 free vehicles, tank fill estimation) -> Routes.VEHICLES
+ *   - Vehicles (one free vehicle, up to three with Premium) -> Routes.VEHICLES
  *   - ANP historical series -> Routes.HISTORY
  *   - Surveyed stations -> Routes.STATIONS
  *   - Survey week picker -> Routes.WEEK_PICKER
@@ -197,16 +197,14 @@ fun ProfileScreen(
                 }
             }
 
-            if (signedIn) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.premium_section_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = PremiumColors.current().accent,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    PremiumEntryCard(onClick = onOpenPremium)
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.premium_section_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = PremiumColors.current().accent,
+                    modifier = Modifier.semantics { heading() },
+                )
+                PremiumEntryCard(onClick = onOpenPremium, showBenefit = !signedIn)
             }
 
             Card(

@@ -5,12 +5,12 @@ description: "abastevo es un proyecto independiente de transparencia de precios 
 slug: sobre
 schemaType: AboutPage
 datePublished: 2026-11-21
-dateModified: 2026-11-22
+dateModified: 2026-12-14
 translationOf: /sobre/
-sourceRevision: 2026-11-21
+sourceRevision: 2026-12-14
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedAt: 2026-12-14
 ---
 
 ## Qué es abastevo
@@ -28,9 +28,8 @@ frentes:
 - **Guías y herramientas:** [guías sobre combustibles](/es/guias/) y
   [calculadoras gratuitas](/es/herramientas/) que explican cómo se forma el
   precio, cómo elegir el combustible y cómo leer los precios en la estación.
-- **Aplicación Android en desarrollo:** una app para consultar la referencia de
-  la ANP y, en un bloque separado, observaciones enviadas por la comunidad. La
-  app todavía no está publicada en Google Play; mira
+- **En la aplicación para Android**, consulta los precios de referencia de la
+  ANP y, en una sección aparte, los precios que comparte la comunidad. Descubre
   [cómo usar la aplicación](/es/como-usar/).
 
 ## Independencia

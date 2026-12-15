@@ -1,14 +1,30 @@
 package com.anpfuel.app.ui.profile
 
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.anpfuel.app.R
+import com.anpfuel.app.navigation.Routes
 import com.anpfuel.app.ui.contributors.CONTRIBUTORS_ENTRY_TEST_TAG
+import com.anpfuel.app.ui.premium.PremiumContent
+import com.anpfuel.app.ui.premium.PremiumUiState
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.application.enterprise.EnterpriseAccessBinding
+import com.anpfuel.application.enterprise.EnterpriseContextFlow
+import com.anpfuel.application.enterprise.EnterpriseContextGateway
+import com.anpfuel.application.enterprise.EnterpriseContextSummary
+import com.anpfuel.application.enterprise.EnterpriseLocalContext
+import com.anpfuel.application.enterprise.EnterpriseMembershipHints
+import com.anpfuel.application.enterprise.UnavailableEnterprisePersistence
+import com.anpfuel.application.port.NetworkConnectivityGateway
 import com.anpfuel.application.portable.AuthAccountApi
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthKeyStore
@@ -28,6 +44,8 @@ import com.anpfuel.domain.model.ContributionDraft
 import com.anpfuel.domain.repository.ContributionOutboxRepository
 import com.anpfuel.domain.repository.OwnedContribution
 import com.anpfuel.domain.repository.QueuedContribution
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,9 +60,9 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class ProfileContributorsCardTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun viewModel() = AuthViewModel(
+    private fun guestAuth() = AuthViewModel(
         AuthFlow(
             AuthPorts(
                 store = object : AuthSessionStore {
@@ -120,17 +138,56 @@ class ProfileContributorsCardTest {
         ),
     )
 
-    private fun render(opened: () -> Unit = {}) {
+    private fun guestCompanyEntry(): CompanyModeEntryViewModel {
+        val gateway = object : EnterpriseContextGateway {
+            override fun currentBinding() = null
+            override suspend fun open() = error("Guest cannot open a company session")
+            override suspend fun list(binding: EnterpriseAccessBinding, afterOrganizationId: String?) =
+                error("Guest cannot list companies")
+            override suspend fun read(binding: EnterpriseAccessBinding, context: EnterpriseContextSummary) =
+                error("Guest cannot read a company")
+            override fun invalidate() = Unit
+        }
+        val local = EnterpriseLocalContext({ null }, { "https://example.invalid" }, UnavailableEnterprisePersistence)
+        return CompanyModeEntryViewModel(
+            EnterpriseContextFlow(gateway, local),
+            gateway,
+            object : EnterpriseMembershipHints {
+                override fun linked(accountId: String, origin: String) = null
+                override fun record(accountId: String, origin: String, linked: Boolean) = error("Guest has no account")
+            },
+            object : NetworkConnectivityGateway {
+                override fun observeIsConnected() = flowOf(false)
+            },
+        )
+    }
+
+    private fun render(opened: () -> Unit = {}, navigate: (String) -> Unit = {}) {
+        val premium = mutableStateOf(false)
         compose.setContent {
             AnpFuelTheme(darkTheme = false) {
-                ProfileScreen(
-                    darkTheme = false,
-                    onToggleTheme = {},
-                    onNavigate = {},
-                    onOpenPremium = {},
-                    onOpenContributors = opened,
-                    authViewModel = viewModel(),
-                )
+                if (premium.value) {
+                    PremiumContent(
+                        state = PremiumUiState(signedOut = true),
+                        onBack = { premium.value = false },
+                        onSignIn = { navigate(Routes.AUTH) },
+                        onManageSubscription = { error("Guest cannot manage subscriptions") },
+                        onRefresh = { error("Guest cannot request a private status") },
+                        onRestoreUnavailable = { error("Guest cannot restore purchases") },
+                        onClearNotice = {},
+                        onSubscribe = { error("Guest cannot start a purchase") },
+                    )
+                } else {
+                    ProfileScreen(
+                        darkTheme = false,
+                        onToggleTheme = {},
+                        onNavigate = navigate,
+                        onOpenPremium = { premium.value = true },
+                        onOpenContributors = opened,
+                        authViewModel = viewModel { guestAuth() },
+                        companyModeEntry = viewModel { guestCompanyEntry() },
+                    )
+                }
             }
         }
         compose.waitUntil(timeoutMillis = 10_000) {
@@ -141,6 +198,30 @@ class ProfileContributorsCardTest {
                 false
             }
         }
+    }
+
+    @Test fun guestCanExplorePremiumBeforeChoosingFreeSignInWithoutOpeningCheckout() {
+        val routes = mutableListOf<String>()
+        render(navigate = { routes.add(it) })
+        fun text(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
+        text(R.string.profile_guest_title).assertIsDisplayed()
+        text(R.string.profile_action_sign_in).performScrollTo().assertIsDisplayed()
+        text(R.string.profile_action_manage_account).assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-context-entry").assertIsNotEnabled()
+        text(R.string.premium_vehicle_benefit).performScrollTo().assertIsDisplayed()
+        text(R.string.premium_entry_subtitle).assertDoesNotExist()
+        text(R.string.premium_entry_title).performScrollTo().performClick()
+
+        text(R.string.premium_signed_out_title).performScrollTo().assertIsDisplayed()
+        text(R.string.premium_vehicle_benefit_detail).performScrollTo().assertIsDisplayed()
+        text(R.string.premium_status_active).assertDoesNotExist()
+        text(R.string.premium_manage).assertDoesNotExist()
+        text(R.string.premium_restore).assertDoesNotExist()
+        text(R.string.premium_store_subscribe).assertDoesNotExist()
+        text(R.string.premium_trial_title).assertDoesNotExist()
+        compose.runOnIdle { assertTrue(routes.isEmpty()) }
+        text(R.string.profile_action_sign_in).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf(Routes.AUTH), routes) }
     }
 
     @Test fun contributorsEntryIsDisplayedLastAfterPrivacy() {
