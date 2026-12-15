@@ -856,9 +856,8 @@ def setup_checks(browser, origin, dsn):
     page.locator("#setup-members-load").click()
     expect(page.locator("#setup-billing-primary option[value='" + auditor_member + "']")).to_have_count(1)
     expected_values = deepcopy(read(org_a)["values"])
-    expected_values.update(time_zone="America/Sao_Paulo", consumption_display="L_PER_100KM", approval_levels_default=3, closure_period_days=45)
-    expected_values["review_required"] = {"trips": False, "fuelings": False, "expenses": False}
-    expected_values["policies"].update(intake_window_days=7, clock_skew_limit_seconds="0", delegation_maximum_days=120, invitation_validity_days=14, activation_validity_hours=72, require_invitation_confirmation=True)
+    expected_values.update(time_zone="America/Sao_Paulo")
+    expected_values["policies"].update(intake_window_days=7, invitation_validity_days=14, require_invitation_confirmation=True)
     for responsibility in ["review_fallback", "platform_notices", "data_protection", "billing"]:
         expected_values["responsibilities"][responsibility] = {"primary": auditor_member, "substitute": driver_member}
         page.locator("#setup-" + responsibility + "-primary").select_option(auditor_member)
@@ -869,11 +868,8 @@ def setup_checks(browser, origin, dsn):
     assert page.evaluate("document.activeElement.id") == "setup-billing-primary", "Named choice stole keyboard focus"
     assert page.url.endswith("/empresas/organizacoes/" + org_a + "/configuracao/"), "Named choice changed organization"
     page.locator("#setup-billing-primary").select_option(auditor_member)
-    for field, value in {"setup-settings-time-zone": "America/Sao_Paulo", "setup-approval-levels": "3", "setup-closure-days": "45", "setup-intake-days": "7", "setup-clock-skew": "0", "setup-delegation-days": "120", "setup-invitation-days": "14", "setup-activation-hours": "72"}.items():
+    for field, value in {"setup-settings-time-zone": "America/Sao_Paulo", "setup-intake-days": "7", "setup-invitation-days": "14"}.items():
         page.locator("#" + field).fill(value)
-    page.locator("#setup-consumption-display").select_option("L_PER_100KM")
-    for field in ["setup-review-trips", "setup-review-fuelings", "setup-review-expenses"]:
-        page.locator("#" + field).uncheck()
     page.locator("#setup-invitation-confirmation").check()
     page.locator("#setup-reason").fill("Alteração sintética completa de configuração")
     settings_requests, settings_responses = [], []
@@ -909,20 +905,20 @@ def setup_checks(browser, origin, dsn):
     assert read(org_a)["organization"]["state"] == "ACTIVE"
 
     # Another valid writer advances the server revision before this draft saves.
-    page.locator("#setup-closure-days").fill("46")
+    page.locator("#setup-intake-days").fill("8")
     page.locator("#setup-reason").fill("Rascunho sintético em conflito")
     concurrent = read(org_a)
     changed = deepcopy(concurrent["values"])
-    changed["closure_period_days"] = 47
+    changed["policies"]["intake_window_days"] = 9
     post("/v1/orgs/" + org_a + "/settings/change", {"schema_version": 1, "operation_id": str(uuid.uuid4()), "revision": concurrent["revision"], "values": changed, "reason": "Alteração concorrente sintética"})
     with page.expect_response(lambda response: response.url.endswith("/settings/change")) as conflicted:
         page.locator("#setup-save").click()
     assert conflicted.value.status == 409, "Stale settings draft did not conflict"
     expect(page.locator("#setup-panel")).to_have_attribute("aria-busy", "false")
     expect(page.locator("#setup-status")).not_to_have_text("")
-    assert read(org_a)["values"]["closure_period_days"] == 47, "Stale draft overwrote current settings"
+    assert read(org_a)["values"]["policies"]["intake_window_days"] == 9, "Stale draft overwrote current settings"
     page.locator("#setup-refresh").click()
-    expect(page.locator("#setup-closure-days")).to_have_value("47")
+    expect(page.locator("#setup-intake-days")).to_have_value("9")
     no_private_storage()
     page.screenshot(path="/tmp/enterprise-org014-settings-desktop.png", full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})
@@ -933,12 +929,12 @@ def setup_checks(browser, origin, dsn):
     page.screenshot(path="/tmp/enterprise-org014-settings-mobile.png", full_page=True)
     page.evaluate("path => {history.pushState({},'',path); dispatchEvent(new PopStateEvent('popstate'));}", "/empresas/organizacoes/" + org_b + "/configuracao/")
     expect(page.locator("#setup-detail")).to_be_visible()
-    expect(page.locator("#setup-consumption-display")).to_have_value("KM_PER_L")
+    expect(page.locator("#setup-intake-days")).to_have_value("15")
     expect(page.locator("#setup-reason")).to_have_value("")
     assert page.locator("#setup-billing-primary option[value='" + auditor_member + "']").count() == 0, "Organization A's named choices reached B"
     page.evaluate("path => {history.pushState({},'',path); dispatchEvent(new PopStateEvent('popstate'));}", "/empresas/organizacoes/" + org_a + "/configuracao/")
     expect(page.locator("#setup-organization-name")).to_have_text(name_a)
-    expect(page.locator("#setup-consumption-display")).to_have_value("L_PER_100KM")
+    expect(page.locator("#setup-intake-days")).to_have_value("9")
 
     # The UI was authorized before the server proof became stale; the real write
     # refusal must clear every private draft instead of leaving a reusable form.
@@ -1020,7 +1016,7 @@ def setup_checks(browser, origin, dsn):
     probe.locator("#login-button").click()
     expect(probe.locator("#setup-detail")).to_be_visible()
     expect(probe.locator("#setup-save")).to_be_enabled()
-    probe.locator("#setup-closure-days").fill("48")
+    probe.locator("#setup-intake-days").fill("10")
     probe.locator("#setup-reason").fill("Rascunho privado antes de revogação")
     change_fixture("UPDATE org_role_assignments SET ended_at=clock_timestamp(),revision=revision+1 WHERE org_id=%s AND membership_id=%s AND ended_at IS NULL", (org_a, editor_member), org_a)
     with probe.expect_response(lambda response: response.url.endswith("/settings/read")) as rechecked:
