@@ -780,7 +780,7 @@
         "tu26-s4": {
           "title": "Saved vehicle",
           "instruction": "Save the form. The list shows the vehicle, its fuel, tank capacity and price reference.",
-          "expected": "The sample entry is My car, regular gasoline (50 L) and “Cheapest station”. The list icon opens its “Entries”.",
+          "expected": "The sample entry is My car, regular gasoline (50 L) and “Cheapest station”. The list icon opens its “Entries”. If you have more than one vehicle, open “Driver hub” and choose the vehicle before recording an expense or starting a shift.",
           "recovery": "The trash icon removes the vehicle after confirmation.",
           "visual": "My car in Vehicles with regular gasoline, a 50 L tank, the cheapest station reference and entry and deletion icons."
         },

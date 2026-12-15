@@ -99,7 +99,7 @@
       "prerequisite": "Formulário salvo.",
       "instructionPtBr": "Salve o formulário. O veículo aparece na lista com o combustível, o tamanho do tanque e a referência de preço.",
       "controlLabelPtBr": "Veículo salvo",
-      "expectedPtBr": "No exemplo: Meu carro, \"Gasolina comum (50 L)\" e \"Posto mais barato\". O ícone de lista abre os \"Lançamentos\" do veículo.",
+      "expectedPtBr": "No exemplo, Meu carro usa \"Gasolina comum (50 L)\" e \"Posto mais barato\". O ícone de lista abre os \"Lançamentos\" do veículo. Se tiver mais de um, abra a \"Central do motorista\" e escolha o veículo antes de registrar uma despesa ou iniciar um turno.",
       "recoveryPtBr": "O ícone de lixeira remove o veículo, depois de uma confirmação.",
       "altPtBr": "Tela “Veículos” com o veículo Meu carro, gasolina comum, tanque de 50 L e referência “Posto mais barato”, com os ícones de lançamentos e de excluir.",
       "target": {
