@@ -71533,19 +71533,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search radius for \"Cheapest near me\""
+            "value": "Search radius for Cheapest near me"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Distância de busca do \"Mais barato perto de mim\""
+            "value": "Distância de busca do Mais barato perto de mim"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Radio de búsqueda de \"Más barato cerca de mí\""
+            "value": "Radio de búsqueda de Más barato cerca de mí"
           }
         },
         "de": {
