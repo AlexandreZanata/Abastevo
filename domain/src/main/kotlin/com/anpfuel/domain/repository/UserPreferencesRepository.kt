@@ -24,6 +24,20 @@ interface UserPreferencesRepository {
         return true
     }
 
+    /**
+     * Changes only the active week. The first survey is selected while the driver answers
+     * other questions, so implementations with durable preferences must override atomically.
+     */
+    suspend fun selectSurveyWeek(week: SurveyWeek): UserPreferences {
+        val updated = getPreferences().copy(activeSurveyWeek = week)
+        savePreferences(updated)
+        return updated
+    }
+
+    /** Closes only the location question; durable implementations must override atomically. */
+    suspend fun completeLocationPrompt() =
+        savePreferences(getPreferences().copy(locationPromptCompleted = true))
+
     /** Implementations with durable preferences must override with an atomic conditional update. */
     suspend fun markPublicCityCatalogSynced(expected: UserPreferences, atMillis: Long): Boolean {
         val current = getPreferences()

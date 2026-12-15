@@ -2,6 +2,7 @@ package com.anpfuel.data.local.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -62,15 +63,27 @@ class UserPreferencesDataStore internal constructor(
             stored[Keys.SHOW_PRICE_HISTORY] = preferences.showPriceHistory
             stored[Keys.ONBOARDING_COMPLETED] = preferences.onboardingCompleted
             stored[Keys.LOCATION_PROMPT_COMPLETED] = preferences.locationPromptCompleted
-            val activeWeek = ActiveSurveyWeekCodec.encode(preferences.activeSurveyWeek)
-            if (activeWeek != null) {
-                stored[Keys.ACTIVE_SURVEY_WEEK_START] = activeWeek.first
-                stored[Keys.ACTIVE_SURVEY_WEEK_END] = activeWeek.second
-            } else {
-                stored.remove(Keys.ACTIVE_SURVEY_WEEK_START)
-                stored.remove(Keys.ACTIVE_SURVEY_WEEK_END)
-            }
+            stored.setActiveSurveyWeek(preferences.activeSurveyWeek)
         }
+    }
+
+    private fun MutablePreferences.setActiveSurveyWeek(week: SurveyWeek?) {
+        val encoded = ActiveSurveyWeekCodec.encode(week)
+        if (encoded != null) {
+            this[Keys.ACTIVE_SURVEY_WEEK_START] = encoded.first
+            this[Keys.ACTIVE_SURVEY_WEEK_END] = encoded.second
+        } else {
+            remove(Keys.ACTIVE_SURVEY_WEEK_START)
+            remove(Keys.ACTIVE_SURVEY_WEEK_END)
+        }
+    }
+
+    /** One transaction on the week alone: an answer saved meanwhile is kept, and so is the week. */
+    suspend fun selectSurveyWeek(week: SurveyWeek): UserPreferences =
+        toDomain(dataStore.edit { stored -> stored.setActiveSurveyWeek(week) })
+
+    suspend fun completeLocationPrompt() {
+        dataStore.edit { stored -> stored[Keys.LOCATION_PROMPT_COMPLETED] = true }
     }
 
     /** Compares and sets in one transaction, so a choice made meanwhile is never rolled back. */

@@ -33,12 +33,11 @@ class CompleteLocationPromptUseCaseTest {
     @Test
     fun marksLocationPromptCompletedAndEmitsEvent() = runTest {
         coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences()
-        val saved = slot<UserPreferences>()
-        coEvery { userPreferencesRepository.savePreferences(capture(saved)) } returns Unit
+        coEvery { userPreferencesRepository.completeLocationPrompt() } returns Unit
 
         useCase.invoke()
 
-        assertTrue(saved.captured.locationPromptCompleted)
+        coVerify(exactly = 1) { userPreferencesRepository.completeLocationPrompt() }
         val eventSlot = slot<PreferencesUpdated>()
         coVerify(exactly = 1) { eventPublisher.publish(capture(eventSlot)) }
         assertTrue(
@@ -56,7 +55,7 @@ class CompleteLocationPromptUseCaseTest {
 
         useCase.invoke()
 
-        coVerify(exactly = 0) { userPreferencesRepository.savePreferences(any()) }
+        coVerify(exactly = 0) { userPreferencesRepository.completeLocationPrompt() }
         coVerify(exactly = 0) { eventPublisher.publish(any()) }
     }
 }

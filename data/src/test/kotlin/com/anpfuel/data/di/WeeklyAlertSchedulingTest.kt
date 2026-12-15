@@ -106,7 +106,9 @@ class WeeklyAlertSchedulingTest {
         var saved = UserPreferences(syncStationDetail = false)
         var activeWhenScheduled: SurveyWeek? = null
         coEvery { preferences.getPreferences() } answers { saved }
-        coEvery { preferences.savePreferences(any()) } answers { saved = firstArg() }
+        coEvery { preferences.selectSurveyWeek(any()) } answers {
+            saved.copy(activeSurveyWeek = firstArg()).also { saved = it }
+        }
         every { scheduler.enqueuePriceDropEvaluation() } answers { activeWhenScheduled = saved.activeSurveyWeek }
         val select = UseCaseModule.provideSelectWeekAndSyncUseCase(
             UseCaseModule.provideSelectSurveyWeekUseCase(preferences, mockk(relaxUnitFun = true)),
@@ -126,7 +128,9 @@ class WeeklyAlertSchedulingTest {
         var saved = UserPreferences(syncStationDetail = false, activeSurveyWeek = previous)
         val evaluatedWeeks = mutableListOf<SurveyWeek?>()
         coEvery { preferences.getPreferences() } answers { saved }
-        coEvery { preferences.savePreferences(any()) } answers { saved = firstArg() }
+        coEvery { preferences.selectSurveyWeek(any()) } answers {
+            saved.copy(activeSurveyWeek = firstArg()).also { saved = it }
+        }
         every { scheduler.enqueuePriceDropEvaluation() } answers { evaluatedWeeks += saved.activeSurveyWeek }
         val entry = SurveyWeekCatalogEntry.create(week, summary.sourceUrl, stations.sourceUrl)
         coEvery { gateway.discoverSurveyWeekCatalog() } returns listOf(entry)
