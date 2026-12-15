@@ -62,6 +62,7 @@ fun formatStationAddress(address: Map<String, String>, stationState: String? = n
         .map { it.trim().uppercase() }.firstOrNull { it in states }
     val locality = city?.let { if (uf == null) it else "$it/$uf" }
     val street = address.component("street", "logradouro", usable = ::textComponent)
+        ?.trimEnd { it == ',' || it.isWhitespace() }
     val number = address.component("number", "numero") {
         it.isNotBlank() && !it.any(Char::isISOControl) && !isCoordinateLiteral(it) && !it.equals("null", ignoreCase = true)
     }
