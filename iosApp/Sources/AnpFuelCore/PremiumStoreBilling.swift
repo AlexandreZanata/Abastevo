@@ -209,9 +209,39 @@ public enum PremiumCheckoutCheck: Equatable, Sendable {
     case unrelated, unverified, otherOwner, verify, restore
 }
 
+/// An in-memory, single-attempt guard. StoreKit does not emit a transaction for an Ask to Buy refusal.
+public struct PremiumApprovalRequest: Identifiable, Equatable, Sendable {
+    public let id = UUID()
+    private let productId: String
+    private let catalog: Set<String>
+    private let binding: UUID
+
+    public init?(productId: String, status: PremiumStatusWire) {
+        guard case .available(let ids, let token) = PremiumStoreBilling.availability(for: status),
+              ids.contains(productId) else { return nil }
+        self.productId = productId
+        catalog = Set(ids)
+        binding = token
+    }
+
+    public func matches(_ fresh: PremiumStatusWire) -> Bool {
+        guard case .available(let ids, let token) = PremiumStoreBilling.availability(for: fresh) else { return false }
+        return token == binding && Set(ids) == catalog && ids.contains(productId)
+    }
+
+    public func canReopenPlans(
+        confirmation: UUID?, fresh: PremiumStatusWire, loadedProducts: [String], ownershipClear: Bool
+    ) -> Bool {
+        confirmation == id && ownershipClear && matches(fresh)
+            && loadedProducts.count == catalog.count && Set(loadedProducts) == catalog
+    }
+}
+
 public enum PremiumStoreBilling {
-    public static func canDisplayDuringRefresh(age: TimeInterval) -> Bool {
-        age.isFinite && (0...60).contains(age)
+    public static func canDisplayDuringRefresh(
+        age: TimeInterval, state: String? = nil, awaitingApproval: Bool = false
+    ) -> Bool {
+        !awaitingApproval && state != "PENDING" && age.isFinite && (0...60).contains(age)
     }
 
     public static func checkExisting(
@@ -265,8 +295,9 @@ public enum PremiumStoreBilling {
     /// session, quota and provider failures keep the transaction for retry.
     public static func finishDecision(for result: Result<PremiumReceiptWire, PremiumApiError>) -> PremiumFinishDecision {
         switch result {
-        case .success:
-            return .finish
+        case .success(let receipt):
+            // HTTP success alone cannot settle a still-pending payment.
+            return receipt.status.state == "PENDING" ? .keepForRetry : .finish
         case .failure(let error):
             return error == .denied || error == .invalid ? .finish : .keepForRetry
         }

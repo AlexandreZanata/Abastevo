@@ -118640,6 +118640,59 @@
         }
       }
     },
+    "premium.ownership_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store returned a subscription outside the current catalog. Check your subscriptions before trying again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A App Store encontrou uma assinatura fora do catálogo atual. Confira suas assinaturas antes de tentar de novo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La App Store devolvió una suscripción fuera del catálogo actual. Revisa tus suscripciones antes de volver a intentarlo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der App Store hat ein Abo außerhalb des aktuellen Katalogs gemeldet. Prüfe deine Abos vor einem neuen Versuch."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’App Store a renvoyé un abonnement absent du catalogue actuel. Vérifiez vos abonnements avant de réessayer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store から現在の一覧にないサブスクリプションが返されました。契約状況を確認してから再試行してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В App Store найдена подписка, которой нет в текущем каталоге. Проверьте свои подписки перед повторной попыткой."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store 返回了当前目录之外的订阅。请先检查订阅，再重试。"
+          }
+        }
+      }
+    },
     "premium.payment_pending": {
       "extractionState": "manual",
       "localizations": {
@@ -118848,6 +118901,324 @@
           "stringUnit": {
             "state": "translated",
             "value": "购买未完成。没有确认扣款。"
+          }
+        }
+      }
+    },
+    "premium.recheck_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was the request declined or cancelled?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O pedido foi recusado ou cancelado?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Se rechazó o se canceló la solicitud?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wurde die Anfrage abgelehnt oder zurückgezogen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La demande a-t-elle été refusée ou annulée ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リクエストが却下またはキャンセルされましたか？"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрос отклонён или отменён?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求已被拒绝或取消？"
+          }
+        }
+      }
+    },
+    "premium.recheck_blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t confirm that another purchase is available. Check your subscription status again later."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível confirmar se outra compra está disponível. Consulte o status da assinatura mais tarde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo confirmar si puedes volver a comprar. Consulta el estado de la suscripción más tarde."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein erneuter Kauf konnte nicht freigegeben werden. Prüfe den Abostatus später erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de confirmer si un nouvel achat est possible. Vérifiez l’état de votre abonnement plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再購入できるか確認できませんでした。後でサブスクリプションの状態を確認してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось подтвердить возможность повторной покупки. Проверьте статус подписки позже."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认是否可以再次购买。请稍后重新检查订阅状态。"
+          }
+        }
+      }
+    },
+    "premium.recheck_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I confirm it was declined or cancelled"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmo a recusa ou o cancelamento"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmo el rechazo o la cancelación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ablehnung oder Rücknahme bestätigen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je confirme le refus ou l’annulation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "却下またはキャンセルを確認しました"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтверждаю отказ или отмену"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我确认请求已被拒绝或取消"
+          }
+        }
+      }
+    },
+    "premium.recheck_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple doesn’t notify the app when a request is declined. Continue only if you know it was declined or cancelled. This check won’t cancel the request or start a purchase."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Apple não avisa o app quando um pedido é recusado. Continue apenas se tiver certeza de que houve recusa ou cancelamento. Esta consulta não cancela o pedido nem inicia uma compra."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple no avisa a la app cuando se rechaza una solicitud. Continúa solo si sabes que se rechazó o canceló. Esta consulta no cancela la solicitud ni inicia una compra."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple informiert die App bei einer Ablehnung nicht. Fahre nur fort, wenn du sicher bist, dass die Anfrage abgelehnt oder zurückgezogen wurde. Die Prüfung zieht keine Anfrage zurück und startet keinen Kauf."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple ne prévient pas l’app en cas de refus. Continuez uniquement si vous savez que la demande a été refusée ou annulée. Cette vérification n’annule pas la demande et ne lance aucun achat."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple は却下をアプリに通知しません。リクエストが却下またはキャンセルされたと分かっている場合にのみ続けてください。この確認でリクエストが取り消されたり、購入が開始されたりすることはありません。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple не сообщает приложению об отклонении запроса. Продолжайте, только если уверены, что запрос отклонён или отменён. Проверка не отменяет запрос и не начинает покупку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 不会在请求被拒绝时通知本应用。仅在确定请求已被拒绝或取消后继续。此操作不会取消请求或发起购买。"
+          }
+        }
+      }
+    },
+    "premium.recheck_ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can review the plans again. No purchase was started."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você já pode consultar os planos. Nenhuma compra foi iniciada."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya puedes volver a consultar los planes. No se inició ninguna compra."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst die Tarife erneut ansehen. Es wurde kein Kauf gestartet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pouvez à nouveau consulter les offres. Aucun achat n’a été lancé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プランを再び確認できます。購入は開始されていません。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тарифы снова доступны для просмотра. Покупка не начата."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以再次查看方案。尚未发起购买。"
+          }
+        }
+      }
+    },
+    "premium.recheck_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the plans again?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultar os planos de novo?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Volver a consultar los planes?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarife erneut prüfen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier à nouveau les offres ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プランを再確認しますか？"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить тарифы ещё раз?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新检查方案？"
           }
         }
       }

@@ -37,7 +37,7 @@ public final class PremiumStoreModel: ObservableObject {
     @Published private(set) var plans: [PremiumPlan] = []
     @Published public private(set) var phase: Phase = .idle
     @Published private(set) var isWorking = false
-    @Published private(set) var awaitingApproval = false
+    @Published private(set) var approval: PremiumApprovalRequest?
     @Published private(set) var needsVerification = false
     @Published public var showManageSheet = false
 
@@ -59,6 +59,8 @@ public final class PremiumStoreModel: ObservableObject {
     private var verifiedAt: Date?
     private var generation = UUID()
     private var updates: Task<Void, Never>?
+    private var storeRevision = UUID()
+    private var lastJob = UUID()
     private var tail: Task<Void, Never>?
     private var attempts = PremiumPurchaseAttempts()
     private var finished: [UInt64: Date] = [:]
@@ -99,9 +101,9 @@ public final class PremiumStoreModel: ObservableObject {
 
     public var availability: PremiumPurchaseAvailability {
         guard let status else { return .unavailable }
-        if status.isPremiumActive { return .active }
-        if awaitingApproval { return .pending }
-        return PremiumStoreBilling.availability(for: status)
+        let server = PremiumStoreBilling.availability(for: status)
+        if approval != nil, case .available = server { return .pending }
+        return server
     }
 
     /// Logout, deletion or an origin switch immediately retires every pending callback for that session.
@@ -113,7 +115,7 @@ public final class PremiumStoreModel: ObservableObject {
         finished.removeAll()
         displayOwner = nil
         verifiedAt = nil
-        awaitingApproval = false
+        approval = nil
         needsVerification = false
         isWorking = false
         showManageSheet = false
@@ -123,12 +125,15 @@ public final class PremiumStoreModel: ObservableObject {
     }
 
     private func perform(_ action: @escaping @MainActor (Owner) async -> Void) async {
+        if let displayOwner, displayOwner != owner { invalidate() }
         guard let context = owner else {
             invalidate()
             phase = .message(String(localized: "android.premium_signed_out_title"))
             return
         }
         isWorking = true
+        let ticket = UUID()
+        lastJob = ticket
         let previous = tail
         let job = Task { @MainActor [weak self] in
             await previous?.value
@@ -141,7 +146,7 @@ public final class PremiumStoreModel: ObservableObject {
             await action(context)
             if self.generation == context.generation {
                 if self.owner != context { self.invalidate() }
-                self.isWorking = false
+                else if self.lastJob == ticket { self.isWorking = false }
             }
         }
         tail = job
@@ -156,6 +161,8 @@ public final class PremiumStoreModel: ObservableObject {
             for await event in StoreKit.Transaction.updates {
                 guard !Task.isCancelled, let self else { return }
                 guard self.owner != nil else { continue }
+                // Retire an ownership check in progress before this event waits on the serial queue.
+                self.storeRevision = UUID()
                 await self.perform { [self] context in
                     await self.process([event], kind: .verify, context: context)
                 }
@@ -195,14 +202,7 @@ public final class PremiumStoreModel: ObservableObject {
               case .available(let ids, _) = availability else { return }
         phase = .loading
         do {
-            let products = try await Product.products(for: ids)
-            var loaded: [PremiumPlan] = []
-            for id in ids {
-                guard owner == context else { return }
-                if let product = products.first(where: { $0.id == id }), let plan = await PremiumPlan.load(product) {
-                    loaded.append(plan)
-                }
-            }
+            let loaded = try await loadPlans(ids, context: context)
             guard owner == context else { return }
             plans = loaded
             phase = loaded.isEmpty ? .message(String(localized: "premium.app_store_offline")) : .idle
@@ -211,6 +211,18 @@ public final class PremiumStoreModel: ObservableObject {
             plans = []
             phase = .message(String(localized: "premium.app_store_offline"))
         }
+    }
+
+    private func loadPlans(_ ids: [String], context: Owner) async throws -> [PremiumPlan] {
+        let products = try await Product.products(for: ids)
+        var loaded: [PremiumPlan] = []
+        for id in ids {
+            guard owner == context, !Task.isCancelled else { throw CancellationError() }
+            if let product = products.first(where: { $0.id == id }), let plan = await PremiumPlan.load(product) {
+                loaded.append(plan)
+            }
+        }
+        return loaded
     }
 
     private func liveSession(_ context: Owner) async throws -> PortableAuth.Session {
@@ -226,7 +238,9 @@ public final class PremiumStoreModel: ObservableObject {
     /// Only a fresh, scoped server response updates the ledger. A network failure preserves a valid offline lease.
     private func readStatus(_ context: Owner) async -> PremiumStatusWire? {
         guard owner == context else { return nil }
-        if displayOwner != context || !PremiumStoreBilling.canDisplayDuringRefresh(age: -(verifiedAt?.timeIntervalSinceNow ?? 1)) {
+        if displayOwner != context || !PremiumStoreBilling.canDisplayDuringRefresh(
+            age: -(verifiedAt?.timeIntervalSinceNow ?? 1), state: status?.state, awaitingApproval: approval != nil
+        ) {
             status = nil
             plans = []
         }
@@ -241,9 +255,10 @@ public final class PremiumStoreModel: ObservableObject {
             guard owner == context else { return nil }
             if status?.appStoreOffer != fresh.appStoreOffer { plans = [] }
             displayOwner = context
-            verifiedAt = Date()
             status = fresh
-            if fresh.isPremiumActive { awaitingApproval = false }
+            if fresh.isPremiumActive { approval = nil }
+            verifiedAt = fresh.state == "PENDING" || approval != nil ? nil : Date()
+            if fresh.state == "PENDING" || approval != nil { plans = [] }
             onStatus(fresh, context.account, context.origin)
             return fresh
         } catch {
@@ -267,18 +282,17 @@ public final class PremiumStoreModel: ObservableObject {
             let entries = unfinished ? StoreKit.Transaction.unfinished : StoreKit.Transaction.currentEntitlements
             for await event in entries {
                 guard owner == context, !Task.isCancelled else { return false }
-                let transaction: StoreKit.Transaction
-                let verified: Bool
-                switch event {
-                case .verified(let value): transaction = value; verified = true
-                case .unverified(let value, _): transaction = value; verified = false
+                guard case .verified(let transaction) = event else {
+                    phase = .message(String(localized: "premium.unverified_transaction"))
+                    return false
                 }
                 guard transaction.productType == .autoRenewable else { continue }
                 switch PremiumStoreBilling.checkExisting(
                     offer: offer, product: transaction.productID, account: transaction.appAccountToken,
-                    verified: verified, unfinished: unfinished
+                    verified: true, unfinished: unfinished
                 ) {
-                case .unrelated: continue
+                case .unrelated:
+                    phase = .message(String(localized: "premium.ownership_unknown"))
                 case .unverified: phase = .message(String(localized: "premium.unverified_transaction"))
                 case .otherOwner: phase = .message(String(localized: "premium.other_account"))
                 case .restore: phase = .message(String(localized: "premium.restore_existing"))
@@ -291,20 +305,69 @@ public final class PremiumStoreModel: ObservableObject {
         return !Task.isCancelled && owner == context
     }
 
-    func purchase(_ plan: PremiumPlan) async {
-        guard !isWorking, !needsVerification, AppStore.canMakePayments,
-              case .available(_, let previousToken) = availability else { return }
+    /// Acknowledging a declined request only rechecks the catalog. Never launch a purchase or infer a refusal.
+    func recheckApproval(confirmed request: PremiumApprovalRequest) async {
+        guard !isWorking, !showManageSheet, !needsVerification, AppStore.canMakePayments,
+              approval == request, owner == displayOwner, let status, request.matches(status) else { return }
         await perform { [self] context in
+            let revision = storeRevision
+            guard approval == request, displayOwner == context, let fresh = await readStatus(context) else { return }
+            guard owner == context else { return }
+            guard approval == request else { phase = .idle; return }
+            guard request.matches(fresh), let offer = fresh.appStoreOffer else {
+                phase = .message(String(localized: "premium.recheck_blocked"))
+                return
+            }
+            let loaded: [PremiumPlan]
+            do {
+                loaded = try await loadPlans(offer.products.map(\.productId), context: context)
+            } catch {
+                guard owner == context else { return }
+                phase = .message(String(localized: "premium.app_store_offline"))
+                return
+            }
+            guard owner == context, approval == request else { return }
+            guard revision == storeRevision, !isOffline(), AppStore.canMakePayments,
+                  loaded.count == offer.products.count else {
+                phase = .message(String(localized: "premium.recheck_blocked"))
+                return
+            }
+            let clear = await allowsNewPurchase(context, offer: offer)
+            guard clear, owner == context, approval == request,
+                  let confirmedStatus = await readStatus(context), owner == context else { return }
+            guard let pending = approval else { phase = .idle; return }
+            guard revision == storeRevision, !isOffline(), !Task.isCancelled, !needsVerification,
+                  !showManageSheet, AppStore.canMakePayments,
+                  pending.canReopenPlans(confirmation: request.id, fresh: confirmedStatus,
+                                         loadedProducts: loaded.map(\.id), ownershipClear: clear) else {
+                phase = .message(String(localized: "premium.recheck_blocked"))
+                return
+            }
+            approval = nil
+            plans = loaded
+            phase = .message(String(localized: "premium.recheck_ready"))
+        }
+    }
+
+    func purchase(_ plan: PremiumPlan) async {
+        guard !isWorking, !showManageSheet, !needsVerification, AppStore.canMakePayments,
+              owner == displayOwner, case .available(let previousIds, let previousToken) = availability else { return }
+        await perform { [self] context in
+            let revision = storeRevision
             // Another channel or storefront may have changed while the sheet was visible.
             await reload(context, withPlans: true)
             guard owner == context, AppStore.canMakePayments, !needsVerification,
                   case .available(let ids, let token) = availability, previousToken == token,
-                  ids.contains(plan.id), let fresh = plans.first(where: { $0.id == plan.id }),
-                  fresh.trial == plan.trial, fresh.product.displayPrice == plan.product.displayPrice,
+                  Set(ids) == Set(previousIds), ids.contains(plan.id),
+                  let fresh = plans.first(where: { $0.id == plan.id }),
+                  fresh.trial == plan.trial, fresh.product.price == plan.product.price,
+                  fresh.product.displayPrice == plan.product.displayPrice,
                   fresh.product.subscription?.subscriptionPeriod == plan.product.subscription?.subscriptionPeriod
             else { return }
-            guard let offer = status?.appStoreOffer, await allowsNewPurchase(context, offer: offer),
-                  owner == context, !isOffline(), AppStore.canMakePayments else { return }
+            guard let current = status, let offer = current.appStoreOffer,
+                  let attempt = PremiumApprovalRequest(productId: plan.id, status: current),
+                  await allowsNewPurchase(context, offer: offer), revision == storeRevision,
+                  owner == context, !isOffline(), !showManageSheet, AppStore.canMakePayments else { return }
             phase = .purchasing
             do {
                 let result = try await fresh.product.purchase(options: [.appAccountToken(token)])
@@ -313,7 +376,9 @@ public final class PremiumStoreModel: ObservableObject {
                 case .success(let event):
                     await process([event], kind: .verify, context: context)
                 case .pending:
-                    awaitingApproval = true
+                    approval = attempt
+                    verifiedAt = nil
+                    plans = []
                     phase = .idle
                 case .userCancelled:
                     phase = .message(String(localized: "android.premium_purchase_cancelled"))
@@ -372,7 +437,10 @@ public final class PremiumStoreModel: ObservableObject {
         }
         guard !verified.isEmpty else {
             if unverified { phase = .message(String(localized: "premium.unverified_transaction")) }
-            else if kind == .restore { phase = .message(String(localized: "premium.no_subscription")) }
+            else if kind == .restore {
+                phase = approval != nil || status?.state == "PENDING"
+                    ? .idle : .message(String(localized: "premium.no_subscription"))
+            }
             else if phase == .purchasing { phase = .idle }
             return
         }
@@ -401,6 +469,7 @@ public final class PremiumStoreModel: ObservableObject {
 
         phase = .verifying
         var accepted = false
+        var pendingReceipt = false
         var failure: PremiumApiError?
         for transaction in mine {
             guard owner == context else { return }
@@ -425,12 +494,13 @@ public final class PremiumStoreModel: ObservableObject {
             attempts.release(key, decision: decision)
             switch result {
             case .success(let receipt):
-                accepted = true
+                if receipt.status.state == "PENDING" { pendingReceipt = true }
+                else { accepted = true }
                 displayOwner = context
-                verifiedAt = Date()
+                if receipt.status.isPremiumActive { approval = nil }
+                verifiedAt = receipt.status.state == "PENDING" || approval != nil ? nil : Date()
                 status = receipt.status
                 plans = []
-                awaitingApproval = false
                 onStatus(receipt.status, context.account, context.origin)
             case .failure(let error):
                 if failure == nil || decision == .keepForRetry { failure = error }
@@ -442,8 +512,10 @@ public final class PremiumStoreModel: ObservableObject {
         }
         guard owner == context else { return }
         let retry = failure.map { PremiumStoreBilling.finishDecision(for: .failure($0)) == .keepForRetry } ?? false
-        if kind == .verify { needsVerification = retry }
-        if accepted {
+        if kind == .verify { needsVerification = retry || pendingReceipt }
+        if status?.state == "PENDING", pendingReceipt {
+            phase = .idle
+        } else if accepted {
             phase = kind == .restore && status?.isPremiumActive == true
                 ? .message(String(localized: "android.premium_restore_done")) : .idle
         } else if failure == .authRequired {
@@ -527,6 +599,7 @@ public struct PremiumStoreSheetView: View {
     @ObservedObject var model: PremiumStoreModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @State private var confirmingApproval: PremiumApprovalRequest?
 
     private static let termsUrl = URL(string: "https://abastevo.com.br/termos/")
     private static let privacyUrl = URL(string: "https://abastevo.com.br/privacidade/")
@@ -568,6 +641,19 @@ public struct PremiumStoreSheetView: View {
                 }
             }
             .manageSubscriptionsSheet(isPresented: $model.showManageSheet)
+            .confirmationDialog(
+                String(localized: "premium.recheck_title"),
+                isPresented: Binding(get: { confirmingApproval != nil }, set: { if !$0 { confirmingApproval = nil } }),
+                titleVisibility: .visible, presenting: confirmingApproval
+            ) { request in
+                Button(String(localized: "premium.recheck_confirm")) {
+                    Task { await model.recheckApproval(confirmed: request) }
+                }
+                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            } message: { _ in
+                Text(String(localized: "premium.recheck_detail"))
+            }
+            .onChange(of: model.approval?.id) { _, _ in confirmingApproval = nil }
             .task { await model.refresh() }
             .refreshable { await model.refresh() }
             .onChange(of: model.showManageSheet) { _, shown in
@@ -638,7 +724,18 @@ public struct PremiumStoreSheetView: View {
             Section { Text(String(localized: "premium.active_platforms")) }
         case .pending:
             Section {
-                Text(model.awaitingApproval ? String(localized: "premium.approval_pending") : String(localized: "premium.payment_pending"))
+                if let request = model.approval, let status = model.status, status.state != "PENDING" {
+                    Text(String(localized: "premium.approval_pending"))
+                    if request.matches(status), AppStore.canMakePayments {
+                        Button(String(localized: "premium.recheck_action")) { confirmingApproval = request }
+                            .buttonStyle(.bordered)
+                            .disabled(model.isWorking || model.needsVerification)
+                    } else {
+                        Text(String(localized: "premium.recheck_blocked"))
+                    }
+                } else {
+                    Text(String(localized: "premium.payment_pending"))
+                }
             }
         case .managed:
             Section { Text(String(localized: "android.premium_management_guidance")) }
