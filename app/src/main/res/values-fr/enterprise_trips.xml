@@ -84,4 +84,20 @@
     <string name="enterprise_trips_driver_unknown">Confirmez de nouveau l’entreprise avant de démarrer un trajet.</string>
     <string name="enterprise_trips_record_status">Envoi : %1$s</string>
     <string name="enterprise_trips_reason">Motif : %1$s</string>
+    <string name="enterprise_incident_new">Signaler un problème</string>
+    <string name="enterprise_incident_damage">Dommage</string>
+    <string name="enterprise_incident_breakdown">Panne</string>
+    <string name="enterprise_incident_accident">Accident</string>
+    <string name="enterprise_incident_theft">Vol</string>
+    <string name="enterprise_incident_fine">Avis de contravention</string>
+    <string name="enterprise_incident_other">Autre incident</string>
+    <string name="enterprise_incident_privacy">Décrivez uniquement le véhicule. Évitez les noms, les documents et les données de santé.</string>
+    <string name="enterprise_incident_description">Que s’est-il passé ?</string>
+    <string name="enterprise_incident_position">Partie du véhicule (facultatif)</string>
+    <string name="enterprise_incident_question">Le véhicule peut-il rester en service ?</string>
+    <string name="enterprise_incident_yes">Oui</string>
+    <string name="enterprise_incident_no">Non</string>
+    <string name="enterprise_incident_save">Enregistrer le signalement</string>
+    <string name="enterprise_incident_photo">Ajouter une photo du problème</string>
+    <string name="enterprise_incident_unavailable">Les signalements ne sont pas disponibles. L’historique peut être incomplet.</string>
 </resources>

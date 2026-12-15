@@ -53,6 +53,8 @@ import com.anpfuel.domain.enterprise.fueling.FuelingEnvelope
 import com.anpfuel.domain.enterprise.fueling.FuelingOperations
 import com.anpfuel.domain.enterprise.fueling.FuelingPresentation
 import com.anpfuel.domain.enterprise.fueling.FuelingSubmitInput
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentOperations
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentReport
 import com.anpfuel.domain.enterprise.meter.ReadingFlag
 import com.anpfuel.domain.enterprise.sync.EnterpriseOperation
 import com.anpfuel.domain.enterprise.sync.EnterpriseQueueEntry
@@ -112,6 +114,7 @@ class EnterpriseTripPresentationDeviceTest {
     private class Calls {
         val starts = mutableListOf<Pair<EnterpriseAssetChoice, TripCapture>>()
         val logs = mutableListOf<Triple<String, TripLogbookType, String?>>()
+        val incidents = mutableListOf<Pair<String, IncidentReport>>()
         val finishes = mutableListOf<TripCapture>()
         val ready = mutableListOf<String>()
         val reviews = mutableListOf<Pair<String, Long?>>()
@@ -132,7 +135,8 @@ class EnterpriseTripPresentationDeviceTest {
                         { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
                         { choice, _, capture -> calls.starts += choice to capture }, { trip, type, text -> calls.logs += Triple(trip, type, text) },
                         { _, capture -> calls.finishes += capture }, { _, _ -> warnings }, { calls.ready += it }, { calls.sends++ },
-                        onReview = { trip, revision -> calls.reviews += trip to revision })
+                        onReview = { trip, revision -> calls.reviews += trip to revision },
+                        onIncident = { trip, report -> calls.incidents += trip to report })
                 }
                 if (framed) CompanyFrame(current.context, panel) else MaterialTheme(content = panel)
             }
@@ -347,6 +351,32 @@ class EnterpriseTripPresentationDeviceTest {
         update(state(view(book(finished = false, submitted = false)), saved = id(100)))
         compose.onNodeWithTag("enterprise-trip-saved").assertTextEquals("Salvo no aparelho.")
         compose.onNodeWithTag("enterprise-trip-row-${id(10)}").assertExists()
+    }
+
+    @Test fun anOfflineReportNeedsAUseDecisionAndKeepsFreeTextOutOfTheTimeline() {
+        val initial = state(view(book(finished = false, submitted = false)), open = id(10))
+        val (calls, update) = render(initial, connected = false)
+        scrollTo("enterprise-trip-report")
+        compose.onNodeWithTag("enterprise-trip-report").performClick()
+        compose.onNodeWithTag("enterprise-incident-DAMAGE").performScrollTo().performClick()
+        compose.onNodeWithText("informações de saúde", substring = true).assertExists()
+        compose.onNodeWithTag("enterprise-incident-description").performScrollTo().performTextInput("Risco superficial na porta")
+        compose.onNodeWithTag("enterprise-incident-save").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("enterprise-incident-yes").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-incident-save").performScrollTo().assertIsEnabled().performClick()
+        val (trip, report) = calls.incidents.single()
+        assertEquals(id(10), trip)
+        assertFalse(report.blocksUse)
+        assertTrue(calls.logs.isEmpty())
+        val operation = IncidentOperations.report(envelope(600, "2026-11-15T12:40:00Z"), id(601), id(20), trip, report)
+        val incident = IncidentOperations.view(EnterpriseQueueEntry(operation))
+        update(initial.copy(lastSaved = operation.operationId, incidents = listOf(incident)))
+        compose.waitForIdle()
+        scrollTo("enterprise-incident-sync")
+        compose.onNodeWithTag("enterprise-incident-sync").assertTextContains("Salvo neste aparelho", substring = true)
+        compose.onNodeWithText("Risco superficial na porta", substring = true).assertDoesNotExist()
+        update(state(view(book()), open = id(10)))
+        compose.onNodeWithTag("enterprise-trip-report").assertDoesNotExist()
     }
 
     @Test fun eventsFinishAndReadyAreOfferedOnlyInTheirLocalState() {

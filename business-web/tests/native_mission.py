@@ -63,12 +63,38 @@ def return_expense(page):
     print("PASS web returned the first expense revision", flush=True)
 
 
-def verify_field(page, correction, linked):
+def check_photo(page, selector):
+    with page.expect_download() as downloaded:
+        page.locator(selector).click()
+    artifact = downloaded.value
+    with Path(artifact.path()).open("rb") as stream:
+        assert stream.read(2) == bytes([255, 216])
+    artifact.delete()
+
+
+def verify_field(page, correction, linked, incident):
     page.locator("#checks-load").click()
     expect(page.locator("#checks-runs button")).to_have_count(1)
     page.locator("#checks-runs button").click()
     expect(page.locator("#checks-fields")).to_contain_text("Concluído sem pendências")
     print("PASS web verified the departure checklist", flush=True)
+    if incident:
+        expect(page.locator("#checks-reports button")).to_have_count(1)
+        page.locator("#checks-reports button").click()
+        expect(page.locator("#checks-fields")).to_contain_text("Registrada durante uma viagem")
+        expect(page.locator("#checks-description")).to_have_text("Risco superficial na porta")
+        expect(page.locator("#checks-fields")).to_contain_text("Porta direita")
+        expect(page.locator("#checks-attachments")).to_contain_text("Foto 1 anexada · Armazenada")
+        check_photo(page, "#checks-attachments button")
+        page.locator("#decide-action").select_option("ACKNOWLEDGE")
+        page.locator("#checks-decide-submit").click()
+        expect(page.locator("#checks-history")).to_contain_text("Ciente")
+        page.locator("#decide-action").select_option("RESOLVE")
+        page.locator("#decide-note").fill("Reparo sintético conferido")
+        page.locator("#checks-decide-submit").click()
+        expect(page.locator("#checks-history")).to_contain_text("Reparo sintético conferido")
+        expect(page.locator("#checks-decide-form")).to_be_hidden()
+        print("PASS web checked the incident evidence and resolved the reported damage", flush=True)
     for area, amount, decision in [("fuels", "324,50", "Aprovado"), ("expenses", "12,50", "Aprovada")]:
         prefix = "#" + area + "-"
         page.locator(prefix + "load").click()
@@ -81,12 +107,7 @@ def verify_field(page, correction, linked):
             expect(page.locator("#expenses-history")).to_contain_text(TOLL_REASON)
             print("PASS web received the corrected company share for the same toll", flush=True)
         print("Web opened", area, flush=True)
-        with page.expect_download() as downloaded:
-            page.locator(prefix + "attachments button").click()
-        artifact = downloaded.value
-        with Path(artifact.path()).open("rb") as stream:
-            assert stream.read(2) == bytes([255, 216])
-        artifact.delete()
+        check_photo(page, prefix + "attachments button")
         print("Web checked synthetic receipt", area, flush=True)
         page.locator(prefix + "begin").click()
         page.locator(prefix + "action").select_option("APPROVE")
@@ -152,7 +173,7 @@ def main():
         if data["phase"] in ("return", "approve"):
             review(page, data["phase"])
             if data["field"] and data["phase"] == "approve":
-                verify_field(page, data["correction"], data["linked"])
+                verify_field(page, data["correction"], data["linked"], data["incident"])
             if data["correction"] and data["phase"] == "return":
                 return_expense(page)
         elif data["phase"] == "plan":
@@ -179,8 +200,8 @@ def main():
                 expect(activation).to_be_visible()
                 expect(activation).to_contain_text("Missões concluídas1 de 2 criadas")
                 expect(activation).to_contain_text("Da criação da empresa à primeira missão concluída")
-                # Only the nine eligible receipts count. The inspection is a
-                # separate operation outside the dashboard's sync allowlist.
+                # Only the nine eligible receipts count. The inspection and
+                # incident are outside the dashboard's sync allowlist.
                 expect(activation).to_contain_text("Envios aceitos9")
                 print("PASS web verified server-confirmed activation metrics", flush=True)
                 approved = "334,50" if data["correction"] else "337,00"

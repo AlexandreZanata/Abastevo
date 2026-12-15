@@ -283,7 +283,9 @@ class EnterpriseQueueService(private val source: EnterpriseQueueSource, private 
                 if (selected.isEmpty()) { attention.add(operation.operationId); remainingDelay.remove(operation.operationId) }
             }
         }
-        if (selected.isEmpty()) for (operation in alone) {
+        // EDR-397. Only already-due isolated operations compete. Stable ties preserve the local order.
+        // A denied answer retains its original retry delay and stays due when another report goes first.
+        if (selected.isEmpty()) for (operation in alone.sortedBy { byId.getValue(it.operationId).retry.attempts }) {
             try {
                 account.proofBudget.batchBytes(listOf(operation), limits)
                 selected.add(operation)

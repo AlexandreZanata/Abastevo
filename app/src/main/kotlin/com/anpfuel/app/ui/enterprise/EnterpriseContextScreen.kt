@@ -454,7 +454,7 @@ fun EnterpriseContextScreen(
         ) else if (showTrips && resumed && renderedSelected != null && !choosing &&
             tripsFor?.partition == renderedSelected.partition && tripsFor?.membershipId == renderedSelected.membershipId) TripPanel(
             // A source loss clears the owner; keep only its safe message and withhold every trip fact.
-            state = if (tripsMatch) tripState else tripState.copy(trips = emptyList(), openTripId = null, missions = null, authorReview = null,
+            state = if (tripsMatch) tripState else tripState.copy(trips = emptyList(), openTripId = null, missions = null, authorReview = null, incidents = null,
                 error = tripState.error ?: EnterpriseAccessError.STALE),
             connected = connected,
             assets = if (assetsMatches) assetsState else assetsState.copy(snapshot = null, detailAssetId = null),
@@ -467,6 +467,9 @@ fun EnterpriseContextScreen(
             onStart = { choice, label, departure ->
                 if (tripsMatch) tripViewModel.start(choice, label, departure, renderedEpoch, tripState.generation,
                     if (BuildConfig.ENTERPRISE_CHECKLIST_UI_ENABLED) departureRun(renderedChecklist, choice.assetId) else null)
+            },
+            onIncident = { trip, report ->
+                if (tripsMatch && currentGesture()) tripViewModel.reportIncident(trip, report, renderedEpoch, tripState.generation)
             },
             onLog = { trip, type, text -> if (tripsMatch) tripViewModel.log(trip, type, text, renderedEpoch, tripState.generation) },
             onFinish = { trip, final -> if (tripsMatch) tripViewModel.finish(trip, final, renderedEpoch, tripState.generation) },

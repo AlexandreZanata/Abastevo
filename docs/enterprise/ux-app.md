@@ -314,6 +314,13 @@ flowchart LR
 
 ### 4.11 Incident
 
+**Current Android trip report (BUC-EMP-186/187).** From a running or paused trip, “Relatar problema”
+uses its vehicle and asks for the category, a short description and whether the vehicle can stay in use.
+The optional location describes a part of the vehicle. The form reminds the driver to omit personal,
+document and health details. The signed report survives a restart and is delivered separately from the
+other operations. The timeline shows the kind, time and sync state without the description. After saving,
+the reporter can add a synthetic photo with independent delivery status. Real photos remain gated (OQ-04).
+
 Screens: [maintenance](modules/maintenance.md). Offline.
 **Steps.** 1) "Ocorrência" asks for the kind: breakdown, accident, fine notice, theft or damage. 2) Photos and a short note follow; the note field asks not to enter health or other sensitive details about people (BR-PRIV-007). 3) The asset and the trip in progress are already filled. 4) After saving, the app offers a maintenance request when the asset needs repair.
 

@@ -105,7 +105,9 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 		return created.MissionID
 	}
 	var first, reassigned string
-	correction := os.Getenv("EMP_TRIP021_BROWSER") == "correction" || os.Getenv("EMP_TRIP021_BROWSER") == "linked"
+	scenario := os.Getenv("EMP_TRIP021_BROWSER")
+	incident := scenario == "incident"
+	correction := scenario == "correction" || scenario == "linked" || incident
 	field := correction || os.Getenv("EMP_TRIP021_BROWSER") == "field"
 	review := field || os.Getenv("EMP_TRIP021_BROWSER") == "review"
 	web := review || os.Getenv("EMP_TRIP021_BROWSER") == "1"
@@ -352,7 +354,11 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 			if field {
 				want.operations += 3
 				want.acks += 3
-				verifyMissionCosts(t, x, orgB, correction)
+				if incident {
+					want.operations++
+					want.acks++
+				}
+				verifyMissionCosts(t, x, orgB, correction, incident)
 			}
 			if c != want {
 				t.Fatalf("native mission effects differ: %+v", c)

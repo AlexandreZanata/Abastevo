@@ -84,4 +84,20 @@
     <string name="enterprise_trips_driver_unknown">Confirm the company again before starting a trip.</string>
     <string name="enterprise_trips_record_status">Sync: %1$s</string>
     <string name="enterprise_trips_reason">Reason: %1$s</string>
+    <string name="enterprise_incident_new">Report a problem</string>
+    <string name="enterprise_incident_damage">Damage</string>
+    <string name="enterprise_incident_breakdown">Breakdown</string>
+    <string name="enterprise_incident_accident">Accident</string>
+    <string name="enterprise_incident_theft">Theft</string>
+    <string name="enterprise_incident_fine">Fine notice</string>
+    <string name="enterprise_incident_other">Other incident</string>
+    <string name="enterprise_incident_privacy">Describe the vehicle only. Leave out names, documents and health information.</string>
+    <string name="enterprise_incident_description">What happened?</string>
+    <string name="enterprise_incident_position">Part of the vehicle (optional)</string>
+    <string name="enterprise_incident_question">Can the vehicle remain in use?</string>
+    <string name="enterprise_incident_yes">Yes</string>
+    <string name="enterprise_incident_no">No</string>
+    <string name="enterprise_incident_save">Save report</string>
+    <string name="enterprise_incident_photo">Add a photo of the problem</string>
+    <string name="enterprise_incident_unavailable">Reports are unavailable. The timeline may be incomplete.</string>
 </resources>

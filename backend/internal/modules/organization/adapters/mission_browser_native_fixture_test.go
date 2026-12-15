@@ -43,7 +43,7 @@ func planInBrowser(t *testing.T, x tripState, port int, der []byte, field, corre
 	org := x.scope.OrgID().String()
 	run := func(phase string) {
 		t.Helper()
-		in, err := json.Marshal(map[string]any{"phase": phase, "field": field, "correction": correction, "linked": os.Getenv("EMP_TRIP021_BROWSER") == "linked", "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
+		in, err := json.Marshal(map[string]any{"phase": phase, "field": field, "correction": correction, "incident": os.Getenv("EMP_TRIP021_BROWSER") == "incident", "linked": os.Getenv("EMP_TRIP021_BROWSER") == "linked" || os.Getenv("EMP_TRIP021_BROWSER") == "incident", "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
 			"org": org, "asset": x.vehicle.AssetID, "employee": x.person.employee, "key": key.Key})
 		if err != nil {
 			t.Fatal("could not prepare synthetic manager")
@@ -101,7 +101,7 @@ func missionDocuments(t *testing.T, enabled bool) *mediapg.StorageConfig {
 		Credentials: storage.Credentials{AccessKeyID: required("ACCESS_KEY_ID"), SecretAccessKey: required("SECRET_ACCESS_KEY")}}
 }
 
-func verifyMissionCosts(t *testing.T, x tripState, other string, correction bool) {
+func verifyMissionCosts(t *testing.T, x tripState, other string, correction, incident bool) {
 	t.Helper()
 	company, rev := 1250, 1
 	if correction {
@@ -125,7 +125,7 @@ func verifyMissionCosts(t *testing.T, x tripState, other string, correction bool
   WHERE e.org_id=$1 AND e.author_membership_id=$2 AND e.asset_id=$3 AND t.state='COMPLETED'`,
 		x.scope.OrgID().String(), x.person.member, x.vehicle.AssetID, other).Scan(&associations, &origins, &outside)
 	wantLinks := 0
-	if os.Getenv("EMP_TRIP021_BROWSER") == "linked" {
+	if os.Getenv("EMP_TRIP021_BROWSER") == "linked" || incident {
 		wantLinks = 2
 	}
 	if errLinks != nil || associations != wantLinks || origins != wantLinks || outside != 0 {
@@ -141,15 +141,31 @@ func verifyMissionCosts(t *testing.T, x tripState, other string, correction bool
 	  (SELECT COUNT(*) FROM org_expenses c JOIN org_expense_review_entries e ON (e.org_id,e.expense_id)=(c.org_id,c.id)
 	   WHERE c.org_id=$1 AND c.author_membership_id=$2 AND c.asset_id=$3 AND c.origin_kind='DIRECT' AND e.category='TOLL' AND e.paid_centavos=1250 AND e.company_centavos=$5 AND e.revision=$6 AND e.state='APPROVED'),
 	  (SELECT COUNT(*) FROM org_documents WHERE org_id=$1 AND created_by=$2 AND storage_state='STORED' AND storage_revision=3),
-	  (SELECT COUNT(DISTINCT target_kind) FROM org_document_links WHERE org_id=$1 AND target_kind IN ('FUELING','EXPENSE')),
+	  (SELECT COUNT(DISTINCT target_kind) FROM org_document_links WHERE org_id=$1 AND target_kind IN ('FUELING','EXPENSE','INCIDENT')),
 	  (SELECT COUNT(*) FROM org_documents WHERE org_id=$4) + (SELECT COUNT(*) FROM org_expenses WHERE org_id=$4)
-	  + (SELECT COUNT(*) FROM org_fuelings WHERE org_id=$4) + (SELECT COUNT(*) FROM org_checklist_runs WHERE org_id=$4)`,
+	  + (SELECT COUNT(*) FROM org_fuelings WHERE org_id=$4) + (SELECT COUNT(*) FROM org_checklist_runs WHERE org_id=$4) + (SELECT COUNT(*) FROM org_incident_reports WHERE org_id=$4)`,
 		x.scope.OrgID().String(), x.person.member, x.vehicle.AssetID, other, company, rev).Scan(&run, &fuel, &expense, &stored, &linked, &foreign)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("field counts checklist=%d fuel=%d toll=%d stored=%d linked=%d foreign=%d", run, fuel, expense, stored, linked, foreign)
-	if run != 1 || fuel != 1 || expense != 1 || stored != 2 || linked != 2 || foreign != 0 {
+	documents := 2
+	if incident {
+		documents++
+		var actions string
+		err := x.f.Admin.QueryRow(t.Context(), `SELECT COALESCE(string_agg(e.action,',' ORDER BY e.revision),'')
+    FROM org_incident_reports r
+    JOIN org_incident_report_transitions e ON(e.org_id,e.report_id)=(r.org_id,r.id)
+    JOIN org_trips t ON (t.org_id,t.id,t.asset_id,t.author_membership_id)=(r.org_id,r.trip_id,r.asset_id,r.reporter_membership_id)
+    JOIN org_document_links d ON(d.org_id,d.incident_report_id)=(r.org_id,r.id)
+    WHERE r.org_id=$1 AND r.reporter_membership_id=$2 AND r.asset_id=$3 AND r.report_type='DAMAGE'
+      AND NOT r.blocks_use AND r.state='RESOLVED' AND r.revision=3 AND d.target_kind='INCIDENT'`,
+			x.scope.OrgID().String(), x.person.member, x.vehicle.AssetID).Scan(&actions)
+		if err != nil || actions != "ACKNOWLEDGE,RESOLVE" {
+			t.Fatal("incident, photo or review history differs from driver report")
+		}
+	}
+	if run != 1 || fuel != 1 || expense != 1 || stored != documents || linked != documents || foreign != 0 {
 		t.Fatal("field evidence differs from signed submissions")
 	}
 }

@@ -24,6 +24,9 @@ import com.anpfuel.domain.enterprise.attachment.AttachmentView
 import com.anpfuel.domain.enterprise.expense.ExpenseView
 import com.anpfuel.domain.enterprise.fueling.FuelingView
 import com.anpfuel.domain.enterprise.fleet.EnterpriseAssetChoice
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentOperations
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentReport
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentView
 import com.anpfuel.domain.enterprise.meter.MeterDomainException
 import com.anpfuel.domain.enterprise.meter.MeterEntryForm
 import com.anpfuel.domain.enterprise.meter.MeterKind
@@ -115,7 +118,7 @@ internal fun checkCostTrip(tx: EnterpriseQueueTransaction, attempt: EnterpriseQu
     if (current == null || !current.open || current.assetId != assetId) throw TripCostUnavailable()
 }
 
-private fun bookOf(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt): TripBook {
+internal fun bookOf(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt): TripBook {
     val member = attempt.enrollment.target.membershipId
     val enrollment = attempt.enrollment.enrollmentId
     return tx.record(EnterpriseTripProducers.BOOK_RECORD_ID)?.let { TripBook.decode(it.envelope).requireBinding(member, enrollment) }
@@ -221,6 +224,7 @@ class EnterpriseTripService(
     private val newId: () -> String = { java.util.UUID.randomUUID().toString() },
     /** EMP-TRIP-021: the partition's mission inbox, which a planned trip's start is checked against (B-BR-EMP-529). */
     private val missions: EnterpriseMissionStore? = null,
+    private val incidentStore: EnterpriseIncidentStore? = null,
 ) {
     private suspend fun attempt(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): EnterpriseQueueAttempt {
         account.assertCurrent()
@@ -304,6 +308,38 @@ class EnterpriseTripService(
         hints.put(operationId, label, choice.reviewWarningAccepted)
         try { save(partition, operation) } finally { hints.remove(operationId) }
         return operationId
+    }
+
+    suspend fun incidents(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): List<IncidentView> {
+        val reports = incidentStore ?: return emptyList()
+        val attempt = attempt(account, partition)
+        val entries = reports.read(attempt)
+        attempt.assertCurrent()
+        return entries.map(IncidentOperations::view)
+    }
+
+    /** A trip report always names this driver's own active trip and its vehicle. */
+    suspend fun reportIncident(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary,
+        tripId: String, report: IncidentReport): String {
+        val attempt = attempt(account, context.partition)
+        if (incidentStore == null || !context.offersNewWork || context.employeeId == null ||
+            attempt.enrollment.target.membershipId != context.membershipId) throw EnterpriseLocalDenied()
+        val snapshot = store.read(attempt)
+        val trip = snapshot.book?.requireBinding(context.membershipId, attempt.enrollment.enrollmentId)?.trip(tripId)
+            ?: throw TripLocalException(TripLocalFailure.UNKNOWN_TRIP)
+        val start = snapshot.entries[trip.startOperationId] ?: throw EnterprisePersistenceUnavailable()
+        val fact = TripOperations.read(start.operation) as? TripOperationFact.Start ?: throw EnterprisePersistenceUnavailable()
+        if (fact.driverEmployeeId != context.employeeId || fact.assetId != trip.assetId || fact.tripId != tripId)
+            throw EnterpriseLocalDenied()
+        if (!trip.open || start.acknowledgement?.result in setOf(SyncResult.ACCEPTED_FOR_REVIEW, SyncResult.REJECTED))
+            throw TripLocalException(TripLocalFailure.TRIP_NOT_OPEN)
+        val declared = now().first
+        if (declared.occurredAt < trip.startedAt) throw TripLocalException(TripLocalFailure.BEFORE_START)
+        val id = newId()
+        val operation = IncidentOperations.report(envelope(attempt, id, declared), newId(), trip.assetId, tripId, report)
+        attempt.assertCurrent()
+        save(context.partition, operation)
+        return id
     }
 
     suspend fun log(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, tripId: String, type: TripLogbookType,
@@ -469,6 +505,8 @@ data class TripViewState(
     val lastAttached: String? = null,
     /** EMP-TRIP-020: the conference reads related records; null lists were unreadable (said, never shown as none). */
     val relatedEnabled: Boolean = false,
+    /** Null means the reports could not be read, so the timeline is incomplete. */
+    val incidents: List<IncidentView>? = emptyList(),
     val fuelings: List<FuelingView>? = null,
     val expenses: List<ExpenseView>? = null,
     /** EMP-GPS-002: the partition's tracking state; null when tracking is not wired or could not be read. */
@@ -607,6 +645,7 @@ class TripFlow(
             catch (cancelled: CancellationException) { throw cancelled }
             catch (denied: EnterpriseLocalDenied) { throw denied }
             catch (_: Exception) { null }
+        val incidents = readable { service.incidents(account, request.context.partition) }
         val fuelings = related?.let { r -> readable { r.fuelings(account, request.context.partition) } }
         val expenses = related?.let { r -> readable { r.expenses(account, request.context.partition) } }
         if (!retained(request)) { invalidateIfStale(); return }
@@ -620,7 +659,7 @@ class TripFlow(
                 reviewFailed = null,
                 sendFailed = sendFailed, error = null, unlockRequired = false, unrecoverable = false,
                 attachments = photos ?: emptyMap(), attachmentsUnavailable = receipts?.enabled == true && photos == null, lastAttached = attached,
-                relatedEnabled = related != null, fuelings = fuelings, expenses = expenses, tracking = screen,
+                relatedEnabled = related != null, fuelings = fuelings, expenses = expenses, incidents = incidents, tracking = screen,
                 trackingPolicyFailed = policyFailed,
                 missions = inbox, missionsUnavailable = missions != null && inbox == null, refreshed = refreshed, refreshFailed = refreshFailed)
         }
@@ -649,11 +688,11 @@ class TripFlow(
                 failure is TripCaptureInvalid -> current.copy(busy = false, captureInvalid = true)
                 failure is TripDriverUnknown -> current.copy(busy = false, driverUnknown = true)
                 failure is EnterpriseUnlockRequired || failure is EnterpriseVaultUnrecoverable -> current.copy(busy = false, loaded = false,
-                    trips = emptyList(), openTripId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE,
+                    trips = emptyList(), openTripId = null, authorReview = null, incidents = null, error = EnterpriseAccessError.UNAVAILABLE,
                     unlockRequired = failure is EnterpriseUnlockRequired, unrecoverable = failure is EnterpriseVaultUnrecoverable)
                 // A failed write saved nothing and says so; the list read before it stays as it was.
                 write -> current.copy(busy = false, saveFailed = true)
-                else -> current.copy(busy = false, loaded = false, trips = emptyList(), openTripId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE)
+                else -> current.copy(busy = false, loaded = false, trips = emptyList(), openTripId = null, authorReview = null, incidents = null, error = EnterpriseAccessError.UNAVAILABLE)
             }
         }
     }
@@ -694,6 +733,9 @@ class TripFlow(
     suspend fun start(choice: EnterpriseAssetChoice, label: TripAssetLabel, departure: TripCapture, renderedEpoch: Long, generation: Long,
         departureRunId: String? = null) =
         write(renderedEpoch, generation) { request, account -> service.start(account, request.context, choice, label, departure, departureRunId) }
+
+    suspend fun reportIncident(tripId: String, report: IncidentReport, renderedEpoch: Long, generation: Long) =
+        write(renderedEpoch, generation) { request, account -> service.reportIncident(account, request.context, tripId, report) }
 
     suspend fun log(tripId: String, type: TripLogbookType, text: String?, renderedEpoch: Long, generation: Long) =
         write(renderedEpoch, generation) { request, account -> service.log(account, request.context.partition, tripId, type, text) }

@@ -84,4 +84,20 @@
     <string name="enterprise_trips_driver_unknown">开始行程前请再次确认公司。</string>
     <string name="enterprise_trips_record_status">发送：%1$s</string>
     <string name="enterprise_trips_reason">原因：%1$s</string>
+    <string name="enterprise_incident_new">报告问题</string>
+    <string name="enterprise_incident_damage">损坏</string>
+    <string name="enterprise_incident_breakdown">故障</string>
+    <string name="enterprise_incident_accident">事故</string>
+    <string name="enterprise_incident_theft">被盗</string>
+    <string name="enterprise_incident_fine">罚款通知</string>
+    <string name="enterprise_incident_other">其他事件</string>
+    <string name="enterprise_incident_privacy">仅描述车辆情况。请勿填写姓名、证件或健康信息。</string>
+    <string name="enterprise_incident_description">发生了什么？</string>
+    <string name="enterprise_incident_position">车辆部位（可选）</string>
+    <string name="enterprise_incident_question">车辆能否继续使用？</string>
+    <string name="enterprise_incident_yes">可以</string>
+    <string name="enterprise_incident_no">不可以</string>
+    <string name="enterprise_incident_save">保存报告</string>
+    <string name="enterprise_incident_photo">添加问题照片</string>
+    <string name="enterprise_incident_unavailable">无法读取报告，历史记录可能不完整。</string>
 </resources>

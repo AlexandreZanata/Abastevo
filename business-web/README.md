@@ -58,6 +58,14 @@ checks the verified association on both reviews. The database must have
 two different cost origins on the completed trip and none on the other
 organization. In the other modes no link may be inferred from time alone.
 
+For an offline incident as well, use `EMP_TRIP021_BROWSER=incident` and
+pass `-e enterpriseIncident 1` with the linked-trip arguments from stage
+4b onward. The manager checks the synthetic damage report and downloads
+its photo through the audited route, acknowledges the report and records
+the resolution. Expect eleven accepted operations, three stored documents
+and exactly two incident transitions. The activation indicator counts
+only its nine eligible submissions in this scenario.
+
 ## Layout
 
 | Path | Contents |

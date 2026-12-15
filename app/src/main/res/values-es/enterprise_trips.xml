@@ -84,4 +84,20 @@
     <string name="enterprise_trips_driver_unknown">Confirma de nuevo la empresa antes de iniciar un viaje.</string>
     <string name="enterprise_trips_record_status">Envío: %1$s</string>
     <string name="enterprise_trips_reason">Motivo: %1$s</string>
+    <string name="enterprise_incident_new">Informar de un problema</string>
+    <string name="enterprise_incident_damage">Daño</string>
+    <string name="enterprise_incident_breakdown">Avería</string>
+    <string name="enterprise_incident_accident">Accidente</string>
+    <string name="enterprise_incident_theft">Robo</string>
+    <string name="enterprise_incident_fine">Notificación de multa</string>
+    <string name="enterprise_incident_other">Otro incidente</string>
+    <string name="enterprise_incident_privacy">Describe solo el vehículo. Omite nombres, documentos y datos de salud.</string>
+    <string name="enterprise_incident_description">¿Qué ocurrió?</string>
+    <string name="enterprise_incident_position">Parte del vehículo (opcional)</string>
+    <string name="enterprise_incident_question">¿Puede seguir en uso el vehículo?</string>
+    <string name="enterprise_incident_yes">Sí</string>
+    <string name="enterprise_incident_no">No</string>
+    <string name="enterprise_incident_save">Guardar incidente</string>
+    <string name="enterprise_incident_photo">Añadir foto del problema</string>
+    <string name="enterprise_incident_unavailable">No se pueden leer los incidentes. El historial puede estar incompleto.</string>
 </resources>

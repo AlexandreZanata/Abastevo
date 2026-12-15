@@ -84,4 +84,20 @@
     <string name="enterprise_trips_driver_unknown">Подтвердите компанию ещё раз, прежде чем начинать поездку.</string>
     <string name="enterprise_trips_record_status">Отправка: %1$s</string>
     <string name="enterprise_trips_reason">Причина: %1$s</string>
+    <string name="enterprise_incident_new">Сообщить о проблеме</string>
+    <string name="enterprise_incident_damage">Повреждение</string>
+    <string name="enterprise_incident_breakdown">Поломка</string>
+    <string name="enterprise_incident_accident">Авария</string>
+    <string name="enterprise_incident_theft">Кража</string>
+    <string name="enterprise_incident_fine">Уведомление о штрафе</string>
+    <string name="enterprise_incident_other">Другой случай</string>
+    <string name="enterprise_incident_privacy">Опишите только транспортное средство. Не указывайте имена, документы и сведения о здоровье.</string>
+    <string name="enterprise_incident_description">Что произошло?</string>
+    <string name="enterprise_incident_position">Часть транспорта (необязательно)</string>
+    <string name="enterprise_incident_question">Можно ли продолжать эксплуатацию?</string>
+    <string name="enterprise_incident_yes">Да</string>
+    <string name="enterprise_incident_no">Нет</string>
+    <string name="enterprise_incident_save">Сохранить сообщение</string>
+    <string name="enterprise_incident_photo">Добавить фото проблемы</string>
+    <string name="enterprise_incident_unavailable">Сообщения недоступны. История может быть неполной.</string>
 </resources>

@@ -46,6 +46,7 @@ import com.anpfuel.application.enterprise.trip.EnterpriseMissionGateway
 import com.anpfuel.application.enterprise.trip.EnterpriseMissionProducers
 import com.anpfuel.application.enterprise.trip.EnterpriseMissionService
 import com.anpfuel.application.enterprise.trip.EnterpriseMissionStore
+import com.anpfuel.application.enterprise.trip.EnterpriseIncidentProducer
 import com.anpfuel.application.enterprise.trip.EnterpriseTripProducers
 import com.anpfuel.application.enterprise.trip.EnterpriseTripService
 import com.anpfuel.application.enterprise.trip.EnterpriseTripStartHints
@@ -78,6 +79,7 @@ import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseSyncStatusS
 import com.anpfuel.data.enterprise.expense.ProtectedExpenseStore
 import com.anpfuel.data.enterprise.fueling.ProtectedFuelingStore
 import com.anpfuel.data.enterprise.trip.ProtectedMissionStore
+import com.anpfuel.data.enterprise.trip.ProtectedIncidentStore
 import com.anpfuel.data.enterprise.trip.ProtectedTripStore
 import com.anpfuel.data.enterprise.tracking.ProtectedTrackingStore
 import com.anpfuel.data.remote.ApiEnvironment
@@ -281,7 +283,7 @@ object EnterpriseModule {
         // EMP-GPS-002 the `gps.session.*` producers (EDR-321); EMP-TRIP-021 the lifecycle producers (inside the trip producers)
         // and the `trip.mission.respond` producer delivered alone (EDR-343).
         EnterpriseQueueRegistry(*EnterpriseTripProducers.all(hints), *EnterpriseChecklistProducers.all(), EnterpriseFuelingProducer(),
-            EnterpriseExpenseProducer(), *EnterpriseTrackingProducers.all(), *EnterpriseMissionProducers.all())
+            EnterpriseExpenseProducer(), EnterpriseIncidentProducer(), *EnterpriseTrackingProducers.all(), *EnterpriseMissionProducers.all())
 
     /** The sealed trip book and the entries it names, never a plaintext table (EDR-242). */
     @Provides
@@ -296,9 +298,11 @@ object EnterpriseModule {
     @Provides
     @Singleton
     fun tripService(@ApplicationContext context: Context, source: EnterpriseQueueSource, delivery: EnterpriseQueueService,
-        store: EnterpriseTripStore, hints: EnterpriseTripStartHints, missions: EnterpriseMissionStore): EnterpriseTripService = EnterpriseTripService(
+        store: EnterpriseTripStore, hints: EnterpriseTripStartHints, missions: EnterpriseMissionStore,
+        persistence: ProtectedEnterprisePersistence): EnterpriseTripService = EnterpriseTripService(
         source, { partition, operation -> delivery.save(partition, operation) }, store, hints,
         AndroidEnterpriseDeviceClock(context)::read, { ZoneId.systemDefault() }, missions = missions,
+        incidentStore = ProtectedIncidentStore(persistence),
     )
 
     @Provides

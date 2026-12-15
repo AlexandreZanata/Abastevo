@@ -17,6 +17,7 @@ import com.anpfuel.domain.enterprise.tracking.TrackingDevice
 import com.anpfuel.domain.enterprise.tracking.TrackingSessionState
 import com.anpfuel.domain.enterprise.trip.TripAssetLabel
 import com.anpfuel.domain.enterprise.trip.TripCommand
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentReport
 import com.anpfuel.domain.enterprise.trip.TripLogbookType
 import com.anpfuel.domain.enterprise.trip.TripMissionResponse
 import com.anpfuel.application.enterprise.trip.TripFieldReader
@@ -129,6 +130,8 @@ class TripViewModel @Inject constructor(
     fun start(choice: EnterpriseAssetChoice, label: TripAssetLabel, departure: TripCapture, renderedEpoch: Long, generation: Long,
         departureRunId: String? = null) =
         action(renderedEpoch, generation) { flow.start(choice, label, departure, renderedEpoch, generation, departureRunId) }
+    fun reportIncident(tripId: String, report: IncidentReport, renderedEpoch: Long, generation: Long) =
+        action(renderedEpoch, generation) { flow.reportIncident(tripId, report, renderedEpoch, generation) }
     fun log(tripId: String, type: TripLogbookType, text: String?, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation) { flow.log(tripId, type, text, renderedEpoch, generation) }
     fun finish(tripId: String, final: TripCapture, renderedEpoch: Long, generation: Long) =

@@ -24,6 +24,7 @@ import com.anpfuel.application.enterprise.queue.EnterpriseQueueRegistry
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueService
 import com.anpfuel.application.enterprise.trip.EnterpriseMissionProducers
 import com.anpfuel.application.enterprise.trip.EnterpriseMissionService
+import com.anpfuel.application.enterprise.trip.EnterpriseIncidentProducer
 import com.anpfuel.application.enterprise.trip.EnterpriseTripProducers
 import com.anpfuel.application.enterprise.trip.EnterpriseTripService
 import com.anpfuel.application.enterprise.trip.EnterpriseTripStartHints
@@ -50,6 +51,7 @@ import com.anpfuel.domain.enterprise.fueling.FuelingReviewState
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseQueue
 import com.anpfuel.data.enterprise.trip.EnterpriseMissionHttpGateway
 import com.anpfuel.data.enterprise.trip.ProtectedMissionStore
+import com.anpfuel.data.enterprise.trip.ProtectedIncidentStore
 import com.anpfuel.data.enterprise.trip.ProtectedTripStore
 import com.anpfuel.data.local.auth.AccountHttpApi
 import com.anpfuel.data.local.auth.AndroidAnonymousDeviceKeys
@@ -62,6 +64,9 @@ import com.anpfuel.data.remote.PhotoProofTransport
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.attachment.AttachmentLabel
 import com.anpfuel.domain.enterprise.attachment.AttachmentPolicy
+import com.anpfuel.domain.enterprise.attachment.AttachmentTarget
+import com.anpfuel.domain.enterprise.document.DocumentTargetKind
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentReport
 import com.anpfuel.domain.enterprise.attachment.ReceiptInspection
 import com.anpfuel.domain.enterprise.attachment.ReceiptIntake
 import com.anpfuel.domain.enterprise.attachment.ReceiptLegibility
@@ -125,6 +130,7 @@ import org.junit.runner.RunWith
  * stage 6 reads the driver's own reason and resubmits. A subsequent web approval is checked in stage 7.
  * Optional enterpriseField=1 adds a cached departure checklist and a second offline interval (4b) for two
  * vehicle costs, each with a different synthetic JPEG. Both are reopened and delivered during stage 5.
+ * Optional enterpriseIncident=1 reports one damage offline and adds a third, synthetic image after the report.
  * Optional enterpriseTripCosts=1 names the selected trip on both cost envelopes, including after a restart.
  * Optional enterpriseExpenseReview=1 also checks the returned toll and its correction during stages 6 and 7.
  */
@@ -442,12 +448,12 @@ class EnterpriseMissionNativeDeviceTest {
         private val hints = EnterpriseTripStartHints()
         val delivery = EnterpriseQueueService(source, queue, EnterpriseOperationHttpClient(http, source, signer, SyncLimits.DEFAULT),
             EnterpriseQueueRegistry(*EnterpriseTripProducers.all(hints), *EnterpriseMissionProducers.all(),
-                *EnterpriseChecklistProducers.all(), EnterpriseFuelingProducer(), EnterpriseExpenseProducer()), clock::read,
+                *EnterpriseChecklistProducers.all(), EnterpriseFuelingProducer(), EnterpriseExpenseProducer(), EnterpriseIncidentProducer()), clock::read,
             entropy = { 0L }, retryPolicy = QueueRetryPolicy(2_000, 8_000))
         private val tripStore = ProtectedTripStore(persistence)
         private val missionStore = ProtectedMissionStore(persistence)
         private val company = CompanyAccessClient(http, fixture.origin, sessions, auth, fence)
-        val trips = EnterpriseTripService(source, delivery::save, tripStore, hints, clock::read, { ZoneId.systemDefault() }, missions = missionStore)
+        val trips = EnterpriseTripService(source, delivery::save, tripStore, hints, clock::read, { ZoneId.systemDefault() }, missions = missionStore, incidentStore = ProtectedIncidentStore(persistence))
         val missions = EnterpriseMissionService(source, delivery::save, missionStore, EnterpriseMissionHttpGateway(company), tripStore, clock::read,
             { ZoneId.systemDefault() })
 
@@ -494,6 +500,9 @@ class EnterpriseMissionNativeDeviceTest {
             return ReceiptDraft(accepted.original, ReceiptLegibility.assess(sample))
         }
 
+        private val withIncident = InstrumentationRegistry.getArguments().getString("enterpriseIncident") == "1"
+        private val fileCount = if (withIncident) 3 else 2
+
         private fun selectedCostTrip(): String? =
             if (InstrumentationRegistry.getArguments().getString("enterpriseTripCosts") == "1")
                 requireNotNull(preferences.getString(TRIP, null)) else null
@@ -518,6 +527,15 @@ class EnterpriseMissionNativeDeviceTest {
                     receipt(2), fence.epoch, expenses.state.value.generation)
                 assertNotNull("The expense was not saved", expenses.state.value.lastSaved)
             } finally { fuels.close(); expenses.close() }
+            if (withIncident) {
+                val trip = requireNotNull(preferences.getString(TRIP, null))
+                val report = IncidentReport.draft("DAMAGE", null, "Risco superficial na porta", "Porta direita", false)
+                val owner = trips.reportIncident(source.account(), a.context(fixture), trip, report)
+                val saved = trips.incidents(source.account(), a.partition(fixture)).single()
+                assertTrue(saved.fact.operationId == owner && saved.fact.tripId == trip && saved.fact.assetId == a.asset)
+                receipts.save(a.partition(fixture), owner, AttachmentTarget(DocumentTargetKind.INCIDENT, saved.fact.reportId), receipt(3))
+                assertProtectedSurfaces(listOf(report.description, requireNotNull(report.location), saved.fact.reportId))
+            }
         }
 
         suspend fun checkCosts(a: Organization, b: Organization, stored: Boolean) {
@@ -529,9 +547,21 @@ class EnterpriseMissionNativeDeviceTest {
             assertEquals(expected, fuel.sync)
             assertEquals(expected, toll.sync)
             val photos = attachments.attachments(partition)
-            assertEquals(2, photos.size)
-            assertEquals(2, photos.map { it.attachment.sha256 }.distinct().size)
-            assertTrue(photos.map { it.attachment.ownerOperationId }.toSet() == setOf(fuel.fact.operationId, toll.fact.operationId))
+            val owners = mutableSetOf(fuel.fact.operationId, toll.fact.operationId)
+            val reports = trips.incidents(source.account(), partition)
+            if (withIncident) {
+                val report = reports.single()
+                assertEquals(expected, report.sync)
+                assertTrue(report.fact.tripId == preferences.getString(TRIP, null) && report.fact.assetId == a.asset)
+                assertFalse(report.fact.report.blocksUse)
+                val photo = photos.single { it.attachment.ownerOperationId == report.fact.operationId }
+                assertEquals(DocumentTargetKind.INCIDENT, photo.attachment.target.kind)
+                assertTrue(photo.attachment.target.id == report.fact.reportId)
+                owners += report.fact.operationId
+            } else assertTrue(reports.isEmpty())
+            assertEquals(fileCount, photos.size)
+            assertEquals(fileCount, photos.map { it.attachment.sha256 }.distinct().size)
+            assertTrue(photos.map { it.attachment.ownerOperationId }.toSet() == owners)
             for (photo in photos) {
                 val bytes = attachmentStore.bytes(source.attempt(source.account(), partition), photo.attachment.documentId)
                 if (stored) {
@@ -546,6 +576,7 @@ class EnterpriseMissionNativeDeviceTest {
             assertTrue(checklists.snapshot(source.account(), other).book?.runs.isNullOrEmpty())
             assertTrue(fueling.fuelings(source.account(), other).isEmpty())
             assertTrue(expense.expenses(source.account(), other).isEmpty())
+            assertTrue(trips.incidents(source.account(), other).isEmpty())
             assertTrue(attachments.attachments(other).isEmpty())
             assertTrue(trips.trips(source.account(), other).isEmpty())
         }
@@ -554,15 +585,16 @@ class EnterpriseMissionNativeDeviceTest {
             val partition = a.partition(fixture)
             deliverUntil(a) {
                 fueling.fuelings(source.account(), partition).single().sync == EnterpriseSyncStatus.ACCEPTED &&
-                    expense.expenses(source.account(), partition).single().sync == EnterpriseSyncStatus.ACCEPTED
+                    expense.expenses(source.account(), partition).single().sync == EnterpriseSyncStatus.ACCEPTED &&
+                    (!withIncident || trips.incidents(source.account(), partition).single().sync == EnterpriseSyncStatus.ACCEPTED)
             }
             for (attempt in 1..15) {
                 attachments.deliver(source.deliveryAccount(), partition)
                 val photos = attachments.attachments(partition)
-                if (photos.size == 2 && photos.all { it.label == AttachmentLabel.VERIFIED }) return
+                if (photos.size == fileCount && photos.all { it.label == AttachmentLabel.VERIFIED }) return
                 Thread.sleep(2_000)
             }
-            throw AssertionError("The two synthetic receipts were not stored")
+            throw AssertionError("The expected synthetic files were not stored")
         }
 
         suspend fun verifyFueling(a: Organization) {
