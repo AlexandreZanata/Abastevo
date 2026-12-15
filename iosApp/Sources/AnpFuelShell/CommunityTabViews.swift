@@ -38,6 +38,15 @@ public struct CommunityRootView: View {
                     forumCard
                         .padding(.horizontal, 16)
 
+                    NavigationLink {
+                        CommunityDriverRankingView(host: viewModel)
+                    } label: {
+                        Label(String(localized: "android.drivers_ranking"), systemImage: "trophy")
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.bordered)
+                    .padding(.horizontal, 16)
+
                     shortcutsRow
                         .padding(.horizontal, 16)
 

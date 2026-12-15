@@ -1,0 +1,398 @@
+import SwiftUI
+import AnpFuelCore
+import CoreTransferable
+import PhotosUI
+import UniformTypeIdentifiers
+
+@MainActor
+struct CommunityDriverRankingView: View {
+    @ObservedObject var host: AppStateViewModel
+    @State private var area: CommunityDriverArea
+    @State private var pendingArea: CommunityDriverArea?
+    @State private var loaded: Query?
+    @State private var rows: [CommunityDriver] = []
+    @State private var failed = false
+    @State private var retry = UUID()
+    @State private var generation = UUID()
+
+    private struct Query: Equatable {
+        let area: CommunityDriverArea
+        let city: Municipality?
+        let environment: ApiEnvironment
+        let offline: Bool
+        let retry: UUID
+    }
+
+    init(host: AppStateViewModel) {
+        self.host = host
+        _area = State(initialValue: host.selectedMunicipality == nil ? .brazil : .city)
+    }
+
+    private var query: Query {
+        Query(area: area, city: host.selectedMunicipality, environment: host.snapshot.apiEnvironment,
+              offline: host.isOfflineSimulation, retry: retry)
+    }
+
+    var body: some View {
+        List {
+            Section {
+                NavigationLink {
+                    CommunityDriverProfileView(host: host, selected: nil)
+                } label: {
+                    Label(String(localized: "android.drivers_mine"), systemImage: "person.crop.circle")
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack { filters }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading) { filters }
+                }
+                if let city = query.city {
+                    Text(area == .city ? city.displayTitle : area == .state ? city.state.fullName : String(localized: "android.drivers_brazil"))
+                        .font(.headline).accessibilityAddTraits(.isHeader)
+                } else {
+                    Button(String(localized: "android.feed_choose_city")) { chooseCity(for: .city) }
+                }
+                Text(String(localized: "android.drivers_rules")).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Section {
+                if loaded != query {
+                    ProgressView()
+                } else if failed {
+                    DriverFailureView { retry = UUID() }
+                } else if rows.isEmpty {
+                    Text(String(localized: "android.drivers_empty"))
+                } else {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, driver in
+                        NavigationLink {
+                            CommunityDriverProfileView(host: host, selected: driver)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Text((index + 1).formatted()).font(.headline.monospacedDigit())
+                                DriverPortrait(driver: driver, environment: query.environment, small: true)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(driver.alias).font(.headline)
+                                    Text(String(localized: "android.drivers_count", defaultValue: "Verified prices · \(driver.contributions.formatted())"))
+                                        .font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(String(localized: "android.drivers_ranking"))
+        .onChange(of: host.selectedMunicipality) { _, city in
+            area = city == nil ? .brazil : (pendingArea ?? .city)
+            pendingArea = nil
+        }
+        .task(id: query) { await refresh(query) }
+        .refreshable { await refresh(query) }
+    }
+
+    private var filters: some View {
+        ForEach(CommunityDriverArea.allCases, id: \.self) { choice in
+            Button {
+                if choice != .brazil && query.city == nil {
+                    chooseCity(for: choice)
+                } else {
+                    pendingArea = nil
+                    area = choice
+                }
+            } label: {
+                Text(title(choice)).frame(minHeight: 30)
+            }
+            .buttonStyle(.bordered)
+            .tint(area == choice ? Color.accentColor : Color.secondary)
+            .accessibilityAddTraits(area == choice ? .isSelected : [])
+        }
+    }
+
+    private func title(_ choice: CommunityDriverArea) -> String {
+        switch choice {
+        case .city: return String(localized: "android.drivers_city")
+        case .state: return String(localized: "android.drivers_state")
+        case .brazil: return String(localized: "android.drivers_brazil")
+        }
+    }
+
+    private func chooseCity(for choice: CommunityDriverArea) {
+        pendingArea = choice
+        host.activeSheet = .locationPicker
+    }
+
+    private func refresh(_ input: Query) async {
+        let token = UUID()
+        generation = token
+        loaded = nil
+        rows = []
+        failed = false
+        do {
+            guard !input.offline else { throw HttpClientError.unavailable }
+            let directory = CommunityDriverDirectory(environment: input.environment)
+            let result = try await directory.ranking(area: input.area, city: input.city)
+            guard !Task.isCancelled, token == generation, query == input else { return }
+            rows = result
+        } catch {
+            guard !Task.isCancelled, token == generation, query == input else { return }
+            failed = true
+        }
+        loaded = input
+    }
+}
+
+private struct DriverFailureView: View {
+    let retry: () -> Void
+
+    var body: some View {
+        Text(String(localized: "android.drivers_error"))
+        Button(String(localized: "android.feed_retry"), action: retry)
+    }
+}
+
+private struct DriverPortrait: View {
+    let driver: CommunityDriver
+    let environment: ApiEnvironment
+    let small: Bool
+    @State private var photo: CGImage?
+
+    var body: some View {
+        let side: CGFloat = small ? 44 : 132
+        Group {
+            if let photo {
+                Image(decorative: photo, scale: 1).resizable().scaledToFill()
+            } else {
+                Image(systemName: "person.fill").font(.system(size: side / 2))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: side, height: side)
+        .background(.secondary.opacity(0.12))
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+        .task(id: driver) {
+            photo = nil
+            guard driver.hasPhoto else { return }
+            let directory = CommunityDriverDirectory(environment: environment)
+            guard let data = try? await directory.photo(driver), !Task.isCancelled else { return }
+            let result = try? CommunityAvatar.display(data, thumbnail: small)
+            if !Task.isCancelled { photo = result }
+        }
+    }
+}
+
+private struct SelectedDriverPhoto: Transferable {
+    let optimized: CommunityAvatar
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation<Self>(importedContentType: .image) { selected in
+            Self(optimized: try CommunityAvatar.prepare(file: selected.file))
+        }
+    }
+}
+
+@MainActor
+private struct CommunityDriverProfileView: View {
+    @ObservedObject var host: AppStateViewModel
+    let selected: CommunityDriver?
+    @State private var loaded: Context?
+    @State private var driver: CommunityDriver?
+    @State private var owner: OwnedCommunityDriver?
+    @State private var issue: Issue?
+    @State private var retry = UUID()
+    @State private var generation = UUID()
+    @State private var picking = false
+    @State private var pickedFor: UUID?
+    @State private var selection: PhotosPickerItem?
+    @State private var preview: Preview?
+    @State private var confirmingRemoval = false
+    @State private var preparing = false
+    @State private var writing = false
+
+    private enum Issue { case signIn, network, photo }
+    private struct Preview {
+        let photo: CommunityAvatar
+        let image: CGImage
+    }
+    private struct Context: Equatable {
+        let environment: ApiEnvironment
+        let owner: AccountDataExportScope?
+        let alias: String?
+        let offline: Bool
+        let retry: UUID
+    }
+
+    private var context: Context {
+        Context(environment: host.snapshot.apiEnvironment, owner: selected == nil ? host.accountDataExportScope : nil,
+                alias: selected?.alias, offline: host.isOfflineSimulation, retry: retry)
+    }
+
+    var body: some View {
+        List {
+            if loaded != context || preparing || writing {
+                ProgressView()
+            } else if issue == .signIn {
+                Button(String(localized: "android.profile_action_sign_in")) { host.activeSheet = .auth }
+            } else if issue == .network {
+                DriverFailureView { retry = UUID() }
+            } else if let preview {
+                Image(preview.image, scale: 1, label: Text(String(localized: "android.drivers_preview")))
+                    .resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 320)
+                Text(String(localized: "android.drivers_notice"))
+                Button(String(localized: "android.drivers_publish")) { confirm(.publish(preview.photo)) }
+                    .buttonStyle(.borderedProminent)
+                Button(String(localized: "android.action_cancel"), role: .cancel) { self.preview = nil }
+            } else if let driver {
+                VStack(spacing: 12) {
+                    DriverPortrait(driver: driver, environment: context.environment, small: false)
+                        .id(generation)
+                    Text(driver.alias).font(.headline)
+                    Text(driver.contributions.formatted()).font(.largeTitle.monospacedDigit())
+                    Text(String(localized: "android.drivers_total"))
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                if let owner, owner.scope == context.owner {
+                    if issue == .photo {
+                        Text(String(localized: "android.drivers_photo_error")).foregroundStyle(.red)
+                    }
+                    Button(String(localized: "android.drivers_pick")) {
+                        pickedFor = generation
+                        picking = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    if driver.hasPhoto {
+                        Button(String(localized: "android.drivers_remove"), role: .destructive) { confirmingRemoval = true }
+                    }
+                }
+            }
+        }
+        .privacySensitive()
+        .navigationTitle(pageTitle)
+        #if os(iOS)
+        .navigationBarBackButtonHidden(writing || preview != nil)
+        #endif
+        .toolbar {
+            if preview != nil && !writing {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "android.action_cancel")) { preview = nil }
+                }
+            }
+        }
+        .confirmationDialog(String(localized: "android.drivers_remove_confirm"), isPresented: $confirmingRemoval, titleVisibility: .visible) {
+            Button(String(localized: "android.drivers_remove"), role: .destructive) { confirm(.remove) }
+            Button(String(localized: "android.action_cancel"), role: .cancel) {}
+        }
+        .photosPicker(isPresented: $picking, selection: $selection, matching: .images, preferredItemEncoding: .current)
+        .task(id: context) {
+            if loaded != context || (!picking && pickedFor == nil && !writing) { await read(context) }
+        }
+        .task(id: selection) {
+            if let selection { await prepare(selection) }
+        }
+        .onDisappear {
+            guard !picking, pickedFor == nil, !writing else { return }
+            generation = UUID()
+            discardEdit()
+        }
+    }
+
+    private var pageTitle: String {
+        if preview != nil { return String(localized: "android.drivers_preview") }
+        return selected == nil ? String(localized: "android.drivers_mine") : String(localized: "android.drivers_public")
+    }
+
+    private func discardEdit() {
+        preview = nil
+        preparing = false
+        picking = false
+        pickedFor = nil
+        selection = nil
+        confirmingRemoval = false
+    }
+
+    private func read(_ input: Context) async {
+        let token = UUID()
+        generation = token
+        discardEdit()
+        loaded = nil
+        driver = nil
+        owner = nil
+        issue = nil
+        writing = false
+        do {
+            guard !input.offline else { throw HttpClientError.unavailable }
+            if let selected {
+                let directory = CommunityDriverDirectory(environment: input.environment)
+                let profile = try await directory.profile(selected)
+                guard !Task.isCancelled, token == generation, context == input else { return }
+                driver = profile
+            } else {
+                guard let scope = input.owner else { throw CommunityWriteError.signInRequired }
+                let result = try await host.communityGateway.ownPublicDriver(scope: scope)
+                guard !Task.isCancelled, token == generation, context == input else { return }
+                owner = result
+                driver = result.driver
+            }
+        } catch {
+            guard !Task.isCancelled, token == generation, context == input else { return }
+            issue = (error as? CommunityWriteError) == .signInRequired ? .signIn : .network
+        }
+        loaded = input
+    }
+
+    private func prepare(_ item: PhotosPickerItem) async {
+        guard let owner, owner.scope == context.owner, loaded == context,
+              pickedFor == generation, !writing, !preparing else { return }
+        let token = generation
+        pickedFor = nil
+        preparing = true
+        issue = nil
+        defer {
+            if token == generation {
+                preparing = false
+                selection = nil
+            }
+        }
+        do {
+            guard let file = try await item.loadTransferable(type: SelectedDriverPhoto.self) else {
+                throw CommunityWriteError.photoRejected
+            }
+            guard !Task.isCancelled, token == generation, owner.scope == context.owner, loaded == context else { return }
+            let image = try CommunityAvatar.display(file.optimized.jpeg, thumbnail: false)
+            preview = Preview(photo: file.optimized, image: image)
+        } catch {
+            if !Task.isCancelled, token == generation, loaded == context { issue = .photo }
+        }
+    }
+
+    private func confirm(_ change: DriverPhotoChange) {
+        guard !writing, !preparing, let owner, owner.scope == context.owner, loaded == context else { return }
+        switch change {
+        case .publish(let image): guard preview?.photo.jpeg == image.jpeg else { return }
+        case .remove: guard preview == nil && owner.driver.hasPhoto else { return }
+        }
+        writing = true
+        let token = generation
+        let client = host.communityGateway
+        Task {
+            guard generation == token, owner.scope == context.owner, loaded == context else { return }
+            do {
+                let result = try await client.changeDriverPhoto(owner: owner, change: change, confirmed: true)
+                guard generation == token, owner.scope == context.owner, loaded == context else { return }
+                self.owner = result
+                driver = result.driver
+                issue = nil
+            } catch {
+                guard generation == token, owner.scope == context.owner, loaded == context else { return }
+                // A failed response can follow a committed write. Retry only reads /me.
+                self.owner = nil
+                driver = nil
+                issue = (error as? CommunityWriteError) == .signInRequired ? .signIn : .network
+            }
+            generation = UUID()
+            discardEdit()
+            writing = false
+        }
+    }
+}
