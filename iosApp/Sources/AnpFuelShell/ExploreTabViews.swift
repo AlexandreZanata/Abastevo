@@ -471,7 +471,7 @@ public struct StationDetailSheetView: View {
                     }
 
                     if let canonical = verified {
-                        StationLinkedPlacesCard(evCatalog: viewModel.evCatalog, stationId: canonical.id)
+                        StationLinkedPlacesCard(app: viewModel, evCatalog: viewModel.evCatalog, stationId: canonical.id)
                         StationQualityCard(viewModel: viewModel, station: canonical, fuel: viewModel.snapshot.selectedFuel)
                         StationFeedbackCard(app: viewModel, station: canonical, fuel: viewModel.snapshot.selectedFuel)
                             .id(canonical.id + viewModel.snapshot.selectedFuel.wireCode)
@@ -486,7 +486,7 @@ public struct StationDetailSheetView: View {
                         }
                     } else {
                         if identityState == .unavailable && CommunityWire.isUuid(station.id) {
-                            StationLinkedPlacesCard(evCatalog: viewModel.evCatalog, stationId: station.id)
+                            StationLinkedPlacesCard(app: viewModel, evCatalog: viewModel.evCatalog, stationId: station.id)
                         }
                         EnergiaCard {
                             Text(String(localized: "android.station_page_experience_title"))

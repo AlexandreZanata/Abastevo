@@ -131,7 +131,11 @@ Android references: `AnpListingScraper`, `AnpFileDownloader`, `StreamingXlsxPars
 - Filters follow Android `ChargingCompatibility.matches`. In the national catalog, a minimum power filter excludes groups with unknown power.
 - The planner ports Android `EvEnergyModel`, `EvChargingPlanRules` and `PlanEvTripUseCase`. Road legs come from MapKit, and a failed leg is a missing route, never a straight line. Candidates are national places within the 25 km route corridor that offer the declared vehicle connector, with one connector per site. Private places are never stops. Each stop charges to the target, and a failed first stop is replanned from its arrival charge without energy from that site.
 
-Android references: `ChargingDiscoveryRepository`, `ChargingExploreViewModel`, `ChargingMarkersSource`, `RoomEvCandidateSource` and `EvTripViewModel`. XCTest replays `contracts/testdata/ev/trip-energy-v1.csv`.
+- A charging place opens its community reports. Reading is free. Publishing, correcting, withdrawing, voting and reporting need an account. A report is a dated claim with a connector, a condition, an optional price per kWh, an optional note of at most 1,024 bytes and an optional observation of the site, of a connector group or of a group that reports exactly one unit. It carries no position, route or home context, and it never states what is available now.
+- A report, a correction and a withdrawal are kept on the device before the first attempt, at most 50 for one account and origin, and are sent one at a time in order. The command id is the idempotency key, so a lost answer repeats the same command. A refused or conflicting command stays first until the person resends or discards it. Discarding only forgets the local attempt. Sign-out, account deletion and another API origin erase the queue. Votes and reports to moderation need the server at that moment and are never kept.
+- The app refuses locally what the server would refuse: a connector outside the report vocabulary, a group of another connector, an observation in the future, more than three decimals in the price and control characters. A line break in a note becomes a space.
+
+Android references: `ChargingDiscoveryRepository`, `ChargingExploreViewModel`, `ChargingMarkersSource`, `RoomEvCandidateSource`, `EvTripViewModel`, `ChargingCommunityViewModel`, `ChargingCommunityUseCase` and `ChargingObservationHttpClient`. XCTest replays `contracts/testdata/ev/trip-energy-v1.csv`.
 
 ## B-BR-IOS-EMP / BUC-IOS-EMP — Abastevo Empresas driver operations
 

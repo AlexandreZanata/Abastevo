@@ -73,6 +73,7 @@ public struct AbastevoRootView: View {
                 viewModel.recheckTerms()
                 guard viewModel.hasAcceptedTerms else { return }
                 viewModel.premiumStore.foregrounded()
+                viewModel.sendChargingReports()
                 viewModel.driverGPS.verifyOwner()
                 viewModel.navigation.foregrounded()
                 viewModel.driverAccounting.foregrounded()

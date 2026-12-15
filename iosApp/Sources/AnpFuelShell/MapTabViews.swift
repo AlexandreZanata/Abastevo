@@ -122,7 +122,7 @@ public struct MapRootView: View {
                 }
             }
             .sheet(item: $selectedEvPlace) { place in
-                EvPlaceDetailSheet(place: place, snapshot: viewModel.evCatalog.snapshot)
+                EvPlaceDetailSheet(app: viewModel, place: place, snapshot: viewModel.evCatalog.snapshot)
             }
             .sheet(isPresented: $showFilters, onDismiss: {
                 // The root owns the next page, so the filters have to be gone before it opens.

@@ -185,6 +185,7 @@ struct StationDossierPricesCard: View {
 
 @MainActor
 struct StationLinkedPlacesCard: View {
+    let app: AppStateViewModel
     @ObservedObject var evCatalog: EvCatalogModel
     let stationId: String
     @State private var selectedPlace: ChargingPlace?
@@ -209,7 +210,7 @@ struct StationLinkedPlacesCard: View {
                 }
             }
             .sheet(item: $selectedPlace) { place in
-                EvPlaceDetailSheet(place: place, snapshot: evCatalog.snapshot)
+                EvPlaceDetailSheet(app: app, place: place, snapshot: evCatalog.snapshot)
             }
         }
     }

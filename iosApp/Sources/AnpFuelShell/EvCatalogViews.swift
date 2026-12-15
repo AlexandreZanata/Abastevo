@@ -76,7 +76,7 @@ struct EvExploreContent: View {
             }
             ForEach(places.prefix(visibleLimit)) { place in
                 LinkCard {
-                    EvPlaceDetailView(place: place, snapshot: ev.snapshot, vehicleConnector: ev.filter.connector)
+                    EvPlaceDetailView(app: app, place: place, snapshot: ev.snapshot, vehicleConnector: ev.filter.connector)
                 } label: {
                     EvPlaceRow(place: place, near: near, connector: ev.filter.connector)
                 }
@@ -215,6 +215,7 @@ struct EvCompatibilityBadge: View {
 }
 
 struct EvPlaceDetailView: View {
+    let app: AppStateViewModel
     let place: ChargingPlace
     let snapshot: EvCatalogSnapshot?
     let vehicleConnector: ChargingConnector?
@@ -250,6 +251,10 @@ struct EvPlaceDetailView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            NavigationLink(String(localized: "android.charging_place_report_status")) {
+                ChargingCommunityView(app: app, place: place)
+            }
+            .buttonStyle(.abastevoWideFilled)
             PageSection(String(localized: "ev.site.connector_counts", defaultValue: "Connectors (groups: \(place.groups.count.formatted()) · reported points: \(place.reportedPoints.formatted()))")) {
                 if place.groups.isEmpty {
                     Text(String(localized: "android.charging_explore_no_groups")).foregroundStyle(.secondary)
@@ -299,12 +304,13 @@ struct EvPlaceDetailView: View {
 /// Map pin detail sheet.
 struct EvPlaceDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
+    let app: AppStateViewModel
     let place: ChargingPlace
     let snapshot: EvCatalogSnapshot?
 
     var body: some View {
         NavigationStack {
-            EvPlaceDetailView(place: place, snapshot: snapshot, vehicleConnector: nil)
+            EvPlaceDetailView(app: app, place: place, snapshot: snapshot, vehicleConnector: nil)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         PageBackButton { dismiss() }

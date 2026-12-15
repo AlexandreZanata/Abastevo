@@ -135,7 +135,10 @@ final class FirstLaunchUITests: XCTestCase {
         page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
         page("saved-places", tab: "map", ["android.map_filters", "map.saved"], in: app, parts: 2)
         page("saved-route", tab: "map", ["android.map_filters", "map.saved", "Abrir · Rota exemplo"], in: app, parts: 2)
-        page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app)
+        page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app, parts: 2)
+        let charger = ["android.map_filters", "ev.catalog.title", "ELETROPOSTO EXEMPLO CENTRO"]
+        page("charging-site", tab: "map", charger, in: app, parts: 2)
+        page("charging-community", tab: "map", charger + ["android.charging_place_report_status"], in: app, parts: 3)
         page("charging-route", tab: "map", ["android.map_filters", "map.ev_route"], in: app, parts: 2)
         page("sign-in", tab: "profile", ["android.profile_action_sign_in"], in: app)
         page("sign-up", tab: "profile", ["android.profile_action_sign_in", "android.auth_create_with_email"], in: app)

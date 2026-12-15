@@ -27,6 +27,7 @@ public enum InterfaceTestData {
         store.save(snapshot)
         installWeeks(now: now)
         installPlaces(now: now)
+        installChargers(now: now)
         installTrips(in: SavedMapStore(directory: store.savedMapDirectory), nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
     }
 
@@ -100,6 +101,38 @@ public enum InterfaceTestData {
         }
     }
 
+    /// Two invented charging places in the same city, one with a single-unit group.
+    private static func installChargers(now: Date) {
+        let chargers: [(name: String, latitude: Double, longitude: Double, powerW: Int64)] = [
+            ("ELETROPOSTO EXEMPLO CENTRO", -12.5455, -55.7110, 50_000), ("ELETROPOSTO EXEMPLO SUL", -12.5601, -55.7045, 22_000),
+        ]
+        let places = chargers.enumerated().map { index, charger in
+            let source = ChargingSourceAttribution(
+                source: "OSM", externalId: "example/\(index + 1)", revision: "1", providerId: nil,
+                license: "ODbL-1.0", attribution: "Fonte de exemplo"
+            )
+            let group = ChargingConnectionGroup(
+                id: "00000000-0000-4000-8000-00000000041\(index + 1)", entityKey: String(repeating: "\(index + 1)", count: 64),
+                externalId: "example/\(index + 1)/1", connector: index == 0 ? .ccs2 : .type2,
+                rawConnectorCode: index == 0 ? "CCS2" : "TYPE2", current: index == 0 ? .dc : .ac, powerW: charger.powerW,
+                reportedQuantity: 1, sourceKey: source.sourceKey
+            )
+            return ChargingPlace(
+                id: "00000000-0000-4000-8000-00000000040\(index + 1)", entityKey: String(repeating: "\(index + 3)", count: 64),
+                externalId: source.externalId, name: charger.name, latitude: "\(charger.latitude)",
+                longitude: "\(charger.longitude)",
+                publicAccess: .publicAccess, reportedPoints: 1, groups: [group], sources: [source], confidence: .singleSource,
+                uf: "MT", linkedStationId: nil, operatorName: "Operadora Exemplo",
+                addressLine: "Avenida Modelo, \(300 + index) – Centro, Sorriso/MT", municipality: "Sorriso"
+            )
+        }
+        try? EvCatalogStore().save(EvCatalogSnapshot(
+            profile: EvCatalogService.nationalProfile, sourceRevision: String(repeating: "0", count: 64),
+            origin: ApiEnvironment.preview.origin, license: EvCatalogService.nationalLicense, generatedAt: time(1),
+            savedAtEpochSeconds: Int64(now.timeIntervalSince1970), places: places
+        ))
+    }
+
     private static func average(_ product: FuelProduct, _ mean: Int64, _ low: Int64, _ high: Int64) -> AnpMunicipalityAverage {
         AnpMunicipalityAverage(
             state: .MT, municipality: "SORRISO", product: product, stationCount: 8, unit: "R$/l",
@@ -155,6 +188,8 @@ public enum InterfaceTestData {
             body = ["items": posts(), "snapshot": "example", "fetched_at": time(0)]
         } else if path.contains("/v1/forum/posts/"), path.hasSuffix("/comments") {
             body = ["items": comments()]
+        } else if path.hasSuffix("/v1/charging/observations/history") {
+            body = ["items": chargingReports()]
         } else if let post = posts().first(where: { path.hasSuffix($0["id"] as? String ?? "-") }) {
             body = ["post": post.merging([
                 "body_text": """
@@ -218,6 +253,19 @@ public enum InterfaceTestData {
     private static func comment(_ id: String, post: String, alias: String, text: String, hours: Int) -> [String: Any] {
         ["id": id, "post_id": post, "public_alias": alias, "body_text": text, "created_at": time(hours),
          "depth": 0, "revision": 1, "reply_count": 0, "like_count": 0, "dislike_count": 0]
+    }
+
+    private static func chargingReports() -> [[String: Any]] {
+        [
+            ["id": "00000000-0000-4000-8000-000000000421", "connector_code": "CCS2", "condition": "OFF_PEAK",
+             "observed_day": String(time(20).prefix(10)), "note": "Vaga fácil de achar.", "price_milli_brl_per_kwh": 1_890,
+             "helpful": 4, "not_helpful": 1,
+             "operational": ["event": "WORKED", "target_scope": "SITE", "observed_at": time(20)]],
+            ["id": "00000000-0000-4000-8000-000000000422", "connector_code": "CCS2", "condition": "STANDARD",
+             "observed_day": String(time(90).prefix(10)), "note": "", "helpful": 0, "not_helpful": 0,
+             "operational": ["event": "IN_USE", "target_scope": "EQUIPMENT", "observed_at": time(90),
+                             "connection_group_id": "00000000-0000-4000-8000-000000000411"]],
+        ]
     }
 
     private static func time(_ hoursAgo: Int) -> String {

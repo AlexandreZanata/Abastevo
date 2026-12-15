@@ -38,7 +38,10 @@ public final class AppStateViewModel: ObservableObject {
     @Published public var isOfflineSimulation: Bool = false {
         didSet {
             if oldValue != isOfflineSimulation {
-                if !isOfflineSimulation { premiumStore.foregrounded() }
+                if !isOfflineSimulation {
+                    premiumStore.foregrounded()
+                    sendChargingReports()
+                }
                 configureTrainingConsent()
                 driverAccounting.contextChanged()
                 reloadCityData()
@@ -149,7 +152,9 @@ public final class AppStateViewModel: ObservableObject {
 
     let qualityPublicCache = QualityPublicCache()
     let qualityReportJournal = QualityReportJournal()
-    var qualityReadClient: AbastevoHttpClient { httpClient }
+    /// Reads anybody may do without an account.
+    var publicClient: AbastevoHttpClient { httpClient }
+    let chargingReports = ChargingReportQueue()
 
     var qualityReportScope: QualityReportScope? {
         guard !isAuthWorking, let session = authFlow.currentSession(), session.accountId == currentAccountIdOrNil,
@@ -267,13 +272,28 @@ public final class AppStateViewModel: ObservableObject {
         reloadCityData()
         if servicesStarted {
             identity.dispatchPending()
+            sendChargingReports()
             premiumStore.foregrounded()
         } else {
             servicesStarted = true
             identity.start()
+            sendChargingReports()
             premiumStore.start()
             evCatalog.attach(self)
         }
+    }
+
+    /// Charging reports kept without a connection leave when the app is open again.
+    func sendChargingReports() {
+        guard !isOfflineSimulation, let scope = privateAccountScope else { return }
+        let queue = chargingReports
+        let client = communityGateway
+        Task { _ = await queue.send(scope: scope, client: client) }
+    }
+
+    private func purgeChargingReports() {
+        let queue = chargingReports
+        Task { await queue.purge() }
     }
 
     public var selectedMunicipality: Municipality? { municipalityCatalog.municipality(code: snapshot.selectedMunicipalityCode) }
@@ -602,6 +622,7 @@ public final class AppStateViewModel: ObservableObject {
         qualityPublicCache.purge()
         qualityReportJournal.purge()
         advancedAlerts.purge()
+        purgeChargingReports()
         personalInbox.purge()
         let previousDriverOrigin = snapshot.apiEnvironment.origin
         snapshot.driverShifts.removeAll { $0.ownerApiOrigin == nil || $0.ownerApiOrigin == previousDriverOrigin }
@@ -1004,6 +1025,7 @@ public final class AppStateViewModel: ObservableObject {
         qualityPublicCache.purge()
         qualityReportJournal.purge()
         advancedAlerts.purge()
+        purgeChargingReports()
         personalInbox.purge()
         communitySafety.clear()
         photoCache.purgeAll()
@@ -1049,6 +1071,7 @@ public final class AppStateViewModel: ObservableObject {
         qualityPublicCache.purge()
         qualityReportJournal.purge()
         advancedAlerts.purge()
+        purgeChargingReports()
         personalInbox.purge()
         communitySafety.clear()
         proofSigner.resetKey()

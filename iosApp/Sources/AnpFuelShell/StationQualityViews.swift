@@ -8,7 +8,7 @@ extension AppStateViewModel {
     }
 
     var officialQualityReader: QualityPublicReader {
-        QualityPublicReader(client: qualityReadClient, cache: qualityPublicCache,
+        QualityPublicReader(client: publicClient, cache: qualityPublicCache,
                             scope: officialQualityScope, offline: isOfflineSimulation)
     }
 }
