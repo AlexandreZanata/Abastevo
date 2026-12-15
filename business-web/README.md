@@ -85,6 +85,8 @@ python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playw
                                               # ANPFUEL_TEST_DATABASE_URL
 (cd business-web && npm run build && python3 tests/roles.py)
 (cd business-web && npm run build && python3 tests/meters.py)
+(cd business-web && npm run build && python3 tests/templates.py)
+(cd business-web && npm run build && python3 tests/exports.py)
 (cd business-web && npm run build && python3 tests/expensereviews.py)
 (cd business-web && npm run build && python3 tests/tripreviews.py)
 (cd business-web && npm run build && python3 tests/missionboard.py)   # synthetic routes
@@ -122,6 +124,15 @@ afterwards.
 - Shown state is the latest server read; a pending command never changes it.
 - Private document content is fetched only through the audited content path
   and handed to the browser as a download, never kept.
+- A report request needs an explicit export hint plus the format's read
+  permission. The server rechecks the current requester on each step. Jobs
+  are verified against the organization-bound parameters digest. A download
+  obtains and consumes the short-lived grant in two private POSTs, then
+  verifies the size, row count, media type and SHA-256 against the selected
+  job before handing the file to the browser. No public link is created.
+- The audit search takes exact actor, action, target and category filters.
+  Local date and time bounds are sent as UTC instants, inclusive at the
+  start and exclusive at the end. The server returns at most 100 events.
 
 See [enterprise](../docs/enterprise/README.md) and
 [security and privacy](../docs/security/security-privacy.md).

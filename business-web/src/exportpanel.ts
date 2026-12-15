@@ -1,0 +1,273 @@
+import { type CompanyTransport, type ExportTransport } from './api.js';
+import { bytes, count, dateTime, instant, moment } from './format.js';
+import { KINDS, STATES } from './fleet.js';
+import { CATEGORIES, EMPLOYEES, FORMATS, FUELS, JOBS, METERS, READINGS, Reports, type Format } from './exports.js';
+import { auditArea } from './intelligencepanel.js';
+import { day, known } from './reviewqueue.js';
+
+const help: Record<Format, string> = {
+  'fleet.asset_list.csv': 'Arquivo ZIP com a tabela CSV e o manifesto do cadastro.',
+  'fleet.meter_reading_list.csv': 'Arquivo ZIP com a tabela CSV e o manifesto das leituras. Use o horário local deste aparelho.',
+  'idn.employee_list.csv': 'Arquivo ZIP com a tabela CSV e o manifesto de colaboradores.',
+  'fin.accounting_competence.csv': 'CSV de despesas aprovadas no período por competência. Informe as duas datas.',
+  'fin.accounting_cash.csv': 'CSV de despesas aprovadas no período por caixa. Informe as duas datas.',
+  'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
+  'rpt.trip_logbook.pdf': 'PDF com as 200 viagens mais recentes, quando disponíveis.',
+  'rpt.fueling_statement.pdf': 'PDF com até 200 registros recentes de abastecimento.',
+  'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e até 1.000 eventos de auditoria.',
+  'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',
+};
+const all = (choices: Record<string, string>) => ({ '': 'Todos', ...choices });
+const auditLabel = (action: string): string => {
+  switch (action) {
+    case 'rpt.export.requested': return 'Exportação solicitada';
+    case 'export.access.issued': return 'Acesso à exportação autorizado';
+    case 'export.content.accessed': return 'Arquivo de exportação entregue';
+    case 'document.access.issued': return 'Acesso ao documento autorizado';
+    case 'document.content.accessed': return 'Conteúdo de documento entregue';
+    case 'location.live.accessed': return 'Localização ao vivo consultada';
+    case 'location.track.issued': return 'Acesso ao trajeto autorizado';
+    case 'location.track.accessed': return 'Trajeto consultado';
+    default: return auditArea(action);
+  }
+};
+const date = (s: string) => s.split('-').reverse().join('/');
+
+export function mountExportPanel(doc: Document, browser: Window, api: CompanyTransport & ExportTransport, lost: (message: string) => void) {
+  const make = <K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, id = '', text = '', style = '') => {
+    const node = doc.createElement(tag);
+    if (id) node.id = id;
+    if (style) node.className = style;
+    node.textContent = text; parent.append(node); return node;
+  };
+  const area = (parent: HTMLElement, style = '') => make(parent, 'div', '', '', style);
+  const form = (parent: HTMLElement, id: string, style = '') => {
+    const n = make(parent, 'form', id, '', style); n.setAttribute('autocomplete', 'off'); return n;
+  };
+  const button = (parent: HTMLElement, id: string, text: string, submit = false) => {
+    const b = make(parent, 'button', id, text, submit ? 'button-primary' : 'button-quiet');
+    b.type = submit ? 'submit' : 'button'; return b;
+  };
+  const options = (select: HTMLSelectElement, values: Record<string, string>) => {
+    select.replaceChildren();
+    for (const [key, label] of Object.entries(values)) make(select, 'option', '', label).value = key;
+  };
+  const dropdown = (parent: HTMLElement, id: string, label: string, values: Record<string, string>) => {
+    const box = area(parent);
+    make(box, 'label', '', label).htmlFor = id;
+    const select = make(box, 'select', id); options(select, values); return select;
+  };
+  const input = (parent: HTMLElement, id: string, label: string, type = 'text', required = false) => {
+    const box = area(parent);
+    make(box, 'label', '', label).htmlFor = id;
+    const field = make(box, 'input', id);
+    field.type = type; field.required = required; field.spellcheck = false; field.maxLength = 128;
+    if (type === 'number') field.min = '1';
+    return field;
+  };
+  const status = (parent: HTMLElement, id: string) => {
+    const s = make(parent, 'p', id);
+    s.setAttribute('role', 'status'); s.setAttribute('aria-live', 'polite'); s.setAttribute('aria-atomic', 'true'); return s;
+  };
+  const panel = (prefix: string, title: string, help: string) => {
+    const section = make(doc.getElementById('workspace')!, 'section', prefix + '-panel', '', 'mission-board');
+    section.hidden = true; section.setAttribute('aria-labelledby', prefix + '-title');
+    const heading = area(area(section, 'section-heading'));
+    const company = make(heading, 'p', prefix + '-company', '', 'eyebrow');
+    make(heading, 'h2', prefix + '-title', title).tabIndex = -1;
+    make(section, 'p', '', help, 'field-help');
+    return { section, company };
+  };
+  const readFields = (parent: HTMLElement, prefix: string) => {
+    const fields: Record<string, string> = {};
+    for (const field of parent.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')) {
+      const value = field.value.trim();
+      if (value) fields[field.id.slice(prefix.length)] = field.type === 'datetime-local' ? instant(value).replace(/\.000Z$/, 'Z') : value;
+    }
+    return fields;
+  };
+  const pair = (parent: HTMLElement, name: string, value: string) => {
+    make(parent, 'dt', '', name); make(parent, 'dd', '', value);
+  };
+
+  const reports = panel('exports', 'Minhas exportações', 'Somente você pode baixar seus pedidos. Cada acesso exige confirmação recente da sua identidade e fica registrado.');
+  const create = form(reports.section, 'exports-create');
+  const kinds = dropdown(create, 'exports-kind', 'Relatório', {});
+  kinds.required = true;
+  const hint = make(create, 'p', 'exports-help', '', 'field-help');
+  const fields = make(create, 'div', 'exports-fields', '', 'field-grid');
+  const request = button(create, 'exports-request', 'Solicitar exportação', true);
+  const retry = button(reports.section, 'exports-retry', 'Confirmar o mesmo pedido');
+  const lookup = form(reports.section, 'exports-lookup', 'employee-detail');
+  const lookupGrid = area(lookup, 'inline-form');
+  const filter = dropdown(lookupGrid, 'exports-filter', 'Situação do pedido', all(JOBS));
+  button(lookupGrid, 'exports-load', 'Consultar pedidos', true).className = 'button-quiet';
+  const notice = status(reports.section, 'exports-status');
+  const list = make(reports.section, 'ul', 'exports-list', '', 'record-list');
+  list.setAttribute('aria-label', 'Meus pedidos');
+  const next = button(reports.section, 'exports-next', 'Carregar mais pedidos');
+  const detail = make(reports.section, 'section', 'exports-detail', '', 'delivery-card');
+  detail.setAttribute('aria-labelledby', 'exports-heading');
+  const title = make(detail, 'h3', 'exports-heading'); title.tabIndex = -1;
+  const data = make(detail, 'dl', 'exports-data', '', 'record-fields');
+  const detailHelp = make(detail, 'p', 'exports-detail-help', '', 'field-help');
+  const actions = area(detail, 'state-actions');
+  const refresh = button(actions, 'exports-refresh', 'Atualizar pedido');
+  const download = button(actions, 'exports-download', 'Baixar arquivo'); download.className = 'button-primary';
+
+  const audit = panel('audit', 'Pesquisar auditoria', 'Consulte os registros mais recentes. Todos os filtros são opcionais. As datas usam o horário local deste aparelho.');
+  const query = form(audit.section, 'audit-query');
+  const grid = area(query, 'field-grid');
+  dropdown(grid, 'audit-category', 'Categoria', all(CATEGORIES));
+  dropdown(grid, 'audit-limit', 'Máximo de eventos', { '25': '25', '50': '50', '100': '100' });
+  input(grid, 'audit-recorded_from', 'A partir de', 'datetime-local');
+  input(grid, 'audit-recorded_before', 'Antes de', 'datetime-local');
+  input(grid, 'audit-action', 'Código da ação');
+  input(grid, 'audit-actor_id', 'ID de quem executou');
+  input(grid, 'audit-target_type', 'Tipo de registro');
+  input(grid, 'audit-target_id', 'ID do registro');
+  const search = area(query, 'state-actions');
+  button(search, 'audit-load', 'Pesquisar eventos', true);
+  const reset = button(search, 'audit-reset', 'Limpar filtros');
+  const auditStatus = status(audit.section, 'audit-status');
+  const auditList = make(audit.section, 'ul', 'audit-list', '', 'record-list');
+  auditList.setAttribute('aria-label', 'Eventos encontrados');
+
+  function choose() {
+    const kind = kinds.value;
+    fields.replaceChildren(); request.hidden = !known(FORMATS, kind);
+    hint.textContent = known(FORMATS, kind) ? help[kind] : '';
+    switch (kind) {
+      case 'fleet.asset_list.csv':
+        dropdown(fields, 'exports-state', 'Situação do ativo', all(STATES));
+        dropdown(fields, 'exports-kind-filter', 'Tipo de ativo', all(KINDS));
+        break;
+      case 'fleet.meter_reading_list.csv':
+        dropdown(fields, 'exports-state', 'Classificação', all(READINGS));
+        dropdown(fields, 'exports-meter_kind', 'Tipo de medidor', all(METERS));
+        input(fields, 'exports-occurred_from', 'A partir de', 'datetime-local');
+        input(fields, 'exports-occurred_to', 'Antes de', 'datetime-local');
+        input(fields, 'exports-asset_id', 'ID do veículo ou equipamento');
+        break;
+      case 'idn.employee_list.csv':
+        dropdown(fields, 'exports-state', 'Situação do colaborador', all(EMPLOYEES)); break;
+      case 'fin.accounting_cash.csv':
+      case 'fin.accounting_competence.csv':
+      case 'rpt.period_summary.pdf': {
+        const summary = kind === 'rpt.period_summary.pdf';
+        input(fields, 'exports-period_start', 'Data inicial', 'date', !summary);
+        input(fields, 'exports-period_end', 'Data final', 'date', !summary);
+        if (summary) dropdown(fields, 'exports-include_pending', 'Custos do período', { '': 'Somente aprovados', yes: 'Mostrar pendências em separado' });
+        break;
+      }
+      case 'data.market_comparison.json':
+        input(fields, 'exports-baseline', 'Código da série inicial', 'text', true);
+        input(fields, 'exports-baseline_revision', 'Revisão inicial', 'number', true);
+        input(fields, 'exports-reference', 'Código da série de referência', 'text', true);
+        input(fields, 'exports-reference_revision', 'Revisão de referência', 'number', true);
+        dropdown(fields, 'exports-fuel', 'Produto', { '': 'Selecione o produto', ...FUELS }).required = true;
+        break;
+    }
+  }
+  const c = new Reports(api, draw, lost, (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const link = doc.createElement('a');
+    try {
+      link.href = url; link.download = filename; link.hidden = true;
+      doc.body.append(link); link.click();
+    } finally {
+      link.remove(); browser.setTimeout(() => URL.revokeObjectURL(url), 0);
+    }
+  });
+  let current = c.state.authority, selected = c.state.job, rows = c.state.jobs, events = c.state.events;
+  function draw(state: Reports['state']) {
+    const { authority, job, busy } = state;
+    reports.section.hidden = !c.exports; audit.section.hidden = !c.audits;
+    if (current !== authority) {
+      current = authority;
+      reports.company.textContent = c.exports ? authority!.organization.name : '';
+      audit.company.textContent = c.audits ? authority!.organization.name : '';
+      create.reset(); lookup.reset(); query.reset();
+      const allowed = Object.keys(FORMATS).filter(k => c.allowed(k));
+      options(kinds, { '': 'Escolha o relatório', ...Object.fromEntries(allowed.map(k => [k, FORMATS[k as Format][0]])) });
+      choose();
+    }
+    const canRequest = kinds.options.length > 1;
+    create.hidden = !canRequest;
+    notice.textContent = busy === 'exports' ? 'Consultando o servidor…' : state.message ||
+      (!canRequest && c.exports ? 'O acesso atual permite consultar pedidos, mas nenhum formato de leitura está habilitado.' : '');
+    retry.hidden = !c.retryable;
+    next.hidden = !state.cursor || state.filter !== filter.value;
+    if (rows !== state.jobs) {
+      rows = state.jobs; list.replaceChildren();
+      for (const row of rows) {
+        const item = make(list, 'li');
+        make(item, 'strong', '', FORMATS[row.kind][0]);
+        make(item, 'p', '', dateTime(row.requested) + ' · ' + JOBS[row.state]);
+        const open = button(item, '', 'Ver pedido');
+        open.setAttribute('aria-label', 'Ver pedido de ' + FORMATS[row.kind][0] + ' de ' + moment(row.requested));
+        open.onclick = () => { void c.read(row.id); };
+      }
+    }
+    detail.hidden = !job;
+    if (selected !== job) {
+      selected = job;
+      data.replaceChildren(); title.textContent = ''; detailHelp.textContent = '';
+      if (job) {
+        title.textContent = FORMATS[job.kind][0];
+        pair(data, 'Situação', JOBS[job.state]); pair(data, 'Solicitado em', moment(job.requested));
+        const params = JSON.parse(job.params);
+        if (day(params.period_start) && day(params.period_end)) pair(data, 'Período', date(params.period_start) + ' a ' + date(params.period_end));
+        if (params.include_pending === true) pair(data, 'Custos', 'Inclui pendências em separado');
+        pair(data, 'Tentativas', job.attempts + ' de ' + job.max);
+        if (job.file) {
+          pair(data, 'Arquivo', bytes(job.file.size) + ' · ' + count(job.file.rows) + (job.file.rows === 1 ? ' registro' : ' registros'));
+          pair(data, 'Validade', dateTime(job.file.expires));
+        }
+        pair(data, 'ID do pedido', job.id);
+        detailHelp.textContent = job.failure || (job.state === 'EXPIRED' || job.file && Date.parse(job.file.expires) <= Date.now()
+          ? 'Arquivo expirado. Solicite uma nova exportação.' : job.file && !c.allowed(job.kind)
+          ? 'Seu acesso atual não permite baixar este formato.' : '');
+        title.focus();
+      }
+    }
+    download.hidden = !c.downloadable;
+    auditStatus.textContent = busy === 'audit' ? 'Pesquisando eventos…' : state.auditMessage;
+    if (events !== state.events) {
+      events = state.events; auditList.replaceChildren();
+      for (const event of events) {
+        const info = make(make(auditList, 'li'), 'details');
+        make(info, 'summary', '', moment(event.at) + ' · ' + CATEGORIES[event.category] + ' · ' + auditLabel(event.action));
+        const pairs = make(info, 'dl', '', '', 'record-fields');
+        pair(pairs, 'Ação', event.action); pair(pairs, 'ID de quem executou', event.actor);
+        pair(pairs, 'Tipo de registro', event.type); pair(pairs, 'ID do registro', event.target);
+        if (event.reason) pair(pairs, 'Código do motivo', event.reason);
+        pair(pairs, 'ID do evento', event.id);
+      }
+    }
+    for (const panel of [audit, reports]) {
+      for (const element of panel.section.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>('input,button,select')) {
+        element.disabled = !!busy || (create.contains(element) && c.retryable);
+      }
+    }
+  }
+  kinds.onchange = choose;
+  create.onsubmit = event => {
+    event.preventDefault();
+    if (!c.allowed(kinds.value) || c.state.busy || c.retryable) return;
+    const params = readFields(fields, 'exports-');
+    if (params['kind-filter']) { params.kind = params['kind-filter']; delete params['kind-filter']; }
+    if (browser.confirm('Solicitar ' + FORMATS[kinds.value][0] + ' para ' + reports.company.textContent + '?')) {
+      void c.request(kinds.value, params, browser.crypto.randomUUID());
+    }
+  };
+  lookup.onsubmit = event => { event.preventDefault(); void c.list(filter.value); };
+  filter.onchange = () => { next.hidden = !c.state.cursor || filter.value !== c.state.filter; };
+  next.onclick = () => { void c.next(); };
+  retry.onclick = () => { void c.retry(); };
+  refresh.onclick = () => { if (c.state.job) void c.read(c.state.job.id); };
+  download.onclick = () => { void c.download(); };
+  query.onsubmit = event => { event.preventDefault(); void c.audit(readFields(grid, 'audit-')); };
+  reset.onclick = () => { query.reset(); void c.audit(readFields(grid, 'audit-')); };
+  return c;
+}

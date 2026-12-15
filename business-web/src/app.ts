@@ -13,6 +13,7 @@ import { mountTripReviews } from './tripreviewpanel.js';
 import { mountExpenseReviewPanel } from './expensereviewpanel.js';
 import { mountFuelReviews } from './fuelreviewpanel.js';
 import { CheckPanelApi } from './checks.js';
+import { mountExportPanel } from './exportpanel.js';
 import { mountTemplatePanel } from './templatepanel.js';
 import { mountCheckPanel } from './checkpanel.js';
 import { OrganizationSetupApi } from './setup.js';
@@ -67,6 +68,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message)) : null;
   const fuels = api ? mountFuelReviews(doc, browser, api, message => controller.reset(message)) : null;
   const expenses = api ? mountExpenseReviewPanel(doc, browser, api, message => controller.reset(message)) : null;
+  const reports = api ? mountExportPanel(doc, browser, api, message => controller.reset(message)) : null;
   const templates = api ? mountTemplatePanel(doc, browser, api, message => controller.reset(message)) : null;
   const checks = api ? mountCheckPanel(doc, browser, new CheckPanelApi(api), message => controller.reset(message)) : null;
   const ops = api ? mountOperationsPanel(doc, browser, new OperationsApi(api), message => controller.reset(message)) : null;
@@ -74,7 +76,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const agreements = api ? mountAgreementsPanel(doc, browser, new AgreementsApi(api), message => controller.reset(message)) : null;
   const billing = api ? mountPlanPanel(doc, new PlanOverviewApi(api), message => controller.reset(message)) : null;
   const data = api ? mountDataPanel(doc, browser, new DataApi(api), message => controller.reset(message)) : null;
-  const panels = [panel, roles, fleet, missions, trips, fuels, expenses, templates, checks, ops, intel, agreements, billing, data];
+  const panels = [panel, roles, fleet, missions, trips, fuels, expenses, templates, checks, ops, intel, reports, agreements, billing, data];
   const setup = api ? mountOrganizationSetup(doc, browser, new OrganizationSetupApi(api), message => controller.reset(message), id => {
     if (target.kind !== 'create' && target.kind !== 'setup') return;
     const path = setupPath(id);
