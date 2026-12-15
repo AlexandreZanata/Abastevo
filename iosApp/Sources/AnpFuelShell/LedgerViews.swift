@@ -132,51 +132,73 @@ struct LedgerHomeView: View {
         let entries = viewModel.snapshot.ledgerEntries.sorted { lhs, rhs in
             lhs.occurredAtMillis != rhs.occurredAtMillis ? lhs.occurredAtMillis > rhs.occurredAtMillis : lhs.id > rhs.id
         }
+        let unused = vehicles.isEmpty && entries.isEmpty
         NavigationStack {
             List {
-                Section(String(localized: "android.profile_tool_vehicles_title")) {
-                    if vehicles.isEmpty {
-                        Text(String(localized: "android.vehicle_empty_message")).foregroundStyle(.secondary)
-                    }
-                    ForEach(vehicles) { vehicle in
-                        NavigationLink {
-                            VehicleEditorView(viewModel: viewModel, existing: vehicle)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text(vehicle.name).font(.titleMedium)
-                                    Spacer()
-                                    Text(vehicle.propulsion.localizedLabel).font(.bodySmall).foregroundStyle(.secondary)
-                                }
-                                Text(vehicleDetail(vehicle)).font(.bodySmall).foregroundStyle(.secondary)
-                            }
+                Section {
+                    VStack(spacing: 12) {
+                        Button { viewModel.activeSheet = .driverHub } label: {
+                            Text(String(localized: "android.driver_hub_title")).frame(maxWidth: .infinity)
                         }
-                        .accessibilityHint(String(localized: "android.vehicle_edit"))
-                    }
-                    .onDelete { offsets in
-                        let ids = Set(offsets.map { vehicles[$0].id })
-                        viewModel.removeVehicles(ids)
-                    }
-                    Text(String(localized: "ledger.vehicle_delete_retention"))
-                        .font(.bodySmall)
-                        .foregroundStyle(.secondary)
-                }
-
-                addVehicleSection
-
-                Section(String(localized: "ledger.section")) {
-                    NavigationLink {
-                        LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: nil)
-                    } label: {
-                        Label(String(localized: "android.ledger_entry_add_title"), systemImage: "plus.circle")
-                    }
-                    .disabled(vehicles.isEmpty)
-                    if vehicles.isEmpty {
-                        Text(String(localized: "ledger.no_vehicle_for_entries")).foregroundStyle(.secondary)
+                        .buttonStyle(.abastevoOutlined)
+                        if vehicles.isEmpty {
+                            EmptyStateCard(
+                                icon: "directions_car",
+                                message: String(localized: "android.vehicle_empty_message"),
+                                hint: String(localized: "android.vehicle_empty_hint"),
+                                actionLabel: String(localized: "android.vehicle_add")
+                            ) { resumeVehicle = true }
+                        }
                     }
                 }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets())
 
-                LedgerIndicatorsSection(viewModel: viewModel, ledger: ledger)
+                if !vehicles.isEmpty {
+                    Section(String(localized: "android.profile_tool_vehicles_title")) {
+                        ForEach(vehicles) { vehicle in
+                            NavigationLink {
+                                VehicleEditorView(viewModel: viewModel, existing: vehicle)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(vehicle.name).font(.titleMedium)
+                                        Spacer()
+                                        Text(vehicle.propulsion.localizedLabel).font(.bodySmall).foregroundStyle(.secondary)
+                                    }
+                                    Text(vehicleDetail(vehicle)).font(.bodySmall).foregroundStyle(.secondary)
+                                }
+                            }
+                            .accessibilityHint(String(localized: "android.vehicle_edit"))
+                        }
+                        .onDelete { offsets in
+                            let ids = Set(offsets.map { vehicles[$0].id })
+                            viewModel.removeVehicles(ids)
+                        }
+                        Text(String(localized: "ledger.vehicle_delete_retention"))
+                            .font(.bodySmall)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    addVehicleSection
+                }
+
+                if !unused {
+                    Section(String(localized: "ledger.section")) {
+                        NavigationLink {
+                            LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: nil)
+                        } label: {
+                            Label(String(localized: "android.ledger_entry_add_title"), systemImage: "plus.circle")
+                        }
+                        .disabled(vehicles.isEmpty)
+                        if vehicles.isEmpty {
+                            Text(String(localized: "ledger.no_vehicle_for_entries")).foregroundStyle(.secondary)
+                        }
+                    }
+
+                    LedgerIndicatorsSection(viewModel: viewModel, ledger: ledger)
+                }
 
                 Section(String(localized: "ledger.cloud_export")) {
                     NavigationLink {
@@ -197,27 +219,29 @@ struct LedgerHomeView: View {
                     }
                 }
 
-                Section(String(localized: "ledger.entries_count", defaultValue: "Entries (\(entries.count.formatted()))")) {
-                    if entries.isEmpty {
-                        Text(String(localized: "ledger.no_entries")).foregroundStyle(.secondary)
-                    }
-                    ForEach(entries) { entry in
-                        if entry.kind == .odometer {
-                            LedgerEntryRow(entry: entry, vehicles: vehicles, status: ledger.status(of: entry))
-                        } else {
-                            NavigationLink {
-                                LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: entry)
-                            } label: {
+                if !unused {
+                    Section(String(localized: "ledger.entries_count", defaultValue: "Entries (\(entries.count.formatted()))")) {
+                        if entries.isEmpty {
+                            Text(String(localized: "ledger.no_entries")).foregroundStyle(.secondary)
+                        }
+                        ForEach(entries) { entry in
+                            if entry.kind == .odometer {
                                 LedgerEntryRow(entry: entry, vehicles: vehicles, status: ledger.status(of: entry))
+                            } else {
+                                NavigationLink {
+                                    LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: entry)
+                                } label: {
+                                    LedgerEntryRow(entry: entry, vehicles: vehicles, status: ledger.status(of: entry))
+                                }
                             }
                         }
-                    }
-                    .onDelete { offsets in
-                        pendingDelete = offsets.first.map { entries[$0] }
+                        .onDelete { offsets in
+                            pendingDelete = offsets.first.map { entries[$0] }
+                        }
                     }
                 }
             }
-            .pageTitle(String(localized: "ledger.title"))
+            .pageTitle(String(localized: "android.nav_vehicles"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton(action: close)

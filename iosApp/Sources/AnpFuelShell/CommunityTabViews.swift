@@ -309,6 +309,7 @@ private struct FeedPriceCard: View {
 @MainActor
 public struct CapturePriceSheetView: View {
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
 
@@ -366,7 +367,9 @@ public struct CapturePriceSheetView: View {
     public var body: some View {
         NavigationStack {
             Form {
-                stationSection
+                if saved.isEmpty { stationSection } else if let target {
+                    Section { CaptureStationLabel(station: target) }
+                }
                 if target != nil && saved.isEmpty {
                     photoSection
                     priceSection
@@ -384,7 +387,7 @@ public struct CapturePriceSheetView: View {
                 }
                 if !saved.isEmpty {
                     CaptureReviewReceipts(identity: viewModel.identity, items: saved)
-                } else if let notice {
+                } else if target != nil, let notice {
                     Section { Text(notice).foregroundStyle(.secondary) }
                 }
             }
@@ -511,75 +514,100 @@ public struct CapturePriceSheetView: View {
         }
     }
 
-    @ViewBuilder
+    /// Android's first step: the city, then the station this price belongs to.
     private var stationSection: some View {
-        Section(String(localized: "capture.station")) {
-            if let target {
-                CaptureStationLabel(station: target)
-                if let suggestion, saved.isEmpty {
-                    distance(suggestion)
-                }
-                if saved.isEmpty {
-                    Button {
-                        cancelLookup()
-                        if viewModel.selectedMunicipality == nil && !hasDraft { changeStation() }
-                        else { showChooser = true }
-                    } label: {
-                        Label(suggestion == nil ? String(localized: "capture.change_station") : String(localized: "android.capture_not_this_station"), systemImage: "pencil")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.abastevoOutlined)
+        Section {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(String(localized: "android.capture_pick_station"))
+                    .font(.titleLarge)
+                    .accessibilityAddTraits(.isHeader)
+                cityCard
+                if let target {
+                    if let suggestion { distance(suggestion) }
+                    CaptureStationCard(
+                        station: target, selected: true,
+                        trailing: suggestion == nil ? String(localized: "android.capture_change_station") : nil, action: changeRequested
+                    )
                     .disabled(analyzing)
-                    Button(String(localized: "android.feed_choose_city")) {
-                        if hasDraft { confirmCity = true } else { showCity = true }
+                    if suggestion != nil {
+                        Button(action: changeRequested) {
+                            Text(String(localized: "android.capture_not_this_station")).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.abastevoOutlined)
+                        .disabled(analyzing)
                     }
-                    .buttonStyle(.abastevoOutlined)
-                    .disabled(analyzing)
-                }
-            } else {
-                if locating {
-                    ProgressView(String(localized: "android.capture_locating_station"))
                 } else {
-                    Button { locate() } label: {
-                        Label(String(localized: "android.capture_use_my_location"), systemImage: "location")
+                    if locating {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text(String(localized: "android.capture_locating_station"))
+                                .font(.bodyMedium)
+                                .foregroundStyle(AbastevoTheme.muted(scheme))
+                        }
+                    } else if candidates.isEmpty {
+                        Button(action: locate) {
+                            HStack(spacing: 8) {
+                                AbIcon("my_location", size: 20)
+                                Text(String(localized: "android.capture_use_my_location"))
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.abastevoOutlined)
+                        .disabled(viewModel.isOfflineSimulation)
                     }
-                    .buttonStyle(.abastevoOutlined)
-                    .disabled(viewModel.isOfflineSimulation)
-                }
-                ForEach(candidates, id: \.stationId) { match in
-                    Button {
-                        selectStation(match.station)
-                    } label: {
-                        VStack(alignment: .leading) {
-                            CaptureStationLabel(station: match.station)
+                    if let notice {
+                        Text(notice).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme))
+                    }
+                    ForEach(candidates, id: \.stationId) { match in
+                        VStack(alignment: .leading, spacing: 6) {
                             distance(match)
+                            CaptureStationCard(station: match.station) { selectStation(match.station) }
                         }
                     }
-                    .buttonStyle(.abastevoOutlined)
-                }
-                Button {
-                    cancelLookup()
-                    showCity = true
-                } label: {
-                    Label(viewModel.municipalityLabel, systemImage: "mappin.and.ellipse")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.abastevoOutlined)
-                if viewModel.selectedMunicipality != nil {
-                    Button {
-                        cancelLookup()
-                        showChooser = true
-                    } label: {
-                        Label(String(localized: "android.quality_reports_choose_station"), systemImage: "fuelpump.fill")
+                    if viewModel.selectedMunicipality != nil {
+                        CaptureStationDirectory(viewModel: viewModel, select: selectStation)
                     }
                 }
             }
         }
+        .capturePlainRow()
+    }
+
+    private var cityCard: some View {
+        HStack(spacing: 12) {
+            AbIcon("location_on")
+            Text(viewModel.municipalityLabel)
+                .font(.titleSmall)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(String(localized: "android.capture_choose_city")) {
+                cancelLookup()
+                if hasDraft { confirmCity = true } else { showCity = true }
+            }
+            .buttonStyle(.abastevoOutlined)
+            .disabled(analyzing)
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 6)
+        .background(AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+    }
+
+    private func changeRequested() {
+        cancelLookup()
+        if hasDraft { showChooser = true } else {
+            changeStation()
+            manualChoice = true
+        }
     }
 
     private func distance(_ match: NearbyStationMatch) -> some View {
-        Text(String(localized: "android.capture_nearby_distance", defaultValue: "~\(Int(match.distanceMeters.rounded()).formatted()) m away"))
-            .font(.bodySmall)
+        HStack(spacing: 6) {
+            AbIcon("my_location", size: 18)
+            Text(String(format: String(localized: "android.capture_near_you_distance"), max(0, Int(match.distanceMeters.rounded()))))
+                .font(.labelLarge)
+        }
+        .foregroundStyle(AbastevoTheme.primary(scheme))
     }
 
     private func cancelLookup() {
@@ -630,17 +658,19 @@ public struct CapturePriceSheetView: View {
 
     @ViewBuilder
     private var photoSection: some View {
-        Section(String(localized: "capture.board_photo")) {
+        Section {
             if recoveredDraft != nil {
                 Label(String(localized: "capture.recover_body"), systemImage: "camera")
             }
-            Text(String(localized: "capture.photo_tip")).font(.bodySmall).foregroundStyle(.secondary)
             #if os(iOS) && canImport(AVFoundation)
             Button {
                 showCamera = true
             } label: {
-                Label(hasPhoto ? String(localized: "android.capture_retake") : String(localized: "capture.camera"), systemImage: "camera.fill")
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                HStack(spacing: 8) {
+                    AbIcon("photo_camera")
+                    Text(hasPhoto ? String(localized: "android.capture_retake") : String(localized: "android.capture_take_photo"))
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.abastevoFilled)
             .disabled(analyzing)
@@ -693,7 +723,10 @@ public struct CapturePriceSheetView: View {
                     .buttonStyle(.abastevoOutlined)
             }
             suggestedPrices.disabled(analyzing)
+        } footer: {
+            Text(String(localized: "capture.photo_tip")).font(.bodySmall)
         }
+        .capturePlainRow()
     }
 
     @ViewBuilder
@@ -1257,14 +1290,14 @@ private struct CaptureReviewReceipts: View {
     }
 }
 
+/// Changes the station of a price already being reported.
 @MainActor
 private struct CaptureStationPicker: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let current: StationRecord?
     let select: (StationRecord) -> Void
-    @StateObject private var search = StationCatalogSearchModel()
-    @State private var query = ""
     @State private var nearby = false
     @State private var nearbyRows: [NearbyStationMatch] = []
     @State private var locationBusy = false
@@ -1272,49 +1305,35 @@ private struct CaptureStationPicker: View {
     @State private var retry = UUID()
 
     private struct Request: Equatable {
-        let scope: StationCatalogSearchModel.Scope
         let nearby: Bool
         let retry: UUID
     }
 
-    private var request: Request {
-        Request(scope: search.activeScope(for: nearby ? "" : query, on: viewModel), nearby: nearby, retry: retry)
-    }
-
     var body: some View {
-        let lookup = request
-        List {
-            if let current {
-                Section(String(localized: "android.capture_station_ready")) {
-                    CaptureStationLabel(station: current)
+        let lookup = Request(nearby: nearby, retry: retry)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let current {
+                    GroupTitle(text: String(localized: "android.capture_station_ready"))
+                    CaptureStationCard(station: current, selected: true) { dismiss() }
+                    NavigationLink(String(localized: "android.capture_station_details")) {
+                        CaptureStationDetails(viewModel: viewModel, station: current)
+                    }
+                    .buttonStyle(.abastevoText)
+                }
+                SegmentedChoice(
+                    label: String(localized: "android.capture_choose_title"),
+                    options: [
+                        (value: false, title: String(localized: "android.capture_by_name")),
+                        (value: true, title: String(localized: "android.capture_around")),
+                    ],
+                    selection: $nearby
+                )
+                if nearby { around } else {
+                    CaptureStationDirectory(viewModel: viewModel) { choose($0) }
                 }
             }
-            Section {
-                Text(viewModel.municipalityLabel).font(.titleMedium)
-                Text(String(localized: "capture.verify_station")).font(.bodySmall)
-                Picker(String(localized: "android.capture_choose_title"), selection: $nearby) {
-                    Text(String(localized: "android.capture_by_name")).tag(false)
-                    Text(String(localized: "android.capture_around")).tag(true)
-                }
-            }
-            if nearby {
-                if locationBusy {
-                    ProgressView(String(localized: "android.capture_locating_station"))
-                } else if locationFailed || nearbyRows.isEmpty {
-                    Text(locationFailed ? String(localized: "android.capture_location_unavailable") :
-                            String(localized: "android.capture_station_none"))
-                    Button(String(localized: "android.feed_retry")) { retry = UUID() }
-                        .disabled(viewModel.isOfflineSimulation)
-                }
-                ForEach(nearbyRows, id: \.stationId) { match in
-                    row(match.station, scope: lookup.scope, distance: match.distanceMeters)
-                }
-            } else {
-                TextField(String(localized: "explore.stations.filter"), text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                directory(lookup.scope)
-            }
+            .padding(16)
         }
         .pageTitle(String(localized: "android.capture_choose_title"))
         .toolbar {
@@ -1322,24 +1341,70 @@ private struct CaptureStationPicker: View {
                 Button(String(localized: "android.action_cancel")) { dismiss() }
             }
         }
-
         .task(id: lookup) {
             nearbyRows = []
             locationFailed = false
-            locationBusy = nearby
-            if lookup.nearby {
-                search.cancel()
-                let choices = await viewModel.captureStationChoices(followDeviceCity: false)
-                guard !Task.isCancelled, lookup == request else { return }
-                nearbyRows = choices?.candidates ?? []
-                locationFailed = choices == nil
-                locationBusy = false
-            } else if !lookup.scope.query.isEmpty {
-                await search.load(lookup.scope, host: viewModel, reset: true, debounce: true)
-            } else {
-                search.cancel()
+            locationBusy = lookup.nearby
+            guard lookup.nearby else { return }
+            let choices = await viewModel.captureStationChoices(followDeviceCity: false)
+            guard !Task.isCancelled, lookup == Request(nearby: nearby, retry: retry) else { return }
+            nearbyRows = choices?.candidates ?? []
+            locationFailed = choices == nil
+            locationBusy = false
+        }
+    }
+
+    private func choose(_ station: StationRecord) {
+        select(station)
+        dismiss()
+    }
+
+    @ViewBuilder
+    private var around: some View {
+        if locationBusy {
+            ProgressView(String(localized: "android.capture_locating_station"))
+        } else if locationFailed || nearbyRows.isEmpty {
+            EmptyStateCard(
+                message: locationFailed ? String(localized: "android.capture_location_unavailable") : String(localized: "android.capture_station_none"),
+                actionLabel: String(localized: "android.feed_retry")
+            ) { retry = UUID() }
+        }
+        ForEach(nearbyRows, id: \.stationId) { match in
+            VStack(alignment: .leading, spacing: 6) {
+                Text(String(format: String(localized: "android.capture_near_you_distance"), max(0, Int(match.distanceMeters.rounded()))))
+                    .font(.labelLarge)
+                CaptureStationCard(station: match.station) { choose(match.station) }
             }
         }
+    }
+}
+
+/// The city's stations by name, read from the server's directory.
+@MainActor
+private struct CaptureStationDirectory: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var viewModel: AppStateViewModel
+    let select: (StationRecord) -> Void
+    @StateObject private var search = StationCatalogSearchModel()
+    @State private var query = ""
+
+    private var scope: StationCatalogSearchModel.Scope { search.activeScope(for: query, on: viewModel) }
+
+    var body: some View {
+        let lookup = scope
+        VStack(alignment: .leading, spacing: 14) {
+            SearchField(placeholder: String(localized: "android.capture_station_name"), text: $query)
+            directory(lookup)
+        }
+        .task(id: lookup) {
+            if lookup.query.isEmpty { search.cancel() } else {
+                await search.load(lookup, host: viewModel, reset: true, debounce: true)
+            }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme))
     }
 
     @ViewBuilder
@@ -1350,70 +1415,119 @@ private struct CaptureStationPicker: View {
         let rows = searching ? (fresh ? search.rows : []) : viewModel.stations
         let stations = rows.filter { CommunityWire.isUuid($0.id) && $0.municipalityCode == scope.municipalityCode }
         if tooShort {
-            Text(String(localized: "capture.search_short"))
+            note(String(localized: "capture.search_short"))
         } else if searching {
             if !fresh || search.isLoading {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             } else if let error = search.failure {
-                Text(search.showsLoadedFallback ? String(localized: "station.directory.loaded_matches") :
+                note(search.showsLoadedFallback ? String(localized: "station.directory.loaded_matches") :
                         String(localized: "explore.stations.unavailable"))
                 Button(String(localized: "android.feed_retry")) {
                     let restart = error == .httpStatus(400, "station.bad-cursor") || search.cursor == nil
                     Task { await search.load(scope, host: viewModel, reset: restart) }
                 }
+                .buttonStyle(.abastevoOutlined)
             } else if stations.isEmpty {
-                Text(String(localized: "explore.stations.no_match"))
+                note(String(localized: "explore.stations.no_match"))
             }
         } else if viewModel.stationReadState == .loading {
-            ProgressView()
+            ProgressView().frame(maxWidth: .infinity)
         } else if viewModel.stationReadState == .unavailable {
-            Text(String(localized: "explore.stations.unavailable"))
+            note(String(localized: "explore.stations.unavailable"))
             Button(String(localized: "android.feed_retry")) { viewModel.reloadCityData() }
+                .buttonStyle(.abastevoOutlined)
         } else if stations.isEmpty {
-            Text(String(localized: "explore.stations.no_match"))
+            note(String(localized: "explore.stations.no_match"))
         } else if let cached = viewModel.directoryCachedAt {
-            Text(viewModel.cachedLabel(cached)).font(.bodySmall)
+            note(viewModel.cachedLabel(cached))
         }
         ForEach(tooShort ? [] : stations) { station in
-            row(station, scope: scope)
+            CaptureStationCard(station: station) {
+                guard self.scope == scope, station.municipalityCode == scope.municipalityCode else { return }
+                select(station)
+            }
         }
         if searching, !tooShort, fresh, !search.isLoading, search.failure == nil, search.cursor != nil {
-            Button(String(localized: "explore.stations.load_more")) {
-                Task { await search.load(scope, host: viewModel, reset: false) }
-            }
+            more { await search.load(scope, host: viewModel, reset: false) }
         } else if !searching && !tooShort {
-            if viewModel.stationPageUnavailable { Text(String(localized: "explore.stations.next_failed")) }
+            if viewModel.stationPageUnavailable { note(String(localized: "explore.stations.next_failed")) }
             if viewModel.isLoadingMoreStations {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             } else if viewModel.nextStationCursor != nil {
-                Button(String(localized: "explore.stations.load_more")) {
-                    Task { await viewModel.loadMoreStations() }
-                }
+                more { await viewModel.loadMoreStations() }
             }
         }
     }
 
-    private func row(_ station: StationRecord, scope: StationCatalogSearchModel.Scope, distance: Double? = nil) -> some View {
-        VStack(alignment: .leading) {
-            Button {
-                guard request.scope == scope, station.municipalityCode == scope.municipalityCode else { return }
-                select(station)
-                dismiss()
-            } label: {
-                VStack(alignment: .leading) {
-                    CaptureStationLabel(station: station)
-                    if let distance {
-                        Text(String(localized: "android.capture_nearby_distance", defaultValue: "~\(Int(distance.rounded()).formatted()) m away"))
-                            .font(.bodySmall)
+    private func more(_ load: @escaping @MainActor () async -> Void) -> some View {
+        Button { Task { await load() } } label: {
+            Text(String(localized: "explore.stations.load_more")).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.abastevoOutlined)
+    }
+}
+
+/// One station choice: pump badge, name, address and what a tap does.
+private struct CaptureStationCard: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var isEnabled
+    let station: StationRecord
+    var selected = false
+    var trailing: String?
+    let action: () -> Void
+
+    private var detail: String {
+        let address = [station.address, station.neighborhood].filter { !$0.isEmpty }.joined(separator: " – ")
+        return address.isEmpty ? BrazilianCNPJ.normalized(station.cnpj) ?? "" : address
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                AbIcon("local_gas_station", size: 20)
+                    .foregroundStyle(selected ? AbastevoTheme.onPrimary(scheme) : AbastevoTheme.primary(scheme))
+                    .padding(10)
+                    .background(selected ? AbastevoTheme.primary(scheme) : .clear, in: Circle())
+                    .overlay { if !selected { Circle().strokeBorder(AbastevoTheme.divider(scheme)) } }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(station.name).font(.titleSmall).lineLimit(2)
+                    if !detail.isEmpty {
+                        Text(detail).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme)).lineLimit(2)
                     }
                 }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let trailing {
+                    Text(trailing)
+                        .font(.labelLarge)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .overlay { Capsule().strokeBorder(AbastevoTheme.primary(scheme)) }
+                } else if selected {
+                    AbIcon("check_circle")
+                } else {
+                    AbIcon("chevron_right").foregroundStyle(AbastevoTheme.muted(scheme))
+                }
             }
-            .buttonStyle(.abastevoOutlined)
-            NavigationLink(String(localized: "android.capture_station_details")) {
-                CaptureStationDetails(viewModel: viewModel, station: station)
-            }
-            .frame(minHeight: 44)
+            .foregroundStyle(AbastevoTheme.primary(scheme))
+            .padding(16)
+            .background(AbastevoTheme.cardBackground(scheme))
+            .abastevoCardOutline(selected ? AbastevoTheme.primary(scheme) : AbastevoTheme.cardBorder(scheme))
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.5)
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+private extension View {
+    /// A form row without the grouped container, so its own cards reach the page margins.
+    func capturePlainRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
     }
 }
 

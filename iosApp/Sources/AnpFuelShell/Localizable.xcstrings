@@ -10825,6 +10825,112 @@
         }
       }
     },
+    "android.capture_change_station": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change station"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trocar posto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar estación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstelle wechseln"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer de station"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "給油所を変更"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить АЗС"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更换加油站"
+          }
+        }
+      }
+    },
+    "android.capture_choose_city": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose city"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher cidade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir ciudad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stadt wählen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir une ville"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "都市を選択"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать город"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择城市"
+          }
+        }
+      }
+    },
     "android.capture_choose_fuel": {
       "extractionState": "manual",
       "localizations": {
@@ -11146,59 +11252,58 @@
       },
       "comment": "Android resource: capture_location_unavailable"
     },
-    "android.capture_nearby_distance": {
+    "android.capture_near_you_distance": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "~%1$@ m away"
+            "value": "Near you · %1$lld m"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "a ~%1$@ m"
+            "value": "Perto de você · %1$lld m"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "A ~%1$@ m"
+            "value": "Cerca de ti · %1$lld m"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "~%1$@ m entfernt"
+            "value": "In deiner Nähe · %1$lld m"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À ~%1$@ m"
+            "value": "Près de vous · %1$lld m"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "約%1$@ m先"
+            "value": "現在地の近く · %1$lld m"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "На расстоянии ~%1$@ м"
+            "value": "Рядом с вами · %1$lld м"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "距离约%1$@米"
+            "value": "在你附近 · %1$lld 米"
           }
         }
-      },
-      "comment": "Android resource: capture_nearby_distance"
+      }
     },
     "android.capture_no_station_nearby": {
       "extractionState": "manual",
@@ -11307,6 +11412,59 @@
         }
       },
       "comment": "Android resource: capture_not_this_station"
+    },
+    "android.capture_pick_station": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the station for this price"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha o posto deste preço"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige la estación de este precio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstelle für diesen Preis wählen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir la station pour ce prix"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この価格のスタンドを選ぶ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите АЗС для этой цены"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择此价格对应的加油站"
+          }
+        }
+      }
     },
     "android.capture_read_again": {
       "extractionState": "manual",
@@ -11729,6 +11887,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "加油站详情"
+          }
+        }
+      }
+    },
+    "android.capture_station_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station name"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do posto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre de la estación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name der Tankstelle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom de la station"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "給油所名"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название АЗС"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加油站名称"
           }
         }
       }
@@ -78086,6 +78297,59 @@
       },
       "comment": "Android resource: vehicle_edit"
     },
+    "android.vehicle_empty_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add one vehicle for free to estimate the cost of a full tank. Track up to 3 with Premium."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cadastre um veículo grátis para calcular quanto custa encher o tanque. Com o Premium, acompanhe até 3."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agrega un vehículo gratis para calcular cuánto cuesta llenar el tanque. Con Premium puedes seguir hasta 3."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fügen Sie ein Fahrzeug kostenlos hinzu, um die Kosten einer Tankfüllung zu schätzen. Mit Premium verwalten Sie bis zu 3 Fahrzeuge."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez un véhicule gratuitement pour estimer le prix du plein. Avec Premium, suivez jusqu’à 3 véhicules."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1台を無料で登録して、満タンにする費用を試算できます。プレミアムでは最大3台まで管理できます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавьте один автомобиль бесплатно, чтобы рассчитать стоимость полного бака. С Premium можно отслеживать до 3 автомобилей."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费添加一辆车，估算加满一箱油的费用。使用 Premium 可管理最多 3 辆车。"
+          }
+        }
+      }
+    },
     "android.vehicle_empty_message": {
       "extractionState": "manual",
       "localizations": {
@@ -84793,59 +85057,6 @@
         }
       }
     },
-    "capture.camera": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Camera"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Câmera"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cámara"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kamera"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appareil photo"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "カメラ"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Камера"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "相机"
-          }
-        }
-      }
-    },
     "capture.camera_unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -84948,59 +85159,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "照片和已编辑的价格将丢失。需要在新加油站重新拍照。"
-          }
-        }
-      }
-    },
-    "capture.change_station": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Change station"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trocar posto"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambiar estación"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tankstelle wechseln"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changer de station"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "給油所を変更"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сменить АЗС"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更换加油站"
           }
         }
       }
@@ -87757,59 +87915,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已验证"
-          }
-        }
-      }
-    },
-    "capture.verify_station": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check the city and state, then choose the station by address."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confira a cidade e a UF. Escolha o posto pelo endereço."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprueba la ciudad y el estado. Elige la estación por su dirección."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prüfe Stadt und Bundesstaat. Wähle die Tankstelle anhand der Adresse."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifiez la ville et l’État. Choisissez la station selon son adresse."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "市と州を確認し、住所で給油所を選択してください。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверьте город и штат. Выберите АЗС по адресу."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请核对城市和州，然后按地址选择加油站。"
           }
         }
       }
@@ -109438,59 +109543,6 @@
         }
       }
     },
-    "explore.stations.filter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter loaded stations by name or neighborhood"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtrar postos carregados por nome ou bairro"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtrar estaciones cargadas por nombre o barrio"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geladene Tankstellen nach Name oder Stadtteil filtern"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtrer les stations chargées par nom ou quartier"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "読み込んだ給油所を名前や地区で絞り込む"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фильтр по названию или району среди загруженных АЗС"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按名称或街区筛选已加载的加油站"
-          }
-        }
-      }
-    },
     "explore.stations.load_more": {
       "extractionState": "manual",
       "localizations": {
@@ -123850,59 +123902,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "油箱：%1$@ L"
-          }
-        }
-      }
-    },
-    "ledger.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vehicles and ledger"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Veículos & Diário"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vehículos y diario"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fahrzeuge und Fahrtenbuch"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Véhicules et journal"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "車両と記録簿"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Автомобили и журнал"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "车辆与台账"
           }
         }
       }
