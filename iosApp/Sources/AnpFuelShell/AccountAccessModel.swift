@@ -372,6 +372,7 @@ public final class AccountAccessModel: ObservableObject {
     }
 
     private func apply(_ profile: PortableAuth.Profile, host: AppStateViewModel) {
+        host.rehydrateAuth()
         guard profile.accountId == host.currentAccountIdOrNil else { return }
         self.profile = profile
         if profile.profileComplete { pendingGoogleName = "" }
@@ -456,7 +457,11 @@ extension AccountAccessModel {
             host.runAuth({
                 flow.linkNativeGoogle(idToken: idToken, rawNonce: rawNonce, accountId: accountId, familyId: familyId)
             }) { [weak self] host, result in
-                guard let self, self.googleContext(for: .link) == context else { return }
+                host.rehydrateAuth()
+                guard let self, self.googleContext(for: .link) == context else {
+                    refusal(AccountAccessCopy.message(for: .sessionExpired))
+                    return
+                }
                 switch result {
                 case .ok:
                     self.googleLinkNeedsProof = false

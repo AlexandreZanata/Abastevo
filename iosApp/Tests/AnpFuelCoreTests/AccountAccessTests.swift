@@ -456,6 +456,48 @@ extension AccountAccessTests {
         XCTAssertEqual(exchange.requests.count, 1)
     }
 
+    func testGoogleLoginCanReplaceOnlyAFullyExpiredSessionWithoutAKey() throws {
+        let flow = makeFlow()
+        let expired = PortableAuth.Session(
+            familyId: "f0000000-0000-4000-8000-000000000002", accountId: Self.accountId,
+            accessToken: "expired", refreshToken: "expired", accessExpiresAt: 1, absoluteExpiresAt: 2
+        )
+        try store.save(expired)
+        let path = "/v1/accounts/providers/login"
+        exchange.reply(path, status: 200, #"{"account":{"account_id":"\#(Self.accountId)"},"session":\#(Self.sessionJson()),"created":false,"profile_complete":true}"#)
+        let result = flow.loginWithProvider(provider: "google", idToken: "test.id.token", rawNonce: String(repeating: "z", count: 43), authorizationCode: nil)
+        guard case .ok = result else { return XCTFail("Expired session blocked a new login") }
+        XCTAssertEqual(store.load()?.familyId, Self.familyId)
+        try store.save(expired)
+        try store.saveKey(AuthKeyBackup(username: "Sample", accountKey: Self.key))
+        XCTAssertEqual(flow.loginWithProvider(provider: "google", idToken: "test.id.token", rawNonce: String(repeating: "x", count: 43), authorizationCode: nil), .err(AuthFlow.clientInvalid))
+        XCTAssertEqual(exchange.paths, [path])
+    }
+
+    func testNativeLinkRefreshesAccessButNeverCrossesFamilies() throws {
+        let flow = makeFlow()
+        let expired = PortableAuth.Session(
+            familyId: Self.familyId, accountId: Self.accountId, accessToken: "expired", refreshToken: "renew",
+            accessExpiresAt: 1, absoluteExpiresAt: Self.liveSession.absoluteExpiresAt
+        )
+        let refresh = "/v1/accounts/sessions/refresh"
+        let link = "/v1/accounts/providers/link-native"
+        try store.save(expired)
+        exchange.reply(refresh, status: 200, #"{"session":\#(Self.sessionJson())}"#)
+        exchange.reply(link, status: 200, #"{"provider_link":{"provider":"google"}}"#)
+        func attempt(_ nonce: String) -> AuthApiResult<EmptyAuthValue> {
+            flow.linkNativeGoogle(idToken: "test.id.token", rawNonce: String(repeating: nonce, count: 43),
+                                  accountId: Self.accountId, familyId: Self.familyId)
+        }
+        XCTAssertEqual(attempt("b"), .ok(EmptyAuthValue()))
+        XCTAssertEqual(exchange.body(1)["access_token"], "access-1")
+        try store.save(expired)
+        let changed = Self.sessionJson(family: "f0000000-0000-4000-8000-000000000002")
+        exchange.reply(refresh, status: 200, #"{"session":\#(changed)}"#)
+        XCTAssertEqual(attempt("c"), .err(PortableAuth.Verdict.sessionExpired))
+        XCTAssertEqual(exchange.paths, [refresh, link, refresh])
+    }
+
     func testNativeGoogleLinkRequiresBoundSessionAndCheckedReceipt() throws {
         let path = "/v1/accounts/providers/link-native"
         let flow = makeFlow()

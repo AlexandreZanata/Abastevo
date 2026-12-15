@@ -279,10 +279,18 @@ public final class AuthFlow: @unchecked Sendable {
         return ports.lock.withLock {
             let isGoogle = provider == PortableAuth.providerGoogle
             if isGoogle {
-                let current = ports.store.load()
                 guard GoogleAuthorizationAttempt.validProof(idToken, nonce: rawNonce),
-                      authorizationCode == nil, current?.accountId == expectedAccountId,
-                      current?.familyId == expectedFamilyId else { return .err(Self.clientInvalid) }
+                      authorizationCode == nil else { return .err(Self.clientInvalid) }
+                switch rehydrate() {
+                case .loggedOut:
+                    guard expectedAccountId == nil, expectedFamilyId == nil else { return .err(Self.clientInvalid) }
+                case .active(let current), .needsRefresh(let current):
+                    guard current.accountId == expectedAccountId, current.familyId == expectedFamilyId else {
+                        return .err(Self.clientInvalid)
+                    }
+                case .pendingKeyAccount:
+                    return .err(Self.clientInvalid)
+                }
             }
             if let expected = expectedAccountId {
                 if ports.store.load()?.accountId != expected {
@@ -325,13 +333,18 @@ public final class AuthFlow: @unchecked Sendable {
         idToken: String, rawNonce: String, accountId: String, familyId: String
     ) -> AuthApiResult<EmptyAuthValue> {
         ports.lock.withLock {
-            guard let session = currentSession(), session.accountId == accountId,
-                  session.familyId == familyId else { return .err(PortableAuth.Verdict.sessionExpired) }
+            guard let initial = ports.store.load(), initial.accountId == accountId,
+                  initial.familyId == familyId else { return .err(PortableAuth.Verdict.sessionExpired) }
             guard GoogleAuthorizationAttempt.validProof(idToken, nonce: rawNonce),
                   let api = ports.api as? NativeGoogleLinkAPI else { return .err(Self.clientInvalid) }
             let proofKey = "google." + AppleSignInNonce.requestNonce(forRaw: rawNonce)
             guard spentNonces.insert(proofKey).inserted else { return .err(PortableAuth.Verdict.codeUnknown) }
-            return api.linkNativeGoogle(session: session, idToken: idToken, rawNonce: rawNonce)
+            return withSession { session in
+                guard session.accountId == accountId, session.familyId == familyId else {
+                    return .err(PortableAuth.Verdict.sessionExpired)
+                }
+                return api.linkNativeGoogle(session: session, idToken: idToken, rawNonce: rawNonce)
+            }
         }
     }
 
