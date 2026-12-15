@@ -725,6 +725,11 @@ class CaptureOcrViewModel @Inject constructor(
 
     fun acceptCameraPhoto(bytes: ByteArray, mime: String, uri: String, writtenAt: Long? = null): Boolean {
         val permission = pendingReceipt ?: return false
+        // Keep the previous review intact if Android revoked camera access during a retake.
+        if (!flagProvider.isEnabled() || !permissionHandler.hasCameraPermission()) {
+            _gateFailure.value = "photo.permission-expired"
+            return false
+        }
         val returnedAt = captureClock()
         val now = savedState.remove<Long>("shutterTime") ?: writtenAt ?: returnedAt
         if (permission.stationId != (_target.value?.stationId ?: _pickedStationId.value) ||

@@ -615,6 +615,30 @@ class CaptureOcrViewModelTest {
     }
 
     @Test
+    fun `revoking camera permission during a retake leaves the original evidence and edits together`() = runTest(dispatcher) {
+        val saved = reviewedState()
+        saved["reviewUri"] = "original"
+        val gate = mockk<PhotoCaptureGate>()
+        io.mockk.coEvery { gate.authorizeCommunity(any(), any()) } returns validReceipt().copy(captureId = "retake")
+        every { gate.isCurrent(any()) } returns true
+        val vm = viewModel(true, true, gate = gate, saved = saved)
+        vm.bindTarget(stationId, "ETHANOL")
+        vm.setFuelAmount(FuelProduct.ETHANOL, "4,999")
+        vm.startCameraSession()
+        advanceUntilIdle()
+        vm.cameraOpened("new")
+        vm.photoWritten()
+        val recovered = viewModel(true, false, gate = gate, saved = saved)
+        recovered.bindEntryTarget(stationId, "ETHANOL")
+        assertFalse(recovered.acceptCameraPhoto(byteArrayOf(1), "image/jpeg", "new"))
+        recovered.cameraCancelled()
+        assertEquals("original", recovered.reviewUri.value)
+        assertEquals("photo-1", recovered.photoId.value)
+        assertEquals("4,999", recovered.fuelAmounts.value[FuelProduct.ETHANOL])
+        assertEquals(validReceipt().captureId, saved.get<ArrayList<String>>("receipt")?.first())
+    }
+
+    @Test
     fun `system camera accepts a five minute shot on late return after recreation`() = runTest(dispatcher) {
         val gate = mockk<PhotoCaptureGate>()
         val initial = validReceipt()
