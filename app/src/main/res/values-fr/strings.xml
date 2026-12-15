@@ -1150,13 +1150,6 @@
     <string name="premium_status_none">Aucune offre Premium</string>
     <string name="premium_status_hold">Premium en attente</string>
     <string name="premium_status_paused">Premium en pause</string>
-    <string name="premium_capability_vehicles">Véhicules supplémentaires</string>
-    <string name="premium_capability_cloud_sync">Synchronisation cloud</string>
-    <string name="premium_capability_cloud_backup">Sauvegarde cloud</string>
-    <string name="premium_capability_cloud_restore">Restauration cloud</string>
-    <string name="premium_capability_advanced_alerts">Alertes avancées</string>
-    <string name="premium_capability_professional_write">Dossiers professionnels</string>
-    <string name="premium_capability_professional_report">Rapports professionnels</string>
     <string name="action_dismiss">Fermer</string>
     <string name="map_filter_fuel_charging">Carburant et recharge</string>
     <string name="map_filter_fuel_product">Produit de carburant</string>

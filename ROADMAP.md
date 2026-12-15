@@ -34,7 +34,7 @@ owner-signed AAB, the Console declarations and the CoMaps legal sign-off.
 
 ## Android app
 
-- **ANP attribution capture refresh.** Recreate the affected app tutorial images on the frozen emulator fixture before the next landing publication. The ANP link belongs next to the official observations and their dates. Verify official-registry and quality surfaces separately for the same source treatment.
+- **ANP attribution capture refresh.** Recreate the affected app tutorial images on the frozen emulator fixture before the next landing publication. Home now opens with the savings card, so the Home steps that `tutorial_contract.py stale` lists need it too. The ANP link belongs next to the official observations and their dates. Verify official-registry and quality surfaces separately for the same source treatment.
 - **Device end-acceptance rerun.** Fix/triage the harness and HomeScreen failures; private OCR corpus on the device only (never Git); admitted regional map fixture; triage environment/Compose cases; low-end ARM and signed-release rows; manual and novice/TalkBack journeys; live Apple sign-in and the 24-hour photo path on abastevo.com.br; P25–P33 rows. Then one complete matrix on a single revision. (P38-T02)
 - **Owed device evidence for shipped features** (run with the rerun): native map reopen, two-device sync/restore on the live origin, MEX-35 performance campaign, community-first rollout (PRM21-T02), home-feed reopen, forum device/TalkBack/IME (FOR-28); run or retire the fake-GPS phone matrix (SEC08-D, ADR-021 dropped mandatory GPS).
 - **Map performance and accessibility.** Performance gate (frame pacing, PostGIS load/EXPLAIN, API 26, ARMv7, physical battery, national capacity), live wire, two-device restore, TalkBack, live runbook acceptance. (MAP-29, MAP-31, MAP-32, MAP-20)
@@ -129,6 +129,19 @@ The organic growth and multilingual items follow
 - **Controlled public pilot.** After the production release: choose city/cohort and capacity, rehearse rollback, watch aggregate freshness/dispute/cost metrics, write the pilot report. (P10-T09)
 - **Optional paid services.** Only after the pilot, through the payments/Premium items above. (P11)
 - **Stranded draft release.** Remove the asset-less draft `android-v3.1.18` left by the 2026-11-16 publish failure.
+
+## Growth and subscriptions
+
+- **Play listing update (owner, after the release with the Home savings card).** Upload the [phone kit](docs/store/README.md#photographic-phone-kit-for-portuguese-brazil), the searchable app name and short description from the [listing](docs/store/play-store-listing.md), and change the category from Tools to Auto & Vehicles. Then watch listing visitors and conversion for two weeks before the next change.
+- **Console declarations that block updates (owner).** Answer the precise-location declaration before 28 Jan 2027. Replace the published "no data collected" Data safety answer with the [draft](docs/store/play-readiness.md#5-data-safety-draft) checked against the released build.
+- **Open Premium to everyone.** Confirm that the API and the worker sell in the `production` billing environment, then buy, renew and cancel with an account outside the license test list. Until then only listed accounts see the plan. Activate the yearly base plan after that.
+- **Premium worth paying for (owner decision).** The only paid benefit on Android is the second and third vehicle. Decide whether the driver hub (shifts, earnings, monthly results and export), which is open to everyone today, becomes the professional Premium offer.
+- **Price and trial before sign-in.** A guest sees the vehicle benefit but no price. Show the plan before the account step, within [B-BR-STORE-10](docs/product/payments/store-billing.md).
+- **Price-drop alert offer.** The alert is hidden in the vehicle form. Offer it once, after the driver opens a station list.
+- **Route from the Home vehicle card.** "Ir até o posto" opened the planner with no origin and no destination on the emulator. Reproduce it after the map rework and fix it there.
+- **In-App Review and crash reporting.** Both need a dependency, a license check and a privacy review. Ask for a review only after a useful moment, such as a route started or a price sent.
+- **Purchase refresh capacity.** Reconciliation takes 25 purchases per minute and a proof lasts 15 minutes. Raise the batch before active purchases pass about 300.
+- **Tablet cards in the new style.** The 7-inch and 10-inch sets still use the earlier navy design.
 
 ## Data sources
 

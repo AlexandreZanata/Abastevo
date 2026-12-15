@@ -84,7 +84,7 @@ APPLE_APP_STORE_ASSETS.md.
 | 4.5 | 7-inch and 10-inch tablet screenshots: ≥ 4, 1080–7680 px, 9:16 or 16:9 [S4] | **VALID** | 6 cards each: `listing-assets/tablet-7in/` (1080 × 1920, São Paulo) and `listing-assets/tablet-10in/` (1440 × 2560, Sorriso), captured on the emulator at tablet densities (sw ≈ 617 dp and 720 dp). |
 | 4.6 | Screenshot content rules: real UI, captions ≤ 20 % of the image, no device frames, no "best/#1/new/free/sale", no calls to action, no store badges, no cut-off text on large screens [S4][S6] | **VALID** | Captions are one short pt-BR line pair in the top band (well under 20 %), the UI is an unedited emulator capture, there is no device frame, and no claim/CTA wording is used. If the large-screen preview ever crops the caption band, upload the raw tablet captures instead. |
 | 4.7 | Screenshots privacy | **VALID** | Production data (public ANP station names/addresses), a synthetic emulator location, the generic vehicle label "Meu carro", no account signed in, no personal data, no photos of people. |
-| 4.8 | Category and tags | **TO CONFIRM** | Proposed: Auto & Vehicles. |
+| 4.8 | Category and tags | **TO CONFIRM** (Console) | Target: Auto & Vehicles. The Console still has Tools. |
 | 4.9 | Promo video (optional) | n/a | Not produced. |
 
 ## 5. Data safety draft

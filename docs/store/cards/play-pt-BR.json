@@ -1,65 +1,199 @@
 {
   "feature": {
     "headline": [
-      "Combustível",
-      "sem mistério."
+      "Abasteça onde",
+      "custa menos."
     ],
-    "alt": "Abastevo. Combustível sem mistério. Um carro abastece em um posto ao entardecer."
+    "alt": "Abastevo. Abasteça onde custa menos. Um carro abastece em um posto ao entardecer."
   },
   "phone": [
     {
-      "name": "precos-anp",
-      "shot": "fuel-prices/01-anp-average-cards.png",
+      "name": "menor-preco",
+      "shot": "captures/home-savings.png",
+      "scene": "nozzle",
+      "tag": "PREÇOS DA SUA CIDADE",
       "headline": [
-        "Quanto custa",
-        "na sua cidade?"
+        "Abasteça onde",
+        "custa menos"
       ],
-      "alt": "Médias de etanol e gasolina na cidade de São Paulo, com semana da pesquisa da ANP e quantidade de postos."
+      "focus": {
+        "crop": [
+          46,
+          484,
+          988,
+          314
+        ],
+        "at": [
+          36,
+          876
+        ],
+        "width": 1008
+      },
+      "alt": "Cartão da tela inicial em São Paulo: R$ 44,00 a menos em 50 litros entre o menor preço pesquisado e a média da cidade.",
+      "sha256": "b27bf4478d1323864e45b8777957bc85024f1c84ee6e26bdab1c00f6b24b5200"
     },
     {
       "name": "posto-a-posto",
-      "shot": "stations/02-station-cards.png",
+      "shot": "captures/stations-by-price.png",
+      "scene": "station",
+      "tag": "POSTO A POSTO",
       "headline": [
-        "O preço de",
-        "cada posto"
+        "Do menor para",
+        "o maior preço"
       ],
-      "alt": "Lista de postos em São Paulo com preço do etanol, endereço e data da coleta."
+      "focus": {
+        "crop": [
+          43,
+          723,
+          994,
+          488
+        ],
+        "at": [
+          24,
+          1114
+        ],
+        "width": 1032
+      },
+      "alt": "Lista de postos de São Paulo ordenada do menor para o maior preço da gasolina, com endereço e data da coleta.",
+      "sha256": "e5d5ef5f5369de1f6468be9f79e4f00efacd22103169f3ef3b11fc23f1a43c90"
+    },
+    {
+      "name": "etanol-gasolina",
+      "shot": "captures/home-averages.png",
+      "scene": "dusk",
+      "tag": "CARRO FLEX",
+      "headline": [
+        "Etanol ou",
+        "gasolina?"
+      ],
+      "focus": {
+        "crop": [
+          46,
+          830,
+          988,
+          184
+        ],
+        "at": [
+          36,
+          896
+        ],
+        "width": 1008,
+        "source": "captures/home-savings.png"
+      },
+      "alt": "Comparação entre etanol e gasolina em São Paulo: etanol a 67% do preço da gasolina, abaixo da referência de 70%.",
+      "sha256": "29ef0bf4020b538ad02ea4985e21375e41bf0490231ec44f3b2fe04c016b4210"
+    },
+    {
+      "name": "rota",
+      "shot": "../../assets/app-tutorial/map/05-route-preview.png",
+      "scene": "skyline",
+      "tag": "ROTA NO MAPA",
+      "headline": [
+        "Do preço",
+        "até o posto"
+      ],
+      "focus": {
+        "crop": [
+          40,
+          1222,
+          1000,
+          246
+        ],
+        "at": [
+          36,
+          1515
+        ],
+        "width": 1008
+      },
+      "alt": "Rota no mapa até um posto em Sorriso, com tempo de oito minutos e distância de cinco quilômetros.",
+      "sha256": "9a9858d82a25eb9150b13bbe80f310b16477927587cbb0d28ec7f76aa725d968"
     },
     {
       "name": "mapa-offline",
-      "shot": "map/01-stations-on-map.png",
+      "shot": "captures/map-offline.png",
+      "scene": "road",
+      "tag": "MAPA OFFLINE",
       "headline": [
         "Postos no mapa",
         "até sem sinal"
       ],
-      "alt": "Mapa de Sorriso com postos, filtros e a opção de baixar a região para consultar sem internet."
+      "alt": "Mapa de Sorriso com postos de combustível e pontos de recarga, e o botão para baixar a região.",
+      "sha256": "5a2ac69d41545ec184eb6457271968d23e7991bcff9af37b35fbb5b15007db40"
     },
     {
-      "name": "tanque",
-      "shot": "vehicles/05-tank-fill-cost.png",
+      "name": "aviso-de-queda",
+      "shot": "captures/price-alert.png",
+      "scene": "gauge",
+      "tag": "AVISO NO CELULAR",
       "headline": [
-        "Quanto custa",
-        "encher o tanque?"
+        "O preço caiu?",
+        "Fique sabendo"
       ],
-      "alt": "Custo estimado para encher o tanque de 50 litros do carro cadastrado, com o posto de referência em Sorriso."
+      "focus": {
+        "crop": [
+          43,
+          1043,
+          994,
+          230
+        ],
+        "at": [
+          24,
+          1378
+        ],
+        "width": 1032
+      },
+      "alt": "Opção ligada para avisar quando o preço do combustível acompanhado cair na pesquisa semanal.",
+      "sha256": "6d95a82c07d699e5c4b4d1ca4c382af58c7497afbeca3d60e7dff61c1a46ac03"
     },
     {
-      "name": "historico",
-      "shot": "history/01-weekly-history.png",
+      "name": "recarga-eletrica",
+      "shot": "captures/ev-charger.png",
+      "scene": "charge",
+      "tag": "CARRO ELÉTRICO",
       "headline": [
-        "A gasolina",
-        "subiu ou caiu?"
+        "Recarga no",
+        "mesmo mapa"
       ],
-      "alt": "Gráfico das médias semanais da gasolina comum em Sorriso, com os valores por semana da pesquisa."
+      "focus": {
+        "crop": [
+          14,
+          446,
+          1052,
+          250
+        ],
+        "at": [
+          36,
+          893
+        ],
+        "width": 1008
+      },
+      "alt": "Ponto de recarga para carro elétrico em Sorriso, com botões de rota, perfil e favoritos.",
+      "sha256": "5de408b79415339fb08b2a8de40fb7156b402dafb9e952c0fedc2af9630d1c23"
     },
     {
-      "name": "veiculos-premium",
-      "shot": "vehicles/02-name-and-tank.png",
+      "name": "gastos",
+      "shot": "captures/fuel-log.png",
+      "scene": "vehicles",
+      "tag": "SEU VEÍCULO",
       "headline": [
-        "Seu carro.",
-        "Sua moto."
+        "Cada litro",
+        "na ponta do lápis"
       ],
-      "alt": "Cadastro de veículo com nome, propulsão e capacidade do tanque. O Premium permite adicionar outros veículos."
+      "focus": {
+        "crop": [
+          43,
+          1246,
+          994,
+          164
+        ],
+        "at": [
+          24,
+          1550
+        ],
+        "width": 1032
+      },
+      "alt": "Registro do veículo com abastecimento de R$ 250,00 e 40 litros, consumo estimado e resumo mensal.",
+      "sha256": "54abaedd7a9af3567d67893673ac24841e2844e91a0c401ef5b39fdfe1e972b4"
     }
   ]
 }

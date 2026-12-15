@@ -22,19 +22,28 @@ screenshots out of the upload.
 node docs/store/cards/build_play_kit.mjs /tmp/abastevo-play-foto
 ```
 
-The [captions and reading order](cards/play-pt-BR.json) pair each benefit with a
-real [Android tutorial capture](../assets/app-tutorial/README.md). The renderer
-checks the capture hashes against the tutorial manifest and uses the app's
-bundled Manrope ExtraBold and official mark. The [cover](cards/abastevo-station-dusk.png)
-is an AI-generated advertising scene with an unbranded car at a gas station
-at dusk. The [six backdrops](cards/abastevo-backdrops.png) are also AI-generated. They illustrate driving situations and do not depict particular stations. The phone screens are authentic,
-with the lower edge cropped in the device frame and no change in aspect ratio.
-The script checks dimensions, opaque RGB output, file sizes and alt-text lengths.
+The [captions and reading order](cards/play-pt-BR.json) give each card one
+benefit, one real capture and, when it helps, an enlarged crop of a real capture
+(`focus`) over the screen. The crop is never redrawn, and there is no device
+frame: Play may limit the promotion of listings that use device imagery.
+
+The `captures/` files come from the tutorial emulator under its
+[frozen display conditions](../assets/app-tutorial/CAPTURE_CONTRACT.md#frozen-conditions),
+guest session, ANP week 6–12 Dec 2026, in São Paulo and Sorriso. The route card
+reuses a tutorial capture. Each `sha256` pins the capture, so replacing one means
+updating its hash and checking the `focus` rectangle.
+
+The renderer uses the app's bundled Manrope ExtraBold and official mark. The
+[cover](cards/abastevo-station-dusk.png) is an AI-generated advertising scene
+with an unbranded car at a gas station at dusk. The
+[six backdrops](cards/abastevo-backdrops.png) are also AI-generated. They
+illustrate driving situations and do not depict particular stations. The script
+checks dimensions, opaque RGB output, file sizes and alt-text lengths.
 
 Review `preview.png` and compare the screens with the released app before
-submission. The final card describes
-[additional vehicles with Premium](../product/vehicle-registration.md). Use
-that card only in markets and releases where this feature is available.
+submission. Card 1 and card 3 show the Home card of
+[B-BR-HOME-SAVINGS-01](../product/official-prices.md), so the kit must not go
+live before a release that contains it.
 
 In the [main store listing](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)
 select Portuguese (Brazil). In Graphics, use `feature-graphic-1024x500.png` for

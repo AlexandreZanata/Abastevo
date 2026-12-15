@@ -1150,13 +1150,6 @@
     <string name="premium_status_none">Нет плана Premium</string>
     <string name="premium_status_hold">Premium приостановлен</string>
     <string name="premium_status_paused">Premium на паузе</string>
-    <string name="premium_capability_vehicles">Дополнительные автомобили</string>
-    <string name="premium_capability_cloud_sync">Облачная синхронизация</string>
-    <string name="premium_capability_cloud_backup">Облачная резервная копия</string>
-    <string name="premium_capability_cloud_restore">Восстановление из облака</string>
-    <string name="premium_capability_advanced_alerts">Расширенные оповещения</string>
-    <string name="premium_capability_professional_write">Профессиональные записи</string>
-    <string name="premium_capability_professional_report">Профессиональные отчёты</string>
     <string name="action_dismiss">Закрыть</string>
     <string name="map_filter_fuel_charging">Топливо и зарядка</string>
     <string name="map_filter_fuel_product">Вид топлива</string>

@@ -158,3 +158,25 @@ func TestAdminGrant_ENT09_OpenEndedGrantHasNoValidUntil(t *testing.T) {
 		t.Fatalf("bounded valid_until=%v", bounded.ValidUntil)
 	}
 }
+
+// B-BR-STORE-08: Google Play refunds a subscription that stays unacknowledged
+// for three days, so a provider outage must not exhaust the retries earlier.
+func TestAcknowledgementRetriesCoverThePlayWindow(t *testing.T) {
+	var total time.Duration
+	for attempt := int32(1); attempt < AcknowledgementAttempts; attempt++ {
+		delay := AcknowledgementRetryDelay(attempt)
+		if delay < time.Minute || delay > time.Hour {
+			t.Fatalf("attempt %d waits %s, want 1m..1h", attempt, delay)
+		}
+		total += delay
+	}
+	if total < AcknowledgementWindow {
+		t.Fatalf("retries end after %s, want at least %s", total, AcknowledgementWindow)
+	}
+	if first := AcknowledgementRetryDelay(1); first != time.Minute {
+		t.Fatalf("first retry waits %s, want 1m", first)
+	}
+	if AcknowledgementRetryDelay(0) != time.Minute || AcknowledgementRetryDelay(1<<30) != time.Hour {
+		t.Fatal("out-of-range attempts must stay bounded")
+	}
+}
