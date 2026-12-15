@@ -28,6 +28,7 @@ public enum EnterpriseCommandKind: String, Codable, Sendable {
     case missionResponse = "MISSION_RESPONSE"
     case tripLifecycle = "TRIP_LIFECYCLE"
     case tripFinish = "TRIP_FINISH"
+    case tripSubmission = "TRIP_SUBMISSION"
     case expense = "EXPENSE"
     case fueling = "FUELING"
     case checklist = "CHECKLIST"
@@ -123,11 +124,14 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
     public var lifecycle: [EnterpriseTripLifecycleFact]?
     public var finishOperationId: String?
     public var finishedAtMillis: Int64?
+    /// Optional so pre-submission logbooks still decode. Review reasons never enter the snapshot.
+    public let authorMembershipId: String?
+    public internal(set) var submissionOperationIds: [String]?
 
     public var isOpen: Bool { localState == .running || localState == .paused }
 
     public init(id: String, assetId: String, assetLabel: String, startOperationId: String, startedAtMillis: Int64, startMeterId: String?,
-                missionId: String? = nil, departureRunId: String? = nil) {
+                missionId: String? = nil, departureRunId: String? = nil, authorMembershipId: String? = nil) {
         self.id = id
         self.assetId = assetId
         self.assetLabel = assetLabel
@@ -139,6 +143,8 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
         self.lifecycle = nil
         self.finishOperationId = nil
         self.finishedAtMillis = nil
+        self.authorMembershipId = authorMembershipId
+        self.submissionOperationIds = nil
     }
 }
 
@@ -183,7 +189,7 @@ public struct EnterprisePartitionSnapshot: Codable, Equatable, Sendable {
         return queue.filter { !$0.status.isFinal }.count + attachments.filter { $0.status == .pending || $0.status == .waitingOwner || $0.status == .exhausted }.count
     }
 
-    /// Commands that count against the queue bound; dismissed fuelings stay only as the local fueling history.
+    /// Commands that count against the queue bound; hidden fueling and submission receipts stay in local history.
     public var retainedCommandCount: Int {
         return queue.filter { $0.dismissedFromQueue != true }.count
     }
@@ -248,7 +254,10 @@ public enum EnterpriseQueue {
                 prerequisite[fact.operationId] = latest
                 latest = fact.operationId
             }
-            if let finish = trip.finishOperationId { prerequisite[finish] = latest }
+            if let finish = trip.finishOperationId {
+                prerequisite[finish] = latest
+                if let first = trip.submissionOperationIds?.first { prerequisite[first] = finish }
+            }
         }
         return prerequisite
     }
@@ -274,8 +283,16 @@ public enum EnterpriseQueue {
                 continue
             }
             var item = snapshot.queue[index]
+            if item.kind == .tripSubmission && item.status.isFinal { continue }
             switch ack.result {
             case .accepted:
+                if item.kind == .tripSubmission {
+                    guard let ids = snapshot.trips.first(where: { $0.id == item.operation.entityId })?.submissionOperationIds,
+                          ids.last == item.id, ack.entityRevision == Int64(ids.count), ack.receivedAt != nil else {
+                        snapshot.queue[index] = failed(item, code: "UNAVAILABLE", nowMillis: nowMillis, retryAfterMillis: retryAfterMillis)
+                        continue
+                    }
+                }
                 item.status = .accepted
                 item.entityRevision = ack.entityRevision
                 item.receivedAt = ack.receivedAt
@@ -303,6 +320,7 @@ public enum EnterpriseQueue {
         for trip in snapshot.trips where snapshot.queue.first(where: { $0.id == trip.startOperationId })?.status == .rejected {
             var dependents = Set((trip.lifecycle ?? []).map { $0.operationId })
             if let finish = trip.finishOperationId { dependents.insert(finish) }
+            dependents.formUnion(trip.submissionOperationIds ?? [])
             for index in snapshot.queue.indices where dependents.contains(snapshot.queue[index].id) {
                 let status = snapshot.queue[index].status
                 guard status == .pending || status == .exhausted else { continue }
@@ -366,7 +384,10 @@ public enum EnterpriseQueue {
     /// Only a final server receipt can leave the visible list; unsent company work is never discarded here.
     public static func dismiss(id: String, in snapshot: inout EnterprisePartitionSnapshot) {
         if let index = snapshot.queue.firstIndex(where: { $0.id == id }), canDismiss(snapshot.queue[index], in: snapshot) {
-            if snapshot.queue[index].kind == .fueling {
+            let legacyAuthorProof = snapshot.queue[index].kind == .tripStart && snapshot.trips.contains {
+                $0.startOperationId == id && $0.authorMembershipId == nil
+            }
+            if legacyAuthorProof || snapshot.queue[index].kind == .fueling || snapshot.queue[index].kind == .tripSubmission {
                 snapshot.queue[index].dismissedFromQueue = true
             } else {
                 if snapshot.missionInbox?.releaseDismissedAnswer(id) == false { return }

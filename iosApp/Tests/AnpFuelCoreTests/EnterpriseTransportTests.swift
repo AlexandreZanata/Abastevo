@@ -201,12 +201,21 @@ final class EnterpriseTransportTests: XCTestCase {
         let secret = String(repeating: "d", count: 64)
         let csrf = "abv_company_csrf_" + String(repeating: "e", count: 64)
         let accountId = session.accountId
+        let trip = "7b0e2a54-0000-4000-8000-000000009611"
+        let reviewPath = "/v1/orgs/\(org)/trips/mine/\(trip)/review/read"
         let cookieHeader = "__Host-empresas-session=abv_company_\(secret); Path=/; Expires=Thu, 19 Nov 2026 20:00:00 GMT; HttpOnly; Secure; SameSite=Strict"
         let exchange = ScriptedExchange { request in
             switch request.url?.path ?? "" {
             case EnterpriseCompanyWire.loginPath:
                 return ScriptedExchange.Reply(200, #"{"account_id":"\#(accountId)","csrf_token":"\#(csrf)","authenticated_at":"2026-11-15T12:00:00Z","expires_at":"2026-11-15T20:00:00Z"}"#,
                                               headers: ["Set-Cookie": cookieHeader, "Content-Type": "application/json"])
+            case reviewPath:
+                guard request.httpMethod == "POST", FakeIdentityBackend.json(request).isEmpty,
+                      request.value(forHTTPHeaderField: "X-CSRF") == csrf,
+                      request.value(forHTTPHeaderField: "Cookie") == "__Host-empresas-session=abv_company_\(secret)" else {
+                    return ScriptedExchange.Reply(403, "{}")
+                }
+                return ScriptedExchange.Reply(200, #"{"trip_id":"\#(trip)","review_state":"RETURNED","revision":1,"sequence":3,"reason":"Fixture","recorded_at":"2026-11-15T16:00:00Z","data_mode":"SYNTHETIC"}"#)
             case EnterpriseCompanyWire.contextsListPath:
                 guard request.value(forHTTPHeaderField: "X-CSRF") == csrf,
                       request.value(forHTTPHeaderField: "Cookie") == "__Host-empresas-session=abv_company_\(secret)" else {
@@ -232,6 +241,22 @@ final class EnterpriseTransportTests: XCTestCase {
 
         _ = try await client.listContexts()
         XCTAssertEqual(exchange.requests.count, 3, "an open channel is reused")
+        let partition = try XCTUnwrap(EnterprisePartition(accountId: accountId, origin: origin, organizationId: org))
+        do {
+            _ = try await client.tripAuthorReview(partition: partition, tripId: trip, familyId: "stale")
+            XCTFail("The login family changed")
+        } catch let error as EnterpriseAccessError {
+            XCTAssertEqual(error, .accessDenied)
+        }
+        XCTAssertEqual(exchange.requests.count, 3)
+        let decision = try await client.tripAuthorReview(partition: partition, tripId: trip, familyId: session.familyId)
+        XCTAssertEqual(decision.state, .returned)
+        XCTAssertEqual(decision.sequence, 3)
+        let request = try XCTUnwrap(exchange.requests.last)
+        XCTAssertEqual(request.url?.path, reviewPath)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), origin)
+        XCTAssertNil(request.value(forHTTPHeaderField: "Signature"))
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
     }
 
     func testCompanyRefusalsAreShownWithoutLocalEffects() async throws {

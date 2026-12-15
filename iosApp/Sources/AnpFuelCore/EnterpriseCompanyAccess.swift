@@ -564,6 +564,20 @@ public actor EnterpriseCompanyClient {
         }
     }
 
+    /// The driver's own projection uses the established account cookie and CSRF channel.
+    public func tripAuthorReview(
+        partition: EnterprisePartition, tripId: String, familyId: String
+    ) async throws -> EnterpriseTripAuthorReview {
+        guard partition.origin == origin, EnterpriseValues.isId(tripId),
+              let session = await sessions.liveSession(), session.accountId == partition.accountId,
+              session.familyId == familyId else { throw EnterpriseAccessError.accessDenied }
+        let path = "/v1/orgs/\(partition.organizationId)/trips/mine/\(tripId)/review/read"
+        let (body, owner) = try await post(path, body: [:], expectedSession: session)
+        guard owner == partition.accountId, let current = await sessions.liveSession(),
+              current.accountId == owner, current.familyId == familyId else { throw EnterpriseAccessError.stale }
+        return try EnterpriseTripAuthorReview.read(body, tripId: tripId)
+    }
+
     // MARK: - Channel
 
     /// Posts on the current channel, opening it first; a channel the server forgot is reopened once.

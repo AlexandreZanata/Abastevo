@@ -83,6 +83,14 @@ public final class AuthFlowSessionSource: SignedSessionSource, @unchecked Sendab
         }
     }
 
+    /// Fences an in-memory company detail across a new login for the same account.
+    public func currentFamilyId() -> String? {
+        switch flow.rehydrate() {
+        case .active(let session), .needsRefresh(let session): return session.familyId
+        case .pendingKeyAccount, .loggedOut: return nil
+        }
+    }
+
     public func liveSession() async -> PortableAuth.Session? {
         let flow = self.flow
         let result = await AuthBlockingWork.run { flow.refreshSession() }

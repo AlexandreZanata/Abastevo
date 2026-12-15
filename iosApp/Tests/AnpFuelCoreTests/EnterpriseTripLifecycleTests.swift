@@ -265,3 +265,140 @@ final class EnterpriseTripLifecycleTests: XCTestCase {
         XCTAssertEqual(legacy.localState, .running)
     }
 }
+
+extension EnterpriseTripLifecycleTests {
+    private func submitEnvelope() throws -> EnterpriseEnvelope {
+        let row = try XCTUnwrap(vectors().first { $0.first == "submit-first-revision-after-finish" })
+        return try decodeEnvelope(try XCTUnwrap(DeviceIdentityWire.object(hex(row[4]))))
+    }
+
+    private func returnedReview(sequence: Int64 = 3) throws -> EnterpriseTripAuthorReview {
+        try EnterpriseTripAuthorReview.read([
+            "trip_id": tripId, "review_state": "RETURNED", "revision": 1, "sequence": sequence,
+            "reason": "Review the expense", "recorded_at": "2026-11-15T16:00:00Z", "data_mode": "SYNTHETIC"
+        ], tripId: tripId)
+    }
+
+    func testSubmissionReplaysEverySharedSubmitVector() throws {
+        let cases = try vectors().filter { $0.count == 5 && $0[1] == "SUBMIT" }
+        XCTAssertEqual(cases.count, 4)
+        for row in cases {
+            let data = try hex(row[4])
+            let object = try XCTUnwrap(DeviceIdentityWire.object(data))
+            let envelope = try decodeEnvelope(object)
+            let entity = try XCTUnwrap(object["entity"] as? [String: Any])
+            let revision = try XCTUnwrap((entity["expected_revision"] as? NSNumber)?.int64Value)
+            let finish = (object["depends_on"] as? [String])?.first
+            if row[3] == "OK" {
+                let sealed = try EnterpriseOperationBuilder.submitTrip(
+                    envelope: envelope, tripId: tripId, revision: revision, finishOperationId: finish
+                )
+                XCTAssertEqual(sealed.canonical, data, row[0])
+            } else {
+                XCTAssertThrowsError(try EnterpriseOperationBuilder.submitTrip(
+                    envelope: envelope, tripId: tripId, revision: revision, finishOperationId: finish
+                ), row[0])
+            }
+        }
+    }
+
+    private func finishedForSubmission(_ env: EnterpriseEnvelope) throws -> EnterprisePartitionSnapshot {
+        var snapshot = EnterprisePartitionSnapshot(partition: env.partition, membershipId: env.membershipId)
+        snapshot.enrollment = EnterpriseEnrollment(membershipId: env.membershipId, enrollmentId: env.enrollmentId, revision: 1)
+        var trip = EnterpriseTripRecord(id: tripId, assetId: asset, assetLabel: "Fixture",
+            startOperationId: start, startedAtMillis: 1_000, startMeterId: nil, authorMembershipId: env.membershipId)
+        let finish = "7b0e2a54-0000-4000-8000-000000009603"
+        trip.finishOperationId = finish
+        trip.finishedAtMillis = 2_000
+        snapshot.trips = [trip]
+        snapshot.queue = [queueItem(start, .tripStart, "trip.start"), queueItem(finish, .tripFinish, "trip.finish")]
+        return snapshot
+    }
+
+    func testSubmissionWaitsForFinishAndNeverSendsAfterARefusedStart() throws {
+        let env = try submitEnvelope()
+        var snapshot = try finishedForSubmission(env)
+        try snapshot.enqueueTripSubmission(envelope: env, tripId: tripId, returning: nil, summary: "Fixture", nowMillis: 3_000)
+        XCTAssertThrowsError(try snapshot.enqueueTripSubmission(envelope: env, tripId: tripId, returning: nil,
+                                                                 summary: "Fixture", nowMillis: 3_001))
+        XCTAssertEqual(EnterpriseQueue.dueBatch(snapshot, nowMillis: 4_000).map(\.id), [start])
+        let rejected = acknowledgement(snapshot.queue[0], .rejected, code: "FORBIDDEN")
+        EnterpriseQueue.apply([rejected], to: &snapshot, nowMillis: 4_000)
+        XCTAssertEqual(snapshot.queue.last?.status, .rejected)
+        XCTAssertEqual(snapshot.queue.last?.lastCode, EnterpriseQueue.startRejectedCode)
+        XCTAssertTrue(EnterpriseQueue.dueBatch(snapshot, nowMillis: 4_000).isEmpty)
+    }
+
+    func testOnlyAnAcceptedSubmissionCanBeReturnedAndHiddenReceiptsSurviveRelaunch() throws {
+        let env = try submitEnvelope()
+        let review = try returnedReview()
+        var snapshot = try finishedForSubmission(env)
+        try snapshot.enqueueTripSubmission(envelope: env, tripId: tripId, returning: nil, summary: "Fixture", nowMillis: 3_000)
+        snapshot.queue[0].status = .accepted
+        snapshot.queue[1].status = .accepted
+        XCTAssertEqual(EnterpriseQueue.dueBatch(snapshot, nowMillis: 4_000).map(\.id), [env.operationId])
+        let next = EnterpriseEnvelope(partition: env.partition, membershipId: env.membershipId, enrollmentId: env.enrollmentId,
+                                      operationId: EnterpriseValues.newId(), declared: env.declared)
+        XCTAssertThrowsError(try snapshot.enqueueTripSubmission(envelope: next, tripId: tripId, returning: review,
+                                                                 summary: "Fixture", nowMillis: 4_000))
+        let accepted = acknowledgement(snapshot.queue[2], .accepted)
+        var unconfirmed = snapshot
+        let mismatch = EnterpriseAcknowledgement(operationId: accepted.operationId, payloadDigest: accepted.payloadDigest,
+            result: .accepted, code: nil, entityRevision: 9, receivedAt: accepted.receivedAt, reviewItemId: nil, warnings: [])
+        EnterpriseQueue.apply([mismatch], to: &unconfirmed, nowMillis: 4_000)
+        XCTAssertEqual(unconfirmed.queue.last?.status, .pending)
+        XCTAssertNil(unconfirmed.acceptedTripRevision(tripId))
+        EnterpriseQueue.apply([accepted], to: &snapshot, nowMillis: 4_000)
+        EnterpriseQueue.dismiss(id: env.operationId, in: &snapshot)
+        let data = try JSONEncoder().encode(snapshot)
+        var restored = try JSONDecoder().decode(EnterprisePartitionSnapshot.self, from: data)
+        XCTAssertEqual(restored.queue.last?.dismissedFromQueue, true)
+        XCTAssertEqual(restored.acceptedTripRevision(tripId), 1)
+        try restored.enqueueTripSubmission(envelope: next, tripId: tripId, returning: review, summary: "Fixture", nowMillis: 5_000)
+        XCTAssertNil(restored.acceptedTripRevision(tripId))
+        XCTAssertEqual(restored.trips.first?.submissionOperationIds, [env.operationId, next.operationId])
+        let body = try XCTUnwrap(DeviceIdentityWire.object(try XCTUnwrap(restored.queue.last).operation.canonical))
+        XCTAssertEqual(body["depends_on"] as? [String], [])
+        let entity = try XCTUnwrap(body["entity"] as? [String: Any])
+        XCTAssertEqual(entity["expected_revision"] as? Int, 1)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(restored), as: UTF8.self).contains(review.reason))
+        restored.queue[3].status = .accepted
+        restored.queue[3].entityRevision = 2
+        restored.queue[3].receivedAt = "2026-11-15T16:05:00Z"
+        XCTAssertEqual(restored.acceptedTripRevision(tripId), 2)
+        XCTAssertThrowsError(try restored.enqueueTripSubmission(envelope: next, tripId: tripId, returning: review,
+                                                                 summary: "Fixture", nowMillis: 6_000))
+    }
+
+    func testReviewRejectsOtherTripsMalformedReasonsStaleDecisionsAndChangedOwners() throws {
+        var body: [String: Any] = ["trip_id": tripId, "review_state": "RETURNED", "revision": 1, "sequence": 3,
+                                   "reason": "Review the expense", "recorded_at": "2026-11-15T16:00:00Z", "data_mode": "SYNTHETIC"]
+        let current = try returnedReview()
+        let changed = try returnedReview(sequence: 4)
+        XCTAssertTrue(current.canReplace(nil, revision: 1))
+        XCTAssertTrue(changed.canReplace(current, revision: 1))
+        XCTAssertFalse(current.canReplace(changed, revision: 1))
+        XCTAssertFalse(current.canReplace(nil, revision: 2))
+        XCTAssertTrue(current.confirmsReturn(current))
+        XCTAssertFalse(changed.confirmsReturn(current))
+        let malformed: [(String, Any)] = [("reason", ""), ("reason", "a\nb"), ("reason", String(repeating: "x", count: 281)),
+                             ("review_state", "APPROVED"), ("revision", true), ("revision", 1.0), ("sequence", 0),
+                             ("trip_id", asset), ("extra", 1), ("data_mode", "LIVE"), ("recorded_at", "invalid")]
+        for (key, value) in malformed {
+            var invalid = body
+            invalid[key] = value
+            XCTAssertThrowsError(try EnterpriseTripAuthorReview.read(invalid, tripId: tripId))
+        }
+        body["review_state"] = "APPROVED"
+        body["reason"] = ""
+        let approved = try EnterpriseTripAuthorReview.read(body, tripId: tripId)
+        XCTAssertFalse(approved.canReplace(current, revision: 1))
+        XCTAssertFalse(approved.confirmsReturn(current))
+        let env = try submitEnvelope()
+        var snapshot = try finishedForSubmission(env)
+        snapshot.membershipId = EnterpriseValues.newId()
+        XCTAssertThrowsError(try snapshot.enqueueTripSubmission(envelope: env, tripId: tripId, returning: nil,
+                                                                 summary: "Fixture", nowMillis: 4_000))
+        XCTAssertEqual(snapshot.queue.count, 2)
+    }
+}

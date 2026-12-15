@@ -24,6 +24,15 @@ public struct EnterpriseHubSheetView: View {
                 }
             }
         }
+        .id(familyId)
+    }
+
+    /// Discard a pushed private review immediately when the account is reauthenticated.
+    private var familyId: String? {
+        switch viewModel.authFlowState {
+        case .active(let session), .needsRefresh(let session): return session.familyId
+        case .loggedOut, .pendingKeyAccount: return nil
+        }
     }
 }
 
@@ -206,6 +215,14 @@ struct EnterpriseCompanySections: View {
                             if let id = trip.finishOperationId ?? trip.lifecycle?.last?.operationId,
                                let item = snapshot?.queue.first(where: { $0.id == id }) {
                                 Text(EnterpriseCoordinator.statusLabel(item)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            if let snapshot, trip.localState == .finished, snapshot.ownsTrip(trip) {
+                                NavigationLink {
+                                    EnterpriseTripReviewView(enterprise: enterprise, tripId: trip.id)
+                                } label: {
+                                    Text(EnterpriseTripReviewLabels.receipt(snapshot.latestTripSubmission(trip)))
+                                        .font(.subheadline)
+                                }
                             }
                         }
                     }
@@ -1066,5 +1083,134 @@ enum EnterpriseLabels {
         case "ADDITIONAL": return String(localized: "android.enterprise_assets_assignment_additional")
         default: return String(localized: "android.enterprise_assets_assignment_primary")
         }
+    }
+}
+
+private enum EnterpriseTripReviewLabels {
+    static func receipt(_ item: EnterpriseQueueItem?) -> String {
+        switch item?.status {
+        case .pending?, .exhausted?: return String(localized: "android.enterprise_trips_review_ready")
+        case .accepted?: return String(localized: "android.enterprise_trips_review_awaiting")
+        case .inReview?: return String(localized: "android.enterprise_trips_review_needs")
+        case .rejected?: return String(localized: "android.enterprise_trips_review_refused")
+        case nil: return String(localized: "android.enterprise_trips_review_not_ready")
+        }
+    }
+
+    static func decision(_ state: EnterpriseTripAuthorReview.State) -> String {
+        switch state {
+        case .submitted: return String(localized: "android.enterprise_trips_review_awaiting")
+        case .inReview: return String(localized: "android.enterprise_trips_review_checking")
+        case .approved: return String(localized: "android.enterprise_trips_review_approved")
+        case .returned: return String(localized: "android.enterprise_trips_review_returned")
+        case .rejected: return String(localized: "android.enterprise_trips_review_rejected")
+        }
+    }
+}
+
+private struct EnterpriseTripReviewView: View {
+    @ObservedObject var enterprise: EnterpriseCoordinator
+    let tripId: String
+    @State private var binding: EnterpriseTripReviewBinding?
+    @State private var decision: EnterpriseTripAuthorReview?
+    @State private var request: Task<Void, Never>?
+    @State private var error: String?
+
+    var body: some View {
+        let current = enterprise.tripReviewBinding(tripId)
+        List {
+            if let binding, binding == current, let snapshot = enterprise.snapshot,
+               let trip = snapshot.trips.first(where: { $0.id == tripId }) {
+                let item = snapshot.latestTripSubmission(trip)
+                Section {
+                    Text(trip.assetLabel).font(.headline)
+                    Text(String(localized: "enterprise.trip.start_time", defaultValue: "Started \(EnterpriseLabels.dateTime(millis: trip.startedAtMillis))"))
+                    Text(EnterpriseTripReviewLabels.receipt(item)).font(.subheadline)
+                    if let item {
+                        Text(EnterpriseCoordinator.statusLabel(item)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if snapshot.canMarkReady(trip) && enterprise.allowsTripSubmission {
+                    Section {
+                        Button(String(localized: "android.enterprise_trips_mark_ready")) {
+                            error = nil
+                            do { try enterprise.markTripReady(binding) }
+                            catch let failure as AppValidationError { self.error = failure.message }
+                            catch { self.error = String(localized: "enterprise.trip_transition.changed") }
+                        }
+                    }
+                } else if let revision = snapshot.acceptedTripRevision(tripId) {
+                    reviewSection(binding, revision: revision)
+                }
+                if let error {
+                    Section { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                }
+            } else {
+                Text(String(localized: "enterprise.trip_transition.changed"))
+            }
+        }
+        .navigationTitle(String(localized: "enterprise.trip_transition.history"))
+        .onAppear { binding = enterprise.tripReviewBinding(tripId) }
+        .onChange(of: current) { _, value in
+            if value != binding { clear() }
+        }
+        .onDisappear { clear() }
+    }
+
+    @ViewBuilder
+    private func reviewSection(_ binding: EnterpriseTripReviewBinding, revision: Int64) -> some View {
+        Section {
+            if let decision, decision.revision == revision {
+                Text(EnterpriseTripReviewLabels.decision(decision.state)).font(.headline)
+                if let time = EnterpriseValues.parseInstantMillis(decision.recordedAt) {
+                    Text(String(format: String(localized: "android.enterprise_trips_review_recorded"),
+                                locale: Locale.current, decision.revision, EnterpriseLabels.dateTime(millis: time)))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                if !decision.reason.isEmpty {
+                    Text(verbatim: decision.reason).privacySensitive()
+                }
+                if decision.state == .returned && revision < 1_000_000 && enterprise.allowsTripSubmission {
+                    Button(String(localized: "android.enterprise_trips_review_resubmit")) {
+                        check(binding, resubmit: true)
+                    }
+                    .disabled(request != nil || enterprise.isOfflineProbe())
+                }
+            }
+            if enterprise.isOfflineProbe() {
+                Text(String(localized: "android.enterprise_trips_review_not_received")).foregroundStyle(.secondary)
+            } else if request != nil {
+                ProgressView()
+            } else {
+                Button(String(localized: "android.enterprise_trips_review_refresh")) {
+                    check(binding, resubmit: false)
+                }
+            }
+        }
+    }
+
+    private func check(_ binding: EnterpriseTripReviewBinding, resubmit: Bool) {
+        guard request == nil else { return }
+        error = nil
+        request = Task { @MainActor in
+            defer { if !Task.isCancelled { request = nil } }
+            do {
+                let answer = try await enterprise.checkTripReview(binding, previous: decision, resubmit: resubmit)
+                guard !Task.isCancelled, self.binding == binding else { return }
+                decision = answer
+            } catch let failure as AppValidationError {
+                if !Task.isCancelled { self.error = failure.message }
+            } catch {
+                if !Task.isCancelled { self.error = String(localized: "android.enterprise_trips_review_unavailable") }
+            }
+        }
+    }
+
+    private func clear() {
+        request?.cancel()
+        request = nil
+        binding = nil
+        decision = nil
+        error = nil
     }
 }

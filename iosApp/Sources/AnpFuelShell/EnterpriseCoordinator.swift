@@ -579,7 +579,8 @@ public final class EnterpriseCoordinator: ObservableObject {
                 snapshot.trips.append(EnterpriseTripRecord(id: tripId, assetId: asset.id, assetLabel: label,
                                                            startOperationId: operation.operationId, startedAtMillis: now,
                                                            startMeterId: meterId, missionId: missionId,
-                                                           departureRunId: departureRunId))
+                                                           departureRunId: departureRunId,
+                                                           authorMembershipId: current.summary.membershipId))
             }
             return .success(())
         } catch let error as EnterpriseMissionError {
@@ -1551,5 +1552,80 @@ extension EnterpriseSyncError {
         } else {
             self = .invalidResponse
         }
+    }
+}
+
+/// A detail may outlive its selected company in a navigation stack. Do not reuse its actions after re-entry.
+struct EnterpriseTripReviewBinding: Equatable {
+    let generation: UUID
+    let familyId: String
+    let partition: EnterprisePartition
+    let membershipId: String
+    let enrollment: EnterpriseEnrollment
+    let tripId: String
+}
+
+extension EnterpriseCoordinator {
+    func tripReviewBinding(_ tripId: String) -> EnterpriseTripReviewBinding? {
+        guard let active, !active.locked, active.partition.accountId == accountId, active.partition.origin == origin,
+              let family = sessions.currentFamilyId(), let held = snapshot, !held.locked,
+              held.partition == active.partition, held.membershipId == active.summary.membershipId,
+              held.enrollment == active.enrollment, let trip = held.trips.first(where: { $0.id == tripId }),
+              trip.localState == .finished, held.ownsTrip(trip) else { return nil }
+        return EnterpriseTripReviewBinding(
+            generation: generation, familyId: family, partition: active.partition,
+            membershipId: active.summary.membershipId, enrollment: active.enrollment, tripId: tripId
+        )
+    }
+
+    var allowsTripSubmission: Bool {
+        guard let active, !active.locked else { return false }
+        return active.summary.state == nil || active.summary.state == "ACTIVE"
+    }
+
+    func markTripReady(_ binding: EnterpriseTripReviewBinding) throws {
+        try saveSubmission(binding, returning: nil)
+    }
+
+    private func saveSubmission(_ binding: EnterpriseTripReviewBinding, returning review: EnterpriseTripAuthorReview?) throws {
+        guard tripReviewBinding(binding.tripId) == binding, allowsTripSubmission, let current = active,
+              var held = snapshot else { throw EnterpriseAccessError.stale }
+        let now = Self.nowMillis()
+        do {
+            try held.enqueueTripSubmission(
+                envelope: makeEnvelope(current, now: now), tripId: binding.tripId, returning: review,
+                summary: String(localized: "android.enterprise_trips_record_submission"), nowMillis: now
+            )
+        } catch EnterpriseQueueError.full {
+            throw AppValidationError(String(localized: "enterprise.queue.full"))
+        } catch {
+            throw AppValidationError(String(localized: "enterprise.trip_transition.changed"))
+        }
+        guard store.save(held) else { throw AppValidationError(String(localized: "enterprise.queue.save_failed")) }
+        snapshot = held
+        deliverNow()
+    }
+
+    /// A fresh read is mandatory even when the screen already contains a return.
+    /// Nil is a locally queued resubmission, never a claim of server acceptance.
+    func checkTripReview(
+        _ binding: EnterpriseTripReviewBinding, previous: EnterpriseTripAuthorReview?, resubmit: Bool
+    ) async throws -> EnterpriseTripAuthorReview? {
+        guard !isOfflineProbe(), tripReviewBinding(binding.tripId) == binding,
+              let revision = snapshot?.acceptedTripRevision(binding.tripId),
+              !resubmit || (allowsTripSubmission && previous?.state == .returned && previous?.revision == revision &&
+                            previous?.tripId == binding.tripId) else { throw EnterpriseAccessError.stale }
+        let decision = try await companyClient().tripAuthorReview(
+            partition: binding.partition, tripId: binding.tripId, familyId: binding.familyId
+        )
+        try Task.checkCancellation()
+        guard !isOfflineProbe(), tripReviewBinding(binding.tripId) == binding,
+              snapshot?.acceptedTripRevision(binding.tripId) == revision,
+              decision.canReplace(previous, revision: revision) else { throw EnterpriseAccessError.stale }
+        if resubmit && decision.confirmsReturn(previous) {
+            try saveSubmission(binding, returning: decision)
+            return nil
+        }
+        return decision
     }
 }
