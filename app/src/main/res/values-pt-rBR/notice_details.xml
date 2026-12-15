@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_drop_heading">ANP · Médias em queda</string>
+    <string name="notice_city_heading">ANP · Médias da cidade</string>
+    <string name="notice_compared">Em relação a %1$s</string>
+    <string name="notice_undated">Este aviso não registra as datas das pesquisas.</string>
+    <string name="notice_decrease">Caiu %1$s</string>
+    <string name="notice_litre">%1$s/L</string>
+    <string name="notice_cubic">%1$s/m³</string>
+    <string name="notice_cylinder">%1$s por botijão</string>
+    <string name="notice_explanation">A média semanal da cidade pode variar em relação ao preço de cada posto.</string>
+    <string name="notice_pick_city">Escolha uma cidade na tela inicial e abra este aviso de novo.</string>
+    <string name="notice_unavailable">Esta pesquisa não está disponível no aparelho. Confira as semanas baixadas na tela inicial.</string>
+    <string name="notice_error">Não foi possível ler os preços salvos. Tente novamente.</string>
+</resources>

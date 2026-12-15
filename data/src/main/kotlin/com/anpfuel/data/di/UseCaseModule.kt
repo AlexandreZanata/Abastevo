@@ -81,6 +81,9 @@ import com.anpfuel.application.usecase.vehicle.GetTankFillCostEstimatesUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
 import com.anpfuel.application.usecase.vehicle.SaveVehicleUseCase
 import com.anpfuel.application.usecase.vehicle.VehiclePremiumAccess
+import com.anpfuel.data.worker.SyncWorkScheduler
+import com.anpfuel.data.worker.WeeklyImportEventPublisher
+import com.anpfuel.data.worker.tryEnqueuePriceDropEvaluation
 import com.anpfuel.domain.repository.AddressGeocodeRepository
 import com.anpfuel.domain.repository.PriceDropAlertHistoryRepository
 import com.anpfuel.domain.repository.PriceDropNotificationRepository
@@ -189,12 +192,13 @@ object UseCaseModule {
         eventPublisher: DomainEventPublisher,
         applyStationDetailRetentionUseCase: ApplyStationDetailRetentionUseCase,
         syncExecutionLock: SyncExecutionLock,
+        syncWorkScheduler: SyncWorkScheduler,
     ): SyncPriceTablesUseCase = SyncPriceTablesUseCase(
         syncJobRepository = syncJobRepository,
         priceTableRepository = priceTableRepository,
         priceTableSyncGateway = priceTableSyncGateway,
         userPreferencesRepository = userPreferencesRepository,
-        eventPublisher = eventPublisher,
+        eventPublisher = WeeklyImportEventPublisher(eventPublisher, syncWorkScheduler),
         applyStationDetailRetentionUseCase = applyStationDetailRetentionUseCase,
         syncExecutionLock = syncExecutionLock,
     )
@@ -260,11 +264,13 @@ object UseCaseModule {
         priceTableRepository: PriceTableRepository,
         discoverSurveyWeekCatalogUseCase: DiscoverSurveyWeekCatalogUseCase,
         selectWeekAndSyncUseCase: SelectWeekAndSyncUseCase,
+        syncWorkScheduler: SyncWorkScheduler,
     ): AutoDownloadLatestWeekUseCase = AutoDownloadLatestWeekUseCase(
         userPreferencesRepository = userPreferencesRepository,
         priceTableRepository = priceTableRepository,
         discoverSurveyWeekCatalogUseCase = discoverSurveyWeekCatalogUseCase,
         selectWeekAndSyncUseCase = selectWeekAndSyncUseCase,
+        onCachedWeekActivated = syncWorkScheduler::tryEnqueuePriceDropEvaluation,
     )
 
     @Provides

@@ -12,6 +12,7 @@ import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.exception.DomainException
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 
 /**
  * UC-001 background worker — discovers, downloads, and imports ANP price tables.
@@ -43,11 +44,12 @@ class SyncWorker @AssistedInject constructor(
                 SyncJobOutcome.PARTIAL,
                 -> {
                     SyncWorkScheduler.enqueueRetentionCleanup(applicationContext)
-                    SyncWorkScheduler.enqueuePriceDropEvaluation(applicationContext)
                     Result.success()
                 }
                 SyncJobOutcome.NO_NEW_DATA -> Result.success()
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: DomainException) {
             Result.failure()
         } catch (_: Exception) {

@@ -1,6 +1,7 @@
 package com.anpfuel.domain.notification
 
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.valueobject.SurveyWeek
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -67,6 +68,21 @@ class NotificationFeedRuleTest {
     @Test
     fun `a drop must be positive`() {
         assertThrows<IllegalArgumentException> { FuelDrop(FuelProduct.ETHANOL, 4_000, 0) }
+    }
+
+    @Test
+    fun `city drops have two ordered non-overlapping periods or neither for older alerts`() {
+        val legacy = AppNotificationContent.CityAverageDrop("SORRISO", "MT", listOf(FuelDrop(FuelProduct.ETHANOL, 4_000, 100)))
+        val previous = SurveyWeek.fromIsoDates("2026-11-08", "2026-11-13")
+        val current = SurveyWeek.fromIsoDates("2026-11-22", "2026-11-28")
+        val overlap = SurveyWeek.fromIsoDates("2026-11-13", "2026-11-18")
+        val complete = legacy.copy(previousWeek = previous, currentWeek = current)
+        assertEquals(legacy, complete.copy(previousWeek = null, currentWeek = null))
+        assertThrows<IllegalArgumentException> { legacy.copy(previousWeek = previous) }
+        assertThrows<IllegalArgumentException> { legacy.copy(currentWeek = current) }
+        assertThrows<IllegalArgumentException> { complete.copy(previousWeek = current, currentWeek = previous) }
+        assertThrows<IllegalArgumentException> { complete.copy(currentWeek = previous) }
+        assertThrows<IllegalArgumentException> { complete.copy(currentWeek = overlap) }
     }
 
     @Test

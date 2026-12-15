@@ -18,6 +18,7 @@ import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.valueobject.GeographicScope
 import com.anpfuel.domain.valueobject.PriceAmount
 import com.anpfuel.domain.valueobject.SurveyWeek
 import io.mockk.coEvery
@@ -166,19 +167,93 @@ class NotificationUseCasesTest {
 
     private val baseline = MemoryBaseline()
 
-    private fun weekly(surveys: List<PriceSurvey>, poster: SystemNotificationPoster): EvaluateWeeklyLocalAlertsUseCase {
+    private fun weekly(
+        surveys: List<PriceSurvey>,
+        poster: SystemNotificationPoster,
+        rows: Map<SurveyWeek, List<AveragePrice>> = mapOf(
+            previous to listOf(
+                average(previous, FuelProduct.GASOLINE_REGULAR, "6.59"), average(previous, FuelProduct.ETHANOL, "4.20"),
+            ),
+            current to listOf(
+                average(current, FuelProduct.GASOLINE_REGULAR, "6.47"), average(current, FuelProduct.ETHANOL, "4.29"),
+            ),
+        ),
+        municipality: String = "SORRISO",
+    ): EvaluateWeeklyLocalAlertsUseCase {
         val tables = mockk<PriceTableRepository>()
         coEvery { tables.getImportedPriceSurveys() } returns surveys
         val prefs = mockk<UserPreferencesRepository>()
-        coEvery { prefs.getPreferences() } returns UserPreferences(preferredState = BrazilianState.MATO_GROSSO, preferredMunicipality = "SORRISO")
+        coEvery { prefs.getPreferences() } returns UserPreferences(preferredState = BrazilianState.MATO_GROSSO, preferredMunicipality = municipality)
         val averages = mockk<AveragePriceRepository>()
-        coEvery { averages.getPricesByMunicipality(any(), any(), previous) } returns listOf(
-            average(previous, FuelProduct.GASOLINE_REGULAR, "6.59"), average(previous, FuelProduct.ETHANOL, "4.20"),
-        )
-        coEvery { averages.getPricesByMunicipality(any(), any(), current) } returns listOf(
-            average(current, FuelProduct.GASOLINE_REGULAR, "6.47"), average(current, FuelProduct.ETHANOL, "4.29"),
-        )
+        rows.forEach { (week, prices) ->
+            coEvery { averages.getPricesByMunicipality(BrazilianState.MATO_GROSSO, municipality, week) } returns prices
+        }
         return EvaluateWeeklyLocalAlertsUseCase(averages, tables, prefs, inbox, poster, baseline) { 1_000L }
+    }
+
+    @Test
+    fun `an incomplete city comparison never borrows other areas periods or older imports`() = runTest {
+        val poster = mockk<SystemNotificationPoster>(relaxed = true)
+        every { poster.canPost() } returns true
+        val older = SurveyWeek.fromIsoDates("2026-11-08", "2026-11-14")
+        val fuel = FuelProduct.ETHANOL
+        val state = BrazilianState.MATO_GROSSO
+        val id = DomainId.forSurveyWeek(previous)
+        val high = PriceAmount.of("5.00")
+        val rows = mapOf(
+            older to listOf(average(older, fuel, "5.00")),
+            previous to listOf(
+                AveragePrice.create(id, previous, state, "SORRISO", fuel, GeographicScope.STATE, average = high),
+                AveragePrice.create(id, previous, state, "SORRISO", fuel, minimum = high),
+                AveragePrice.create(id, previous, state, "SINOP", fuel, average = high),
+                AveragePrice.create(id, previous, BrazilianState.PARA, "SORRISO", fuel, average = high),
+                average(older, fuel, "5.00"),
+                average(previous, FuelProduct.GASOLINE_REGULAR, "6.59"),
+            ),
+            current to listOf(
+                average(current, fuel, "4.00"),
+                AveragePrice.create(
+                    DomainId.forSurveyWeek(current), current, state, "SORRISO", FuelProduct.GASOLINE_REGULAR,
+                    GeographicScope.STATION, average = high,
+                ),
+            ),
+        )
+        baseline.end = current.endDate.toString()
+        assertEquals(0, weekly(rows.keys.map(::survey), poster, rows)())
+        assertTrue(inbox.items.isEmpty())
+        coVerify(exactly = 0) { poster.postLocal(any()) }
+    }
+
+    @Test
+    fun `an overlapping previous import prevents a city drop but not a new week notice`() = runTest {
+        val poster = mockk<SystemNotificationPoster>(relaxed = true)
+        val overlap = SurveyWeek.fromIsoDates("2026-11-16", "2026-11-22")
+        baseline.end = overlap.endDate.toString()
+        val rows = mapOf(
+            previous to listOf(average(previous, FuelProduct.ETHANOL, "5.00")),
+            overlap to listOf(average(overlap, FuelProduct.ETHANOL, "5.00")),
+            current to listOf(average(current, FuelProduct.ETHANOL, "4.00")),
+        )
+        assertEquals(1, weekly(rows.keys.map(::survey), poster, rows)())
+        assertTrue(inbox.items.single().content is AppNotificationContent.NewSurveyWeek)
+    }
+
+    @Test
+    fun `the actual imported dates survive a gap and a shortened ANP survey`() = runTest {
+        val poster = mockk<SystemNotificationPoster>(relaxed = true)
+        val earlier = SurveyWeek.fromIsoDates("2026-11-08", "2026-11-13")
+        val state = BrazilianState.MATO_GROSSO
+        fun row(week: SurveyWeek, price: String) = AveragePrice.create(
+            DomainId.forSurveyWeek(week), week, state, "CUIABA", FuelProduct.ETHANOL, average = PriceAmount.of(price),
+        )
+        val rows = mapOf(current to listOf(row(current, "4.00")), earlier to listOf(row(earlier, "4.10")))
+        val surveys = listOf(survey(current), PriceSurvey.create(previous), survey(earlier))
+        assertEquals(1, weekly(surveys, poster, rows, "Cuiabá")())
+        val drop = inbox.items.single().content as AppNotificationContent.CityAverageDrop
+        assertEquals(earlier, drop.previousWeek)
+        assertEquals(current, drop.currentWeek)
+        assertEquals("Cuiabá", drop.municipality)
+        assertEquals(100, drop.drops.single().dropMilli)
     }
 
     @Test
@@ -191,6 +266,8 @@ class NotificationUseCasesTest {
         assertEquals(2, useCase())
         assertEquals(current.endDate.toString(), baseline.end)
         val drop = inbox.items.first { it.content is AppNotificationContent.CityAverageDrop }.content as AppNotificationContent.CityAverageDrop
+        assertEquals(previous, drop.previousWeek)
+        assertEquals(current, drop.currentWeek)
         assertEquals(listOf(FuelProduct.GASOLINE_REGULAR), drop.drops.map { it.fuel })
         assertEquals(120, drop.drops.single().dropMilli)
         coVerify(exactly = 2) { poster.postLocal(any()) }

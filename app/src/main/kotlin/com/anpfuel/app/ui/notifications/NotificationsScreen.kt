@@ -120,8 +120,9 @@ fun NotificationsScreen(
         onOpenSettings = onOpenSettings,
         onSignIn = onSignIn,
         onRefresh = viewModel::refresh,
-        onOpenItem = { onOpenTarget(viewModel.open(it)) },
+        onOpenItem = { viewModel.open(it)?.let(onOpenTarget) },
     )
+    state.detail?.let { WeeklyNoticeSheet(it, onClose = viewModel::closeDetail, onRetry = viewModel::retryDetail) }
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
