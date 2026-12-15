@@ -404,6 +404,15 @@ class IosAppIntegrityTests(unittest.TestCase):
             row = reference.get(name.replace("_", "-")) or attachment[name.replace("_", "-")]
             self.assertEqual(bytes.fromhex(row[2]).decode("utf-8"), text, name)
 
+    def test_interface_test_data_exists_only_in_debug_simulator_builds(self):
+        project = (IOS_ROOT / "AnpFuel.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+        flag = "SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;"
+        self.assertEqual(project.count("SWIFT_ACTIVE_COMPILATION_CONDITIONS"), 1)
+        self.assertIn("name = Debug;", project.split(flag, 1)[1].split("};", 2)[1])
+        data = (IOS_ROOT / "Sources/AnpFuelCore/InterfaceTestData.swift").read_text(encoding="utf-8")
+        self.assertTrue(data.startswith("#if DEBUG && targetEnvironment(simulator)\n"))
+        self.assertTrue(data.rstrip().endswith("#endif"))
+
     def test_ledger_uses_a_selected_vehicle_exact_rules_and_real_sync_routes(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         core = IOS_ROOT / "Sources/AnpFuelCore"

@@ -100,6 +100,8 @@ public struct ProfileRootView: View {
                 subtitle: dark ? String(localized: "android.profile_dark_theme_on") : String(localized: "android.profile_dark_theme_off"),
                 isOn: Binding(get: { dark }, set: { viewModel.setTheme(dark: $0) })
             )
+            // The switch already says whether it is on.
+            .accessibilityLabel(String(localized: "android.profile_dark_theme_title"))
         }
     }
 

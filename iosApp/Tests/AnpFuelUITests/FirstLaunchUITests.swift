@@ -24,6 +24,8 @@ final class FirstLaunchUITests: XCTestCase {
     /// Every main screen with an invented survey, stations and prices, to compare with the Android captures.
     @MainActor
     func testMainScreensWithPricesForVisualReview() throws {
+        // One unreachable page fails the test but still lets the others be captured.
+        continueAfterFailure = true
         let app = try launch(language: "pt-BR", prefix: "dados", textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"])
         let hero = app.staticTexts[text("android.home_hero_title")]
         XCTAssertTrue(hero.waitForExistence(timeout: 30), "Terms and setup are already done with the invented data")
