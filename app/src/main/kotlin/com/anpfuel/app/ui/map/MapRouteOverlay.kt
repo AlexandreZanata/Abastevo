@@ -73,6 +73,7 @@ import com.anpfuel.app.R
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.domain.map.MapRegionCatalog
 import com.anpfuel.domain.routing.NativeRoutePreview
 import com.anpfuel.domain.routing.RouteManeuver
 import com.anpfuel.maps.engine.GuidanceCameraAction
@@ -255,7 +256,9 @@ internal fun MapRouteOverlay(
                                     .semantics { liveRegion = LiveRegionMode.Polite },
                             )
                         }
-                        if (route.missingMaps.isNotEmpty()) Text(route.missingMaps.joinToString("\n"))
+                        if (route.missingMaps.isNotEmpty()) {
+                            Text(route.missingMaps.joinToString("\n", transform = MapRegionCatalog::displayName))
+                        }
                         if (route.stationSelected && !route.checkingEntrance && route.destination?.approximateEntrance == true) {
                             Text(
                                 stringResource(R.string.map_route_approximate),

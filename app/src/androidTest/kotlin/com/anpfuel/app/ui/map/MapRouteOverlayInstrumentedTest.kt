@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
@@ -78,6 +79,14 @@ class MapRouteOverlayInstrumentedTest {
             assertEquals("https://www.google.com/maps/dir/?api=1&destination=-15.6,-56.1&travelmode=driving", opened.last())
             assertEquals(2, opened.size)
         }
+    }
+
+    @Test fun missingMapUsesTheSameRegionNameAsDownloadsWithoutInventingAnEstimate() {
+        route.value = route.value.copy(error = "native-missing", missingMaps = listOf("Brazil_Parana_East"))
+        render(dark = false, fontScale = 1f) {}
+        compose.onNodeWithText("Paraná – Leste").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Brazil_Parana_East").assertDoesNotExist()
+        compose.onNodeWithTag("map-route-estimate").assertDoesNotExist()
     }
 
     @Test fun externalNavigationKeepsThePreviewAndPrivateTripsHaveNoHandoff() {
