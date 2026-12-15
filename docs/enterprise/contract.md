@@ -9854,3 +9854,18 @@ operator path; it does not enable anything by itself.
   list, still to be approved. A resend returns the same receipt and adds no
   cost. A second item, a toll after the vehicle was sold, is refused with a
   reason and never reaches the budget.
+- **B-BR-EMP-639 — An invitation link shows its code.** The link carries the
+  one-time code after `#`, so no server log receives it. The company page takes
+  the code out of the address at once, shows it once with the steps to accept it
+  in the app, and never stores or sends it. A value that is not an invitation
+  code is dropped. The page works with or without a company session and grants
+  nothing: the person still signs in and accepts in the app.
+- **BUC-EMP-350 — Open an invitation link.** Ana opens the link her manager
+  handed over. The page shows her code and three steps. She copies the code and
+  pastes it under "Entrar em uma empresa" in the app.
+- **B-BR-EMP-640 — Offer only settings that take effect.** The settings form
+  shows the time zone, late receipt window, invitation validity, invitation
+  confirmation and responsible people. The consumption display, review switches,
+  approval levels, closing period, clock difference, delegation limit and
+  activation time stay stored and are sent back unchanged. Each returns to the
+  form with the behavior that reads it.

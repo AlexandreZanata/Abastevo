@@ -247,3 +247,8 @@ form .button-primary { width: 100%; }
   .workspace-nav .nav-item { flex: 1 1 9rem; padding: .75rem; margin-top: .25rem; }
   .workspace-nav .nav-item[aria-current="page"] { flex-basis: 100%; }
 }
+.invitation-card { box-sizing: border-box; width: min(100% - 32px, 620px); margin: 30px auto 0; padding: clamp(24px, 4vw, 38px); background: var(--card); border: 1px solid var(--line); border-radius: 24px; }
+.invitation-card h2 { font: 650 27px/1.25 var(--font-display); letter-spacing: -.035em; margin-bottom: 14px; }
+.invitation-steps { margin: 0 0 18px; padding-left: 20px; color: var(--text-muted); line-height: 1.6; }
+#invitation-copy { margin-top: 12px; }
+#invitation-status:empty { display: none; }

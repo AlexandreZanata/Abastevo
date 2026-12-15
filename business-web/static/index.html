@@ -30,6 +30,19 @@
       <p class="nav-note">Cada empresa tem seu próprio espaço. Você escolhe onde trabalhar.</p>
     </aside>
     <main id="main-content" tabindex="-1">
+      <section id="invitation-card" class="invitation-card" aria-labelledby="invitation-title" hidden>
+        <h2 id="invitation-title" tabindex="-1">Você recebeu um convite</h2>
+        <ol class="invitation-steps">
+          <li>Abra o aplicativo Abastevo no celular e entre na sua conta.</li>
+          <li>Em “Perfil”, toque em “Entrar em uma empresa”.</li>
+          <li>Cole o código abaixo e confira a empresa antes de aceitar.</li>
+        </ol>
+        <label for="invitation-code">Código do convite</label>
+        <input id="invitation-code" type="text" readonly autocomplete="off" spellcheck="false">
+        <button id="invitation-copy" type="button" class="button-primary">Copiar código</button>
+        <p id="invitation-status" role="status" class="field-help"></p>
+        <p class="login-note">O código é pessoal e funciona uma vez. Se ele venceu, peça outro a quem convidou você. Ainda não tem o aplicativo? Acesse abastevo.com.br.</p>
+      </section>
       <section id="login-view" class="login-layout" aria-labelledby="login-title">
         <div class="welcome-copy">
           <p class="eyebrow">ABASTEVO EMPRESAS</p>
