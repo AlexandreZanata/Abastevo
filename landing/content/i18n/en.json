@@ -4,6 +4,20 @@
     "reviewedBy": "AI review (Codex)",
     "reviewedAt": "2026-12-14"
   },
+  "appInvite": {
+    "guide": {
+      "title": "Compare prices before you fill up",
+      "body": "Check the ANP weekly survey for prices at surveyed stations in your city. No account needed."
+    },
+    "calculator": {
+      "title": "How much does a full tank cost?",
+      "body": "Add one vehicle for free in Abastevo and estimate the cost using your tank capacity and local prices."
+    },
+    "tutorial": {
+      "title": "Try it in Abastevo",
+      "body": "Open the Android app and choose an ANP survey week and a city. You can check prices without an account."
+    }
+  },
   "home": {
     "title": "Fuel prices in Brazil by state and city",
     "description": "Check gasoline, ethanol and diesel prices in Brazil by state and city with visible source and collection date: weekly ANP survey and calculators.",

@@ -577,6 +577,7 @@ export function renderTool(site, tool, origin, locale) {
           <div class="tool-result" data-tool-result role="status" aria-live="polite"></div>
           <p class="tool-privacy">${esc(t(locale, 'chrome.toolPrivacy'))}</p>
         </div>
+        <!-- AFTER_CALCULATOR -->
         ${datesLine(site, tool, locale, { published: false })}${tool.stale ? `\n        ${staleBanner(tool, locale)}` : ''}
 ${tool.html}
         <section class="article-section" aria-labelledby="precos-de-referencia">

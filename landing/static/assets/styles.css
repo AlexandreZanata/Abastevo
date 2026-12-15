@@ -1504,6 +1504,31 @@ a.store-pill {
 .tool-fallback, .tool-privacy { margin-top: 1rem; font-size: .9375rem; color: var(--muted); }
 .tool-fallback { margin-top: 0; }
 
+/* A static next step for readers who want to continue on Android. */
+.app-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem 2rem;
+  margin-block: 2rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border-radius: 20px;
+  background: linear-gradient(115deg, #091a17, #062b21);
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.tool-article .app-invite { max-width: 48rem; }
+.app-invite > div { flex: 1 1 21rem; min-width: 0; }
+.app-invite > div strong { display: block; font: 800 clamp(1.25rem, 1rem + 1vw, 1.5rem)/1.25 var(--display); letter-spacing: -.03em; text-wrap: balance; }
+.legal-article .app-invite p { max-width: 53ch; margin: .5rem 0 0; color: #d6ede5; line-height: 1.45; }
+.app-invite a.store-btn { flex: 1 1 12.5rem; justify-content: center; min-width: 0; min-height: 60px; padding: .75rem 1rem; gap: .875rem; border: 0; border-radius: 16px; background: #77f3b5; color: #092017; text-decoration: none; }
+.app-invite a.store-btn:hover { background: #a2ffd1; filter: none; }
+.app-invite a.store-btn:focus-visible { outline-color: #fff; }
+.app-invite .store-btn-text { min-width: 0; }
+.app-invite .store-btn-text strong { font-size: 1rem; }
+.app-invite .store-btn-text small { font-size: .8125rem; opacity: 1; }
+@media (min-width: 44rem) { .app-invite a.store-btn { flex-grow: 0; flex-basis: 14rem; } }
+
 /* SEO-15: home hubs and footer hub columns. */
 .home-states .state-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-bottom: 2rem; padding: 0; list-style: none; }
 @media (min-width: 40rem) { .home-states .state-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
