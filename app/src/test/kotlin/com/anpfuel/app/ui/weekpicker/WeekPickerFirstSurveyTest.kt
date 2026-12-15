@@ -1,0 +1,207 @@
+package com.anpfuel.app.ui.weekpicker
+
+import app.cash.turbine.test
+import com.anpfuel.application.error.AppError
+import com.anpfuel.application.usecase.onboarding.CompleteOnboardingResult
+import com.anpfuel.application.usecase.onboarding.CompleteOnboardingUseCase
+import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogOutcome
+import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogUseCase
+import com.anpfuel.application.usecase.sync.DownloadSurveyWeekResult
+import com.anpfuel.application.usecase.sync.DownloadSurveyWeekUseCase
+import com.anpfuel.application.usecase.sync.GetDownloadedSurveyWeeksUseCase
+import com.anpfuel.application.usecase.sync.SelectWeekAndSyncResult
+import com.anpfuel.application.usecase.sync.SelectWeekAndSyncUseCase
+import com.anpfuel.application.usecase.sync.SyncPriceTablesResult
+import com.anpfuel.domain.event.SyncJobOutcome
+import com.anpfuel.domain.model.SurveyWeekCatalogEntry
+import com.anpfuel.domain.valueobject.SurveyWeek
+import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class WeekPickerFirstSurveyTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val discover = mockk<DiscoverSurveyWeekCatalogUseCase>()
+    private val select = mockk<SelectWeekAndSyncUseCase>()
+    private val download = mockk<DownloadSurveyWeekUseCase>()
+    private val downloaded = mockk<GetDownloadedSurveyWeeksUseCase>()
+    private val complete = mockk<CompleteOnboardingUseCase>()
+    private val latest = entry("2026-11-22", "2026-11-28")
+    private val older = entry("2026-11-15", "2026-11-21")
+    private val cached = SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA)
+
+    private fun entry(start: String, end: String) = SurveyWeekCatalogEntry.create(
+        surveyWeek = SurveyWeek.fromIsoDates(start, end),
+        summaryUrl = "https://example.invalid/$end-summary.xlsx",
+        stationUrl = "https://example.invalid/$end-station.xlsx",
+    )
+
+    @BeforeEach
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Success(catalog = listOf(latest, older))
+        coEvery { downloaded() } returns emptySet()
+        coEvery { select(older, SurveyWeekSelectionMode.SPECIFIC, any()) } returns SelectWeekAndSyncResult.Success(cached)
+    }
+
+    @AfterEach
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun picker() = WeekPickerViewModel(discover, select, download, downloaded, completeOnboardingUseCase = complete)
+
+    @Test
+    fun latestAndHistoricalSelectionsConfirmTheirOwnWeekBeforeLeaving() = runTest(dispatcher) {
+        val partial = SyncPriceTablesResult(SyncJobOutcome.PARTIAL)
+        coEvery { select(latest, SurveyWeekSelectionMode.LATEST, any()) } returns SelectWeekAndSyncResult.Success(partial)
+        coEvery { complete.completeAfterSync(partial, latest.surveyWeek) } returns CompleteOnboardingResult.Completed
+        coEvery { complete.completeAfterSync(cached, older.surveyWeek) } returns CompleteOnboardingResult.AlreadyCompleted
+        val vm = picker()
+        advanceUntilIdle()
+        vm.navigation.test {
+            vm.useLatestWeek()
+            advanceUntilIdle()
+            assertEquals(WeekPickerNavigation.Completed, awaitItem())
+            vm.onWeekRowTapped(older)
+            advanceUntilIdle()
+            assertEquals(WeekPickerNavigation.Completed, awaitItem())
+        }
+        coVerify(exactly = 1) { complete.completeAfterSync(partial, latest.surveyWeek) }
+        coVerify(exactly = 1) { complete.completeAfterSync(cached, older.surveyWeek) }
+    }
+
+    @Test
+    fun rotationDuringConfirmationDeliversOneCompletionToTheRecreatedPicker() = runTest(dispatcher) {
+        val imported = CompletableDeferred<Unit>()
+        coEvery { complete.completeAfterSync(cached, older.surveyWeek) } coAnswers {
+            imported.await()
+            CompleteOnboardingResult.Completed
+        }
+        val vm = picker()
+        advanceUntilIdle()
+        vm.onWeekRowTapped(older)
+        vm.onWeekRowTapped(older)
+        advanceUntilIdle()
+        // The old collector has gone and the new screen has not started collecting yet.
+        imported.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(WeekPickerNavigation.Completed, withTimeoutOrNull(1_000) { vm.navigation.first() })
+        assertNull(withTimeoutOrNull(1_000) { vm.navigation.first() })
+        coVerify(exactly = 1) { select(older, SurveyWeekSelectionMode.SPECIFIC, any()) }
+    }
+
+    @Test
+    fun dismissingTheSheetDiscardsAQueuedCompletionBeforeAnotherCityOpensIt() = runTest(dispatcher) {
+        coEvery { complete.completeAfterSync(cached, older.surveyWeek) } returns CompleteOnboardingResult.Completed
+        val vm = picker()
+        advanceUntilIdle()
+        vm.onWeekRowTapped(older)
+        advanceUntilIdle()
+        vm.cancelSync()
+        assertNull(withTimeoutOrNull(1_000) { vm.navigation.first() })
+        assertNull(vm.uiState.value.pendingWeekSelection)
+    }
+
+    @Test
+    fun noMatchingSummaryKeepsTheExactSelectionForRetry() = runTest(dispatcher) {
+        coEvery { complete.completeAfterSync(cached, older.surveyWeek) } returnsMany listOf(
+            CompleteOnboardingResult.NotReady, CompleteOnboardingResult.Completed,
+        )
+        val vm = picker()
+        advanceUntilIdle()
+        vm.navigation.test {
+            vm.onWeekRowTapped(older)
+            advanceUntilIdle()
+            expectNoEvents()
+            assertEquals(AppError.SyncNetworkError, vm.uiState.value.syncError)
+            assertEquals(older, vm.uiState.value.pendingWeekSelection)
+            assertFalse(vm.uiState.value.isSyncing)
+            vm.retrySync()
+            advanceUntilIdle()
+            assertEquals(WeekPickerNavigation.Completed, awaitItem())
+            assertNull(vm.uiState.value.syncError)
+        }
+        coVerify(exactly = 2) { select(older, SurveyWeekSelectionMode.SPECIFIC, any()) }
+    }
+
+    @Test
+    fun interruptedOrFailedConfirmationKeepsThePickerOpenForRetry() = runTest(dispatcher) {
+        for ((failure, error) in listOf(
+            IOException("disk full") to AppError.StorageFull,
+            CancellationException("interrupted") to AppError.SyncNetworkError,
+        )) {
+            coEvery { complete.completeAfterSync(cached, older.surveyWeek) } throws failure
+            val vm = picker()
+            advanceUntilIdle()
+            vm.navigation.test {
+                vm.onWeekRowTapped(older)
+                advanceUntilIdle()
+                expectNoEvents()
+                assertEquals(error, vm.uiState.value.syncError)
+                assertEquals(older, vm.uiState.value.pendingWeekSelection)
+                assertFalse(vm.uiState.value.isSyncing)
+            }
+        }
+    }
+
+    @Test
+    fun cancellingWhileCheckingSummaryNeverNavigatesOrShowsAnError() = runTest(dispatcher) {
+        coEvery { complete.completeAfterSync(cached, older.surveyWeek) } coAnswers {
+            try {
+                awaitCancellation()
+            } catch (_: CancellationException) {
+                // A delayed store reply need not cooperate with the dismissed screen.
+                CompleteOnboardingResult.Completed
+            }
+        }
+        val vm = picker()
+        advanceUntilIdle()
+        vm.navigation.test {
+            vm.onWeekRowTapped(older)
+            advanceUntilIdle()
+            vm.cancelSync()
+            advanceUntilIdle()
+            expectNoEvents()
+            assertFalse(vm.uiState.value.isSyncing)
+            assertNull(vm.uiState.value.syncError)
+            assertNull(vm.uiState.value.pendingWeekSelection)
+        }
+    }
+
+    @Test
+    fun downloadOnlyAndFailedSelectionNeverCompleteOnboarding() = runTest(dispatcher) {
+        coEvery { download(older) } returns DownloadSurveyWeekResult.Success(cached)
+        coEvery { select(latest, any(), any()) } returns SelectWeekAndSyncResult.Failed(AppError.SyncNetworkError)
+        val vm = picker()
+        advanceUntilIdle()
+        vm.navigation.test {
+            vm.downloadWeek(older)
+            advanceUntilIdle()
+            vm.useLatestWeek()
+            advanceUntilIdle()
+            expectNoEvents()
+            assertEquals(AppError.SyncNetworkError, vm.uiState.value.syncError)
+        }
+        coVerify(exactly = 0) { complete.completeAfterSync(any(), any()) }
+    }
+}

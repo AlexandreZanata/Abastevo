@@ -81,7 +81,7 @@ class ImportPipelinePocTest {
             val rows = database.averagePriceDao().findByLocation(
                 surveyWeekId = summaryResult.surveyWeekId,
                 state = sampleRow.state,
-                municipality = sampleRow.municipality,
+                municipalities = listOf(sampleRow.municipality),
             )
             assertTrue(rows.isNotEmpty())
         }

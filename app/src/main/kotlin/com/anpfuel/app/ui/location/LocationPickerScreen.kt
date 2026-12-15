@@ -52,6 +52,8 @@ import com.anpfuel.app.ui.components.LoadingState
 import com.anpfuel.app.ui.components.SkeletonCard
 import com.anpfuel.app.ui.components.SkeletonGroup
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.weekpicker.WeekPickerBottomSheet
+import com.anpfuel.app.ui.weekpicker.WeekPickerViewModel
 import com.anpfuel.domain.valueobject.BrazilianState
 
 @Composable
@@ -105,6 +107,20 @@ fun LocationPickerScreen(
         onUseCurrentLocation = viewModel::onUseCurrentLocationClick,
         modifier = modifier,
     )
+
+    // The week picker loads its catalog on construction, only create it for a pending city.
+    if (uiState.municipalityAwaitingWeek != null) {
+        val weekPicker: WeekPickerViewModel = hiltViewModel()
+        WeekPickerBottomSheet(
+            visible = true,
+            onDismiss = {
+                weekPicker.cancelSync()
+                viewModel.onWeekPickerDismissed()
+            },
+            onWeekSelected = viewModel::onWeekSelected,
+            viewModel = weekPicker,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -35,7 +35,7 @@ class StationPriceRepositoryImpl @Inject constructor(
         val rows = stationPriceDao.findByLocationAndProduct(
             surveyWeekId = surveyWeekId,
             state = state.abbreviation,
-            municipality = normalizeMunicipality(municipality),
+            municipalities = storedSpellings(municipality),
             fuelProduct = fuelProduct.name,
         ).map { entity ->
             EntityDomainMapper.toStationPrice(entity, surveyWeek)
@@ -62,14 +62,14 @@ class StationPriceRepositoryImpl @Inject constructor(
             return DiscoveryStationsRule.paginate(DiscoveryStationsRule.filterAndSort(rows, search, sort), page, pageSize)
         }
         val surveyWeekId = DomainId.forSurveyWeek(surveyWeek).value
-        val normalizedMunicipality = normalizeMunicipality(municipality)
+        val municipalities = storedSpellings(municipality)
         val effectiveSearch = escapeLike(search?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
             .takeIf { it.length >= MinimumSearchLengthRule.MIN_LENGTH } ?: "")
         val entities = when (sort) {
             DiscoverySort.PRICE_ASC -> stationPriceDao.findPageByPrice(
                 surveyWeekId = surveyWeekId,
                 state = state.abbreviation,
-                municipality = normalizedMunicipality,
+                municipalities = municipalities,
                 fuelProduct = fuelProduct.name,
                 search = effectiveSearch,
                 limit = pageSize,
@@ -78,7 +78,7 @@ class StationPriceRepositoryImpl @Inject constructor(
             DiscoverySort.RECENCY_DESC -> stationPriceDao.findPageByRecency(
                 surveyWeekId = surveyWeekId,
                 state = state.abbreviation,
-                municipality = normalizedMunicipality,
+                municipalities = municipalities,
                 fuelProduct = fuelProduct.name,
                 search = effectiveSearch,
                 limit = pageSize,
@@ -88,7 +88,7 @@ class StationPriceRepositoryImpl @Inject constructor(
         val totalCount = stationPriceDao.countPage(
             surveyWeekId = surveyWeekId,
             state = state.abbreviation,
-            municipality = normalizedMunicipality,
+            municipalities = municipalities,
             fuelProduct = fuelProduct.name,
             search = effectiveSearch,
         )
@@ -110,7 +110,7 @@ class StationPriceRepositoryImpl @Inject constructor(
         val row = stationPriceDao.findByCnpj(
             surveyWeekId = surveyWeekId,
             state = state.abbreviation,
-            municipality = normalizeMunicipality(municipality),
+            municipalities = storedSpellings(municipality),
             fuelProduct = fuelProduct.name,
             cnpjDigits = cnpjDigits,
         )?.let { entity -> EntityDomainMapper.toStationPrice(entity, surveyWeek) }
@@ -126,7 +126,7 @@ class StationPriceRepositoryImpl @Inject constructor(
         return stationPriceDao.countByLocation(
             surveyWeekId = surveyWeekId,
             state = state.abbreviation,
-            municipality = normalizeMunicipality(municipality),
+            municipalities = storedSpellings(municipality),
         ) > 0
     }
 
@@ -150,8 +150,8 @@ class StationPriceRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun normalizeMunicipality(municipality: String): String =
-        MunicipalitySearchTextNormalizer.normalize(municipality)
+    private fun storedSpellings(municipality: String): List<String> =
+        MunicipalitySearchTextNormalizer.storedSpellings(municipality)
 
     /** LIKE metacharacters stay literal, mirroring `contains` semantics. */
     private fun escapeLike(search: String): String =

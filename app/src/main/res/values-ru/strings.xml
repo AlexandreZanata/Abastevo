@@ -263,8 +263,9 @@
     <string name="vehicle_validation_battery_capacity">Введите корректную ёмкость батареи в кВт·ч</string>
     <string name="vehicle_battery_kwh_format">%1$s кВт·ч</string>
 
-    <string name="home_empty_message">Данные о ценах на топливо ещё не синхронизированы.</string>
-    <string name="home_empty_hint">Завершите введение или выполните синхронизацию для загрузки еженедельных таблиц ANP.</string>
+    <string name="home_empty_message">Цены на топливо в вашем городе</string>
+    <string name="home_empty_hint">Выберите неделю исследования, а затем город. Это бесплатно и не требует регистрации.</string>
+    <string name="home_choose_survey_week">Выбрать неделю ANP</string>
     <string name="home_fuel_products_preview">Виды топлива (предпросмотр i18n)</string>
     <string name="home_navigation_preview">Экраны (фаза 8)</string>
 
