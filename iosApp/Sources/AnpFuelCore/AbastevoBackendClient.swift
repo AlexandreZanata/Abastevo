@@ -421,6 +421,9 @@ public final class AbastevoHttpClient: AuthAccountApi {
         nonce: String,
         authorizationCode: String?
     ) -> AuthApiResult<AuthConsumeOk> {
+        if provider == PortableAuth.providerGoogle && environment != .staging {
+            return .err(PortableAuth.Verdict.providerUnavailable)
+        }
         let res = postAuthSync(
             path: AccountProviderLogin.path,
             body: AccountProviderLogin.body(
@@ -436,6 +439,15 @@ public final class AbastevoHttpClient: AuthAccountApi {
             guard let sessionDict = json["session"] as? [String: Any],
                   let parsed = parseSession(sessionDict) else {
                 return .err(PortableAuth.unavailable)
+            }
+            if provider == PortableAuth.providerGoogle {
+                guard let account = json["account"] as? [String: Any],
+                      account["account_id"] as? String == parsed.accountId,
+                      let created = json["created"] as? Bool,
+                      let complete = json["profile_complete"] as? Bool else {
+                    return .err(PortableAuth.unavailable)
+                }
+                return .ok(AuthConsumeOk(session: parsed, created: created, profileComplete: complete))
             }
             let created = json["created"] as? Bool ?? false
             return .ok(AuthConsumeOk(session: parsed, created: created))
@@ -695,6 +707,10 @@ public final class AbastevoHttpClient: AuthAccountApi {
             }
             authResponse.store(AuthHttpReply(status: http.statusCode, body: data))
         }
+        // A redirect must never forward a proof or an access token to another origin.
+        let redirectPolicy = RedirectRefusal()
+        task.delegate = redirectPolicy
+        defer { withExtendedLifetime(redirectPolicy) {} }
         task.resume()
         guard semaphore.wait(timeout: .now() + Self.requestTimeout + 1.0) == .success else {
             task.cancel()
@@ -974,4 +990,24 @@ private struct PriceGroupWire: Decodable {
     let unit: String
     let condition: Condition
     let official: Official?
+}
+
+extension AbastevoHttpClient: NativeGoogleLinkAPI {
+    func linkNativeGoogle(session: PortableAuth.Session, idToken: String, rawNonce: String) -> AuthApiResult<EmptyAuthValue> {
+        guard environment == .staging else { return .err(PortableAuth.Verdict.providerUnavailable) }
+        var body = AccountProviderLogin.body(
+            provider: PortableAuth.providerGoogle, idToken: idToken, rawNonce: rawNonce, authorizationCode: nil
+        )
+        body["family_id"] = session.familyId
+        body["access_token"] = session.accessToken
+        switch postAuthSync(path: "/v1/accounts/providers/link-native", body: body) {
+        case .err(let verdict): return .err(verdict)
+        case .ok(let json):
+            guard let link = json["provider_link"] as? [String: Any],
+                  link["provider"] as? String == PortableAuth.providerGoogle else {
+                return .err(PortableAuth.unavailable)
+            }
+            return .ok(EmptyAuthValue())
+        }
+    }
 }

@@ -471,7 +471,7 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     public var canSwitchApiEnvironment: Bool {
-        keychain.load() == nil && keychain.loadKey() == nil
+        !isAuthWorking && keychain.load() == nil && keychain.loadKey() == nil
     }
 
     public func setApiEnvironment(_ env: ApiEnvironment) {

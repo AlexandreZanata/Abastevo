@@ -18,10 +18,12 @@ public struct EmptyAuthValue: Equatable {
 public struct AuthConsumeOk: Equatable {
     public let session: PortableAuth.Session
     public let created: Bool
+    public let profileComplete: Bool
 
-    public init(session: PortableAuth.Session, created: Bool) {
+    public init(session: PortableAuth.Session, created: Bool, profileComplete: Bool = true) {
         self.session = session
         self.created = created
+        self.profileComplete = profileComplete
     }
 }
 
@@ -82,10 +84,12 @@ public struct AuthKeyLogin: Equatable {
 public struct AuthLoginOutcome: Equatable {
     public let session: PortableAuth.Session
     public let created: Bool
+    public let profileComplete: Bool
 
-    public init(session: PortableAuth.Session, created: Bool) {
+    public init(session: PortableAuth.Session, created: Bool, profileComplete: Bool = true) {
         self.session = session
         self.created = created
+        self.profileComplete = profileComplete
     }
 }
 
@@ -187,6 +191,11 @@ public struct AuthPorts {
     }
 }
 
+/// The native endpoint accepts a raw nonce and a live family, not a legacy provider callback.
+protocol NativeGoogleLinkAPI {
+    func linkNativeGoogle(session: PortableAuth.Session, idToken: String, rawNonce: String) -> AuthApiResult<EmptyAuthValue>
+}
+
 /// Swift port of `AuthFlow` (`application/portable/PortableAuthFlow.kt`).
 /// Every mutation runs under `ports.lock`; the shell calls it off the main actor through `AuthBlockingWork`.
 public final class AuthFlow: @unchecked Sendable {
@@ -264,9 +273,17 @@ public final class AuthFlow: @unchecked Sendable {
         idToken: String,
         rawNonce: String,
         authorizationCode: String?,
-        expectedAccountId: String? = nil
+        expectedAccountId: String? = nil,
+        expectedFamilyId: String? = nil
     ) -> AuthApiResult<AuthLoginOutcome> {
         return ports.lock.withLock {
+            let isGoogle = provider == PortableAuth.providerGoogle
+            if isGoogle {
+                let current = ports.store.load()
+                guard GoogleAuthorizationAttempt.validProof(idToken, nonce: rawNonce),
+                      authorizationCode == nil, current?.accountId == expectedAccountId,
+                      current?.familyId == expectedFamilyId else { return .err(Self.clientInvalid) }
+            }
             if let expected = expectedAccountId {
                 if ports.store.load()?.accountId != expected {
                     return .err(Self.clientInvalid)
@@ -278,26 +295,43 @@ public final class AuthFlow: @unchecked Sendable {
                 rawNonce.isEmpty || rawNonce.count > AccountProviderLogin.maxNonceChars {
                 return .err(Self.clientInvalid)
             }
-            if spentNonces.contains(rawNonce) {
+            let proofKey = isGoogle ? "google." + AppleSignInNonce.requestNonce(forRaw: rawNonce) : rawNonce
+            if spentNonces.contains(proofKey) {
                 return .err(PortableAuth.Verdict.codeUnknown)
             }
+            if isGoogle { spentNonces.insert(proofKey) }
             let code: String? = (authorizationCode?.isEmpty ?? true) ? nil : authorizationCode
             switch ports.api.loginWithProvider(provider: provider, idToken: idToken, nonce: rawNonce, authorizationCode: code) {
             case .err(let verdict):
                 if verdict == PortableAuth.Verdict.codeUnknown || verdict == "oidc-nonce-reused" {
-                    spentNonces.insert(rawNonce)
+                    spentNonces.insert(proofKey)
                 }
                 return .err(verdict)
             case .ok(let res):
-                spentNonces.insert(rawNonce)
+                spentNonces.insert(proofKey)
                 if let expected = expectedAccountId, res.session.accountId != expected {
                     return .err(Self.clientInvalid)
                 }
                 if persistSession(res.session) {
-                    return .ok(AuthLoginOutcome(session: res.session, created: res.created))
+                    return .ok(AuthLoginOutcome(session: res.session, created: res.created, profileComplete: res.profileComplete))
                 }
                 return .err(Self.secureStorageUnavailable)
             }
+        }
+    }
+
+
+    public func linkNativeGoogle(
+        idToken: String, rawNonce: String, accountId: String, familyId: String
+    ) -> AuthApiResult<EmptyAuthValue> {
+        ports.lock.withLock {
+            guard let session = currentSession(), session.accountId == accountId,
+                  session.familyId == familyId else { return .err(PortableAuth.Verdict.sessionExpired) }
+            guard GoogleAuthorizationAttempt.validProof(idToken, nonce: rawNonce),
+                  let api = ports.api as? NativeGoogleLinkAPI else { return .err(Self.clientInvalid) }
+            let proofKey = "google." + AppleSignInNonce.requestNonce(forRaw: rawNonce)
+            guard spentNonces.insert(proofKey).inserted else { return .err(PortableAuth.Verdict.codeUnknown) }
+            return api.linkNativeGoogle(session: session, idToken: idToken, rawNonce: rawNonce)
         }
     }
 

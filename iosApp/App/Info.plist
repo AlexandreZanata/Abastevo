@@ -31,6 +31,10 @@
 	<string>3.1.18</string>
 	<key>CFBundleVersion</key>
 	<string>30118</string>
+	<key>AbastevoGoogleIOSClientID</key>
+	<string>$(ABASTEVO_GOOGLE_IOS_CLIENT_ID)</string>
+	<key>AbastevoGoogleServerClientID</key>
+	<string>$(ABASTEVO_GOOGLE_SERVER_CLIENT_ID)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

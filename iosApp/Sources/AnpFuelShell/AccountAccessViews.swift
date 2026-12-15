@@ -103,6 +103,11 @@ struct AccountCodeJourneyView: View {
             if journey == .recoveryEmail && !access.freshProofAccepted {
                 AccountReauthenticationSection(viewModel: viewModel, access: access)
             } else {
+                if journey == .signUp && !access.codeSent {
+                    Section {
+                        GoogleSignInControl(viewModel: viewModel, access: access, mode: .registration)
+                    }
+                }
                 addressSection
                 if access.codeSent {
                     codeSection
@@ -214,6 +219,9 @@ struct AccountReauthenticationSection: View {
                 }
                 .disabled(viewModel.isAuthWorking || access.keyEntry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            if access.profile?.providers.contains(PortableAuth.providerGoogle) == true {
+                GoogleSignInControl(viewModel: viewModel, access: access, mode: .reauthenticate)
+            }
             if access.profile?.providers.contains(PortableAuth.providerApple) == true {
                 AppleReauthenticationButton(viewModel: viewModel, access: access)
             }
@@ -269,11 +277,17 @@ struct AccountProfileSection: View {
     var body: some View {
         Section {
             if let profile = access.profile {
+                if !profile.profileComplete && profile.providers.contains(PortableAuth.providerGoogle) {
+                    Text(String(localized: "auth.google.confirm_name")).font(.headline)
+                }
                 LabeledContent(String(localized: "android.auth_public_name"), value: profile.publicName)
                 NavigationLink {
-                    PublicNameEditView(viewModel: viewModel, access: access, initialName: profile.name ?? "")
+                    PublicNameEditView(viewModel: viewModel, access: access, initialName: profile.name ?? access.pendingGoogleName)
                 } label: {
                     Text(String(localized: "android.auth_edit_name"))
+                }
+                if !profile.providers.contains(PortableAuth.providerGoogle) && !needsLinkProof {
+                    GoogleSignInControl(viewModel: viewModel, access: access, mode: .link)
                 }
                 if let hint = profile.recoveryEmailHint {
                     LabeledContent(String(localized: "android.auth_recovery_email_title"), value: hint)
@@ -303,6 +317,15 @@ struct AccountProfileSection: View {
                 Text(String(localized: "android.auth_protect_copy"))
             }
         }
+        if let profile = access.profile, !profile.providers.contains(PortableAuth.providerGoogle), needsLinkProof {
+            AccountReauthenticationSection(viewModel: viewModel, access: access)
+            AccountAccessErrorSection(error: access.error)
+        }
+    }
+
+    private var needsLinkProof: Bool {
+        if case .needsRefresh = viewModel.authFlowState { return true }
+        return access.googleLinkNeedsProof
     }
 }
 
@@ -338,5 +361,183 @@ struct PublicNameEditView: View {
         }
         .navigationTitle(String(localized: "android.auth_edit_name"))
         .onAppear { access.clearError() }
+    }
+}
+
+#if os(iOS) && canImport(AuthenticationServices) && canImport(UIKit)
+import UIKit
+
+/// Present from this row's scene even if a second app window is foregrounded.
+@MainActor
+private final class GooglePresentationAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
+    let window: UIWindow
+    init(_ window: UIWindow) { self.window = window }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window }
+}
+
+private struct GoogleWindowReference: UIViewRepresentable {
+    let browser: GoogleAuthenticationBrowser
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        browser.source = view
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) { browser.source = uiView }
+}
+
+@MainActor
+private final class GoogleAuthenticationBrowser: ObservableObject {
+    weak var source: UIView?
+    @Published private(set) var working = false
+    @Published var message: String?
+    private var ticket: UUID?
+    private var anchor: GooglePresentationAnchor?
+    private var session: ASWebAuthenticationSession?
+    private var exchange: Task<Void, Never>?
+
+    func start(_ configuration: GoogleClientConfiguration, context: GoogleLoginContext, access: AccountAccessModel) {
+        guard !working else { return }
+        guard let window = source?.window, let attempt = GoogleAuthorizationAttempt(configuration: configuration),
+              let url = attempt.authorizationURL else {
+            message = String(localized: "auth.google.unavailable")
+            return
+        }
+        let id = UUID()
+        ticket = id
+        working = true
+        message = nil
+        anchor = GooglePresentationAnchor(window)
+        let browser = ASWebAuthenticationSession(url: url, callbackURLScheme: attempt.callbackScheme) {
+            [weak self, weak access] callback, error in
+            let cancelled = (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+            let returnedURL = error == nil ? callback : nil
+            Task { @MainActor [weak self, weak access] in
+                guard let self, self.ticket == id, self.session != nil else { return }
+                self.session = nil
+                self.anchor = nil
+                guard let callback = returnedURL, let access else {
+                    self.stop()
+                    if !cancelled { self.message = String(localized: "auth.google.unavailable") }
+                    return
+                }
+                self.exchange = Task { @MainActor [weak self, weak access] in
+                    do {
+                        let token = try await attempt.identityToken(callback: callback)
+                        guard !Task.isCancelled, let self, self.ticket == id, let access else { return }
+                        self.finish()
+                        access.submitGoogle(context, idToken: token, rawNonce: attempt.rawNonce) { [weak self] reason in
+                            self?.message = reason
+                        }
+                    } catch {
+                        guard !Task.isCancelled, let self, self.ticket == id else { return }
+                        self.finish()
+                        if case GoogleAuthorizationFailure.cancelled = error { return }
+                        self.message = String(localized: "auth.google.unavailable")
+                    }
+                }
+            }
+        }
+        browser.presentationContextProvider = anchor
+        browser.prefersEphemeralWebBrowserSession = true
+        session = browser
+        if !browser.start() {
+            stop()
+            message = String(localized: "auth.google.unavailable")
+        }
+    }
+
+    func stop() {
+        ticket = nil
+        session?.cancel()
+        session = nil
+        anchor = nil
+        exchange?.cancel()
+        finish()
+    }
+
+    private func finish() {
+        ticket = nil
+        working = false
+        exchange = nil
+    }
+}
+#endif
+
+@MainActor
+struct GoogleSignInControl: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var access: AccountAccessModel
+    let mode: GoogleLoginMode
+    #if os(iOS) && canImport(AuthenticationServices) && canImport(UIKit)
+    @StateObject private var browser = GoogleAuthenticationBrowser()
+    @AccessibilityFocusState private var messageFocused: Bool
+
+    private var configuration: GoogleClientConfiguration? {
+        guard let ios = Bundle.main.object(forInfoDictionaryKey: "AbastevoGoogleIOSClientID") as? String,
+              let server = Bundle.main.object(forInfoDictionaryKey: "AbastevoGoogleServerClientID") as? String else {
+            return nil
+        }
+        return GoogleClientConfiguration(ios: ios, server: server)
+    }
+    #endif
+
+    var body: some View {
+        #if os(iOS) && canImport(AuthenticationServices) && canImport(UIKit)
+        let context = access.googleContext(for: mode)
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                guard let configuration, let context else { return }
+                browser.start(configuration, context: context, access: access)
+            } label: {
+                HStack(spacing: 10) {
+                    Image("GoogleSignIn")
+                        .renderingMode(.original)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 20, height: 20)
+                        .accessibilityHidden(true)
+                    Text(mode == .link ? String(localized: "auth.google.link") : String(localized: "auth.google.continue"))
+                        .font(.subheadline.weight(.medium))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(Color(red: 0.12, green: 0.12, blue: 0.12))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(.white, in: RoundedRectangle(cornerRadius: 20))
+                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color(white: 0.45), lineWidth: 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(configuration == nil || context == nil || browser.working)
+            .background(GoogleWindowReference(browser: browser).allowsHitTesting(false))
+            if browser.working {
+                ProgressView()
+                Button(String(localized: "android.action_cancel")) { browser.stop() }
+                    .buttonStyle(.borderless)
+            }
+            if configuration == nil {
+                Text(String(localized: "auth.google.unconfigured")).font(.footnote).foregroundStyle(.secondary)
+            } else if viewModel.isOfflineSimulation || viewModel.snapshot.apiEnvironment != .staging {
+                Text(AccountAccessCopy.message(for: .offline)).font(.footnote).foregroundStyle(.secondary)
+            } else if let message = browser.message {
+                Text(message).foregroundStyle(.red)
+                    .accessibilityFocused($messageFocused)
+                    .onAppear { messageFocused = true }
+                Button(String(localized: "android.feed_close")) { browser.message = nil }
+                    .buttonStyle(.borderless)
+            } else if mode == .login || mode == .registration {
+                Text(String(localized: "auth.google.existing_key")).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .onDisappear { browser.stop() }
+        .onChange(of: context) { _, _ in browser.stop() }
+        #else
+        EmptyView()
+        #endif
     }
 }

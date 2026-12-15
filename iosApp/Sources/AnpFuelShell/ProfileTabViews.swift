@@ -190,6 +190,11 @@ public struct AuthSheetView: View {
                     }
                     AccountAccessErrorSection(error: access.error)
                 } else {
+                    if case .loggedOut = viewModel.authFlowState {
+                        Section {
+                            GoogleSignInControl(viewModel: viewModel, access: access, mode: .login)
+                        }
+                    }
                     AppleSignInSection(viewModel: viewModel)
 
                     Section(String(localized: "android.auth_key_login")) {
@@ -232,11 +237,12 @@ public struct AuthSheetView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.feed_close")) { dismiss() }
+                        .disabled(viewModel.isAuthWorking)
                 }
             }
         }
         // A new key stays on screen until Continue; a swipe must not hide its only display.
-        .interactiveDismissDisabled(shownKey != nil)
+        .interactiveDismissDisabled(shownKey != nil || viewModel.isAuthWorking)
     }
 }
 
@@ -278,6 +284,7 @@ public struct AccountManagementSheetView: View {
                     }
                 }
             }
+            .disabled(viewModel.isAuthWorking)
             .navigationTitle(String(localized: "android.account_screen_title"))
             .task {
                 viewModel.accountAccess.loadProfile()
