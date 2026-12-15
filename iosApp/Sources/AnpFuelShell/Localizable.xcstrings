@@ -7321,6 +7321,60 @@
       },
       "comment": "Android resource: action_verify_again"
     },
+    "android.auth_account_row": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户"
+          }
+        }
+      },
+      "comment": "Android resource: auth_account_row"
+    },
     "android.auth_add_recovery_email": {
       "extractionState": "manual",
       "localizations": {
@@ -36131,6 +36185,492 @@
       },
       "comment": "Android resource: forum_updated_label"
     },
+    "android.help_contribute_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photograph price panels only from safe public spots and keep totals legible. Pick the exact price condition. Never invent prices, stations or people."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografe painéis de preço só de locais públicos seguros e mantenha os valores legíveis. Escolha a condição exata do preço. Nunca invente preços, postos ou pessoas."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografía paneles desde lugares públicos seguros y conserva los importes legibles. Elige la condición exacta. No inventes precios, estaciones ni personas."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preistafeln nur von sicheren öffentlichen Orten fotografieren; Zahlen lesbar halten. Genaue Preisbedingung wählen. Keine Preise, Tankstellen oder Personen erfinden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photographiez les panneaux depuis des lieux publics sûrs, avec des montants lisibles. Choisissez la condition exacte. N’inventez ni prix, ni stations, ni personnes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全な公共の場所から価格表示を撮影し、金額が読めるようにしてください。正確な価格条件を選び、価格、給油所、人を捏造しないでください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снимайте табло из безопасных общественных мест, сохраняя читаемость сумм. Выбирайте точное условие цены. Не выдумывайте цены, станции или людей."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅从安全的公共场所拍摄价格牌，保持金额清晰。选择准确的价格条件，不得捏造价格、加油站或人物。"
+          }
+        }
+      },
+      "comment": "Android resource: help_contribute_body"
+    },
+    "android.help_contribute_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contribute well"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colabore bem"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aporta correctamente"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richtig beitragen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bien contribuer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適切に投稿する"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Публикуйте правильно"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正确贡献"
+          }
+        }
+      },
+      "comment": "Android resource: help_contribute_title"
+    },
+    "android.help_privacy_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anonymous browsing needs no account. Precise GPS is not published. See photo use and your privacy rights in Settings."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A navegação anônima não precisa de conta. GPS preciso não é publicado. Consulte o uso das fotos e seus direitos nas Configurações."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La consulta anónima no requiere cuenta. El GPS preciso no se publica. Consulta el uso de fotos y tus derechos en Ajustes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anonymes Lesen benötigt kein Konto. Präzise GPS-Daten werden nicht veröffentlicht. Hinweise zur Fotonutzung und Ihren Rechten stehen in den Einstellungen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La consultation anonyme ne nécessite aucun compte. Le GPS précis n’est pas publié. Consultez l’usage des photos et vos droits dans les paramètres."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匿名閲覧にアカウントは不要です。正確なGPS位置は公開しません。写真の利用方法と権利については設定をご覧ください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Анонимный просмотр не требует аккаунта. Точные GPS-координаты не публикуются. Об использовании фото и ваших правах читайте в настройках."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匿名浏览无需账户。精确GPS位置不会公开。请在设置中查看照片用途和您的权利。"
+          }
+        }
+      },
+      "comment": "Android resource: help_privacy_body"
+    },
+    "android.help_privacy_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacidade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacidad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutz"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confidentialité"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシー"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приватность"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私"
+          }
+        }
+      },
+      "comment": "Android resource: help_privacy_title"
+    },
+    "android.help_report_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any active account can report abuse. Reports never delete content by themselves; restricted moderators review every case. Disagree? Report again with the new reason — appeals reopen as a new reviewed case."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualquer conta ativa pode denunciar abuso. Denúncias nunca apagam conteúdo sozinhas; moderadores restritos revisam cada caso. Discorda? Denuncie de novo com o novo motivo — recursos viram um novo caso revisado."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toda cuenta activa puede denunciar abusos. Las denuncias no borran contenido; moderadores autorizados revisan cada caso. Un motivo nuevo de apelación abre un caso nuevo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktive Konten dürfen Missbrauch melden. Meldungen löschen nichts automatisch; befugte Moderatoren prüfen. Ein neuer Einspruchsgrund eröffnet einen neuen Prüffall."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout compte actif peut signaler un abus. Les signalements ne suppriment rien ; les modérateurs habilités examinent les dossiers. Un nouveau motif ouvre un nouvel appel examiné."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有効なアカウントは不正を通報できます。自動削除はされず、権限を持つ管理者が審査します。異議申立ての新しい理由は新規案件として扱われます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активный аккаунт может сообщить о нарушении. Жалобы ничего не удаляют; уполномоченные модераторы проверяют каждый случай. Новая причина апелляции открывает новое дело."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活跃账户可举报违规。举报不会自动删除内容；获授权的审核员逐案处理。新的申诉理由将开启新的审核案件。"
+          }
+        }
+      },
+      "comment": "Android resource: help_report_body"
+    },
+    "android.help_report_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report and appeal"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denúncia e recurso"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denunciar y apelar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melden und Einspruch einlegen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaler et faire appel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通報と異議申立て"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жалобы и апелляции"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报与申诉"
+          }
+        }
+      },
+      "comment": "Android resource: help_report_title"
+    },
+    "android.help_rules_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices are validated by contributor consensus; dated ANP data is never mixed with live reports. Payment never buys trust, ranking or placement."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preços são validados por consenso; dados datados da ANP nunca se misturam com relatos ao vivo. Pagamento nunca compra confiança, ranking ou posição."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El consenso valida los precios; datos ANP fechados y reportes actuales no se mezclan. Pagar no compra confianza, posición ni visibilidad."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konsens prüft Preise; datierte ANP-Daten werden nie mit aktuellen Meldungen vermischt. Bezahlung kauft weder Vertrauen noch Rang oder Platzierung."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le consensus valide les prix ; les données ANP datées restent séparées des signalements actuels. Le paiement n’achète ni confiance, ni classement, ni placement."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "価格は合意で検証され、日付付きのANPデータと最新の投稿は分離されます。支払いで信頼、順位、掲載位置は購入できません。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цены проверяются консенсусом; датированные данные ANP отделены от текущих сообщений. Оплата не покупает доверие, рейтинг или размещение."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价格由共识验证；ANP历史数据与实时报告分离。付费不能购买信任、排名或展示位置。"
+          }
+        }
+      },
+      "comment": "Android resource: help_rules_body"
+    },
+    "android.help_rules_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community rules"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regras da comunidade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reglas de la comunidad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeinschaftsregeln"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Règles communautaires"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コミュニティルール"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правила сообщества"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "社区规则"
+          }
+        }
+      },
+      "comment": "Android resource: help_rules_title"
+    },
+    "android.help_screen_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help and community rules"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuda e regras da comunidade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayuda y reglas de la comunidad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hilfe und Gemeinschaftsregeln"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aide et règles communautaires"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヘルプとコミュニティルール"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощь и правила сообщества"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帮助与社区规则"
+          }
+        }
+      },
+      "comment": "Android resource: help_screen_title"
+    },
     "android.history_fuel_product_label": {
       "extractionState": "manual",
       "localizations": {
@@ -48501,6 +49041,60 @@
         }
       }
     },
+    "android.prices_anp_attribution": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: ANP — Agência Nacional do Petróleo, Gás Natural e Biocombustíveis"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fonte: ANP — Agência Nacional do Petróleo, Gás Natural e Biocombustíveis"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuente: ANP — Agencia Nacional de Petróleo, Gas Natural y Biocombustibles"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelle: ANP — Agência Nacional do Petróleo, Gás Natural e Biocombustíveis"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source : ANP — Agence nationale du pétrole, du gaz naturel et des biocarburants"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出典：ANP — Agência Nacional do Petróleo, Gás Natural e Biocombustíveis"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Источник: ANP — Agência Nacional do Petróleo, Gás Natural e Biocombustíveis"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来源：ANP — 巴西国家石油、天然气和生物燃料局"
+          }
+        }
+      },
+      "comment": "Android resource: prices_anp_attribution"
+    },
     "android.prices_empty_no_data_this_week": {
       "extractionState": "manual",
       "localizations": {
@@ -56517,6 +57111,222 @@
       },
       "comment": "Android resource: server_stations_load_more"
     },
+    "android.settings_anp_attribution_link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open official ANP page"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir página oficial da ANP"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir página oficial de la ANP"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offizielle ANP-Seite öffnen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir la page officielle de l'ANP"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP公式ページを開く"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть официальную страницу ANP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 ANP 官方网站"
+          }
+        }
+      },
+      "comment": "Android resource: settings_anp_attribution_link"
+    },
+    "android.settings_change_survey_week": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change survey week"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar semana de pesquisa"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar semana de encuesta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erhebungswoche ändern"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer la semaine d'enquête"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "調査週を変更"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить неделю опроса"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改调查周"
+          }
+        }
+      },
+      "comment": "Android resource: settings_change_survey_week"
+    },
+    "android.settings_clear_cache": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear cache"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar cache"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar caché"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache leeren"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vider le cache"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャッシュを消去"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить кэш"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除缓存"
+          }
+        }
+      },
+      "comment": "Android resource: settings_clear_cache"
+    },
+    "android.settings_language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprache"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langue"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语言"
+          }
+        }
+      },
+      "comment": "Android resource: settings_language"
+    },
     "android.settings_nearest_station_radius": {
       "extractionState": "manual",
       "localizations": {
@@ -56570,6 +57380,276 @@
         }
       },
       "comment": "Android resource: settings_nearest_station_radius"
+    },
+    "android.settings_notifications_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificações"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificaciones"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigungen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уведомления"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知"
+          }
+        }
+      },
+      "comment": "Android resource: settings_notifications_section"
+    },
+    "android.settings_open_notification_settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open notification settings"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir configurações de notificação"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir configuración de notificaciones"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigungseinstellungen öffnen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir les paramètres de notification"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知設定を開く"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть настройки уведомлений"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开通知设置"
+          }
+        }
+      },
+      "comment": "Android resource: settings_open_notification_settings"
+    },
+    "android.settings_privacy_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacidade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacidad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutz"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confidentialité"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシー"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфиденциальность"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私"
+          }
+        }
+      },
+      "comment": "Android resource: settings_privacy_title"
+    },
+    "android.settings_section_about": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About the app"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobre o app"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acerca de la app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über die App"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À propos de l'app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリについて"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О приложении"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于应用"
+          }
+        }
+      },
+      "comment": "Android resource: settings_section_about"
+    },
+    "android.settings_section_account_privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account and privacy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta e privacidade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta y privacidad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto und Datenschutz"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compte et confidentialité"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントとプライバシー"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт и конфиденциальность"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户与隐私"
+          }
+        }
+      },
+      "comment": "Android resource: settings_section_account_privacy"
     },
     "android.settings_share_app": {
       "extractionState": "manual",
@@ -56732,6 +57812,60 @@
         }
       },
       "comment": "Android resource: settings_share_section"
+    },
+    "android.settings_sync_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronização"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronización"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisierung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步"
+          }
+        }
+      },
+      "comment": "Android resource: settings_sync_section"
     },
     "android.settings_title": {
       "extractionState": "manual",
@@ -123410,6 +124544,59 @@
         }
       }
     },
+    "settings.cache.scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove cached results, local inbox data, the price draft and temporary photos? Pending submissions may need a new photo. Your account and vehicle records stay on this device."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar consultas salvas, caixa de entrada local, rascunho de preços e fotos temporárias? Envios pendentes podem exigir uma nova foto. Sua conta e os registros dos veículos ficam no aparelho."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar las consultas guardadas, la bandeja local, el borrador de precios y las fotos temporales? Es posible que necesites otra foto para los envíos pendientes. Se conservarán tu cuenta y los registros de vehículos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Abfragen, lokalen Posteingang, Preisentwurf und temporäre Fotos löschen? Ausstehende Beiträge benötigen eventuell ein neues Foto. Konto und Fahrzeugdaten bleiben erhalten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer les résultats en cache, la messagerie locale, le brouillon de prix et les photos temporaires ? Les envois en attente pourront nécessiter une nouvelle photo. Votre compte et les données des véhicules seront conservés."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャッシュ、端末の受信箱、価格の下書き、一時保存した写真を削除しますか？送信待ちの投稿には新しい写真が必要になる場合があります。アカウントと車両記録は残ります。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить кеш запросов, локальные уведомления, черновик цен и временные фото? Для ожидающих отправки записей может потребоваться новое фото. Аккаунт и записи об автомобилях сохранятся."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要清除缓存结果、本机收件箱、价格草稿和临时照片吗？待提交的记录可能需要重新拍照。账号和车辆记录将保留。"
+          }
+        }
+      }
+    },
     "settings.clear_cache_and_photos": {
       "extractionState": "manual",
       "localizations": {
@@ -123565,6 +124752,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "iOS 版本"
+          }
+        }
+      }
+    },
+    "settings.language.system_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the app language in iOS Settings if the option is available."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha o idioma do app nos Ajustes do iOS, se a opção estiver disponível."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige el idioma de la app en los ajustes de iOS si la opción está disponible."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle die App-Sprache in den iOS-Einstellungen, sofern verfügbar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez la langue de l’app dans les réglages iOS si l’option est disponible."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS設定に言語の選択肢がある場合は、そこでアプリの言語を選べます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если доступно, выберите язык приложения в настройках iOS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果此选项可用，请在 iOS 设置中选择应用语言。"
           }
         }
       }

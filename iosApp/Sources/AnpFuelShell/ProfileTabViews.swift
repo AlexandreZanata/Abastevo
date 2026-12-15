@@ -1,5 +1,8 @@
 import SwiftUI
 import Combine
+#if os(iOS)
+import UIKit
+#endif
 import AnpFuelCore
 
 /// Profile Tab + Auth + Account Management + Vehicles & Ledger + Driver Hub
@@ -617,6 +620,13 @@ public struct SettingsSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
 
+    @State private var clearTemporaryFiles = false
+
+    private var language: String {
+        let code = Bundle.main.preferredLocalizations.first ?? Locale.current.identifier
+        return Locale.current.localizedString(forIdentifier: code) ?? code
+    }
+
     /// Reads the shipped version from Info.plist so the label never drifts from the build.
     private func bundleValue(_ key: String) -> String {
         Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "—"
@@ -625,7 +635,74 @@ public struct SettingsSheetView: View {
     public var body: some View {
         NavigationStack {
             Form {
-                Section(String(localized: "settings.network_server")) {
+                Section(String(localized: "android.settings_sync_section")) {
+                    Button {
+                        viewModel.activeSheet = .weekPicker
+                    } label: {
+                        Label(String(localized: "android.settings_change_survey_week"), systemImage: "calendar")
+                    }
+                }
+                Section(String(localized: "android.settings_language")) {
+                    #if os(iOS)
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        Link(destination: url) {
+                            Label(language, systemImage: "globe")
+                                .frame(minHeight: 48)
+                        }
+                    } else {
+                        Text(language)
+                    }
+                    Text(String(localized: "settings.language.system_hint"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                    #else
+                    Text(language)
+                    #endif
+                }
+                #if os(iOS)
+                Section(String(localized: "android.settings_notifications_section")) {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        Link(destination: url) {
+                            Label(String(localized: "android.settings_open_notification_settings"), systemImage: "bell")
+                                .frame(minHeight: 48)
+                        }
+                    }
+                }
+                #endif
+                Section(String(localized: "android.nav_stations")) {
+                    NearbyRadiusPicker()
+                }
+
+                Section(String(localized: "settings.offline_storage")) {
+                    Text(String(localized: "settings.disk_use", defaultValue: "Approximate disk usage: \((viewModel.estimatedStorageKb() * 1_024).formatted(.byteCount(style: .file))) (excluded from iCloud backups)"))
+                        .font(.caption)
+                    Button(String(localized: "settings.clear_cache_and_photos"), role: .destructive) {
+                        clearTemporaryFiles = true
+                    }
+                }
+
+                Section(String(localized: "android.settings_section_account_privacy")) {
+                    Button {
+                        viewModel.activeSheet = viewModel.currentAccountIdOrNil == nil ? .auth : .accountManagement
+                    } label: {
+                        Label(String(localized: "android.auth_account_row"), systemImage: "person.crop.circle")
+                    }
+                    Button { viewModel.activeSheet = .privacy } label: {
+                        Label(String(localized: "android.settings_privacy_title"), systemImage: "lock.shield")
+                    }
+                    Button { viewModel.activeSheet = .help } label: {
+                        Label(String(localized: "android.help_screen_title"), systemImage: "questionmark.circle")
+                    }
+                }
+                Section(String(localized: "android.settings_section_about")) {
+                    AnpAttributionLink()
+                }
+                Section(String(localized: "android.settings_share_section")) {
+                    ShareLink(item: String(format: String(localized: "android.settings_share_app_message"), ForumPublicPost.publicHome)) {
+                        Label(String(localized: "android.settings_share_app"), systemImage: "square.and.arrow.up")
+                            .frame(minHeight: 48)
+                    }
+                }
+                DisclosureGroup(String(localized: "settings.network_server")) {
                     Picker(String(localized: "settings.api_environment"), selection: Binding(
                         get: { viewModel.snapshot.apiEnvironment },
                         set: { viewModel.setApiEnvironment($0) }
@@ -645,29 +722,19 @@ public struct SettingsSheetView: View {
                     Toggle(String(localized: "settings.offline_simulation"), isOn: $viewModel.isOfflineSimulation)
                 }
 
-                Section(String(localized: "android.nav_stations")) {
-                    NearbyRadiusPicker()
-                }
-
-                Section(String(localized: "settings.offline_storage")) {
-                    Text(String(localized: "settings.disk_use", defaultValue: "Approximate disk usage: \((viewModel.estimatedStorageKb() * 1_024).formatted(.byteCount(style: .file))) (excluded from iCloud backups)"))
-                        .font(.caption)
-                    Button(String(localized: "settings.clear_cache_and_photos"), role: .destructive) {
-                        viewModel.clearOfflineCache()
-                    }
-                }
-
-                Section(String(localized: "android.settings_share_section")) {
-                    ShareLink(item: String(format: String(localized: "android.settings_share_app_message"), ForumPublicPost.publicHome)) {
-                        Label(String(localized: "android.settings_share_app"), systemImage: "square.and.arrow.up")
-                            .frame(minHeight: 48)
-                    }
-                }
                 Section(String(localized: "settings.ios_version")) {
                     Text(String(localized: "settings.build_version", defaultValue: "Abastevo iOS · Version \(bundleValue("CFBundleShortVersionString")) (build \(bundleValue("CFBundleVersion")))"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+            }
+            .alert(String(localized: "settings.clear_cache_and_photos"), isPresented: $clearTemporaryFiles) {
+                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+                Button(String(localized: "android.settings_clear_cache"), role: .destructive) {
+                    viewModel.clearOfflineCache()
+                }
+            } message: {
+                Text(String(localized: "settings.cache.scope"))
             }
             .navigationTitle(String(localized: "android.settings_title"))
             .toolbar {
@@ -679,7 +746,22 @@ public struct SettingsSheetView: View {
     }
 }
 
+private struct AnpAttributionLink: View {
+    var body: some View {
+        if let url = URL(string: OfficialAnpAverage.anpOfficialSourceUrl) {
+            Link(destination: url) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(String(localized: "android.settings_anp_attribution_link"), systemImage: "arrow.up.right.square")
+                    Text(String(localized: "android.prices_anp_attribution"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
 public struct HelpSheetView: View {
+    @ObservedObject var viewModel: AppStateViewModel
     @Environment(\.dismiss) private var dismiss
 
     public var body: some View {
@@ -690,9 +772,24 @@ public struct HelpSheetView: View {
                     Text(String(localized: "help.device_ocr"))
                     Text(String(localized: "help.no_paid_ranking"))
                 }
+                Section(String(localized: "android.help_contribute_title")) {
+                    Text(String(localized: "android.help_contribute_body"))
+                }
+                Section(String(localized: "android.help_rules_title")) {
+                    Text(String(localized: "android.help_rules_body"))
+                }
+                Section(String(localized: "android.help_report_title")) {
+                    Text(String(localized: "android.help_report_body"))
+                }
+                Section(String(localized: "android.help_privacy_title")) {
+                    Text(String(localized: "android.help_privacy_body"))
+                    Button(String(localized: "profile.privacy_lgpd_terms")) { viewModel.activeSheet = .privacy }
+                }
                 Section(String(localized: "help.contact_source")) {
                     Text(String(localized: "help.operator"))
                         .font(.caption)
+                        .textSelection(.enabled)
+                    AnpAttributionLink()
                 }
             }
             .navigationTitle(String(localized: "android.profile_tool_help_title"))

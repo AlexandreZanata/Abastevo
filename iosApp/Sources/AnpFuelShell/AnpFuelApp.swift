@@ -177,7 +177,7 @@ public struct AbastevoRootView: View {
         case .settings:
             SettingsSheetView(viewModel: viewModel)
         case .help:
-            HelpSheetView()
+            HelpSheetView(viewModel: viewModel)
         case .privacy:
             PrivacyDocumentSheet(viewModel: viewModel)
         }
