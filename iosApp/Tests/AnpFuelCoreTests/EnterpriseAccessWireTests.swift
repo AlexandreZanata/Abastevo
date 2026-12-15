@@ -69,7 +69,10 @@ final class EnterpriseAccessWireTests: XCTestCase {
         let page = try json(#"{"account_id":"\#(account)","organizations":[{"id":"\#(first)","name":"Transportes A","membership_id":"\#(member)","state":"ACTIVE","suspension_reason":null},{"id":"\#(second)","name":"Frota B","membership_id":"\#(member)","state":"SUSPENDED","suspension_reason":"BILLING"}],"next_after_org_id":""}"#)
         let parsed = try XCTUnwrap(EnterpriseCompanyWire.contextsPage(page, accountId: account, after: nil))
         XCTAssertEqual(parsed.contexts.map { $0.organizationId }, [first, second])
-        XCTAssertEqual(parsed.contexts.last?.state, "SUSPENDED")
+        XCTAssertEqual(parsed.contexts.last?.status, EnterpriseOrganizationStatus(state: .suspended, reason: .billing))
+        XCTAssertEqual(parsed.contexts.map { $0.offersNewWork }, [true, false])
+        XCTAssertEqual(parsed.contexts.map { $0.offersFinish }, [true, true])
+        XCTAssertEqual(parsed.suspended, [])
         XCTAssertNil(parsed.next)
         XCTAssertNil(EnterpriseCompanyWire.contextsPage(page, accountId: org, after: nil))
         XCTAssertNil(EnterpriseCompanyWire.contextsPage(page, accountId: account, after: second))
@@ -81,6 +84,44 @@ final class EnterpriseAccessWireTests: XCTestCase {
         let detail = try XCTUnwrap(EnterpriseCompanyWire.contextDetail(read, accountId: account, selected: selected))
         XCTAssertEqual(detail.employeeId, "7b0e2a54-0000-4000-8000-000000000131")
         XCTAssertNil(EnterpriseCompanyWire.contextDetail(read, accountId: account, selected: parsed.contexts[1]))
+    }
+
+    func testCompanyStatusRefusesUnknownOrContradictoryLifecycles() throws {
+        func summary(_ lifecycle: String) throws -> EnterpriseContextSummary? {
+            let page = try json(#"{"account_id":"\#(account)","organizations":[{"id":"\#(org)","name":"Frota B","membership_id":"\#(member)"\#(lifecycle)}],"next_after_org_id":""}"#)
+            return EnterpriseCompanyWire.contextsPage(page, accountId: account, after: nil)?.contexts.first
+        }
+        let older = try XCTUnwrap(summary(""))
+        XCTAssertNil(older.status)
+        XCTAssertTrue(older.offersNewWork)
+        let setup = try XCTUnwrap(summary(#","state":"PENDING_SETUP","suspension_reason":"""#))
+        XCTAssertEqual(setup.status?.state, .pendingSetup)
+        XCTAssertFalse(setup.offersNewWork)
+        XCTAssertFalse(setup.offersFinish)
+        let archived = try XCTUnwrap(summary(#","state":"ARCHIVED","suspension_reason":"SECURITY""#))
+        XCTAssertEqual(archived.status?.reason, .security)
+        XCTAssertFalse(archived.offersFinish)
+        for lifecycle in [
+            #","state":"SUSPENDED""#, #","state":"SUSPENDED","suspension_reason":null"#, #","state":"ACTIVE","suspension_reason":"BILLING""#,
+            #","state":"PENDING_SETUP","suspension_reason":"TERMS""#, #","state":"CLOSED""#, #","state":"SUSPENDED","suspension_reason":"OTHER""#,
+            #","suspension_reason":"BILLING""#, #","state":1"#, #","state":"SUSPENDED","suspension_reason":2"#,
+        ] {
+            XCTAssertNil(try summary(lifecycle), lifecycle)
+        }
+    }
+
+    func testSuspendedMembershipNamesAreBoundedDisplayText() throws {
+        func names(_ value: String) throws -> [String]? {
+            let page = try json(#"{"account_id":"\#(account)","organizations":[],"next_after_org_id":"","suspended_memberships":\#(value)}"#)
+            return EnterpriseCompanyWire.contextsPage(page, accountId: account, after: nil)?.suspended
+        }
+        XCTAssertEqual(try names(#"[{"name":"Transportes B"}]"#), ["Transportes B"])
+        XCTAssertEqual(try names("[]"), [])
+        let many = "[" + Array(repeating: #"{"name":"A"}"#, count: 21).joined(separator: ",") + "]"
+        for value in [#"[{"name":""}]"#, #"[{"name":"\nprivate"}]"#, #"["Synthetic company"]"#, #"{"name":"A"}"#, many,
+                      #"[{"name":"\#(String(repeating: "x", count: 121))"}]"#] {
+            XCTAssertNil(try names(value), value)
+        }
     }
 
     func testInvitationPreviewAndAcknowledgementFollowTheReviewedContract() throws {

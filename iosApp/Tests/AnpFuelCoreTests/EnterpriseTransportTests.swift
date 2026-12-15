@@ -212,14 +212,17 @@ final class EnterpriseTransportTests: XCTestCase {
                 return ScriptedExchange.Reply(200, #"{"account_id":"\#(accountId)","csrf_token":"\#(csrf)","authenticated_at":"2026-11-15T12:00:00Z","expires_at":"2026-11-15T20:00:00Z"}"#,
                                               headers: ["Set-Cookie": cookieHeader, "Content-Type": "application/json"])
             case reviewPath, fuelingReviewPath:
-                guard request.httpMethod == "POST", FakeIdentityBackend.json(request).isEmpty,
+                let asked = FakeIdentityBackend.json(request)
+                let exactBody = request.url?.path == fuelingReviewPath
+                    ? asked.count == 1 && asked["include_values"] as? Bool == true : asked.isEmpty
+                guard request.httpMethod == "POST", exactBody,
                       request.value(forHTTPHeaderField: "X-CSRF") == csrf,
                       request.value(forHTTPHeaderField: "Cookie") == "__Host-empresas-session=abv_company_\(secret)" else {
                     return ScriptedExchange.Reply(403, "{}")
                 }
                 if request.url?.path == fuelingReviewPath {
                     guard request.httpBody != nil else { return ScriptedExchange.Reply(400, "{}") }
-                    return ScriptedExchange.Reply(200, #"{"fueling_id":"\#(fueling)","state":"APPROVED","revision":1,"sequence":2,"reason":"","recorded_at":"2026-11-15T16:00:00Z","data_mode":"SYNTHETIC"}"#)
+                    return ScriptedExchange.Reply(200, #"{"fueling_id":"\#(fueling)","state":"APPROVED","revision":1,"sequence":2,"reason":"","recorded_at":"2026-11-15T16:00:00Z","data_mode":"SYNTHETIC","values":{"product":"DIESEL_S10","unit":"L","quantity":"48000","paid_centavos":"31152","fill":"PARTIAL"}}"#)
                 }
                 return ScriptedExchange.Reply(200, #"{"trip_id":"\#(trip)","review_state":"RETURNED","revision":1,"sequence":3,"reason":"Fixture","recorded_at":"2026-11-15T16:00:00Z","data_mode":"SYNTHETIC"}"#)
             case EnterpriseCompanyWire.contextsListPath:
@@ -227,14 +230,15 @@ final class EnterpriseTransportTests: XCTestCase {
                       request.value(forHTTPHeaderField: "Cookie") == "__Host-empresas-session=abv_company_\(secret)" else {
                     return ScriptedExchange.Reply(401, #"{"error":{"code":"UNAUTHENTICATED"}}"#)
                 }
-                return ScriptedExchange.Reply(200, #"{"account_id":"\#(accountId)","organizations":[{"id":"7b0e2a54-0000-4000-8000-000000000101","name":"Transportes A","membership_id":"7b0e2a54-0000-4000-8000-0000000000c9","state":"ACTIVE","suspension_reason":null}],"next_after_org_id":""}"#)
+                return ScriptedExchange.Reply(200, #"{"account_id":"\#(accountId)","organizations":[{"id":"7b0e2a54-0000-4000-8000-000000000101","name":"Transportes A","membership_id":"7b0e2a54-0000-4000-8000-0000000000c9","state":"ACTIVE","suspension_reason":null}],"next_after_org_id":"","suspended_memberships":[{"name":"Transportes B"}]}"#)
             default:
                 return ScriptedExchange.Reply(404, "{}")
             }
         }
         let client = EnterpriseCompanyClient(origin: origin, exchange: exchange, sessions: StaticSessions(session: session))
-        let contexts = try await client.listContexts()
-        XCTAssertEqual(contexts.map { $0.name }, ["Transportes A"])
+        let listed = try await client.listContexts()
+        XCTAssertEqual(listed.contexts.map { $0.name }, ["Transportes A"])
+        XCTAssertEqual(listed.suspended, ["Transportes B"])
         XCTAssertEqual(exchange.requests.count, 2)
         for request in exchange.requests {
             XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), origin)

@@ -141,6 +141,75 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// The company and signed-in pages with an invented account, company and records, to compare with the Android captures.
+    @MainActor
+    func testCompanyPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launch(
+            language: "pt-BR", prefix: "empresa", textSize: "UICTContentSizeCategoryL",
+            extra: ["-AbastevoInterfaceTestData", "-AbastevoInterfaceTestCompany"]
+        )
+        XCTAssertTrue(app.buttons[text("android.home_savings_action")].waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        openProfile(in: app)
+        captureWithScroll(app, "profile", parts: 2)
+        page("account", tab: "profile", ["android.profile_action_manage_account"], in: app, parts: 2)
+        page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
+
+        let hub = "android.enterprise_invitation_entry"
+        let vehicle = "Caminhão exemplo"
+        page("chooser", tab: "profile", [hub], in: app, parts: 2)
+        page("home", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app, parts: 4)
+        page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
+        let trip = [hub, "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
+        page("trip", tab: "profile", trip, in: app, parts: 4)
+        page("trip-event", tab: "profile", trip + ["android.enterprise_trips_add_event"], in: app)
+        page("trip-problem", tab: "profile", trip + ["android.enterprise_incident_new"], in: app, parts: 2)
+        page("trip-finish", tab: "profile", trip + ["android.enterprise_trips_finish"], in: app)
+        page("mission", tab: "profile", [hub, "android.enterprise_trips_open", "android.enterprise_missions_open"], in: app)
+        page("fuelings", tab: "profile", [hub, "android.enterprise_fuelings_open_list"], in: app, parts: 2)
+        page("fueling-vehicle", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new"], in: app)
+        page("fueling-new", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new", vehicle],
+             in: app, parts: 4)
+        page("expenses", tab: "profile", [hub, "android.enterprise_expenses_open_list"], in: app, parts: 2)
+        page("expense", tab: "profile", [hub, "android.enterprise_expenses_open_list", "android.enterprise_expenses_open"], in: app, parts: 2)
+        page("expense-new", tab: "profile", [hub, "android.enterprise_expenses_open_list", "android.enterprise_expenses_new", vehicle],
+             in: app, parts: 3)
+        page("assets", tab: "profile", [hub, "android.enterprise_assets_open"], in: app)
+        page("asset", tab: "profile", [hub, "android.enterprise_assets_open", vehicle], in: app, parts: 3)
+        page("queue", tab: "profile", [hub, "android.enterprise_sync_open"], in: app, parts: 2)
+
+        // The older fueling was accepted, and the invented company returned it for correction.
+        page("fueling-list-again", tab: "profile", [hub, "android.enterprise_fuelings_open_list"], in: app)
+        let received = app.buttons.matching(NSPredicate(format: "label == %@", text("android.enterprise_fuelings_open"))).element(boundBy: 1)
+        reach(received, in: app)
+        received.tap()
+        let refresh = app.buttons["enterprise-fueling-review-refresh"]
+        reach(refresh, in: app)
+        refresh.tap()
+        let correct = app.buttons["enterprise-fueling-correct"]
+        XCTAssertTrue(correct.waitForExistence(timeout: 10))
+        app.swipeDown()
+        captureWithScroll(app, "fueling-returned", parts: 2)
+        reach(correct, in: app)
+        correct.tap()
+        XCTAssertTrue(app.buttons["enterprise-fueling-correction-sign"].waitForExistence(timeout: 10))
+        capture(app, "fueling-correction")
+
+        // The questions cover the tab bar, so they come last.
+        let moment = [hub, "android.enterprise_checklists_open", vehicle]
+        page("checklist-moment", tab: "profile", moment, in: app)
+        page("checklist", tab: "profile", moment + ["android.enterprise_checklists_context_departure"], in: app)
+        let start = app.buttons["enterprise-checklist-start"]
+        reach(start, in: app)
+        start.tap()
+        let answer = app.buttons[text("android.enterprise_checklists_answer_not_ok")].firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
+        answer.tap()
+        captureWithScroll(app, "checklist-questions", parts: 3)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     /// Starts at a tab, taps each button in turn and records the page it reaches. Every page keeps the tab bar,
     /// so one that could not be opened does not stop the next ones.
     @MainActor

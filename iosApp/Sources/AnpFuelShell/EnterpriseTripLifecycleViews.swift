@@ -5,6 +5,8 @@ import SwiftUI
 struct EnterpriseTripLifecycleControls: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
     let trip: EnterpriseTripRecord
+    /// The steps offered at this position of the page. Android keeps the cancellation apart from the pause.
+    let actions: [EnterpriseTripTransitionAction]
     @State private var choice: Choice?
     @State private var reason = ""
     @State private var error: String?
@@ -23,14 +25,8 @@ struct EnterpriseTripLifecycleControls: View {
     var body: some View {
         if let currentTrip {
             Group {
-                if currentTrip.admits(.pause) {
-                    Button(EnterpriseTripLifecycleLabels.action(.pause)) { select(.pause) }
-                }
-                if currentTrip.admits(.resume) {
-                    Button(EnterpriseTripLifecycleLabels.action(.resume)) { select(.resume) }
-                }
-                if currentTrip.admits(.cancel) {
-                    Button(EnterpriseTripLifecycleLabels.action(.cancel), role: .destructive) { select(.cancel) }
+                ForEach(actions.filter { currentTrip.admits($0) }, id: \.self) { action in
+                    Button(EnterpriseTripLifecycleLabels.action(action)) { select(action) }
                 }
                 if let error {
                     Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
@@ -39,20 +35,23 @@ struct EnterpriseTripLifecycleControls: View {
             .sheet(item: $choice) { selected in
                 NavigationStack {
                     CardPage {
-                        if selected.action == .cancel {
-                            Text(String(localized: "enterprise.trip_cancel.explanation"))
+                        FormCard(spacing: 8) {
+                            Text(EnterpriseTripLifecycleLabels.action(selected.action))
+                                .font(.titleMedium)
+                                .accessibilityAddTraits(.isHeader)
+                            FormField(
+                                selected.action == .cancel ? String(localized: "android.enterprise_missions_reason_cancel")
+                                    : String(localized: "android.enterprise_missions_reason_optional"),
+                                text: $reason, axis: .vertical
+                            )
+                            if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                            Button(EnterpriseTripLifecycleLabels.save(selected.action)) { commit(selected) }
+                                .buttonStyle(.abastevoWideFilled)
+                                .disabled(selected.action == .cancel && reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            Button(String(localized: "android.enterprise_trips_cancel")) { choice = nil }
                         }
-                        FormField(
-                            selected.action == .cancel ? String(localized: "enterprise.trip_transition.reason_required")
-                                : String(localized: "enterprise.trip_transition.reason_optional"),
-                            text: $reason
-                        )
-                        Button(EnterpriseTripLifecycleLabels.action(selected.action),
-                               role: selected.action == .cancel ? .destructive : nil) { commit(selected) }
-                            .disabled(selected.action == .cancel && reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
                     }
-                    .pageTitle(EnterpriseTripLifecycleLabels.action(selected.action))
+                    .pageTitle(String(localized: "android.enterprise_trips_title"))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             PageBackButton { choice = nil }
@@ -85,17 +84,33 @@ struct EnterpriseTripLifecycleControls: View {
 enum EnterpriseTripLifecycleLabels {
     static func action(_ action: EnterpriseTripTransitionAction) -> String {
         switch action {
-        case .pause: return String(localized: "enterprise.trip_transition.pause")
-        case .resume: return String(localized: "enterprise.trip_transition.resume")
-        case .cancel: return String(localized: "enterprise.trip_transition.cancel")
+        case .pause: return String(localized: "android.enterprise_missions_pause")
+        case .resume: return String(localized: "android.enterprise_missions_resume")
+        case .cancel: return String(localized: "android.enterprise_missions_cancel_trip")
+        }
+    }
+
+    static func save(_ action: EnterpriseTripTransitionAction) -> String {
+        switch action {
+        case .pause: return String(localized: "android.enterprise_missions_save_pause")
+        case .resume: return String(localized: "android.enterprise_missions_save_resume")
+        case .cancel: return String(localized: "android.enterprise_missions_save_cancel")
+        }
+    }
+
+    static func record(_ action: EnterpriseTripTransitionAction) -> String {
+        switch action {
+        case .pause: return String(localized: "android.enterprise_missions_record_pause")
+        case .resume: return String(localized: "android.enterprise_missions_record_resume")
+        case .cancel: return String(localized: "android.enterprise_missions_record_cancel")
         }
     }
 
     static func state(_ state: EnterpriseTripLocalState) -> String {
         switch state {
-        case .running: return String(localized: "enterprise.trip.in_progress")
-        case .paused: return String(localized: "enterprise.trip_transition.paused")
-        case .cancelled: return String(localized: "enterprise.trip_transition.cancelled")
+        case .running: return String(localized: "android.enterprise_trips_in_progress")
+        case .paused: return String(localized: "android.enterprise_missions_paused")
+        case .cancelled: return String(localized: "android.enterprise_missions_cancelled_local")
         case .finished: return String(localized: "android.enterprise_trips_finished_local")
         }
     }

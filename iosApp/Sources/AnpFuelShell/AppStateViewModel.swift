@@ -196,7 +196,11 @@ public final class AppStateViewModel: ObservableObject {
         self.municipalityCatalog = (try? MunicipalityCatalog(bundle: .main)) ?? .empty
         let loaded = store.load()
         self.snapshot = loaded
+        #if DEBUG && targetEnvironment(simulator)
+        self.keychain = InterfaceTestData.secretStore() ?? IosKeychainSecretStore()
+        #else
         self.keychain = IosKeychainSecretStore()
+        #endif
         self.proofSigner = IosDeviceProofSigner()
         self.httpClient = AbastevoHttpClient(environment: loaded.apiEnvironment)
         let ports = AuthPorts(
@@ -240,7 +244,10 @@ public final class AppStateViewModel: ObservableObject {
             self?.hasAcceptedTerms != true || self?.isOfflineSimulation == true
         }
         enterprise.isOfflineProbe = { [weak self] in
-            self?.hasAcceptedTerms != true || self?.isOfflineSimulation == true
+            #if DEBUG && targetEnvironment(simulator)
+            if InterfaceTestData.showsCompany { return false }
+            #endif
+            return self?.hasAcceptedTerms != true || self?.isOfflineSimulation == true
         }
         anpSurvey.attach(self)
         publicCatalog.attach(self)

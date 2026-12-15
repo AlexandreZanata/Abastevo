@@ -409,9 +409,28 @@ class IosAppIntegrityTests(unittest.TestCase):
         flag = "SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;"
         self.assertEqual(project.count("SWIFT_ACTIVE_COMPILATION_CONDITIONS"), 1)
         self.assertIn("name = Debug;", project.split(flag, 1)[1].split("};", 2)[1])
-        data = (IOS_ROOT / "Sources/AnpFuelCore/InterfaceTestData.swift").read_text(encoding="utf-8")
-        self.assertTrue(data.startswith("#if DEBUG && targetEnvironment(simulator)\n"))
-        self.assertTrue(data.rstrip().endswith("#endif"))
+        guard = "#if DEBUG && targetEnvironment(simulator)\n"
+        for name in ("InterfaceTestData", "InterfaceTestCompany"):
+            data = (IOS_ROOT / f"Sources/AnpFuelCore/{name}.swift").read_text(encoding="utf-8")
+            self.assertTrue(data.startswith(guard), name)
+            self.assertTrue(data.rstrip().endswith("#endif"), name)
+        # Elsewhere the invented data is reached only between the same guard and its end.
+        for path in (IOS_ROOT / "Sources").rglob("*.swift"):
+            if path.name.startswith("InterfaceTest"):
+                continue
+            depth = 0
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                text = line.strip()
+                if text == guard.strip():
+                    depth = 1
+                elif depth and text.startswith("#if"):
+                    depth += 1
+                elif depth and text.startswith("#endif"):
+                    depth -= 1
+                elif text.startswith("#else") and depth == 1:
+                    depth = 0
+                if "InterfaceTest" in text:
+                    self.assertTrue(depth, f"{path.name}:{number}")
 
     def test_ledger_uses_a_selected_vehicle_exact_rules_and_real_sync_routes(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"

@@ -4,7 +4,10 @@ import AnpFuelCore
 
 private extension EnterpriseCoordinator {
     func expenseSnapshot(_ company: EnterpriseActiveCompany) -> EnterprisePartitionSnapshot? {
-        guard active == company, company.partition.accountId == accountId, company.partition.origin == origin,
+        // The company status may change while a page is open; the account, company and device may not.
+        guard let active, active.partition == company.partition, active.enrollment == company.enrollment,
+              active.summary.membershipId == company.summary.membershipId, active.locked == company.locked,
+              company.partition.accountId == accountId, company.partition.origin == origin,
               let snapshot, snapshot.partition == company.partition, snapshot.enrollment == company.enrollment,
               snapshot.membershipId == company.summary.membershipId,
               snapshot.membershipId == company.enrollment.membershipId else { return nil }
@@ -25,39 +28,40 @@ struct EnterpriseExpensesView: View {
     var body: some View {
         CardPage {
             if let snapshot = enterprise.expenseSnapshot(company) {
-                PageSection {
-                    Text(String(localized: "android.enterprise_expenses_home_copy"))
-                    if !snapshot.locked {
-                        NavigationLink(String(localized: "android.enterprise_expenses_new")) {
-                            EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: nil)
-                        }
-                        .buttonStyle(.abastevoWideFilled)
-                        .accessibilityIdentifier("enterprise-expense-new")
+                EnterpriseCompanyHeader(summary: enterprise.active?.summary ?? company.summary)
+                Text(String(localized: "android.enterprise_expenses_synthetic_notice")).font(.bodySmall)
+                if enterprise.isOfflineProbe() {
+                    Text(String(localized: "android.enterprise_expenses_send_offline"))
+                }
+                if enterprise.offersNewWork {
+                    NavigationLink(String(localized: "android.enterprise_expenses_new")) {
+                        EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: nil)
                     }
-                } footer: {
-                    Text(String(localized: "android.enterprise_expenses_synthetic_notice"))
+                    .buttonStyle(.abastevoWideFilled)
+                    .accessibilityIdentifier("enterprise-expense-new")
                 }
                 let items = snapshot.queue.reversed().filter { $0.kind == .expense }
                 if items.isEmpty {
-                    EmptyStateCard(icon: "receipt_long", message: String(localized: "android.enterprise_expenses_empty"))
+                    FormCard { Text(String(localized: "android.enterprise_expenses_empty")) }
                 }
                 ForEach(items) { item in
                     if let fact = item.expenseFact(partition: company.partition, enrollment: company.enrollment) {
-                        LinkCard {
-                            EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: item.id)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                EnterpriseExpenseSummary(fact: fact, values: fact.values)
-                                Text(EnterpriseCoordinator.statusLabel(item)).font(.bodySmall)
-                                ForEach(snapshot.attachments.filter { item.ownsExpenseReceipt($0) }) { photo in
-                                    Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: item.holdsOrphanCost))
-                                        .font(.bodySmall).foregroundStyle(.secondary)
-                                }
+                        FormCard(spacing: 8) {
+                            Text(EnterpriseCoordinator.categoryLabel(fact.values.category)).font(.titleMedium)
+                            EnterpriseExpenseTime(fact: fact)
+                            Text(String(format: String(localized: "android.enterprise_expenses_amounts"), locale: Locale.current,
+                                        EnterpriseLabels.reais(fact.values.paid), EnterpriseLabels.reais(fact.values.company)))
+                            EnterpriseSyncLines(item: item)
+                            ForEach(snapshot.attachments.filter { item.ownsExpenseReceipt($0) }) { photo in
+                                Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: item.holdsOrphanCost)).font(.bodySmall)
+                            }
+                            NavigationLink(String(localized: "android.enterprise_expenses_open")) {
+                                EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: item.id)
                             }
                         }
                         .privacySensitive()
                     } else {
-                        Text(String(localized: "android.enterprise_expenses_unavailable")).foregroundStyle(.secondary)
+                        Text(String(localized: "android.enterprise_expenses_unavailable"))
                     }
                 }
             } else {
@@ -65,14 +69,6 @@ struct EnterpriseExpensesView: View {
             }
         }
         .pageTitle(String(localized: "android.enterprise_expenses_title"))
-    }
-}
-
-private extension EnterpriseExpenseValues {
-    static func reais(_ cents: Int64) -> String {
-        let separator = Locale.current.decimalSeparator == "," ? "," : "."
-        let fraction = cents % 100
-        return String(cents / 100) + separator + (fraction < 10 ? "0" : "") + String(fraction)
     }
 }
 
@@ -86,8 +82,8 @@ private struct EnterpriseExpenseDraft {
         guard let values else { return }
         category = values.category
         payer = values.payer
-        paid = EnterpriseExpenseValues.reais(values.paid)
-        company = EnterpriseExpenseValues.reais(values.company)
+        paid = EnterpriseLabels.reais(values.paid)
+        company = EnterpriseLabels.reais(values.company)
     }
 
     var values: EnterpriseExpenseValues? {
@@ -101,11 +97,9 @@ private struct EnterpriseExpenseFields: View {
     @Binding var draft: EnterpriseExpenseDraft
 
     var body: some View {
-        CardPicker(String(localized: "android.enterprise_expenses_category"), selection: $draft.category) {
-            Text(verbatim: "—").tag(nil as String?)
-            ForEach(["TOLL", "PARKING", "MAINTENANCE", "LEASE", "INSURANCE", "FINE", "OTHER"], id: \.self) { code in
-                Text(EnterpriseCoordinator.categoryLabel(code)).tag(Optional(code))
-            }
+        Text(String(localized: "android.enterprise_expenses_category")).font(.titleSmall)
+        ForEach(["TOLL", "PARKING", "MAINTENANCE", "LEASE", "INSURANCE", "FINE", "OTHER"], id: \.self) { code in
+            ChoiceRow(title: EnterpriseCoordinator.categoryLabel(code), selected: draft.category == code) { draft.category = code }
         }
         FormField(String(localized: "android.enterprise_expenses_paid"), text: $draft.paid)
             .keyboardType(.decimalPad)
@@ -114,27 +108,27 @@ private struct EnterpriseExpenseFields: View {
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("enterprise-expense-company")
         Text(String(localized: "android.enterprise_expenses_company_hint")).font(.bodySmall).foregroundStyle(.secondary)
-        CardPicker(String(localized: "android.enterprise_expenses_payer"), selection: $draft.payer) {
-            Text(verbatim: "—").tag(nil as EnterpriseExpensePayer?)
-            Text(String(localized: "android.enterprise_expenses_payer_company")).tag(Optional(EnterpriseExpensePayer.company))
-            Text(String(localized: "android.enterprise_expenses_payer_employee")).tag(Optional(EnterpriseExpensePayer.employee))
+        Text(String(localized: "android.enterprise_expenses_payer")).font(.titleSmall)
+        ForEach(EnterpriseExpensePayer.allCases, id: \.rawValue) { payer in
+            ChoiceRow(title: Self.title(payer), selected: draft.payer == payer) { draft.payer = payer }
+        }
+    }
+
+    static func title(_ payer: EnterpriseExpensePayer) -> String {
+        switch payer {
+        case .company: return String(localized: "android.enterprise_expenses_payer_company")
+        case .employee: return String(localized: "android.enterprise_expenses_payer_employee")
         }
     }
 }
 
-@MainActor
-private struct EnterpriseExpenseSummary: View {
+private struct EnterpriseExpenseTime: View {
     let fact: EnterpriseExpenseFact
-    let values: EnterpriseExpenseValues
 
     var body: some View {
-        Text(EnterpriseCoordinator.categoryLabel(values.category)).font(.titleMedium)
         if let time = EnterpriseValues.parseInstantMillis(fact.occurredAt) {
-            Text(EnterpriseLabels.dateTime(millis: time)).font(.bodyMedium).foregroundStyle(.secondary)
+            Text(EnterpriseLabels.dateTime(millis: time))
         }
-        Text(String(format: String(localized: "android.enterprise_expenses_amounts"), locale: Locale.current,
-                    EnterpriseExpenseValues.reais(values.paid),
-                    EnterpriseExpenseValues.reais(values.company)))
     }
 }
 
@@ -144,11 +138,13 @@ private struct EnterpriseExpenseView: View {
     let company: EnterpriseActiveCompany
     @State private var operationId: String?
     @State private var assetId: String?
+    @State private var warningAccepted = false
     @State private var linkedTripId: String?
     @State private var draft = EnterpriseExpenseDraft()
     @State private var receipt: Data?
     @State private var preparing = false
     @State private var notice: String?
+    @Environment(\.dismiss) private var dismiss
 
     init(enterprise: EnterpriseCoordinator, company: EnterpriseActiveCompany, operationId: String?) {
         self.enterprise = enterprise
@@ -171,10 +167,9 @@ private struct EnterpriseExpenseView: View {
                 Text(String(localized: "android.enterprise_expenses_unavailable"))
             }
         }
-        .pageTitle(operationId == nil ? String(localized: "android.enterprise_expenses_form_title")
-                         : String(localized: "android.enterprise_expenses_open"))
-        .onChange(of: enterprise.active) { _, active in
-            if active != company {
+        .pageTitle(String(localized: "android.enterprise_expenses_title"))
+        .onChange(of: enterprise.active) { _, _ in
+            if enterprise.expenseSnapshot(company) == nil {
                 draft = EnterpriseExpenseDraft()
                 receipt = nil
                 notice = nil
@@ -184,37 +179,40 @@ private struct EnterpriseExpenseView: View {
     }
 
     private var form: some View {
-        let trip = enterprise.costTrip(assetId: assetId, partition: company.partition, membershipId: company.summary.membershipId)
-        let stale = linkedTripId != nil && linkedTripId != trip?.id
-        return CardPage {
-            PageSection {
-                CardPicker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
-                    Text(String(localized: "android.enterprise_assets_pick_title")).tag(nil as String?)
-                    ForEach(enterprise.assets) { item in
-                        Text(EnterpriseCoordinator.assetLabel(item)).tag(Optional(item.id))
-                    }
-                }
-                EnterpriseCostTripPicker(trip: trip, selected: $linkedTripId)
-                EnterpriseExpenseFields(draft: $draft)
-            }
-            PageSection {
-                EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) {
-                    enterprise.expenseSnapshot(company)?.locked == false
-                }
-            } header: {
-                Text(String(localized: "android.enterprise_expenses_receipt_optional"))
-            } footer: {
-                Text(String(localized: "android.enterprise_expenses_synthetic_notice"))
-            }
-            PageSection {
-                Button(String(localized: "android.enterprise_expenses_save"), action: save)
-                    .buttonStyle(.abastevoWideFilled)
-                    .disabled(assetId == nil || preparing || stale)
-                if let notice { Text(notice).foregroundStyle(AbastevoTheme.errorRed) }
+        CardPage {
+            if let asset = assetId.flatMap({ enterprise.findAsset($0) }) {
+                fields(asset)
+            } else {
+                EnterpriseAssetPicker(enterprise: enterprise, onChoose: { id, accepted in
+                    assetId = id
+                    warningAccepted = accepted
+                    linkedTripId = nil
+                })
             }
         }
         .privacySensitive()
-        .onChange(of: assetId) { _, _ in linkedTripId = nil }
+    }
+
+    private func fields(_ asset: EnterpriseReferenceAsset) -> some View {
+        let trips = enterprise.costTrips(assetId: asset.id, partition: company.partition, membershipId: company.summary.membershipId)
+        let stale = linkedTripId.map { id in !trips.contains { $0.id == id } } ?? false
+        return FormCard(spacing: 8) {
+            Text(String(localized: "android.enterprise_expenses_form_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            EnterpriseChosenAsset(asset: asset, warningAccepted: warningAccepted) { assetId = nil }
+            EnterpriseCostTripPicker(trips: trips, selected: $linkedTripId)
+            EnterpriseExpenseFields(draft: $draft)
+            Text(String(localized: "android.enterprise_expenses_receipt_optional")).font(.titleSmall)
+            EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) {
+                enterprise.expenseSnapshot(company)?.locked == false
+            }
+            if let notice { Text(notice).foregroundStyle(AbastevoTheme.errorRed) }
+            Button(String(localized: "android.enterprise_expenses_save"), action: save)
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(preparing || stale || draft.category == nil || draft.payer == nil)
+                .accessibilityIdentifier("enterprise-expense-save")
+            Button(String(localized: "android.enterprise_expenses_cancel")) { dismiss() }
+                .buttonStyle(.abastevoWideText)
+        }
     }
 
     private func save() {
@@ -270,38 +268,19 @@ private struct EnterpriseExpenseDetail: View {
         CardPage {
             if let snapshot, let item = snapshot.queue.first(where: { $0.id == operationId && $0.kind == .expense }),
                let fact = item.expenseFact(partition: company.partition, enrollment: company.enrollment) {
-                PageSection {
-                    if let notice { Text(notice).font(.bodySmall) }
-                    EnterpriseExpenseSummary(fact: fact, values: visible?.values ?? fact.values)
-                    let payer = visible?.values.payer ?? fact.values.payer
-                    Text(payer == .company ? String(localized: "android.enterprise_expenses_payer_company")
-                         : String(localized: "android.enterprise_expenses_payer_employee"))
-                    if item.requestedCostTrip { Text(String(localized: "android.enterprise_cost_trip_requested")).font(.bodySmall) }
-                    Text(EnterpriseCoordinator.statusLabel(item)).font(.bodySmall).foregroundStyle(.secondary)
-                }
-                reviewSection(item, current: current, visible: visible, correcting: correcting)
-                receiptSection(item, snapshot: snapshot, correcting: correcting)
-                if correcting, let current {
-                    PageSection(String(localized: "android.enterprise_expenses_review_correct")) {
-                        EnterpriseExpenseFields(draft: $correction)
-                        Button {
-                            guard let values = correction.values else {
-                                error = String(localized: "android.enterprise_expenses_capture_invalid")
-                                return
-                            }
-                            check(current, values: values)
-                        } label: {
-                            Text(String(localized: "android.enterprise_trips_review_resubmit"))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.abastevoWideFilled)
-                        .disabled(enterprise.isOfflineProbe() || preparing)
-                        .accessibilityIdentifier("enterprise-expense-resubmit")
+                Text(String(localized: "android.enterprise_expenses_synthetic_notice")).font(.bodySmall)
+                if let notice { Text(notice) }
+                FormCard(spacing: 8) {
+                    facts(fact, item: item, visible: visible)
+                    reviewRefresh(item, current: current, correcting: correcting)
+                    receipts(item, snapshot: snapshot)
+                    if correcting, let current {
+                        correctionFields(current)
+                    } else if !snapshot.locked, item.canSendExpense(attachments: snapshot.attachments) {
+                        Button(String(localized: "android.enterprise_expenses_send_now")) { send(item) }
+                            .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering)
+                            .accessibilityIdentifier("enterprise-expense-send")
                     }
-                    .disabled(request != nil)
-                }
-                if let error {
-                    PageSection { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
                 }
             } else {
                 Text(String(localized: "android.enterprise_expenses_unavailable"))
@@ -314,95 +293,107 @@ private struct EnterpriseExpenseDetail: View {
     }
 
     @ViewBuilder
-    private func reviewSection(
-        _ item: EnterpriseQueueItem, current: EnterpriseExpenseReviewBinding?,
-        visible: EnterpriseExpenseAuthorReview?, correcting: Bool
-    ) -> some View {
-        PageSection {
-            Text(label(item.status, state: visible?.state))
-                .font(.titleMedium).accessibilityIdentifier("enterprise-expense-review")
-            if let visible {
-                Text(String(format: String(localized: "android.enterprise_expenses_review_version"),
-                            locale: Locale.current, visible.revision))
-                if !visible.reason.isEmpty {
-                    Text(verbatim: String(format: String(localized: "android.enterprise_expenses_reason"),
-                                          locale: Locale.current, visible.reason))
-                        .privacySensitive()
-                        .accessibilityIdentifier("enterprise-expense-review-reason")
-                }
-            } else if item.status == .accepted {
-                Text(String(localized: "android.enterprise_expenses_review_original")).font(.bodySmall)
+    private func facts(_ fact: EnterpriseExpenseFact, item: EnterpriseQueueItem, visible: EnterpriseExpenseAuthorReview?) -> some View {
+        let values = visible?.values ?? fact.values
+        Text(EnterpriseCoordinator.categoryLabel(values.category)).font(.titleMedium).accessibilityAddTraits(.isHeader)
+        EnterpriseExpenseTime(fact: fact)
+        if item.requestedCostTrip {
+            Text(String(localized: "android.enterprise_cost_trip_requested"))
+        }
+        EnterpriseSyncLines(item: item)
+        Text(label(item.status, state: visible?.state)).accessibilityIdentifier("enterprise-expense-review")
+        if let visible {
+            Text(String(format: String(localized: "android.enterprise_expenses_review_version"), locale: Locale.current, visible.revision))
+            if !visible.reason.isEmpty {
+                Text(verbatim: String(format: String(localized: "android.enterprise_expenses_reason"), locale: Locale.current, visible.reason))
+                    .privacySensitive()
+                    .accessibilityIdentifier("enterprise-expense-review-reason")
             }
-            Text(String(localized: "android.enterprise_expenses_decided_by_company")).font(.bodySmall).foregroundStyle(.secondary)
-            if item.status == .accepted {
-                if let current {
-                    if enterprise.isOfflineProbe() {
-                        Text(String(localized: "android.enterprise_trips_review_not_received")).foregroundStyle(.secondary)
-                    }
-                    if request != nil {
-                        ProgressView(String(localized: "android.enterprise_trips_review_refresh"))
-                    } else {
-                        let action = Button {
-                            check(current, values: nil)
-                        } label: {
-                            Text(String(localized: "android.enterprise_trips_review_refresh"))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .disabled(enterprise.isOfflineProbe() || phase != .active || preparing)
-                        .accessibilityIdentifier("enterprise-expense-review-refresh")
-                        if correcting { action.buttonStyle(.abastevoWideOutlined) } else { action.buttonStyle(.abastevoWideFilled) }
-                    }
-                } else {
-                    Text(String(localized: "android.enterprise_trips_review_unavailable")).foregroundStyle(.secondary)
+        } else if item.status == .accepted {
+            Text(String(localized: "android.enterprise_expenses_review_original")).font(.bodySmall)
+        }
+        let paid = EnterpriseLabels.reais(values.paid)
+        Text(String(localized: "android.enterprise_expenses_paid_value", defaultValue: "Total paid: R$ \(paid)"))
+        let share = EnterpriseLabels.reais(values.company)
+        Text(String(localized: "android.enterprise_expenses_company_value", defaultValue: "Amount for the company: R$ \(share)"))
+        Text(EnterpriseExpenseFields.title(values.payer))
+        Text(String(localized: "android.enterprise_expenses_decided_by_company")).font(.bodySmall)
+        if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+    }
+
+    @ViewBuilder
+    private func reviewRefresh(_ item: EnterpriseQueueItem, current: EnterpriseExpenseReviewBinding?, correcting: Bool) -> some View {
+        if item.status == .accepted {
+            if let current {
+                if enterprise.isOfflineProbe() {
+                    Text(String(localized: "android.enterprise_trips_review_not_received"))
                 }
+                if request != nil { ProgressView() }
+                let refresh = Button(String(localized: "android.enterprise_trips_review_refresh")) { check(current, values: nil) }
+                    .disabled(enterprise.isOfflineProbe() || phase != .active || preparing || request != nil)
+                    .accessibilityIdentifier("enterprise-expense-review-refresh")
+                // The correction is the main action while one is open.
+                if correcting { refresh.buttonStyle(.abastevoWideOutlined) } else { refresh.buttonStyle(.abastevoWideFilled) }
+            } else {
+                Text(String(localized: "android.enterprise_trips_review_unavailable"))
             }
         }
     }
 
     @ViewBuilder
-    private func receiptSection(
-        _ item: EnterpriseQueueItem, snapshot: EnterprisePartitionSnapshot, correcting: Bool
-    ) -> some View {
-        PageSection {
-            ForEach(snapshot.attachments.filter { item.ownsExpenseReceipt($0) }) { photo in
-                Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: item.holdsOrphanCost))
-            }
-            if !snapshot.locked, item.status != .rejected {
+    private func receipts(_ item: EnterpriseQueueItem, snapshot: EnterprisePartitionSnapshot) -> some View {
+        ForEach(snapshot.attachments.filter { item.ownsExpenseReceipt($0) }) { photo in
+            Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: item.holdsOrphanCost)).font(.bodySmall)
+        }
+        if !snapshot.locked, item.status != .rejected, enterprise.offersNewWork {
+            Group {
+                Text(String(localized: "android.enterprise_expenses_receipt_title")).font(.titleSmall)
                 EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) {
                     enterprise.expenseSnapshot(company)?.locked == false
                 }
                 if let receipt, !preparing {
-                    Button(String(localized: "android.enterprise_expenses_add_receipt")) {
-                        switch enterprise.attachCostReceipt(receipt, kind: .expense, operationId: operationId,
-                                                             partition: company.partition, membershipId: company.summary.membershipId) {
-                        case .success:
-                            self.receipt = nil
-                            notice = String(localized: "android.enterprise_receipts_label_saved")
-                        case .failure(let failure):
-                            notice = failure.message
-                        }
-                    }
-                    .accessibilityIdentifier("enterprise-expense-add-receipt")
-                }
-                if !correcting, item.canSendExpense(attachments: snapshot.attachments) {
-                    Button(String(localized: "android.enterprise_expenses_send_now")) {
-                        do {
-                            try enterprise.sendCostNow(item, partition: company.partition, membershipId: company.summary.membershipId)
-                            notice = nil
-                        } catch {
-                            notice = String(localized: "android.enterprise_expenses_send_failed")
-                        }
-                    }
-                    .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering)
-                    .accessibilityIdentifier("enterprise-expense-send")
+                    Button(String(localized: "android.enterprise_expenses_add_receipt")) { attach(receipt) }
+                        .accessibilityIdentifier("enterprise-expense-add-receipt")
                 }
             }
-        } header: {
-            Text(String(localized: "android.enterprise_expenses_receipt_title"))
-        } footer: {
-            Text(String(localized: "android.enterprise_expenses_synthetic_notice"))
+            .disabled(request != nil || phase != .active)
         }
-        .disabled(request != nil || phase != .active)
+    }
+
+    @ViewBuilder
+    private func correctionFields(_ current: EnterpriseExpenseReviewBinding) -> some View {
+        Text(String(localized: "android.enterprise_expenses_review_correct")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+        EnterpriseExpenseFields(draft: $correction).disabled(request != nil)
+        Button(String(localized: "android.enterprise_trips_review_resubmit")) {
+            guard let values = correction.values else {
+                error = String(localized: "android.enterprise_expenses_capture_invalid")
+                return
+            }
+            check(current, values: values)
+        }
+        .buttonStyle(.abastevoWideFilled)
+        .disabled(enterprise.isOfflineProbe() || preparing || request != nil)
+        .accessibilityIdentifier("enterprise-expense-resubmit")
+    }
+
+    private func send(_ item: EnterpriseQueueItem) {
+        do {
+            try enterprise.sendCostNow(item, partition: company.partition, membershipId: company.summary.membershipId)
+            notice = nil
+        } catch {
+            notice = String(localized: "android.enterprise_expenses_send_failed")
+        }
+    }
+
+    private func attach(_ photo: Data) {
+        switch enterprise.attachCostReceipt(photo, kind: .expense, operationId: operationId, partition: company.partition,
+                                            membershipId: company.summary.membershipId) {
+        case .success:
+            receipt = nil
+            notice = String(localized: "android.enterprise_receipts_label_saved")
+        case .failure(let failure):
+            notice = failure.message
+        }
     }
 
     private func label(_ status: EnterpriseQueueStatus, state: EnterpriseExpenseAuthorReview.State?) -> String {

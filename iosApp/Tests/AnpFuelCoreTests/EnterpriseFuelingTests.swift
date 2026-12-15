@@ -64,11 +64,16 @@ final class EnterpriseFuelingTests: XCTestCase {
         )
     }
 
+    private static let reviewValues: [String: Any] = [
+        "product": "DIESEL_S10", "unit": "L", "quantity": "48000", "paid_centavos": "31152", "fill": "PARTIAL",
+    ]
+
     func testFuelingReviewAcceptsOnlyTheAuthorProjectionAndRedactsItsReason() throws {
         let id = "7b0e2a54-0000-4000-8000-000000009505"
         let valid: [String: Any] = [
             "fueling_id": id, "state": "SUBMITTED", "revision": 1, "sequence": 1,
             "reason": "", "recorded_at": "2026-11-15T16:00:00.123Z", "data_mode": "SYNTHETIC",
+            "values": Self.reviewValues,
         ]
         func read(_ overrides: [String: Any]) throws -> EnterpriseFuelingAuthorReview {
             try EnterpriseFuelingAuthorReview.read(valid.merging(overrides) { _, new in new }, fuelingId: id)
@@ -98,10 +103,20 @@ final class EnterpriseFuelingTests: XCTestCase {
             ["reason": NSNull()], ["recorded_at": "2026-02-29T16:00:00Z"], ["revision": 2],
             ["revision": 0], ["sequence": 0], ["sequence": "1"], ["revision": true],
             ["sequence": false], ["sequence": 1.0], ["revision": 1.0], ["sequence": UInt64.max],
+            ["values": NSNull()], ["values": Self.reviewValues.merging(["unit": "M3"]) { _, new in new }],
+            ["values": Self.reviewValues.merging(["quantity": 48_000]) { _, new in new }],
+            ["values": Self.reviewValues.merging(["quantity": "0"]) { _, new in new }],
+            ["values": Self.reviewValues.merging(["paid_centavos": "-1"]) { _, new in new }],
+            ["values": Self.reviewValues.merging(["fill": "HALF"]) { _, new in new }],
+            ["values": Self.reviewValues.merging(["reviewer": membership]) { _, new in new }],
         ]
         for fields in invalid { XCTAssertThrowsError(try read(fields)) }
 
         let initial = try read(["state": "RETURNED", "reason": "Fixture", "revision": 2, "sequence": 3])
+        XCTAssertEqual(initial.values.product, .dieselS10)
+        XCTAssertEqual(initial.values.quantityMilli, 48_000)
+        XCTAssertEqual(initial.values.paidCentavos, 31_152)
+        XCTAssertEqual(initial.values.fill, .partial)
         XCTAssertTrue(initial.canReplace(nil))
         XCTAssertTrue(initial.canReplace(initial))
         XCTAssertTrue(try read(["revision": 2, "sequence": 4]).canReplace(initial))

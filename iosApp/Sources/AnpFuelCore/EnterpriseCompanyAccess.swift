@@ -27,15 +27,16 @@ public struct EnterpriseContextSummary: Codable, Equatable, Sendable, Identifiab
     public let organizationId: String
     public let membershipId: String
     public let name: String
-    public let state: String?
+    /// Absent on servers predating the lifecycle fields. Never an authorization grant.
+    public let status: EnterpriseOrganizationStatus?
 
     public var id: String { organizationId }
 
-    public init(organizationId: String, membershipId: String, name: String, state: String?) {
+    public init(organizationId: String, membershipId: String, name: String, status: EnterpriseOrganizationStatus?) {
         self.organizationId = organizationId
         self.membershipId = membershipId
         self.name = name
-        self.state = state
+        self.status = status
     }
 }
 
@@ -218,12 +219,16 @@ public enum EnterpriseCompanyWire {
               let name = object["name"] as? String, !name.trimmingCharacters(in: .whitespaces).isEmpty, name.count <= 200 else {
             return nil
         }
-        return EnterpriseContextSummary(organizationId: id, membershipId: membership, name: name, state: object["state"] as? String)
+        // A closed or inconsistent lifecycle must not keep an earlier active display.
+        let status: EnterpriseOrganizationStatus?
+        do { status = try EnterpriseOrganizationStatus.read(object) } catch { return nil }
+        return EnterpriseContextSummary(organizationId: id, membershipId: membership, name: name, status: status)
     }
 
     /// `contexts/list`: bound to the account, strictly ascending organization ids after the cursor.
-    public static func contextsPage(_ json: [String: Any], accountId: String, after: String?) -> (contexts: [EnterpriseContextSummary], next: String?)? {
-        guard json["account_id"] as? String == accountId, let values = json["organizations"] as? [Any], values.count <= 100 else {
+    public static func contextsPage(_ json: [String: Any], accountId: String, after: String?) -> (contexts: [EnterpriseContextSummary], next: String?, suspended: [String])? {
+        guard json["account_id"] as? String == accountId, let values = json["organizations"] as? [Any], values.count <= 100,
+              let suspended = suspendedMemberships(json["suspended_memberships"]) else {
             return nil
         }
         var contexts: [EnterpriseContextSummary] = []
@@ -239,7 +244,7 @@ public enum EnterpriseCompanyWire {
             guard EnterpriseValues.isId(next) else { return nil }
             if let after, next <= after { return nil }
         }
-        return (contexts, next)
+        return (contexts, next, suspended)
     }
 
     /// `contexts/read`: the same organization and membership that were selected.
@@ -460,8 +465,10 @@ public actor EnterpriseCompanyClient {
 
     // MARK: - Context reads
 
-    public func listContexts() async throws -> [EnterpriseContextSummary] {
+    /// The companies this account may enter, and the names of those that suspended its access.
+    public func listContexts() async throws -> (contexts: [EnterpriseContextSummary], suspended: [String]) {
         var all: [EnterpriseContextSummary] = []
+        var suspended: [String] = []
         var after: String?
         for _ in 0..<10 {
             var body: [String: Any] = ["limit": 100]
@@ -471,10 +478,12 @@ public actor EnterpriseCompanyClient {
                 throw EnterpriseAccessError.unavailable
             }
             all.append(contentsOf: page.contexts)
+            // Only the first page carries the suspended names.
+            if after == nil { suspended = page.suspended }
             guard let next = page.next else { break }
             after = next
         }
-        return all
+        return (all, suspended)
     }
 
     public func readContext(_ selected: EnterpriseContextSummary) async throws -> EnterpriseContextDetail {
@@ -587,7 +596,7 @@ public actor EnterpriseCompanyClient {
               session.familyId == familyId else { throw EnterpriseAccessError.accessDenied }
         try Task.checkCancellation()
         let path = "/v1/orgs/\(partition.organizationId)/fuelings/\(fuelingId)/mine/read"
-        let (body, owner) = try await post(path, body: [:], expectedSession: session)
+        let (body, owner) = try await post(path, body: ["include_values": true], expectedSession: session)
         try Task.checkCancellation()
         guard owner == partition.accountId, let current = await sessions.liveSession(),
               current.accountId == owner, current.familyId == familyId else { throw EnterpriseAccessError.stale }

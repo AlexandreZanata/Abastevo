@@ -1,65 +1,50 @@
 import AnpFuelCore
 import SwiftUI
 
+/// The missions the company assigned, shown above the trips as on Android.
 @MainActor
-struct EnterpriseMissionInboxView: View {
+struct EnterpriseMissionSections: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
 
     var body: some View {
-        CardPage {
-            PageSection {
+        FormCard(spacing: 8) {
+            Text(String(localized: "android.enterprise_missions_section_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            if enterprise.missionsLoaded {
+                ageNotice
+                if enterprise.missionsTruncated {
+                    Text(String(localized: "android.enterprise_missions_truncated"))
+                }
+            } else {
+                Text(String(localized: "android.enterprise_missions_never"))
+            }
+            if let error = enterprise.missionAccessError {
+                Text(EnterpriseCoordinator.accessMessage(error)).foregroundStyle(AbastevoTheme.errorRed)
                 if enterprise.missionsLoaded {
-                    ageNotice
-                    if enterprise.missionsTruncated {
-                        Text(String(localized: "android.enterprise_missions_truncated")).foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text(String(localized: "android.enterprise_missions_never")).foregroundStyle(.secondary)
-                }
-                Button(String(localized: "android.enterprise_missions_refresh")) { enterprise.refreshMissions() }
-                    .disabled(!enterprise.canRefreshMissions)
-                if enterprise.isOfflineProbe() {
-                    Text(String(localized: "android.enterprise_missions_refresh_offline")).foregroundStyle(.secondary)
-                }
-                if enterprise.isRefreshingMissions {
-                    ProgressView().accessibilityLabel(String(localized: "android.enterprise_missions_refresh"))
-                }
-                if let error = enterprise.missionAccessError {
-                    Text(EnterpriseCoordinator.accessMessage(error))
-                        .foregroundStyle(AbastevoTheme.errorRed)
-                    if enterprise.missionsLoaded {
-                        Text(String(localized: "android.enterprise_missions_refresh_failed")).foregroundStyle(.secondary)
-                    }
+                    Text(String(localized: "android.enterprise_missions_refresh_failed"))
                 }
             }
-            if enterprise.missionsLoaded {
-                Group {
-                    if enterprise.missionRows.isEmpty {
-                        EmptyStateCard(icon: "route_outlined", message: String(localized: "android.enterprise_missions_empty"))
-                    }
-                    ForEach(enterprise.missionRows) { row in
-                        if let item = row.item {
-                            LinkCard {
-                                EnterpriseMissionDetailView(enterprise: enterprise, id: row.id)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.title).font(.titleMedium)
-                                    if let state = row.state {
-                                        Text(EnterpriseMissionText.state(state)).font(.bodyMedium).foregroundStyle(.secondary)
-                                    }
-                                    if let status = EnterpriseMissionText.answer(row.response) {
-                                        Text(status).font(.bodySmall).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        } else if let status = EnterpriseMissionText.answer(row.response) {
-                            Text(status).foregroundStyle(.secondary)
-                        }
+            if enterprise.isRefreshingMissions {
+                ProgressView().accessibilityLabel(String(localized: "android.enterprise_missions_refresh"))
+            }
+            Button(String(localized: "android.enterprise_missions_refresh")) { enterprise.refreshMissions() }
+                .disabled(!enterprise.canRefreshMissions)
+            if enterprise.isOfflineProbe() {
+                Text(String(localized: "android.enterprise_missions_refresh_offline"))
+            }
+        }
+        if enterprise.missionsLoaded {
+            if enterprise.missionRows.isEmpty {
+                FormCard { Text(String(localized: "android.enterprise_missions_empty")) }
+            }
+            ForEach(enterprise.missionRows) { row in
+                FormCard(spacing: 8) {
+                    EnterpriseMissionSummary(row: row)
+                    NavigationLink(String(localized: "android.enterprise_missions_open")) {
+                        EnterpriseMissionDetailView(enterprise: enterprise, id: row.id)
                     }
                 }
             }
         }
-        .pageTitle(String(localized: "android.enterprise_missions_section_title"))
     }
 
     @ViewBuilder
@@ -72,11 +57,11 @@ struct EnterpriseMissionInboxView: View {
                 Text(String(localized: "android.enterprise_missions_age", defaultValue: "Updated \(duration) ago"))
             }
             if age >= EnterpriseMissionInbox.staleAfterMillis {
-                Text(String(localized: "android.enterprise_missions_stale")).foregroundStyle(.secondary)
+                Text(String(localized: "android.enterprise_missions_stale"))
             }
         } else {
-            Text(String(localized: "android.enterprise_missions_age_unknown")).foregroundStyle(.secondary)
-            Text(String(localized: "android.enterprise_missions_stale")).foregroundStyle(.secondary)
+            Text(String(localized: "android.enterprise_missions_age_unknown"))
+            Text(String(localized: "android.enterprise_missions_stale"))
         }
     }
 
@@ -94,6 +79,31 @@ struct EnterpriseMissionInboxView: View {
     }
 }
 
+/// Title, planned window, state and the answer this device gave, shared by the list and the detail.
+private struct EnterpriseMissionSummary: View {
+    let row: EnterpriseMissionRow
+
+    var body: some View {
+        if let item = row.item {
+            Text(item.title).font(.titleSmall)
+            if let start = EnterpriseValues.parseInstantMillis(item.startsAt), let end = EnterpriseValues.parseInstantMillis(item.endsAt) {
+                let windowStart = EnterpriseLabels.dateTime(millis: start)
+                let windowEnd = EnterpriseLabels.dateTime(millis: end)
+                Text(String(localized: "android.enterprise_missions_window", defaultValue: "Planned: \(windowStart) – \(windowEnd)"))
+            }
+        }
+        VStack(alignment: .leading, spacing: 0) {
+            if let state = row.state { Text(EnterpriseMissionText.state(state)).font(.labelLarge) }
+            if let status = EnterpriseMissionText.answer(row.response) { Text(status) }
+            if let code = row.refusalCode, row.response == .refused {
+                let reason = EnterpriseCoordinator.codeLabel(code)
+                Text(String(localized: "android.enterprise_trips_reason", defaultValue: "Reason: \(reason)"))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 @MainActor
 private struct EnterpriseMissionDetailView: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
@@ -107,30 +117,24 @@ private struct EnterpriseMissionDetailView: View {
 
     var body: some View {
         CardPage {
-            if let row, let item = row.item {
-                PageSection {
-                    if let state = row.state { Text(EnterpriseMissionText.state(state)).fontWeight(.semibold) }
-                    if let start = EnterpriseValues.parseInstantMillis(item.startsAt),
-                       let end = EnterpriseValues.parseInstantMillis(item.endsAt) {
-                        let windowStart = EnterpriseLabels.dateTime(millis: start)
-                        let windowEnd = EnterpriseLabels.dateTime(millis: end)
-                        Text(String(localized: "android.enterprise_missions_window", defaultValue: "Planned: \(windowStart) – \(windowEnd)"))
+            if let row {
+                FormCard(spacing: 8) {
+                    EnterpriseMissionSummary(row: row)
+                    if let item = row.item {
+                        Text(assetName(item.assetId))
+                        if let plan = item.plan {
+                            planDetails(plan)
+                        } else {
+                            Text(String(localized: "android.enterprise_missions_no_plan"))
+                        }
                     }
-                    Text(assetName(item.assetId))
-                    if let plan = item.plan {
-                        planDetails(plan)
-                    } else {
-                        Text(String(localized: "android.enterprise_missions_no_plan")).foregroundStyle(.secondary)
-                    }
+                    actions(row)
                 }
-                answerSection(row)
-            } else if let row, let status = EnterpriseMissionText.answer(row.response) {
-                Text(status).foregroundStyle(.secondary)
             } else {
-                Text(String(localized: "android.enterprise_missions_refusal_unknown")).foregroundStyle(.secondary)
+                Text(String(localized: "android.enterprise_missions_refusal_unknown"))
             }
         }
-        .pageTitle(row?.item?.title ?? String(localized: "android.enterprise_missions_section_title"))
+        .pageTitle(String(localized: "android.enterprise_trips_title"))
     }
 
     @ViewBuilder
@@ -156,38 +160,34 @@ private struct EnterpriseMissionDetailView: View {
     }
 
     @ViewBuilder
-    private func answerSection(_ row: EnterpriseMissionRow) -> some View {
-        PageSection {
-            if let status = EnterpriseMissionText.answer(row.response) { Text(status) }
-            if let code = row.refusalCode, row.response == .refused {
-                let reason = EnterpriseCoordinator.codeLabel(code)
-                Text(String(localized: "android.enterprise_trips_reason", defaultValue: "Reason: \(reason)"))
-                    .foregroundStyle(.secondary)
-            }
-            if row.canAnswer {
-                Button(String(localized: "android.enterprise_missions_accept")) { respond(.accept) }
-                    .buttonStyle(.abastevoWideFilled)
-                Button(String(localized: "android.enterprise_missions_decline")) { decline.toggle() }
-                if decline {
-                    FormField(String(localized: "android.enterprise_missions_decline_reason"), text: $reason, axis: .vertical)
-                    Button(String(localized: "android.enterprise_missions_save_decline")) { respond(.decline) }
-                        .disabled(!EnterpriseValues.isValidText(reason, maxScalars: EnterpriseValues.maxReasonScalars))
-                }
-            }
-            if row.canStartTrip {
-                NavigationLink(String(localized: "android.enterprise_missions_start")) {
-                    EnterpriseTripStartView(enterprise: enterprise, missionId: id)
-                }
-            } else if row.state == .assigned, row.response == .saved, row.queuedResponse == .accept {
-                Text(String(localized: "android.enterprise_missions_start_not_confirmed")).foregroundStyle(.secondary)
-            }
-            if let tripId = row.tripId {
-                NavigationLink(String(localized: "android.enterprise_missions_open_trip")) {
-                    EnterpriseMissionTripView(enterprise: enterprise, tripId: tripId)
-                }
-            }
-            if let refusal { Text(refusal).foregroundStyle(AbastevoTheme.errorRed) }
+    private func actions(_ row: EnterpriseMissionRow) -> some View {
+        if row.state == .assigned, row.response == .saved, row.queuedResponse == .accept {
+            Text(String(localized: "android.enterprise_missions_start_not_confirmed"))
         }
+        if row.canAnswer && enterprise.offersNewWork {
+            Button(String(localized: "android.enterprise_missions_accept")) { respond(.accept) }
+                .buttonStyle(.abastevoWideFilled)
+            Button(String(localized: "android.enterprise_missions_decline")) { decline.toggle() }
+            if decline {
+                FormField(String(localized: "android.enterprise_missions_decline_reason"), text: $reason, axis: .vertical)
+                Button(String(localized: "android.enterprise_missions_save_decline")) { respond(.decline) }
+                    .buttonStyle(.abastevoWideFilled)
+                    .disabled(!EnterpriseValues.isValidText(reason, maxScalars: EnterpriseValues.maxReasonScalars))
+            }
+        }
+        if row.canStartTrip && enterprise.offersNewWork {
+            NavigationLink(String(localized: "android.enterprise_missions_start")) {
+                EnterpriseTripStartView(enterprise: enterprise, missionId: id)
+            }
+            .buttonStyle(.abastevoWideFilled)
+        }
+        if let tripId = row.tripId, let active = enterprise.active {
+            NavigationLink(String(localized: "android.enterprise_missions_open_trip")) {
+                EnterpriseTripDetailView(enterprise: enterprise, partition: active.partition,
+                                         membershipId: active.summary.membershipId, tripId: tripId)
+            }
+        }
+        if let refusal { Text(refusal).foregroundStyle(AbastevoTheme.errorRed) }
     }
 
     private func assetName(_ id: String?) -> String {
@@ -206,43 +206,6 @@ private struct EnterpriseMissionDetailView: View {
         case .failure(let error):
             refusal = error.localizedDescription
         }
-    }
-}
-
-@MainActor
-private struct EnterpriseMissionTripView: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-    let tripId: String
-
-    var body: some View {
-        CardPage {
-            if let held = enterprise.snapshot, let trip = held.trips.first(where: { $0.id == tripId }) {
-                PageSection {
-                    Text(trip.assetLabel).font(.titleMedium)
-                    Text(EnterpriseTripLifecycleLabels.state(trip.localState)).foregroundStyle(.secondary)
-                    let started = EnterpriseLabels.dateTime(millis: trip.startedAtMillis)
-                    Text(String(localized: "enterprise.trip.start_time", defaultValue: "Started \(started)"))
-                    if let command = held.queue.first(where: { $0.id == trip.startOperationId }) {
-                        Text(EnterpriseCoordinator.statusLabel(command)).foregroundStyle(.secondary)
-                    }
-                    if let command = held.queue.first(where: { $0.id == trip.finishOperationId }) {
-                        Text(EnterpriseCoordinator.statusLabel(command)).foregroundStyle(.secondary)
-                    }
-                    if held.openTrip?.id == tripId {
-                        EnterpriseTripLifecycleControls(enterprise: enterprise, trip: trip)
-                        NavigationLink(String(localized: "android.enterprise_trips_finish")) {
-                            EnterpriseTripFinishView(enterprise: enterprise, trip: trip)
-                        }
-                    }
-                }
-                if held.openTrip?.id == tripId, !held.locked {
-                    EnterpriseTripAuthorizationSection(enterprise: enterprise, tripId: tripId)
-                }
-            } else {
-                Text(String(localized: "enterprise.trip.none_open")).foregroundStyle(.secondary)
-            }
-        }
-        .pageTitle(String(localized: "android.enterprise_missions_open_trip"))
     }
 }
 

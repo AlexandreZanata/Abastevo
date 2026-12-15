@@ -17,10 +17,12 @@ struct EnterpriseTripFieldState: Equatable {
 /// The company selected in this app session after a server read and an ACTIVE device contact.
 public struct EnterpriseActiveCompany: Equatable {
     public let partition: EnterprisePartition
-    public let summary: EnterpriseContextSummary
+    public internal(set) var summary: EnterpriseContextSummary
     public let employeeId: String?
     public let enrollment: EnterpriseEnrollment
     public let confirmedAtMillis: Int64
+    /// When the server last told this device the company status above.
+    public internal(set) var statusObservedAtMillis: Int64
     /// ACCESS_ENDED: held work is still offered to the server; no new command is accepted.
     public let locked: Bool
 }
@@ -37,6 +39,9 @@ public struct EnterpriseActiveCompany: Equatable {
 public final class EnterpriseCoordinator: ObservableObject {
     @Published public private(set) var contexts: [EnterpriseContextSummary] = []
     @Published public private(set) var contextsLoaded = false
+    /// Names of the companies that suspended this account's access; display only (B-BR-EMP-644).
+    @Published private(set) var suspendedCompanies: [String] = []
+    @Published private(set) var contextsObservedAtMillis: Int64?
     @Published public private(set) var isBusy = false
     @Published public private(set) var accessError: EnterpriseAccessError?
     @Published public private(set) var notice: String?
@@ -107,7 +112,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         return company
     }
 
-    private static func nowMillis() -> Int64 {
+    static func nowMillis() -> Int64 {
         Int64(Date().timeIntervalSince1970 * 1000)
     }
 
@@ -116,10 +121,16 @@ public final class EnterpriseCoordinator: ObservableObject {
         guard let current = active else { return }
         if accountId != current.partition.accountId || origin != current.partition.origin {
             leaveCompany()
-            contexts = []
-            contextsLoaded = false
+            clearContexts()
             accessError = .stale
         }
+    }
+
+    private func clearContexts() {
+        contexts = []
+        contextsLoaded = false
+        suspendedCompanies = []
+        contextsObservedAtMillis = nil
     }
 
     /// Logout, account deletion or an origin switch: all company data leaves this device.
@@ -130,8 +141,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         generation = UUID()
         active = nil
         snapshot = nil
-        contexts = []
-        contextsLoaded = false
+        clearContexts()
         accessError = nil
         notice = nil
         isBusy = false
@@ -159,12 +169,15 @@ public final class EnterpriseCoordinator: ObservableObject {
             accessError = .offline
             return
         }
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.showsCompany { return showInterfaceTestCompanies() }
+        #endif
         let client = companyClient()
         let token = generation
         isBusy = true
         accessError = nil
         Task { [weak self] in
-            let result: Result<[EnterpriseContextSummary], Error>
+            let result: Result<(contexts: [EnterpriseContextSummary], suspended: [String]), Error>
             do {
                 result = .success(try await client.listContexts())
             } catch {
@@ -174,12 +187,26 @@ public final class EnterpriseCoordinator: ObservableObject {
             self.isBusy = false
             switch result {
             case .success(let list):
-                self.contexts = list
+                self.contexts = list.contexts
+                self.suspendedCompanies = list.suspended
+                self.contextsObservedAtMillis = Self.nowMillis()
                 self.contextsLoaded = true
+                self.applyListedRestriction(list.contexts)
             case .failure(let error):
                 self.accessError = EnterpriseCoordinator.accessError(error)
             }
         }
+    }
+
+    /// A list that shows a restriction of the selected company applies at once. Only an exact company read,
+    /// made when entering it, removes one (B-BR-EMP-171).
+    private func applyListedRestriction(_ listed: [EnterpriseContextSummary]) {
+        guard var current = active, let summary = listed.first(where: {
+            $0.organizationId == current.summary.organizationId && $0.membershipId == current.summary.membershipId
+        }), !summary.offersNewWork else { return }
+        current.summary = summary
+        current.statusObservedAtMillis = Self.nowMillis()
+        active = current
     }
 
     /// Reads current membership, confirms the device and only then enters the company.
@@ -198,6 +225,9 @@ public final class EnterpriseCoordinator: ObservableObject {
             return
         }
         leaveCompany()
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.showsCompany { return enterInterfaceTestCompany(summary, partition: partition) }
+        #endif
         let token = generation
         let client = companyClient()
         let sync = syncClient
@@ -260,12 +290,14 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
         store.save(snapshot)
         self.snapshot = snapshot
+        let confirmed = Self.nowMillis()
         active = EnterpriseActiveCompany(
             partition: snapshot.partition,
             summary: detail.summary,
             employeeId: detail.employeeId,
             enrollment: outcome.enrollment,
-            confirmedAtMillis: Self.nowMillis(),
+            confirmedAtMillis: confirmed,
+            statusObservedAtMillis: confirmed,
             locked: snapshot.locked
         )
         if !snapshot.locked {
@@ -273,6 +305,71 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
         deliverNow()
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func showInterfaceTestCompanies() {
+        contexts = InterfaceTestData.companies
+        suspendedCompanies = [InterfaceTestData.suspendedCompany]
+        contextsObservedAtMillis = Self.nowMillis()
+        contextsLoaded = true
+        accessError = nil
+    }
+
+    /// Enters the invented company and records one of each kind with the same calls the pages make.
+    private func enterInterfaceTestCompany(_ summary: EnterpriseContextSummary, partition: EnterprisePartition) {
+        let now = Self.nowMillis()
+        let held = InterfaceTestData.company(partition, received: Self.missionClock())
+        guard let enrollment = held.enrollment, store.save(held) else { return }
+        accessError = nil
+        snapshot = held
+        active = EnterpriseActiveCompany(
+            partition: partition, summary: summary, employeeId: InterfaceTestData.employeeId, enrollment: enrollment,
+            confirmedAtMillis: now, statusObservedAtMillis: now, locked: false
+        )
+        recordInterfaceTestTrip(partition, membershipId: enrollment.membershipId, kilometres: "125430", finishes: true)
+        if var past = snapshot {
+            for index in past.queue.indices {
+                past.queue[index].status = .accepted
+                past.queue[index].entityRevision = 1
+                past.queue[index].receivedAt = EnterpriseValues.formatInstant(epochMillis: now)
+            }
+            if store.save(past) { snapshot = past }
+        }
+        recordInterfaceTestTrip(partition, membershipId: enrollment.membershipId, kilometres: "125610", finishes: false)
+    }
+
+    private func recordInterfaceTestTrip(_ partition: EnterprisePartition, membershipId: String, kilometres: String, finishes: Bool) {
+        guard let asset = findAsset(InterfaceTestData.truckId), let meter = asset.meters.first,
+              let value = EnterpriseValues.parseKilometres(kilometres) else { return }
+        func reading(_ metres: Int64) -> EnterpriseMeterEvidence {
+            .reading(meterId: meter.id, segmentId: meter.segmentId, kind: meter.kind, readingId: EnterpriseValues.newId(),
+                     value: metres, modulus: meter.modulus)
+        }
+        _ = startTrip(assetId: asset.id, evidence: reading(value), departureRunId: nil)
+        guard let trip = snapshot?.openTrip else { return }
+        var form = EnterpriseFuelingFormInput()
+        form.product = .dieselS10
+        form.quantity = "180"
+        form.paid = "1105"
+        form.fill = .full
+        form.payment = .fuelCard
+        form.place = "Posto Exemplo Centro"
+        _ = submitFueling(partition: partition, membershipId: membershipId, assetId: asset.id, form: form,
+                          evidence: reading(value + 42_000), receipt: nil, linkedTripId: trip.id)
+        if let toll = EnterpriseExpenseValues.entry(category: "TOLL", payer: .employee, paid: "24,80", company: "24,80") {
+            _ = submitExpense(partition: partition, membershipId: membershipId, assetId: asset.id, values: toll, linkedTripId: trip.id)
+        }
+        if finishes, let binding = returnChecklistBinding(tripId: trip.id) {
+            _ = finishTrip(evidence: reading(value + 96_000), tripId: trip.id, returnRunId: nil, expectedBinding: binding)
+            return
+        }
+        _ = recordTripEvent(tripId: trip.id, type: .stop, text: "Entrega na filial", expectedPartition: partition)
+        if let report = EnterpriseIncidentDraft(kind: .damage, details: "Retrovisor direito trincado", location: nil, blocksUse: false) {
+            _ = reportIncident(tripId: trip.id, draft: report, expectedPartition: partition)
+        }
+        _ = saveReading(assetId: asset.id, meterId: meter.id, raw: "125700", expectedPartition: partition)
+    }
+    #endif
 
     /// Back to the personal context; company work stays in its own partition.
     public func leaveCompany() {
@@ -332,7 +429,7 @@ public final class EnterpriseCoordinator: ObservableObject {
 
     // MARK: - Commands
 
-    private func makeEnvelope(_ current: EnterpriseActiveCompany, now: Int64) -> EnterpriseEnvelope {
+    func makeEnvelope(_ current: EnterpriseActiveCompany, now: Int64) -> EnterpriseEnvelope {
         EnterpriseEnvelope(
             partition: current.partition,
             membershipId: current.summary.membershipId,
@@ -342,11 +439,15 @@ public final class EnterpriseCoordinator: ObservableObject {
         )
     }
 
-    private func writableCompany() throws -> EnterpriseActiveCompany {
+    /// `finishing` admits a suspended company: a trip started before may still end (B-BR-EMP-171). The server decides again.
+    func writableCompany(finishing: Bool = false) throws -> EnterpriseActiveCompany {
         revalidate()
         guard let current = active else { throw AppValidationError(String(localized: "enterprise.context.choose_before_recording")) }
         if current.locked {
             throw AppValidationError(String(localized: "enterprise.custody.locked_new"))
+        }
+        guard finishing ? current.summary.offersFinish : current.summary.offersNewWork else {
+            throw AppValidationError(EnterpriseStatusLabels.title(current.summary.status))
         }
         return current
     }
@@ -596,7 +697,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         expectedBinding: EnterpriseReturnChecklistBinding
     ) -> Result<Void, AppValidationError> {
         do {
-            let current = try writableCompany()
+            let current = try writableCompany(finishing: true)
             guard let trip = snapshot?.openTrip, trip.id == tripId,
                   returnChecklistBinding(tripId: trip.id) == expectedBinding else {
                 throw AppValidationError(String(localized: "enterprise.trip.none_open"))
@@ -687,19 +788,20 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
     }
 
-    /// A vehicle may have at most one usable open trip. A missing or ambiguous start leaves costs independent.
-    func costTrip(assetId: String?, partition: EnterprisePartition, membershipId: String) -> EnterpriseTripRecord? {
+    /// The open trip of this vehicle and its latest finished ones (B-BR-EMP-638). A missing start leaves costs independent.
+    func costTrips(assetId: String?, partition: EnterprisePartition, membershipId: String) -> [EnterpriseTripRecord] {
         guard let active, !active.locked, active.partition == partition, partition.accountId == accountId,
               partition.origin == origin, active.summary.membershipId == membershipId,
               let held = snapshot, held.partition == partition, held.membershipId == membershipId,
-              held.enrollment == active.enrollment, let employee = active.employeeId, let assetId else { return nil }
-        let choices = held.costTrips(assetId: assetId, employeeId: employee)
-        return choices.count == 1 ? choices.first : nil
+              held.enrollment == active.enrollment, let employee = active.employeeId, let assetId else { return [] }
+        return held.offeredCostTrips(assetId: assetId, employeeId: employee)
     }
 
+    /// The choice is checked again at save, also when newer finished trips pushed it out of the offered list.
     private func checkCostTrip(_ id: String?, assetId: String, company: EnterpriseActiveCompany) throws {
         guard let id else { return }
-        guard costTrip(assetId: assetId, partition: company.partition, membershipId: company.summary.membershipId)?.id == id else {
+        guard let held = snapshot, held.partition == company.partition, let employee = company.employeeId,
+              held.costTrips(assetId: assetId, employeeId: employee).contains(where: { $0.id == id }) else {
             throw AppValidationError(String(localized: "android.enterprise_cost_trip_changed"))
         }
     }
@@ -760,7 +862,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                 envelope: makeEnvelope(current, now: now), fuelingId: id, input: input, linkedTripId: linkedTripId
             )
             let attachment = try receipt.map {
-                try prepareCostReceipt($0, partition: partition, operation: operation)
+                try prepareReceipt($0, partition: partition, operation: operation, targetKind: "FUELING", targetId: operation.entityId)
             }
             let label = Self.assetLabel(asset)
             do {
@@ -788,31 +890,74 @@ public final class EnterpriseCoordinator: ObservableObject {
     ) -> Result<Void, AppValidationError> {
         do {
             let current = try writableCompany()
-            guard current.partition == partition, current.summary.membershipId == membershipId,
-                  partition.accountId == accountId, partition.origin == origin, current.enrollment.membershipId == membershipId,
-                  var held = snapshot, !held.locked, held.partition == partition,
-                  held.membershipId == membershipId, held.enrollment == current.enrollment,
-                  let owner = held.queue.first(where: { $0.id == operationId && $0.kind == kind }),
+            let held = try photoSnapshot(current, partition: partition, membershipId: membershipId)
+            guard let owner = held.queue.first(where: { $0.id == operationId && $0.kind == kind }),
                   owner.status != .rejected, ownsCost(owner, company: current) else {
                 throw AppValidationError(String(localized: "android.enterprise_receipts_local_unknown_record"))
             }
-            var attachment = try prepareCostReceipt(bytes, partition: partition, operation: owner.operation)
-            if owner.status.isReceived && !owner.holdsOrphanCost { attachment.status = .pending }
-            held.attachments.append(attachment)
-            guard store.save(held) else {
-                store.deleteReceipt(partition: partition, documentId: attachment.documentId)
-                throw AppValidationError(String(localized: "android.enterprise_receipts_local_invalid"))
-            }
-            snapshot = held
-            deliverNow()
+            try savePhoto(bytes, owner: owner, targetKind: kind == .expense ? "EXPENSE" : "FUELING",
+                          targetId: owner.operation.entityId, in: held)
             return .success(())
         } catch {
             return .failure(Self.validation(error))
         }
     }
 
-    private func prepareCostReceipt(
-        _ receipt: Data, partition: EnterprisePartition, operation: EnterpriseSealedOperation
+    /// A photo of a departure or final reading, or of a reported problem (EMP-DOC-004, B-BR-EMP-372).
+    func attachTripPhoto(
+        _ bytes: Data, operationId: String, partition: EnterprisePartition, membershipId: String
+    ) -> Result<Void, AppValidationError> {
+        do {
+            let current = try writableCompany()
+            let held = try photoSnapshot(current, partition: partition, membershipId: membershipId)
+            guard let owner = held.queue.first(where: { $0.id == operationId }) else {
+                throw AppValidationError(String(localized: "android.enterprise_receipts_local_unknown_record"))
+            }
+            if let readingId = held.readingPhotoTarget(operationId) {
+                try savePhoto(bytes, owner: owner, targetKind: "METER_READING", targetId: readingId, in: held)
+            } else if held.admitsIncidentPhoto(operationId) {
+                try savePhoto(bytes, owner: owner, targetKind: EnterpriseIncidentOperations.attachmentTarget,
+                              targetId: owner.operation.entityId, in: held)
+            } else {
+                throw AppValidationError(String(localized: "android.enterprise_receipts_local_unknown_record"))
+            }
+            return .success(())
+        } catch {
+            return .failure(Self.validation(error))
+        }
+    }
+
+    private func photoSnapshot(
+        _ current: EnterpriseActiveCompany, partition: EnterprisePartition, membershipId: String
+    ) throws -> EnterprisePartitionSnapshot {
+        guard current.partition == partition, current.summary.membershipId == membershipId,
+              partition.accountId == accountId, partition.origin == origin, current.enrollment.membershipId == membershipId,
+              let held = snapshot, !held.locked, held.partition == partition,
+              held.membershipId == membershipId, held.enrollment == current.enrollment else {
+            throw AppValidationError(String(localized: "android.enterprise_receipts_local_unknown_record"))
+        }
+        return held
+    }
+
+    private func savePhoto(
+        _ bytes: Data, owner: EnterpriseQueueItem, targetKind: String, targetId: String, in snapshot: EnterprisePartitionSnapshot
+    ) throws {
+        var held = snapshot
+        var attachment = try prepareReceipt(
+            bytes, partition: held.partition, operation: owner.operation, targetKind: targetKind, targetId: targetId
+        )
+        if owner.status.isReceived && !owner.holdsOrphanCost { attachment.status = .pending }
+        held.attachments.append(attachment)
+        guard store.save(held) else {
+            store.deleteReceipt(partition: held.partition, documentId: attachment.documentId)
+            throw AppValidationError(String(localized: "android.enterprise_receipts_local_invalid"))
+        }
+        self.snapshot = held
+        deliverNow()
+    }
+
+    private func prepareReceipt(
+        _ receipt: Data, partition: EnterprisePartition, operation: EnterpriseSealedOperation, targetKind: String, targetId: String
     ) throws -> EnterpriseAttachmentItem {
         guard !receipt.isEmpty, receipt.count <= EnterpriseAttachmentWire.maxBytes else {
             throw AppValidationError(String(localized: "android.enterprise_receipts_refused_too_large"))
@@ -837,8 +982,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         return EnterpriseAttachmentItem(
             documentId: documentId, declarationId: EnterpriseValues.newId(), linkId: EnterpriseValues.newId(),
             sha256: EnterpriseCanonicalJson.sha256Hex(receipt), bytes: Int64(receipt.count),
-            targetKind: operation.type == EnterpriseOperationBuilder.expenseSubmit ? "EXPENSE" : "FUELING",
-            targetId: operation.entityId, ownerOperationId: operation.operationId
+            targetKind: targetKind, targetId: targetId, ownerOperationId: operation.operationId
         )
     }
 
@@ -847,6 +991,11 @@ public final class EnterpriseCoordinator: ObservableObject {
         guard let current = active, !isOfflineProbe() else {
             return .failure(AppValidationError(String(localized: "enterprise.checklist.connect")))
         }
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.showsCompany {
+            return .success(InterfaceTestData.checklist(assetId: assetId, context: context, nowMillis: Self.nowMillis()))
+        }
+        #endif
         do {
             let applicable = try await companyClient().applicableChecklist(
                 organizationId: current.partition.organizationId, assetId: assetId, context: context
@@ -861,7 +1010,8 @@ public final class EnterpriseCoordinator: ObservableObject {
     public func completeChecklist(_ applicable: EnterpriseChecklistApplicable, answers: [EnterpriseChecklistAnswer?], notes: [String],
                                   acknowledged: Bool, startedAt: String) -> Result<(runId: String, outcome: EnterpriseChecklistOutcome), AppValidationError> {
         do {
-            let current = try writableCompany()
+            // A return inspection belongs to ending a trip, which a suspended company still allows.
+            let current = try writableCompany(finishing: applicable.context == "RETURN")
             guard applicable.required, let templateId = applicable.templateId, let version = applicable.version,
                   let revision = applicable.policyRevision, let mode = applicable.policyMode, notes.count == answers.count else {
                 throw AppValidationError(String(localized: "android.enterprise_checklists_none_required"))
@@ -873,7 +1023,7 @@ public final class EnterpriseCoordinator: ObservableObject {
             let responses = zip(answers, notes).map { pair -> EnterpriseOperationBuilder.ChecklistResponse in
                 EnterpriseOperationBuilder.ChecklistResponse(
                     answer: pair.0 ?? EnterpriseChecklistAnswer.ok,
-                    note: pair.0 == EnterpriseChecklistAnswer.notOk ? pair.1.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+                    note: pair.1.trimmingCharacters(in: .whitespacesAndNewlines)
                 )
             }
             let now = Self.nowMillis()
@@ -884,7 +1034,9 @@ public final class EnterpriseCoordinator: ObservableObject {
                 responses: responses, outcome: evaluation.outcome, acknowledged: evaluation.acknowledgementRequired && acknowledged
             )
             let label = findAsset(applicable.assetId).map { Self.assetLabel($0) } ?? (applicable.name ?? "")
-            try enqueue(EnterpriseQueueItem(operation: operation, kind: .checklist, summary: String(localized: "enterprise.queue.checklist", defaultValue: "Departure checklist · \(label)"),
+            try enqueue(EnterpriseQueueItem(operation: operation, kind: .checklist, summary: applicable.context == "DEPARTURE"
+                                                ? String(localized: "enterprise.queue.checklist", defaultValue: "Departure checklist · \(label)")
+                                                : "\(EnterpriseLabels.checklistContext(applicable.context)) · \(label)",
                                             createdAtMillis: now), partition: current.partition) { _ in }
             return .success((runId, evaluation.outcome))
         } catch let failure as EnterpriseChecklistFailure {
@@ -973,7 +1125,7 @@ public final class EnterpriseCoordinator: ObservableObject {
 
     func completeReturnChecklist(_ binding: EnterpriseReturnChecklistBinding, draftId: String) -> Result<Void, AppValidationError> {
         do {
-            let company = try writableCompany()
+            let company = try writableCompany(finishing: true)
             guard returnChecklistBinding(tripId: binding.tripId) == binding, let trip = snapshot?.openTrip,
                   var book = returnChecklistBook(binding), var draft = book.draft, draft.id == draftId, draft.matches(trip) else {
                 throw EnterpriseReturnChecklistError.binding
@@ -1029,7 +1181,7 @@ public final class EnterpriseCoordinator: ObservableObject {
 
     private func changeReturnChecklist(_ binding: EnterpriseReturnChecklistBinding,
                                        _ change: (inout EnterpriseReturnChecklistBook, EnterpriseTripRecord) throws -> Void) throws {
-        _ = try writableCompany()
+        _ = try writableCompany(finishing: true)
         guard returnChecklistBinding(tripId: binding.tripId) == binding, var held = snapshot, let trip = held.openTrip else {
             throw EnterpriseReturnChecklistError.binding
         }
@@ -1077,8 +1229,8 @@ public final class EnterpriseCoordinator: ObservableObject {
         return Self.validation(error)
     }
 
-    private func enqueue(_ item: EnterpriseQueueItem, partition: EnterprisePartition,
-                         update: (inout EnterprisePartitionSnapshot) -> Void) throws {
+    func enqueue(_ item: EnterpriseQueueItem, partition: EnterprisePartition,
+                 update: (inout EnterprisePartitionSnapshot) -> Void) throws {
         guard var current = snapshot, current.partition == partition else {
             throw AppValidationError(String(localized: "enterprise.context.choose_before_recording"))
         }
@@ -1122,6 +1274,9 @@ public final class EnterpriseCoordinator: ObservableObject {
     // MARK: - Delivery
 
     public func deliverNow() {
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.showsCompany { return }
+        #endif
         guard deliveryTask == nil, let current = active, !isOfflineProbe(), accountId == current.partition.accountId else { return }
         let token = UUID()
         deliveryToken = token
@@ -1471,7 +1626,9 @@ public final class EnterpriseCoordinator: ObservableObject {
             return String(localized: "android.enterprise_receipts_label_saved")
         }
         switch item.status {
-        case .waitingOwner: return String(localized: "enterprise.receipt.waiting_for_expense")
+        case .waitingOwner:
+            return item.targetKind == "EXPENSE" ? String(localized: "enterprise.receipt.waiting_for_expense")
+                : String(localized: "android.enterprise_receipts_label_saved")
         case .pending: return item.attempts == 0 ? String(localized: "enterprise.receipt.waiting") : String(localized: "enterprise.receipt.retrying", defaultValue: "Photo waiting to retry (attempts: \(item.attempts.formatted()))")
         case .delivered: return String(localized: "enterprise.receipt.delivered")
         case .refused: return String(localized: "enterprise.receipt.rejected", defaultValue: "Photo rejected · \(codeLabel(item.lastCode))")
@@ -1581,17 +1738,19 @@ extension EnterpriseCoordinator {
         )
     }
 
-    var allowsTripSubmission: Bool {
-        guard let active, !active.locked else { return false }
-        return active.summary.state == nil || active.summary.state == "ACTIVE"
-    }
+    /// A correction is new work for the company.
+    var allowsTripResubmission: Bool { active.map { !$0.locked && $0.summary.offersNewWork } ?? false }
+
+    /// The first submission ends a trip, so a suspended company still takes it.
+    var allowsTripSubmission: Bool { active.map { !$0.locked && $0.summary.offersFinish } ?? false }
 
     func markTripReady(_ binding: EnterpriseTripReviewBinding) throws {
         try saveSubmission(binding, returning: nil)
     }
 
     private func saveSubmission(_ binding: EnterpriseTripReviewBinding, returning review: EnterpriseTripAuthorReview?) throws {
-        guard tripReviewBinding(binding.tripId) == binding, allowsTripSubmission, let current = active,
+        guard tripReviewBinding(binding.tripId) == binding,
+              review == nil ? allowsTripSubmission : allowsTripResubmission, let current = active,
               var held = snapshot else { throw EnterpriseAccessError.stale }
         let now = Self.nowMillis()
         do {
@@ -1616,7 +1775,7 @@ extension EnterpriseCoordinator {
     ) async throws -> EnterpriseTripAuthorReview? {
         guard !isOfflineProbe(), tripReviewBinding(binding.tripId) == binding,
               let revision = snapshot?.acceptedTripRevision(binding.tripId),
-              !resubmit || (allowsTripSubmission && previous?.state == .returned && previous?.revision == revision &&
+              !resubmit || (allowsTripResubmission && previous?.state == .returned && previous?.revision == revision &&
                             previous?.tripId == binding.tripId) else { throw EnterpriseAccessError.stale }
         let decision = try await companyClient().tripAuthorReview(
             partition: binding.partition, tripId: binding.tripId, familyId: binding.familyId
@@ -1701,6 +1860,12 @@ extension EnterpriseCoordinator {
     func checkFuelingReview(_ binding: EnterpriseFuelingReviewBinding) async throws -> EnterpriseFuelingAuthorReview {
         try Task.checkCancellation()
         guard !isOfflineProbe(), fuelingReviewBinding(binding.operationId) == binding else { throw EnterpriseAccessError.stale }
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.showsCompany, let item = snapshot?.queue.first(where: { $0.id == binding.operationId }),
+           let fact = EnterpriseFuelingOperations.fact(item.operation, partition: binding.partition) {
+            return InterfaceTestData.returnedFueling(fact, nowMillis: Self.nowMillis())
+        }
+        #endif
         let decision = try await companyClient().fuelingAuthorReview(
             partition: binding.partition, fuelingId: binding.fuelingId, familyId: binding.familyId
         )
@@ -1740,10 +1905,7 @@ extension EnterpriseCoordinator {
         )
     }
 
-    var allowsExpenseCorrection: Bool {
-        guard let active, !active.locked else { return false }
-        return active.summary.state == nil || active.summary.state == "ACTIVE"
-    }
+    var allowsExpenseCorrection: Bool { active.map { !$0.locked && $0.summary.offersNewWork } ?? false }
 
     private func validateExpenseContext(_ binding: EnterpriseExpenseReviewBinding) throws {
         try Task.checkCancellation()

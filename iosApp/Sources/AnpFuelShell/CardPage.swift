@@ -238,6 +238,35 @@ struct ChipPicker<Value: Hashable>: View {
     }
 }
 
+/// One option of a single choice, as Android's radio rows.
+struct ChoiceRow: View {
+    @Environment(\.colorScheme) private var scheme
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            IosHaptics.lightTap()
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                AbIcon(selected ? "radio_button_checked" : "radio_button_unchecked")
+                    .foregroundStyle(selected ? AbastevoTheme.primary(scheme) : AbastevoTheme.muted(scheme))
+                Text(title)
+                    .font(.bodyLarge)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(AbastevoTheme.primary(scheme))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 /// Card that opens another page: its content on the left, Android's chevron on the right.
 struct LinkCard<Destination: View, Label: View>: View {
     @Environment(\.colorScheme) private var scheme

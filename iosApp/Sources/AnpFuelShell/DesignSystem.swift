@@ -182,6 +182,7 @@ extension ButtonStyle where Self == AbastevoButtonStyle {
     static var abastevoText: AbastevoButtonStyle { AbastevoButtonStyle(kind: .text) }
     static var abastevoWideFilled: AbastevoButtonStyle { AbastevoButtonStyle(kind: .filled, wide: true) }
     static var abastevoWideOutlined: AbastevoButtonStyle { AbastevoButtonStyle(kind: .outlined, wide: true) }
+    static var abastevoWideText: AbastevoButtonStyle { AbastevoButtonStyle(kind: .text, wide: true) }
     /// Light action on a black card.
     static var abastevoOnHero: AbastevoButtonStyle { AbastevoButtonStyle(kind: .onHero) }
 }

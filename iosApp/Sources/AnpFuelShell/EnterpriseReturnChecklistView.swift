@@ -40,17 +40,24 @@ struct EnterpriseReturnChecklistView: View {
     var body: some View {
         CardPage {
             if let binding, loadedBinding == binding {
-                PageSection {
-                    Text(trip.assetLabel).font(.titleMedium)
+                let vehicle = trip.assetLabel
+                Text(String(localized: "android.enterprise_checklists_vehicle", defaultValue: "Vehicle: \(vehicle)"))
+                FormCard {
                     if let template = draft?.applicable ?? book?.cached(assetId: trip.assetId) {
-                        if let name = template.name { Text(name) }
-                        let evaluated = Date(timeIntervalSince1970: Double(template.evaluatedAtMillis) / 1_000)
-                            .formatted(.dateTime.year().month().day().hour().minute())
-                        Text(String(localized: "enterprise.checklist.cached_on", defaultValue: "Company policy checked on \(evaluated)"))
-                            .font(.bodySmall).foregroundStyle(.secondary)
+                        if template.required {
+                            if let name = template.name { Text(name).font(.titleMedium) }
+                            let time = EnterpriseLabels.dateTime(millis: template.evaluatedAtMillis)
+                            Text(String(localized: "android.enterprise_checklists_confirmed_at", defaultValue: "Checklist confirmed by the company: \(time)"))
+                        } else {
+                            Text(String(localized: "android.enterprise_checklists_none_required")).font(.titleMedium)
+                        }
+                    } else {
+                        Text(String(localized: "android.enterprise_checklists_not_downloaded"))
                     }
                     if loading { ProgressView(String(localized: "enterprise.checklist.loading")) }
-                    if let message { Text(message).foregroundStyle(.secondary) }
+                    if let message { Text(message) }
+                    Button(String(localized: "android.enterprise_checklists_refresh")) { Task { await refresh(binding) } }
+                        .disabled(loading || enterprise.isOfflineProbe())
                 }
                 if let draft, let completed = draft.completion {
                     completionSection(completed, binding: binding)
@@ -74,7 +81,7 @@ struct EnterpriseReturnChecklistView: View {
         .pageTitle(String(localized: "enterprise.checklist.return_title"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(String(localized: "android.enterprise_trips_cancel")) { dismiss() }
+                PageBackButton { dismiss() }
             }
         }
         .task(id: binding) {
@@ -95,33 +102,36 @@ struct EnterpriseReturnChecklistView: View {
     }
 
     private func availability(binding: EnterpriseReturnChecklistBinding) -> some View {
-        PageSection {
+        Group {
             if let applicable = book?.cached(assetId: trip.assetId) {
                 if applicable.required {
                     Button(String(localized: "android.enterprise_checklists_start")) { start(binding) }
+                        .buttonStyle(.abastevoWideFilled)
                 } else {
-                    Text(String(localized: "android.enterprise_checklists_none_required"))
                     Button(String(localized: "enterprise.checklist.continue_finish")) {
                         guard self.binding == binding else { return }
                         onDone(nil)
                     }
+                    .buttonStyle(.abastevoWideFilled)
                 }
             }
-            Button(String(localized: "android.action_retry")) { Task { await refresh(binding) } }
-                .disabled(loading || enterprise.isOfflineProbe())
         }
     }
 
     @ViewBuilder
     private func answerSections(_ draft: EnterpriseReturnChecklistDraft, binding: EnterpriseReturnChecklistBinding) -> some View {
+        Text(String(format: String(localized: "android.enterprise_checklists_progress"), locale: Locale.current,
+                    draft.answers.filter { $0 != nil }.count, draft.answers.count))
+            .font(.titleMedium)
         ForEach(draft.applicable.items) { item in
             if draft.answers.indices.contains(item.position - 1), draft.notes.indices.contains(item.position - 1) {
                 answerSection(item, draft: draft, binding: binding)
             }
         }
-        PageSection {
+        Group {
             if draft.applicable.policyMode == "WARN" && hasCriticalIssue(draft) {
-                Toggle(String(localized: "enterprise.checklist.acknowledged"), isOn: Binding(
+                Text(String(localized: "android.enterprise_checklists_acknowledge_copy"))
+                Toggle(String(localized: "android.enterprise_checklists_acknowledge"), isOn: Binding(
                     get: { self.draft?.acknowledged == true }, set: { value in
                         present(enterprise.acknowledgeReturnChecklist(binding, draftId: draft.id, acknowledged: value))
                     }
@@ -131,9 +141,8 @@ struct EnterpriseReturnChecklistView: View {
                 present(enterprise.completeReturnChecklist(binding, draftId: draft.id))
             }
             .buttonStyle(.abastevoWideFilled)
-            .disabled(!noteEdits.isEmpty)
-        } footer: {
-            Text(String(localized: "android.enterprise_checklists_company_rechecks"))
+            .disabled(!noteEdits.isEmpty || draft.answers.contains { $0 == nil })
+            Text(String(localized: "android.enterprise_checklists_company_rechecks")).font(.bodySmall)
         }
     }
 
@@ -142,53 +151,52 @@ struct EnterpriseReturnChecklistView: View {
         let offset = item.position - 1
         let answer = draft.answers[offset]
         let note = draft.notes[offset]
-        return PageSection(item.label) {
-            if item.critical {
-                Text(String(localized: "android.enterprise_checklists_critical")).foregroundStyle(AbastevoTheme.errorRed)
-            }
-            EnterpriseChecklistAnswerChips(item: item, selection: Binding(
-                get: { answer }, set: { value in
-                    let result = enterprise.updateReturnChecklist(binding, draftId: draft.id, position: item.position,
-                                                                  answer: value, note: value == nil ? "" : note)
-                    if case .success = result, value == nil { noteEdits[item.position] = nil }
-                    present(result)
-                }
-            ))
-            if let answer {
-                FormField(String(localized: "android.enterprise_checklists_note"), text: Binding(
-                    get: { noteEdits[item.position] ?? note }, set: { value in
-                        if value.unicodeScalars.count <= 140 { noteEdits[item.position] = value == note ? nil : value }
-                    }
-                ), axis: .vertical)
-                .lineLimit(2...4)
-                if let edited = noteEdits[item.position] {
-                    Button(String(localized: "android.enterprise_checklists_save_note")) {
-                        let normalized = edited.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let result = enterprise.updateReturnChecklist(binding, draftId: draft.id, position: item.position,
-                                                                      answer: answer, note: normalized)
-                        if case .success = result { noteEdits[item.position] = nil }
-                        present(result)
+        return EnterpriseChecklistQuestion(
+            item: item, answer: answer,
+            note: Binding(
+                get: { noteEdits[item.position] ?? note }, set: { value in
+                    if value.unicodeScalars.count <= EnterpriseChecklistQuestion.maxNoteScalars {
+                        noteEdits[item.position] = value == note ? nil : value
                     }
                 }
-            }
-            if item.photoOnNotOk && answer == .notOk {
-                Text(String(localized: "enterprise.checklist.photo_unavailable"))
-                    .font(.bodySmall).foregroundStyle(AbastevoTheme.warningLight)
-            }
+            ),
+            choose: { value in
+                present(enterprise.updateReturnChecklist(binding, draftId: draft.id, position: item.position, answer: value, note: note))
+            },
+            saveNote: noteSaver(item.position, answer: answer, draftId: draft.id, binding: binding)
+        )
+    }
+
+    /// Nil when there is nothing new to save for this question.
+    private func noteSaver(
+        _ position: Int, answer: EnterpriseChecklistAnswer?, draftId: String, binding: EnterpriseReturnChecklistBinding
+    ) -> (() -> Void)? {
+        guard let edited = noteEdits[position] else { return nil }
+        return {
+            let normalized = edited.trimmingCharacters(in: .whitespacesAndNewlines)
+            let result = enterprise.updateReturnChecklist(binding, draftId: draftId, position: position, answer: answer, note: normalized)
+            if case .success = result { noteEdits[position] = nil }
+            present(result)
         }
     }
 
     private func completionSection(_ completion: EnterpriseReturnChecklistCompletion, binding: EnterpriseReturnChecklistBinding) -> some View {
-        PageSection {
-            LabeledContent(String(localized: "android.enterprise_checklists_outcome_title"), value: outcome(completion.outcome))
-            if let item = queueItem {
-                Text(EnterpriseCoordinator.statusLabel(item)).foregroundStyle(.secondary)
-            }
+        FormCard {
+            Text(String(localized: "android.enterprise_checklists_outcome_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            EnterpriseOutcomeLine(outcome: completion.outcome)
+            Text(String(localized: "android.enterprise_checklists_company_rechecks"))
+            if let item = queueItem { EnterpriseSyncLines(item: item) }
             if let result = book?.serverRun {
-                LabeledContent(String(localized: "android.enterprise_checklists_server_title"), value: outcome(result.outcome))
-                if result.outcomeDiffers { Text(String(localized: "enterprise.checklist.server_changed")) }
+                Text(String(localized: "android.enterprise_checklists_server_title")).font(.titleSmall)
+                EnterpriseOutcomeLine(outcome: result.outcome)
+                if result.outcomeDiffers {
+                    Text(String(localized: "android.enterprise_checklists_recalculated")).font(.titleSmall)
+                    let device = EnterpriseLabels.checklistOutcome(completion.outcome)
+                    let company = EnterpriseLabels.checklistOutcome(result.outcome)
+                    Text(String(localized: "android.enterprise_checklists_both_outcomes", defaultValue: "On this device: \(device). Company: \(company)."))
+                }
             } else {
-                Text(String(localized: "android.enterprise_checklists_server_waiting")).foregroundStyle(.secondary)
+                Text(String(localized: "android.enterprise_checklists_server_waiting"))
             }
             if readingRun { ProgressView() }
             if let runMessage { Text(runMessage).foregroundStyle(.secondary) }
@@ -204,6 +212,7 @@ struct EnterpriseReturnChecklistView: View {
                       enterprise.returnChecklistCompletion(tripId: trip.id, runId: completion.runId) == completion else { return }
                 onDone(completion)
             }
+            .buttonStyle(.abastevoWideFilled)
             .disabled(queueItem == nil || queueItem?.status == .rejected)
         }
     }
@@ -238,13 +247,5 @@ struct EnterpriseReturnChecklistView: View {
 
     private func hasCriticalIssue(_ draft: EnterpriseReturnChecklistDraft) -> Bool {
         zip(draft.applicable.items, draft.answers).contains { $0.0.critical && $0.1 == .notOk }
-    }
-
-    private func outcome(_ value: EnterpriseChecklistOutcome) -> String {
-        switch value {
-        case .completedOk: return String(localized: "android.enterprise_checklists_outcome_ok")
-        case .completedWithIssues: return String(localized: "android.enterprise_checklists_outcome_issues")
-        case .blocking: return String(localized: "android.enterprise_checklists_outcome_blocking")
-        }
     }
 }

@@ -619,8 +619,9 @@ public enum EnterpriseChecklistRules {
 extension EnterpriseSealedOperation {
     /// Recheck the bytes held by the protected queue before using them as local authorship evidence.
     func costEnvelope(
-        partition: EnterprisePartition, enrollment: EnterpriseEnrollment
+        partition: EnterprisePartition, enrollment: EnterpriseEnrollment, revision: Int64? = nil
     ) -> [String: EnterpriseJson]? {
+        let expected: EnterpriseJson = revision.map { EnterpriseJson.int($0) } ?? EnterpriseJson.null
         guard let value = try? EnterpriseCanonicalJson.parse(
             canonical, maxBytes: EnterpriseCanonicalJson.maxOperationBytes, maxDepth: EnterpriseCanonicalJson.maxOperationDepth
         ), var fields = value.objectValue,
@@ -629,7 +630,7 @@ extension EnterpriseSealedOperation {
            fields["enrollment_id"]?.textValue == enrollment.enrollmentId,
            fields["type"]?.textValue == type, fields["operation_id"]?.textValue == operationId,
            fields["entity"]?["id"]?.textValue == entityId, fields["entity"]?["type"]?.textValue == entityType,
-           fields["entity"]?["expected_revision"] == .null, fields["schema_version"] == EnterpriseJson.int(1),
+           fields["entity"]?["expected_revision"] == expected, fields["schema_version"] == EnterpriseJson.int(1),
            fields["operation_schema"] == EnterpriseJson.int(1), fields["depends_on"] == .array([]), fields["attachments"] == .array([]),
            fields.removeValue(forKey: "payload_digest")?.textValue == payloadDigest,
            let raw = try? EnterpriseCanonicalJson.encode(.object(fields), maxDepth: EnterpriseCanonicalJson.maxOperationDepth),

@@ -13,56 +13,58 @@ struct EnterpriseFuelingsView: View {
     let membershipId: String
 
     var body: some View {
-        let held = currentSnapshot
         CardPage {
-            Group {
-                if held?.locked == false {
+            if let held = enterprise.heldSnapshot(partition, membershipId: membershipId), let active = enterprise.active {
+                EnterpriseCompanyHeader(summary: active.summary)
+                Text(String(localized: "android.enterprise_fuelings_synthetic_notice")).font(.bodySmall)
+                if enterprise.isOfflineProbe() {
+                    Text(String(localized: "android.enterprise_fuelings_send_offline"))
+                }
+                if enterprise.offersNewWork {
                     NavigationLink(String(localized: "android.enterprise_fuelings_new")) {
                         EnterpriseFuelingCapture(enterprise: enterprise, partition: partition, membershipId: membershipId)
                     }
                     .buttonStyle(.abastevoWideFilled)
+                    .accessibilityIdentifier("enterprise-fueling-new")
                 }
-                if let held {
-                    let rows = held.queue.reversed().filter { $0.kind == .fueling }
-                    if rows.isEmpty {
-                        EmptyStateCard(icon: "local_gas_station", message: String(localized: "android.enterprise_fuelings_empty"))
-                    }
-                    ForEach(rows) { row in
-                        if let fact = EnterpriseFuelingOperations.fact(row.operation, partition: partition) {
-                            LinkCard {
-                                EnterpriseFuelingDetail(enterprise: enterprise, partition: partition,
-                                                        membershipId: membershipId, operationId: row.id)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(fact.product.fieldTitle).font(.titleMedium)
-                                    Text(fact.fieldQuantity).font(.bodyMedium)
-                                    Text(EnterpriseCoordinator.statusLabel(row)).font(.bodySmall).foregroundStyle(.secondary)
-                                }
-                            }
-                        } else {
-                            Text(String(localized: "android.enterprise_fuelings_unavailable")).foregroundStyle(.secondary)
-                        }
-                    }
-                } else {
-                    Text(String(localized: "android.enterprise_fuelings_unavailable")).foregroundStyle(.secondary)
+                let rows = held.queue.reversed().filter { $0.kind == .fueling }
+                if rows.isEmpty {
+                    FormCard { Text(String(localized: "android.enterprise_fuelings_empty")) }
                 }
-            }
-            if let trip = held?.openTrip, held?.locked == false {
-                EnterpriseTripAuthorizationSection(enterprise: enterprise, tripId: trip.id)
+                ForEach(rows) { row in
+                    if let fact = EnterpriseFuelingOperations.fact(row.operation, partition: partition) {
+                        card(row, fact: fact, in: held)
+                    } else {
+                        Text(String(localized: "android.enterprise_fuelings_unavailable"))
+                    }
+                }
             } else {
-                PageSection(String(localized: "enterprise.fueling.authorization_title")) {
-                    Text(String(localized: "enterprise.fueling.authorization_no_trip")).foregroundStyle(.secondary)
-                    Text(String(localized: "enterprise.fueling.redemption_at_station")).foregroundStyle(.secondary)
-                }
+                Text(String(localized: "android.enterprise_fuelings_unavailable"))
             }
         }
         .pageTitle(String(localized: "android.enterprise_fuelings_title"))
     }
 
-    private var currentSnapshot: EnterprisePartitionSnapshot? {
-        guard enterprise.active?.partition == partition, enterprise.active?.summary.membershipId == membershipId,
-              let snapshot = enterprise.snapshot, snapshot.partition == partition else { return nil }
-        return snapshot
+    private func card(_ row: EnterpriseQueueItem, fact: EnterpriseFuelingFact, in held: EnterprisePartitionSnapshot) -> some View {
+        let changes = held.fuelingChanges(fact)
+        return FormCard(spacing: 8) {
+            Text(fact.product.fieldTitle).font(.titleMedium)
+            Text(EnterpriseLabels.dateTime(millis: row.createdAtMillis))
+            Text(fact.product.amounts(quantityMilli: changes.quantityMilli, paidCentavos: changes.paidCentavos))
+            EnterpriseSyncLines(item: row)
+            if changes.isCancelled {
+                Text(String(localized: "android.enterprise_fuelings_review_cancelled"))
+            } else if let change = changes.rows.first, !change.isAccepted {
+                Text(change.fieldTitle).font(.titleSmall)
+                EnterpriseSyncLines(item: change.item)
+            }
+            ForEach(held.attachments.filter { row.ownsFuelingReceipt($0) }) { photo in
+                Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: row.holdsOrphanCost)).font(.bodySmall)
+            }
+            NavigationLink(String(localized: "android.enterprise_fuelings_open")) {
+                EnterpriseFuelingDetail(enterprise: enterprise, partition: partition, membershipId: membershipId, operationId: row.id)
+            }
+        }
     }
 }
 
@@ -168,10 +170,10 @@ private struct EnterpriseFuelingCapture: View {
 
     @State private var form = EnterpriseFuelingFormInput()
     @State private var assetId: String?
+    @State private var warningAccepted = false
     @State private var linkedTripId: String?
     @State private var meterId: String?
     @State private var meterText = ""
-    @State private var withoutReading = false
     @State private var reason = ""
     @State private var receipt: Data?
     @State private var preparing = false
@@ -191,100 +193,23 @@ private struct EnterpriseFuelingCapture: View {
         return asset?.meters.first { $0.id == meterId }
     }
 
+    /// The products of the vehicle's tanks, or every product when the company lists none.
+    private func products(_ asset: EnterpriseReferenceAsset) -> [EnterpriseFuelingProduct] {
+        let listed = asset.products.compactMap(EnterpriseFuelingProduct.init(rawValue:))
+        return listed.isEmpty ? EnterpriseFuelingProduct.allCases : listed
+    }
+
+    private func isBlank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     var body: some View {
-        let trip = enterprise.costTrip(assetId: assetId, partition: partition, membershipId: membershipId)
-        let staleTrip = linkedTripId != nil && linkedTripId != trip?.id
         CardPage {
-            PageSection {
-                CardPicker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
-                    Text(String(localized: "android.enterprise_assets_pick_title")).tag(nil as String?)
-                    if current {
-                        ForEach(enterprise.assets) { asset in
-                            Text(EnterpriseCoordinator.assetLabel(asset)).tag(Optional(asset.id))
-                        }
-                    }
-                }
-                EnterpriseCostTripPicker(trip: trip, selected: $linkedTripId)
-                CardPicker(String(localized: "android.enterprise_fuelings_product"), selection: $form.product) {
-                    Text(String(localized: "enterprise.fueling.select_product")).tag(nil as EnterpriseFuelingProduct?)
-                    ForEach(EnterpriseFuelingProduct.allCases, id: \.rawValue) { product in
-                        Text(product.fieldTitle).tag(Optional(product))
-                    }
-                }
-                if let product = form.product {
-                    let unit = product.fieldUnit
-                    decimal(String(localized: "android.enterprise_fuelings_quantity", defaultValue: "Quantity (\(unit))"),
-                            text: $form.quantity)
-                    decimal(String(localized: "android.enterprise_fuelings_unit_price", defaultValue: "Unit price (R$ per \(unit), optional)"),
-                            text: $form.unitPrice)
-                }
-                decimal(String(localized: "android.enterprise_fuelings_paid"), text: $form.paid)
-                decimal(String(localized: "android.enterprise_fuelings_discount"), text: $form.discount)
-                CardPicker(String(localized: "android.enterprise_fuelings_fill"), selection: $form.fill) {
-                    ForEach(EnterpriseFuelingFill.allCases, id: \.rawValue) { fill in
-                        Text(fill.fieldTitle).tag(fill)
-                    }
-                }
-                if form.hasArithmeticWarning {
-                    Text(String(localized: "android.enterprise_fuelings_warning_arithmetic"))
-                        .font(.bodySmall).foregroundStyle(.secondary)
-                }
-            }
-            PageSection {
-                CardPicker(String(localized: "android.enterprise_fuelings_payer"), selection: $form.payer) {
-                    Text(String(localized: "android.enterprise_fuelings_payer_company")).tag(EnterpriseExpensePayer.company)
-                    Text(String(localized: "android.enterprise_fuelings_payer_employee")).tag(EnterpriseExpensePayer.employee)
-                }
-                CardPicker(String(localized: "android.enterprise_fuelings_payment"), selection: $form.payment) {
-                    ForEach(EnterpriseFuelingPayment.allCases, id: \.rawValue) { payment in
-                        Text(payment.fieldTitle).tag(payment)
-                    }
-                }
-                FormField(String(localized: "android.enterprise_fuelings_place"), text: $form.place)
-            }
             if let asset {
-                PageSection(String(localized: "android.enterprise_fuelings_reading")) {
-                    if asset.meters.isEmpty {
-                        Text(String(localized: "android.enterprise_fuelings_no_meter")).foregroundStyle(.secondary)
-                    } else {
-                        Toggle(String(localized: "android.enterprise_fuelings_reading_absent"), isOn: $withoutReading)
-                    }
-                    if withoutReading || asset.meters.isEmpty {
-                        FormField(String(localized: "android.enterprise_fuelings_absence_reason"), text: $reason)
-                    } else {
-                        CardPicker(String(localized: "android.enterprise_fuelings_reading"), selection: $meterId) {
-                            Text(String(localized: "enterprise.fueling.select_meter")).tag(nil as String?)
-                            ForEach(asset.meters) { meter in
-                                Text(meter.fieldTitle).tag(Optional(meter.id))
-                            }
-                        }
-                        if let meter {
-                            decimal(meter.fieldTitle, text: $meterText)
-                            if let warning = readingWarning {
-                                Text(warning.fieldTitle).font(.bodySmall).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-            PageSection(String(localized: "android.enterprise_fuelings_receipt_optional")) {
-                EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { current }
-            }
-            PageSection {
-                Button(String(localized: "android.enterprise_fuelings_save"), action: save)
-                    .buttonStyle(.abastevoWideFilled)
-                    .disabled(!current || assetId == nil || form.product == nil || preparing || staleTrip)
-                if let errorText { Text(errorText).font(.bodySmall).foregroundStyle(.secondary) }
+                fields(asset)
+            } else if current {
+                EnterpriseAssetPicker(enterprise: enterprise, onChoose: choose)
             }
         }
-        .pageTitle(String(localized: "android.enterprise_fuelings_form_title"))
-        .onChange(of: assetId) { _, _ in
-            linkedTripId = nil
-            meterId = asset?.meters.first?.id
-            meterText = ""
-            withoutReading = false
-            reason = ""
-        }
+        .pageTitle(String(localized: "android.enterprise_fuelings_title"))
         .onChange(of: current) { _, stillCurrent in
             if !stillCurrent {
                 receipt = nil
@@ -293,8 +218,98 @@ private struct EnterpriseFuelingCapture: View {
         }
     }
 
+    private func choose(_ id: String, warning: Bool) {
+        assetId = id
+        warningAccepted = warning
+        linkedTripId = nil
+        form = EnterpriseFuelingFormInput()
+        form.fill = .full
+        form.payment = .fuelCard
+        let chosen = enterprise.findAsset(id)
+        form.product = chosen.flatMap { products($0).first }
+        meterId = chosen?.meters.first?.id
+        meterText = ""
+        reason = ""
+        errorText = nil
+    }
+
+    private func fields(_ asset: EnterpriseReferenceAsset) -> some View {
+        let trips = enterprise.costTrips(assetId: asset.id, partition: partition, membershipId: membershipId)
+        let staleTrip = linkedTripId.map { id in !trips.contains { $0.id == id } } ?? false
+        return FormCard(spacing: 8) {
+            Text(String(localized: "android.enterprise_fuelings_form_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            EnterpriseChosenAsset(asset: asset, warningAccepted: warningAccepted) { assetId = nil }
+            EnterpriseCostTripPicker(trips: trips, selected: $linkedTripId)
+            Text(String(localized: "android.enterprise_fuelings_product")).font(.titleSmall)
+            ForEach(products(asset), id: \.rawValue) { product in
+                ChoiceRow(title: product.fieldTitle, selected: form.product == product) { form.product = product }
+            }
+            amounts
+            choices
+            reading(asset)
+            FormField(String(localized: "android.enterprise_fuelings_place"), text: $form.place)
+            if form.hasArithmeticWarning {
+                Text(String(localized: "android.enterprise_fuelings_warning_arithmetic"))
+            }
+            if let warning = readingWarning { Text(warning.fieldTitle) }
+            Text(String(localized: "android.enterprise_fuelings_receipt_optional")).font(.titleSmall)
+            EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { current }
+            if let errorText { Text(errorText).foregroundStyle(AbastevoTheme.errorRed) }
+            Button(String(localized: "android.enterprise_fuelings_save"), action: save)
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(!current || preparing || staleTrip || isBlank(form.quantity) || isBlank(form.paid)
+                          || isBlank(meterId == nil ? reason : meterText))
+                .accessibilityIdentifier("enterprise-fueling-save")
+            Button(String(localized: "android.enterprise_fuelings_cancel")) { dismiss() }
+                .buttonStyle(.abastevoWideText)
+        }
+    }
+
+    @ViewBuilder
+    private var amounts: some View {
+        let unit = (form.product ?? .gasolineRegular).fieldUnit
+        decimal(String(localized: "android.enterprise_fuelings_quantity", defaultValue: "Quantity (\(unit))"), text: $form.quantity)
+        decimal(String(localized: "android.enterprise_fuelings_paid"), text: $form.paid)
+        decimal(String(localized: "android.enterprise_fuelings_unit_price", defaultValue: "Unit price (R$ per \(unit), optional)"),
+                text: $form.unitPrice)
+        decimal(String(localized: "android.enterprise_fuelings_discount"), text: $form.discount)
+    }
+
+    @ViewBuilder
+    private var choices: some View {
+        Text(String(localized: "android.enterprise_fuelings_fill")).font(.titleSmall)
+        ForEach(EnterpriseFuelingFill.allCases, id: \.rawValue) { fill in
+            ChoiceRow(title: fill.fieldTitle, selected: form.fill == fill) { form.fill = fill }
+        }
+        Text(String(localized: "android.enterprise_fuelings_payer")).font(.titleSmall)
+        ForEach(EnterpriseExpensePayer.allCases, id: \.rawValue) { payer in
+            ChoiceRow(title: payer.fuelingTitle, selected: form.payer == payer) { form.payer = payer }
+        }
+        Text(String(localized: "android.enterprise_fuelings_payment")).font(.titleSmall)
+        ForEach(EnterpriseFuelingPayment.offline, id: \.rawValue) { payment in
+            ChoiceRow(title: payment.fieldTitle, selected: form.payment == payment) { form.payment = payment }
+        }
+    }
+
+    @ViewBuilder
+    private func reading(_ asset: EnterpriseReferenceAsset) -> some View {
+        Text(String(localized: "android.enterprise_fuelings_reading")).font(.titleSmall)
+        if asset.meters.isEmpty {
+            Text(String(localized: "android.enterprise_fuelings_no_meter"))
+        }
+        ForEach(asset.meters) { meter in
+            ChoiceRow(title: meter.fieldTitle, selected: meterId == meter.id) { meterId = meter.id }
+        }
+        ChoiceRow(title: String(localized: "android.enterprise_fuelings_reading_absent"), selected: meterId == nil) { meterId = nil }
+        if meterId == nil {
+            FormField(String(localized: "android.enterprise_fuelings_absence_reason"), text: $reason, axis: .vertical)
+        } else {
+            decimal(String(localized: "android.enterprise_fuelings_reading"), text: $meterText)
+        }
+    }
+
     private var readingEvidence: EnterpriseMeterEvidence? {
-        if withoutReading || asset?.meters.isEmpty == true {
+        if meterId == nil {
             return .missing(reason: reason.trimmingCharacters(in: .whitespacesAndNewlines))
         }
         guard let meter else { return nil }
@@ -362,6 +377,7 @@ private struct EnterpriseFuelingDetail: View {
     @State private var receipt: Data?
     @State private var preparing = false
     @State private var notice: String?
+    @State private var changing: EnterpriseFuelingChangeRequest?
 
     var body: some View {
         let writable = enterprise.active?.partition == partition && enterprise.active?.summary.membershipId == membershipId
@@ -371,67 +387,30 @@ private struct EnterpriseFuelingDetail: View {
         let current = entry?.status == .accepted ? enterprise.fuelingReviewBinding(operationId) : nil
         CardPage {
             if let entry, let fact = EnterpriseFuelingOperations.fact(entry.operation, partition: partition) {
-                PageSection {
-                    LabeledContent(String(localized: "android.enterprise_fuelings_product"), value: fact.product.fieldTitle)
-                    LabeledContent(String(localized: "android.enterprise_fuelings_fill"), value: fact.fill.fieldTitle)
-                    Text(fact.fieldQuantity)
-                    LabeledContent(String(localized: "android.enterprise_fuelings_paid"), value: AbastevoTheme.formatCentavos(fact.paidCentavos))
-                    if let discount = fact.discountCentavos {
-                        LabeledContent(String(localized: "android.enterprise_fuelings_discount"), value: AbastevoTheme.formatCentavos(discount))
+                let changes = snapshot?.fuelingChanges(fact)
+                let decision = changes?.current(visibleDecision(current))
+                Text(String(localized: "android.enterprise_fuelings_synthetic_notice")).font(.bodySmall)
+                if let notice { Text(notice) }
+                FormCard(spacing: 8) {
+                    EnterpriseFuelingFacts(fact: fact, item: entry)
+                    reviewLines(entry.status, current: current, decision: decision, cancelled: changes?.isCancelled == true)
+                    if let own = changes?.rows.first {
+                        EnterpriseOwnFuelingChange(row: own, product: fact.product)
                     }
-                    if let price = fact.unitPriceMilli {
-                        let value = LedgerUnits.formatScaled(price, fractionDigits: 3, locale: .current)
-                        let unit = fact.product.fieldUnit
-                        Text(String(localized: "android.enterprise_fuelings_price_value", defaultValue: "Unit price: R$ \(value) per \(unit)"))
+                    if let decision, let current, let changes, enterprise.offersNewWork {
+                        authorActions(decision, binding: current, changes: changes)
                     }
-                    if let place = fact.placeName {
-                        Text(String(localized: "android.enterprise_fuelings_place_value", defaultValue: "Place: \(place)"))
-                    }
-                    Text(EnterpriseCoordinator.statusLabel(entry))
-                    if fact.linkedTripId != nil && !entry.holdsOrphanCost {
-                        Text(String(localized: "android.enterprise_cost_trip_requested")).font(.bodySmall)
-                    }
-                }
-                reviewSection(entry.status, current: current)
-                PageSection(String(localized: "android.enterprise_fuelings_receipt_title")) {
-                    ForEach(snapshot?.attachments.filter { entry.ownsFuelingReceipt($0) } ?? []) {
-                        Text(EnterpriseCoordinator.attachmentLabel($0, orphan: entry.holdsOrphanCost))
-                    }
-                    if let snapshot, !snapshot.locked, entry.canSendFueling(attachments: snapshot.attachments) {
-                        Button(String(localized: "android.enterprise_fuelings_send_now")) {
-                            do {
-                                try enterprise.sendCostNow(entry, partition: partition, membershipId: membershipId)
-                                notice = nil
-                            } catch {
-                                notice = String(localized: "android.enterprise_fuelings_unavailable")
-                            }
-                        }
-                        .buttonStyle(.abastevoWideOutlined)
-                        .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering || reviewRequest != nil || phase != .active)
-                        .accessibilityIdentifier("enterprise-fueling-send")
-                    }
-                    if snapshot?.locked == false, entry.status != .rejected {
-                        EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { writable }
-                        if let receipt, !preparing {
-                            Button(String(localized: "android.enterprise_fuelings_add_receipt")) {
-                                switch enterprise.attachCostReceipt(receipt, kind: .fueling, operationId: operationId,
-                                                                        partition: partition, membershipId: membershipId) {
-                                case .success:
-                                    self.receipt = nil
-                                    notice = String(localized: "android.enterprise_receipts_label_saved")
-                                case .failure(let failure):
-                                    notice = failure.message
-                                }
-                            }
-                        }
-                    }
-                    if let notice { Text(notice).font(.bodySmall).foregroundStyle(.secondary) }
+                    reviewRefresh(entry.status, current: current, returned: decision?.state == .returned)
+                    receipts(entry, changes: changes, in: snapshot, writable: writable)
                 }
             } else {
-                Text(String(localized: "android.enterprise_fuelings_unavailable")).foregroundStyle(.secondary)
+                Text(String(localized: "android.enterprise_fuelings_unavailable"))
             }
         }
-        .pageTitle(String(localized: "android.enterprise_fuelings_open"))
+        .navigationDestination(item: $changing) { request in
+            EnterpriseFuelingChangeView(enterprise: enterprise, request: request)
+        }
+        .pageTitle(String(localized: "android.enterprise_fuelings_title"))
         .onDisappear { clearReview() }
         .onChange(of: phase) { _, value in
             if value != .active { clearReview() }
@@ -444,49 +423,107 @@ private struct EnterpriseFuelingDetail: View {
         }
     }
 
+    /// The company's answer is shown only for the exact account, company and record that asked for it.
+    private func visibleDecision(_ current: EnterpriseFuelingReviewBinding?) -> EnterpriseFuelingAuthorReview? {
+        current != nil && current == lookup && phase == .active && reviewRequest == nil && !reviewFailed ? decision : nil
+    }
+
     @ViewBuilder
-    private func reviewSection(_ status: EnterpriseQueueStatus, current: EnterpriseFuelingReviewBinding?) -> some View {
-        let visible = current != nil && current == lookup && phase == .active && reviewRequest == nil && !reviewFailed ? decision : nil
-        PageSection {
-            Text(reviewLabel(status, state: visible?.state))
-                .font(.titleMedium)
-                .accessibilityIdentifier("enterprise-fueling-review")
-            if let visible, let time = EnterpriseValues.parseInstantMillis(visible.recordedAt) {
-                Text(String(format: String(localized: "android.enterprise_trips_review_recorded"),
-                            locale: Locale.current, visible.revision, EnterpriseLabels.dateTime(millis: time)))
-                    .font(.bodyMedium).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("enterprise-fueling-review-version")
-                if !visible.reason.isEmpty {
-                    Text(verbatim: String(format: String(localized: "android.enterprise_fuelings_reason"),
-                                          locale: Locale.current, visible.reason))
-                        .privacySensitive()
-                        .accessibilityIdentifier("enterprise-fueling-review-reason")
-                }
+    private func reviewLines(
+        _ status: EnterpriseQueueStatus, current: EnterpriseFuelingReviewBinding?, decision: EnterpriseFuelingAuthorReview?, cancelled: Bool
+    ) -> some View {
+        Text(cancelled ? String(localized: "android.enterprise_fuelings_review_cancelled") : reviewLabel(status, state: decision?.state))
+            .accessibilityIdentifier("enterprise-fueling-review")
+        if let decision, let time = EnterpriseValues.parseInstantMillis(decision.recordedAt) {
+            Text(String(format: String(localized: "android.enterprise_trips_review_recorded"),
+                        locale: Locale.current, decision.revision, EnterpriseLabels.dateTime(millis: time)))
+                .accessibilityIdentifier("enterprise-fueling-review-version")
+            if !decision.reason.isEmpty {
+                Text(verbatim: String(format: String(localized: "android.enterprise_fuelings_reason"),
+                                      locale: Locale.current, decision.reason))
+                    .privacySensitive()
+                    .accessibilityIdentifier("enterprise-fueling-review-reason")
             }
-            if status == .accepted {
-                if current == nil || (lookup == current && reviewFailed) {
-                    Text(String(localized: "android.enterprise_trips_review_unavailable")).foregroundStyle(.secondary)
-                } else if enterprise.isOfflineProbe() {
-                    Text(String(localized: "android.enterprise_trips_review_not_received")).foregroundStyle(.secondary)
-                }
-                if let current {
-                    if reviewRequest != nil {
-                        ProgressView(String(localized: "android.enterprise_trips_review_refresh"))
-                    } else {
-                        Button {
-                            checkReview(current)
-                        } label: {
-                            Text(String(localized: "android.enterprise_trips_review_refresh"))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.abastevoWideFilled)
-                        .disabled(enterprise.isOfflineProbe() || phase != .active)
-                        .accessibilityIdentifier("enterprise-fueling-review-refresh")
-                    }
-                }
+            if decision.revision > 1 {
+                let values = decision.values
+                Text(String(format: String(localized: "android.enterprise_fuelings_change_company_values"), locale: Locale.current, decision.revision,
+                            values.product.amounts(quantityMilli: values.quantityMilli, paidCentavos: values.paidCentavos) + " · " + values.fill.fieldTitle))
+                    .accessibilityIdentifier("enterprise-fueling-review-values")
             }
         }
-        .privacySensitive()
+    }
+
+    @ViewBuilder
+    private func authorActions(
+        _ decision: EnterpriseFuelingAuthorReview, binding: EnterpriseFuelingReviewBinding, changes: EnterpriseFuelingChanges
+    ) -> some View {
+        if changes.canCorrect(decision) {
+            Button(String(localized: "android.enterprise_fuelings_change_correct")) {
+                changing = EnterpriseFuelingChangeRequest(binding: binding, decision: decision, isCancellation: false)
+            }
+            .buttonStyle(.abastevoWideFilled)
+            .accessibilityIdentifier("enterprise-fueling-correct")
+        }
+        if changes.canCancel(decision) {
+            Button(String(localized: "android.enterprise_fuelings_change_cancel")) {
+                changing = EnterpriseFuelingChangeRequest(binding: binding, decision: decision, isCancellation: true)
+            }
+            .accessibilityIdentifier("enterprise-fueling-author-cancel")
+        }
+    }
+
+    @ViewBuilder
+    private func reviewRefresh(_ status: EnterpriseQueueStatus, current: EnterpriseFuelingReviewBinding?, returned: Bool) -> some View {
+        if status == .accepted {
+            if current == nil || (lookup == current && reviewFailed) {
+                Text(String(localized: "android.enterprise_trips_review_unavailable"))
+            } else if enterprise.isOfflineProbe() {
+                Text(String(localized: "android.enterprise_trips_review_not_received"))
+            }
+            if let current {
+                if reviewRequest != nil { ProgressView() }
+                let refresh = Button(String(localized: "android.enterprise_trips_review_refresh")) { checkReview(current) }
+                    .disabled(enterprise.isOfflineProbe() || phase != .active || reviewRequest != nil)
+                    .accessibilityIdentifier("enterprise-fueling-review-refresh")
+                // The correction is the main action while one is open.
+                if returned { refresh.buttonStyle(.abastevoWideOutlined) } else { refresh.buttonStyle(.abastevoWideFilled) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func receipts(
+        _ entry: EnterpriseQueueItem, changes: EnterpriseFuelingChanges?, in snapshot: EnterprisePartitionSnapshot?, writable: Bool
+    ) -> some View {
+        let photos = snapshot?.attachments ?? []
+        ForEach(photos.filter { entry.ownsFuelingReceipt($0) }) { photo in
+            Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: entry.holdsOrphanCost)).font(.bodySmall)
+        }
+        if snapshot?.locked == false, entry.status != .rejected, enterprise.offersNewWork {
+            Text(String(localized: "android.enterprise_fuelings_receipt_title")).font(.titleSmall)
+            EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { writable }
+            if let receipt, !preparing {
+                Button(String(localized: "android.enterprise_fuelings_add_receipt")) { attach(receipt) }
+            }
+        }
+        let waiting = changes?.rows.filter { $0.isWaiting }.map(\.id) ?? []
+        if snapshot?.locked == false, entry.canSendFueling(attachments: photos) || (!waiting.isEmpty && !entry.holdsOrphanCost) {
+            Button(String(localized: "android.enterprise_fuelings_send_now")) {
+                enterprise.sendRecordsNow([entry.id] + waiting, partition: partition, membershipId: membershipId)
+            }
+            .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering || reviewRequest != nil || phase != .active)
+            .accessibilityIdentifier("enterprise-fueling-send")
+        }
+    }
+
+    private func attach(_ photo: Data) {
+        switch enterprise.attachCostReceipt(photo, kind: .fueling, operationId: operationId, partition: partition, membershipId: membershipId) {
+        case .success:
+            receipt = nil
+            notice = String(localized: "android.enterprise_receipts_label_saved")
+        case .failure(let failure):
+            notice = failure.message
+        }
     }
 
     private func reviewLabel(_ status: EnterpriseQueueStatus, state: EnterpriseFuelingAuthorReview.State?) -> String {
@@ -620,14 +657,6 @@ struct EnterpriseCostPhotoInput: View {
     }
 }
 
-private extension EnterpriseFuelingFact {
-    var fieldQuantity: String {
-        let value = LedgerUnits.formatScaled(quantityMilli, fractionDigits: 3, locale: .current)
-        let unit = product.fieldUnit
-        return String(localized: "android.enterprise_fuelings_quantity_value", defaultValue: "\(value) \(unit)")
-    }
-}
-
 private extension EnterpriseReferenceMeter {
     var fieldTitle: String {
         switch kind {
@@ -646,7 +675,13 @@ private extension EnterpriseFuelingReadingWarning {
     }
 }
 
-private extension EnterpriseFuelingProduct {
+extension EnterpriseFuelingProduct {
+    /// Quantity and total paid on one line, as Android lists a fueling.
+    func amounts(quantityMilli: Int64, paidCentavos: Int64) -> String {
+        String(format: String(localized: "android.enterprise_fuelings_quantity_paid"), locale: Locale.current,
+               LedgerUnits.formatScaled(quantityMilli, fractionDigits: 3, locale: .current), fieldUnit, EnterpriseLabels.reais(paidCentavos))
+    }
+
     var fieldTitle: String {
         switch self {
         case .ethanol: return String(localized: "android.enterprise_fuelings_product_ethanol")
@@ -670,7 +705,7 @@ private extension EnterpriseFuelingProduct {
     }
 }
 
-private extension EnterpriseFuelingFill {
+extension EnterpriseFuelingFill {
     var fieldTitle: String {
         switch self {
         case .full: return String(localized: "android.enterprise_fuelings_fill_full")
@@ -680,7 +715,19 @@ private extension EnterpriseFuelingFill {
     }
 }
 
-private extension EnterpriseFuelingPayment {
+extension EnterpriseExpensePayer {
+    var fuelingTitle: String {
+        switch self {
+        case .company: return String(localized: "android.enterprise_fuelings_payer_company")
+        case .employee: return String(localized: "android.enterprise_fuelings_payer_employee")
+        }
+    }
+}
+
+extension EnterpriseFuelingPayment {
+    /// An agreement voucher is online only and internal stock has no mobile flow, so neither is offered (EDR-296).
+    static let offline: [EnterpriseFuelingPayment] = [.fuelCard, .creditCard, .debitCard, .pix, .cash, .supplierAccount, .other]
+
     var fieldTitle: String {
         switch self {
         case .cash: return String(localized: "android.enterprise_fuelings_payment_cash")

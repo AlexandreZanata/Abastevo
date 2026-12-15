@@ -169,12 +169,34 @@ public struct EnterpriseFuelingAuthorReview: Equatable, Sendable, CustomStringCo
         case cancelled = "CANCELLED"
     }
 
+    /// The company's current revision of the fueling in exact units.
+    public struct Values: Equatable, Sendable, CustomStringConvertible {
+        public let product: EnterpriseFuelingProduct
+        public let quantityMilli: Int64
+        public let paidCentavos: Int64
+        public let fill: EnterpriseFuelingFill
+        public var description: String { "EnterpriseFuelingAuthorReview.Values(redacted)" }
+
+        static func read(_ value: Any?) -> Self? {
+            guard let fields = value as? [String: Any],
+                  Set(fields.keys) == ["product", "unit", "quantity", "paid_centavos", "fill"],
+                  let code = fields["product"] as? String, let product = EnterpriseFuelingProduct(rawValue: code),
+                  fields["unit"] as? String == product.unit, let rawQuantity = fields["quantity"] as? String,
+                  let quantity = EnterpriseFuelingOperations.integer(rawQuantity, min: 1, max: EnterpriseFuelingOperations.maxQuantityMilli),
+                  let rawPaid = fields["paid_centavos"] as? String,
+                  let paid = EnterpriseFuelingOperations.integer(rawPaid, min: 0, max: EnterpriseValues.maxCentavos),
+                  let level = fields["fill"] as? String, let fill = EnterpriseFuelingFill(rawValue: level) else { return nil }
+            return Self(product: product, quantityMilli: quantity, paidCentavos: paid, fill: fill)
+        }
+    }
+
     public let fuelingId: String
     public let state: State
     public let revision: Int64
     public let sequence: Int64
     public let reason: String
     public let recordedAt: String
+    public let values: Values
     public var description: String { "EnterpriseFuelingAuthorReview(redacted)" }
     public var debugDescription: String { description }
 
@@ -185,7 +207,7 @@ public struct EnterpriseFuelingAuthorReview: Equatable, Sendable, CustomStringCo
             }
             return EnterpriseCompanyWire.integer(number)
         }
-        guard Set(body.keys) == ["fueling_id", "state", "revision", "sequence", "reason", "recorded_at", "data_mode"] else {
+        guard Set(body.keys) == ["fueling_id", "state", "revision", "sequence", "reason", "recorded_at", "data_mode", "values"] else {
             throw EnterpriseAccessError.unavailable
         }
         guard EnterpriseValues.isId(fuelingId), body["fueling_id"] as? String == fuelingId,
@@ -194,13 +216,13 @@ public struct EnterpriseFuelingAuthorReview: Equatable, Sendable, CustomStringCo
               let revision = counter("revision"), revision > 0,
               let sequence = counter("sequence"), sequence >= revision,
               let reason = body["reason"] as? String, let time = body["recorded_at"] as? String,
-              EnterpriseValues.isCanonicalInstant(time) else { throw EnterpriseAccessError.unavailable }
+              EnterpriseValues.isCanonicalInstant(time), let values = Values.read(body["values"]) else { throw EnterpriseAccessError.unavailable }
         if state == .returned || state == .rejected {
             guard EnterpriseValues.isValidText(reason, maxScalars: 280) else { throw EnterpriseAccessError.unavailable }
         } else if !reason.isEmpty {
             throw EnterpriseAccessError.unavailable
         }
-        return Self(fuelingId: fuelingId, state: state, revision: revision, sequence: sequence, reason: reason, recordedAt: time)
+        return Self(fuelingId: fuelingId, state: state, revision: revision, sequence: sequence, reason: reason, recordedAt: time, values: values)
     }
 
     public func canReplace(_ earlier: Self?) -> Bool {
@@ -401,7 +423,7 @@ public enum EnterpriseFuelingOperations {
         ], product, quantity, paid, fill, evidence)
     }
 
-    private static func integer(_ raw: String, min: Int64, max: Int64) -> Int64? {
+    static func integer(_ raw: String, min: Int64, max: Int64) -> Int64? {
         guard let value = Int64(raw), (min...max).contains(value), String(value) == raw else { return nil }
         return value
     }
