@@ -28,6 +28,13 @@ contract does not need any push SDK.
   notifications. Offline, it shows local alerts and the last account page it
   read, marked as not refreshed. Empty: an empty state with a link to
   notification settings.
+- Anyone can enable weekly ANP notices from the inbox, without signing in,
+  adding a vehicle, granting location access or buying Premium. Explain that
+  Android's notification permission also covers account updates. Only request
+  it after an explicit tap, never on entry or resume. After a refusal, offer
+  Android settings instead of requesting again. A muted price channel has a
+  direct channel settings action. Recheck access on return and keep imported
+  city and week notices readable regardless of delivery permission.
 
 ## B-BR-NOTIF-02 Account notification inbox (backend)
 

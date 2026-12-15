@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weekly_alert_title">Уведомления о ценах</string>
+    <string name="weekly_alert_intro">Если по новым данным ANP в вашем городе снизится средняя цена на какой-либо вид топлива, вы получите уведомление. Разрешение также действует для уведомлений аккаунта.</string>
+    <string name="weekly_alert_allow">Включить уведомления</string>
+    <string name="weekly_alert_app_blocked">Уведомления по-прежнему доступны здесь. Чтобы получать их на телефоне, разрешите уведомления от Abastevo в настройках Android.</string>
+    <string name="weekly_alert_channel_blocked">Уведомления о ценах отключены в Android. Их по-прежнему можно читать здесь.</string>
+    <string name="weekly_alert_settings">Открыть настройки Android</string>
+    <string name="weekly_alert_settings_missing">В Android откройте настройки приложения Abastevo и нажмите «Уведомления».</string>
+    <string name="weekly_alert_ready">Уведомления о ценах включены.</string>
+    <string name="notifications_just_now">Только что</string>
+</resources>
