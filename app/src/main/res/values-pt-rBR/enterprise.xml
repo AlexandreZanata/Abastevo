@@ -85,5 +85,7 @@
     <string name="enterprise_context_reconfirm">Confirmar acesso</string>
     <string name="enterprise_cost_trip_choice">Vincular à viagem iniciada em %1$s</string>
     <string name="enterprise_cost_trip_changed">Viagem indisponível. Desmarque para salvar sem vínculo.</string>
+    <string name="enterprise_cost_trip_finished">Vincular à viagem de %1$s até %2$s</string>
+    <string name="enterprise_cost_trip_earlier">Escolher uma viagem encerrada</string>
     <string name="enterprise_cost_trip_requested">Vínculo com a viagem solicitado</string>
 </resources>

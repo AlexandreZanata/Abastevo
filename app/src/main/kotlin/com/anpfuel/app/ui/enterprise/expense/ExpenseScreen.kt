@@ -387,17 +387,15 @@ private fun ExpenseFormCard(editor: ExpenseMode.Form, tripOptions: List<TripCost
     feedback: @Composable () -> Unit, onChange: () -> Unit, onCancel: () -> Unit,
     onSave: (ExpenseForm, ReceiptDraft?) -> Unit) {
     val target = editor.target
-    val trip = tripOptions.singleOrNull { it.assetId == target.choice.assetId }
+    val trips = tripOptions.filter { it.assetId == target.choice.assetId }
     val selection = editor.linkedTripId
-    val available = selection == null || selection == trip?.tripId
+    val available = selection == null || trips.any { it.tripId == selection }
     val form = if (available) editor.fields.form(selection) else null
     ExpenseCard(Modifier.testTag("enterprise-expense-form")) {
         Text(stringResource(R.string.enterprise_expenses_form_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.enterprise_expenses_asset_chosen, target.label), modifier = Modifier.testTag("enterprise-expense-chosen"))
         TextButton(onClick = onChange, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_expenses_change_asset)) }
-        CostTripPicker(trip?.takeIf { available }?.let { formatted(it.startedAt) }, selection != null, !busy) { checked ->
-            editor.linkedTripId = if (checked) trip?.tripId else null
-        }
+        CostTripPicker(trips, selection, !busy, { formatted(it) }) { editor.linkedTripId = it }
         ExpenseInputs(editor.fields)
         if (capture != null) ReceiptCaptureCard(stringResource(R.string.enterprise_expenses_receipt_optional), capture, busy,
             onSave = null, onCancel = null, editor = editor, onUsePaid = { editor.fields.paid = it })

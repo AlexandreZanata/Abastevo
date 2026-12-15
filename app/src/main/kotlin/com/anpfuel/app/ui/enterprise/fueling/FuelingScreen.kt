@@ -516,9 +516,9 @@ private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCost
     feedback: @Composable () -> Unit, warnings: (FuelingForm) -> FuelingWarnings, onChange: () -> Unit,
     onCancel: () -> Unit, onSave: (FuelingForm, ReceiptDraft?) -> Unit) {
     val target = editor.target
-    val trip = tripOptions.singleOrNull { it.assetId == target.choice.assetId }
+    val trips = tripOptions.filter { it.assetId == target.choice.assetId }
     val selection = editor.linkedTripId
-    val available = selection == null || selection == trip?.tripId
+    val available = selection == null || trips.any { it.tripId == selection }
     var product by editor.product
     var quantity by editor.quantity
     var paid by editor.paid
@@ -544,9 +544,7 @@ private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCost
         Text(stringResource(R.string.enterprise_fuelings_form_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.enterprise_fuelings_asset_chosen, target.label), modifier = Modifier.testTag("enterprise-fueling-chosen"))
         TextButton(onClick = onChange, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_fuelings_change_asset)) }
-        CostTripPicker(trip?.takeIf { available }?.let { formatted(it.startedAt) }, selection != null, !busy) { checked ->
-            editor.linkedTripId = if (checked) trip?.tripId else null
-        }
+        CostTripPicker(trips, selection, !busy, { formatted(it) }) { editor.linkedTripId = it }
         Text(stringResource(R.string.enterprise_fuelings_product), style = MaterialTheme.typography.titleSmall)
         target.products.forEach { p -> Choice(stringResource(productText(p)), product == p, "enterprise-fueling-product-${p.name}") { product = p } }
         val unit = stringResource(unitText(product.unit))

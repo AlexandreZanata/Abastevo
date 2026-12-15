@@ -8,6 +8,7 @@ import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.expense.ExpenseOperations
 import com.anpfuel.domain.enterprise.fueling.*
 import com.anpfuel.domain.enterprise.sync.*
+import com.anpfuel.domain.enterprise.trip.TripCommand
 import com.anpfuel.domain.enterprise.trip.TripOperationFact
 import com.anpfuel.domain.enterprise.trip.TripOperations
 import java.time.ZoneId
@@ -15,7 +16,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
-/** B-BR-EMP-633. The local queue references a selected, still-open trip, never an inferred overlap. */
+/** B-BR-EMP-633, B-BR-EMP-638. The local queue references a selected own trip, never an inferred overlap. */
 class EnterpriseTripCostTest {
     private class Fixture {
         val x = TripFlowFixture()
@@ -70,7 +71,7 @@ class EnterpriseTripCostTest {
         assertTrue(x.entries().getValue(alone.operationId).operation.softReferences.isEmpty())
     }
 
-    @Test fun `a trip closed after selection but before the protected write cannot receive either cost`() = runTest {
+    @Test fun `a trip cancelled after selection but before the protected write cannot receive either cost`() = runTest {
         for (fueling in listOf(false, true)) {
             val f = Fixture()
             val x = f.x
@@ -78,7 +79,7 @@ class EnterpriseTripCostTest {
             val account = x.source.account()
             val closeFirst: suspend (EnterprisePartition, EnterpriseOperation) -> Boolean = { partition, operation ->
                 x.later(5)
-                x.service.finish(account, partition, trip, x.km("184600"))
+                x.service.lifecycle(account, partition, trip, TripCommand.CANCEL, "Veículo trocado")
                 f.delivery.save(partition, operation)
             }
             val zone = { ZoneId.of("America/Cuiaba") }
@@ -89,8 +90,35 @@ class EnterpriseTripCostTest {
                     .record(account, x.a, x.choice(), f.toll(trip))
             }
             assertTrue(refused.exceptionOrNull() is EnterprisePersistenceUnavailable)
-            assertEquals(listOf(TripOperations.START, TripOperations.FINISH), x.entries().values.map { it.operation.type })
+            assertEquals(listOf(TripOperations.START, TripOperations.CANCEL), x.entries().values.map { it.operation.type })
         }
+    }
+
+    @Test fun `a toll remembered after the trip ended names that trip and the list keeps only the last finished ones`() = runTest {
+        val f = Fixture()
+        val x = f.x
+        val account = x.source.account()
+        val ended = mutableListOf<String>()
+        repeat(FINISHED_COST_TRIPS + 1) {
+            ended += f.start()
+            x.later(5)
+            x.service.finish(account, x.a.partition, ended.last(), x.km("184600"))
+            x.later(5)
+        }
+        val open = f.start()
+        val options = f.expenses.tripOptions(account, x.a)
+        assertEquals(listOf(open) + ended.drop(1).reversed(), options.map { it.tripId })
+        assertNull(options.first().finishedAt)
+        assertTrue(options.drop(1).all { requireNotNull(it.finishedAt).isAfter(it.startedAt) })
+        val toll = f.expenses.record(account, x.a, x.choice(), f.toll(ended.last()))
+        val fuel = f.fuelings.record(account, x.a, x.choice(), f.diesel(ended.last()))
+        for (saved in listOf(toll.operationId, fuel.operationId)) {
+            val operation = x.entries().getValue(saved).operation
+            assertEquals(ended.last(), operation.softReferences.single().id)
+            assertTrue(operation.dependsOn.isEmpty())
+        }
+        // The oldest finished trip is no longer offered, so a previous choice of it is refused.
+        assertTrue(runCatching { f.expenses.record(account, x.a, x.choice(), f.toll(ended.first())) }.exceptionOrNull() is TripCostUnavailable)
     }
 
     @Test fun `switching company clears the choice and a held start blocks a previous selection`() = runTest {
@@ -130,7 +158,7 @@ class EnterpriseTripCostTest {
         assertUnavailable { f.expenses.record(account, x.b, x.choice(org = x.b), f.toll(trip)) }
         assertTrue(x.entries(x.b.partition).isEmpty())
         x.later(5)
-        x.service.finish(account, x.a.partition, trip, x.km("184600"))
+        x.service.lifecycle(account, x.a.partition, trip, TripCommand.CANCEL, "Veículo trocado")
         assertTrue(f.fuelings.tripOptions(account, x.a).isEmpty())
         assertUnavailable { f.expenses.record(account, x.a, x.choice(), f.toll(trip)) }
         assertUnavailable { f.fuelings.record(account, x.a, x.choice(), f.diesel(trip)) }

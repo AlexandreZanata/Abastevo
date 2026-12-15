@@ -144,6 +144,27 @@ class EnterpriseExpensePresentationDeviceTest {
         compose.onNodeWithTag("enterprise-expense-review-reason").assertDoesNotExist()
     }
 
+    @Test fun aForgottenTollNamesAFinishedTripOnlyAfterTheDriverChoosesIt() {
+        val (calls, _) = render(state(open = false).copy(tripOptions = listOf(
+            TripCostOption(id(401), id(20), Instant.parse("2026-11-15T12:00:00Z")),
+            TripCostOption(id(403), id(20), Instant.parse("2026-11-14T08:00:00Z"), Instant.parse("2026-11-14T17:00:00Z")),
+            TripCostOption(id(404), id(21), Instant.parse("2026-11-14T08:00:00Z"), Instant.parse("2026-11-14T17:00:00Z")))), connected = false)
+        compose.onNodeWithTag("enterprise-expense-new").performClick()
+        compose.onNodeWithTag("enterprise-asset-picker-row-${id(20)}").performClick()
+        compose.onNodeWithTag("enterprise-cost-trip-${id(403)}").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-cost-trip-earlier").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-cost-trip-${id(404)}").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-cost-trip").performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithTag("enterprise-cost-trip-${id(403)}").performScrollTo().assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithTag("enterprise-cost-trip").performScrollTo().assertIsOff()
+        compose.onNodeWithTag("enterprise-expense-category-TOLL").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-expense-paid").performScrollTo().performTextInput("12,50")
+        compose.onNodeWithTag("enterprise-expense-company").performScrollTo().performTextInput("12,50")
+        compose.onNodeWithTag("enterprise-expense-payer-EMPLOYEE").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-expense-save").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(id(403), calls.saved.single().first.linkedTripId)
+    }
+
     @Test fun theFormNeedsEveryFieldSavesExactEntriesAndRefusalsSaveNothing() {
         val initial = state(open = false).copy(tripOptions = listOf(
             TripCostOption(id(401), id(20), Instant.parse("2026-11-15T12:00:00Z")),

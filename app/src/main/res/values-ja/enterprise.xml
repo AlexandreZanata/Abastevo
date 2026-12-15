@@ -85,5 +85,7 @@
     <string name="enterprise_context_reconfirm">アクセスを確認</string>
     <string name="enterprise_cost_trip_choice">%1$s に開始した運行に紐付ける</string>
     <string name="enterprise_cost_trip_changed">この運行は利用できません。チェックを外すと紐付けずに保存できます。</string>
+    <string name="enterprise_cost_trip_finished">%1$s から %2$s までの運行に紐付ける</string>
+    <string name="enterprise_cost_trip_earlier">終了した運行を選ぶ</string>
     <string name="enterprise_cost_trip_requested">運行への紐付けを申請しました</string>
 </resources>

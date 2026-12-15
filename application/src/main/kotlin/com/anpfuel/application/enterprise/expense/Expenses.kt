@@ -5,7 +5,7 @@ import com.anpfuel.application.enterprise.trip.EnterpriseTripStore
 import com.anpfuel.application.enterprise.trip.TripCostOption
 import com.anpfuel.application.enterprise.trip.TripCostUnavailable
 import com.anpfuel.application.enterprise.trip.checkCostTrip
-import com.anpfuel.application.enterprise.trip.openCostTrips
+import com.anpfuel.application.enterprise.trip.costTrips
 import com.anpfuel.application.enterprise.attachment.EnterpriseReceipts
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.attachment.ReceiptSaveRefused
@@ -108,7 +108,7 @@ class EnterpriseExpenseService(
     }
 
     suspend fun tripOptions(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary): List<TripCostOption> =
-        if (tripStore == null) emptyList() else openCostTrips(tripStore, attempt(account, context.partition), context)
+        if (tripStore == null) emptyList() else costTrips(tripStore, attempt(account, context.partition), context)
 
     suspend fun expenses(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): List<ExpenseView> {
         val attempt = attempt(account, partition)
@@ -128,7 +128,7 @@ class EnterpriseExpenseService(
         val paid = FuelingEntry.money(form.paidTotal) ?: throw ExpenseCaptureInvalid()
         val company = FuelingEntry.money(form.companyAmount) ?: throw ExpenseCaptureInvalid()
         if (form.category !in ExpenseOperations.DIRECT_CATEGORIES) throw ExpenseCaptureInvalid()
-        if (form.linkedTripId != null && openCostTrips(tripStore, attempt, context).none {
+        if (form.linkedTripId != null && costTrips(tripStore, attempt, context).none {
                 it.tripId == form.linkedTripId && it.assetId == choice.assetId
             }) throw TripCostUnavailable()
         val operationId = newId()

@@ -2,10 +2,11 @@ package com.anpfuel.application.enterprise.fueling
 
 import com.anpfuel.application.enterprise.*
 import com.anpfuel.application.enterprise.trip.EnterpriseTripStore
+import com.anpfuel.application.enterprise.trip.TripCapture
 import com.anpfuel.application.enterprise.trip.TripCostOption
 import com.anpfuel.application.enterprise.trip.TripCostUnavailable
 import com.anpfuel.application.enterprise.trip.checkCostTrip
-import com.anpfuel.application.enterprise.trip.openCostTrips
+import com.anpfuel.application.enterprise.trip.costTrips
 import com.anpfuel.application.enterprise.attachment.EnterpriseReceipts
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.attachment.ReceiptSaveRefused
@@ -15,7 +16,6 @@ import com.anpfuel.application.enterprise.queue.EnterpriseQueueProducer
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueProducerDescriptor
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueSource
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueTransaction
-import com.anpfuel.application.enterprise.trip.TripCapture
 import com.anpfuel.domain.enterprise.EnterpriseDeviceClock
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.EnterpriseValueException
@@ -152,7 +152,7 @@ class EnterpriseFuelingService(
     }
 
     suspend fun tripOptions(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary): List<TripCostOption> =
-        if (tripStore == null) emptyList() else openCostTrips(tripStore, attempt(account, context.partition), context)
+        if (tripStore == null) emptyList() else costTrips(tripStore, attempt(account, context.partition), context)
 
     suspend fun fuelings(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): List<FuelingView> {
         val attempt = attempt(account, partition)
@@ -188,7 +188,7 @@ class EnterpriseFuelingService(
         val attempt = attempt(account, partition)
         if (attempt.enrollment.target.membershipId != context.membershipId) throw EnterpriseLocalDenied()
         val input = input(context, choice, form)
-        if (form.linkedTripId != null && openCostTrips(tripStore, attempt, context).none {
+        if (form.linkedTripId != null && costTrips(tripStore, attempt, context).none {
                 it.tripId == form.linkedTripId && it.assetId == choice.assetId
             }) throw TripCostUnavailable()
         val operationId = newId()

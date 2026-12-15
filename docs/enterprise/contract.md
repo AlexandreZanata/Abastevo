@@ -8608,7 +8608,8 @@ Evidence.
   fechamento": the trip's own departure and final readings and the
   fuelings and expenses saved on this device in the trip's organization
   (its own protected partition) for the trip's vehicle, declared between the
-  trip's start and its finish (since the start while it is open). This
+  trip's start and its finish (since the start while it is open) or naming
+  this trip (B-BR-EMP-638). This
   grouping exists only on the device. It sends no inferred trip reference
   and never lists records of another vehicle, organization or account, or
   outside the interval. B-BR-EMP-633 covers a separate explicit choice
@@ -9732,6 +9733,20 @@ operator path; it does not enable anything by itself.
   each cost gets its own receipt. A valid link names one immutable cost
   origin even after a retry or an expense correction. No reference leaves
   the ordinary independent expense and fueling paths unchanged.
+
+- **B-BR-EMP-638 — Offer a finished trip for a cost remembered later.**
+  The form offers the author's open trip of the chosen vehicle and, behind one
+  action, the five trips of that vehicle that finished last on this device. A
+  cancelled trip and a trip whose start was refused or held are never offered,
+  and the protected write repeats the check. Nothing is selected for the
+  driver. The closing conference (B-BR-EMP-522) lists a cost that names a trip
+  only under that trip, whatever its time; a cost that names none keeps the
+  vehicle and interval rule.
+- **BUC-EMP-349 — Add the toll the supervisor asked for (JRN-01).** Marta
+  returns Bruno's trip because the toll is missing. Bruno is already on
+  another trip. He opens "Despesas", records R$ 12,50, chooses the finished
+  trip and resubmits it. The toll appears in that trip's conference and
+  reaches the company linked to it once.
 
 ### Company-approved help with card import exceptions (JRN-13)
 

@@ -85,5 +85,7 @@
     <string name="enterprise_context_reconfirm">Zugriff bestätigen</string>
     <string name="enterprise_cost_trip_choice">Mit der am %1$s begonnenen Fahrt verknüpfen</string>
     <string name="enterprise_cost_trip_changed">Fahrt nicht verfügbar. Entfernen Sie das Häkchen, um ohne Verknüpfung zu speichern.</string>
+    <string name="enterprise_cost_trip_finished">Mit der Fahrt vom %1$s bis %2$s verknüpfen</string>
+    <string name="enterprise_cost_trip_earlier">Beendete Fahrt auswählen</string>
     <string name="enterprise_cost_trip_requested">Verknüpfung mit der Fahrt angefordert</string>
 </resources>

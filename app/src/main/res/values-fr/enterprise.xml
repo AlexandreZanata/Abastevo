@@ -85,5 +85,7 @@
     <string name="enterprise_context_reconfirm">Confirmer l’accès</string>
     <string name="enterprise_cost_trip_choice">Associer au trajet commencé le %1$s</string>
     <string name="enterprise_cost_trip_changed">Trajet indisponible. Décochez pour enregistrer sans association.</string>
+    <string name="enterprise_cost_trip_finished">Associer au trajet du %1$s au %2$s</string>
+    <string name="enterprise_cost_trip_earlier">Choisir un trajet terminé</string>
     <string name="enterprise_cost_trip_requested">Association au trajet demandée</string>
 </resources>
