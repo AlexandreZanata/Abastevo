@@ -132,7 +132,7 @@ The organic growth and multilingual items follow
 
 ## Growth and subscriptions
 
-- **Play art and full description (after the release with the Home savings card).** Upload the [phone kit](docs/store/README.md#photographic-phone-kit-for-portuguese-brazil) and the full description from the [listing](docs/store/play-store-listing.md), and label the images with AI scenes in the Console's AI declaration. Then watch listing visitors and conversion for two weeks before the next change.
+- **Play art and full description (after the release with the Home savings card).** Upload the [phone and tablet kit](docs/store/README.md#photographic-kit-for-portuguese-brazil) and the full description from the [listing](docs/store/play-store-listing.md), and label the images with AI scenes in the Console's AI declaration. Then watch listing visitors and conversion for two weeks before the next change.
 - **Console declarations that block updates (owner).** Answer the precise-location declaration before 28 Jan 2027. Replace the published "no data collected" Data safety answer with the [draft](docs/store/play-readiness.md#5-data-safety-draft) checked against the released build.
 - **Open Premium to everyone.** Confirm that the API and the worker sell in the `production` billing environment, then buy, renew and cancel with an account outside the license test list. Until then only listed accounts see the plan. Activate the yearly base plan after that.
 - **Premium worth paying for (owner decision).** The only paid benefit on Android is the second and third vehicle. Decide whether the driver hub (shifts, earnings, monthly results and export), which is open to everyone today, becomes the professional Premium offer.
@@ -141,7 +141,6 @@ The organic growth and multilingual items follow
 - **See the rating card once on Play.** The app asks for it under [B-BR-REVIEW-01](docs/android/play-rating.md#check-it), but only a build installed from Play can show it.
 - **Crash reporting.** Needs a dependency, a license check and a privacy review. Until then Play Console vitals are the only source.
 - **Purchase refresh capacity.** Reconciliation takes 25 purchases per minute and a proof lasts 15 minutes. Raise the batch before active purchases pass about 300.
-- **Tablet cards in the new style.** The 7-inch and 10-inch sets still use the earlier navy design.
 
 ## Data sources
 
