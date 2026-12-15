@@ -15409,6 +15409,65 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnFuelingReviewRead
+      summary: Read the latest review result for my signed fueling
+      description: Requires the original account, membership and canonical employee. Includes a reason only for returns and rejections. No reviewer metadata or document links.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: fueling_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Server-recorded state and review sequence for the exact fueling.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseOwnFuelingReview'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read:
     post:
       tags:
@@ -51074,6 +51133,18 @@ components:
         state:
           type: string
           enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
+    EnterpriseOwnFuelingReview:
+      type: object
+      additionalProperties: false
+      required: [fueling_id, revision, sequence, state, reason, recorded_at, data_mode]
+      properties:
+        fueling_id: {type: string, format: uuid}
+        revision: {type: integer, format: int64, minimum: 1}
+        sequence: {type: integer, format: int64, minimum: 1}
+        state: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, REJECTED, RETURNED, CANCELLED]}
+        reason: {type: string}
+        recorded_at: {type: string, format: date-time}
+        data_mode: {type: string, enum: [SYNTHETIC]}
     EnterpriseFuelingReviewView:
       type: object
       additionalProperties: false

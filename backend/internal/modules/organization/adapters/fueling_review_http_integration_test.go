@@ -127,6 +127,17 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 	if rows := call(outsider, foreign+"review/list", empty, 200, "", "")["items"].([]any); len(rows) != 0 {
 		t.Fatal("foreign organization exposed a fueling")
 	}
+	mine := base + id + "/mine/read"
+	own := call(author, mine, empty, 200, "", "")
+	check("EnterpriseOwnFuelingReview", own)
+	if len(own) != 7 || own["state"] != "SUBMITTED" || own["reason"] != "" || own["sequence"] != float64(1) ||
+		own["revision"] != float64(1) || own["fueling_id"] != id || own["data_mode"] != "SYNTHETIC" {
+		t.Fatal("own result is not the current submission or includes private review metadata")
+	}
+	call(owner, mine, empty, 404, "NOT_FOUND", "")
+	call(driver, mine, empty, 404, "NOT_FOUND", "")
+	call(outsider, foreign+id+"/mine/read", empty, 404, "NOT_FOUND", "")
+	call(author, mine, map[string]any{"membership_id": owner.member}, 400, "MALFORMED", "")
 	path := base + id + "/review/"
 	view := call(owner, path+"read", empty, 200, "", "")
 	check("EnterpriseFuelingReviewView", view)
@@ -208,6 +219,11 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 		history[2].(map[string]any)["recorded_at"] == nil || view["state"] != "REJECTED" {
 		t.Fatal("rejection lost its evidence")
 	}
+	own = call(author, mine, empty, 200, "", "")
+	check("EnterpriseOwnFuelingReview", own)
+	if own["reason"] != reject["reason"] || own["state"] != "REJECTED" || own["sequence"] != float64(3) {
+		t.Fatal("author could not read the rejection")
+	}
 	pending := call(owner, queue, empty, 200, "", "")["items"].([]any)
 	if len(pending) != 1 || pending[0].(map[string]any)["fueling_id"] != otherID {
 		t.Fatal("decided record still pending")
@@ -224,9 +240,23 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 		Scan(&reviews, &expenses, &audits); err != nil || reviews != 3 || expenses != 1 || audits != 2 {
 		t.Fatal("review duplicated a decision, expense or audit", err)
 	}
+	returned := cmd("RETURN", 2)
+	returned["reason"] = "Conferir quantidade abastecida"
+	call(owner, base+otherID+"/review/decide", cmd("OPEN", 1), 200, "", "")
+	call(owner, base+otherID+"/review/decide", returned, 200, "", "")
+	own = call(author, base+otherID+"/mine/read", empty, 200, "", "")
+	if own["state"] != "RETURNED" || own["reason"] != returned["reason"] || own["revision"] != float64(1) || own["sequence"] != float64(3) {
+		t.Fatal("author could not distinguish a return from a rejection")
+	}
 	if _, err := x.f.Admin.Exec(t.Context(), `UPDATE company_web_sessions SET revoked_at=clock_timestamp() WHERE id=$1`, owner.session); err != nil {
 		t.Fatal(err)
 	}
 	call(owner, queue, empty, 401, "UNAUTHENTICATED", "")
 	call(owner, path+"decide", reject, 401, "UNAUTHENTICATED", "")
+	secondPath := base + otherID + "/review/decide"
+	call(owner, secondPath, cmd("OPEN", 1), 401, "UNAUTHENTICATED", "")
+	if _, err := x.f.Admin.Exec(t.Context(), `UPDATE company_web_sessions SET revoked_at=clock_timestamp() WHERE family_id=$1`, x.syncFixtureState.person.auth.Session.FamilyID); err != nil {
+		t.Fatal(err)
+	}
+	call(author, mine, empty, 401, "UNAUTHENTICATED", "")
 }

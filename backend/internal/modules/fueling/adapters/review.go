@@ -37,6 +37,7 @@ func ReviewAuditDefinitions() []audit.Definition {
 }
 
 type ReviewAuthority interface {
+	CheckOwnFuelingTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) error
 	CheckFuelingReviewTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, bool) error
 }
 
@@ -100,6 +101,49 @@ func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, act
 		return app.ReviewPage{}, err
 	}
 	return page, nil
+}
+
+// ReadOwnReview proves the own-record selector and the stored author in the
+// same tenant transaction. Being the responsible employee is not authorship.
+func (s ReviewStore) ReadOwnReview(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string) (app.OwnReview, error) {
+	if err := s.validate(scope, actor, member, fueling); err != nil {
+		return app.OwnReview{}, err
+	}
+	var result app.OwnReview
+	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+		if err := s.Authority.CheckOwnFuelingTx(ctx, tx, scope, actor, member); err != nil {
+			return err
+		}
+		queries, org := q.New(tx), scope.OrgID().String()
+		people, err := queries.FuelingReviewPeople(ctx, q.FuelingReviewPeopleParams{
+			OrgID: org, FuelingID: fueling, MembershipID: member, AccountID: actor.AccountID,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return app.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if people.AuthorAccount != actor.AccountID || people.AuthorMembership != member ||
+			people.AuthorEmployee == "" || people.AuthorEmployee != people.ReviewerEmployee {
+			return app.ErrNotFound
+		}
+		entries, view, err := reviewContext(ctx, queries, org, fueling)
+		if err != nil {
+			return err
+		}
+		last := view.History[len(view.History)-1]
+		result = app.OwnReview{ReviewStatus: last.ReviewStatus, FuelingID: fueling, Revision: entries[len(entries)-1].Revision,
+			RecordedAt: last.RecordedAt, DataMode: "SYNTHETIC"}
+		if last.Kind == review.Return || last.Kind == review.Reject {
+			result.Reason = last.Reason
+		}
+		return s.Authority.CheckOwnFuelingTx(ctx, tx, scope, actor, member)
+	})
+	if err != nil {
+		return app.OwnReview{}, err
+	}
+	return result, nil
 }
 
 func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string) (app.ReviewView, error) {

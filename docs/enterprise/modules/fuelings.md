@@ -150,9 +150,16 @@ Price reference:
 ### Company review API
 
 The company panel sends a company cookie, Origin and CSRF proof. The
-server checks current membership and `fuel.fueling.review` on each request.
+server checks current membership and `fuel.fueling.review` for the reviewer.
 The context hint controls visibility only.
 
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read` requires
+  `fuel.fueling.read` for the author's own membership. The empty request
+  returns only the fueling ID, state, revision, sequence, decision time,
+  synthetic mode and the return or rejection reason. The original account,
+  membership and current canonical employee must match. An unrelated
+  member, including an owner, cannot use this path to inspect someone
+  else's work. A sync receipt alone does not mean approval.
 - `POST /v1/orgs/{org_id}/fuelings/review/list` requires organization-wide
   coverage. Its default queue includes `SUBMITTED` and `IN_REVIEW` based on
   the latest review entry. Set `history` to true to include decided records.

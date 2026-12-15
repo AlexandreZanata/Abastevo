@@ -24,6 +24,7 @@ import (
 )
 
 const (
+	OwnReadPath     = "/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read"
 	ListReviewPath  = "/v1/orgs/{org_id}/fuelings/review/list"
 	ReadReviewPath  = "/v1/orgs/{org_id}/fuelings/{fueling_id}/review/read"
 	WriteReviewPath = "/v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide"
@@ -69,7 +70,10 @@ func (r reviewRecords) target(ctx context.Context, scope kernel.OrgScope) string
 	return chi.URLParamFromCtx(ctx, "fueling_id")
 }
 
-func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
+func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, subject access.Subject) (permissions.ResourceFacts, error) {
+	if r.policy == app.Policy(app.ReadAction) {
+		return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: subject.MembershipID(), AssignedTo: subject.MembershipID()}, nil
+	}
 	id := r.target(ctx, scope)
 	if !audit.ValidID(id) {
 		return permissions.ResourceFacts{}, access.ErrNotFound
@@ -78,8 +82,9 @@ func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, _ acc
 }
 
 func (r reviewRecords) Check(ctx context.Context, scope kernel.OrgScope, subject access.Subject, policy access.Policy, facts permissions.ResourceFacts, rules []permissions.Rule) error {
-	if scope.Validate() != nil || scope != subject.Scope() || policy != r.policy ||
-		facts.OrgID != scope.OrgID() || facts.ID != r.target(ctx, scope) || len(rules) == 0 {
+	expected, err := r.Resolve(ctx, scope, subject)
+	if err != nil || scope.Validate() != nil || scope != subject.Scope() || policy != r.policy ||
+		facts.OrgID != scope.OrgID() || facts.ID != expected.ID || facts.AssignedTo != expected.AssignedTo || len(rules) == 0 {
 		return access.ErrUnavailable
 	}
 	return nil
@@ -124,6 +129,16 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 		}); err != nil {
 		return err
 	}
+	if err := registerReview(owned, OwnReadPath, gateway, authorization, false,
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, _ reviewRequest) (any, error) {
+			view, err := service.ReadOwnReview(ctx, p.Scope, actor, p.MembershipID, id)
+			if errors.Is(err, permissions.ErrPermissionDenied) || errors.Is(err, review.ErrForbidden) {
+				return nil, orgapi.MissingPermission("fuel.fueling.read")
+			}
+			return view, mapReviewError(err)
+		}); err != nil {
+		return err
+	}
 	if err := registerReview(owned, ReadReviewPath, gateway, authorization, false,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, _ reviewRequest) (any, error) {
 			view, err := service.ReadReview(ctx, p.Scope, actor, p.MembershipID, id)
@@ -144,6 +159,9 @@ func registerReview[T orgapi.Request](router chi.Router, path string, gateway or
 	write bool, serve func(context.Context, orgapi.Principal, orgapp.CompanyActor, string, T) (any, error),
 ) error {
 	policy := app.ReviewPolicy(write)
+	if path == OwnReadPath {
+		policy = app.Policy(app.ReadAction)
+	}
 	records := reviewRecords{policy: policy, queue: path == ListReviewPath}
 	authorization.Records = records
 	return guarded.Register(router, path, gateway, orgapi.Rule{

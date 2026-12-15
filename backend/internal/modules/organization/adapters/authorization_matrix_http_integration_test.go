@@ -86,6 +86,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"agree.authorization.issue", "/fueling-authorizations/list", false, false},
 	{"data.key.manage", "/data/keys/list", true, false},
 	{"data.usage.read", "/data/usage/read", false, false},
+	{"fuel.fueling.read", "/fuelings/{fueling_id}/mine/read", false, false},
 	{"fuel.fueling.review", "/fuelings/{fueling_id}/review/read", false, false},
 	{"import.batch.run", "/integrations/connections/{connection_id}/fuel-card/preview", true, true},
 	{"integ.connection.manage", "/integrations/connections/list", false, false},
@@ -519,7 +520,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 				if cell == "-" || entry.permission == "fleet.asset.read" && strings.HasPrefix(cell, "S") || entry.permission == "doc.document.view_content" && strings.HasPrefix(cell, "S") || (entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live") && strings.HasPrefix(cell, "S") {
 					want, code, key = 403, "FORBIDDEN", entry.permission
 					denied++
-				} else if strings.HasPrefix(cell, "O") || (entry.permission == "doc.document.attach" || entry.permission == "trip.trip.start" || entry.permission == "check.incident.report" || entry.permission == "maint.request.create" || entry.permission == "exp.expense.read" || entry.permission == "exp.expense.record") && strings.HasPrefix(cell, "S") {
+				} else if strings.HasPrefix(cell, "O") || (entry.permission == "doc.document.attach" || entry.permission == "trip.trip.start" || entry.permission == "check.incident.report" || entry.permission == "maint.request.create" || entry.permission == "exp.expense.read" || entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && strings.HasPrefix(cell, "S") {
 					// A SELF attach cell covers exactly the member's own new document;
 					// a trip.trip.start cell covers the member's own mission list; a
 					// SELF report cell the member's own report list (EMP-CHECK-003).
@@ -527,7 +528,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 				} else {
 					t.Fatal("new SELF descriptor needs explicit delivered business-resource cases")
 				}
-				if entry.permission == "exp.expense.record" && want == 200 {
+				if (entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && want == 200 {
 					want, code = 404, "NOT_FOUND"
 				}
 				if entry.permission == "subs.plan.manage" && want == 200 {
@@ -640,7 +641,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 						case "self-scope":
 							// A SELF-scoped assignment still covers the member's own new
 							// document; every other representative needs ORG scope.
-							if entry.permission != "org.ownership.respond" && !(entry.permission == "doc.document.attach" && want == 201) && !(entry.permission == "trip.trip.start" && want == 200) && !(entry.permission == "check.incident.report" && want == 200) && !(entry.permission == "maint.request.create" && want == 200) && !((entry.permission == "exp.expense.read" || entry.permission == "exp.expense.record") && want == 200) {
+							if entry.permission != "org.ownership.respond" && !(entry.permission == "doc.document.attach" && want == 201) && !(entry.permission == "trip.trip.start" && want == 200) && !(entry.permission == "check.incident.report" && want == 200) && !(entry.permission == "maint.request.create" && want == 200) && !((entry.permission == "exp.expense.read" || entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && want == 200) {
 								want, code, key = 403, "FORBIDDEN", entry.permission
 							}
 						case "unit-scope":
@@ -654,7 +655,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 								want, code, key = 403, "FORBIDDEN", entry.permission
 							}
 						}
-						if entry.permission == "exp.expense.record" && want == 200 {
+						if (entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && want == 200 {
 							want, code = 404, "NOT_FOUND"
 						}
 						if entry.permission == "subs.plan.manage" && want == 200 {
@@ -733,10 +734,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 			}
 		})
 	}
-	if exercised != 570 || allowed != 224 || denied != 346 {
+	if exercised != 580 || allowed != 233 || denied != 347 {
 		t.Fatal("runtime matrix coverage drift", exercised, allowed, denied)
 	}
-	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 27 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant covers no organization-level representative nor another unit's asset", exercised, allowed, denied)
+	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 26 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant covers no organization-level representative nor another unit's asset", exercised, allowed, denied)
 }
 
 func matrixCardPreviewSource(t *testing.T, fx deviceFixtureState, router chi.Router, owner matrixPerson, base string) (string, string) {

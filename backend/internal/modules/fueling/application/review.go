@@ -82,7 +82,18 @@ type ReviewView struct {
 	SuspectedDuplicate bool               `json:"suspected_duplicate"`
 }
 
+// OwnReview deliberately omits reviewer notes, evidence and identity.
+type OwnReview struct {
+	ReviewStatus
+	FuelingID  string `json:"fueling_id"`
+	Revision   int64  `json:"revision"`
+	Reason     string `json:"reason"`
+	RecordedAt string `json:"recorded_at"`
+	DataMode   string `json:"data_mode"`
+}
+
 type ReviewService interface {
+	ReadOwnReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string) (OwnReview, error)
 	ListReviews(context.Context, kernel.OrgScope, organization.CompanyActor, string, ReviewFilter) (ReviewPage, error)
 	ReadReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string) (ReviewView, error)
 	WriteReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, ReviewInput) (ReviewStatus, bool, error)

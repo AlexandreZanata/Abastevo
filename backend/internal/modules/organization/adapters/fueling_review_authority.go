@@ -18,6 +18,15 @@ type FuelingReviewAuthority struct {
 	Structure    *ResourceStructure
 }
 
+func (g FuelingReviewAuthority) CheckOwnFuelingTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member string) error {
+	if tx == nil || g.Memberships == nil || g.Roles == nil || g.Capabilities == nil ||
+		actor.Validate() != nil || legalIdentity(scope, member) != nil {
+		return fuel.ErrUnavailable
+	}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, OwnTarget: true}
+	return guard.check(ctx, tx, scope, actor, member, member, fuel.Policy(fuel.ReadAction))
+}
+
 func (g FuelingReviewAuthority) CheckFuelingReviewTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
 	actor organization.CompanyActor, member, target string, write bool,
 ) error {
