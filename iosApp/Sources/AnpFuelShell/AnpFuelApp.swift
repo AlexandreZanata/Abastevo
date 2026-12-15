@@ -27,7 +27,7 @@ public struct AbastevoRootView: View {
         Group {
             if !viewModel.snapshot.termsAccepted {
                 TermsGateView(viewModel: viewModel)
-            } else if !viewModel.snapshot.onboardingCompleted {
+            } else if !viewModel.snapshot.onboardingCompleted && !viewModel.skippedSetup {
                 OnboardingFlowView(viewModel: viewModel)
             } else {
                 mainFourTabShell

@@ -239,7 +239,7 @@ public final class UrlSessionSignedExchange: SignedHttpExchange, @unchecked Send
     }
 }
 
-private final class RedirectRefusal: NSObject, URLSessionTaskDelegate {
+final class RedirectRefusal: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,

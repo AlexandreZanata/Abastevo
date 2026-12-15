@@ -180,6 +180,15 @@ public enum HttpClientError: Error, Equatable {
     case invalidJson
 }
 
+/// Ephemeral directory match. A nearby response is never part of a persisted station page.
+public struct NearbyStationMatch: Sendable {
+    public let stationId: String
+    public let municipalityCode: String?
+    public let state: BrazilianState?
+    public let distanceMeters: Double
+    public let hasMapPin: Bool
+}
+
 public struct StationDirectoryPage: Sendable {
     public let stations: [StationRecord]
     public let nextCursor: String?
@@ -409,6 +418,54 @@ public final class AbastevoHttpClient: AuthAccountApi {
     }
 
     // MARK: - Public Reads & Community / Signed Writes (async)
+
+    /// B-BR-LOC-02/04. No authentication, URL cache, redirect or error containing the fix.
+    public func nearbyStations(latitude: Double, longitude: Double) async throws -> [NearbyStationMatch] {
+        guard (-90...90).contains(latitude), (-180...180).contains(longitude),
+              let origin = environment.join("/v1/stations/nearby"),
+              var components = URLComponents(url: origin, resolvingAgainstBaseURL: false) else {
+            throw HttpClientError.invalidRequest
+        }
+        components.queryItems = [
+            URLQueryItem(name: "lat", value: String(latitude)),
+            URLQueryItem(name: "lon", value: String(longitude)),
+            URLQueryItem(name: "radius_m", value: "15000"),
+            URLQueryItem(name: "limit", value: "10"),
+        ]
+        guard let url = components.url else { throw HttpClientError.invalidRequest }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            let (stream, response) = try await session.bytes(for: request, delegate: RedirectRefusal())
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw HttpClientError.unavailable }
+            var data = Data()
+            for try await byte in stream {
+                guard data.count < Self.maxResponseBytes else { throw HttpClientError.oversizedResponse }
+                data.append(byte)
+            }
+            return try Self.decodeNearby(data)
+        } catch {
+            throw HttpClientError.unavailable
+        }
+    }
+
+    static func decodeNearby(_ data: Data) throws -> [NearbyStationMatch] {
+        let page = try publicDecoder().decode(StationPageWire.self, from: data)
+        guard page.items.count <= 10 else { throw HttpClientError.invalidJson }
+        return try page.items.map { row -> NearbyStationMatch in
+            guard UUID(uuidString: row.stationId) != nil, !row.displayName.isEmpty,
+                  let distance = row.distanceM, (0...15000).contains(distance) else {
+                throw HttpClientError.invalidJson
+            }
+            let hasPoint = row.coordinates.map { (-90...90).contains($0.lat) && (-180...180).contains($0.lon) } ?? false
+            return NearbyStationMatch(
+                stationId: row.stationId, municipalityCode: row.municipalityCode,
+                state: row.state.flatMap { BrazilianState(rawValue: $0) }, distanceMeters: distance,
+                hasMapPin: hasPoint && CoordinatePinTier(rawValue: row.locationQuality)?.allowsMapPin == true
+            )
+        }.sorted { $0.distanceMeters < $1.distanceMeters }
+    }
 
     public func fetchStations(in municipality: Municipality, after cursor: String? = nil) async throws -> StationDirectoryPage {
         var query = [
@@ -862,6 +919,7 @@ private struct StationWire: Decodable {
     let state: String?
     let address: Address?
     let coordinates: Coordinates?
+    let distanceM: Double?
     let locationQuality: String
 }
 

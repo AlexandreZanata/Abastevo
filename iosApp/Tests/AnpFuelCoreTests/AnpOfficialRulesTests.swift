@@ -27,6 +27,42 @@ final class AnpOfficialRulesTests: XCTestCase {
         )
     }
 
+    func testFirstLaunchHasNoAssumedCityAndLegacyChoiceSurvivesUpgrade() throws {
+        XCTAssertTrue(PersistedAppSnapshot().selectedMunicipalityCode.isEmpty)
+        let legacy = PersistedAppSnapshot(onboardingCompleted: true, selectedMunicipalityCode: city.ibgeCode)
+        let data = try JSONEncoder().encode(legacy)
+        let restored = try JSONDecoder().decode(PersistedAppSnapshot.self, from: data)
+        XCTAssertTrue(restored.onboardingCompleted)
+        XCTAssertEqual(restored.selectedMunicipalityCode, city.ibgeCode)
+        XCTAssertNil(restored.followsLatestSurvey)
+    }
+
+    func testRefreshKeepsHistoricalChoiceEvenWhenItIsTheOnlyDownload() {
+        let selected = week("2026-02-01", "2026-02-07")
+        let newer = week("2026-02-08", "2026-02-14")
+        XCTAssertFalse(AnpOfficialRules.followsLatest(false, selected: selected.id, latest: selected))
+        XCTAssertTrue(AnpOfficialRules.followsLatest(true, selected: selected.id, latest: newer))
+        XCTAssertTrue(AnpOfficialRules.followsLatest(nil, selected: selected.id, latest: selected))
+        XCTAssertFalse(AnpOfficialRules.followsLatest(nil, selected: selected.id, latest: newer))
+        XCTAssertTrue(AnpOfficialRules.followsLatest(false, selected: "", latest: nil))
+    }
+
+    func testNearbyCityRejectsBadDistanceAndDoesNotTrustResponseOrder() throws {
+        let station = #""station_id":"11111111-1111-4111-8111-111111111111","display_name":"Fixture","location_quality":"unknown","state":"MT","municipality_code":"5107925""#
+        func page(_ distances: [Int]) -> Data {
+            let rows = distances.map { "{\(station),\"distance_m\":\($0)}" }
+            return Data("{\"items\":[\(rows.joined(separator: ","))]}".utf8)
+        }
+        XCTAssertTrue(try AbastevoHttpClient.decodeNearby(page([])).isEmpty)
+        XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page([-1])))
+        XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page([15001])))
+        XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page(Array(1...11))))
+        let matches = try AbastevoHttpClient.decodeNearby(page([600, 100]))
+        XCTAssertEqual(matches.map(\.distanceMeters), [100, 600])
+        XCTAssertEqual(matches.first?.municipalityCode, city.ibgeCode)
+        XCTAssertEqual(matches.first?.state, city.state)
+    }
+
     private func average(_ product: FuelProduct, avg: Int64?, min: Int64? = nil, municipality: String = "SORRISO") -> AnpMunicipalityAverage {
         AnpMunicipalityAverage(state: .MT, municipality: municipality, product: product, stationCount: 5, unit: "R$/l", averageMilli: avg, minimumMilli: min, maximumMilli: nil)
     }

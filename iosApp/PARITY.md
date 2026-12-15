@@ -73,6 +73,13 @@ Open backend obligations are tracked in the [iOS roadmap](../ROADMAP.md#ios-app)
 
 Android references are `PhotoProofTransport`, `AnonymousProofHttpClient`, `ContributionUploadHttpClient`, `PhotoCaptureHttpClient`, `FeedbackHttpClient` and `ForumHttpClient`. Acceptance needs staging runs for registration, binding, each write route, a refused write, an offline retry, evidence upload with expiry, owner history, sign-up, key recovery and a recovery email change with delivered codes, and Sign in with Apple, including re-authentication, on a provisioned device.
 
+## B-BR-IOS-SETUP / BUC-IOS-SETUP — First survey and municipality
+
+- Follow [first launch and UC-009](../docs/product/official-prices.md). Offer the survey directly or through the optional five-page tour. Skipping the explanation goes to its final page. Skipping the import opens Explore for this session without recording completion, creating a download or requesting location. Resume a verified first survey at the city step after relaunch. Existing completed installations keep their choices.
+- Wait for an explicit dated selection before the first import. Confirm historical downloads. Ignore duplicate taps, retry the same entry after failure and advance only with locally verified averages for the requested week. An explicitly historical week remains selected across refreshes. A new installation has no assumed municipality.
+- Show the selected week with the city prompt. Manual search works from the bundled IBGE catalog without permission. For an explicit device lookup use the anonymous [nearby city rule](../docs/product/device-location.md) with a single foreground fix, no redirects, caching or stored coordinates. Refusal, invalid data and unavailable service lead to manual selection. Closing the picker returns to Explore. Download station detail for the chosen state independently of the verified averages.
+- Exercise both paths, denial, absent city, cancellation, failed writes, retry, rotation, relaunch and existing-install upgrade on Apple devices. Verify all eight languages, large Dynamic Type and VoiceOver.
+
 ## B-BR-IOS-ANP / BUC-IOS-ANP — Official survey weeks
 
 - The week list comes from the public ANP listing page. A week appears only when its block links both the weekly summary and the station detail spreadsheet. Weeks are ordered newest first.

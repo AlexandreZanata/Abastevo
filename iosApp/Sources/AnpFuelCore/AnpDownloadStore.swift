@@ -45,6 +45,11 @@ public struct AnpWeekManifest: Codable, Equatable, Identifiable, Sendable {
     public let publishedOnIso: String?
     public let operationalNote: String?
 
+    // Legacy manifests always use the original file. Write a new state to the
+    // other slot before committing its manifest, so an interrupted swap is safe.
+    var alternateStationFile: Bool?
+    var stationQuarantineCount: Int?
+
     public var id: String { week.id }
 
     public var hasStationData: Bool { stationScope != nil && stationsFileSha256 != nil }
@@ -175,7 +180,7 @@ public final class AnpDownloadStore: @unchecked Sendable {
             removeFilesLocked(weekId: weekId)
             throw AnpStoreError.writeFailed
         }
-        let manifest = AnpWeekManifest(
+        var manifest = AnpWeekManifest(
             week: entry.week,
             summarySource: summarySource,
             stationSource: stationsData == nil ? nil : stationSource,
@@ -191,11 +196,59 @@ public final class AnpDownloadStore: @unchecked Sendable {
             publishedOnIso: entry.publishedOnIso,
             operationalNote: entry.operationalNote
         )
+        manifest.stationQuarantineCount = stationsData == nil ? 0 : stations?.quarantinedRows
         var state = readStateLocked()
         state.manifests.removeAll { $0.week.id == weekId }
         state.manifests.append(manifest)
-        writeStateLocked(state)
+        do {
+            try write(encoder.encode(state), to: stateUrl())
+        } catch {
+            removeFilesLocked(weekId: weekId)
+            throw AnpStoreError.writeFailed
+        }
         return manifest
+    }
+
+    /// On first run the state is chosen *after* the national summary. Keep that
+    /// file intact if the second transfer, decoding or metadata write fails.
+    public func addStationDetail(
+        week: AnpSurveyWeekRef, detail: AnpStationImport, source: AnpSourceFileDigest, scope: BrazilianState
+    ) throws -> AnpWeekManifest {
+        guard detail.stations.allSatisfy({ $0.state == scope }) else { throw AnpStoreError.writeFailed }
+        let rows = try JSONEncoder().encode(detail.stations)
+        lock.lock()
+        defer { lock.unlock() }
+        var state = readStateLocked()
+        guard let index = state.manifests.firstIndex(where: { $0.week == week }) else { throw AnpStoreError.writeFailed }
+        let current = state.manifests[index]
+        guard verifiedLocked(averagesUrl(week.id), sha256: current.averagesFileSha256, bytes: current.averagesFileBytes) != nil else {
+            throw AnpStoreError.writeFailed
+        }
+        let alternate = current.alternateStationFile != true
+        let destination = stationsUrl(week.id, alternate: alternate)
+        let previous = stationsUrl(week.id, alternate: !alternate)
+        let summaryQuarantine = current.quarantinedRowCount - (current.stationQuarantineCount ?? 0)
+        var updated = AnpWeekManifest(
+            week: week, summarySource: current.summarySource, stationSource: source, stationScope: scope,
+            averageRowCount: current.averageRowCount, stationRowCount: detail.stations.count,
+            quarantinedRowCount: summaryQuarantine + detail.quarantinedRows,
+            averagesFileSha256: current.averagesFileSha256, averagesFileBytes: current.averagesFileBytes,
+            stationsFileSha256: AnpDigest.sha256Hex(rows), stationsFileBytes: Int64(rows.count),
+            downloadedAtEpochSeconds: current.downloadedAtEpochSeconds, publishedOnIso: current.publishedOnIso,
+            operationalNote: current.operationalNote
+        )
+        updated.alternateStationFile = alternate
+        updated.stationQuarantineCount = detail.quarantinedRows
+        state.manifests[index] = updated
+        try write(rows, to: destination)
+        do {
+            try write(JSONEncoder().encode(state), to: stateUrl())
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw AnpStoreError.writeFailed
+        }
+        try? FileManager.default.removeItem(at: previous)
+        return updated
     }
 
     /// Verified municipality averages of a week, or nil when missing or corrupt.
@@ -217,7 +270,8 @@ public final class AnpDownloadStore: @unchecked Sendable {
         defer { lock.unlock() }
         guard let manifest = readStateLocked().manifests.first(where: { $0.week.id == weekId }),
               let sha = manifest.stationsFileSha256, let bytes = manifest.stationsFileBytes else { return nil }
-        guard let data = verifiedLocked(stationsUrl(weekId), sha256: sha, bytes: bytes),
+        let file = stationsUrl(weekId, alternate: manifest.alternateStationFile == true)
+        guard let data = verifiedLocked(file, sha256: sha, bytes: bytes),
               let rows = try? JSONDecoder().decode([AnpStationWeekPrice].self, from: data) else {
             dropLocked(weekId: weekId)
             return nil
@@ -279,6 +333,7 @@ public final class AnpDownloadStore: @unchecked Sendable {
     private func removeFilesLocked(weekId: String) {
         try? FileManager.default.removeItem(at: averagesUrl(weekId))
         try? FileManager.default.removeItem(at: stationsUrl(weekId))
+        try? FileManager.default.removeItem(at: stationsUrl(weekId, alternate: true))
     }
 
     private func write(_ data: Data, to url: URL) throws {
@@ -288,7 +343,9 @@ public final class AnpDownloadStore: @unchecked Sendable {
 
     private func stateUrl() -> URL { directory.appendingPathComponent(stateFileName) }
     private func averagesUrl(_ weekId: String) -> URL { directory.appendingPathComponent("\(weekId).averages.json") }
-    private func stationsUrl(_ weekId: String) -> URL { directory.appendingPathComponent("\(weekId).stations.json") }
+    private func stationsUrl(_ weekId: String, alternate: Bool = false) -> URL {
+        directory.appendingPathComponent(weekId + (alternate ? ".alternate.stations.json" : ".stations.json"))
+    }
 
     private static func excludeFromBackup(_ url: URL) {
         var mutableUrl = url

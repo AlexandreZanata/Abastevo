@@ -8,6 +8,8 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
     public var onboardingCompleted: Bool
     public var selectedMunicipalityCode: String
     public var selectedWeekId: String
+    /// Absent on legacy snapshots. Keep the existing selection until its mode is known.
+    public var followsLatestSurvey: Bool?
     public var selectedFuel: FuelProduct
     public var localeCode: String
     public var darkThemeEnabled: Bool?
@@ -33,7 +35,7 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
     public init(
         termsAccepted: Bool = false,
         onboardingCompleted: Bool = false,
-        selectedMunicipalityCode: String = "3550308",
+        selectedMunicipalityCode: String = "",
         selectedWeekId: String = "",
         selectedFuel: FuelProduct = .gasolineRegular,
         localeCode: String = "pt-BR",

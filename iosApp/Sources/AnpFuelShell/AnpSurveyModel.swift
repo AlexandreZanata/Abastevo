@@ -35,7 +35,7 @@ public final class AnpSurveyModel: ObservableObject {
 
     let service: AnpSurveyService
     private weak var host: AppStateViewModel?
-    private var syncTask: Task<Void, Never>?
+    private var syncTask: Task<Bool, Never>?
     private var stationsLoad: Task<Void, Never>?
     private var isEvaluatingPriceDrops = false
 
@@ -64,7 +64,8 @@ public final class AnpSurveyModel: ObservableObject {
 
     /// Android `HomeUiState.isStaleVerified`: a manual check confirmed ANP has no newer week.
     public var isStaleVerified: Bool {
-        guard isStale, let verification, let displayWeek, displayWeek == latestDownloadedWeek else { return false }
+        guard isStale, let verification, let displayWeek, displayWeek == latestDownloadedWeek,
+              catalog.first == nil || catalog.first?.week == displayWeek else { return false }
         return verification.weekId == displayWeek.id
     }
 
@@ -77,6 +78,10 @@ public final class AnpSurveyModel: ObservableObject {
 
     public func manifest(for entry: AnpSurveyCatalogEntry) -> AnpWeekManifest? {
         manifests.first { $0.week == entry.week }
+    }
+
+    private var followsLatest: Bool {
+        AnpOfficialRules.followsLatest(host?.snapshot.followsLatestSurvey, selected: activeWeekId, latest: latestDownloadedWeek)
     }
 
     public var storedBytes: Int64 { manifests.reduce(0) { $0 + $1.storedBytes } }
@@ -101,12 +106,14 @@ public final class AnpSurveyModel: ObservableObject {
 
     /// Recomputes the selected city's averages and reloads the week's station rows off the main thread.
     func cityContextChanged() {
+        stationsLoad?.cancel()
         guard let city = host?.selectedMunicipality, let week = displayWeek else {
             cityAverages = []
             cityAvailability = nil
             displayStations = []
             return
         }
+        displayStations = []
         let averages = service.store.averages(weekId: week.id) ?? []
         cityAverages = AnpOfficialRules.cityAverages(averages, city: city)
         if cityAverages.isEmpty {
@@ -120,7 +127,7 @@ public final class AnpSurveyModel: ObservableObject {
         } else {
             cityAvailability = .hasData
         }
-        stationsLoad?.cancel()
+        guard displayManifest?.stationScope == city.state else { return }
         let store = service.store
         let weekId = week.id
         stationsLoad = Task { [weak self] in
@@ -148,7 +155,7 @@ public final class AnpSurveyModel: ObservableObject {
     // MARK: - Catalog and downloads
 
     public func loadCatalog() {
-        guard let host, !isLoadingCatalog else { return }
+        guard let host, !isLoadingCatalog, !isSyncing else { return }
         guard !host.isOfflineSimulation else {
             catalogError = String(localized: "anp.catalog.offline")
             return
@@ -171,14 +178,42 @@ public final class AnpSurveyModel: ObservableObject {
         }
     }
 
-    /// Selects the week as active and downloads it when needed (Android `selectWeek`).
+    /// Activate only after verifying the local rows. A failed import keeps the prior choice.
     public func select(_ entry: AnpSurveyCatalogEntry) {
-        guard !isSyncing else { return }
-        setActiveWeek(entry.week.id)
+        guard !isSyncing, !isLoadingCatalog, catalog.contains(entry) else { return }
         if manifest(for: entry) != nil {
-            notice = .alreadyDownloaded(AnpWeekText.compact(entry.week))
+            useStoredWeek(entry.week)
+            return
         }
         runSync(entry, automatic: false, activateOnSuccess: true)
+    }
+
+    func useStoredWeek(_ week: AnpSurveyWeekRef) {
+        guard !isSyncing else { return }
+        clearMessages()
+        let shouldFollow = catalog.first.map { $0.week == week } ?? (week.id == activeWeekId && followsLatest)
+        guard setActiveWeek(week.id, followsLatest: shouldFollow) else { return }
+        notice = .alreadyDownloaded(AnpWeekText.compact(week))
+        if let city = host?.selectedMunicipality { loadStationDetail(for: city) }
+    }
+
+    /// Called only after explicit confirmation in the first-run flow.
+    func importForSetup(_ entry: AnpSurveyCatalogEntry) async -> Bool {
+        guard let host, !host.snapshot.onboardingCompleted, !isLoadingCatalog,
+              !isSyncing, catalog.contains(entry) else { return false }
+        if host.isOfflineSimulation {
+            syncError = String(localized: "anp.sync.offline")
+            return false
+        }
+        runSync(entry, automatic: false, activateOnSuccess: true)
+        return await syncTask?.value == true
+    }
+
+    func loadStationDetail(for city: Municipality) {
+        guard !isSyncing, host?.isOfflineSimulation == false,
+              let week = displayWeek, let entry = catalog.first(where: { $0.week == week }),
+              service.isCurrent(entry, scope: city.state) == nil else { return }
+        runSync(entry, automatic: false, activateOnSuccess: false)
     }
 
     /// Downloads in place without changing the active week (Android `downloadWeek`).
@@ -190,7 +225,7 @@ public final class AnpSurveyModel: ObservableObject {
     public func delete(weekId: String) {
         guard syncingWeekId != weekId else { return }
         service.store.delete(weekId: weekId)
-        if activeWeekId == weekId { setActiveWeek("") }
+        if activeWeekId == weekId { _ = setActiveWeek("", followsLatest: true) }
         reloadLocal()
     }
 
@@ -226,8 +261,8 @@ public final class AnpSurveyModel: ObservableObject {
                 reloadState()
                 return
             }
-            runSync(latest, automatic: false, activateOnSuccess: activeWeekId.isEmpty || activeWeekId == latestDownloadedWeek?.id)
-            await syncTask?.value
+            runSync(latest, automatic: false, activateOnSuccess: followsLatest)
+            _ = await syncTask?.value
         } catch {
             isCheckingLatest = false
             syncError = Self.message(for: error)
@@ -236,7 +271,8 @@ public final class AnpSurveyModel: ObservableObject {
 
     /// Weekly automatic refresh on foreground, Wi-Fi only (Android periodic `SyncWorker`).
     public func automaticSyncIfDue(now: Date = Date()) {
-        guard let host, !host.isOfflineSimulation, !isSyncing, host.snapshot.termsAccepted else { return }
+        guard let host, !host.isOfflineSimulation, !isSyncing, !isLoadingCatalog,
+              host.snapshot.termsAccepted, host.snapshot.onboardingCompleted, !manifests.isEmpty else { return }
         let state = service.store.loadState()
         guard AnpOfficialRules.shouldRunAutomaticCheck(
             lastCheckEpochSeconds: state.lastCatalogCheckEpochSeconds, nowEpochSeconds: Int64(now.timeIntervalSince1970)
@@ -250,17 +286,19 @@ public final class AnpSurveyModel: ObservableObject {
             self.isCheckingLatest = false
             guard let entries = discovered, let latest = entries.first else { return }
             self.catalog = entries
-            if self.activeWeekId == latest.week.id || self.activeWeekId.isEmpty, service.isCurrent(latest, scope: scope) != nil {
+            if service.isCurrent(latest, scope: scope) != nil {
                 self.reloadState()
                 return
             }
-            self.runSync(latest, automatic: true, activateOnSuccess: true)
+            self.runSync(latest, automatic: true, activateOnSuccess: self.followsLatest)
         }
     }
 
     private func runSync(_ entry: AnpSurveyCatalogEntry, automatic: Bool, activateOnSuccess: Bool) {
         guard syncingWeekId == nil else { return }
         let scope = host?.selectedMunicipality?.state
+        let latest = entry.week == catalog.first?.week
+        notice = nil
         syncingWeekId = entry.week.id
         syncError = nil
         progress = AnpDownloadProgress(stage: .summary)
@@ -273,9 +311,12 @@ public final class AnpSurveyModel: ObservableObject {
                         self.progress = value
                     }
                 }
-                guard let self else { return }
+                try Task.checkCancellation()
+                guard let self else { return false }
                 self.finishSync()
-                if activateOnSuccess { self.setActiveWeek(entry.week.id) }
+                if activateOnSuccess, !self.setActiveWeek(entry.week.id, followsLatest: latest) {
+                    return false
+                }
                 switch outcome {
                 case .downloaded(_, let stationsFailed):
                     let label = AnpWeekText.compact(entry.week)
@@ -285,13 +326,18 @@ public final class AnpSurveyModel: ObservableObject {
                 case .alreadyDownloaded:
                     self.reloadLocal()
                 }
+                if let city = self.host?.selectedMunicipality, city.state != scope {
+                    self.loadStationDetail(for: city)
+                }
+                return true
             } catch {
-                guard let self else { return }
+                guard let self else { return false }
                 self.finishSync()
                 if !(error is CancellationError) && !automatic {
                     self.syncError = Self.message(for: error)
                 }
                 self.reloadLocal()
+                return false
             }
         }
     }
@@ -307,11 +353,23 @@ public final class AnpSurveyModel: ObservableObject {
         verification = state.verification
     }
 
-    private func setActiveWeek(_ id: String) {
-        guard let host, host.snapshot.selectedWeekId != id else { return }
-        host.snapshot.selectedWeekId = id
-        host.persist()
+    private func setActiveWeek(_ id: String, followsLatest: Bool) -> Bool {
+        guard let host else { return false }
+        guard id.isEmpty || service.store.averages(weekId: id)?.isEmpty == false else {
+            syncError = String(localized: "anp.error.read")
+            reloadLocal()
+            return false
+        }
+        var next = host.snapshot
+        next.selectedWeekId = id
+        if !id.isEmpty, host.skippedSetup { next.onboardingCompleted = true }
+        next.followsLatestSurvey = followsLatest
+        guard host.saveSelection(next) else {
+            syncError = String(localized: "anp.error.save")
+            return false
+        }
         reloadLocal()
+        return true
     }
 
     // MARK: - Price-drop alerts (UC-014 / BR-025)

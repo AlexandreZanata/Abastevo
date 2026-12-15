@@ -29,9 +29,18 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(manifest.count(f"path: {source_path}"), 2)
         self.assertEqual(len(re.findall(r"^\s*[A-F0-9]{24} /\* ibge_municipalities\.json in Resources \*/,", project, re.M)), 2)
         shell = IOS_ROOT / "Sources/AnpFuelShell"
-        for name in ("ExploreTabViews.swift", "OnboardingAndTermsViews.swift"):
-            source = (shell / name).read_text(encoding="utf-8")
-            self.assertIn("viewModel.municipalityCatalog.search(", source)
+        explore = (shell / "ExploreTabViews.swift").read_text(encoding="utf-8")
+        onboarding = (shell / "OnboardingAndTermsViews.swift").read_text(encoding="utf-8")
+        state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
+        root = (shell / "AnpFuelApp.swift").read_text(encoding="utf-8")
+        # First run and Explore share a single manual picker, including the state filter.
+        self.assertIn("finish(openPicker: true)", onboarding)
+        self.assertIn("if openPicker { activeSheet = .locationPicker }", state)
+        self.assertIn("case .locationPicker:", root)
+        self.assertIn("LocationPickerSheetView(viewModel: viewModel)", root)
+        self.assertIn("viewModel.municipalityCatalog.search(query: query, state: selectedState)", explore)
+        self.assertIn("municipalityCatalog.municipality(code: code)", state)
+        for source in (explore, onboarding, state):
             self.assertNotIn("SeedCatalog.municipalities", source)
 
     def test_public_explore_uses_real_sources_and_never_sample_prices(self):

@@ -217,8 +217,11 @@ public final class AnpSurveyService: @unchecked Sendable {
     public func discoverCatalog(automatic: Bool, now: Date = Date()) async throws -> [AnpSurveyCatalogEntry] {
         let html = try await client.fetchListingHtml(automatic: automatic)
         let catalog = AnpListingParser.parseCatalog(html: html)
-        store.mutateState { $0.lastCatalogCheckEpochSeconds = Int64(now.timeIntervalSince1970) }
-        guard !catalog.isEmpty else { throw AnpSurveyClientError.emptyCatalog }
+        guard let latest = catalog.first else { throw AnpSurveyClientError.emptyCatalog }
+        store.mutateState {
+            $0.lastCatalogCheckEpochSeconds = Int64(now.timeIntervalSince1970)
+            if $0.verification?.weekId != latest.id { $0.verification = nil }
+        }
         return catalog
     }
 
@@ -229,6 +232,22 @@ public final class AnpSurveyService: @unchecked Sendable {
         return existing.hasStationData && existing.stationScope == scope ? existing : nil
     }
 
+    private func stationDetail(
+        entry: AnpSurveyCatalogEntry, scope: BrazilianState, automatic: Bool,
+        progress: @escaping @Sendable (AnpDownloadProgress) -> Void
+    ) async throws -> (AnpStationImport, AnpSourceFileDigest) {
+        let file = try await client.downloadTable(entry.stationUrl, automatic: automatic) { received, expected in
+            progress(AnpDownloadProgress(stage: .stations, receivedBytes: received, expectedBytes: expected))
+        }
+        try Task.checkCancellation()
+        progress(AnpDownloadProgress(stage: .importing, receivedBytes: Int64(file.data.count)))
+        let detail = try await Task.detached(priority: .utility) {
+            try AnpWeekImporter.importStations(xlsx: file.data, scope: scope)
+        }.value
+        try Task.checkCancellation()
+        return (detail, file.digest)
+    }
+
     /// Downloads, verifies and imports one week. A station-detail failure keeps the
     /// imported summary (Android PARTIAL); a summary failure stores nothing.
     public func sync(
@@ -237,7 +256,15 @@ public final class AnpSurveyService: @unchecked Sendable {
         automatic: Bool,
         progress: @escaping @Sendable (AnpDownloadProgress) -> Void
     ) async throws -> AnpSyncOutcome {
-        if let existing = isCurrent(entry, scope: scope) { return .alreadyDownloaded(existing) }
+        if let existing = isCurrent(entry, scope: scope), store.averages(weekId: entry.id)?.isEmpty == false {
+            return .alreadyDownloaded(existing)
+        }
+        if let scope, store.averages(weekId: entry.id)?.isEmpty == false {
+            let (detail, source) = try await stationDetail(entry: entry, scope: scope, automatic: automatic, progress: progress)
+            progress(AnpDownloadProgress(stage: .saving))
+            let updated = try store.addStationDetail(week: entry.week, detail: detail, source: source, scope: scope)
+            return .downloaded(updated, stationsFailed: false)
+        }
         progress(AnpDownloadProgress(stage: .summary))
         let summaryFile = try await client.downloadTable(entry.summaryUrl, automatic: automatic) { received, expected in
             progress(AnpDownloadProgress(stage: .summary, receivedBytes: received, expectedBytes: expected))
@@ -254,16 +281,9 @@ public final class AnpSurveyService: @unchecked Sendable {
         var stationsFailed = false
         if let scope {
             do {
-                let stationFile = try await client.downloadTable(entry.stationUrl, automatic: automatic) { received, expected in
-                    progress(AnpDownloadProgress(stage: .stations, receivedBytes: received, expectedBytes: expected))
-                }
-                try Task.checkCancellation()
-                progress(AnpDownloadProgress(stage: .importing, receivedBytes: Int64(stationFile.data.count)))
-                let stationData = stationFile.data
-                stationImport = try await Task.detached(priority: .utility) {
-                    try AnpWeekImporter.importStations(xlsx: stationData, scope: scope)
-                }.value
-                stationDigest = stationFile.digest
+                let result = try await stationDetail(entry: entry, scope: scope, automatic: automatic, progress: progress)
+                stationImport = result.0
+                stationDigest = result.1
             } catch {
                 if Task.isCancelled { throw CancellationError() }
                 stationsFailed = true

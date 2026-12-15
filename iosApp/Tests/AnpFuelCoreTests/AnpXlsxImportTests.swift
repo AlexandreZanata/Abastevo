@@ -263,6 +263,34 @@ final class AnpXlsxImportTests: XCTestCase {
         XCTAssertEqual(store.averages(weekId: entry.week.id), [average])
         XCTAssertEqual(store.stations(weekId: entry.week.id), [station])
 
+        // First-run enrichment must never replace an unrelated or deleted survey.
+        let missing = AnpSurveyCatalogEntry(
+            week: try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-02-01", endIso: "2026-02-07")),
+            summaryUrl: entry.summaryUrl, stationUrl: entry.stationUrl
+        )
+        let stationSource = try XCTUnwrap(manifest.stationSource)
+        let detail = AnpStationImport(stations: [station], quarantinedRows: 0)
+        XCTAssertThrowsError(try store.addStationDetail(week: missing.week, detail: detail, source: stationSource, scope: .MT))
+        XCTAssertThrowsError(try store.addStationDetail(week: entry.week, detail: detail, source: stationSource, scope: .SP))
+        XCTAssertEqual(store.manifests(), [manifest])
+        _ = try store.save(
+            entry: entry, summary: AnpSummaryImport(week: entry.week, averages: [average], quarantinedRows: 1),
+            summarySource: manifest.summarySource, stations: nil, stationSource: nil, scope: nil
+        )
+        let enriched = try store.addStationDetail(week: entry.week, detail: detail, source: stationSource, scope: .MT)
+        XCTAssertEqual(enriched.summarySource, manifest.summarySource)
+        XCTAssertEqual(store.averages(weekId: entry.week.id), [average])
+        XCTAssertEqual(store.stations(weekId: entry.week.id), [station])
+
+        let swapped = try store.addStationDetail(
+            week: entry.week, detail: AnpStationImport(stations: [], quarantinedRows: 0), source: stationSource, scope: .SP
+        )
+        XCTAssertEqual(swapped.stationScope, .SP)
+        XCTAssertEqual(store.averages(weekId: entry.week.id), [average])
+        XCTAssertEqual(store.stations(weekId: entry.week.id), [])
+        XCTAssertThrowsError(try store.addStationDetail(week: entry.week, detail: detail, source: stationSource, scope: .SP))
+        XCTAssertEqual(store.manifests(), [swapped])
+
         let averagesFile = directory.appendingPathComponent("\(entry.week.id).averages.json")
         try Data("[]".utf8).write(to: averagesFile)
         XCTAssertNil(store.averages(weekId: entry.week.id), "tampered rows fail closed")

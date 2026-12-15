@@ -169,6 +169,11 @@ struct AnpSyncStatusView: View {
                     Text(String(localized: "anp.week.verified_no_update", defaultValue: "Checked \(AnpWeekText.age(since: Date(timeIntervalSince1970: TimeInterval(verification.verifiedAtEpochSeconds)))). ANP has not published a newer week."))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                    Button(String(localized: "android.action_verify_again")) {
+                        Task { await anp.manualSync() }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(anp.isSyncing)
                 } else if anp.isStale {
                     Text(String(localized: "anp.week.stale", defaultValue: "Data for \(AnpWeekText.range(week)) is out of date. Pull to refresh."))
                         .font(.caption2)
@@ -246,6 +251,8 @@ public struct WeekPickerSheetView: View {
 }
 
 struct AnpWeekPickerContent: View {
+    @State private var pending: AnpSurveyCatalogEntry?
+    @State private var downloadOnly = false
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var anp: AnpSurveyModel
 
@@ -310,6 +317,22 @@ struct AnpWeekPickerContent: View {
         .onAppear {
             if anp.catalog.isEmpty { anp.loadCatalog() }
         }
+        .historicalWeekConfirmation($pending) { entry in
+            guard anp.catalog.contains(entry), !anp.isLoadingCatalog else { return }
+            if downloadOnly { anp.download(entry) } else { anp.select(entry) }
+        }
+    }
+
+    private func request(_ entry: AnpSurveyCatalogEntry, onlyDownload: Bool = false) {
+        guard !anp.isLoadingCatalog, !anp.isSyncing, pending == nil else { return }
+        if anp.manifest(for: entry) == nil, entry != anp.catalog.first {
+            downloadOnly = onlyDownload
+            pending = entry
+        } else if onlyDownload {
+            anp.download(entry)
+        } else {
+            anp.select(entry)
+        }
     }
 
     private var groupedCatalog: [(year: Int, entries: [AnpSurveyCatalogEntry])] {
@@ -328,13 +351,7 @@ struct AnpWeekPickerContent: View {
         }
         let downloadedAt = Date(timeIntervalSince1970: TimeInterval(manifest.downloadedAtEpochSeconds))
         return Button {
-            if let entry = anp.catalog.first(where: { $0.week == manifest.week }) {
-                anp.select(entry)
-            } else {
-                app.snapshot.selectedWeekId = manifest.week.id
-                app.persist()
-                anp.reloadLocal()
-            }
+            anp.useStoredWeek(manifest.week)
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -388,11 +405,11 @@ struct AnpWeekPickerContent: View {
                     .foregroundStyle(.orange)
             }
             HStack {
-                Button(String(localized: "anp.week.use")) { anp.select(entry) }
+                Button(String(localized: "anp.week.use")) { request(entry) }
                     .buttonStyle(.borderedProminent)
                     .tint(AbastevoTheme.accentLight)
                 if downloaded == nil {
-                    Button(String(localized: "anp.week.download_only")) { anp.download(entry) }
+                    Button(String(localized: "anp.week.download_only")) { request(entry, onlyDownload: true) }
                         .buttonStyle(.bordered)
                 }
             }

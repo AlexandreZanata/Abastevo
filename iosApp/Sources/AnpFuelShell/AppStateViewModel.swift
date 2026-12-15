@@ -18,6 +18,7 @@ public struct AppValidationError: LocalizedError {
 @MainActor
 public final class AppStateViewModel: ObservableObject {
     @Published public var snapshot: PersistedAppSnapshot
+    @Published private(set) var skippedSetup = false
     public let municipalityCatalog: MunicipalityCatalog
     @Published public var selectedTab: AppTab = .explore
     @Published public var activeSheet: AppModalSheet?
@@ -310,17 +311,65 @@ public final class AppStateViewModel: ObservableObject {
         persist()
     }
 
-    public func completeOnboarding() {
-        snapshot.onboardingCompleted = true
-        persist()
+    /// Publish a preference only after its atomic write succeeds.
+    func saveSelection(_ next: PersistedAppSnapshot) -> Bool {
+        do {
+            try store.saveChecked(next)
+            snapshot = next
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func skipSetup() {
+        selectedTab = .explore
+        skippedSetup = true
+    }
+
+    func finishSetup(openPicker: Bool = false, city: Municipality? = nil) -> Bool {
+        guard !snapshot.onboardingCompleted else { return true }
+        guard anpSurvey.displayWeek != nil else { return false }
+        var next = snapshot
+        next.onboardingCompleted = true
+        if let city { next.selectedMunicipalityCode = city.ibgeCode }
+        guard saveSelection(next) else { return false }
+        selectedTab = .explore
+        if openPicker { activeSheet = .locationPicker }
+        if let city {
+            reloadCityData()
+            anpSurvey.loadStationDetail(for: city)
+        }
+        return true
+    }
+
+    /// This lookup does not populate the shared map coordinate or any persistent cache.
+    func deviceCity() async -> Municipality? {
+        let origin = snapshot.apiEnvironment
+        let previous = snapshot.selectedMunicipalityCode
+        guard !isOfflineSimulation, anpSurvey.displayWeek != nil,
+              let point = await requestRouteOrigin(), !Task.isCancelled,
+              snapshot.apiEnvironment == origin, !isOfflineSimulation,
+              let nearby = try? await httpClient.nearbyStations(latitude: point.latitude, longitude: point.longitude),
+              !Task.isCancelled, snapshot.apiEnvironment == origin,
+              snapshot.selectedMunicipalityCode == previous else { return nil }
+        for match in nearby {
+            if let code = match.municipalityCode, let city = municipalityCatalog.municipality(code: code),
+               city.state == match.state { return city }
+        }
+        return nil
     }
 
     // MARK: - Preferences & Catalog
 
-    public func selectMunicipality(_ city: Municipality) {
-        snapshot.selectedMunicipalityCode = city.ibgeCode
-        persist()
+    @discardableResult
+    public func selectMunicipality(_ city: Municipality) -> Bool {
+        var next = snapshot
+        next.selectedMunicipalityCode = city.ibgeCode
+        guard saveSelection(next) else { return false }
         reloadCityData()
+        anpSurvey.loadStationDetail(for: city)
+        return true
     }
 
     public func selectFuel(_ fuel: FuelProduct) {

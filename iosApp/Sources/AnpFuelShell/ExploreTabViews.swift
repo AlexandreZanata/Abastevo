@@ -472,10 +472,40 @@ public struct LocationPickerSheetView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @State private var query = ""
     @State private var selectedState: BrazilianState?
+    @State private var resolving = false
+    @State private var failure: String?
+    @State private var lookup: Task<Void, Never>?
+
+    private func choose(_ city: Municipality) {
+        lookup?.cancel()
+        resolving = false
+        if viewModel.selectMunicipality(city) { dismiss() }
+        else { failure = String(localized: "anp.error.save") }
+    }
 
     public var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
+                if viewModel.anpSurvey.displayWeek != nil {
+                    Button {
+                        guard !resolving else { return }
+                        failure = nil
+                        resolving = true
+                        lookup = Task {
+                            let city = await viewModel.deviceCity()
+                            guard !Task.isCancelled else { return }
+                            resolving = false
+                            if let city { choose(city) }
+                            else { failure = String(localized: "android.onboarding_location_failed") }
+                        }
+                    } label: {
+                        Label(resolving ? String(localized: "android.onboarding_location_resolving") : String(localized: "android.onboarding_location_use_device"),
+                              systemImage: "location")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(resolving)
+                }
+                if let failure { Text(failure).font(.footnote).foregroundStyle(.secondary) }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         Button(String(localized: "android.map_filter_all")) { selectedState = nil }
@@ -501,8 +531,7 @@ public struct LocationPickerSheetView: View {
                 } else {
                     List(cities) { city in
                         Button {
-                            viewModel.selectMunicipality(city)
-                            dismiss()
+                            choose(city)
                         } label: {
                             HStack {
                                 VStack(alignment: .leading) {
@@ -521,6 +550,7 @@ public struct LocationPickerSheetView: View {
                     }
                 }
             }
+            .onDisappear { lookup?.cancel() }
             .navigationTitle(String(localized: "android.feed_choose_city"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
