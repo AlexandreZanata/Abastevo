@@ -58,9 +58,12 @@ provider API details live in the
   accepts the documented message ID and publish time aliases when their
   values agree with the canonical fields.
 - **B-BR-STORE-08 — Completion.** The server acknowledges a verified Play
-  subscription within the Play window. The iOS app finishes a StoreKit
-  transaction only after the server accepted or definitively refused it. An
-  unavailable server leaves the transaction unfinished, so the app retries.
+  subscription within the Play window. Google Play refunds a subscription left
+  unacknowledged for three days, so a failed acknowledgement retries after one
+  minute, doubles up to one hour and keeps going past those three days. The
+  iOS app finishes a StoreKit transaction only after the server accepted or
+  definitively refused it. An unavailable server leaves the transaction
+  unfinished, so the app retries.
 - **B-BR-STORE-09 — Management and exit.** Each app opens its own store's
   subscription management page. Account deletion keeps the free exit, retires
   stored purchase keys and tells the user to cancel the store subscription in

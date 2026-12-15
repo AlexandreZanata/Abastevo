@@ -500,6 +500,68 @@ func TestAcknowledgementLostResponseRecoversDurableJob(t *testing.T) {
 		t.Fatal("durable acknowledgement incomplete")
 	}
 }
+
+type downAckProvider struct{ calls int }
+
+func (p *downAckProvider) Verify(context.Context, app.ProviderRequest) (app.ProviderPurchase, error) {
+	return app.ProviderPurchase{Snapshot: verified().Snapshot}, nil
+}
+func (p *downAckProvider) Acknowledge(context.Context, app.ProviderRequest, string) error {
+	p.calls++
+	return domain.ErrUnavailable
+}
+
+// B-BR-STORE-08: an outage of hours must not leave a paid purchase
+// unacknowledged, because Google Play would refund it.
+func TestAcknowledgementSurvivesALongProviderOutage(t *testing.T) {
+	pool := freshDB(t)
+	owner := seedOwner(t, pool)
+	codec, _ := NewTokenCodec(bytes.Repeat([]byte{4}, 32))
+	binding, _ := NewAccountBinding(bytes.Repeat([]byte{5}, 32), "test", "com.anpfuel")
+	provider := &downAckProvider{}
+	svc := &app.Service{Store: NewStore(pool), Tokens: codec, Provider: provider, Environment: "test", PackageName: "com.anpfuel", AccountBinding: binding,
+		PlayTestAccounts: map[string]struct{}{owner.AccountID: {}}}
+	ctx := context.Background()
+	if _, err := svc.Admit(ctx, owner, app.Command{OperationID: newid(t), Token: "synthetic-outage", Kind: "verify"}); err != nil {
+		t.Fatal(err)
+	}
+	dispatcher := jobs.Dispatcher{Queue: jobs.NewQueue(pool), WorkerID: "premium-test", Handlers: map[string]jobs.Handler{
+		"subscription-acknowledge": subjobs.Handler{Name: "subscription-acknowledge", Run: svc.Acknowledge, Backoff: domain.AcknowledgementRetryDelay}}}
+	const outage = 10
+	for range outage {
+		if found, err := dispatcher.RunOnce(ctx); err != nil || !found {
+			t.Fatal("outage attempt", err)
+		}
+		var wait float64
+		if err := pool.QueryRow(ctx, "SELECT extract(epoch FROM not_before-now())::float8 FROM job_queue WHERE kind='subscription-acknowledge' AND status='queued'").Scan(&wait); err != nil {
+			t.Fatal("acknowledgement abandoned during the outage", err)
+		}
+		if wait < 30 {
+			t.Fatal("retry did not back off", wait)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE job_queue SET not_before=clock_timestamp() WHERE kind='subscription-acknowledge'"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if provider.calls != outage {
+		t.Fatal("acknowledgement attempts", provider.calls)
+	}
+	svc.Provider = &recoveredAckProvider{}
+	if found, err := dispatcher.RunOnce(ctx); err != nil || !found {
+		t.Fatal("recovery attempt", err)
+	}
+	var acknowledged bool
+	if err := pool.QueryRow(ctx, "SELECT acknowledged FROM subscription_purchases").Scan(&acknowledged); err != nil || !acknowledged {
+		t.Fatal("purchase left unacknowledged after recovery", err)
+	}
+}
+
+type recoveredAckProvider struct{ downAckProvider }
+
+func (p *recoveredAckProvider) Acknowledge(context.Context, app.ProviderRequest, string) error {
+	return nil
+}
+
 func TestProviderReceiptDeduplicationAndRefreshFence(t *testing.T) {
 	pool := freshDB(t)
 	store := NewStore(pool)

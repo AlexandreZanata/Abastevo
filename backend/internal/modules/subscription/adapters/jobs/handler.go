@@ -7,16 +7,25 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	platform "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"time"
 )
 
 type Handler struct {
 	Name      string
 	Run       func(context.Context, string) error
 	RunWithID func(context.Context, string, string) error
+	// Backoff spaces retries by attempt; nil keeps the dispatcher default.
+	Backoff func(attempt int32) time.Duration
 }
 
 func (h Handler) Kind() string { return h.Name }
 func (h Handler) Version() int { return 1 }
+func (h Handler) RetryDelay(attempts int32) time.Duration {
+	if h.Backoff == nil {
+		return 0
+	}
+	return h.Backoff(attempts)
+}
 func (h Handler) Handle(ctx context.Context, j platform.Job) error {
 	var p struct {
 		Version int    `json:"version"`
