@@ -3,12 +3,13 @@ import CoreLocation
 import Foundation
 import UIKit
 
-/// One platform location manager for explicit navigation and driver recording leases.
+/// One platform location manager for explicit navigation, driver distance and trip recording leases.
 @MainActor
 final class ActiveNavigationLocation: NSObject, @preconcurrency CLLocationManagerDelegate {
     enum Consumer: Hashable {
         case navigation
         case driver
+        case trip
     }
 
     enum Event {
@@ -67,7 +68,7 @@ final class ActiveNavigationLocation: NSObject, @preconcurrency CLLocationManage
     }
 
     private func configureActivity() {
-        if let activity = leases[.navigation]?.activity ?? leases[.driver]?.activity {
+        if let activity = leases[.navigation]?.activity ?? leases[.driver]?.activity ?? leases[.trip]?.activity {
             manager.activityType = activity
         }
         manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
@@ -139,8 +140,9 @@ final class ActiveNavigationLocation: NSObject, @preconcurrency CLLocationManage
         if let lease = leases[.navigation], let newest = locations.last {
             send(.fix(newest), to: .navigation, lease: lease)
         }
-        if let lease = leases[.driver] {
-            for fix in locations { send(.fix(fix), to: .driver, lease: lease) }
+        for consumer in [Consumer.driver, .trip] {
+            guard let lease = leases[consumer] else { continue }
+            for fix in locations { send(.fix(fix), to: consumer, lease: lease) }
         }
     }
 

@@ -3,9 +3,11 @@ import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct SavedGPXDocument: FileDocument {
-    static let contentType = UTType(filenameExtension: "gpx", conformingTo: .xml) ?? .xml
-    static var readableContentTypes: [UTType] { [contentType] }
+private struct SavedMapDocument: FileDocument {
+    static let gpx = UTType(filenameExtension: "gpx", conformingTo: .xml) ?? .xml
+    static let kml = UTType(filenameExtension: "kml", conformingTo: .xml) ?? .xml
+    static let kmz = UTType(filenameExtension: "kmz", conformingTo: .data) ?? .data
+    static var readableContentTypes: [UTType] { [gpx, kml, kmz, .xml] }
 
     let bytes: Data
 
@@ -30,33 +32,37 @@ public struct SavedPlacesSheetView: View {
     @State private var showImporter = false
     @State private var pickerScope: SavedMapScope?
     @State private var showExporter = false
-    @State private var confirmExport = false
     @State private var confirmRestore = false
-    @State private var selection: SavedMapStore.Selection?
-    @State private var document: SavedGPXDocument?
-    @State private var pendingImport: (scope: SavedMapScope, content: SavedGPXContent)?
+    @State private var document: SavedMapDocument?
+    @State private var format = SavedMapFile.Format.gpx
+    @State private var pendingImport: (scope: SavedMapScope, content: SavedMapFileContent)?
     @State private var operation: Task<Void, Never>?
     @State private var generation = UUID()
     @State private var message: String?
+    @State private var route: NavigationDestination?
 
     public var body: some View {
         let inventory = viewModel.visibleSavedMap
         NavigationStack {
             CardPage {
-                if let status = message ?? viewModel.savedMapMessage { PageNotice(text: status) }
-                Button(String(localized: "map.saved.import_gpx")) {
+                Text(String(localized: "android.map25_privacy")).font(.bodySmall).foregroundStyle(.secondary)
+                if let status = message ?? viewModel.tripRecording.problem?.message ?? viewModel.savedMapMessage {
+                    PageNotice(text: status)
+                }
+                recording
+                Button(String(localized: "android.map25_import")) {
                     pickerScope = viewModel.currentSavedMapScope
                     showImporter = pickerScope != nil
                 }
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(viewModel.currentSavedMapScope == nil || operation != nil)
-                Button(String(localized: "map.saved.export_gpx")) { requestExport(.everything) }
+                Button(String(localized: "android.map25_export_gpx")) { export(.everything, as: .gpx) }
+                    .disabled(!inventory.hasExportableRecords || operation != nil)
+                Button(String(localized: "android.map25_export_kml")) { export(.everything, as: .kml) }
                     .disabled(!inventory.hasExportableRecords || operation != nil)
                 if operation != nil { ProgressView().frame(maxWidth: .infinity) }
-                PageSection(String(localized: "map.saved.places")) {
-                    if inventory.places.isEmpty, inventory.legacyPlaces.isEmpty {
-                        Text(String(localized: "map.saved.no_places")).foregroundStyle(.secondary)
-                    }
+                PageSection(String(localized: "android.map25_places")) {
+                    if inventory.places.isEmpty, inventory.legacyPlaces.isEmpty { nothingSaved }
                     ForEach(inventory.places) { place in
                         row(title: place.name, subtitle: place.note, selection: .place(place.id))
                     }
@@ -64,26 +70,24 @@ public struct SavedPlacesSheetView: View {
                         row(title: place.title, subtitle: place.subtitle, selection: .legacyPlace(place.id))
                     }
                 }
-                PageSection(String(localized: "map.saved.trips")) {
-                    if inventory.trips.isEmpty, inventory.legacyTrips.isEmpty {
-                        Text(String(localized: "map.saved.no_trips")).foregroundStyle(.secondary)
-                    }
+                PageSection(String(localized: "android.map25_trips")) {
+                    if inventory.trips.isEmpty, inventory.legacyTrips.isEmpty { nothingSaved }
                     ForEach(inventory.trips) { trip in
-                        row(title: trip.name, subtitle: trip.note, selection: .trip(trip.id))
+                        row(title: trip.name, subtitle: summary(trip), selection: .trip(trip.id), plan: NavigationDestination(plan: trip))
                     }
                     ForEach(inventory.legacyTrips) { trip in
                         row(title: trip.title, subtitle: legacyTripSummary(trip), selection: .legacyTrip(trip.id))
                     }
                 }
             }
-            .pageTitle(String(localized: "map.saved.title"))
+            .pageTitle(String(localized: "android.map25_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
                 }
             }
         }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [SavedGPXDocument.contentType, .xml]) { result in
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: SavedMapDocument.readableContentTypes) { result in
             let scope = pickerScope
             pickerScope = nil
             guard let scope, viewModel.currentSavedMapScope == scope else { return }
@@ -92,28 +96,68 @@ public struct SavedPlacesSheetView: View {
             case .failure(let error): show(error)
             }
         }
-        .fileExporter(isPresented: $showExporter, document: document, contentType: SavedGPXDocument.contentType,
-                      defaultFilename: "abastevo-saved.gpx") { result in
+        .fileExporter(isPresented: $showExporter, document: document,
+                      contentType: format == .gpx ? SavedMapDocument.gpx : SavedMapDocument.kml,
+                      defaultFilename: "abastevo-saved." + format.rawValue) { result in
             document = nil
-            if case .failure(let error) = result { show(error) }
+            switch result {
+            case .success: message = String(localized: "android.map25_msg_export_done")
+            case .failure(let error): show(error)
+            }
         }
-        .alert(String(localized: "map.saved.export_gpx"), isPresented: $confirmExport) {
-            Button(String(localized: "android.action_cancel"), role: .cancel) { selection = nil }
-            Button(String(localized: "map.saved.continue_export")) { prepareExport() }
-        } message: {
-            Text(String(localized: "map.saved.export_privacy"))
-        }
-        .alert(String(localized: "map.saved.restore_title"), isPresented: $confirmRestore) {
+        .alert(String(localized: "android.map25_reimport_title"), isPresented: $confirmRestore) {
             Button(String(localized: "android.action_cancel"), role: .cancel) { pendingImport = nil }
-            Button(String(localized: "map.saved.restore_deleted")) { restoreImport() }
+            Button(String(localized: "android.map25_reimport_confirm")) { restoreImport() }
         } message: {
-            Text(String(localized: "map.saved.restore_notice"))
+            Text(String(localized: "android.map25_reimport_body"))
+        }
+        .fullScreenCover(item: $route) { destination in
+            ActiveNavigationSheetView(viewModel: viewModel, destination: destination).abastevoDefaults()
         }
         .onChange(of: viewModel.currentSavedMapScope) { _, _ in clearPending() }
         .onDisappear { clearPending() }
     }
 
-    private func row(title: String, subtitle: String?, selection: SavedMapStore.Selection) -> some View {
+    private var nothingSaved: some View {
+        Text(String(localized: "android.map25_empty")).foregroundStyle(.secondary)
+    }
+
+    private var recording: some View {
+        PageSection(String(localized: "android.map25_recording_title")) {
+            Text(String(localized: "map.recording.notice")).font(.bodySmall).foregroundStyle(.secondary)
+            if let points = viewModel.tripRecording.keptPoints {
+                Text(String(format: String(localized: "android.map25_recording_active"), locale: Locale.current, Int64(points)))
+                    .font(.titleMedium.monospacedDigit())
+                Button(String(localized: "android.map25_record_stop_save")) { finishRecording(save: true) }
+                    .buttonStyle(.abastevoWideFilled)
+                Button(String(localized: "android.map25_record_discard")) { finishRecording(save: false) }
+            } else {
+                Button(String(localized: "android.map25_record_start")) {
+                    message = nil
+                    viewModel.startTripRecording(name: recordingName())
+                }
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(viewModel.currentSavedMapScope == nil)
+            }
+        }
+    }
+
+    private func recordingName() -> String {
+        String(localized: "android.map25_recording_channel") + " " + Date().formatted(date: .numeric, time: .shortened)
+    }
+
+    private func finishRecording(save: Bool) {
+        do {
+            message = try viewModel.finishTripRecording(save: save)
+                ? String(localized: "android.map25_msg_recording_saved") : String(localized: "android.map25_msg_recording_discarded")
+        } catch {
+            show(error)
+        }
+    }
+
+    private func row(
+        title: String, subtitle: String?, selection: SavedMapStore.Selection, plan: NavigationDestination? = nil
+    ) -> some View {
         HStack(spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.titleMedium)
@@ -122,10 +166,16 @@ public struct SavedPlacesSheetView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if let plan {
+                Button { route = plan } label: {
+                    Text(String(localized: "android.map25_open")).font(.labelLarge).frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel(String(localized: "android.map25_open") + " · " + title)
+            }
             if case .legacyTrip = selection { } else {
-                Button { requestExport(selection) } label: { AbIcon("share_outlined").frame(width: 44, height: 44) }
+                Button { export(selection, as: .gpx) } label: { AbIcon("share_outlined").frame(width: 44, height: 44) }
                     .disabled(operation != nil)
-                    .accessibilityLabel(String(localized: "map.saved.export_gpx") + " · " + title)
+                    .accessibilityLabel(String(localized: "android.map25_export_one") + " · " + title)
             }
             Button(role: .destructive) {
                 do {
@@ -137,9 +187,20 @@ public struct SavedPlacesSheetView: View {
             } label: {
                 AbIcon("delete_outline").frame(width: 44, height: 44)
             }
-            .accessibilityLabel(String(localized: "map.saved.delete") + " · " + title)
+            .accessibilityLabel(String(localized: "android.map25_delete") + " · " + title)
         }
         .buttonStyle(.plain)
+    }
+
+    private func summary(_ trip: SavedMapTrip) -> String {
+        let kind: String
+        switch trip.kind {
+        case .routePlan: kind = String(localized: "android.map25_kind_plan")
+        case .recordedTrack: kind = String(localized: "android.map25_kind_recorded")
+        case .importedTrack: kind = String(localized: "android.map25_kind_imported")
+        }
+        let points = String(format: String(localized: "android.map25_points"), locale: Locale.current, Int64(trip.points.count))
+        return [kind, points, trip.note ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func legacyTripSummary(_ trip: SavedTripRecord) -> String {
@@ -148,15 +209,10 @@ public struct SavedPlacesSheetView: View {
         return String(localized: "map.saved.trip_summary", defaultValue: "\(trip.originLabel) → \(trip.destinationLabel) (\(distance))")
     }
 
-    private func requestExport(_ selection: SavedMapStore.Selection) {
-        guard viewModel.currentSavedMapScope != nil else { return }
-        self.selection = selection
-        confirmExport = true
-    }
-
-    private func prepareExport() {
-        guard let selection, let scope = viewModel.currentSavedMapScope else { return }
-        self.selection = nil
+    private func export(_ selection: SavedMapStore.Selection, as format: SavedMapFile.Format) {
+        guard operation == nil, let scope = viewModel.currentSavedMapScope else { return }
+        self.format = format
+        message = nil
         let store = viewModel.savedMapStore
         let unnamedPlace = String(localized: "map.saved.unnamed_place")
         let attempt = generation
@@ -166,10 +222,10 @@ public struct SavedPlacesSheetView: View {
             }
             do {
                 let data = try await Task.detached(priority: .userInitiated) {
-                    try store.exportGPX(selection, unnamedPlace: unnamedPlace, in: scope)
+                    try store.export(selection, as: format, unnamedPlace: unnamedPlace, in: scope)
                 }.value
                 guard !Task.isCancelled, generation == attempt, viewModel.currentSavedMapScope == scope else { return }
-                document = SavedGPXDocument(bytes: data)
+                document = SavedMapDocument(bytes: data)
                 showExporter = true
             } catch {
                 guard !Task.isCancelled, generation == attempt, viewModel.currentSavedMapScope == scope else { return }
@@ -191,7 +247,7 @@ public struct SavedPlacesSheetView: View {
             do {
                 let content = try await Task.detached(priority: .userInitiated) {
                     let data = try Self.readFile(url)
-                    return try SavedGPX.parse(data, nowMillis: now, unnamedPlace: unnamedPlace, unnamedTrip: unnamedTrip)
+                    return try SavedMapFile.parse(data, nowMillis: now, unnamedPlace: unnamedPlace, unnamedTrip: unnamedTrip)
                 }.value
                 guard !Task.isCancelled, generation == attempt, viewModel.currentSavedMapScope == scope else { return }
                 applyImport(content, scope: scope, confirmed: false)
@@ -215,17 +271,17 @@ public struct SavedPlacesSheetView: View {
         return data
     }
 
-    private func applyImport(_ content: SavedGPXContent, scope: SavedMapScope, confirmed: Bool) {
+    private func applyImport(_ content: SavedMapFileContent, scope: SavedMapScope, confirmed: Bool) {
         do {
-            let result = try viewModel.importSavedGPX(content, confirmed: confirmed, scope: scope)
+            let result = try viewModel.importSavedMapFile(content, confirmed: confirmed, scope: scope)
             if result.alreadyImported {
-                message = String(localized: "map.saved.already_imported")
+                message = String(localized: "android.map25_msg_import_already")
             } else if result.importedPlaces + result.importedTrips == 0 {
-                message = String(localized: "map.saved.nothing_new")
+                message = String(localized: "android.map25_msg_import_nothing_new")
             } else if result.skippedUnsupported != 0 || result.truncatedFields != 0 {
                 message = String(localized: "map.saved.imported_with_adjustments")
             } else {
-                message = String(localized: "map.saved.imported")
+                message = String(localized: "android.map25_msg_import_done")
             }
         } catch SavedMapError.restoreConfirmationRequired {
             pendingImport = (scope, content)
@@ -253,9 +309,7 @@ public struct SavedPlacesSheetView: View {
         showImporter = false
         pickerScope = nil
         showExporter = false
-        confirmExport = false
         confirmRestore = false
-        selection = nil
         pendingImport = nil
         document = nil
         message = nil
@@ -265,20 +319,20 @@ public struct SavedPlacesSheetView: View {
 extension SavedMapError {
     var savedMessage: String {
         switch self {
-        case .fileTooLarge:
-            return String(localized: "map.saved.file_too_large")
-        case .fileEmpty, .noRecords, .nothingToExport:
-            return String(localized: "map.saved.empty_file")
-        case .tooManyRecords, .tooManyPoints, .placeQuota, .tripQuota, .xmlTooDeep, .xmlTooLarge:
-            return String(localized: "map.saved.limit_reached")
+        case .nothingToExport:
+            return String(localized: "android.map25_msg_nothing_to_export")
+        case .placeQuota, .tripQuota:
+            return String(format: String(localized: "android.map25_msg_quota"), locale: Locale.current,
+                          Int64(SavedMapBounds.places), Int64(SavedMapBounds.trips))
         case .localStorage:
             return String(localized: "map.saved.storage_failed")
         case .scopeChanged:
             return String(localized: "map.saved.owner_changed")
-        case .unsupportedFormat, .xmlMalformed, .xmlEncodingUnsupported, .xmlPIRefused, .xmlDoctypeRefused,
+        case .fileTooLarge, .fileEmpty, .noRecords, .tooManyRecords, .tooManyPoints, .xmlTooDeep, .xmlTooLarge, .archiveRefused,
+             .unsupportedFormat, .xmlMalformed, .xmlEncodingUnsupported, .xmlPIRefused, .xmlDoctypeRefused,
              .xmlEntityRefused, .coordinateMalformed, .coordinateOutOfRange, .invalidRecord, .duplicateRecordID,
              .restoreConfirmationRequired:
-            return String(localized: "map.saved.invalid_gpx")
+            return String(localized: "android.map25_msg_file_refused")
         }
     }
 }

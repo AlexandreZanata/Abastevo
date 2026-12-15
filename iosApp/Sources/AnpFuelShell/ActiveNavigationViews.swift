@@ -11,13 +11,24 @@ struct ActiveNavigationSheetView: View {
     @ObservedObject private var coordinator: NavigationCoordinator
     let destination: NavigationDestination
     @State private var camera: MapCameraPosition = .automatic
-    @State private var showOriginPicker = false
+    @State private var picking: PickedPoint?
     @State private var manualOrigin: EvRoutePoint?
+    @State private var mapCenter: CLLocationCoordinate2D?
+    @State private var savedMessage: String?
+    @State private var isPlanSaved = false
+
+    private enum PickedPoint: Identifiable {
+        case origin, stop
+        var id: Self { self }
+    }
 
     init(viewModel: AppStateViewModel, destination: NavigationDestination) {
         self.viewModel = viewModel
         self.destination = destination
         _coordinator = ObservedObject(wrappedValue: viewModel.navigation)
+        let shown = viewModel.navigation
+        let kept = shown.destination?.id == destination.id ? shown.origin : destination.origin
+        _manualOrigin = State(initialValue: kept.flatMap { $0.label.isEmpty ? nil : $0 })
     }
 
     private var shownDestination: NavigationDestination {
@@ -53,7 +64,7 @@ struct ActiveNavigationSheetView: View {
                     }
                     PageSection {
                         status
-                        if let route = coordinator.mapRoute {
+                        if !coordinator.legs.isEmpty {
                             if let progress = coordinator.progress {
                                 Text(estimate(metres: progress.remainingMeters, seconds: progress.remainingSeconds))
                                     .font(.titleMedium.monospacedDigit())
@@ -64,7 +75,7 @@ struct ActiveNavigationSheetView: View {
                                     }
                                 }
                             } else {
-                                Text(estimate(metres: route.distance, seconds: route.expectedTravelTime))
+                                Text(estimate(metres: coordinator.distance, seconds: coordinator.travelTime))
                                     .font(.titleMedium.monospacedDigit())
                             }
                         }
@@ -74,13 +85,11 @@ struct ActiveNavigationSheetView: View {
                             previewControls
                         }
                     }
-                    if !coordinator.hasSession, let route = coordinator.mapRoute {
+                    if !coordinator.hasSession, !coordinator.legs.isEmpty {
+                        let instructions = coordinator.legs.flatMap(\.steps).map(\.instructions).filter { !$0.isEmpty }
                         PageSection(String(localized: "android.map_route_steps")) {
-                            ForEach(route.steps.indices, id: \.self) { index in
-                                let step = route.steps[index]
-                                if !step.instructions.isEmpty {
-                                    Text(step.instructions)
-                                }
+                            ForEach(instructions.indices, id: \.self) { index in
+                                Text(instructions[index])
                             }
                         }
                     }
@@ -110,11 +119,21 @@ struct ActiveNavigationSheetView: View {
                 coordinator.stop()
             }
         }
-        .onChange(of: coordinator.routeRevision) { _, _ in showWholeRoute() }
+        .onChange(of: coordinator.routeRevision) { _, _ in
+            savedMessage = nil
+            isPlanSaved = false
+            showWholeRoute()
+        }
         .onChange(of: viewModel.isVoiceGuidanceEnabled) { _, enabled in coordinator.voiceEnabled = enabled }
-        .sheet(isPresented: $showOriginPicker) {
-            NavigationOriginPicker { selected in
-                manualOrigin = selected
+        .sheet(item: $picking) { target in
+            NavigationPointPicker(
+                title: target == .origin ? String(localized: "map.active.choose_origin") : String(localized: "android.map22_stop"),
+                mapCenter: mapCenter
+            ) { selected in
+                switch target {
+                case .origin: manualOrigin = selected
+                case .stop: coordinator.visit(coordinator.stops + [selected])
+                }
                 plan()
             }
         }
@@ -123,8 +142,11 @@ struct ActiveNavigationSheetView: View {
     private var routeMap: some View {
         Map(position: $camera, interactionModes: [.pan, .zoom, .rotate]) {
             Marker(shownDestination.title, coordinate: shownDestination.coordinate)
-            if let route = coordinator.mapRoute {
-                MapPolyline(route.polyline).stroke(AbastevoTheme.accentLight, lineWidth: 6)
+            ForEach(Array(coordinator.stops.enumerated()), id: \.offset) { _, stop in
+                Marker(stop.label, coordinate: CLLocationCoordinate2D(latitude: stop.latitude, longitude: stop.longitude))
+            }
+            ForEach(coordinator.legs, id: \.self) { leg in
+                MapPolyline(leg.polyline).stroke(AbastevoTheme.accentLight, lineWidth: 6)
             }
             if let position = coordinator.currentPosition {
                 Annotation(String(localized: "map.active.position"), coordinate: position) {
@@ -140,6 +162,7 @@ struct ActiveNavigationSheetView: View {
             MapCompass()
             MapScaleView()
         }
+        .onMapCameraChange(frequency: .onEnd) { mapCenter = $0.region.center }
         .accessibilityLabel(String(localized: "map.route.preview"))
     }
 
@@ -205,23 +228,86 @@ struct ActiveNavigationSheetView: View {
 
     private var previewControls: some View {
         Group {
-            if let manualOrigin, !manualOrigin.label.isEmpty {
-                Label(manualOrigin.label, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+            Text(String(localized: "android.map22_origin") + ": " + (manualOrigin?.label ?? String(localized: "map.active.position")))
+            stopList
+            Button(String(localized: "map.active.choose_origin")) { picking = .origin }
+            if manualOrigin != nil {
+                Button(String(localized: "map.active.position")) {
+                    manualOrigin = nil
+                    plan()
+                }
             }
-            Button(String(localized: "map.active.choose_origin")) { showOriginPicker = true }
+            Button(String(localized: "android.map22_stop")) { picking = .stop }
+                .disabled(coordinator.stops.count >= NavigationCoordinator.maximumStops)
             roadChoices
-            Button(String(localized: "map.route.calculate")) {
-                manualOrigin = nil
-                plan()
-            }
-            .disabled(coordinator.phase == .planning)
-            if coordinator.mapRoute != nil {
+            Button(String(localized: "map.route.calculate"), action: plan)
+                .disabled(coordinator.phase == .planning)
+            if !coordinator.legs.isEmpty {
+                if !shownDestination.staysInApp {
+                    Button(String(localized: "android.map25_save_route"), action: savePlan)
+                        .disabled(isPlanSaved)
+                    if let savedMessage { Text(savedMessage) }
+                }
                 Text(String(localized: "map.active.background_notice"))
                     .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 Button(String(localized: "map.active.start")) { coordinator.start() }
                     .buttonStyle(.abastevoWideFilled)
             }
+        }
+    }
+
+    private var stopList: some View {
+        ForEach(Array(coordinator.stops.enumerated()), id: \.offset) { index, stop in
+            HStack(spacing: 0) {
+                Text(verbatim: "\(index + 1) · \(stop.label)").frame(maxWidth: .infinity, alignment: .leading)
+                stopButton("arrow.up", label: String(localized: "android.map22_move_up"), stop: stop) { move(index, by: -1) }
+                    .disabled(index == 0)
+                stopButton("arrow.down", label: String(localized: "android.map22_move_down"), stop: stop) { move(index, by: 1) }
+                    .disabled(index == coordinator.stops.count - 1)
+                stopButton("xmark", label: String(localized: "android.map25_delete"), stop: stop) {
+                    var stops = coordinator.stops
+                    stops.remove(at: index)
+                    visit(stops)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func stopButton(
+        _ symbol: String, label: String, stop: EvRoutePoint, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) { Image(systemName: symbol).frame(width: 44, height: 44) }
+            .accessibilityLabel(label + " · " + stop.label)
+    }
+
+    private func move(_ index: Int, by offset: Int) {
+        var stops = coordinator.stops
+        guard stops.indices.contains(index), stops.indices.contains(index + offset) else { return }
+        stops.swapAt(index, index + offset)
+        visit(stops)
+    }
+
+    private func visit(_ stops: [EvRoutePoint]) {
+        coordinator.visit(stops)
+        plan()
+    }
+
+    private func savePlan() {
+        guard let start = manualOrigin ?? coordinator.origin else { return }
+        let origin = manualOrigin?.label ?? String(localized: "map.active.position")
+        do {
+            try viewModel.saveRoutePlan(
+                name: String(localized: "android.map25_route_default_name") + " \(origin) → \(shownDestination.title)",
+                points: [start] + coordinator.stops + [shownDestination.point], roads: coordinator.roads
+            )
+            isPlanSaved = true
+            savedMessage = String(localized: "android.map25_msg_trip_saved")
+        } catch SavedMapError.invalidRecord {
+            savedMessage = String(localized: "android.map25_msg_error")
+        } catch {
+            savedMessage = (error as? SavedMapError ?? .localStorage).savedMessage
         }
     }
 
@@ -239,6 +325,9 @@ struct ActiveNavigationSheetView: View {
                     roads.avoidsMotorways.toggle()
                     choose(roads)
                 }
+            }
+            if shownDestination.asksForUnsupportedRoads {
+                Text(String(localized: "map.route.avoid_unsupported")).font(.bodySmall).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .contain)
@@ -271,8 +360,8 @@ struct ActiveNavigationSheetView: View {
     }
 
     private func showWholeRoute() {
-        if let route = coordinator.mapRoute {
-            camera = .rect(route.polyline.boundingMapRect)
+        if let rect = coordinator.routeRect {
+            camera = .rect(rect)
         } else if shownDestination.isRoutable {
             camera = .region(MKCoordinateRegion(
                 center: shownDestination.coordinate,
@@ -313,9 +402,13 @@ struct ActiveNavigationResumeButton: View {
 }
 
 @MainActor
-private struct NavigationOriginPicker: View {
+private struct NavigationPointPicker: View {
     @Environment(\.dismiss) private var dismiss
+    let title: String
+    let mapCenter: CLLocationCoordinate2D?
     let chose: (EvRoutePoint) -> Void
+    @State private var latitude = ""
+    @State private var longitude = ""
     @State private var query = ""
     @State private var results: [EvRoutePoint] = []
     @State private var loading = false
@@ -339,8 +432,19 @@ private struct NavigationOriginPicker: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if let mapCenter, let point = try? SavedGeoPoint(latitude: mapCenter.latitude, longitude: mapCenter.longitude) {
+                    Button(String(localized: "android.map22_center")) { choose(point) }
+                }
+                FormField(String(localized: "android.map22_latitude"), text: $latitude)
+                    .keyboardType(.numbersAndPunctuation)
+                FormField(String(localized: "android.map22_longitude"), text: $longitude)
+                    .keyboardType(.numbersAndPunctuation)
+                Button(String(localized: "android.map22_coordinates")) {
+                    if let typed { choose(typed) }
+                }
+                .disabled(typed == nil)
             }
-            .pageTitle(String(localized: "map.active.choose_origin"))
+            .pageTitle(title)
             .searchable(text: $query, prompt: String(localized: "map.active.search_origin"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -353,6 +457,13 @@ private struct NavigationOriginPicker: View {
         }
     }
 
+    private var typed: SavedGeoPoint? { try? SavedGeoPoint.parse(latitude: latitude, longitude: longitude) }
+
+    private func choose(_ point: SavedGeoPoint) {
+        chose(NavigationDestination.labelled(point))
+        dismiss()
+    }
+
     private func search(_ submitted: String) async {
         results = []
         unavailable = false
@@ -363,13 +474,15 @@ private struct NavigationOriginPicker: View {
             try await Task.sleep(for: .milliseconds(300))
             let request = MKLocalSearch.Request()
             request.naturalLanguageQuery = String(submitted.prefix(160))
-            request.resultTypes = .address
+            request.resultTypes = [.address, .pointOfInterest]
             let response = try await MKLocalSearch(request: request).start()
             guard !Task.isCancelled, submitted == term else { return }
             results = response.mapItems.prefix(20).compactMap { item in
                 let coordinate = item.placemark.coordinate
-                guard CLLocationCoordinate2DIsValid(coordinate),
-                      let label = item.placemark.title ?? item.name, !label.isEmpty else { return nil }
+                let name = item.name ?? ""
+                let address = item.placemark.title ?? ""
+                let label = address.hasPrefix(name) ? address : [name, address].filter { !$0.isEmpty }.joined(separator: " · ")
+                guard CLLocationCoordinate2DIsValid(coordinate), !label.isEmpty else { return nil }
                 return EvRoutePoint(latitude: coordinate.latitude, longitude: coordinate.longitude, label: label)
             }
             unavailable = results.isEmpty

@@ -62,6 +62,8 @@ struct AnpZipArchive {
 
     private let data: Data
     private let entries: [String: Entry]
+    /// Entries the directory declares, repeated names included.
+    let declaredEntries: Int
 
     init(data: Data) throws {
         guard data.count >= 22 else { throw AnpXlsxError.notZip }
@@ -125,6 +127,12 @@ struct AnpZipArchive {
         }
         self.data = data
         self.entries = parsed
+        self.declaredEntries = Int(total)
+    }
+
+    /// Every entry in the order the archive stores them.
+    var files: [Entry] {
+        entries.values.sorted { $0.localHeaderOffset < $1.localHeaderOffset }
     }
 
     func contains(_ name: String) -> Bool {

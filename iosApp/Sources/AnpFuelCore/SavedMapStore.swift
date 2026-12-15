@@ -125,8 +125,8 @@ public final class SavedMapStore: @unchecked Sendable {
         }
     }
 
-    public func importGPX(
-        _ content: SavedGPXContent, restoringDeleted: Bool, in scope: SavedMapScope
+    public func importFile(
+        _ content: SavedMapFileContent, restoringDeleted: Bool, in scope: SavedMapScope
     ) throws -> (inventory: SavedMapInventory, result: SavedMapImportResult) {
         var addedPlaces = 0
         var addedTrips = 0
@@ -153,7 +153,7 @@ public final class SavedMapStore: @unchecked Sendable {
             let tripIDs = Set(vault.inventory.trips.map(\.id) + vault.inventory.legacyTrips.map(\.id))
             let newTrips = content.trips.filter { !tripIDs.contains($0.id) }
             guard Self.placeCount(vault) + newPlaces.count <= SavedMapBounds.places else { throw SavedMapError.placeQuota }
-            guard vault.inventory.trips.count + vault.inventory.legacyTrips.count + newTrips.count <= SavedMapBounds.trips else {
+            guard Self.tripCount(vault) + newTrips.count <= SavedMapBounds.trips else {
                 throw SavedMapError.tripQuota
             }
             vault.inventory.places.append(contentsOf: newPlaces)
@@ -170,21 +170,21 @@ public final class SavedMapStore: @unchecked Sendable {
         ))
     }
 
-    public func exportGPX(
-        _ selection: Selection, unnamedPlace: String, in scope: SavedMapScope
+    public func export(
+        _ selection: Selection, as format: SavedMapFile.Format, unnamedPlace: String, in scope: SavedMapScope
     ) throws -> Data {
         let inventory = try inventory(in: scope)
         switch selection {
         case .everything:
             let legacy = try inventory.legacyPlaces.map { try Self.exportableLegacyPlace($0, unnamed: unnamedPlace) }
-            return try SavedGPX.write(places: inventory.places + legacy, trips: inventory.trips)
+            return try SavedMapFile.write(format, places: inventory.places + legacy, trips: inventory.trips)
         case .place(let id):
-            return try SavedGPX.write(places: inventory.places.filter { $0.id == id }, trips: [])
+            return try SavedMapFile.write(format, places: inventory.places.filter { $0.id == id }, trips: [])
         case .trip(let id):
-            return try SavedGPX.write(places: [], trips: inventory.trips.filter { $0.id == id })
+            return try SavedMapFile.write(format, places: [], trips: inventory.trips.filter { $0.id == id })
         case .legacyPlace(let id):
             let legacy = try inventory.legacyPlaces.filter { $0.id == id }.map { try Self.exportableLegacyPlace($0, unnamed: unnamedPlace) }
-            return try SavedGPX.write(places: legacy, trips: [])
+            return try SavedMapFile.write(format, places: legacy, trips: [])
         case .legacyTrip:
             throw SavedMapError.nothingToExport
         }
@@ -193,10 +193,106 @@ public final class SavedMapStore: @unchecked Sendable {
     public func erase(_ scope: SavedMapScope) throws {
         lock.lock()
         defer { lock.unlock() }
-        let file = url(scope)
-        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        for file in [url(scope), recordingURL(scope)] where FileManager.default.fileExists(atPath: file.path) {
+            do {
+                try FileManager.default.removeItem(at: file)
+            } catch {
+                throw SavedMapError.localStorage
+            }
+        }
+    }
+
+    /// Keeps only origin, stops, destination and roads to avoid, never the computed geometry (B-BR-MAP25-02).
+    public func addRoutePlan(
+        name: String, points: [SavedGeoPoint], avoid: Set<String>, nowMillis: Int64, in scope: SavedMapScope
+    ) throws -> SavedMapInventory {
+        let plan = try SavedMapTrip(
+            id: UUID().uuidString.lowercased(), kind: .routePlan,
+            name: SavedMapText.limited(SavedMapText.cleaned(name), limit: SavedMapBounds.name),
+            points: points.map { try SavedMapTripPoint(point: $0) }, avoid: avoid, createdAtMillis: nowMillis
+        )
+        return try update(scope) { vault in
+            guard Self.tripCount(vault) < SavedMapBounds.trips else { throw SavedMapError.tripQuota }
+            vault.inventory.trips.insert(plan, at: 0)
+        }
+    }
+
+    // MARK: - Recording
+
+    /// What was kept of a recording the person has not saved or discarded yet.
+    public func recording(in scope: SavedMapScope) throws -> SavedTrackRecording? {
+        lock.lock()
+        defer { lock.unlock() }
+        return try loadRecording(scope)
+    }
+
+    /// Nil when a recording already waits for a decision; a new one never replaces it.
+    public func beginRecording(name: String, nowMillis: Int64, in scope: SavedMapScope) throws -> SavedTrackRecording? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard try loadRecording(scope) == nil else { return nil }
+        let title = SavedMapText.limited(SavedMapText.cleaned(name), limit: SavedMapBounds.name)
+        guard !title.isEmpty, nowMillis >= 0 else { throw SavedMapError.invalidRecord }
+        let recording = SavedTrackRecording(id: UUID().uuidString.lowercased(), name: title, startedAtMillis: nowMillis, points: [])
         do {
-            try FileManager.default.removeItem(at: file)
+            try prepareDirectory()
+            let bytes = try recording.header()
+            #if os(iOS)
+            // The phone is usually locked while a trip is recorded, so this file opens after the first unlock.
+            try bytes.write(to: recordingURL(scope), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
+            try bytes.write(to: recordingURL(scope), options: .atomic)
+            #endif
+        } catch {
+            throw SavedMapError.localStorage
+        }
+        return recording
+    }
+
+    public func appendRecording(_ point: SavedMapTripPoint, in scope: SavedMapScope) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            let handle = try FileHandle(forWritingTo: recordingURL(scope))
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: SavedTrackRecording.line(point))
+        } catch {
+            throw SavedMapError.localStorage
+        }
+    }
+
+    /// Saving writes the trip before it removes the recording, so a failure never loses both.
+    public func finishRecording(save: Bool, in scope: SavedMapScope) throws -> (inventory: SavedMapInventory, saved: Bool) {
+        guard let recording = try recording(in: scope) else { return (try inventory(in: scope), false) }
+        let saved = save && !recording.points.isEmpty
+        let inventory = try update(scope) { vault in
+            guard saved, !vault.inventory.trips.contains(where: { $0.id == recording.id }) else { return }
+            guard Self.tripCount(vault) < SavedMapBounds.trips else { throw SavedMapError.tripQuota }
+            vault.inventory.trips.insert(try SavedMapTrip(
+                id: recording.id, kind: .recordedTrack, name: recording.name, points: recording.points,
+                createdAtMillis: recording.startedAtMillis
+            ), at: 0)
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            try FileManager.default.removeItem(at: recordingURL(scope))
+        } catch {
+            throw SavedMapError.localStorage
+        }
+        return (inventory, saved)
+    }
+
+    private func recordingURL(_ scope: SavedMapScope) -> URL {
+        directory.appendingPathComponent(scope.fileKey).appendingPathExtension("recording")
+    }
+
+    private func loadRecording(_ scope: SavedMapScope) throws -> SavedTrackRecording? {
+        let file = recordingURL(scope)
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        do {
+            return try SavedTrackRecording(file: Data(contentsOf: file))
         } catch {
             throw SavedMapError.localStorage
         }
@@ -231,11 +327,7 @@ public final class SavedMapStore: @unchecked Sendable {
 
     private func save(_ vault: Vault) throws {
         do {
-            var folder = directory
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            var backup = URLResourceValues()
-            backup.isExcludedFromBackup = true
-            try folder.setResourceValues(backup)
+            try prepareDirectory()
             let bytes = try JSONEncoder().encode(vault)
             #if os(iOS)
             try bytes.write(to: url(vault.scope), options: [.atomic, .completeFileProtection])
@@ -245,6 +337,18 @@ public final class SavedMapStore: @unchecked Sendable {
         } catch {
             throw SavedMapError.localStorage
         }
+    }
+
+    private func prepareDirectory() throws {
+        var folder = directory
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var backup = URLResourceValues()
+        backup.isExcludedFromBackup = true
+        try folder.setResourceValues(backup)
+    }
+
+    private static func tripCount(_ vault: Vault) -> Int {
+        vault.inventory.trips.count + vault.inventory.legacyTrips.count
     }
 
     private static func placeCount(_ vault: Vault) -> Int {

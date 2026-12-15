@@ -63,6 +63,7 @@ public final class AppStateViewModel: ObservableObject {
     @Published public var navigationDestination: NavigationDestination?
     let navigation: NavigationCoordinator
     let driverGPS: DriverGpsCoordinator
+    let tripRecording: TripRecordingCoordinator
     lazy var driverAccounting = DriverAccountingModel(host: self)
 
     // Community & Outbox
@@ -192,7 +193,9 @@ public final class AppStateViewModel: ObservableObject {
         let continuousLocation = ActiveNavigationLocation()
         self.navigation = NavigationCoordinator(location: continuousLocation)
         self.driverGPS = DriverGpsCoordinator(location: continuousLocation)
-        self.savedMapStore = SavedMapStore(directory: store.savedMapDirectory)
+        let savedMapStore = SavedMapStore(directory: store.savedMapDirectory)
+        self.savedMapStore = savedMapStore
+        self.tripRecording = TripRecordingCoordinator(location: continuousLocation, store: savedMapStore)
         self.municipalityCatalog = (try? MunicipalityCatalog(bundle: .main)) ?? .empty
         let loaded = store.load()
         self.snapshot = loaded
@@ -1079,6 +1082,7 @@ public final class AppStateViewModel: ObservableObject {
             presentedSavedMapScope = nil
             savedMapInventory = SavedMapInventory()
         }
+        tripRecording.stopCollecting()
         let savedMapPurged: Bool
         do {
             try savedMapStore.erase(savedScope)
@@ -1564,8 +1568,11 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     var currentSavedMapScope: SavedMapScope? {
-        guard !isAuthWorking else { return nil }
-        return SavedMapScope(owner: currentAccountIdOrNil ?? SavedMapScope.guest, origin: snapshot.apiEnvironment.origin)
+        isAuthWorking ? nil : savedMapOwner
+    }
+
+    private var savedMapOwner: SavedMapScope? {
+        SavedMapScope(owner: currentAccountIdOrNil ?? SavedMapScope.guest, origin: snapshot.apiEnvironment.origin)
     }
 
     var visibleSavedMap: SavedMapInventory {
@@ -1597,13 +1604,39 @@ public final class AppStateViewModel: ObservableObject {
         setSavedMap(try savedMapStore.delete(selection, in: scope), scope: scope)
     }
 
-    func importSavedGPX(
-        _ content: SavedGPXContent, confirmed: Bool, scope: SavedMapScope
+    func importSavedMapFile(
+        _ content: SavedMapFileContent, confirmed: Bool, scope: SavedMapScope
     ) throws -> SavedMapImportResult {
         guard scope == currentSavedMapScope else { throw SavedMapError.scopeChanged }
-        let result = try savedMapStore.importGPX(content, restoringDeleted: confirmed, in: scope)
+        let result = try savedMapStore.importFile(content, restoringDeleted: confirmed, in: scope)
         setSavedMap(result.inventory, scope: scope)
         return result.result
+    }
+
+    func saveRoutePlan(name: String, points: [EvRoutePoint], roads: NavigationRoadChoices) throws {
+        guard let scope = currentSavedMapScope else { throw SavedMapError.scopeChanged }
+        let inventory = try savedMapStore.addRoutePlan(
+            name: name, points: points.map { try SavedGeoPoint(latitude: $0.latitude, longitude: $0.longitude) },
+            avoid: roads.names, nowMillis: Int64(Date().timeIntervalSince1970 * 1_000), in: scope
+        )
+        setSavedMap(inventory, scope: scope)
+    }
+
+    func startTripRecording(name: String) {
+        guard let scope = currentSavedMapScope else { return }
+        tripRecording.start(name: name, in: scope, guidanceActive: navigation.hasSession) { [weak self] in
+            self?.savedMapOwner == scope
+        }
+    }
+
+    /// True when a trip was saved; a recording without points is only discarded, like Android.
+    func finishTripRecording(save: Bool) throws -> Bool {
+        guard let scope = currentSavedMapScope else { throw SavedMapError.scopeChanged }
+        tripRecording.stopCollecting()
+        defer { tripRecording.refresh(in: scope) }
+        let result = try savedMapStore.finishRecording(save: save, in: scope)
+        setSavedMap(result.inventory, scope: scope)
+        return result.saved
     }
 
     private func setSavedMap(_ inventory: SavedMapInventory, scope: SavedMapScope) {
@@ -1617,6 +1650,7 @@ public final class AppStateViewModel: ObservableObject {
         presentedSavedMapScope = nil
         savedMapInventory = SavedMapInventory()
         savedMapMessage = nil
+        tripRecording.refresh(in: savedMapOwner)
         guard migrateSavedMapIfNeeded(), let scope = currentSavedMapScope else { return }
         do {
             setSavedMap(try savedMapStore.inventory(in: scope), scope: scope)

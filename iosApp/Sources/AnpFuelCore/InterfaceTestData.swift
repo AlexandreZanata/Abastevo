@@ -27,6 +27,19 @@ public enum InterfaceTestData {
         store.save(snapshot)
         installWeeks(now: now)
         installPlaces(now: now)
+        installTrips(in: SavedMapStore(directory: store.savedMapDirectory), nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
+    }
+
+    /// A saved route with one stop and a recorded trip between the invented stations.
+    private static func installTrips(in store: SavedMapStore, nowMillis: Int64) {
+        guard let guest = SavedMapScope(owner: SavedMapScope.guest, origin: ApiEnvironment.preview.origin) else { return }
+        let points = places.compactMap { try? SavedGeoPoint(latitude: $0.latitude, longitude: $0.longitude) }
+        _ = try? store.beginRecording(name: "Trajeto exemplo", nowMillis: nowMillis, in: guest)
+        for point in points {
+            if let kept = try? SavedMapTripPoint(point: point, timeMillis: nowMillis) { try? store.appendRecording(kept, in: guest) }
+        }
+        _ = try? store.finishRecording(save: true, in: guest)
+        _ = try? store.addRoutePlan(name: "Rota exemplo", points: points, avoid: ["TOLL"], nowMillis: nowMillis, in: guest)
     }
 
     private struct Place {

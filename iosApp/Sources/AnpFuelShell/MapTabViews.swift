@@ -265,6 +265,12 @@ public struct MapRootView: View {
                 ActiveNavigationResumeButton(navigation: viewModel.navigation) {
                     viewModel.navigationDestination = $0
                 }
+                if viewModel.tripRecording.isCollecting {
+                    Button { viewModel.activeSheet = .savedPlaces } label: {
+                        Label(String(localized: "android.map25_recording_notification"), systemImage: "record.circle")
+                    }
+                    .buttonStyle(.abastevoOutlined)
+                }
             }
         }
         .padding(.horizontal, 12)

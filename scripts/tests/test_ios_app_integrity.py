@@ -610,6 +610,16 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertNotIn("CLLocationManager", gps)
         self.assertNotIn("URLSession", gps)
 
+        self.assertIn("TripRecordingCoordinator(location: continuousLocation, store: savedMapStore)", state)
+        start = state.index("func purgeSavedAndEstimatedData(")
+        end = state.index("\n    }", start)
+        self.assertLess(state.index("tripRecording.stopCollecting()", start, end), state.index("savedMapStore.erase(", start, end))
+        trip = (shell / "TripRecordingCoordinator.swift").read_text(encoding="utf-8")
+        self.assertIn("location.start(consumer: .trip", trip)
+        self.assertIn("location.stop(consumer: .trip)", trip)
+        self.assertNotIn("CLLocationManager", trip)
+        self.assertNotIn("URLSession", trip)
+
         journal = (IOS_ROOT / "Sources/AnpFuelCore/DriverGpsDistance.swift").read_text(encoding="utf-8")
         self.assertIn("scope.storageKey", journal)
         self.assertIn("exclusion.isExcludedFromBackup = true", journal)
@@ -654,6 +664,9 @@ class IosAppIntegrityTests(unittest.TestCase):
         for folder in ["Sources/AnpFuelCore", "Sources/AnpFuelShell", "Tests/AnpFuelCoreTests"]:
             for swift in (IOS_ROOT / folder).glob("*.swift"):
                 self.assertIn(swift.name, pbx, f"{swift.name} missing from project.pbxproj")
+        # A renamed or deleted file that stays registered stops the Xcode build.
+        present = {swift.name for swift in IOS_ROOT.rglob("*.swift")}
+        self.assertEqual(set(re.findall(r"path = (\w+\.swift);", pbx)) - present, set())
         self.assertIn("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;", pbx)
         self.assertIn("PRODUCT_BUNDLE_IDENTIFIER = com.anpfuel.app;", pbx)
         self.assertIn("PrivacyInfo.xcprivacy", pbx)
