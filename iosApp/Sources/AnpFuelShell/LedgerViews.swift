@@ -161,14 +161,15 @@ struct LedgerHomeView: View {
                             NavigationLink {
                                 VehicleEditorView(viewModel: viewModel, existing: vehicle)
                             } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
+                                HStack(spacing: 12) {
+                                    VehicleThumbnail(viewModel: viewModel, vehicleId: vehicle.id)
+                                    VStack(alignment: .leading, spacing: 4) {
                                         Text(vehicle.name).font(.titleMedium)
-                                        Spacer()
+                                        Text(vehicleDetail(vehicle)).font(.bodyMedium).foregroundStyle(.secondary)
                                         Text(vehicle.propulsion.localizedLabel).font(.bodySmall).foregroundStyle(.secondary)
                                     }
-                                    Text(vehicleDetail(vehicle)).font(.bodySmall).foregroundStyle(.secondary)
                                 }
+                                .padding(.vertical, 8)
                             }
                             .accessibilityHint(String(localized: "android.vehicle_edit"))
                         }

@@ -57,9 +57,15 @@ struct VehicleEditorView: View {
             if loaded {
                 Section {
                     TextField(String(localized: "android.vehicle_name_hint"), text: $draft.name)
-                    Picker(String(localized: "android.vehicle_propulsion_label"), selection: propulsionSelection) {
-                        ForEach(Propulsion.allCases) { propulsion in
-                            Text(propulsion.localizedLabel).tag(propulsion)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(String(localized: "android.vehicle_propulsion_label")).font(.titleSmall)
+                        FlowRow {
+                            // A change clears the inputs it cannot use, as Android's editor does.
+                            ForEach(Propulsion.allCases) { propulsion in
+                                PillButton(title: propulsion.localizedLabel, selected: draft.propulsion == propulsion) {
+                                    draft.selectPropulsion(propulsion)
+                                }
+                            }
                         }
                     }
                     if draft.propulsion.supportsFuel {
@@ -69,8 +75,18 @@ struct VehicleEditorView: View {
                         batteryFields
                     }
                 }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 if draft.propulsion.supportsFuel { alertPreferences }
                 photoSection
+                Button(action: save) {
+                    Text(String(localized: "android.vehicle_save")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.abastevoFilled)
+                .disabled(saving || loadingPhoto || pickerItem != processedItem || context != viewModel.vehicleEditorContext)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             } else if issue == nil {
                 ProgressView()
             }
@@ -82,22 +98,11 @@ struct VehicleEditorView: View {
         .disabled(saving)
         .onDisappear { saveTask?.cancel() }
         .pageTitle(existing == nil ? String(localized: "android.vehicle_add") : String(localized: "android.vehicle_edit"))
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(String(localized: "android.vehicle_save"), action: save)
-                    .disabled(saving || !loaded || loadingPhoto || pickerItem != processedItem || context != viewModel.vehicleEditorContext)
-            }
-        }
         .task { load() }
         .task(id: pickerItem) { await preparePhoto(pickerItem) }
         .onChange(of: viewModel.vehicleEditorContext) { _, _ in
             dismiss()
         }
-    }
-
-    /// A propulsion change clears the inputs it cannot use, as Android's editor does.
-    private var propulsionSelection: Binding<Propulsion> {
-        Binding(get: { draft.propulsion }, set: { draft.selectPropulsion($0) })
     }
 
     @ViewBuilder
@@ -288,6 +293,31 @@ struct VehicleEditorView: View {
         case .failure(let error):
             issue = error.localizedDescription
         }
+    }
+}
+
+/// The vehicle's photo, or a car on the neutral tile.
+struct VehicleThumbnail: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var viewModel: AppStateViewModel
+    let vehicleId: String
+    @State private var photo: Data?
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(AbastevoTheme.screenBackground(scheme))
+            .frame(width: 88, height: 88)
+            .overlay {
+                if let photo {
+                    VehiclePhotoPreview(data: photo)
+                } else {
+                    AbIcon("directions_car", size: 36).foregroundStyle(AbastevoTheme.muted(scheme))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .task(id: vehicleId) {
+                photo = (try? viewModel.vehicleDetails.load(id: vehicleId, scope: viewModel.vehicleEditorContext.scope))?.jpeg
+            }
     }
 }
 
