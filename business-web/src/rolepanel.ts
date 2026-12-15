@@ -1,7 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { ROLES } from './company.js';
 import { dateTime } from './format.js';
-import { Roles, SCOPES, STATES, type Assignment, type RoleIntent } from './roles.js';
+import { DEVICE_STATES, REVOCATIONS, Roles, SCOPES, STATES, type Assignment, type Device, type RoleIntent } from './roles.js';
 
 type Action = RoleIntent['action'];
 const actions = {
@@ -11,6 +11,11 @@ const actions = {
   suspend: ['Suspender acesso', 'A pessoa perderá o acesso à empresa até que o vínculo seja reativado.'],
   reactivate: ['Reativar acesso', 'A pessoa voltará a acessar a empresa com os papéis que ainda estiverem vigentes.'],
   offboard: ['Encerrar vínculo', 'O acesso à empresa será encerrado definitivamente. O cadastro da pessoa será mantido.'],
+  revoke: ['Desligar aparelho', 'A conta pessoal e as outras empresas não mudam. Para voltar a trabalhar, a pessoa conecta um aparelho pelo aplicativo.'],
+};
+const CAUSE_EFFECT = {
+  LOST_OR_COMPROMISED: 'No próximo contato, o aparelho apaga os dados desta empresa. O que ainda não foi enviado por ele será perdido.',
+  ACCESS_ENDED: 'O aparelho perde o acesso e ainda pode entregar o que ficou pendente dentro do prazo de recebimento.',
 };
 const short = (a: Assignment) => ROLES[a.role].split(' — ')[0] + ' · ' + SCOPES[a.scope] +
   (a.scope === 'ORG' || a.scope === 'SELF' ? '' : ' · ' + a.target.slice(-8));
@@ -33,11 +38,11 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
   }
   const controller = new Roles(api, draw, sessionLost);
   const editor = el<HTMLFormElement>('editor');
-  let action: Action | null = null, chosen: Assignment | undefined, member = '';
+  let action: Action | null = null, chosen: Assignment | undefined, phone: Device | undefined, member = '';
   let shown: typeof controller.state.handover = null;
   let lastTargets = controller.state.targets;
   function cancel() {
-    editor.hidden = true; editor.reset(); chosen = undefined; action = null;
+    editor.hidden = true; editor.reset(); chosen = undefined; phone = undefined; action = null;
     el('flags').replaceChildren(); el('effect').textContent = ''; el('action').textContent = '';
     for (const key of ['role', 'scope', 'target']) select(key).replaceChildren();
   }
@@ -47,13 +52,20 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     select('target').required = structural;
     el('more').hidden = !structural || !controller.state.more;
   }
-  function begin(kind: Action, current?: Assignment) {
+  function causeEffect() {
+    const value = select('cause').value;
+    el('cause-effect').textContent = value === 'LOST_OR_COMPROMISED' || value === 'ACCESS_ENDED' ? CAUSE_EFFECT[value] : '';
+  }
+  function begin(kind: Action, current?: Assignment, target?: Device) {
     if (controller.locked) return;
     cancel();
-    action = kind; chosen = current;
+    action = kind; chosen = current; phone = target;
+    el('cause-field').hidden = kind !== 'revoke'; select('cause').required = kind === 'revoke';
+    select('cause').replaceChildren(option('', 'Escolha a situação'), ...Object.entries(REVOCATIONS).map(([id, name]) => option(id, name)));
+    causeEffect();
     const grant = kind === 'assign' || kind === 'change';
     el('action').textContent = actions[kind][0];
-    el('effect').textContent = (current ? short(current) + '. ' : '') + actions[kind][1];
+    el('effect').textContent = (current ? short(current) + '. ' : target ? target.label + '. ' : '') + actions[kind][1];
     el('grant').hidden = !grant;
     select('role').required = grant; select('scope').required = grant;
     if (grant) {
@@ -99,6 +111,19 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     if (group.childElementCount) li.append(group);
     return li;
   }
+  function deviceRow(item: Device) {
+    const li = node('li', '');
+    li.append(node('strong', item.label));
+    li.append(node('p', [DEVICE_STATES[item.state], item.cause, item.revoked ? 'Desde ' + dateTime(item.revoked) : 'Conectado em ' + dateTime(item.enrolled)].filter(Boolean).join(' · ')));
+    if (item.state === 'ENROLLED') {
+      const group = node('div', ''), control = node('button', 'Desligar aparelho');
+      group.className = 'state-actions'; control.className = 'button-quiet'; control.type = 'button';
+      control.setAttribute('aria-label', 'Desligar aparelho · ' + item.label);
+      control.addEventListener('click', () => begin('revoke', undefined, item));
+      group.append(control); li.append(group);
+    }
+    return li;
+  }
   function draw() {
     const s = controller.state, detail = s.member;
     const changed = member !== s.memberId;
@@ -120,6 +145,9 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     el('assign').hidden = !controller.roles || controller.own || !controller.editable;
     el('suspend').hidden = controller.own || detail?.state !== 'ACTIVE';
     el('reactivate').hidden = controller.own || detail?.state !== 'SUSPENDED';
+    el('devices').hidden = !controller.manage || !member;
+    el('device-list').hidden = !s.devices?.length;
+    el('device-list').replaceChildren(...(s.devices ?? []).map(deviceRow));
     el('preview').hidden = !detail || detail.managed || controller.own || !controller.editable;
     el('list').replaceChildren(...s.items.map(row));
     el('next').hidden = !s.cursor;
@@ -144,6 +172,8 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
   el('search').addEventListener('submit', e => { e.preventDefault(); void controller.open(input('code').value.trim()); });
   el('cancel').addEventListener('click', () => { cancel(); el('heading').focus(); });
   el('assign').addEventListener('click', () => begin('assign'));
+  el('devices').addEventListener('click', () => { cancel(); void controller.devices(); });
+  select('cause').addEventListener('change', causeEffect);
   el('suspend').addEventListener('click', () => begin('suspend'));
   el('reactivate').addEventListener('click', () => begin('reactivate'));
   el('preview').addEventListener('click', () => { cancel(); void controller.preview(); });
@@ -169,6 +199,10 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
         command.until = until.toISOString();
       }
       lines.push(command.until ? 'Até ' + dateTime(command.until) : 'Sem prazo definido');
+    }
+    if (action === 'revoke') {
+      command.id = phone?.id; command.cause = select('cause').value;
+      lines.push(select('cause').selectedOptions[0].text, el('cause-effect').textContent);
     }
     if (action === 'offboard') {
       command.flags = Array.from(el('flags').querySelectorAll<HTMLInputElement>('input:checked'), n => n.value);

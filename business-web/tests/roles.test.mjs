@@ -141,6 +141,40 @@ test('Offboarding requires a fresh, complete handover and explicit acknowledgeme
   assert.equal(stale.calls.some(x => x.body.operation_id), false);
 });
 
+test('A lost phone is disconnected by its exact enrolment, with an explicit cause, and the same operation is retried', async () => {
+  const phone = { ...data, id: uuid(30), membership_id: mid, label: 'Celular do caminhão', state: 'ENROLLED', revision: 1, revocation_class: '', enrolled_at: at, last_sync_at: null, revoked_at: null };
+  const old = { ...phone, id: uuid(31), state: 'REVOKED', revision: 2, revocation_class: 'ACCESS_ENDED', revoked_at: at };
+  let lose = true, current = phone;
+  const { controller: c, calls } = client((tail, body) => {
+    if (tail.endsWith('/devices/list')) return { ...data, devices: body.cursor ? [old] : [current], next_cursor: body.cursor ? '' : 'second' };
+    if (tail.endsWith('/revoke')) {
+      if (lose) { lose = false; throw new ApiError('unavailable'); }
+      current = { ...phone, state: 'REVOKED', revision: 2, revocation_class: body.revocation_class, revoked_at: at };
+      return { ...data, device: current, operation_id: body.operation_id, reason: body.reason, replayed: true };
+    }
+  });
+  const command = { action: 'revoke', id: phone.id, cause: 'LOST_OR_COMPROMISED', reason };
+  await c.devices(); assert.equal(calls.length, 0);
+  await c.open(mid); await c.apply(command); await c.devices();
+  assert.equal(c.state.devices.length, 2);
+  for (const wrong of [{ ...command, cause: undefined }, { ...command, cause: 'OTHER' }, { ...command, id: old.id }, { ...command, reason: '' }]) await c.apply(wrong);
+  assert.equal(calls.some(x => x.body.operation_id), false);
+  await c.apply(command); assert.equal(c.state.phase, 'failed'); await c.retry();
+  const writes = calls.filter(x => x.body.operation_id);
+  assert.equal(writes.length, 2); assert.deepEqual(writes[0].body, writes[1].body);
+  assert.equal(writes[0].tail, 'memberships/' + mid + '/devices/' + phone.id + '/revoke');
+  assert.deepEqual(writes[0].body, { schema_version: 1, operation_id: writes[0].body.operation_id, revision: 1, revocation_class: 'LOST_OR_COMPROMISED', reason });
+  assert.equal(c.state.devices[0].state, 'REVOKED'); assert.equal(c.state.message, 'Aparelho desligado desta empresa.');
+  for (const invalid of [{ membership_id: self }, { state: 'REVOKED' }, { revocation_class: 'ACCESS_ENDED' }, { revision: 0 }]) {
+    const { controller } = client(tail => tail.endsWith('/devices/list') ? { ...data, devices: [{ ...phone, ...invalid }], next_cursor: '' } : undefined);
+    await controller.open(mid); await controller.devices();
+    assert.equal(controller.state.phase, 'failed'); assert.equal(controller.state.devices, null);
+  }
+  const denied = client(undefined, authority(['auth.role.assign']));
+  await denied.controller.open(mid); await denied.controller.devices();
+  assert.equal(denied.calls.some(x => x.tail.includes('/devices/')), false);
+});
+
 test('An old organization can never repopulate the panel after switch, even if its transport ignores cancellation', async () => {
   const answer = deferred();
   const { controller: c, calls } = client(() => answer.promise);

@@ -22,6 +22,8 @@ class Access(Reviews):
                            assigned_by=MEMBER, reason="Admissão da equipe", revision=1, valid_from=AT)]
         self.member = dict(**DATA, membership_id=MID, employee_id=PERSON, state="ACTIVE", access_model="EXISTING_ACCOUNT",
                            revision=2, suspension_origin="", end_reason="")
+        self.phone = dict(**DATA, id=uid(120), membership_id=MID, label="Celular do caminhão", state="ENROLLED", revision=1,
+                          revocation_class="", enrolled_at=AT, last_sync_at=None, revoked_at=None)
         self.info = dict(scope_version="ORG_F1", employee_state="ACTIVE", employee_revision=5, handover_digest="a" * 64,
                          handover_state="REVIEW_REQUIRED", pending_sources=["MANAGED_ACCESS", "DEVICE_ENROLMENTS", "DELEGATIONS",
                                                                           "OPERATIONAL_WORK", "LATE_INTAKE"],
@@ -44,6 +46,13 @@ class Access(Reviews):
             return 200, dict(items=[dict(id=TEAM, name="Entregas urbanas", state="ACTIVE")], next_cursor="")
         if tail == f"memberships/{MID}/offboarding/read":
             return 200, dict(**self.member, **self.info)
+        if tail == f"memberships/{MID}/devices/list":
+            return 200, dict(**DATA, devices=[self.phone], next_cursor="")
+        if tail == f"memberships/{MID}/devices/{uid(120)}/revoke":
+            assert body["operation_id"] not in self.operations and body["reason"] and body["revision"] == 1
+            self.operations.add(body["operation_id"])
+            self.phone = {**self.phone, "state": "REVOKED", "revision": 2, "revocation_class": body["revocation_class"], "revoked_at": AT}
+            return 200, dict(**DATA, device=self.phone, operation_id=body["operation_id"], reason=body["reason"], replayed=False)
         if tail == "roles/assign" or tail.startswith("memberships/"):
             assert body["operation_id"] not in self.operations and body["reason"]
             self.operations.add(body["operation_id"])
@@ -95,18 +104,29 @@ def exercise(browser, origin, screenshots):
         page.locator("#roles-reason").fill("Mudança da escala")
         page.locator("#roles-apply").click()
         expect(page.locator("#roles-info")).to_contain_text(state)
+    page.locator("#roles-devices").click()
+    page.locator("#roles-device-list button").press("Enter")
+    page.locator("#roles-cause").select_option("LOST_OR_COMPROMISED")
+    expect(page.locator("#roles-cause-effect")).to_contain_text("será perdido")
+    page.locator("#roles-reason").fill("Aparelho perdido na rota")
+    with page.expect_event("dialog") as prompt:
+        page.locator("#roles-apply").click()
+    for text in ["Pessoa de teste", "Celular do caminhão", "Perdido, roubado", "será perdido", "Aparelho perdido na rota"]:
+        assert text in prompt.value.message
+    expect(page.locator("#roles-device-list")).to_contain_text("Desligado desta empresa")
+    expect(page.locator("#roles-device-list button")).to_have_count(0)
     page.locator("#roles-preview").click()
     page.locator("#roles-reason").fill("Encerramento das atividades")
     page.locator("#roles-flag-0").check()
     page.locator("#roles-apply").click()
     expect(page.locator("#roles-flag-1")).to_be_focused()
-    assert len(api.operations) == 3
+    assert len(api.operations) == 4
     viewport_checks(page, "roles", screenshots)
     page.locator("#roles-flag-1").check()
     page.locator("#roles-apply").click()
     expect(page.locator("#roles-info")).to_contain_text("Vínculo encerrado")
     expect(page.locator("#roles-assign")).to_be_hidden()
-    assert len(api.operations) == 4
+    assert len(api.operations) == 5
     page.locator("#organization-select").select_option(SECOND)
     page.locator("#organization-open").click()
     expect(page.locator("#roles-panel")).to_be_hidden()

@@ -173,6 +173,7 @@
               <button id="roles-assign" type="button" class="button-quiet">Atribuir papel</button>
               <button id="roles-suspend" type="button" class="button-quiet">Suspender acesso</button>
               <button id="roles-reactivate" type="button" class="button-quiet">Reativar acesso</button>
+              <button id="roles-devices" type="button" class="button-quiet">Consultar aparelhos</button>
               <button id="roles-preview" type="button" class="button-quiet">Preparar desligamento</button>
             </div>
             <form id="roles-editor" autocomplete="off" hidden>
@@ -187,6 +188,7 @@
                 </div>
                 <div><label for="roles-until">Fim da validade (opcional, horário local)</label><input id="roles-until" type="datetime-local"></div>
               </div>
+              <div id="roles-cause-field" hidden><label for="roles-cause">O que aconteceu com o aparelho</label><select id="roles-cause" aria-describedby="roles-cause-effect"></select><p id="roles-cause-effect" class="field-help" aria-live="polite"></p></div>
               <div id="roles-handover" hidden>
                 <p>Confira cada pendência que ficará com a gestão. Viagens em andamento e responsabilidades não serão encerradas automaticamente.</p>
                 <div id="roles-flags" class="record-list"></div>
@@ -200,6 +202,7 @@
               </div>
             </form>
           </section>
+          <ul id="roles-device-list" class="record-list" aria-label="Aparelhos desta pessoa na empresa" hidden></ul>
           <ul id="roles-list" class="record-list" aria-label="Papéis atribuídos"></ul>
           <button id="roles-next" type="button" class="button-quiet" hidden>Próxima página de papéis</button>
         </section>

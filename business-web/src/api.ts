@@ -194,7 +194,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:employees\/(?:list|create|matches|[0-9a-f-]{36}\/read)|invitations\/(?:list|issue|[0-9a-f-]{36}\/(?:read|resend|revoke|confirm|reject|acceptance\/read)))$/.test(path) &&
         // Current role scopes and membership actions, all rechecked by the server.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/roles\/(?:assign|list|[0-9a-f-]{36}\/(?:change|end))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/memberships\/[0-9a-f-]{36}\/(?:read|suspend|reactivate|offboarding\/(?:read|complete))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/memberships\/[0-9a-f-]{36}\/(?:read|suspend|reactivate|offboarding\/(?:read|complete)|devices\/(?:list|[0-9a-f-]{36}\/revoke))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/teams\/list$/.test(path) &&
         // Company fleet preparation and the scoped review queues.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/units\/(?:list|create)$/.test(path) &&

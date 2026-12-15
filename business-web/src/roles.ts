@@ -15,21 +15,24 @@ export interface Assignment {
   from: string; until: string; ended: string; revision: number; reason: string;
 }
 interface Member { employee: string; state: keyof typeof STATES; managed: boolean; revision: number; origin: string }
+export const DEVICE_STATES = { ENROLLED: 'Em uso nesta empresa', REVOKED: 'Desligado desta empresa' };
+export const REVOCATIONS = { LOST_OR_COMPROMISED: 'Perdido, roubado ou comprometido', ACCESS_ENDED: 'Deixou de ser usado no trabalho' };
+export interface Device { id: string; label: string; state: keyof typeof DEVICE_STATES; revision: number; cause: string; enrolled: string; revoked: string }
 interface Handover { digest: string; revision: number; items: { key: string; label: string; revision: number }[] }
 interface Target { id: string; name: string }
 export interface RoleIntent {
-  action: 'assign' | 'end' | 'change' | 'suspend' | 'reactivate' | 'offboard';
-  reason: string; id?: string; role?: string; scope?: string; target?: string; until?: string; flags?: string[];
+  action: 'assign' | 'end' | 'change' | 'suspend' | 'reactivate' | 'offboard' | 'revoke';
+  reason: string; cause?: string; id?: string; role?: string; scope?: string; target?: string; until?: string; flags?: string[];
 }
 interface State {
   phase: 'closed' | 'idle' | 'loading' | 'failed' | 'ready' | 'denied';
   authority: Authority | null; memberId: string; member: Member | null; name: string;
   items: Assignment[]; cursor: string; history: boolean; message: string;
-  handover: Handover | null; scope: string; targets: Target[]; more: string;
+  handover: Handover | null; devices: Device[] | null; scope: string; targets: Target[]; more: string;
 }
 function initial(): State {
   return { phase: 'closed', authority: null, memberId: '', member: null, name: '', items: [], cursor: '', history: false, message: '',
-    handover: null, scope: '', targets: [], more: '' };
+    handover: null, devices: null, scope: '', targets: [], more: '' };
 }
 const reason = (s: unknown): s is string => validReason(s) && !/\p{Cf}/u.test(s);
 function assignment(raw: unknown, org: string, member: string): Assignment {
@@ -52,6 +55,14 @@ function membership(v: Json, id: string): Member {
   check(v.state === 'ENDED' ? (suspended || !v.suspension_origin) && ['OFFBOARDED','LEFT','ACCOUNT_DELETED','ORGANIZATION_CLOSED','ADMISSION_ENDED'].includes(v.end_reason)
     : !v.end_reason && (v.state === 'SUSPENDED' ? suspended : !v.suspension_origin));
   return { employee: v.employee_id, managed: v.access_model === 'MANAGED', revision: v.revision, state: v.state, origin: v.suspension_origin };
+}
+function device(raw: unknown, member: string): Device {
+  const v = record(raw);
+  check(isUuid(v.id) && v.membership_id === member && typeof v.label === 'string' && v.label.length > 0 && v.label.length <= 80 && positive(v.revision) &&
+    known(DEVICE_STATES, v.state) && instant(v.enrolled_at) && (v.state === 'ENROLLED' ? v.revocation_class === '' && v.revoked_at === null
+      : known(REVOCATIONS, v.revocation_class) && instant(v.revoked_at)));
+  return { id: v.id, label: v.label, state: v.state, revision: v.revision, enrolled: v.enrolled_at, revoked: typeof v.revoked_at === 'string' ? v.revoked_at : '',
+    cause: known(REVOCATIONS, v.revocation_class) ? REVOCATIONS[v.revocation_class] : '' };
 }
 function handover(v: Json): Handover {
   check(v.scope_version === 'ORG_F1' && positive(v.employee_revision) && typeof v.handover_digest === 'string' &&
@@ -211,6 +222,25 @@ export class Roles {
       this.#show({ phase: 'ready', handover: handover(raw) });
     });
   }
+  // Every enrolment of this membership; nothing about the person's account or
+  // other companies is part of it.
+  async devices(message = '') {
+    const { memberId } = this.state;
+    if (this.locked || !this.manage || !memberId) return;
+    await this.#run(async (org, signal) => {
+      const devices: Device[] = [];
+      for (let cursor = ''; ;) {
+        const raw = await this.#post(org, 'memberships/' + memberId + '/devices/list', { limit: 100, ...(cursor && { cursor }) }, signal);
+        if (signal.aborted) return;
+        check(Array.isArray(raw.devices) && raw.devices.length <= 100 && typeof raw.next_cursor === 'string' && (!raw.next_cursor || raw.next_cursor !== cursor));
+        devices.push(...(raw.devices as unknown[]).map(row => device(row, memberId)));
+        if (!raw.next_cursor) break;
+        cursor = String(raw.next_cursor);
+      }
+      check(new Set(devices.map(d => d.id)).size === devices.length);
+      this.#show({ phase: 'ready', devices, message: message || (devices.length ? '' : 'Esta pessoa ainda não conectou um aparelho à empresa.') });
+    });
+  }
   async apply(input: RoleIntent) {
     if (this.locked || !this.editable) return;
     if (!reason(input.reason)) { this.#show({ message: 'Informe um motivo válido de até 280 caracteres.' }); return; }
@@ -231,7 +261,8 @@ export class Roles {
       } else {
         // A successful command is never retried if only the subsequent read fails.
         this.#show({ phase: 'idle' });
-        await this.open(memberId, command.message);
+        if (input.action === 'revoke') await this.devices(command.message);
+        else await this.open(memberId, command.message);
       }
     }, true);
   }
@@ -262,6 +293,18 @@ export class Roles {
               added.target === request.target_id && added.reason === request.reason &&
               (until ? Date.parse(added.until) === Date.parse(until) : !added.until));
           }
+          return null;
+        } };
+    }
+    if (action === 'revoke') {
+      const old = this.state.devices?.find(d => d.id === input.id && d.state === 'ENROLLED');
+      if (!this.manage || !old || !known(REVOCATIONS, input.cause)) return;
+      return { path: 'memberships/' + memberId + '/devices/' + old.id + '/revoke', body: { revision: old.revision, revocation_class: input.cause },
+        message: 'Aparelho desligado desta empresa.',
+        verify(raw: Json, _org: string, request: Json) {
+          const result = device(raw.device, memberId);
+          check(result.id === old.id && result.state === 'REVOKED' && result.revision === old.revision + 1 &&
+            raw.operation_id === request.operation_id && raw.reason === request.reason);
           return null;
         } };
     }
