@@ -41,13 +41,19 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     controller.activeAdapter().render(el('ops-map-host'), controller.scene(), tripId => { void controller.openReplay(tripId); });
 
     const alertList = el('ops-alert-list'); alertList.replaceChildren();
-    if (state.alerts.length === 0) alertList.append(txt('li', 'Nenhum alerta operacional ativo.'));
+    // "Nothing active" is only said after the server answered.
+    const pending = state.confirmed ? '' : state.phase === 'failed' ? 'Não foi possível confirmar agora.' : 'Aguardando a consulta ao servidor.';
+    const can = (key: string): boolean => state.authority?.permissions?.includes(key) === true;
+    el('ops-alerts').hidden = !can('gps.location.read_live') && !can('gps.geofence.manage');
+    el('ops-geofences').hidden = !can('gps.geofence.manage');
+    el('ops-route-plan').hidden = !can('route.plan.manage');
+    if (state.alerts.length === 0) alertList.append(txt('li', pending || 'Nenhum alerta operacional ativo.'));
     for (const a of state.alerts) {
       alertList.append(txt('li', alertLine(a)));
     }
 
     const fenceList = el('ops-geofence-list'); fenceList.replaceChildren();
-    if (state.geofences.length === 0) fenceList.append(txt('li', 'Nenhuma cerca cadastrada.'));
+    if (state.geofences.length === 0) fenceList.append(txt('li', pending || 'Nenhuma cerca cadastrada.'));
     for (const g of state.geofences) {
       fenceList.append(txt('li', `${g.name} · ${FENCE_KINDS[g.kind] ?? 'Cerca'} · ${g.enabled ? 'Ativa' : 'Inativa'}`));
     }
@@ -66,6 +72,7 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
         ? `Coletado: ${moment(pt.collectedAt)} · Recebido: ${moment(pt.receivedAt)} · Precisão: ${distance(pt.accuracyM)} · Velocidade: ${pt.speedCmS === null ? 'não informada' : speed(pt.speedCmS)}`
         : 'Sem ponto selecionado.';
       const logList = el('ops-replay-logbook'); logList.replaceChildren();
+      for (const gap of state.replay.gaps) logList.append(txt('li', `${moment(gap.from)} a ${moment(gap.to)} · Sem posições neste intervalo`));
       for (const ev of state.replay.logbook) logList.append(txt('li', `${moment(ev.occurredAt)} · ${ev.summary || 'Evento da viagem'}`));
     }
   }

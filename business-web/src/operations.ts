@@ -100,6 +100,8 @@ export interface OperationsState {
   replayCursorIndex: number;
   routePlan: RoutePlanData | null;
   maxRevision: number;
+  // True only after the server answered the current company and scope.
+  confirmed: boolean;
 }
 
 function asNum(v: unknown): number | null { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
@@ -234,7 +236,7 @@ export class OperationsController {
   state: OperationsState = {
     phase: 'closed', message: '', authority: null, viewMode: 'MAP',
     liveItems: [], alerts: [], geofences: [], geofenceEvents: [],
-    selectedTripId: '', replay: null, replayCursorIndex: 0, routePlan: null, maxRevision: 0,
+    selectedTripId: '', replay: null, replayCursorIndex: 0, routePlan: null, maxRevision: 0, confirmed: false,
   };
   private mapAdapter: PanelMapPort;
   private readonly fallbackAdapter = new ListFallbackMapAdapter();
@@ -296,12 +298,12 @@ export class OperationsController {
     const perms = authority.permissions ?? [];
     const allowed = perms.includes('gps.location.read_live') || perms.includes('gps.track.read') || perms.includes('gps.geofence.manage') || perms.includes('route.plan.manage');
     if (!allowed) { this.clear(); return; }
-    this.state = { ...this.state, phase: 'idle', authority, message: 'Selecione atualizar para carregar a operação ao vivo.', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, routePlan: null, maxRevision: 0 };
+    this.state = { ...this.state, phase: 'idle', authority, message: 'Selecione atualizar para carregar a operação ao vivo.', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, routePlan: null, maxRevision: 0, confirmed: false };
     this.onRender(this.state);
   }
 
   clear(): void {
-    this.state = { phase: 'closed', message: '', authority: null, viewMode: 'MAP', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, replayCursorIndex: 0, routePlan: null, maxRevision: 0 };
+    this.state = { phase: 'closed', message: '', authority: null, viewMode: 'MAP', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, replayCursorIndex: 0, routePlan: null, maxRevision: 0, confirmed: false };
     this.onRender(this.state);
   }
 
@@ -314,8 +316,12 @@ export class OperationsController {
     const auth = this.state.authority;
     if (!auth) return;
     const perms = auth.permissions ?? [];
-    this.state = { ...this.state, phase: 'loading', message: 'Atualizando operação ao vivo…' };
-    this.onRender(this.state);
+    if (this.state.phase === 'loading') return;
+    // The background poll stays silent: no busy state and no announcement.
+    if (!incremental) {
+      this.state = { ...this.state, phase: 'loading', message: 'Atualizando operação ao vivo…' };
+      this.onRender(this.state);
+    }
     try {
       let liveItems = this.state.liveItems;
       let alerts = this.state.alerts;
@@ -340,13 +346,16 @@ export class OperationsController {
         geofenceEvents = gRes.events;
         if (alerts.length === 0) alerts = gRes.alerts;
       }
-      this.state = { ...this.state, phase: 'ready', message: 'Operação ao vivo atualizada.', liveItems, alerts, geofences, geofenceEvents, maxRevision };
+      if (this.state.authority !== auth) return;
+      this.state = { ...this.state, phase: 'ready', liveItems, alerts, geofences, geofenceEvents, maxRevision,
+        message: incremental && this.state.confirmed ? this.state.message : 'Operação ao vivo atualizada.', confirmed: true };
     } catch (err) {
+      if (this.state.authority !== auth) return;
       if (err instanceof ApiError && err.kind === 'unauthenticated' && this.sessionLost) {
         this.sessionLost(opsErrorMessage(err));
         return;
       }
-      this.state = { ...this.state, phase: 'failed', message: opsErrorMessage(err) };
+      this.state = { ...this.state, phase: 'failed', confirmed: false, message: opsErrorMessage(err) };
     }
     this.onRender(this.state);
   }
@@ -358,12 +367,14 @@ export class OperationsController {
     this.onRender(this.state);
     try {
       const replay = await this.source.readReplay(auth.organization.id, tripId);
+      if (this.state.authority !== auth) return;
       let msg = 'Trajeto carregado.';
       if (replay.quality === 'INSUFFICIENT') msg = 'Dados insuficientes para reconstrução do trajeto; exibindo apenas o diário.';
       else if (replay.rawExpired) msg = 'Prazo de retenção de pontos encerrado; exibindo apenas geometria simplificada e resumo.';
       this.state = { ...this.state, phase: 'ready', replay, replayCursorIndex: 0, message: msg };
     } catch (err) {
-      this.state = { ...this.state, phase: 'failed', replay: null, message: err instanceof Error ? err.message : 'Falha ao carregar replay.' };
+      if (this.state.authority !== auth) return;
+      this.state = { ...this.state, phase: 'failed', replay: null, message: opsErrorMessage(err) };
     }
     this.onRender(this.state);
   }
@@ -377,7 +388,7 @@ export class OperationsController {
 
   async createCircleGeofence(operationId: string, name: string, centerLatE7: number, centerLonE7: number, radiusM: number): Promise<void> {
     const auth = this.state.authority;
-    if (!auth) return;
+    if (!auth || this.state.phase === 'loading') return;
     this.state = { ...this.state, phase: 'loading', message: 'Salvando cerca geográfica…' };
     this.onRender(this.state);
     try {
@@ -386,16 +397,19 @@ export class OperationsController {
         center_lat_e7: centerLatE7, center_lon_e7: centerLonE7, radius_m: radiusM,
         on_enter: true, on_exit: true, dwell_seconds: 0, enabled: true,
       });
+      if (this.state.authority !== auth) return;
+      this.state = { ...this.state, phase: 'idle' };
       await this.refresh(false);
     } catch (err) {
-      this.state = { ...this.state, phase: 'failed', message: err instanceof Error ? err.message : 'Falha ao salvar cerca geográfica.' };
+      if (this.state.authority !== auth) return;
+      this.state = { ...this.state, phase: 'failed', message: opsErrorMessage(err) };
       this.onRender(this.state);
     }
   }
 
   async saveManualRoute(operationId: string, ownerKind: 'MISSION' | 'TRIP', ownerId: string, originLabel: string, oLat: number, oLon: number, destLabel: string, dLat: number, dLon: number, distanceM: number | null, revision: number | null): Promise<void> {
     const auth = this.state.authority;
-    if (!auth) return;
+    if (!auth || this.state.phase === 'loading') return;
     this.state = { ...this.state, phase: 'loading', message: 'Salvando plano de rota…' };
     this.onRender(this.state);
     try {
@@ -408,9 +422,11 @@ export class OperationsController {
         options: { avoid_toll: false, avoid_motorway: false, avoid_ferry: false, avoid_unpaved: false },
         planned_distance_m: distanceM, planned_distance_source: distanceM ? 'MANUAL' : null, heavy_asset_notice: false,
       });
+      if (this.state.authority !== auth) return;
       this.state = { ...this.state, phase: 'ready', routePlan: res.plan, message: `Plano de rota revisão ${res.plan.revision} salvo.` };
     } catch (err) {
-      this.state = { ...this.state, phase: 'failed', message: err instanceof Error ? err.message : 'Falha ao salvar plano de rota.' };
+      if (this.state.authority !== auth) return;
+      this.state = { ...this.state, phase: 'failed', message: opsErrorMessage(err) };
     }
     this.onRender(this.state);
   }

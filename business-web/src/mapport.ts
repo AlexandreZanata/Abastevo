@@ -114,8 +114,14 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
       return;
     }
     ctx.scale(ratio, ratio);
-    let family = 'sans-serif';
-    try { family = view?.getComputedStyle(container).fontFamily || family; } catch { family = 'sans-serif'; }
+    // The panel theme gives every colour, so the map follows light and dark.
+    let style: CSSStyleDeclaration | undefined;
+    try { style = view?.getComputedStyle(container); } catch { style = undefined; }
+    const family = style?.fontFamily || 'sans-serif';
+    const color = (name: string, fallback: string): string => style?.getPropertyValue(name).trim() || fallback;
+    const ink = color('--ink', '#0b1849'), line = color('--line', '#dde3ee'), page = color('--page', '#f5f7fb');
+    const blue = color('--link', '#2b59c3'), green = color('--green-text', '#15803d'), amber = color('--badge-text', '#b45309'), muted = color('--text-muted', '#64748b');
+    const area = (value: string): void => { ctx!.save(); ctx!.globalAlpha = 0.14; ctx!.fillStyle = value; ctx!.fill(); ctx!.restore(); };
 
     const pts: Array<{ lat: number; lon: number }> = [];
     for (const m of scene.markers) if (m.latE7 !== null && m.lonE7 !== null) pts.push({ lat: m.latE7, lon: m.lonE7 });
@@ -141,9 +147,9 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
       pad + (1 - (latE7 - minLat) / spanLat) * h,
     ];
 
-    ctx.fillStyle = '#f5f7fb';
+    ctx.fillStyle = page;
     ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = '#dde3ee';
+    ctx.strokeStyle = line;
     ctx.lineWidth = 1;
     for (let i = 1; i <= 4; i++) {
       const y = (height / 5) * i;
@@ -151,26 +157,26 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
     }
 
     for (const g of scene.geofences) {
-      ctx.strokeStyle = g.enabled ? '#2b59c3' : '#8a94a6';
-      ctx.fillStyle = g.enabled ? '#2b59c31a' : '#8a94a61a';
+      const fence = g.enabled ? blue : muted;
+      ctx.strokeStyle = fence;
       ctx.lineWidth = 1.5;
       if (g.kind === 'CIRCLE' && g.centerLatE7 !== null && g.centerLonE7 !== null) {
         const [cx, cy] = proj(g.centerLatE7, g.centerLonE7);
         const r = Math.max(14, Math.min(80, Math.round((g.radiusM ?? 300) / 30)));
-        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); area(fence); ctx.stroke();
       } else if (g.kind === 'POLYGON' && g.vertices.length >= 3) {
         ctx.beginPath();
         g.vertices.forEach((v, idx) => {
           const [vx, vy] = proj(v.latE7, v.lonE7);
           if (idx === 0) ctx!.moveTo(vx, vy); else ctx!.lineTo(vx, vy);
         });
-        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.closePath(); area(fence); ctx.stroke();
       }
     }
 
     for (const part of scene.trackParts) {
       if (part.points.length < 2) continue;
-      ctx.strokeStyle = part.dashed ? '#b45309' : '#0f766e';
+      ctx.strokeStyle = part.dashed ? amber : green;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       part.points.forEach((p, idx) => {
@@ -186,14 +192,13 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
       const [x, y] = proj(m.latE7, m.lonE7);
       this.hitBoxes.push({ tripId: m.tripId, x, y });
       if (m.coarse) {
-        ctx.fillStyle = '#d9770633';
-        ctx.strokeStyle = '#d97706';
-        ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = amber;
+        ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); area(amber); ctx.stroke();
       } else {
-        ctx.fillStyle = m.freshness === 'CURRENT' ? '#15803d' : (m.freshness === 'STALE' ? '#b45309' : '#64748b');
+        ctx.fillStyle = m.freshness === 'CURRENT' ? green : (m.freshness === 'STALE' ? amber : muted);
         ctx.beginPath(); ctx.arc(x, y, m.tripId === scene.selectedTripId ? 8 : 6, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.fillStyle = '#0b1849';
+      ctx.fillStyle = ink;
       ctx.font = `600 13px ${family}`;
       // Labels flip to the left of a marker near the right edge and stay inside.
       const text = ctx.measureText(m.label).width;
@@ -203,7 +208,7 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
 
     if (scene.cursorPoint) {
       const [cx, cy] = proj(scene.cursorPoint.latE7, scene.cursorPoint.lonE7);
-      ctx.strokeStyle = '#9d2038';
+      ctx.strokeStyle = ink;
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.stroke();
     }

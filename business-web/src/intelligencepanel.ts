@@ -30,6 +30,8 @@ const AUDIT_AREAS: Record<string, string> = {
   mission: 'Missões', trip: 'Viagens', fleet: 'Frota', asset: 'Frota', vehicle: 'Frota', data: 'Abastevo Data', check: 'Checklists e ocorrências', checklist: 'Checklists e ocorrências',
   incident: 'Checklists e ocorrências', member: 'Pessoas e acessos', membership: 'Pessoas e acessos', employee: 'Pessoas e acessos', invitation: 'Pessoas e acessos',
   role: 'Pessoas e acessos', organization: 'Cadastro da empresa', onboarding: 'Cadastro da empresa', unit: 'Cadastro da empresa', expense: 'Despesas', fueling: 'Abastecimentos',
+  support: 'Acesso do suporte', budg: 'Orçamento', integ: 'Integrações', location: 'Localização e trajetos', rpt: 'Exportações', budget: 'Orçamento', meter: 'Medidores', notice: 'Notificações', preference: 'Notificações', export: 'Exportações', integration: 'Integrações',
+  card: 'Integrações', period: 'Períodos financeiros', fin: 'Períodos financeiros', exp: 'Despesas', fuel: 'Abastecimentos', device: 'Aparelhos',
   tank: 'Estoque interno', workorder: 'Manutenção', finding: 'Achados',
 };
 // Audit actions and reason codes are dotted server codes: only the area is
