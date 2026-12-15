@@ -624,10 +624,10 @@ func TestFuelingSchemaIsForcedRLSAndInsertOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	role := pgx.Identifier{runtimeRole}.Sanitize()
-	// EMP-EXP-002: TRUNCATE ... CASCADE also reaches org_expenses, which keeps
-	// its own insert-only guard. Document links and card reconciliation also
+	// TRUNCATE ... CASCADE also reaches org_expenses and its review entries.
+	// Each keeps its own insert-only guard. Links and card reconciliation also
 	// keep separate guards on the cascade; grant TRUNCATE to reach those guards.
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_fuelings,org_fueling_warnings,org_fueling_review_entries,org_expenses,org_document_links TO "+role); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_fuelings,org_fueling_warnings,org_fueling_review_entries,org_expenses,org_document_links,org_expense_review_entries TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_card_statement_lines TO "+role); err != nil {
