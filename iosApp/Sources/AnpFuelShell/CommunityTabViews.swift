@@ -2030,6 +2030,7 @@ private final class BoardCameraSession: NSObject, ObservableObject, AVCaptureVid
 @MainActor
 public struct ForumFeedSheetView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject private var safety: CommunitySafetyViewModel
     @State private var selectedCategory: String?
@@ -2075,98 +2076,28 @@ public struct ForumFeedSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            List {
-                Section(String(localized: "forum.posts")) {
-                    Picker(String(localized: "android.forum_topic_category_label"), selection: $selectedCategory) {
-                        Text(String(localized: "forum.all_categories")).tag(Optional<String>.none)
-                        ForEach(categories) { category in
-                            Text(category.name).tag(Optional(category.code))
-                        }
-                    }
-                    HStack {
-                        Button {
-                            showFilters = true
-                        } label: {
-                            Label(
-                                String(localized: "android.map_filters"),
-                                systemImage: filters.narrowsFeed
-                                    ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
-                            )
-                        }
-                        if filters.narrowsFeed {
-                            Spacer()
-                            Button(String(localized: "android.occurrence_clear")) { filters = ForumFeedFilters() }
-                        }
-                    }
-                    .buttonStyle(.borderless)
-                    if feed.items.isEmpty && isRefreshing {
-                        ProgressView()
-                    } else if visiblePosts.isEmpty && issue == nil {
-                        Text(emptyFeedText)
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(visiblePosts) { post in
-                        HStack(spacing: 12) {
-                            NavigationLink {
-                                ForumPostDetailView(viewModel: viewModel, post: post)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(post.title).font(.titleMedium)
-                                    Text(postLabel(post.kind)).font(.bodySmall).foregroundStyle(.secondary)
-                                    if let excerpt = post.excerpt {
-                                        Text(excerpt).font(.bodySmall).lineLimit(2)
-                                    }
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .buttonStyle(.borderless)
-                            ForumPublicShare(post: post)
-                                .labelStyle(.iconOnly)
-                        }
-                    }
-                    if let issue {
-                        Text(issue).foregroundStyle(.secondary)
-                    }
-                    if isPaging {
-                        ProgressView()
-                    } else if feed.nextCursor != nil && !restartCursor {
-                        Button(issue == nil
-                               ? String(localized: "android.forum_load_more")
-                               : String(localized: "android.forum_retry")) {
-                            Task { await loadPage(reset: false) }
-                        }
-                        .disabled(isRefreshing)
-                    } else if issue != nil {
-                        Button(String(localized: "android.forum_retry")) {
-                            Task { await loadPage(reset: true) }
-                        }
-                        .disabled(isRefreshing)
-                    }
+            VStack(spacing: 0) {
+                ForumCategoryTabs(categories: categories, selected: $selectedCategory)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) { posts }
+                        .padding(.bottom, 96)
                 }
-                let myTopics = viewModel.identity.items(of: .forumTopic)
-                if !myTopics.isEmpty {
-                    Section(String(localized: "forum.my_topics")) {
-                        ForEach(myTopics) { item in
-                            CommunityOutboxRow(viewModel: viewModel, item: item)
-                        }
+                .scrollDismissesKeyboard(.immediately)
+                .refreshable { await loadPage(reset: true) }
+            }
+            .background(AbastevoTheme.cardBackground(scheme))
+            .overlay(alignment: .bottomTrailing) {
+                if !categories.isEmpty {
+                    Button { showNewDraft = true } label: {
+                        AbIcon("edit")
+                            .foregroundStyle(AbastevoTheme.onPrimary(scheme))
+                            .padding(16)
+                            .background(AbastevoTheme.primary(scheme), in: Circle())
+                            .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
                     }
-                }
-                if !viewModel.snapshot.forumTopics.isEmpty {
-                    Section(String(localized: "forum.local_drafts")) {
-                        ForEach(viewModel.snapshot.forumTopics) { draft in
-                            NavigationLink(draft.title.isEmpty ? String(localized: "forum.comment_drafts") : draft.title) {
-                                List {
-                                    if !draft.body.isEmpty {
-                                        Text(draft.body)
-                                    }
-                                    ForEach(draft.comments.filter(\.isOwn)) { comment in
-                                        Text(comment.body)
-                                    }
-                                }
-                                .pageTitle(String(localized: "forum.local_draft"))
-                            }
-                        }
-                    }
+                    .buttonStyle(.plain)
+                    .padding(16)
+                    .accessibilityLabel(String(localized: "android.forum_new_topic"))
                 }
             }
             .pageTitle(String(localized: "android.forum_screen_title"))
@@ -2175,12 +2106,17 @@ public struct ForumFeedSheetView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
                 }
-                if !categories.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(String(localized: "android.forum_new_topic"), systemImage: "square.and.pencil") {
-                            showNewDraft = true
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button { showFilters = true } label: {
+                        AbIcon("tune").overlay(alignment: .topTrailing) {
+                            if filters.narrowsFeed { Circle().fill(AbastevoTheme.accentDark).frame(width: 8, height: 8) }
                         }
                     }
+                    .accessibilityLabel(String(localized: "android.map_filters"))
+                    .accessibilityAddTraits(filters.narrowsFeed ? .isSelected : [])
+                    Button { Task { await loadPage(reset: true) } } label: { AbIcon("refresh") }
+                        .disabled(isRefreshing || isPaging)
+                        .accessibilityLabel(String(localized: "android.feed_refresh"))
                 }
             }
             .fullScreenCover(isPresented: $showNewDraft) {
@@ -2223,13 +2159,106 @@ public struct ForumFeedSheetView: View {
             .task(id: safety.revision) {
                 await refilter()
             }
-            .refreshable { await loadPage(reset: true) }
             .onDisappear {
                 generation = UUID()
                 isPaging = false
                 isRefreshing = false
             }
         }
+    }
+
+    @ViewBuilder
+    private var posts: some View {
+        if filters.narrowsFeed {
+            FlowRow {
+                PillButton(title: String(localized: "android.map_filters"), icon: "tune", selected: true) { showFilters = true }
+                Button(String(localized: "android.occurrence_clear")) { filters = ForumFeedFilters() }
+                    .buttonStyle(.abastevoText)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            RowDivider()
+        }
+        mine
+        if feed.items.isEmpty && isRefreshing {
+            ProgressView().frame(maxWidth: .infinity).padding(32)
+        } else if feed.items.isEmpty, let issue {
+            EmptyStateCard(
+                icon: "cloud_off_outlined", message: String(localized: "android.forum_unavailable_title"), hint: issue,
+                actionLabel: String(localized: "android.forum_retry")
+            ) { Task { await loadPage(reset: true) } }
+            .padding(16)
+        } else if visiblePosts.isEmpty, issue == nil {
+            EmptyStateCard(
+                icon: "forum_outlined", message: String(localized: "android.forum_feed_empty_title"), hint: emptyFeedText,
+                actionLabel: categories.isEmpty ? nil : String(localized: "android.forum_new_topic")
+            ) { showNewDraft = true }
+            .padding(16)
+        }
+        ForEach(visiblePosts) { post in
+            ForumPostRow(post: post, label: rowLabel(post)) { ForumPostDetailView(viewModel: viewModel, post: post) }
+            RowDivider()
+        }
+        if !feed.items.isEmpty { pageEnd }
+    }
+
+    private var pageEnd: some View {
+        VStack(spacing: 12) {
+            if let issue {
+                Text(issue).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme)).multilineTextAlignment(.center)
+            }
+            if isPaging {
+                ProgressView()
+            } else if feed.nextCursor != nil && !restartCursor {
+                Button(issue == nil ? String(localized: "android.forum_load_more") : String(localized: "android.forum_retry")) {
+                    Task { await loadPage(reset: false) }
+                }
+                .buttonStyle(.abastevoOutlined)
+                .disabled(isRefreshing)
+            } else if issue != nil {
+                Button(String(localized: "android.forum_retry")) { Task { await loadPage(reset: true) } }
+                    .buttonStyle(.abastevoOutlined)
+                    .disabled(isRefreshing)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(16)
+    }
+
+    /// The person's own topics and older drafts, only when there are any.
+    @ViewBuilder
+    private var mine: some View {
+        let topics = viewModel.identity.items(of: .forumTopic)
+        if !topics.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                GroupTitle(text: String(localized: "forum.my_topics"))
+                ForEach(topics) { CommunityOutboxRow(viewModel: viewModel, item: $0) }
+            }
+            .padding(16)
+            RowDivider()
+        }
+        if !viewModel.snapshot.forumTopics.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                GroupTitle(text: String(localized: "forum.local_drafts"))
+                ForEach(viewModel.snapshot.forumTopics) { draft in
+                    NavigationLink(draft.title.isEmpty ? String(localized: "forum.comment_drafts") : draft.title) {
+                        List {
+                            if !draft.body.isEmpty { Text(draft.body) }
+                            ForEach(draft.comments.filter(\.isOwn)) { Text($0.body) }
+                        }
+                        .pageTitle(String(localized: "forum.local_draft"))
+                    }
+                    .buttonStyle(.abastevoText)
+                }
+            }
+            .padding(16)
+            RowDivider()
+        }
+    }
+
+    private func rowLabel(_ post: ForumPublicPost) -> String {
+        let category = categories.first { $0.code == post.category }?.name
+        return [postLabel(post.kind), category].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func loadPage(reset: Bool) async {
@@ -2320,6 +2349,7 @@ public struct ForumFeedSheetView: View {
 @MainActor
 public struct ForumPostDetailView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject private var safety: CommunitySafetyViewModel
     @StateObject private var discussion: ForumDiscussionModel
@@ -2356,6 +2386,7 @@ public struct ForumPostDetailView: View {
                     } else {
                         discussionSection
                         ForumCommentComposer(viewModel: viewModel, postId: post.id, replyingTo: $discussion.replyingTo)
+                            .forumRow(scheme)
                     }
                 }
             }
@@ -2376,7 +2407,28 @@ public struct ForumPostDetailView: View {
                 }
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(AbastevoTheme.cardBackground(scheme))
         .pageTitle(String(localized: "android.forum_detail_title"))
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                if post.kind == .topic, let owned = discussion.ownTopic {
+                    Button { editingTopic = owned } label: { AbIcon("edit") }
+                        .disabled(changesLocked)
+                        .accessibilityLabel(String(localized: "android.forum_edit_topic", defaultValue: "Edit topic"))
+                }
+                Button { Task { await discussion.open(viewModel, reset: false) } } label: { AbIcon("refresh") }
+                    .disabled(discussion.isLoadingDetail)
+                    .accessibilityLabel(String(localized: "android.feed_refresh"))
+                if post.kind == .topic, !discussion.ownsTopic, !hidePost {
+                    CommunitySafetyActions(
+                        model: safety, reference: ForumDiscussionModel.postReference(post.id),
+                        onSignIn: { viewModel.activeSheet = .auth }
+                    )
+                }
+            }
+        }
         .task(id: viewModel.forumScreenScope) {
             editing = nil
             removing = nil
@@ -2432,60 +2484,101 @@ public struct ForumPostDetailView: View {
         }
     }
 
+    private var changesLocked: Bool {
+        discussion.isWriting || discussion.pendingNeedsReview || discussion.pending != nil
+    }
+
     private var postSection: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 16) {
             if let detail = discussion.detail {
-                Text(post.title).font(.titleLarge)
-                if let alias = post.publicAlias {
-                    Text(alias).font(.bodySmall).foregroundStyle(.secondary)
+                let author = ForumAuthor(post: post)
+                HStack(spacing: 12) {
+                    ForumAvatar(author: author)
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForumAuthorLine(author: author, publishedAt: post.firstPublishedAt)
+                        Text(kindLabel).font(.labelMedium).foregroundStyle(AbastevoTheme.muted(scheme))
+                    }
                 }
-                if let body = detail.bodyText {
-                    Text(body)
+                .accessibilityElement(children: .combine)
+                Text(post.title).font(.headlineSmall).accessibilityAddTraits(.isHeader)
+                if let excerpt = post.excerpt, !excerpt.isEmpty {
+                    Text(excerpt).font(.bodyLarge).fontWeight(.semibold)
                 }
+                if let body = detail.bodyText { ForumBodyText(text: body) }
                 if let source = detail.source,
                    ForumSafeLinks.isAllowedHttpsLink(source.url),
                    let url = URL(string: source.url) {
-                    Link(source.name, destination: url)
-                }
-                if detail.id == post.id { ForumPublicShare(post: post) }
-                reactionBar(to: .post(post.id), counts: detail.reactionCounts)
-                if post.kind == .topic, let owned = discussion.ownTopic {
-                    HStack(spacing: 16) {
-                        Button(String(localized: "android.forum_edit_topic", defaultValue: "Edit topic")) {
-                            editingTopic = owned
+                    Link(destination: url) {
+                        HStack(spacing: 8) {
+                            AbIcon("open_in_new", size: 20)
+                            Text(String(format: String(localized: "android.forum_read_source"), source.name))
                         }
-                        Button(String(localized: "android.forum_delete_topic", defaultValue: "Delete topic"), role: .destructive) {
-                            removingTopic = true
-                        }
+                        .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderless)
-                    .disabled(discussion.isWriting || discussion.pendingNeedsReview || discussion.pending != nil)
-                } else if post.kind == .topic && !discussion.ownsTopic {
-                    CommunitySafetyActions(
-                        model: safety, reference: ForumDiscussionModel.postReference(post.id),
-                        onSignIn: { viewModel.activeSheet = .auth }
-                    )
+                    .buttonStyle(.abastevoOutlined)
+                }
+                RowDivider()
+                HStack {
+                    reactionBar(to: .post(post.id), counts: detail.reactionCounts, spread: true)
+                    if detail.id == post.id { ForumPublicShare(post: post).frame(maxWidth: .infinity) }
+                }
+                RowDivider()
+                if post.kind == .topic, discussion.ownTopic != nil {
+                    Button(String(localized: "android.forum_delete_topic", defaultValue: "Delete topic"), role: .destructive) {
+                        removingTopic = true
+                    }
+                    .buttonStyle(.abastevoText)
+                    .disabled(changesLocked)
                 }
             } else if discussion.isLoadingDetail {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             }
             if let issue = discussion.detailIssue {
-                Text(issue).foregroundStyle(.secondary)
-                Button(String(localized: "android.forum_retry")) {
-                    Task { await discussion.open(viewModel, reset: false) }
-                }
+                EmptyStateCard(
+                    icon: "cloud_off_outlined", message: String(localized: "android.forum_unavailable_title"), hint: issue,
+                    actionLabel: String(localized: "android.forum_retry")
+                ) { Task { await discussion.open(viewModel, reset: false) } }
             }
+        }
+        .forumRow(scheme)
+    }
+
+    private var kindLabel: String {
+        switch post.kind {
+        case .editorial: return String(localized: "android.forum_kind_editorial")
+        case .news: return String(localized: "android.forum_kind_news")
+        case .topic: return String(localized: "android.source_badge_community")
+        case .bulletin: return String(localized: "android.forum_kind_bulletin")
         }
     }
 
     private var discussionSection: some View {
-        Section(String(localized: "android.forum_comments_title")) {
-            Picker(String(localized: "android.forum_sort_label"), selection: $discussion.sort) {
-                Text(String(localized: "android.forum_sort_relevant")).tag(ForumReplySort.relevant)
-                Text(String(localized: "android.forum_sort_recent")).tag(ForumReplySort.recent)
-                Text(String(localized: "android.forum_sort_liked")).tag(ForumReplySort.liked)
+        Group {
+            HStack {
+                Text(String(localized: "android.forum_comments_title"))
+                    .font(.titleMediumBold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                Menu {
+                    Picker(String(localized: "android.forum_sort_label"), selection: $discussion.sort) {
+                        Text(String(localized: "android.forum_sort_relevant")).tag(ForumReplySort.relevant)
+                        Text(String(localized: "android.forum_sort_recent")).tag(ForumReplySort.recent)
+                        Text(String(localized: "android.forum_sort_liked")).tag(ForumReplySort.liked)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(sortTitle).font(.labelLarge)
+                        AbIcon("arrow_drop_down", size: 20)
+                    }
+                    .foregroundStyle(AbastevoTheme.primary(scheme))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "android.forum_sort_label"))
+                .accessibilityValue(sortTitle)
+                .disabled(discussion.comments.isLoading)
             }
-            .disabled(discussion.comments.isLoading)
             let visible = discussion.comments.content.items.filter(commentIsVisible)
             if visible.isEmpty, !discussion.comments.isLoading, discussion.comments.issue == nil {
                 Text(String(localized: "forum.no_comments")).foregroundStyle(.secondary)
@@ -2508,6 +2601,15 @@ public struct ForumPostDetailView: View {
                 }
             }
         }
+        .forumRow(scheme)
+    }
+
+    private var sortTitle: String {
+        switch discussion.sort {
+        case .relevant: return String(localized: "android.forum_sort_relevant")
+        case .recent: return String(localized: "android.forum_sort_recent")
+        case .liked: return String(localized: "android.forum_sort_liked")
+        }
     }
 
     @ViewBuilder
@@ -2523,7 +2625,7 @@ public struct ForumPostDetailView: View {
             let page = discussion.replies[parent.id]
             ForEach(page?.content.items.filter(commentIsVisible) ?? []) { reply in
                 commentRow(reply)
-                    .padding(.leading, 16)
+                    .padding(.leading, 52)
             }
             if page?.isLoading == true {
                 ProgressView()
@@ -2538,11 +2640,14 @@ public struct ForumPostDetailView: View {
                 }
             }
         } else if let preview = parent.topReply?.comment, commentIsVisible(preview) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(preview.publicAlias).font(.labelMedium)
-                Text(preview.bodyText).font(.bodySmall).lineLimit(2)
+            HStack(alignment: .top, spacing: 12) {
+                ForumAvatar(author: ForumAuthor(alias: preview.publicAlias), size: 32)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForumAuthorLine(author: ForumAuthor(alias: preview.publicAlias), publishedAt: preview.createdAt)
+                    Text(preview.bodyText).font(.bodyMedium).lineLimit(2)
+                }
             }
-            .padding(.leading, 16)
+            .padding(.leading, 52)
         }
     }
 
@@ -2553,52 +2658,61 @@ public struct ForumPostDetailView: View {
     }
 
     private func commentRow(_ comment: ForumPublicComment) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(comment.publicAlias).font(.labelMedium)
-            Text(comment.bodyText)
-            reactionBar(to: .comment(comment.id), counts: comment.reactionCounts)
-            HStack {
-                if comment.depth == 0 {
-                    Button(String(localized: "android.forum_reply_button")) {
-                        discussion.replyingTo = comment
+        let author = ForumAuthor(alias: comment.publicAlias)
+        return HStack(alignment: .top, spacing: 12) {
+            ForumAvatar(author: author, size: comment.depth == 0 ? 40 : 32)
+            VStack(alignment: .leading, spacing: 4) {
+                ForumAuthorLine(author: author, publishedAt: comment.createdAt)
+                Text(comment.bodyText).font(.bodyMedium)
+                HStack(spacing: 8) {
+                    if comment.depth == 0 {
+                        Button { discussion.replyingTo = comment } label: { ForumActionIcon(name: "chat_bubble_outline") }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(String(localized: "android.forum_reply_button"))
                     }
-                    .buttonStyle(.borderless)
-                }
-                Spacer()
-                if discussion.owns(comment) {
-                    Menu {
-                        Button(String(localized: "android.forum_edit_comment")) { editing = comment }
-                        Button(String(localized: "android.forum_delete_comment"), role: .destructive) {
-                            removing = comment
-                        }
-                    } label: {
-                        Label(String(localized: "forum.comment.actions"), systemImage: "ellipsis.circle")
-                            .labelStyle(.iconOnly)
+                    reactionBar(to: .comment(comment.id), counts: comment.reactionCounts)
+                    Spacer(minLength: 0)
+                    if discussion.owns(comment) {
+                        Button { editing = comment } label: { ForumActionIcon(name: "edit") }
+                            .buttonStyle(.borderless)
+                            .disabled(discussion.isWriting)
+                            .accessibilityLabel(String(localized: "android.forum_edit_comment"))
+                        Button { removing = comment } label: { ForumActionIcon(name: "delete_outline") }
+                            .buttonStyle(.borderless)
+                            .disabled(discussion.isWriting)
+                            .accessibilityLabel(String(localized: "android.forum_delete_comment"))
+                    } else {
+                        CommunitySafetyActions(
+                            model: safety, reference: ForumDiscussionModel.commentReference(comment.id),
+                            onSignIn: { viewModel.activeSheet = .auth }
+                        )
+                        .foregroundStyle(AbastevoTheme.muted(scheme))
                     }
-                    .disabled(discussion.isWriting)
-                } else {
-                    CommunitySafetyActions(
-                        model: safety, reference: ForumDiscussionModel.commentReference(comment.id),
-                        onSignIn: { viewModel.activeSheet = .auth }
-                    )
                 }
+                .padding(.leading, -12)
             }
         }
     }
 
-    private func reactionBar(to target: ForumReactionTarget, counts base: ForumReactionCounts?) -> some View {
+    private func reactionBar(to target: ForumReactionTarget, counts base: ForumReactionCounts?, spread: Bool = false) -> some View {
         let counts = discussion.counts(for: target, base: base)
-        return HStack(spacing: 16) {
+        return Group {
             reactionButton(.like, target: target, title: String(localized: "android.forum_like"),
-                           symbol: "hand.thumbsup", count: counts?.likes, base: base)
+                           symbol: "favorite", plain: "favorite_border", count: counts?.likes, base: base)
+                .frame(maxWidth: spread ? .infinity : nil)
             reactionButton(.dislike, target: target, title: String(localized: "android.forum_dislike"),
-                           symbol: "hand.thumbsdown", count: counts?.dislikes, base: base)
+                           symbol: "thumb_down", plain: "thumb_down_outlined", count: counts?.dislikes, base: base)
+                .frame(maxWidth: spread ? .infinity : nil)
         }
+    }
+
+    private var likeColor: Color {
+        scheme == .dark ? Color(red: 0.976, green: 0.094, blue: 0.502) : Color(red: 0.784, green: 0.063, blue: 0.373)
     }
 
     private func reactionButton(
         _ reaction: ForumReaction, target: ForumReactionTarget, title: String,
-        symbol: String, count: Int64?, base: ForumReactionCounts?
+        symbol: String, plain: String, count: Int64?, base: ForumReactionCounts?
     ) -> some View {
         let selected = discussion.reaction(to: target) == reaction
         let selection: String
@@ -2608,18 +2722,16 @@ public struct ForumPostDetailView: View {
         } else {
             selection = ""
         }
+        let tint: Color? = selected ? (reaction == .like ? likeColor : AbastevoTheme.primary(scheme)) : nil
         return Button {
             Task { await discussion.react(reaction, target: target, base: base, host: viewModel) }
         } label: {
-            HStack(spacing: 3) {
-                Image(systemName: selected ? symbol + ".fill" : symbol)
-                if let count { Text(count.formatted()) }
-            }
+            ForumActionIcon(name: selected ? symbol : plain, count: count, tint: tint)
         }
         .buttonStyle(.borderless)
         .disabled(discussion.isWriting || discussion.isLoadingDetail)
         .accessibilityLabel(title)
-        .accessibilityValue(selection)
+        .accessibilityValue([selection, count.map { $0.formatted() } ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 }
 
@@ -2784,16 +2896,3 @@ public struct MyContributionsSheetView: View {
     }
 }
 
-private struct ForumPublicShare: View {
-    let post: ForumPublicPost
-
-    var body: some View {
-        ShareLink(item: post.shareText(forumName: String(localized: "android.forum_screen_title"))) {
-            Label(String(localized: "android.forum_action_share"), systemImage: "square.and.arrow.up")
-                .frame(minWidth: 48, minHeight: 48)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .accessibilityHint(Text(verbatim: post.title))
-    }
-}

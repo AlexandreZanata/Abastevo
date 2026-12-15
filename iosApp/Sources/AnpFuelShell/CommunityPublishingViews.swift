@@ -269,6 +269,7 @@ public struct StationCommentVoteBar: View {
 public struct ForumCommentComposer: View {
     @ObservedObject var viewModel: AppStateViewModel
     let postId: String
+    @Environment(\.colorScheme) private var scheme
     @Binding var replyingTo: ForumPublicComment?
     @FocusState private var composerFocused: Bool
     @State private var text = ""
@@ -285,7 +286,7 @@ public struct ForumCommentComposer: View {
     public var body: some View {
         let scalars = PortableText.countScalars(PortableText.normalize(text))
         let mine = viewModel.identity.items(of: .forumComment).filter { $0.text?.postId == postId }
-        Section(String(localized: "android.forum_action_comment")) {
+        VStack(alignment: .leading, spacing: 8) {
             if let parent = replyingTo {
                 Text(String(localized: "android.forum_replying_to", defaultValue: "Replying to \(parent.publicAlias)"))
                     .font(.bodySmall)
@@ -295,6 +296,14 @@ public struct ForumCommentComposer: View {
             TextField(String(localized: "android.forum_comment_composer_hint"), text: $text, axis: .vertical)
                 .lineLimit(2...5)
                 .focused($composerFocused)
+                .padding(16)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
+                            composerFocused ? AbastevoTheme.primary(scheme) : AbastevoTheme.outline(scheme),
+                            lineWidth: composerFocused ? 2 : 1
+                        )
+                }
                 .onChange(of: replyingTo?.id) { _, id in
                     if id != nil { composerFocused = true }
                 }
@@ -306,6 +315,7 @@ public struct ForumCommentComposer: View {
                 Button(String(localized: "android.forum_comment_publish")) {
                     publish()
                 }
+                .buttonStyle(.abastevoFilled)
                 .disabled(!PortableText.isValidComment(text))
             }
             if viewModel.currentAccountIdOrNil == nil {

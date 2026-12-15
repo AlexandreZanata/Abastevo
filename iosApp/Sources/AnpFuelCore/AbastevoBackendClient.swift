@@ -36,6 +36,8 @@ public struct ForumPublicPost: Decodable, Identifiable, Sendable {
     public let excerpt: String?
     public let publicAlias: String?
     public let firstPublishedAt: String
+    public private(set) var source: ForumPublicDetail.Source?
+    public private(set) var commentsEnabled: Bool?
 }
 
 public struct ForumPublicDetail: Decodable, Sendable {

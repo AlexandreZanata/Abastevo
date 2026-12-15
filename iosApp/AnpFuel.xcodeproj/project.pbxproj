@@ -337,6 +337,7 @@
 		7606BDE8931724EAD3463643 /* AbastevoStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67867E3341942DA7564F29C6 /* AbastevoStyle.swift */; };
 		77D64BB22DCE4EA144DC63BB /* StationsPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD166A8AFE69EC96D7C00DD /* StationsPageView.swift */; };
 		641E8F4276C1B75E243288A4 /* InterfaceTestData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BA55C0DE536A2B387153FAB /* InterfaceTestData.swift */; };
+		DF8F6AF25C48F21C6F8EAD10 /* ForumLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70EDD65FE999E62F630FDA2B /* ForumLook.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -710,6 +711,7 @@
 		67867E3341942DA7564F29C6 /* AbastevoStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AbastevoStyle.swift; sourceTree = "<group>"; };
 		0DD166A8AFE69EC96D7C00DD /* StationsPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationsPageView.swift; sourceTree = "<group>"; };
 		1BA55C0DE536A2B387153FAB /* InterfaceTestData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceTestData.swift; sourceTree = "<group>"; };
+		70EDD65FE999E62F630FDA2B /* ForumLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForumLook.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -925,6 +927,7 @@
 			04958F856BF778BE153DDAE2,
 			67867E3341942DA7564F29C6,
 			0DD166A8AFE69EC96D7C00DD,
+			70EDD65FE999E62F630FDA2B,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1448,6 +1451,7 @@
 			FAC9BE34FB25854C770AD5F1,
 			7606BDE8931724EAD3463643,
 			77D64BB22DCE4EA144DC63BB,
+			DF8F6AF25C48F21C6F8EAD10,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,
