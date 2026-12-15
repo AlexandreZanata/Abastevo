@@ -437,8 +437,7 @@ private struct VehicleRecordsView: View {
                 LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: entry)
             }
         case .month:
-            CardPage { LedgerIndicatorsSection(viewModel: viewModel, ledger: ledger, vehicleId: vehicle.id) }
-                .pageTitle(String(localized: "android.monthly_title"))
+            LedgerMonthView(viewModel: viewModel, ledger: ledger, vehicleId: vehicle.id)
         }
     }
 
@@ -798,6 +797,22 @@ struct LedgerEntryEditorView: View {
         case .failure(let error):
             errorText = error.localizedDescription
         }
+    }
+}
+
+/// One vehicle's month and the export of its records (Android `MonthlyIndicatorsScreen`).
+struct LedgerMonthView: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var ledger: LedgerCoordinator
+    let vehicleId: String
+
+    var body: some View {
+        CardPage {
+            LedgerIndicatorsSection(viewModel: viewModel, ledger: ledger, vehicleId: vehicleId)
+            ShareLink(item: ledger.exportCsv()) { Text(String(localized: "android.monthly_export")) }
+                .buttonStyle(.abastevoWideOutlined)
+        }
+        .pageTitle(String(localized: "android.monthly_title"))
     }
 }
 

@@ -297,3 +297,100 @@ extension View {
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
     }
 }
+
+/// Where a price bulletin comes from: method, fuel, survey periods and samples.
+struct ForumBulletinCard: View {
+    let bulletin: ForumBulletinProvenance
+    let isCorrection: Bool
+
+    var body: some View {
+        FormCard(spacing: 6) {
+            Text(String(localized: "android.forum_bulletin_provenance_title"))
+                .font(.titleSmall)
+                .accessibilityAddTraits(.isHeader)
+            if isCorrection {
+                Text(String(localized: "android.forum_bulletin_correction_notice")).font(.labelMedium)
+            }
+            Group {
+                Text(text(String(localized: "android.forum_bulletin_methodology"), bulletin.methodologyVersion, bulletin.templateVersion))
+                Text(text(
+                    String(localized: "android.forum_bulletin_fuel_unit"),
+                    FuelProduct.fromWireCode(bulletin.fuel)?.localizedName ?? bulletin.fuel, unit
+                ))
+                Text(text(
+                    String(localized: "android.forum_bulletin_current_period"),
+                    QualityDisplay.date(bulletin.current.surveyStart), QualityDisplay.date(bulletin.current.surveyEnd)
+                ))
+                Text(text(
+                    String(localized: "android.forum_bulletin_previous_period"),
+                    QualityDisplay.date(bulletin.previous.surveyStart), QualityDisplay.date(bulletin.previous.surveyEnd)
+                ))
+                Text(sample(String(localized: "android.forum_bulletin_current_sample"), bulletin.current))
+                Text(sample(String(localized: "android.forum_bulletin_previous_sample"), bulletin.previous))
+            }
+            .font(.bodySmall)
+        }
+    }
+
+    private var unit: String {
+        switch bulletin.unit {
+        case "M3": return "m³"
+        case "KG_13": return "13 kg"
+        default: return bulletin.unit
+        }
+    }
+
+    private func text(_ format: String, _ first: String, _ second: String) -> String {
+        String(format: format, locale: Locale.current, first, second)
+    }
+
+    private func sample(_ format: String, _ revision: ForumBulletinProvenance.Revision) -> String {
+        String(
+            format: format, locale: Locale.current,
+            revision.observationCount, revision.sampledStations, revision.sourceStations
+        )
+    }
+}
+
+/// Opens the source after saying which site it is. Anything that is not a plain HTTPS address is refused.
+struct ForumSourceButton: View {
+    @Environment(\.openURL) private var openURL
+    let source: ForumPublicDetail.Source
+    @State private var confirming: URL?
+    @State private var isRefused = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                AbIcon("open_in_new", size: 20)
+                Text(String(format: String(localized: "android.forum_read_source"), source.name))
+            }
+        }
+        .buttonStyle(.abastevoWideOutlined)
+        .alert(
+            String(localized: "android.forum_external_link_dialog_title"),
+            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), presenting: confirming
+        ) { url in
+            Button(String(localized: "android.forum_external_link_dialog_confirm")) { openURL(url) }
+            Button(String(localized: "android.action_cancel"), role: .cancel) {}
+        } message: { url in
+            Text(String(
+                format: String(localized: "android.forum_external_link_dialog_message"), locale: Locale.current,
+                url.host() ?? url.absoluteString
+            ))
+        }
+        if isRefused {
+            Text(String(localized: "android.forum_external_link_invalid"))
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.errorRed)
+        }
+    }
+
+    private func open() {
+        guard ForumSafeLinks.isAllowedHttpsLink(source.url), let url = URL(string: source.url) else {
+            isRefused = true
+            return
+        }
+        confirming = url
+    }
+}

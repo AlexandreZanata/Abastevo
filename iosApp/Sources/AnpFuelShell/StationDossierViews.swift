@@ -184,6 +184,68 @@ struct StationDossierPricesCard: View {
 }
 
 @MainActor
+/// "Do you manage this station?" on the brand navy, and the guide it opens (Android `StationOwnerCard`).
+struct StationOwnerCard: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var showsGuide = false
+
+    private static let navy = Color(red: 0.043, green: 0.094, blue: 0.286)
+    private static let navyLifted = Color(red: 0.129, green: 0.2, blue: 0.502)
+    private static let muted = Color(red: 0.827, green: 0.855, blue: 0.941)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            AbIcon("business", size: 22)
+                .foregroundStyle(Self.navy)
+                .padding(11)
+                .background(.white, in: Circle())
+            Text(String(localized: "android.station_page_owner_title"))
+                .font(.titleLarge)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.station_page_owner_copy"))
+                .font(.bodyMedium)
+                .foregroundStyle(Self.muted)
+            Button { showsGuide = true } label: {
+                Text(String(localized: "android.station_page_owner_action")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.abastevoOnHero)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(24)
+        .background(scheme == .dark ? Self.navyLifted : Self.navy, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .sheet(isPresented: $showsGuide) { StationOwnerGuide() }
+    }
+}
+
+private struct StationOwnerGuide: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        NavigationStack {
+            CardPage(spacing: 16) {
+                Text(String(localized: "android.station_page_guide_intro"))
+                Text(String(localized: "android.station_page_guide_account"))
+                Text(String(localized: "android.station_page_guide_authority"))
+                Text(String(localized: "android.station_page_guide_review"))
+                Text(String(localized: "android.station_page_guide_beta"))
+                Text(String(localized: "android.station_profile_representation_note"))
+                    .font(.bodySmall)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+            }
+            .font(.bodyMedium)
+            .pageTitle(String(localized: "android.station_page_guide_title"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    PageBackButton { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 struct StationLinkedPlacesCard: View {
     let app: AppStateViewModel
     @ObservedObject var evCatalog: EvCatalogModel

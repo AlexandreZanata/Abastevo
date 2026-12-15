@@ -232,6 +232,10 @@ private struct CommunityFeedItemsWire: Decodable {
         let expiresAt: String
         let confirmations: Int
         let contribution: CommunityContributionReference?
+        let ratingsAvg: Double?
+        let ratingsCount: Int?
+        let stationLegalName: String?
+        let stationAddress: [String: String?]?
     }
 
     let items: [Item]
@@ -241,6 +245,42 @@ private struct CommunityFeedItemsWire: Decodable {
     let sort: String?
     let generatedAt: String?
     let nextCursor: String?
+}
+
+/// When an open feed reads its first page again (Android `CommunityRefreshPolicy`): a minute after the last good read,
+/// later after each failure, and no more after five failures in a row until something else starts a read.
+public struct CommunityFeedRefresh: Equatable, Sendable {
+    static let staleAfter: TimeInterval = 60
+    static let firstRetry: TimeInterval = 15
+    static let longestRetry: TimeInterval = 300
+    static let maxFailures = 5
+
+    private(set) var lastRead: Date?
+    private(set) var lastAttempt: Date?
+    private(set) var failures = 0
+
+    public init() {}
+
+    public mutating func succeeded(at now: Date) {
+        lastRead = now
+        lastAttempt = now
+        failures = 0
+    }
+
+    public mutating func failed(at now: Date) {
+        lastAttempt = now
+        failures += 1
+    }
+
+    public func isDue(at now: Date) -> Bool {
+        guard failures < Self.maxFailures else { return false }
+        if failures > 0, let lastAttempt {
+            let wait = min(Self.longestRetry, Self.firstRetry * Double(1 << (failures - 1)))
+            return now.timeIntervalSince(lastAttempt) >= wait || now < lastAttempt
+        }
+        guard let lastRead else { return true }
+        return now.timeIntervalSince(lastRead) >= Self.staleAfter || now < lastRead
+    }
 }
 
 public struct CommunityFeedPage: Equatable, Sendable {
@@ -266,7 +306,7 @@ public extension AbastevoHttpClient {
         sort: FeedSortOrder,
         after cursor: String? = nil
     ) async throws -> CommunityFeedPage {
-        let sortWire = sort == .cheapest ? "cheapest" : "recent"
+        let sortWire = sort.wireCode
         var query = [
             URLQueryItem(name: "state", value: state.rawValue),
             URLQueryItem(name: "municipality_code", value: municipalityCode),
@@ -309,7 +349,8 @@ public extension AbastevoHttpClient {
         let items = try page.items.map { row in
             guard UUID(uuidString: row.stationId) != nil, row.source == "COMMUNITY", row.currency == "BRL",
                   row.fuelProduct == fuel.wireCode, row.unit == fuel.unitWire, row.amountMilliBrl > 0,
-                  row.confirmations >= 0, let condition = PriceConditionKind(rawValue: row.condition),
+                  row.confirmations >= 0, (row.ratingsCount ?? 0) >= 0, row.ratingsAvg.map({ (1...5).contains($0) }) ?? true,
+                  (row.ratingsAvg == nil) == ((row.ratingsCount ?? 0) == 0), let condition = PriceConditionKind(rawValue: row.condition),
                   row.contribution.map({ $0.isValid && condition == .standard }) ?? true,
                   let updatedAt = readIsoDate(row.updatedAt), let expiresAt = readIsoDate(row.expiresAt),
                   generatedAt.map({ updatedAt <= $0 }) ?? true else {
@@ -330,7 +371,13 @@ public extension AbastevoHttpClient {
                 observedAtLabel: row.updatedAt,
                 observedEpochSeconds: Int64(updatedAt.timeIntervalSince1970),
                 hasPhotoEvidence: false,
-                contribution: row.contribution
+                contribution: row.contribution,
+                ratingsAverage: row.ratingsAvg,
+                ratingsCount: row.ratingsAvg == nil ? nil : row.ratingsCount,
+                stationLegalName: StationDossier.secondaryLegalName(row.stationLegalName, displayName: row.stationName),
+                stationAddress: row.stationAddress.map {
+                    StationDossierAddress.line($0.compactMapValues { $0 }, state: state)
+                }
             )
             return CachedCommunityItem(observation: observation, expiresAtEpochSeconds: Int64(expiresAt.timeIntervalSince1970))
         }

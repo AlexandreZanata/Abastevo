@@ -651,8 +651,12 @@ private struct StationManagementView: View {
             if model.managementScopes.contains("profile.edit") {
                 PageSection(String(localized: "android.station_profile_title")) {
                     ForEach(StationBusinessField.allCases) { field in
-                        FormField(field.title, text: fieldBinding(field), axis: .vertical)
-                            .lineLimit(1...5)
+                        if field == .services {
+                            StationServiceChips(codes: fieldBinding(.services))
+                        } else {
+                            FormField(field.title, text: fieldBinding(field), axis: .vertical)
+                                .lineLimit(1...5)
+                        }
                     }
                     if !model.changed.isEmpty && !StationRepresentationRules.validateBusinessFields(model.changed) {
                         Text(String(localized: "android.station_management_invalid")).font(.bodySmall).foregroundStyle(.secondary)
@@ -679,6 +683,9 @@ private struct StationManagementView: View {
                 }
                 .disabled(!model.canReply)
             }
+            PageSection(String(localized: "android.station_management_other")) {
+                Text(String(localized: "android.station_management_other_unavailable"))
+            }
         }
         .pageTitle(String(localized: "android.station_management_title"))
         .task { await model.refreshManagement() }
@@ -689,6 +696,46 @@ private struct StationManagementView: View {
             get: { model.fields[field] ?? "" },
             set: { if $0.utf16.count <= 1_024 { model.fields[field] = $0 } }
         )
+    }
+}
+
+/// The services a station offers, sent as sorted codes separated by commas.
+private struct StationServiceChips: View {
+    @Binding var codes: String
+
+    private var chosen: Set<String> {
+        Set(codes.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(String(localized: "android.station_profile_services"))
+                .font(.titleSmall)
+                .accessibilityAddTraits(.isHeader)
+            FlowRow {
+                ForEach(StationRepresentationRules.services.sorted(), id: \.self) { service in
+                    PillButton(title: Self.label(service), selected: chosen.contains(service)) {
+                        codes = chosen.symmetricDifference([service]).sorted().joined(separator: ",")
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static func label(_ service: String) -> String {
+        switch service {
+        case "fuel": return String(localized: "android.station_service_fuel")
+        case "convenience": return String(localized: "android.station_service_convenience")
+        case "carwash": return String(localized: "android.station_service_carwash")
+        case "tire-service": return String(localized: "android.station_service_tires")
+        case "oil-change": return String(localized: "android.station_service_oil")
+        case "restaurant": return String(localized: "android.station_service_restaurant")
+        case "atm": return String(localized: "android.station_service_atm")
+        case "restroom": return String(localized: "android.station_service_restroom")
+        case "wifi": return String(localized: "android.station_service_wifi")
+        default: return String(localized: "android.station_service_parking")
+        }
     }
 }
 

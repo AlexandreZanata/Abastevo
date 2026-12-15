@@ -44,36 +44,22 @@ struct AccountAccessErrorSection: View {
 
 /// A key shown once after sign-up or recovery, or a retained key that still needs its first sign-in.
 struct IssuedKeySection: View {
+    let access: AccountAccessModel
     let issued: AccountAccessModel.IssuedKey
     let isWorking: Bool
     let onContinue: () -> Void
 
     var body: some View {
-        PageSection {
-            Text(warning)
-                .font(.bodyMedium)
-            if issued.recoverable {
-                LabeledContent(String(localized: "android.auth_public_name"), value: issued.backup.username)
-            } else {
-                Text(String(localized: "android.profile_backup_username", defaultValue: "Username: \(issued.backup.username)"))
-                    .font(.titleSmall)
-            }
-            Text(issued.backup.accountKey)
-                .font(.body.monospaced())
-                .textSelection(.enabled)
-                .privacySensitive()
-                .accessibilityLabel(String(localized: "android.auth_key_label"))
-            Button {
-                onContinue()
-            } label: {
-                Text(String(localized: "android.auth_saved_enter"))
-                    .frame(maxWidth: .infinity)
-            }
+        FormCard(spacing: 8) {
+            Text(issued.recovered ? String(localized: "android.auth_new_key_title") : String(localized: "android.auth_key_issued_title"))
+                .font(.titleMedium)
+                .accessibilityAddTraits(.isHeader)
+            Text(warning).font(.bodyMedium)
+        }
+        AccountKeyCard(access: access, backup: issued.backup)
+        Button(String(localized: "android.auth_saved_enter"), action: onContinue)
             .buttonStyle(.abastevoWideFilled)
             .disabled(isWorking)
-        } header: {
-            Text(issued.recovered ? String(localized: "android.auth_new_key_title") : String(localized: "android.auth_key_issued_title"))
-        }
     }
 
     private var warning: String {

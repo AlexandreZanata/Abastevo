@@ -64,6 +64,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Abastevo uses the camera to photograph price signs at fuel stations. GPS and EXIF metadata are removed on your device.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Confirm that it is you to access your account key.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Abastevo uses your location when you request it to center the map, sort stations by distance, and calculate routes. Navigation can continue while the screen is locked during a route you start. Optional driver distance uses location only during a GPS-enabled shift. A trip recording you start keeps its points only on this device and can continue while the screen is locked.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

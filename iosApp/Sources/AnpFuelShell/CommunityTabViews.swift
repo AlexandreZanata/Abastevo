@@ -28,6 +28,7 @@ import UIKit
 public struct CommunityRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showsRules = false
 
     public var body: some View {
@@ -64,6 +65,13 @@ public struct CommunityRootView: View {
             }
             .abastevoScreen()
             .refreshable { await viewModel.refreshCityData() }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                while !Task.isCancelled {
+                    await viewModel.refreshCommunityFeedIfDue()
+                    try? await Task.sleep(for: .seconds(15))
+                }
+            }
             .alert(String(localized: "android.community_rules_title"), isPresented: $showsRules) {
                 Button(String(localized: "android.feed_close"), role: .cancel) {}
             } message: {
@@ -168,7 +176,7 @@ public struct CommunityRootView: View {
             }
         } label: {
             SelectorCard(title: sortTitle(viewModel.feedSortOrder)) {
-                AbIcon(viewModel.feedSortOrder == .cheapest ? "trending_down" : "schedule")
+                AbIcon(sortIcon(viewModel.feedSortOrder))
                     .foregroundStyle(AbastevoTheme.primary(scheme))
             }
         }
@@ -181,6 +189,17 @@ public struct CommunityRootView: View {
         switch order {
         case .recent: return String(localized: "android.feed_recent")
         case .cheapest: return String(localized: "android.feed_cheapest")
+        case .best: return String(localized: "android.feed_best")
+        case .worst: return String(localized: "android.feed_worst")
+        }
+    }
+
+    private func sortIcon(_ order: FeedSortOrder) -> String {
+        switch order {
+        case .recent: return "schedule"
+        case .cheapest: return "trending_down"
+        case .best: return "star"
+        case .worst: return "star_outline"
         }
     }
 
@@ -213,6 +232,12 @@ public struct CommunityRootView: View {
         } else {
             if let cachedAt = viewModel.communityCachedAt {
                 Text(viewModel.cachedLabel(cachedAt)).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
+            }
+            if viewModel.hasNewCommunityPrices {
+                Button { Task { await viewModel.refreshCityData() } } label: {
+                    Text(String(localized: "android.feed_new_updates")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.abastevoOutlined)
             }
             ForEach(items) { observation in
                 FeedPriceCard(viewModel: viewModel, observation: observation)
@@ -256,7 +281,10 @@ private struct FeedPriceCard: View {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(observation.stationName).font(.titleSmall)
-                            if let address = station?.address, !address.isEmpty {
+                            if let legalName = observation.stationLegalName {
+                                Text(legalName).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
+                            }
+                            if let address = observation.stationAddress ?? station?.address, !address.isEmpty {
                                 Text(address).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
                             }
                             Text(String(localized: "android.feed_community_source") + " · " + observedAt)
@@ -290,6 +318,14 @@ private struct FeedPriceCard: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if let average = observation.ratingsAverage, let count = observation.ratingsCount {
+                        HStack(spacing: 4) {
+                            AbIcon("star", size: 16)
+                            Text(String(format: String(localized: "android.feed_rating_value"), locale: Locale.current, average, Int64(count)))
+                                .font(.bodySmall)
+                                .foregroundStyle(AbastevoTheme.muted(scheme))
+                        }
                     }
                 }
                 .foregroundStyle(AbastevoTheme.primary(scheme))
@@ -2487,6 +2523,10 @@ public struct ForumPostDetailView: View {
         }
     }
 
+    private func isUpdated(_ detail: ForumPublicDetail) -> Bool {
+        detail.updatedAt.map { $0 != post.firstPublishedAt } ?? false
+    }
+
     private var changesLocked: Bool {
         discussion.isWriting || discussion.pendingNeedsReview || discussion.pending != nil
     }
@@ -2499,7 +2539,9 @@ public struct ForumPostDetailView: View {
                     ForumAvatar(author: author)
                     VStack(alignment: .leading, spacing: 2) {
                         ForumAuthorLine(author: author, publishedAt: post.firstPublishedAt)
-                        Text(post.kind.label).font(.labelMedium).foregroundStyle(AbastevoTheme.muted(scheme))
+                        Text(isUpdated(detail) ? post.kind.label + " · " + String(localized: "android.forum_updated_label") : post.kind.label)
+                            .font(.labelMedium)
+                            .foregroundStyle(AbastevoTheme.muted(scheme))
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -2508,18 +2550,10 @@ public struct ForumPostDetailView: View {
                     Text(excerpt).font(.bodyLarge).fontWeight(.semibold)
                 }
                 if let body = detail.bodyText { ForumBodyText(text: body) }
-                if let source = detail.source,
-                   ForumSafeLinks.isAllowedHttpsLink(source.url),
-                   let url = URL(string: source.url) {
-                    Link(destination: url) {
-                        HStack(spacing: 8) {
-                            AbIcon("open_in_new", size: 20)
-                            Text(String(format: String(localized: "android.forum_read_source"), source.name))
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.abastevoOutlined)
+                if let bulletin = detail.bulletin {
+                    ForumBulletinCard(bulletin: bulletin, isCorrection: detail.supersedesPostId != nil)
                 }
+                if let source = detail.source { ForumSourceButton(source: source) }
                 RowDivider()
                 HStack {
                     if detail.commentsEnabled != false {
@@ -2894,6 +2928,11 @@ public struct ForumNewTopicSheetView: View {
     @State private var fuel: ForumFuelProduct?
     @State private var alias = ""
     @State private var errorText: String?
+    @State private var confirmsDiscard = false
+
+    private var hasDraft: Bool {
+        [title, bodyText, alias].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
 
     public var body: some View {
         NavigationStack {
@@ -2946,9 +2985,11 @@ public struct ForumNewTopicSheetView: View {
             .pageTitle(String(localized: "android.forum_new_topic"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
+                    PageBackButton { if hasDraft { confirmsDiscard = true } else { dismiss() } }
                 }
             }
+            .interactiveDismissDisabled(hasDraft)
+            .discardDraftAlert(isPresented: $confirmsDiscard) { dismiss() }
         }
     }
 

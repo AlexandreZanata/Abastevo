@@ -52,10 +52,32 @@ public struct ForumPublicDetail: Decodable, Sendable {
     public let commentsEnabled: Bool?
     public let likeCount: Int64?
     public let dislikeCount: Int64?
+    public let updatedAt: String?
+    public let bulletin: ForumBulletinProvenance?
+    /// The earlier bulletin that this one corrects.
+    public let supersedesPostId: String?
 
     public var reactionCounts: ForumReactionCounts? {
         ForumReactionCounts(likes: likeCount, dislikes: dislikeCount)
     }
+}
+
+/// The survey, sample and method behind a deterministic price bulletin.
+public struct ForumBulletinProvenance: Decodable, Equatable, Sendable {
+    public struct Revision: Decodable, Equatable, Sendable {
+        public let surveyStart: String
+        public let surveyEnd: String
+        public let observationCount: Int64
+        public let sampledStations: Int64
+        public let sourceStations: Int64
+    }
+
+    public let methodologyVersion: String
+    public let templateVersion: String
+    public let fuel: String
+    public let unit: String
+    public let current: Revision
+    public let previous: Revision
 }
 
 public struct ForumPublicComment: Decodable, Identifiable, Sendable {

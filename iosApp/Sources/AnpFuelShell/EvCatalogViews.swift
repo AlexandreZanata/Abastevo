@@ -447,6 +447,7 @@ struct EvPlannerContent: View {
     @State private var plan: EvTripPlan?
     @State private var lastInput: EvTripInput?
     @State private var message: String?
+    @State private var savedMessage: String?
     @State private var planTask: Task<Void, Never>?
 
     private var electricVehicles: [VehicleRecord] {
@@ -554,6 +555,8 @@ struct EvPlannerContent: View {
                 Text(String(localized: "ev.trip.electric_share"))
                     .font(.bodySmall)
             }
+            Button(String(localized: "android.ev_save"), action: savePlan).buttonStyle(.abastevoWideOutlined)
+            if let savedMessage { Text(savedMessage).font(.bodySmall) }
         }
         if !plan.stops.isEmpty {
             PageSection(String(localized: "ev.trip.suggested_stops")) {
@@ -627,6 +630,7 @@ struct EvPlannerContent: View {
         let destinationQuery = destinationText
         let originQuery = useCurrentLocation ? nil : originText
         message = nil
+        savedMessage = nil
         plan = nil
         isPlanning = true
         planTask?.cancel()
@@ -674,6 +678,20 @@ struct EvPlannerContent: View {
             let result = await EvTripPlanner(router: MapKitEvRouter()).plan(next, candidates: source)
             guard !Task.isCancelled else { return }
             plan = result
+        }
+    }
+
+    /// Keeps the origin and the destination with the saved plans. The charging stops are planned again at departure.
+    private func savePlan() {
+        guard let input = lastInput else { return }
+        do {
+            try app.saveRoutePlan(
+                name: String((input.origin.label.prefix(80) + " - " + input.destination.label.prefix(40)).prefix(120)),
+                points: [input.origin, input.destination], roads: NavigationRoadChoices()
+            )
+            savedMessage = String(localized: "android.ev_saved")
+        } catch {
+            savedMessage = (error as? SavedMapError ?? .localStorage).savedMessage
         }
     }
 

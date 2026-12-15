@@ -121,6 +121,12 @@ final class FirstLaunchUITests: XCTestCase {
         dismissSystemAlert()
 
         page("notifications", tab: "explore", ["android.notifications_screen_title"], in: app)
+        let notice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Combustível ficou mais barato")).firstMatch
+        reach(notice, in: app)
+        notice.tap()
+        XCTAssertTrue(app.staticTexts[text("android.notice_explanation")].waitForExistence(timeout: 10))
+        capture(app, "notice-drop")
+        app.buttons[text("android.feed_close")].firstMatch.tap()
         page("suggest-station", tab: "explore", ["android.nav_stations", "android.suggest_open_action"], in: app, parts: 2)
         page("questions", tab: "explore", ["android.nav_stations", "android.master_explore_open"], in: app)
         page("quality", tab: "explore", ["android.nav_stations", "explore.quality"], in: app)
@@ -133,6 +139,7 @@ final class FirstLaunchUITests: XCTestCase {
         page("training-consent", tab: "explore", ["android.nav_settings", "privacy.ocr_consent"], in: app)
         page("drivers", tab: "community", ["android.drivers_ranking"], in: app)
         page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
+        page("bulletin", tab: "community", ["android.forum_card_title", "Boletim de exemplo: gasolina comum"], in: app, parts: 2)
         page("saved-places", tab: "map", ["android.map_filters", "map.saved"], in: app, parts: 2)
         page("saved-route", tab: "map", ["android.map_filters", "map.saved", "Abrir · Rota exemplo"], in: app, parts: 2)
         page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app, parts: 2)
@@ -167,7 +174,7 @@ final class FirstLaunchUITests: XCTestCase {
         dismissSystemAlert()
         openProfile(in: app)
         captureWithScroll(app, "profile", parts: 2)
-        page("account", tab: "profile", ["android.profile_action_manage_account"], in: app, parts: 2)
+        page("account", tab: "profile", ["android.profile_action_manage_account"], in: app, parts: 3)
         page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
 
         let hub = "android.enterprise_invitation_entry"

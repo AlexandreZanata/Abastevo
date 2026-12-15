@@ -56,12 +56,15 @@ public struct StationDossier: Sendable {
     public let officialAnchor: StationRegistryAnchor?
     public let state: BrazilianState?
 
-    public var secondaryLegalName: String? {
+    public var secondaryLegalName: String? { Self.secondaryLegalName(legalName, displayName: station.name) }
+
+    /// The legal name when it says something the displayed name does not.
+    static func secondaryLegalName(_ legalName: String?, displayName: String) -> String? {
         guard let legalName, !legalName.isEmpty else { return nil }
         let normalized: (String) -> String = { value in
             value.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
-        return normalized(legalName).caseInsensitiveCompare(normalized(station.name)) == .orderedSame ? nil : legalName
+        return normalized(legalName).caseInsensitiveCompare(normalized(displayName)) == .orderedSame ? nil : legalName
     }
 }
 

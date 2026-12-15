@@ -484,6 +484,7 @@ public struct StationDetailSheetView: View {
                                 .id(canonical.id + read.origin)
                             StationDirectorySourcesCard(dossier: registry)
                         }
+                        StationOwnerCard()
                     } else {
                         if identityState == .unavailable && CommunityWire.isUuid(station.id) {
                             StationLinkedPlacesCard(app: viewModel, evCatalog: viewModel.evCatalog, stationId: station.id)

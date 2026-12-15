@@ -166,6 +166,7 @@ struct ForumTopicEditSheet: View {
     @State private var municipality: String
     @State private var fuel: ForumFuelProduct?
     @State private var regionInvalid = false
+    @State private var confirmsDiscard = false
 
     init(viewModel: AppStateViewModel, discussion: ForumDiscussionModel, topic: ForumOwnerTopic) {
         self.viewModel = viewModel
@@ -191,6 +192,13 @@ struct ForumTopicEditSheet: View {
             fuelProduct: fuel, stationId: topic.draft.stationId
         )
         return next.isValid ? next : nil
+    }
+
+    private var isChanged: Bool {
+        let saved = topic.draft
+        let savedMunicipality = saved.regionMunicipalityIbge.map { String($0) } ?? ""
+        if category != saved.category || title != saved.title || bodyText != saved.bodyText { return true }
+        return uf != saved.regionUf || municipality != savedMunicipality || fuel != saved.fuelProduct
     }
 
     var body: some View {
@@ -242,9 +250,11 @@ struct ForumTopicEditSheet: View {
             .pageTitle(String(localized: "android.forum_edit_topic", defaultValue: "Edit topic"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.action_cancel")) { dismiss() }
+                    Button(String(localized: "android.action_cancel")) { if isChanged { confirmsDiscard = true } else { dismiss() } }
                 }
             }
+            .interactiveDismissDisabled(isChanged)
+            .discardDraftAlert(isPresented: $confirmsDiscard) { dismiss() }
             .task {
                 guard categories.isEmpty, let client = try? viewModel.socialReadClient(),
                       let loaded = try? await client.fetchForumCategories(), !Task.isCancelled else { return }
@@ -265,6 +275,18 @@ struct ForumTopicEditSheet: View {
         guard !regionInvalid, let draft else { return }
         Task {
             if await discussion.editTopic(draft, host: viewModel) { dismiss() }
+        }
+    }
+}
+
+extension View {
+    /// Asks before a topic with unsaved text is closed.
+    func discardDraftAlert(isPresented: Binding<Bool>, discard: @escaping () -> Void) -> some View {
+        alert(String(localized: "android.forum_topic_discard_dialog_title"), isPresented: isPresented) {
+            Button(String(localized: "android.forum_topic_discard_confirm"), role: .destructive, action: discard)
+            Button(String(localized: "android.forum_topic_discard_cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "android.forum_topic_discard_dialog_message"))
         }
     }
 }

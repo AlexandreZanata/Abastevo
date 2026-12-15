@@ -45,6 +45,8 @@ public final class AccountAccessModel: ObservableObject {
     @Published private(set) var googleLinkNeedsProof = false
     @Published private(set) var pendingGoogleName = ""
 
+    /// Which key the device owner unlocked, as a digest. Memory only.
+    private var unlockedKey: String?
     private weak var host: AppStateViewModel?
     private var resendTask: Task<Void, Never>?
     private var owner: String?
@@ -363,6 +365,17 @@ public final class AccountAccessModel: ObservableObject {
         profileError = nil
         freshProofAccepted = false
         keyEntry = ""
+        lockKey()
+    }
+
+    func isKeyUnlocked(_ backup: AuthKeyBackup) -> Bool { unlockedKey == Self.digest(backup) }
+
+    func unlockKey(_ backup: AuthKeyBackup) { unlockedKey = Self.digest(backup) }
+
+    func lockKey() { unlockedKey = nil }
+
+    private static func digest(_ backup: AuthKeyBackup) -> String {
+        IosDeviceProofSigner.sha256Hex(Data((backup.username + ":" + backup.accountKey).utf8))
     }
 
     /// The confirmed public name for the header, when the loaded profile belongs to the account.

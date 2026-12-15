@@ -90,6 +90,10 @@ public final class AppStateViewModel: ObservableObject {
     let publicCatalog: PublicCatalogModel
     @Published public private(set) var directoryCachedAt: Date?
     @Published public private(set) var communityCachedAt: Date?
+    /// The first page changed while later pages are on screen. The list stays where the person is reading.
+    @Published private(set) var hasNewCommunityPrices = false
+    private var communityHead: [CommunityPriceObservation] = []
+    private var communityRefresh = CommunityFeedRefresh()
     @Published public private(set) var communityExpiredCount = 0
     @Published private var surveyWeekTitle = String(localized: "app.survey.label")
     private var communityExpiries: [String: Int64] = [:]
@@ -355,6 +359,8 @@ public final class AppStateViewModel: ObservableObject {
             return values.sorted { $0.observedEpochSeconds > $1.observedEpochSeconds }
         case .cheapest:
             return values.sorted { $0.amountMilli < $1.amountMilli }
+        case .best, .worst:
+            return values
         }
     }
 
@@ -673,6 +679,9 @@ public final class AppStateViewModel: ObservableObject {
         directoryCachedAt = nil
         communityCachedAt = nil
         communityExpiredCount = 0
+        hasNewCommunityPrices = false
+        communityHead = []
+        communityRefresh = CommunityFeedRefresh()
         anpSurvey.cityContextChanged()
         guard let municipality else {
             stationReadState = .unavailable
@@ -706,16 +715,53 @@ public final class AppStateViewModel: ObservableObject {
             )
             guard !Task.isCancelled, let self, self.cityReadGeneration == generation else { return }
             guard let page = fetched else {
+                self.communityRefresh.failed(at: Date())
                 self.applyCachedCommunity(origin: origin, municipality: municipality, fuel: fuel, sort: order)
                 return
             }
-            let now = Int64(Date().timeIntervalSince1970)
-            let live = page.items.filter { $0.isLive(nowEpochSeconds: now) }
-            self.communityFeed = live.map(\.observation)
-            self.communityExpiries = Dictionary(live.map { ($0.observation.id, $0.expiresAtEpochSeconds) }, uniquingKeysWith: { first, _ in first })
-            self.nextCommunityCursor = page.nextCursor
-            self.communityReadState = .loaded
+            self.communityRefresh.succeeded(at: Date())
+            self.showCommunityHead(page)
             cache.saveCommunityFeed(origin: origin, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: order, items: page.items)
+        }
+    }
+
+    private func showCommunityHead(_ page: CommunityFeedPage) {
+        let now = Int64(Date().timeIntervalSince1970)
+        let live = page.items.filter { $0.isLive(nowEpochSeconds: now) }
+        communityFeed = live.map(\.observation)
+        communityExpiries = Dictionary(live.map { ($0.observation.id, $0.expiresAtEpochSeconds) }, uniquingKeysWith: { first, _ in first })
+        communityHead = communityFeed
+        nextCommunityCursor = page.nextCursor
+        communityCachedAt = nil
+        communityExpiredCount = 0
+        communityReadState = .loaded
+        hasNewCommunityPrices = false
+    }
+
+    /// Reads the first page again while the feed is open, without a spinner and without moving a longer list.
+    func refreshCommunityFeedIfDue() async {
+        guard !isOfflineSimulation, communityReadState != .loading, !isLoadingMoreCommunity,
+              communityRefresh.isDue(at: Date()), let municipality = selectedMunicipality else { return }
+        let generation = cityReadGeneration
+        let fuel = snapshot.selectedFuel
+        let sort = feedSortOrder
+        let page = try? await httpClient.fetchCommunityFeedPage(
+            state: municipality.state, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort
+        )
+        guard !Task.isCancelled, cityReadGeneration == generation else { return }
+        guard let page else {
+            communityRefresh.failed(at: Date())
+            return
+        }
+        communityRefresh.succeeded(at: Date())
+        publicReadCache.saveCommunityFeed(
+            origin: snapshot.apiEnvironment.origin, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort, items: page.items
+        )
+        if communityFeed.count > communityHead.count || isLoadingMoreCommunity {
+            let now = Int64(Date().timeIntervalSince1970)
+            hasNewCommunityPrices = page.items.filter { $0.isLive(nowEpochSeconds: now) }.map(\.observation) != communityHead
+        } else {
+            showCommunityHead(page)
         }
     }
 

@@ -178,7 +178,7 @@ public struct AuthSheetView: View {
             Group {
                 if let issued = shownKey {
                     CardPage {
-                        IssuedKeySection(issued: issued, isWorking: viewModel.isAuthWorking) {
+                        IssuedKeySection(access: access, issued: issued, isWorking: viewModel.isAuthWorking) {
                             access.continueAfterIssuedKey { dismiss() }
                         }
                         AccountAccessErrorSection(error: access.error)
@@ -320,6 +320,7 @@ public struct AccountManagementSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @State private var confirmDelete = false
+    @State private var keyBackup: AuthKeyBackup?
 
     public var body: some View {
         NavigationStack {
@@ -332,6 +333,18 @@ public struct AccountManagementSheetView: View {
                             subtitle: String(localized: "android.ledger_sync_explanation")
                         ) { LedgerSyncView(viewModel: viewModel, ledger: viewModel.ledger) }
                     }
+                } else {
+                    FormCard {
+                        HStack(spacing: 12) {
+                            AbIcon("person_outlined")
+                            Text(String(localized: "android.account_guest_title"))
+                                .font(.titleLarge)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        Text(String(localized: "android.account_guest_subtitle")).font(.bodyMedium)
+                        Button(String(localized: "android.profile_action_sign_in")) { viewModel.activeSheet = .auth }
+                            .buttonStyle(.abastevoWideFilled)
+                    }
                 }
                 RowsCard {
                     SettingsLink(
@@ -343,6 +356,7 @@ public struct AccountManagementSheetView: View {
                 }
                 if viewModel.currentAccountIdOrNil != nil {
                     AccountProfileSection(viewModel: viewModel, access: viewModel.accountAccess)
+                    if let keyBackup { AccountKeyCard(access: viewModel.accountAccess, backup: keyBackup) }
                 }
                 if let alias = viewModel.signedInAlias {
                     AccountExportSection(viewModel: viewModel, alias: alias)
@@ -364,8 +378,9 @@ public struct AccountManagementSheetView: View {
             }
             .disabled(viewModel.isAuthWorking)
             .pageTitle(String(localized: "android.account_screen_title"))
-            .task {
+            .task(id: viewModel.currentAccountIdOrNil) {
                 viewModel.accountAccess.loadProfile()
+                keyBackup = viewModel.currentAccountIdOrNil == nil ? nil : viewModel.authFlow.currentKey()
             }
             .alert(String(localized: "android.auth_delete_title"), isPresented: $confirmDelete) {
                 Button(String(localized: "account.request_deletion_action"), role: .destructive) {
@@ -502,6 +517,13 @@ public struct DriverHubSheetView: View {
                 subtitle: String(localized: "android.driver_hub_open_entries_body")
             ) { viewModel.activeSheet = .vehiclesLedger }
             RowDivider()
+            if let vehicle {
+                row("bar_chart", String(localized: "android.driver_hub_open_export"),
+                    String(localized: "android.driver_hub_open_export_body")) {
+                    LedgerMonthView(viewModel: viewModel, ledger: viewModel.ledger, vehicleId: vehicle.id)
+                }
+                RowDivider()
+            }
             row("bar_chart", String(localized: "driver.server.title"), nil) { DriverServerReportsView(viewModel: viewModel) }
             RowDivider()
             row("sync", String(localized: "driver.sync.title"), nil) { DriverAccountingView(viewModel: viewModel) }

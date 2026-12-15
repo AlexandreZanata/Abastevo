@@ -378,6 +378,11 @@ public struct CommunityPriceObservation: Codable, Equatable, Identifiable, Senda
     public let hasPhotoEvidence: Bool
     public let isOwnSubmission: Bool
     public let contribution: CommunityContributionReference?
+    /// Community stars for this station and fuel. Absent together when nobody rated it.
+    public let ratingsAverage: Double?
+    public let ratingsCount: Int?
+    public let stationLegalName: String?
+    public let stationAddress: String?
 
     public init(
         id: String,
@@ -395,7 +400,11 @@ public struct CommunityPriceObservation: Codable, Equatable, Identifiable, Senda
         observedEpochSeconds: Int64,
         hasPhotoEvidence: Bool,
         isOwnSubmission: Bool = false,
-        contribution: CommunityContributionReference? = nil
+        contribution: CommunityContributionReference? = nil,
+        ratingsAverage: Double? = nil,
+        ratingsCount: Int? = nil,
+        stationLegalName: String? = nil,
+        stationAddress: String? = nil
     ) {
         self.id = id
         self.stationId = stationId
@@ -413,6 +422,10 @@ public struct CommunityPriceObservation: Codable, Equatable, Identifiable, Senda
         self.hasPhotoEvidence = hasPhotoEvidence
         self.isOwnSubmission = isOwnSubmission
         self.contribution = contribution
+        self.ratingsAverage = ratingsAverage
+        self.ratingsCount = ratingsCount
+        self.stationLegalName = stationLegalName
+        self.stationAddress = stationAddress
     }
 }
 
@@ -559,15 +572,13 @@ public enum StationSortOrder: String, CaseIterable, Codable, Identifiable, Senda
 public enum FeedSortOrder: String, CaseIterable, Codable, Identifiable, Sendable {
     case recent = "RECENT"
     case cheapest = "CHEAPEST"
+    /// Community stars, highest or lowest first. Stations without stars come last in both.
+    case best = "BEST"
+    case worst = "WORST"
 
     public var id: String { rawValue }
 
-    public var localizedLabel: String {
-        switch self {
-        case .recent: return String(localized: "android.forum_sort_recent", bundle: CoreLocalization.bundle)
-        case .cheapest: return String(localized: "station.order.lowest", bundle: CoreLocalization.bundle)
-        }
-    }
+    var wireCode: String { rawValue.lowercased() }
 }
 
 public struct PriceHistoryPoint: Codable, Equatable, Identifiable, Sendable {

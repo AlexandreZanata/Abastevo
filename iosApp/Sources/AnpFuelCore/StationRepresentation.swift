@@ -119,7 +119,7 @@ public enum StationRepresentationRules {
     public static let maxOwnedClaims = 20
     public static let maxProofBytes = 5 * 1_024 * 1_024
 
-    private static let services: Set<String> = [
+    public static let services: Set<String> = [
         "fuel", "convenience", "carwash", "tire-service", "oil-change",
         "restaurant", "atm", "restroom", "wifi", "parking",
     ]

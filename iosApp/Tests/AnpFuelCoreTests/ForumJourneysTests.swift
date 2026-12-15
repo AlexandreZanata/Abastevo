@@ -16,6 +16,35 @@ final class ForumJourneysTests: XCTestCase {
         absoluteExpiresAt: 2_100_000_000
     )
 
+    func testBulletinNamesItsSurveysAndTheBulletinItCorrects() throws {
+        func revision(_ start: String, _ end: String) -> String {
+            """
+            {"revision_id":"\(replyId)","survey_start":"\(start)","survey_end":"\(end)","published_at":"2026-01-20T10:00:00Z",
+            "source_url":"https://example.com/","source_checksum":"0","parser_version":"1","sum_milli_brl":100,
+            "observation_count":120,"sampled_stations":110,"source_observations":140,"source_stations":130,
+            "mean_numerator":100,"mean_denominator":120,"mean":"0.83"}
+            """
+        }
+        let body = Data("""
+        {"id":"\(postId)","body_text":"Example","updated_at":"2026-01-21T10:00:00Z","supersedes_post_id":"\(parentId)",
+        "bulletin":{"methodology_version":"forum-official-mean-v1","template_version":"forum-bulletin-v1","fuel":"ETHANOL","unit":"L",
+        "current":\(revision("2026-01-11", "2026-01-17")),"previous":\(revision("2026-01-04", "2026-01-10"))}}
+        """.utf8)
+        let detail = try AbastevoHttpClient.publicDecoder().decode(ForumPublicDetail.self, from: body)
+        XCTAssertEqual(detail.supersedesPostId, parentId)
+        XCTAssertEqual(detail.updatedAt, "2026-01-21T10:00:00Z")
+        let bulletin = try XCTUnwrap(detail.bulletin)
+        XCTAssertEqual(bulletin.methodologyVersion, "forum-official-mean-v1")
+        XCTAssertEqual(bulletin.current.surveyEnd, "2026-01-17")
+        XCTAssertEqual(bulletin.previous.surveyStart, "2026-01-04")
+        XCTAssertEqual([bulletin.current.observationCount, bulletin.current.sampledStations, bulletin.current.sourceStations], [120, 110, 130])
+        let plain = try AbastevoHttpClient.publicDecoder().decode(
+            ForumPublicDetail.self, from: Data(#"{"id":"\#(postId)","body_text":"Example","bulletin":null}"#.utf8)
+        )
+        XCTAssertNil(plain.bulletin)
+        XCTAssertNil(plain.supersedesPostId)
+    }
+
     private func fixture(_ name: String) throws -> Data {
         #if SWIFT_PACKAGE
         let repo = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }

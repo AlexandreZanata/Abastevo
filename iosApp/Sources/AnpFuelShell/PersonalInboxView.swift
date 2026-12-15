@@ -338,6 +338,7 @@ struct PersonalInboxView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var topic: ForumPublicPost?
+    @State private var weekly: PersonalNotice?
     @State private var targetFailed = false
     @State private var opening = false
     @State private var openTask: Task<Void, Never>?
@@ -417,9 +418,11 @@ struct PersonalInboxView: View {
                 }
             }
             .refreshable { await model.refresh(on: host) }
+            .sheet(item: $weekly) { WeeklyNoticeSheet(host: host, notice: $0) }
             .task(id: input) {
                 openTask?.cancel()
                 topic = nil
+                weekly = nil
                 targetFailed = false
                 await model.refresh(on: host)
             }
@@ -464,7 +467,9 @@ struct PersonalInboxView: View {
             }
         case .decision:
             host.activeSheet = .myContributions
-        case .city, .week, .vehicle:
+        case .city, .week:
+            weekly = row
+        case .vehicle:
             host.selectTab(.explore)
             host.activeSheet = nil
         }

@@ -28,7 +28,25 @@ public enum InterfaceTestData {
         installWeeks(now: now)
         installPlaces(now: now)
         installChargers(now: now)
+        installNotices(nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
         installTrips(in: SavedMapStore(directory: store.savedMapDirectory), nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
+    }
+
+    /// A cheaper week in the invented city and the newest survey on the device.
+    private static func installNotices(nowMillis: Int64) {
+        let weeks = AnpDownloadStore().manifests().map(\.week)
+        guard weeks.count > 1 else { return }
+        let sorriso = Municipality(ibgeCode: city, name: "Sorriso", state: .MT)
+        func rows(_ week: AnpSurveyWeekRef, _ raised: Int64) -> AnpWeekRows {
+            AnpWeekRows(week: week, averages: [
+                average(.gasolineRegular, 6_320 + raised, 6_190, 6_490), average(.ethanol, 4_190 + raised / 2, 4_090, 4_290),
+            ])
+        }
+        var state = PersonalInboxState()
+        state.recordWeek(weeks[1], now: nowMillis)
+        state.recordWeek(weeks[0], now: nowMillis - 3_600_000)
+        state.recordCity(sorriso, current: rows(weeks[0], 0), previous: rows(weeks[1], 120), now: nowMillis)
+        try? PersonalInboxStore().save(state, origin: ApiEnvironment.preview.origin, scope: nil, now: nowMillis)
     }
 
     /// A saved route with one stop and a recorded trip between the invented stations.
@@ -159,12 +177,13 @@ public enum InterfaceTestData {
                     municipalityCode: city, product: .gasolineRegular, amountMilli: place.gasolineMilli - 100,
                     condition: .standard, confirmations: 2 - index, disputes: 0, helpfulCount: 0, notHelpfulCount: 0,
                     observedAtLabel: ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: Double(observed))),
-                    observedEpochSeconds: observed, hasPhotoEvidence: false
+                    observedEpochSeconds: observed, hasPhotoEvidence: false, ratingsAverage: index == 0 ? 4.5 : nil,
+                    ratingsCount: index == 0 ? 8 : nil, stationLegalName: index == 0 ? "COMÉRCIO EXEMPLO LTDA" : nil
                 ),
                 expiresAtEpochSeconds: seconds + 82_800
             )
         }
-        for sort in [FeedSortOrder.recent, .cheapest] {
+        for sort in FeedSortOrder.allCases {
             cache.saveCommunityFeed(
                 origin: origin, municipalityCode: city, fuel: .gasolineRegular, sort: sort, items: items, now: now
             )
@@ -234,6 +253,18 @@ public enum InterfaceTestData {
             ["id": "00000000-0000-4000-8000-000000000203", "kind": "NEWS", "category": "electric",
              "title": "Novos pontos de recarga na região", "excerpt": "Notícia inventada para conferir a lista.",
              "first_published_at": time(24 * 12), "comments_enabled": true],
+            ["id": "00000000-0000-4000-8000-000000000204", "kind": "BULLETIN", "category": "prices",
+             "title": "Boletim de exemplo: gasolina comum", "excerpt": "Números inventados para conferir a página.",
+             "first_published_at": time(24 * 14), "updated_at": time(24 * 13), "comments_enabled": true,
+             "supersedes_post_id": "00000000-0000-4000-8000-000000000205",
+             "bulletin": [
+                 "methodology_version": "forum-official-mean-v1", "template_version": "forum-bulletin-v1",
+                 "fuel": "GASOLINE_REGULAR", "unit": "L",
+                 "current": ["survey_start": "2026-01-11", "survey_end": "2026-01-17", "observation_count": 120,
+                             "sampled_stations": 110, "source_stations": 130],
+                 "previous": ["survey_start": "2026-01-04", "survey_end": "2026-01-10", "observation_count": 118,
+                              "sampled_stations": 108, "source_stations": 131],
+             ]],
         ]
     }
 

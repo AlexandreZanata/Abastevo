@@ -531,6 +531,20 @@ public final class AnpSurveyModel: ObservableObject {
         center.removeDeliveredNotifications(withIdentifiers: [id])
     }
 
+    /// The city's averages in the week a notice names, or nil when that week is not on the device.
+    /// The week chosen on Explore stays as it is.
+    func noticePrices(week: AnpSurveyWeekRef, city: Municipality) async -> (AnpCityAvailability, [AnpMunicipalityAverage])? {
+        let store = service.store
+        let others = store.manifests().map(\.week).filter { $0 != week }
+        return await Task.detached(priority: .userInitiated) { () -> (AnpCityAvailability, [AnpMunicipalityAverage])? in
+            guard let averages = store.averages(weekId: week.id), !averages.isEmpty else { return nil }
+            let rows = AnpWeekRows(week: week, averages: averages)
+            let prices = AnpOfficialRules.cityAverages(averages, city: city)
+            let older = prices.isEmpty ? others.map { AnpWeekRows(week: $0, averages: store.averages(weekId: $0.id) ?? []) } : []
+            return (AnpOfficialRules.availability(displayWeek: rows, otherWeeks: older, city: city), prices)
+        }.value
+    }
+
     func evaluatePriceDrops() async {
         guard !isEvaluatingPriceDrops, let host, let newest = latestDownloadedWeek else { return }
         isEvaluatingPriceDrops = true

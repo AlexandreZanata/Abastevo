@@ -88,6 +88,28 @@ final class PersonalInboxTests: XCTestCase {
         XCTAssertTrue(state.local.isEmpty)
     }
 
+    func testCityNoticeKeepsBothSurveysAndOlderNoticesStillOpen() throws {
+        let older = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-11-15", endIso: "2026-11-21"))
+        let newer = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-11-22", endIso: "2026-11-28"))
+        let city = Municipality(ibgeCode: "5107925", name: "Sorriso", state: .MT)
+        func rows(_ week: AnpSurveyWeekRef, _ price: Int64) -> AnpWeekRows {
+            AnpWeekRows(week: week, averages: [AnpMunicipalityAverage(
+                state: .MT, municipality: "SORRISO", product: .ethanol, stationCount: 5, unit: "R$/l",
+                averageMilli: price, minimumMilli: price, maximumMilli: price
+            )])
+        }
+        var state = PersonalInboxState()
+        state.recordCity(city, current: rows(newer, 4_100), previous: rows(older, 4_200), now: 1_800_000_000_000)
+        let notice = try XCTUnwrap(state.local.first)
+        XCTAssertEqual(notice.weeks, PersonalNotice.Weeks(current: newer, previous: older))
+        XCTAssertEqual(try JSONDecoder().decode(PersonalNotice.self, from: JSONEncoder().encode(notice)), notice)
+        var saved = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(notice)) as? [String: Any])
+        saved["weeks"] = nil
+        let before = try JSONDecoder().decode(PersonalNotice.self, from: JSONSerialization.data(withJSONObject: saved))
+        XCTAssertNil(before.weeks)
+        XCTAssertEqual(before.content, notice.content)
+    }
+
     func testOnlyFallingPricesAppearInDescendingOrder() {
         let drops = PersonalInboxState.drops(
             current: [.ethanol: 3500, .gasolineRegular: 5000, .dieselS10: 6200, .cng: 3400],

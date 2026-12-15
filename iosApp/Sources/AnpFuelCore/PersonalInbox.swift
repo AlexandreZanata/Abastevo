@@ -16,10 +16,17 @@ public struct PersonalNotice: Codable, Equatable, Identifiable, Sendable {
         case vehicle(name: String, price: Int64)
     }
 
+    /// The two surveys a city notice compares. Notices saved by earlier versions have none.
+    public struct Weeks: Codable, Equatable, Sendable {
+        public let current: AnpSurveyWeekRef
+        public let previous: AnpSurveyWeekRef
+    }
+
     public let id: String
     public let content: Content
     public let created: Int64
     public var read: Bool
+    public var weeks: Weeks?
 
     public var local: Bool {
         switch content {
@@ -240,9 +247,11 @@ public struct PersonalInboxState: Codable, Sendable {
         for index in local.indices where id == nil || local[index].id == id { local[index].read = true }
     }
 
-    private mutating func add(_ key: String, _ content: PersonalNotice.Content, now: Int64) {
+    private mutating func add(
+        _ key: String, _ content: PersonalNotice.Content, weeks: PersonalNotice.Weeks? = nil, now: Int64
+    ) {
         guard !local.contains(where: { $0.id == key }) else { return }
-        local.append(PersonalNotice(id: key, content: content, created: now, read: false))
+        local.append(PersonalNotice(id: key, content: content, created: now, read: false, weeks: weeks))
         trim(now: now)
     }
 
@@ -275,7 +284,10 @@ public struct PersonalInboxState: Codable, Sendable {
         }
         let drops = Self.drops(current: prices(current), previous: prices(previous))
         if !drops.isEmpty {
-            add("local.city:\(city.ibgeCode):\(current.week.endIso)", .city(city, drops), now: now)
+            add(
+                "local.city:\(city.ibgeCode):\(current.week.endIso)", .city(city, drops),
+                weeks: PersonalNotice.Weeks(current: current.week, previous: previous.week), now: now
+            )
         }
     }
 

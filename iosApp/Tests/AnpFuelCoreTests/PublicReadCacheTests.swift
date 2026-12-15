@@ -42,6 +42,61 @@ final class PublicReadCacheTests: XCTestCase {
         XCTAssertThrowsError(try AbastevoHttpClient.decodeCommunityFeedItems(body, state: .MT, municipalityCode: "5107925", fuel: .ethanol))
     }
 
+    func testFeedCarriesStarsAddressAndADifferentLegalName() throws {
+        func feed(_ extra: String) -> Data {
+            Data("""
+            {"items":[
+              {"station_id":"\(stationId)","station_name":"Posto A","fuel_product":"GASOLINE_REGULAR","amount_milli_brl":5999,
+               "unit":"L","currency":"BRL","source":"COMMUNITY","condition":"STANDARD",
+               "updated_at":"2026-11-23T10:00:00Z","expires_at":"2026-11-24T10:00:00Z","confirmations":2\(extra)}
+            ],"state":"MT","municipality_code":"5107925","fuel_product":"GASOLINE_REGULAR"}
+            """.utf8)
+        }
+        func row(_ extra: String) throws -> CommunityPriceObservation {
+            try XCTUnwrap(AbastevoHttpClient.decodeCommunityFeedItems(
+                feed(extra), state: .MT, municipalityCode: "5107925", fuel: .gasolineRegular
+            ).first).observation
+        }
+        let full = try row(#","ratings_avg":4.5,"ratings_count":8,"station_legal_name":"Exemplo Ltda","station_address":{"street":"Rua Modelo","number":"10","district":null,"municipio":"Sorriso","uf":"MT"}"#)
+        XCTAssertEqual(full.ratingsAverage, 4.5)
+        XCTAssertEqual(full.ratingsCount, 8)
+        XCTAssertEqual(full.stationLegalName, "Exemplo Ltda")
+        XCTAssertTrue(try XCTUnwrap(full.stationAddress).hasPrefix("Rua Modelo, 10"))
+        let plain = try row(#","ratings_avg":null,"ratings_count":0,"station_legal_name":" POSTO  a ""#)
+        XCTAssertNil(plain.ratingsAverage)
+        XCTAssertNil(plain.ratingsCount)
+        XCTAssertNil(plain.stationLegalName, "the same name is not repeated")
+        XCTAssertNil(try row("").stationAddress)
+        for bad in [
+            #","ratings_avg":4.5,"ratings_count":0"#, #","ratings_avg":4.5"#, #","ratings_count":3"#,
+            #","ratings_avg":5.1,"ratings_count":2"#, #","ratings_avg":0.5,"ratings_count":2"#, #","ratings_count":-1"#,
+        ] {
+            XCTAssertThrowsError(try row(bad), bad)
+        }
+        let kept = try JSONDecoder().decode(CommunityPriceObservation.self, from: JSONEncoder().encode(full))
+        XCTAssertEqual(kept, full)
+        XCTAssertEqual(FeedSortOrder.allCases.map(\.wireCode), ["recent", "cheapest", "best", "worst"])
+    }
+
+    func testAnOpenFeedReadsAgainAfterAMinuteAndBacksOffAfterFailures() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        var refresh = CommunityFeedRefresh()
+        XCTAssertTrue(refresh.isDue(at: start))
+        refresh.succeeded(at: start)
+        XCTAssertFalse(refresh.isDue(at: start.addingTimeInterval(59)))
+        XCTAssertTrue(refresh.isDue(at: start.addingTimeInterval(60)))
+        XCTAssertTrue(refresh.isDue(at: start.addingTimeInterval(-1)), "a clock set back does not stop the feed")
+        for wait in [15.0, 30, 60, 120] {
+            refresh.failed(at: start)
+            XCTAssertFalse(refresh.isDue(at: start.addingTimeInterval(wait - 1)))
+            XCTAssertTrue(refresh.isDue(at: start.addingTimeInterval(wait)))
+        }
+        refresh.failed(at: start)
+        XCTAssertFalse(refresh.isDue(at: start.addingTimeInterval(86_400)), "five failures in a row stop the reads")
+        refresh.succeeded(at: start)
+        XCTAssertTrue(refresh.isDue(at: start.addingTimeInterval(60)))
+    }
+
     func testCachedCommunityPricesExpireAndAreNeverPresentedAsCurrent() {
         let (cache, directory) = makeCache()
         defer { try? FileManager.default.removeItem(at: directory) }

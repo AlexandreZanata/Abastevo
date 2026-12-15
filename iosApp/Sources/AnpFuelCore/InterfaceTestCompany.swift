@@ -20,6 +20,7 @@ public extension InterfaceTestData {
             familyId: "00000000-0000-4000-8000-000000000400", accountId: "00000000-0000-4000-8000-000000000401",
             accessToken: "example-access", refreshToken: "example-refresh", accessExpiresAt: end, absoluteExpiresAt: end
         ))
+        try? store.saveKey(AuthKeyBackup(username: "motorista-exemplo", accountKey: "EXAMPLEKEY000000"))
         return store
     }
 
