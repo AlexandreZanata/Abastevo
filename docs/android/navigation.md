@@ -16,6 +16,8 @@ Base: `8a4503c`; isolated worktree because maintained dev contains another agent
   Back from municipalities returns to the state list, just like the toolbar
   arrow. Back from states, saving a city or choosing Explore leaves Home
   without a stale picker underneath. Map city selection still returns to Map.
+- The onboarding destination survives a rotation while saving a skip or a
+  manual city choice. The recreated screen consumes that destination once.
 
 ## Scope and validation
 

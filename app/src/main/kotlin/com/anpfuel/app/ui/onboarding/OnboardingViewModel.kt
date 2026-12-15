@@ -24,12 +24,15 @@ import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -90,8 +93,9 @@ class OnboardingViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(OnboardingUiState())
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
-    private val _navigation = MutableSharedFlow<OnboardingNavigation>(extraBufferCapacity = 1)
-    val navigation: SharedFlow<OnboardingNavigation> = _navigation.asSharedFlow()
+    // A save may finish between screen collectors during rotation. Deliver the destination once.
+    private val navigationChannel = Channel<OnboardingNavigation>(Channel.BUFFERED)
+    val navigation: Flow<OnboardingNavigation> = navigationChannel.receiveAsFlow()
 
     private val _locationPermissionRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val locationPermissionRequest: SharedFlow<Unit> = _locationPermissionRequest.asSharedFlow()
@@ -217,7 +221,7 @@ class OnboardingViewModel @Inject constructor(
         cityFollowGate?.claimPermissionPrompt()
         viewModelScope.launch {
             completeOnboardingUseCase.skipSync()
-            _navigation.emit(OnboardingNavigation.ToHome)
+            navigationChannel.send(OnboardingNavigation.ToHome)
         }
     }
 
@@ -234,7 +238,7 @@ class OnboardingViewModel @Inject constructor(
         cityFollowGate?.claimPermissionPrompt()
         viewModelScope.launch {
             completeLocationPromptUseCase()
-            _navigation.emit(OnboardingNavigation.ToLocation)
+            navigationChannel.send(OnboardingNavigation.ToLocation)
         }
     }
 
@@ -272,7 +276,7 @@ class OnboardingViewModel @Inject constructor(
                 is ResolveDeviceLocationOutcome.Success -> {
                     completeLocationPromptUseCase()
                     _uiState.update { it.copy(isResolvingLocation = false) }
-                    _navigation.emit(OnboardingNavigation.ToHome)
+                    navigationChannel.send(OnboardingNavigation.ToHome)
                 }
 
                 ResolveDeviceLocationOutcome.MunicipalityNotInCatalog,
@@ -283,7 +287,7 @@ class OnboardingViewModel @Inject constructor(
                 -> {
                     completeLocationPromptUseCase()
                     _uiState.update { it.copy(isResolvingLocation = false) }
-                    _navigation.emit(OnboardingNavigation.ToLocation)
+                    navigationChannel.send(OnboardingNavigation.ToLocation)
                 }
             }
         }
@@ -359,12 +363,12 @@ class OnboardingViewModel @Inject constructor(
         when {
             !preferences.preferredMunicipality.isNullOrBlank() -> {
                 _uiState.update { it.copy(step = OnboardingStep.SYNCING, error = null) }
-                _navigation.emit(OnboardingNavigation.ToHome)
+                navigationChannel.send(OnboardingNavigation.ToHome)
             }
 
             preferences.locationPromptCompleted -> {
                 _uiState.update { it.copy(step = OnboardingStep.SYNCING, error = null) }
-                _navigation.emit(OnboardingNavigation.ToLocation)
+                navigationChannel.send(OnboardingNavigation.ToLocation)
             }
 
             else -> {

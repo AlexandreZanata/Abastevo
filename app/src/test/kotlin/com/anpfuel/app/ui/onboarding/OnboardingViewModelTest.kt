@@ -32,9 +32,11 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -42,6 +44,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -249,6 +252,55 @@ class OnboardingViewModelTest {
         coVerify(exactly = 0) { discoverSurveyWeekCatalogUseCase() }
         coVerify(exactly = 0) { completeLocationPromptUseCase() }
         coVerify(exactly = 0) { resolveDeviceLocationUseCase(any()) }
+    }
+
+    @Test
+    fun skippingSyncDuringRotationDeliversHomeOnceToTheRecreatedScreen() = runTest {
+        val saved = CompletableDeferred<Unit>()
+        coEvery { completeOnboardingUseCase.skipSync() } coAnswers {
+            saved.await()
+            CompleteOnboardingResult.Skipped
+        }
+        viewModel.navigation.test {
+            viewModel.skipSync()
+            runCurrent()
+            expectNoEvents()
+        }
+        // The old screen has left composition, and the new one is not collecting yet.
+        saved.complete(Unit)
+        advanceUntilIdle()
+        assertSingleDestinationAfterRotation(OnboardingNavigation.ToHome)
+        coVerify(exactly = 1) { completeOnboardingUseCase.skipSync() }
+    }
+
+    @Test
+    fun choosingManualLocationDuringRotationDeliversPickerOnceToTheRecreatedScreen() = runTest {
+        stubSyncCompletion()
+        loadWeekPickerCatalog()
+        viewModel.useLatestWeekAndSync()
+        advanceUntilIdle()
+        assertEquals(OnboardingStep.LOCATION_PROMPT, viewModel.uiState.value.step)
+
+        val saved = CompletableDeferred<Unit>()
+        coEvery { completeLocationPromptUseCase() } coAnswers { saved.await() }
+        viewModel.navigation.test {
+            viewModel.onChooseManualLocation()
+            runCurrent()
+            expectNoEvents()
+        }
+        saved.complete(Unit)
+        advanceUntilIdle()
+        assertSingleDestinationAfterRotation(OnboardingNavigation.ToLocation)
+        assertFalse(gate.claimPermissionPrompt())
+        coVerify(exactly = 1) { completeLocationPromptUseCase() }
+    }
+
+    private suspend fun TestScope.assertSingleDestinationAfterRotation(expected: OnboardingNavigation) {
+        assertEquals(expected, withTimeoutOrNull(1_000L) { viewModel.navigation.first() })
+        viewModel.navigation.test {
+            runCurrent()
+            expectNoEvents()
+        }
     }
 
     @Test

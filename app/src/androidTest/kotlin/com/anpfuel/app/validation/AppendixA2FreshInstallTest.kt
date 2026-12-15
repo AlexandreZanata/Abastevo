@@ -15,7 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Appendix A2 step 1 — fresh install auto-syncs the latest week, then prompts location (Phase R3.1.1, P24-T01). */
+/** Appendix A2 step 1 — confirm a dated survey before choosing the city. */
 @RunWith(AndroidJUnit4::class)
 class AppendixA2FreshInstallTest {
 
@@ -26,7 +26,7 @@ class AppendixA2FreshInstallTest {
   private lateinit var nextLabel: String
   private lateinit var tourLabel: String
   private lateinit var getStartedLabel: String
-  private lateinit var weekPickerTitle: String
+  private lateinit var useLatestLabel: String
   private lateinit var locationPromptTitle: String
 
   @Before
@@ -35,38 +35,39 @@ class AppendixA2FreshInstallTest {
     nextLabel = context.getString(R.string.action_next)
     tourLabel = context.getString(R.string.onboarding_take_tour)
     getStartedLabel = context.getString(R.string.onboarding_action_get_started)
-    weekPickerTitle = context.getString(R.string.week_picker_title)
-    locationPromptTitle = context.getString(R.string.onboarding_location_prompt_title)
+    useLatestLabel = context.getString(R.string.onboarding_setup_use_week)
+    locationPromptTitle = context.getString(R.string.onboarding_setup_city)
 
     InstrumentedAppDataSeeder.clearAppStorage(context)
     composeRule.activityRule.scenario.recreate()
   }
 
   @Test
-  fun freshInstall_autoSyncsLatestWeekThenPromptsLocation() {
-    // Take the optional tour through every page, then start the first sync.
+  fun freshInstall_confirmsLatestWeekThenPromptsForCity() {
     composeRule.waitUntil(120_000L) {
-      runCatching { composeRule.onNodeWithText(tourLabel).assertExists() }.isSuccess ||
-        runCatching { composeRule.onNodeWithText(weekPickerTitle).assertExists() }.isSuccess
+      runCatching { composeRule.onNodeWithText(tourLabel).assertExists() }.isSuccess
     }
 
-    if (runCatching { composeRule.onNodeWithText(weekPickerTitle).assertExists() }.isFailure) {
-      composeRule.onNodeWithText(tourLabel).performClick()
+    composeRule.onNodeWithText(tourLabel).performClick()
+    composeRule.waitForIdle()
+    repeat(OnboardingViewModel.PAGE_COUNT - 2) {
+      composeRule.onNodeWithText(nextLabel).performClick()
       composeRule.waitForIdle()
-      repeat(OnboardingViewModel.PAGE_COUNT - 2) {
-        composeRule.onNodeWithText(nextLabel).performClick()
-        composeRule.waitForIdle()
-      }
-      composeRule.onNodeWithText(getStartedLabel).performClick()
     }
+    composeRule.onNodeWithText(getStartedLabel).performClick()
 
-    // Fresh installs default to auto-download-latest: the week picker
-    // may flash by while the latest survey imports. The stable
-    // observable outcome is the location prompt with a synced week
-    // behind it — generous timeout for real network + ~20k-row import.
+    composeRule.waitUntil(120_000L) {
+      runCatching { composeRule.onNodeWithText(useLatestLabel).assertExists() }.isSuccess
+    }
+    composeRule.onNodeWithText(locationPromptTitle).assertDoesNotExist()
+    composeRule.onNodeWithText(useLatestLabel).assertIsDisplayed().performClick()
+    // Allow for the real ANP download and import on a cold device.
     composeRule.waitUntil(300_000L) {
       runCatching { composeRule.onNodeWithText(locationPromptTitle).assertExists() }.isSuccess
     }
     composeRule.onNodeWithText(locationPromptTitle).assertIsDisplayed()
+    composeRule.onNodeWithText(
+      InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.onboarding_setup_manual)
+    ).assertIsDisplayed()
   }
 }

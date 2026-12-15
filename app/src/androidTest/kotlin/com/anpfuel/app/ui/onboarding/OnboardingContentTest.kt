@@ -125,6 +125,24 @@ class OnboardingContentTest {
     }
 
     @Test
+    fun failedImportIdentifiesTheEarlierWeekBeforeRetrying() {
+        launch(
+            initial = OnboardingUiState(
+                step = OnboardingStep.WEEK_PICKER,
+                catalog = weeks,
+                pendingWeekSelection = weeks.last(),
+                error = AppError.SyncNetworkError,
+            ),
+        )
+        compose.onNodeWithText(range(1), substring = true).assertIsDisplayed()
+        label(R.string.action_retry).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(1, retried)
+            assertEquals(null, selected)
+        }
+    }
+
+    @Test
     fun discoveryFailureKeepsRetryAndSkipAvailable() {
         launch(initial = OnboardingUiState(step = OnboardingStep.WEEK_PICKER, catalogError = AppError.SyncNetworkError))
         label(R.string.action_retry).performScrollTo().performClick()
@@ -160,7 +178,7 @@ class OnboardingContentTest {
                         },
                         onSelectWeek = { selected = it },
                         onRetryCatalog = { retried++ },
-                        onRetrySync = {},
+                        onRetrySync = { retried++ },
                         onSkipSync = { skipped++ },
                         onBackToIntro = {},
                         onUseDeviceLocation = { location++ },

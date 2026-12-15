@@ -101,7 +101,17 @@ internal fun FirstSurveyStep(
                 else -> {
                     state.error?.let { error ->
                         item(key = "retry") {
-                            ErrorState(message = stringResource(AppErrorMapper.toStringRes(error)), onRetry = onRetrySync)
+                            val reason = stringResource(AppErrorMapper.toStringRes(error))
+                            val week = state.pendingWeekSelection?.let {
+                                stringResource(
+                                    R.string.prices_survey_week_label,
+                                    SurveyWeekFormatter.formatRangeCompact(it.surveyWeek, locale),
+                                )
+                            }
+                            ErrorState(
+                                message = listOfNotNull(week, reason).joinToString("\n"),
+                                onRetry = onRetrySync,
+                            )
                         }
                     }
                     item(key = "latest") { SetupWeekCard(latest.surveyWeek, onUseLatest) }
