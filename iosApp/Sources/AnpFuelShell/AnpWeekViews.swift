@@ -6,6 +6,7 @@ struct AnpCityAverageCard: View {
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var anp: AnpSurveyModel
     let metric: ExplorePriceMetric
+    @State private var stationProduct: FuelProduct?
     @State private var alertMessage: String?
 
     var body: some View {
@@ -34,6 +35,14 @@ struct AnpCityAverageCard: View {
                 .buttonStyle(.bordered)
                 .disabled(anp.isSyncing || anp.isLoadingCatalog || app.isOfflineSimulation)
             }
+            if app.selectedMunicipality != nil, anp.displayWeek != nil {
+                Button {
+                    stationProduct = app.snapshot.selectedFuel
+                } label: {
+                    Label(String(localized: "android.nav_stations"), systemImage: "fuelpump")
+                        .frame(minHeight: 48)
+                }
+            }
             content
             HStack {
                 Button {
@@ -49,6 +58,9 @@ struct AnpCityAverageCard: View {
                         .font(.caption.bold())
                 }
             }
+        }
+        .sheet(item: $stationProduct) { product in
+            OfficialStationList(app: app, anp: anp, product: product)
         }
     }
 
@@ -72,7 +84,16 @@ struct AnpCityAverageCard: View {
                 .foregroundStyle(.secondary)
         } else {
             ForEach(anp.cityAverages, id: \.product) { average in
-                AnpAverageRow(average: average, highlighted: average.product == app.snapshot.selectedFuel, metric: metric)
+                Button {
+                    app.selectFuel(average.product)
+                    stationProduct = average.product
+                } label: {
+                    AnpAverageRow(average: average, highlighted: average.product == app.snapshot.selectedFuel, metric: metric)
+                        .frame(minHeight: 48)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(String(localized: "android.nav_stations"))
             }
             if let note = anp.displayManifest?.operationalNote {
                 Text(String(localized: "android.week_picker_operational_note", defaultValue: "Note: \(note)"))
@@ -651,5 +672,249 @@ struct StationOfficialHistoryCard: View {
                 state = .unavailable
             }
         }
+    }
+}
+
+struct NearbyRadiusPicker: View {
+    @AppStorage("stations.nearby.radius.km") private var radius = 3
+
+    var body: some View {
+        Picker(String(localized: "android.settings_nearest_station_radius"), selection: Binding(
+            get: { NearbySurveyRule.radii.contains(radius) ? radius : 3 },
+            set: { radius = $0 }
+        )) {
+            ForEach(NearbySurveyRule.radii, id: \.self) { km in
+                Text(Measurement(value: Double(km), unit: UnitLength.kilometers)
+                    .formatted(.measurement(width: .abbreviated, usage: .asProvided))).tag(km)
+            }
+        }
+    }
+}
+
+@MainActor
+private struct OfficialStationList: View {
+    @ObservedObject var app: AppStateViewModel
+    @ObservedObject var anp: AnpSurveyModel
+    let product: FuelProduct
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("stations.nearby.radius.km") private var radius = 3
+    @State private var query = ""
+    @State private var limit = 30
+    @State private var details: StationRecord?
+    @State private var route: StationRecord?
+    @State private var pending: UUID?
+    @State private var issue: String?
+
+    private struct Scope: Equatable {
+        let owner: MapStationRoute.LocationRequest?
+        let city: Municipality?
+        let week: String?
+        let radius: Int
+        let offline: Bool
+    }
+
+    private var scope: Scope {
+        Scope(
+            owner: app.mapLocationRequest, city: app.selectedMunicipality, week: anp.displayWeek?.id,
+            radius: NearbySurveyRule.radii.contains(radius) ? radius : 3,
+            offline: app.isOfflineSimulation || app.snapshot.apiEnvironment == .preview
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    SourceTrustBadge(isOfficial: true, label: "ANP")
+                    if let city = scope.city { Text(city.displayTitle).font(.headline) }
+                    if let week = anp.displayWeek { Text(AnpWeekText.range(week)).font(.subheadline) }
+                    AnpSyncStatusView(anp: anp)
+                }
+                if let city = scope.city, anp.displayManifest != nil {
+                    if anp.needsStationDetail {
+                        Section {
+                            Text(String(localized: "android.stations_download_prompt"))
+                            Button(String(localized: "android.stations_download_action")) {
+                                anp.loadStationDetail(for: city)
+                            }
+                            .disabled(anp.isSyncing || anp.isLoadingCatalog || scope.offline)
+                            if scope.offline { Text(String(localized: "anp.sync.offline")) }
+                        }
+                    } else if anp.readingStations {
+                        ProgressView()
+                    } else {
+                        stationRows(city: city)
+                    }
+                } else {
+                    Text(String(localized: "anp.week.average_unavailable"))
+                }
+            }
+            .searchable(text: $query, prompt: Text(String(localized: "android.stations_search_placeholder")))
+            .navigationTitle(product.localizedName)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "android.feed_close")) { dismiss() }
+                }
+            }
+        }
+        .onChange(of: query) { _, _ in limit = 30 }
+        .onChange(of: scope) { _, _ in
+            cancelLookup()
+            limit = 30
+            route = nil
+            details = nil
+        }
+        .onChange(of: anp.displayStations) { _, _ in cancelLookup() }
+        .onChange(of: phase) { _, state in if state == .background { cancelLookup() } }
+        .onDisappear { cancelLookup() }
+        .sheet(item: $details) { StationDetailSheetView(viewModel: app, station: $0) }
+        .sheet(item: $route) { NativeRouteSheetView(viewModel: app, station: $0) }
+        .task(id: pending) {
+            guard let token = pending else { return }
+            await nearest(token, in: scope)
+        }
+    }
+
+    @ViewBuilder
+    private func stationRows(city: Municipality) -> some View {
+        let rows = NearbySurveyRule.prices(anp.displayStations, city: city, product: product)
+        let shown = NearbySurveyRule.filtered(rows, query: query)
+        if rows.isEmpty {
+            Text(String(localized: "android.stations_empty"))
+        } else {
+            Section {
+                NearbyRadiusPicker()
+                if scope.offline { Text(String(localized: "stations.nearby.cached")).font(.caption) }
+                if pending != nil {
+                    HStack {
+                        ProgressView()
+                        Button(String(localized: "android.action_cancel")) { cancelLookup() }
+                    }
+                } else {
+                    Button { pending = UUID() } label: {
+                        Label(String(localized: "android.stations_nearest_action"), systemImage: "location.circle")
+                            .frame(minHeight: 48)
+                    }
+                    .disabled(scope.owner == nil)
+                }
+                if let issue { Text(issue).font(.subheadline) }
+            }
+            Section {
+                Text(String(localized: "android.stations_sort_by_price")).font(.subheadline)
+                Text(String(localized: "anp.week.station_count", defaultValue: "Stations: \(shown.count.formatted())"))
+                if shown.isEmpty {
+                    Text(String(format: String(localized: "android.stations_search_no_match"), query))
+                }
+                ForEach(Array(shown.prefix(limit).enumerated()), id: \.offset) { _, row in
+                    Button {
+                        cancelLookup()
+                        details = seed(row, city: city)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(row.displayName).font(.headline)
+                            Text(AnpPriceRounding.formatBrl(milli: row.priceMilli, locale: .current) + " / " + product.shortUnitLabel)
+                                .font(.title3.bold())
+                            if !row.address.isEmpty { Text(row.address).font(.subheadline) }
+                            if let brand = row.brand {
+                                Text(String(format: String(localized: "android.stations_brand_label"), brand)).font(.caption)
+                            }
+                            if let date = row.collectedOnIso {
+                                Text(String(format: String(localized: "android.stations_collected_at_label"), date)).font(.caption)
+                            } else {
+                                Text(String(localized: "android.station_detail_unknown_date")).font(.caption)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                }
+                if shown.count > limit {
+                    Button(String(localized: "android.server_stations_load_more")) { limit += 30 }
+                }
+            }
+        }
+    }
+
+    private func localMatches(_ row: AnpStationWeekPrice, city: Municipality) -> [StationRecord] {
+        guard let key = BrazilianCNPJ.normalized(row.cnpj) else { return [] }
+        return app.stations.filter {
+            $0.municipalityCode == city.ibgeCode && BrazilianCNPJ.normalized($0.cnpj) == key
+        }
+    }
+
+    private func seed(_ row: AnpStationWeekPrice, city: Municipality) -> StationRecord {
+        let local = localMatches(row, city: city)
+        if local.count == 1, let match = local.first { return match }
+        // A legacy identity has no location. The dossier checks the CNPJ before allowing any action.
+        return StationRecord(
+            id: row.cnpj, cnpj: row.cnpj, name: row.displayName, brand: row.brand ?? "",
+            address: row.address, neighborhood: "", municipalityCode: city.ibgeCode,
+            latitude: 0, longitude: 0, pinTier: .cityCentroid, officialPricesMilli: [:],
+            officialDateLabel: "", communityObservations: []
+        )
+    }
+
+    private func cancelLookup() {
+        pending = nil
+        issue = nil
+    }
+
+    private func nearest(_ token: UUID, in context: Scope) async {
+        guard let city = context.city, context.owner != nil, !Task.isCancelled else { return }
+        defer { if pending == token { pending = nil } }
+        issue = nil
+        let rows = NearbySurveyRule.prices(anp.displayStations, city: city, product: product)
+        let unavailable = String(localized: "android.stations_nearest_failed")
+        var matches: [(AnpStationWeekPrice, StationRecord)] = []
+        for row in NearbySurveyRule.candidates(rows) {
+            guard !Task.isCancelled, context == scope, pending == token else { return }
+            guard let cnpj = BrazilianCNPJ.normalized(row.cnpj) else { continue }
+            let cached = localMatches(row, city: city)
+            if cached.count > 1 { continue }
+            let station: StationRecord
+            if let local = cached.first, MapStationRoute.pin(for: local) != nil {
+                station = local
+            } else if !context.offline {
+                do {
+                    let client = try app.socialReadClient()
+                    station = try await client.fetchStationDossier(.legacyCNPJ(cnpj)).station
+                } catch HttpClientError.httpStatus(404, _) {
+                    continue
+                } catch {
+                    guard !Task.isCancelled, context == scope, pending == token else { return }
+                    issue = unavailable
+                    return
+                }
+            } else {
+                continue
+            }
+            guard station.municipalityCode == city.ibgeCode, MapStationRoute.pin(for: station) != nil else { continue }
+            matches.append((row, station))
+        }
+        guard !Task.isCancelled, context == scope, pending == token else { return }
+        guard !matches.isEmpty else { issue = String(localized: "map.route.destination_unverified"); return }
+        let point = await app.requestRouteOrigin()
+        guard !Task.isCancelled, context == scope, pending == token, phase == .active else { return }
+        guard let point else {
+            issue = app.isRouteLocationAuthorized
+                ? String(localized: "android.stations_nearest_no_fix")
+                : String(localized: "android.stations_nearest_needs_location")
+            return
+        }
+        let distances = matches.map { row, station in
+            NearbySurveyRule.PriceDistance(
+                cnpj: row.cnpj, milli: row.priceMilli,
+                metres: station.distanceKm(fromLat: point.latitude, fromLon: point.longitude) * 1000
+            )
+        }
+        guard let result = NearbySurveyRule.winner(distances, radiusKm: context.radius),
+              let selection = matches.first(where: { $0.0.cnpj == result.cnpj }) else {
+            issue = String(localized: "stations.nearby.no_match")
+            return
+        }
+        route = selection.1
     }
 }

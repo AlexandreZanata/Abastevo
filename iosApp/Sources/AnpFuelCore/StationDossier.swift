@@ -530,3 +530,54 @@ extension AbastevoHttpClient {
         return try MapStationRoute.entrance(data, station: station, source: source)
     }
 }
+
+/// UC-015. Keep geography out of price eligibility until the resolved price band is known.
+public enum NearbySurveyRule {
+    public static let radii = [3, 5, 10, 15]
+
+    public struct PriceDistance: Equatable, Sendable {
+        public let cnpj: String
+        public let milli: Int64
+        public let metres: Double
+
+        public init(cnpj: String, milli: Int64, metres: Double) {
+            self.cnpj = cnpj
+            self.milli = milli
+            self.metres = metres
+        }
+    }
+
+    public static func prices(
+        _ rows: [AnpStationWeekPrice], city: Municipality, product: FuelProduct
+    ) -> [AnpStationWeekPrice] {
+        rows.filter {
+            $0.product == product && $0.matches(city) && (1...1_000_000).contains($0.priceMilli)
+        }.sorted {
+            $0.priceMilli == $1.priceMilli ? $0.cnpj < $1.cnpj : $0.priceMilli < $1.priceMilli
+        }
+    }
+
+    public static func candidates(_ pricesInOrder: [AnpStationWeekPrice]) -> [AnpStationWeekPrice] {
+        Array(pricesInOrder.prefix(8))
+    }
+
+    public static func filtered(_ rows: [AnpStationWeekPrice], query: String) -> [AnpStationWeekPrice] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return rows }
+        return rows.filter {
+            $0.displayName.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+    }
+
+    public static func winner(_ candidates: [PriceDistance], radiusKm: Int) -> PriceDistance? {
+        guard radii.contains(radiusKm), candidates.count <= 8,
+              candidates.allSatisfy({ (1...1_000_000).contains($0.milli) && $0.metres.isFinite && $0.metres >= 0 }),
+              let cheapest = candidates.map(\.milli).min() else { return nil }
+        let upperMilli = ((cheapest * 102 + 500) / 1000) * 10
+        return candidates.filter { $0.milli <= upperMilli && $0.metres <= Double(radiusKm * 1000) }.min {
+            if $0.metres != $1.metres { return $0.metres < $1.metres }
+            if $0.milli != $1.milli { return $0.milli < $1.milli }
+            return $0.cnpj < $1.cnpj
+        }
+    }
+}

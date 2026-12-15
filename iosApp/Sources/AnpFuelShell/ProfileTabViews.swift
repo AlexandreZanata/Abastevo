@@ -645,6 +645,10 @@ public struct SettingsSheetView: View {
                     Toggle(String(localized: "settings.offline_simulation"), isOn: $viewModel.isOfflineSimulation)
                 }
 
+                Section(String(localized: "android.nav_stations")) {
+                    NearbyRadiusPicker()
+                }
+
                 Section(String(localized: "settings.offline_storage")) {
                     Text(String(localized: "settings.disk_use", defaultValue: "Approximate disk usage: \((viewModel.estimatedStorageKb() * 1_024).formatted(.byteCount(style: .file))) (excluded from iCloud backups)"))
                         .font(.caption)

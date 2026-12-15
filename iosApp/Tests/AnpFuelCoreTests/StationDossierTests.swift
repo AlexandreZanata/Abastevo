@@ -310,3 +310,36 @@ extension StationDossierTests {
         }
     }
 }
+
+extension StationDossierTests {
+    func testNearbyBandUsesHalfUpCentavosBeforeRadiusAndDistanceTies() {
+        typealias Price = NearbySurveyRule.PriceDistance
+        let cheap = Price(cnpj: "1", milli: 5250, metres: 3100)
+        let near = Price(cnpj: "2", milli: 5360, metres: 1600)
+        let high = Price(cnpj: "3", milli: 5370, metres: 100)
+        let tied = Price(cnpj: "4", milli: 5350, metres: 1600)
+        XCTAssertEqual(NearbySurveyRule.winner([cheap, near, high], radiusKm: 3), near)
+        XCTAssertEqual(NearbySurveyRule.winner([cheap, near, high, tied], radiusKm: 3), tied)
+        XCTAssertNil(NearbySurveyRule.winner([cheap, high], radiusKm: 3))
+        XCTAssertNil(NearbySurveyRule.winner([cheap], radiusKm: 100))
+        XCTAssertEqual(NearbySurveyRule.winner([cheap], radiusKm: 5), cheap)
+        XCTAssertNil(NearbySurveyRule.winner([Price(cnpj: "x", milli: Int64.max, metres: 0)], radiusKm: 3))
+        XCTAssertNil(NearbySurveyRule.winner([Price(cnpj: "x", milli: 5200, metres: .nan)], radiusKm: 3))
+    }
+
+    func testOfficialListUsesMatchingCityFuelAndStableEightCandidateLimit() {
+        let city = Municipality(ibgeCode: "3550308", name: "São Paulo", state: .SP)
+        func row(_ id: Int, fuel: FuelProduct = .ethanol, state: BrazilianState = .SP) -> AnpStationWeekPrice {
+            AnpStationWeekPrice(
+                cnpj: String(id), tradeName: "Ação", legalName: nil, brand: nil, address: "",
+                municipality: "SAO PAULO", state: state, product: fuel, priceMilli: 5000, collectedOnIso: nil
+            )
+        }
+        let prices = (1...9).reversed().map { row($0) } + [row(0, state: .MT), row(0, fuel: .cng)]
+        let ordered = NearbySurveyRule.prices(prices, city: city, product: .ethanol)
+        XCTAssertEqual(ordered.count, 9)
+        XCTAssertEqual(NearbySurveyRule.candidates(ordered).map(\.cnpj), (1...8).map { String($0) })
+        XCTAssertEqual(NearbySurveyRule.filtered(ordered, query: "acao").count, 9)
+        XCTAssertTrue(NearbySurveyRule.filtered(ordered, query: "absent").isEmpty)
+    }
+}

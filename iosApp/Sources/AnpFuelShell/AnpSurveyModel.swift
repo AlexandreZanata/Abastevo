@@ -40,6 +40,7 @@ public final class AnpSurveyModel: ObservableObject {
     private var pendingDetail: (week: AnpSurveyWeekRef, city: Municipality)?
     private var syncTask: Task<Bool, Never>?
     private var noticeExpiry: Task<Void, Never>?
+    @Published private(set) var readingStations = false
     private var stationsLoad: Task<Void, Never>?
     private var isEvaluatingPriceDrops = false
 
@@ -133,6 +134,7 @@ public final class AnpSurveyModel: ObservableObject {
     /// Recomputes the selected city's averages and reloads the week's station rows off the main thread.
     func cityContextChanged() {
         stationsLoad?.cancel()
+        readingStations = false
         guard let city = host?.selectedMunicipality, let week = displayWeek else {
             cityAverages = []
             cityAvailability = nil
@@ -153,12 +155,19 @@ public final class AnpSurveyModel: ObservableObject {
         } else {
             cityAvailability = .hasData
         }
-        guard displayManifest?.stationScope == city.state else { return }
+        guard displayManifest?.stationScope == city.state, displayManifest?.hasStationData == true else { return }
+        readingStations = true
         let store = service.store
         let weekId = week.id
         stationsLoad = Task { [weak self] in
-            let rows = await Task.detached(priority: .utility) { store.stations(weekId: weekId) ?? [] }.value
+            let rows = await Task.detached(priority: .utility) { store.stations(weekId: weekId) }.value
             guard !Task.isCancelled, let self, self.displayWeek?.id == weekId else { return }
+            self.readingStations = false
+            guard let rows else {
+                self.syncError = String(localized: "anp.error.read")
+                self.manifests = store.manifests()
+                return
+            }
             self.displayStations = rows
         }
         if manifests.count != service.store.manifests().count { manifests = service.store.manifests() }
