@@ -119,7 +119,9 @@ final class FirstLaunchUITests: XCTestCase {
         page("suggest-station", tab: "explore", ["android.nav_stations", "android.suggest_open_action"], in: app, parts: 2)
         page("questions", tab: "explore", ["android.nav_stations", "android.master_explore_open"], in: app)
         page("quality", tab: "explore", ["android.nav_stations", "explore.quality"], in: app)
-        page("vehicle-add", tab: "explore", ["android.nav_vehicles", "android.vehicle_add"], in: app, parts: 2)
+        page("vehicle-edit", tab: "explore", ["android.nav_vehicles", "Carro exemplo"], in: app, parts: 2)
+        page("record-add", tab: "explore", ["android.nav_vehicles", "android.ledger_entries_title", "android.ledger_entry_add_expense"], in: app)
+        page("month", tab: "explore", ["android.nav_vehicles", "android.ledger_entries_title", "android.monthly_open"], in: app)
         page("records-all", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export"], in: app, parts: 2)
         page("records-analysis", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export", "ledger.server.analysis"], in: app)
         page("alerts", tab: "explore", ["android.nav_settings", "alerts.title"], in: app)
@@ -149,7 +151,8 @@ final class FirstLaunchUITests: XCTestCase {
         _ = app.navigationBars.firstMatch.waitForNonExistence(timeout: 3)
         dismissSystemAlert()
         for key in path {
-            let title = text(key)
+            // A path step is a copy key, or the name of something invented.
+            let title = key.contains(".") ? text(key) : key
             let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
             _ = button.waitForExistence(timeout: 5)
             for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeUp() }
