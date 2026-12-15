@@ -10,6 +10,7 @@ import (
 	fleetpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/adapters"
 	fuelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/adapters"
 	fuelapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
+	heldpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/adapters"
 	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	maintpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/adapters"
 	maintapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
@@ -106,6 +107,15 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 	}
 	expenseHandler, err := expensepg.NewIntakeHandler((*orgpg.ExpenseAuthority)(meterAuthority), meters, expenses, links)
 	if err != nil {
+		return err
+	}
+	// B-BR-EMP-637: late work, changed rights and a disposed asset keep the
+	// signed cost for one company decision.
+	costKeeper := heldpg.Keeper{NewID: jobs.NewUUIDv4}
+	if fuelingHandler, err = fuelpg.WithHeldCosts(fuelingHandler, costKeeper); err != nil {
+		return err
+	}
+	if expenseHandler, err = expensepg.WithHeldCosts(expenseHandler, costKeeper); err != nil {
 		return err
 	}
 	// EMP-TRIP-002: the trip owners share the same authority sources, fleet

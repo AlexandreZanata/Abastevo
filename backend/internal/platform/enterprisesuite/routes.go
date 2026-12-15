@@ -38,6 +38,9 @@ import (
 	meterdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain/meter"
 	fuelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/adapters"
 	fuelweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/adapters/http"
+	heldpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/adapters"
+	heldweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/adapters/http"
+	heldapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/application"
 	identitypg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	proofauth "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters/auth"
 	identityhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters/http"
@@ -566,6 +569,17 @@ func Register(router chi.Router, o Options) error {
 		Audit: auditStore, Allocations: assets, Readings: reviews}
 	conflictAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: tripweb.ConflictRecords{}, Structure: heldTripStructure, Now: time.Now}
 	if err := tripweb.RegisterConflicts(router, tripapp.ConflictService{Enabled: true, Repository: conflicts}, cookies, gateway, conflictAuthorization); err != nil {
+		return err
+	}
+	// B-BR-EMP-637: held fuelings and direct expenses resolved once, each under
+	// its own review permission; an accepted one uses the ordinary inserts.
+	heldCostStructure := &orgpg.ResourceStructure{Kind: orgpg.HeldCostStructure, Pool: o.Pool}
+	costStore := &expensepg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
+	heldCosts := &heldpg.Store{Pool: o.Pool, Authority: orgpg.HeldCostAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: heldCostStructure}, Audit: auditStore,
+		Fuelings: fuelpg.HeldFuelings{Store: &fuelpg.Store{Allocations: assets}, Readings: meters, Reviewed: reviews, Costs: costStore},
+		Expenses: expensepg.HeldExpenses{Store: costStore, Lifecycle: meters}}
+	heldCostAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: heldweb.Records{}, Structure: heldCostStructure, Now: time.Now}
+	if err := heldweb.Register(router, heldapp.Service{Enabled: true, Repository: heldCosts}, cookies, gateway, heldCostAuthorization); err != nil {
 		return err
 	}
 	budgetLines := budgetpg.Store{Pool: o.Pool, Audit: auditStore, Authority: orgpg.BudgetAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}

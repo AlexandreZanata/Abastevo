@@ -266,6 +266,8 @@ func matrixPrivateState(t *testing.T, fx deviceFixtureState) string {
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT jsonb_build_array(
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_memberships x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_expenses x),
+ (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,review_item_id) FROM org_held_costs x),
+ (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_sync_review_resolutions x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,expense_id,sequence) FROM org_expense_review_entries x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_budget_lines x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,request_id,revision) FROM org_support_events x),

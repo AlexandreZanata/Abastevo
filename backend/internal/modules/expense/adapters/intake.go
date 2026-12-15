@@ -9,6 +9,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/domain"
 	fleetapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
+	heldcost "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permission "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
@@ -18,6 +19,7 @@ import (
 
 type intakeHandler struct {
 	trips     trip.CostLinks
+	holds     heldcost.Keeper
 	authority app.Authority
 	lifecycle app.Lifecycle
 	store     app.Store
@@ -50,16 +52,25 @@ func NewIntakeHandler(authority app.Authority, lifecycle app.Lifecycle, store ap
 	return &intakeHandler{trips: trips, authority: authority, lifecycle: lifecycle, store: store}, nil
 }
 
-// Only an installed trip owner can hold a direct cost (EDR-396).
+// An installed trip owner or keeper can hold a direct cost (EDR-396, EDR-401).
 func (h *intakeHandler) Descriptor() syncapp.Descriptor {
 	d := syncapp.Descriptor{Type: app.OperationType, Schema: 1, WritePolicy: app.Policy(app.RecordAction), ReadPolicy: app.Policy(app.ReadAction), TerminalResults: []string{protocol.Accepted, protocol.Rejected}}
-	if h != nil && h.trips != nil {
+	if h != nil && (h.trips != nil || h.holds != nil) {
 		d.TerminalResults = append(d.TerminalResults, protocol.AcceptedForReview)
 	}
 	return d
 }
 
-func (h *intakeHandler) ReviewProof() syncapp.ReviewProof { return h.trips }
+func (h *intakeHandler) ReviewProof() syncapp.ReviewProof {
+	if h.holds == nil {
+		return h.trips
+	}
+	proofs := heldcost.Proofs{Keeper: h.holds}
+	if h.trips != nil {
+		proofs.Orphans = h.trips
+	}
+	return proofs
+}
 
 // denied maps a current-source answer to a bounded transport refusal; an
 // unknown cause stays an unavailable (503) source denial.
@@ -225,9 +236,13 @@ func (h *intakeHandler) Apply(ctx context.Context, db syncapp.DBTX, source synca
 	if prepared.AssetState == "DRAFT" || prepared.ExistingOperation != "" {
 		return malformed(), nil
 	}
-	// Held cases store nothing until a held-expense owner exists (EDR-289).
+	// Changed rights or a disposed asset: the company decides (B-BR-EMP-637).
 	if disposition != app.Apply || disposed != nil && !v.Declared.OccurredAt.Before(*disposed) {
-		return syncapp.Outcome{}, syncapp.ErrUnavailable
+		code := heldcost.PermissionChanged
+		if disposed != nil && !v.Declared.OccurredAt.Before(*disposed) {
+			code = heldcost.AssetUnavailable
+		}
+		return h.hold(ctx, db, source, op, v.AssetID, code)
 	}
 	if h.trips != nil && len(op.Snapshot().SoftReferences) > 0 {
 		held, err := h.trips.LinkOrHoldTx(ctx, syncapp.Borrow(db), source, op, v.AssetID)
@@ -265,6 +280,7 @@ func stored(source syncapp.Source, v app.CommandInput, record app.Record) bool {
 func (h *intakeHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syncapp.Source, op protocol.Operation, mode syncapp.Mode, outcome syncapp.Outcome) error {
 	command, err := h.request(ctx, db, source, op, mode)
 	orphan := h.trips != nil && outcome.Result == protocol.AcceptedForReview && outcome.Code == trip.OrphanReference && len(op.Snapshot().SoftReferences) == 1
+	orphan = orphan || h.holds != nil && heldcost.CurrentHold(outcome)
 	if err == nil && !orphan && outcome.Result != protocol.Accepted && outcome.Result != protocol.Rejected {
 		return syncapp.ErrUnavailable
 	}
@@ -291,7 +307,7 @@ func (h *intakeHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syn
 		if err != nil || (outcome.Result != protocol.Accepted && !orphan) {
 			return err
 		}
-		if disposition != app.Apply {
+		if disposition != app.Apply && !(h.holds != nil && heldcost.CurrentHold(outcome)) {
 			return syncapp.ErrUnavailable
 		}
 	}

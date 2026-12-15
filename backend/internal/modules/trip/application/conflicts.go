@@ -61,7 +61,7 @@ func ConflictPolicy(write bool) access.Policy {
 
 // heldCodes are the held codes each trip owner keeps (B-BR-EMP-407).
 var heldCodes = map[string][]string{
-	StartOperationType:  {AssetBusy, AssetUnavailable, PermissionChanged, OrphanReference},
+	StartOperationType: {AssetBusy, AssetUnavailable, PermissionChanged, OrphanReference},
 	// B-BR-EMP-406: a finish delivered after its member left is held too.
 	FinishOperationType: {TripAlreadyClosed, syncapp.LateHeldCode},
 	EventOperationType:  {TripAlreadyClosed, StaleRevision},

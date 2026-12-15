@@ -7,6 +7,7 @@ WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND id=CAST(sqlc.arg(membershi
 -- Admission facts of one fueling, taken after the root and asset locks.
 SELECT a.state AS asset_state,
  EXISTS(SELECT 1 FROM org_employee_identities e WHERE e.org_id=a.org_id AND e.id=CAST(sqlc.arg(responsible_id)::text AS uuid) AND e.state='ACTIVE' AND e.merged_into IS NULL)::boolean AS responsible_active,
+ EXISTS(SELECT 1 FROM org_employee_identities e WHERE e.org_id=a.org_id AND e.id=CAST(sqlc.arg(responsible_id)::text AS uuid))::boolean AS responsible_known,
  EXISTS(SELECT 1 FROM org_asset_tank_products p WHERE p.org_id=a.org_id AND p.asset_id=a.id AND p.product=sqlc.arg(product)::text)::boolean AS product_accepted,
  COALESCE((SELECT f.operation_id::text FROM org_fuelings f WHERE f.org_id=a.org_id AND f.id=CAST(sqlc.arg(fueling_id)::text AS uuid)),'')::text AS existing_operation
 FROM org_assets a WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.id=CAST(sqlc.arg(asset_id)::text AS uuid);

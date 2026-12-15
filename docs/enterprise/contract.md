@@ -5113,9 +5113,9 @@ Evidence.
   does not exist in the organization or a declaration outside the meter's
   service window is `REJECTED` `MALFORMED`. A held fact creates no reading,
   effect, cost or dependency readiness until a reviewer who is not the author
-  resolves it (OFFL-008). An owner without a held path answers eligible work
-  `RETRY`/`UNAVAILABLE` with no claim — fuelings until FUEL-003 (EDR-177) —
-  while its `MEMBERSHIP_ENDED`, `DEVICE_REVOKED` and `INTAKE_WINDOW_CLOSED`
+  resolves it (OFFL-008). Fuelings and direct expenses keep the signed
+  operation as a held cost (B-BR-EMP-637). An owner without a held path answers
+  eligible work `RETRY`/`UNAVAILABLE` with no claim, while its `MEMBERSHIP_ENDED`, `DEVICE_REVOKED` and `INTAKE_WINDOW_CLOSED`
   refusals are final. An eligible operation with unaccepted hard dependencies
   is `RETRY`/`DEPENDENCY_PENDING` with its claim kept (BR-OFFL-007).
 - **B-BR-EMP-305 — One recorded decision per late operation.** Every final
@@ -5188,8 +5188,9 @@ Evidence.
   membership, role or enrollment (BR-AUTH-009).
 - **B-BR-EMP-310 — State work is quarantined, recorded and replayed.** A held
   state decision uses the owner's typed held path (the meter's OFFL-008 review
-  with the given code); an owner without one answers `RETRY`/`UNAVAILABLE`
-  with no claim (fuelings until FUEL-003). Every final state acknowledgement
+  with the given code, the held cost of B-BR-EMP-637 for fuelings and direct
+  expenses); an owner without one answers `RETRY`/`UNAVAILABLE` with no claim.
+  Every final state acknowledgement
   commits with one immutable forced-RLS `org_sync_state_intakes` row
   (condition, its server instant, declaration, receipt, result and code); the
   database re-derives the condition from history and stores
@@ -7280,9 +7281,8 @@ Evidence.
   signed intake. Never covered (for example `AUDITOR`, or a `SELF` member on
   an asset never assigned to them) is `FORBIDDEN`; a missing or foreign
   asset is `NOT_FOUND`; both refuse the whole response with nothing stored.
-  Changed rights or a competence at or after the asset's disposal store
-  nothing and stay `RETRY`/`UNAVAILABLE` until a held-expense owner exists. A
-  receipt replay needs current `exp.expense.read` over the stored record
+  Changed rights or a competence at or after the asset's disposal hold the
+  expense for a company decision (B-BR-EMP-637). A receipt replay needs current `exp.expense.read` over the stored record
   (author, asset, stored unit and cost centre).
 - **B-BR-EMP-449 — Exact replay, isolation and history.** The same operation
   id and digest returns the stored ACK byte for byte and creates no second
@@ -8014,8 +8014,9 @@ Evidence.
   fuelings; neither blocks saving. The fueling shows "Salvo no aparelho"
   until its own final receipt: "Aceito pela empresa" with the review line
   "Aguardando aprovação" only from an `ACCEPTED` receipt, "Precisa de
-  revisão" or "Não aceito" with the reason otherwise; a held fueling (changed
-  rights, after disposal) stays saved and retried (EDR-177). Nothing is shown
+  revisão" or "Não aceito" with the reason otherwise; a fueling whose rights changed
+  or that was declared after the asset's disposal is held for the company
+  (B-BR-EMP-637). Nothing is shown
   as accepted before its acknowledgement.
 - **B-BR-EMP-459 — The receipt is a separate, optional photo linked to the
   fueling.** In the form, "Comprovante (opcional)" uses the EMP-DOC-004 sheet
@@ -9799,3 +9800,42 @@ operator path; it does not enable anything by itself.
   compares a held start with the trip that already used the vehicle, and
   refuses it with a reason. Only a held start can be accepted. The author of
   a held record, and the person responsible for an open trip, get no action.
+
+### Held fuelings and expenses in the company panel (JRN-03, JRN-06, JRN-08)
+
+- **B-BR-EMP-637 — A held cost waits for one company decision.** A signed
+  `fueling.submit` or `expense.submit` that the company may still owe is held
+  with its exact operation instead of being retried until its window closes.
+  This covers work received after access ended inside the delivery window
+  (`ACCESS_ENDED_BEFORE_RECEIPT`), inside the suspension grace
+  (`ORG_SUSPENDED_GRACE`), after the plan lost the capability
+  (`PLAN_CHANGED`), after the author's rights changed
+  (`PERMISSION_CHANGED`), declared at or after the asset's disposal
+  (`ASSET_UNAVAILABLE`), and naming a trip that is not stored
+  (`ORPHAN_REFERENCE`). A held cost has no reading, expense, budget use or
+  review entry, and it reserves its identity.
+  A reviewer under `fuel.fueling.review` (fuelings and their held corrections
+  and cancellations) or `exp.expense.review` (direct expenses) lists, reads
+  and resolves the item once, naming its revision. The organization list needs
+  an organization grant. A read or a decision also accepts a grant that covers
+  the asset, its allocation at the declared instant, or a team of the author or
+  the responsible employee at the receipt. Nobody decides an item they signed
+  or are responsible for.
+  Accepting stores the original fueling or expense once, with its signed
+  values, author, device, declared instant and original receipt. It stores the
+  fueling's reading, and it links the trip when that trip is now stored. The
+  record enters the normal review as `SUBMITTED`; accepting never approves a
+  cost. An asset in draft, an identity already used, or a reading that no
+  longer fits its meter makes the item refusable only. A held correction or
+  cancellation is also refusable only, because the record moved on and its
+  author can send a new one. Refusing needs a reason and stores no cost. The
+  author's device reads either result through the shared resolution. The review
+  deadline escalates an item and never closes it: every held queue still
+  accepts or refuses an item after it passed.
+- **BUC-EMP-348 — Decide costs that arrived late.** A driver records 48 L
+  offline and loses access before the phone connects. The fueling arrives
+  inside the window, and the company sees it in "Abastecimentos e despesas
+  retidos" with the reason. The manager accepts it, and it appears once in the fueling review
+  list, still to be approved. A resend returns the same receipt and adds no
+  cost. A second item, a toll after the vehicle was sold, is refused with a
+  reason and never reaches the budget.

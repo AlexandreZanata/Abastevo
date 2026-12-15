@@ -11,6 +11,7 @@ import (
 	meter "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain/meter"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
 	fuel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/domain"
+	heldcost "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permission "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
@@ -21,6 +22,7 @@ import (
 
 type intakeHandler struct {
 	trips     trip.CostLinks
+	holds     heldcost.Keeper
 	authority app.Authority
 	readings  app.Readings
 	store     app.Store
@@ -67,13 +69,22 @@ func newIntakeHandler(authority app.Authority, readings app.Readings, store app.
 // the separate restricted intake and its atomic review proof.
 func (h *intakeHandler) Descriptor() syncapp.Descriptor {
 	d := syncapp.Descriptor{Type: app.OperationType, Schema: 1, WritePolicy: app.Policy(app.RecordAction), ReadPolicy: app.Policy(app.ReadAction), TerminalResults: []string{protocol.Accepted, protocol.Rejected}}
-	if h != nil && h.trips != nil {
+	if h != nil && (h.trips != nil || h.holds != nil) {
 		d.TerminalResults = append(d.TerminalResults, protocol.AcceptedForReview)
 	}
 	return d
 }
 
-func (h *intakeHandler) ReviewProof() syncapp.ReviewProof { return h.trips }
+func (h *intakeHandler) ReviewProof() syncapp.ReviewProof {
+	if h.holds == nil {
+		return h.trips
+	}
+	proofs := heldcost.Proofs{Keeper: h.holds}
+	if h.trips != nil {
+		proofs.Orphans = h.trips
+	}
+	return proofs
+}
 
 // denied maps a current-source answer to a bounded transport refusal; an
 // unknown cause stays an unavailable (503) source denial.
@@ -265,12 +276,16 @@ func (h *intakeHandler) Apply(ctx context.Context, db syncapp.DBTX, source synca
 		// A stored fact without its stored receipt is never re-acknowledged.
 		return syncapp.Outcome{}, syncapp.ErrUnavailable
 	}
-	if prepared.AssetState == "DRAFT" || !prepared.ResponsibleActive || prepared.ExistingOperation != "" || !readingFits(v, view) {
+	if prepared.AssetState == "DRAFT" || !prepared.ResponsibleActive || prepared.ExistingOperation != "" || !app.ReadingFits(v, view) {
 		return malformed(), nil
 	}
-	// Held cases store nothing until a held-fueling owner exists (EDR-177).
+	// Changed rights or a disposed asset: the company decides (B-BR-EMP-637).
 	if disposition != app.Apply || disposed != nil && !v.Declared.OccurredAt.Before(*disposed) {
-		return syncapp.Outcome{}, syncapp.ErrUnavailable
+		code := heldcost.PermissionChanged
+		if disposed != nil && !v.Declared.OccurredAt.Before(*disposed) {
+			code = heldcost.AssetUnavailable
+		}
+		return h.hold(ctx, db, source, op, v.AssetID, code)
 	}
 	if h.trips != nil && len(op.Snapshot().SoftReferences) > 0 {
 		held, err := h.trips.LinkOrHoldTx(ctx, syncapp.Borrow(db), source, op, v.AssetID)
@@ -315,20 +330,6 @@ func (h *intakeHandler) Apply(ctx context.Context, db syncapp.DBTX, source synca
 	return syncapp.Outcome{Result: protocol.Accepted, EntityRevision: &revision}, nil
 }
 
-// readingFits applies the fleet reading intake's own checks before any
-// write: the declared instant inside the meter's service and the value of
-// the meter's kind within its modulus.
-func readingFits(v app.CommandInput, view *fleetapp.MeterView) bool {
-	if v.Reading == nil {
-		return view == nil
-	}
-	if view == nil || v.Declared.OccurredAt.Before(view.InstalledAt) || view.RemovedAt != nil && !v.Declared.OccurredAt.Before(*view.RemovedAt) {
-		return false
-	}
-	_, err := meter.NewValue(view.Reference.Kind(), v.Reading.Value.Count(), view.Reference.Modulus())
-	return err == nil && v.Reading.Value.Kind() == view.Reference.Kind()
-}
-
 func readingRecorded(source syncapp.Source, v app.CommandInput, view fleetapp.MeterView, reading meter.Reading) bool {
 	actual := reading.Snapshot()
 	if v.Reading == nil || actual.Reference.ID() != v.Reading.ReadingID || actual.Reference.Segment() != view.Segment || actual.Value.Kind() != v.Reading.Value.Kind() || actual.Value.Count() != v.Reading.Value.Count() || actual.Declared == nil || !actual.Declared.OccurredAt.Equal(v.Declared.OccurredAt) || actual.Declared.EntryZone != v.Declared.EntryZone || actual.Declared.DeviceOffsetSeconds != v.Declared.DeviceOffsetSeconds || actual.Author.OrganizationID() != source.Scope.OrgID() || actual.Author.ID() != source.MembershipID || actual.Operation.ID() != v.OperationID || actual.Origin != meter.Fueling || actual.Method != meter.Typed || actual.Photo != nil || actual.State != meter.Valid && actual.State != meter.Suspect || actual.ReceivedAt.IsZero() {
@@ -360,6 +361,7 @@ func stored(source syncapp.Source, v app.CommandInput, record app.Record) bool {
 func (h *intakeHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syncapp.Source, op protocol.Operation, mode syncapp.Mode, outcome syncapp.Outcome) error {
 	command, err := h.request(ctx, db, source, op, mode)
 	orphan := h.trips != nil && outcome.Result == protocol.AcceptedForReview && outcome.Code == trip.OrphanReference && len(op.Snapshot().SoftReferences) == 1
+	orphan = orphan || h.holds != nil && heldcost.CurrentHold(outcome)
 	if err == nil && !orphan && outcome.Result != protocol.Accepted && outcome.Result != protocol.Rejected && !(mode == syncapp.Write && outcome.Result == protocol.Retry && outcome.Code == "DEPENDENCY_PENDING") {
 		return syncapp.ErrUnavailable
 	}
@@ -386,7 +388,7 @@ func (h *intakeHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syn
 		if err != nil || (outcome.Result != protocol.Accepted && !orphan) {
 			return err
 		}
-		if disposition != app.Apply {
+		if disposition != app.Apply && !(h.holds != nil && heldcost.CurrentHold(outcome)) {
 			return syncapp.ErrUnavailable
 		}
 	}

@@ -10,6 +10,7 @@ import (
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fueling"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
+	heldcost "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
@@ -41,17 +42,26 @@ func NewPlanAwareIntakeHandler(authority planHoldAuthority, readings app.Reading
 
 func (h *planAwareIntake) Descriptor() syncapp.Descriptor {
 	d := h.intakeHandler.Descriptor()
-	if h.trips == nil {
+	if h.trips == nil && h.holds == nil {
 		d.TerminalResults = append(d.TerminalResults, protocol.AcceptedForReview)
 	}
 	return d
 }
 
-func (h *planAwareIntake) ReviewProof() syncapp.ReviewProof { return h.proof }
+func (h *planAwareIntake) ReviewProof() syncapp.ReviewProof {
+	if h.holds == nil {
+		return h.proof
+	}
+	proofs := heldcost.Proofs{Keeper: h.holds, Plans: h.proof}
+	if h.trips != nil {
+		proofs.Orphans = h.trips
+	}
+	return proofs
+}
 
 func (h *planAwareIntake) HoldLate(ctx context.Context, db syncapp.DBTX, source syncapp.Source, op protocol.Operation, code string) (syncapp.Outcome, error) {
 	if code != syncapp.StatePlanCode {
-		return syncapp.Outcome{}, syncapp.ErrUnavailable
+		return h.intakeHandler.HoldLate(ctx, db, source, op, code)
 	}
 	command, err := h.request(ctx, db, source, op, syncapp.Write)
 	if errors.Is(err, app.ErrMalformed) {
@@ -92,7 +102,7 @@ func (h *planAwareIntake) HoldLate(ctx context.Context, db syncapp.DBTX, source 
 		if errors.Is(err, fleet.ErrNotFound) || err == nil &&
 			(view.Reference.Asset().Validate(scope) != nil || view.Reference.Asset().ID().Value() != v.AssetID ||
 				view.Reference.ID() != v.Reading.MeterID || view.Segment.ID() != v.Reading.SegmentID || view.Segment.Meter() != view.Reference ||
-				!readingFits(v, &view)) {
+				!app.ReadingFits(v, &view)) {
 			return malformed(), nil
 		}
 		if err != nil {

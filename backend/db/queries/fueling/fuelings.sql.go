@@ -51,6 +51,7 @@ func (q *Queries) FuelingDocumentAuthor(ctx context.Context, arg FuelingDocument
 const fuelingReferenceFacts = `-- name: FuelingReferenceFacts :one
 SELECT a.state AS asset_state,
  EXISTS(SELECT 1 FROM org_employee_identities e WHERE e.org_id=a.org_id AND e.id=CAST($1::text AS uuid) AND e.state='ACTIVE' AND e.merged_into IS NULL)::boolean AS responsible_active,
+ EXISTS(SELECT 1 FROM org_employee_identities e WHERE e.org_id=a.org_id AND e.id=CAST($1::text AS uuid))::boolean AS responsible_known,
  EXISTS(SELECT 1 FROM org_asset_tank_products p WHERE p.org_id=a.org_id AND p.asset_id=a.id AND p.product=$2::text)::boolean AS product_accepted,
  COALESCE((SELECT f.operation_id::text FROM org_fuelings f WHERE f.org_id=a.org_id AND f.id=CAST($3::text AS uuid)),'')::text AS existing_operation
 FROM org_assets a WHERE a.org_id=CAST($4::text AS uuid) AND a.id=CAST($5::text AS uuid)
@@ -67,6 +68,7 @@ type FuelingReferenceFactsParams struct {
 type FuelingReferenceFactsRow struct {
 	AssetState        string `json:"asset_state"`
 	ResponsibleActive bool   `json:"responsible_active"`
+	ResponsibleKnown  bool   `json:"responsible_known"`
 	ProductAccepted   bool   `json:"product_accepted"`
 	ExistingOperation string `json:"existing_operation"`
 }
@@ -84,6 +86,7 @@ func (q *Queries) FuelingReferenceFacts(ctx context.Context, arg FuelingReferenc
 	err := row.Scan(
 		&i.AssetState,
 		&i.ResponsibleActive,
+		&i.ResponsibleKnown,
 		&i.ProductAccepted,
 		&i.ExistingOperation,
 	)

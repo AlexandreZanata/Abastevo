@@ -21885,6 +21885,600 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/sync/reviews/fuelings/list:
+    post:
+      tags:
+      - enterprise-sync
+      operationId: enterpriseHeldFuelingList
+      summary: List held fuelings awaiting or after a company decision
+      description: B-BR-EMP-637. The organization queue of held fueling.submit, fueling.correct and fueling.cancel items in
+        item order, filtered by state (expiry is the elapsed 60-day review-expiry-v1 period). Current company
+        cookie and exact Origin/CSRF; fuel.fueling.review read; only an ORG grant covers the organization queue.
+        Each item carries its signed cost, the vehicle, the author and why it can only be refused. A held cost
+        is never a fueling, an expense, a reading or a budget use. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseMeterReviewListRequest'
+            example:
+              limit: 20
+              state: OPEN
+      responses:
+        '200':
+          description: Private held fuelings of the organization.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseHeldCostPage'
+              example:
+                items:
+                - review_item_id: 7b0e2a54-0000-4000-8000-000000009802
+                  operation_id: 7b0e2a54-0000-4000-8000-000000009801
+                  operation_type: fueling.submit
+                  payload_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  code: ACCESS_ENDED_BEFORE_RECEIPT
+                  state: OPEN
+                  revision: 1
+                  occurred_at: '2026-12-14T12:00:00.123456789Z'
+                  entry_zone: America/Cuiaba
+                  received_at: '2026-12-14T15:02:00Z'
+                  expires_at: '2027-02-12T15:02:00Z'
+                  asset_id: 7b0e2a54-0000-4000-8000-000000009830
+                  asset_label: Caminhão sintético
+                  author:
+                    employee_id: 7b0e2a54-0000-4000-8000-000000009812
+                    display_name: Pessoa sintética
+                  responsible:
+                    employee_id: 7b0e2a54-0000-4000-8000-000000009812
+                    display_name: Pessoa sintética
+                  own_item: false
+                  blocked_reason: null
+                  cost:
+                    entity_id: 7b0e2a54-0000-4000-8000-000000009820
+                    product: DIESEL_S10
+                    unit: LITER
+                    quantity_milli: '48000'
+                    paid_centavos: '29520'
+                    company_centavos: null
+                    fill: FULL
+                    payment_method: CASH
+                    payer: EMPLOYEE
+                    category: null
+                    place_name: Posto sintético
+                    missing_reading_reason: null
+                    expected_revision: null
+                    reason: null
+                    reading:
+                      kind: ODOMETER
+                      value: '184320000'
+                  trip:
+                    trip_id: 7b0e2a54-0000-4000-8000-000000009840
+                    linkable: true
+                  resolution: null
+                next_cursor: ''
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/sync/reviews/fuelings/{review_item_id}/read:
+    post:
+      tags:
+      - enterprise-sync
+      operationId: enterpriseHeldFuelingRead
+      summary: Read one held fueling
+      description: B-BR-EMP-637. fuel.fueling.review read covering the declared vehicle, its allocation at the declared
+        instant, or a team of the author or responsible employee at the receipt. Another organization, an
+        unknown item or an item of another queue is NOT_FOUND; an uncovering grant is FORBIDDEN.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: review_item_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseMeterReadRequest'
+            example: {}
+      responses:
+        '200':
+          description: Private held fueling.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseHeldCostView'
+              example:
+                review_item_id: 7b0e2a54-0000-4000-8000-000000009802
+                operation_id: 7b0e2a54-0000-4000-8000-000000009801
+                operation_type: fueling.submit
+                payload_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                code: ACCESS_ENDED_BEFORE_RECEIPT
+                state: RESOLVED_REFUSED
+                revision: 2
+                occurred_at: '2026-12-14T12:00:00.123456789Z'
+                entry_zone: America/Cuiaba
+                received_at: '2026-12-14T15:02:00Z'
+                expires_at: '2027-02-12T15:02:00Z'
+                asset_id: 7b0e2a54-0000-4000-8000-000000009830
+                asset_label: Caminhão sintético
+                author:
+                  employee_id: 7b0e2a54-0000-4000-8000-000000009812
+                  display_name: Pessoa sintética
+                responsible:
+                  employee_id: 7b0e2a54-0000-4000-8000-000000009812
+                  display_name: Pessoa sintética
+                own_item: false
+                blocked_reason: null
+                cost:
+                  entity_id: 7b0e2a54-0000-4000-8000-000000009820
+                  product: DIESEL_S10
+                  unit: LITER
+                  quantity_milli: '48000'
+                  paid_centavos: '29520'
+                  company_centavos: null
+                  fill: FULL
+                  payment_method: CASH
+                  payer: EMPLOYEE
+                  category: null
+                  place_name: Posto sintético
+                  missing_reading_reason: null
+                  expected_revision: null
+                  reason: null
+                  reading:
+                    kind: ODOMETER
+                    value: '184320000'
+                trip:
+                  trip_id: 7b0e2a54-0000-4000-8000-000000009840
+                  linkable: true
+                resolution:
+                  schema_version: 1
+                  operation_id: 7b0e2a54-0000-4000-8000-000000009801
+                  payload_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  review_item_id: 7b0e2a54-0000-4000-8000-000000009802
+                  resolution_id: 7b0e2a54-0000-4000-8000-000000009803
+                  review_revision: 2
+                  outcome: REFUSED
+                  reason: Veículo vendido antes da data
+                  resolved_at: '2026-12-14T17:00:00Z'
+                  entity_revision: null
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/sync/reviews/fuelings/{review_item_id}/resolve:
+    post:
+      tags:
+      - enterprise-sync
+      operationId: enterpriseHeldFuelingResolve
+      summary: Accept or refuse one held fueling once
+      description: B-BR-EMP-637. Fresh fuel.fueling.review covering the item, ACTIVE organization, revision 1. ACCEPT
+        stores the original fueling once with its signed values, author and receipt, in SUBMITTED for the normal
+        review. An item with a blocked_reason is CONFLICT on ACCEPT. REFUSE needs a nonblank reason and stores
+        no cost. The reviewer is never the author or the responsible employee (SELF_APPROVAL). One immutable
+        resolution and one offl.review.resolved audit event; replay returns the stored resolution, reuse is
+        OPERATION_ID_REUSED, a resolved item or another revision CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.review
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: review_item_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseMeterReviewResolveRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009803
+              revision: 1
+              decision: REFUSE
+              reason: Veículo vendido antes da data
+      responses:
+        '200':
+          description: The immutable resolution.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseMeterReviewResolveResult'
+              example:
+                resolution:
+                  schema_version: 1
+                  operation_id: 7b0e2a54-0000-4000-8000-000000009801
+                  payload_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  review_item_id: 7b0e2a54-0000-4000-8000-000000009802
+                  resolution_id: 7b0e2a54-0000-4000-8000-000000009803
+                  review_revision: 2
+                  outcome: REFUSED
+                  reason: Veículo vendido antes da data
+                  resolved_at: '2026-12-14T17:00:00Z'
+                  entity_revision: null
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/sync/reviews/expenses/list:
+    post:
+      tags:
+      - enterprise-sync
+      operationId: enterpriseHeldExpenseList
+      summary: List held expenses awaiting or after a company decision
+      description: B-BR-EMP-637. The organization queue of held expense.submit items in item order, filtered by state
+        (expiry is the elapsed 60-day review-expiry-v1 period). Current company cookie and exact Origin/CSRF;
+        exp.expense.review read; only an ORG grant covers the organization queue. Each item carries its signed
+        cost, the vehicle, the author and why it can only be refused. A held cost is never a fueling, an
+        expense, a reading or a budget use. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseMeterReviewListRequest'
+            example:
+              limit: 20
+              state: OPEN
+      responses:
+        '200':
+          description: Private held expenses of the organization.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseHeldCostPage'
+              example:
+                items:
+                - review_item_id: 7b0e2a54-0000-4000-8000-000000009802
+                  operation_id: 7b0e2a54-0000-4000-8000-000000009801
+                  operation_type: expense.submit
+                  payload_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  code: ASSET_UNAVAILABLE
+                  state: OPEN
+                  revision: 1
+                  occurred_at: '2026-12-14T12:00:00.123456789Z'
+                  entry_zone: America/Cuiaba
+                  received_at: '2026-12-14T15:02:00Z'
+                  expires_at: '2027-02-12T15:02:00Z'
+                  asset_id: 7b0e2a54-0000-4000-8000-000000009830
+                  asset_label: Caminhão sintético
+                  author:
+                    employee_id: 7b0e2a54-0000-4000-8000-000000009812
+                    display_name: Pessoa sintética
+                  responsible: null
+                  own_item: false
+                  blocked_reason: null
+                  cost:
+                    entity_id: 7b0e2a54-0000-4000-8000-000000009820
+                    product: null
+                    unit: null
+                    quantity_milli: null
+                    paid_centavos: '1840'
+                    company_centavos: '1840'
+                    fill: null
+                    payment_method: null
+                    payer: EMPLOYEE
+                    category: TOLL
+                    place_name: null
+                    missing_reading_reason: null
+                    expected_revision: null
+                    reason: null
+                    reading: null
+                  trip: null
+                  resolution: null
+                next_cursor: ''
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/read:
+    post:
+      tags:
+      - enterprise-sync
+      operationId: enterpriseHeldExpenseRead
+      summary: Read one held expense
+      description: B-BR-EMP-637. exp.expense.review read covering the declared vehicle, its allocation at the declared
+        instant, or a team of the author at the receipt. Another organization, an unknown item or an item of
+        another queue is NOT_FOUND; an uncovering grant is FORBIDDEN.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: review_item_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseMeterReadRequest'
+            example: {}
+      responses:
+        '200':
+          description: Private held expense.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseHeldCostView'
+              example:
+                review_item_id: 7b0e2a54-0000-4000-8000-000000009802
+                operation_id: 7b0e2a54-0000-4000-8000-000000009801
+                operation_type: expense.submit
+                payload_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                code: ASSET_UNAVAILABLE
+                state: RESOLVED_REFUSED
+                revision: 2
+                occurred_at: '2026-12-14T12:00:00.123456789Z'
+                entry_zone: America/Cuiaba
+                received_at: '2026-12-14T15:02:00Z'
+                expires_at: '2027-02-12T15:02:00Z'
+                asset_id: 7b0e2a54-0000-4000-8000-000000009830
+                asset_label: Caminhão sintético
+                author:
+                  employee_id: 7b0e2a54-0000-4000-8000-000000009812
+                  display_name: Pessoa sintética
+                responsible: null
+                own_item: false
+                blocked_reason: null
+                cost:
+                  entity_id: 7b0e2a54-0000-4000-8000-000000009820
+                  product: null
+                  unit: null
+                  quantity_milli: null
+                  paid_centavos: '1840'
+                  company_centavos: '1840'
+                  fill: null
+                  payment_method: null
+                  payer: EMPLOYEE
+                  category: TOLL
+                  place_name: null
+                  missing_reading_reason: null
+                  expected_revision: null
+                  reason: null
+                  reading: null
+                trip: null
+                resolution:
+                  schema_version: 1
+                  operation_id: 7b0e2a54-0000-4000-8000-000000009801
+                  payload_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  review_item_id: 7b0e2a54-0000-4000-8000-000000009802
+                  resolution_id: 7b0e2a54-0000-4000-8000-000000009803
+                  review_revision: 2
+                  outcome: REFUSED
+                  reason: Veículo vendido antes da data
+                  resolved_at: '2026-12-14T17:00:00Z'
+                  entity_revision: null
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/resolve:
+    post:
+      tags:
+      - enterprise-sync
+      operationId: enterpriseHeldExpenseResolve
+      summary: Accept or refuse one held expense once
+      description: B-BR-EMP-637. Fresh exp.expense.review covering the item, ACTIVE organization, revision 1. ACCEPT stores
+        the original expense once with its signed values, author and receipt, in SUBMITTED for the normal
+        review. An item with a blocked_reason is CONFLICT on ACCEPT. REFUSE needs a nonblank reason and stores
+        no cost. The reviewer is never the author (SELF_APPROVAL). One immutable resolution and one
+        offl.review.resolved audit event; replay returns the stored resolution, reuse is OPERATION_ID_REUSED, a
+        resolved item or another revision CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: review_item_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseMeterReviewResolveRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009803
+              revision: 1
+              decision: REFUSE
+              reason: Veículo vendido antes da data
+      responses:
+        '200':
+          description: The immutable resolution.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseMeterReviewResolveResult'
+              example:
+                resolution:
+                  schema_version: 1
+                  operation_id: 7b0e2a54-0000-4000-8000-000000009801
+                  payload_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  review_item_id: 7b0e2a54-0000-4000-8000-000000009802
+                  resolution_id: 7b0e2a54-0000-4000-8000-000000009803
+                  review_revision: 2
+                  outcome: REFUSED
+                  reason: Veículo vendido antes da data
+                  resolved_at: '2026-12-14T17:00:00Z'
+                  entity_revision: null
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/checklists/templates/create:
     post:
       tags:
@@ -34285,6 +34879,8 @@ components:
           - PERMISSION_CHANGED
           - TRIP_ALREADY_CLOSED
           - STALE_REVISION
+          - ORPHAN_REFERENCE
+          - ACCESS_ENDED_BEFORE_RECEIPT
         state:
           type: string
           enum:
@@ -34352,6 +34948,272 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/EnterpriseTripConflictView'
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+      required:
+      - items
+      - next_cursor
+      - data_mode
+    EnterpriseHeldCostPerson:
+      type: object
+      additionalProperties: false
+      description: B-BR-EMP-637. One canonical employee; an unnamed record has an empty name.
+      properties:
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        display_name:
+          type: string
+          maxLength: 120
+      required:
+      - employee_id
+      - display_name
+    EnterpriseHeldCostValue:
+      type: object
+      additionalProperties: false
+      description: B-BR-EMP-637. The signed content of one held operation. Money is in centavos and quantity in thousandths
+        of the unit, both as decimal text; a field the operation does not carry is null.
+      properties:
+        entity_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        product:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+        unit:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+        quantity_milli:
+          anyOf:
+          - type: string
+            pattern: ^(0|[1-9][0-9]{0,18})$
+          - type: 'null'
+        paid_centavos:
+          anyOf:
+          - type: string
+            pattern: ^(0|[1-9][0-9]{0,18})$
+          - type: 'null'
+        company_centavos:
+          anyOf:
+          - type: string
+            pattern: ^(0|[1-9][0-9]{0,18})$
+          - type: 'null'
+        fill:
+          anyOf:
+          - type: string
+            enum:
+            - FULL
+            - PARTIAL
+            - UNKNOWN
+          - type: 'null'
+        payment_method:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+        payer:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+        category:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+        place_name:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+        missing_reading_reason:
+          anyOf:
+          - type: string
+            maxLength: 280
+          - type: 'null'
+        expected_revision:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 280
+          - type: 'null'
+        reading:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              kind:
+                type: string
+                enum:
+                - ODOMETER
+                - HOURMETER
+              value:
+                type: string
+                pattern: ^(0|[1-9][0-9]{0,18})$
+            required:
+            - kind
+            - value
+          - type: 'null'
+      required:
+      - entity_id
+      - product
+      - unit
+      - quantity_milli
+      - paid_centavos
+      - company_centavos
+      - fill
+      - payment_method
+      - payer
+      - category
+      - place_name
+      - missing_reading_reason
+      - expected_revision
+      - reason
+      - reading
+    EnterpriseHeldCostView:
+      type: object
+      additionalProperties: false
+      description: B-BR-EMP-637. One held fueling, fueling change or direct expense as its reviewer reads it.
+      properties:
+        review_item_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        operation_type:
+          type: string
+          enum:
+          - fueling.submit
+          - fueling.correct
+          - fueling.cancel
+          - expense.submit
+        payload_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+        code:
+          type: string
+          enum:
+          - ACCESS_ENDED_BEFORE_RECEIPT
+          - ORG_SUSPENDED_GRACE
+          - PLAN_CHANGED
+          - PERMISSION_CHANGED
+          - ASSET_UNAVAILABLE
+          - ORPHAN_REFERENCE
+          - STALE_REVISION
+          - PERIOD_LOCKED
+        state:
+          type: string
+          enum:
+          - OPEN
+          - EXPIRED_UNRESOLVED
+          - RESOLVED_ACCEPTED
+          - RESOLVED_REFUSED
+        revision:
+          type: integer
+          enum:
+          - 1
+          - 2
+        occurred_at:
+          type: string
+          format: date-time
+        entry_zone:
+          type: string
+          maxLength: 64
+        received_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        asset_label:
+          type: string
+          minLength: 1
+        author:
+          $ref: '#/components/schemas/EnterpriseHeldCostPerson'
+        responsible:
+          anyOf:
+          - $ref: '#/components/schemas/EnterpriseHeldCostPerson'
+          - type: 'null'
+        own_item:
+          type: boolean
+          description: The reader signed this item or is responsible for it and cannot decide it.
+        blocked_reason:
+          description: Why the item can only be refused.
+          anyOf:
+          - type: string
+            enum:
+            - HELD_CHANGE
+            - IDENTITY_TAKEN
+            - READING_DOES_NOT_FIT
+            - ASSET_IN_DRAFT
+          - type: 'null'
+        cost:
+          $ref: '#/components/schemas/EnterpriseHeldCostValue'
+        trip:
+          description: The trip the cost names; it is linked on acceptance only when linkable.
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              trip_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              linkable:
+                type: boolean
+            required:
+            - trip_id
+            - linkable
+          - type: 'null'
+        resolution:
+          anyOf:
+          - $ref: '#/components/schemas/EnterpriseReviewResolution'
+          - type: 'null'
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+      required:
+      - review_item_id
+      - operation_id
+      - operation_type
+      - payload_digest
+      - code
+      - state
+      - revision
+      - occurred_at
+      - entry_zone
+      - received_at
+      - expires_at
+      - asset_id
+      - asset_label
+      - author
+      - responsible
+      - own_item
+      - blocked_reason
+      - cost
+      - trip
+      - resolution
+    EnterpriseHeldCostPage:
+      type: object
+      additionalProperties: false
+      description: B-BR-EMP-637. One keyset page of one held cost queue.
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseHeldCostView'
         next_cursor:
           type: string
           maxLength: 2048

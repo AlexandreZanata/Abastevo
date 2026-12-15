@@ -82,6 +82,14 @@ func expenseGrants(t *testing.T, fx legalFixtureState) {
 			t.Fatal(err)
 		}
 	}
+	if err := fx.f.Admin.QueryRow(t.Context(), "SELECT to_regclass('public.org_held_costs') IS NOT NULL").Scan(&heldSchema); err != nil {
+		t.Fatal(err)
+	}
+	if heldSchema {
+		if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_held_costs TO "+role); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if installed {
 		if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_expenses TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
 			t.Fatal(err)
