@@ -69,31 +69,31 @@ class StationPriceDaoPagingTest {
 
     @Test fun priceWindowIsOrderedWithStableTiebreak() = runBlocking {
         val dao = database.stationPriceDao()
-        val first = dao.findPageByPrice("w1", "SP", "SAO PAULO", "GASOLINE_REGULAR", "", 2, 0)
+        val first = dao.findPageByPrice("w1", "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "", 2, 0)
         assertEquals(listOf("w1|444|G", "w1|111|G"), first.map { it.id })
-        val second = dao.findPageByPrice("w1", "SP", "SAO PAULO", "GASOLINE_REGULAR", "", 2, 2)
+        val second = dao.findPageByPrice("w1", "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "", 2, 2)
         assertEquals(listOf("w1|222|G", "w1|333|G"), second.map { it.id })
-        assertEquals(4, dao.countPage("w1", "SP", "SAO PAULO", "GASOLINE_REGULAR", ""))
+        assertEquals(4, dao.countPage("w1", "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", ""))
     }
 
     @Test fun searchFiltersCaseInsensitivelyAndWildcardsStayLiteral() = runBlocking {
         val dao = database.stationPriceDao()
-        assertEquals(1, dao.findPageByPrice("w1", "SP", "SAO PAULO", "GASOLINE_REGULAR", "beta", 20, 0).size)
+        assertEquals(1, dao.findPageByPrice("w1", "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "beta", 20, 0).size)
         assertEquals(
             "w1|444|G",
-            dao.findPageByPrice("w1", "SP", "SAO PAULO", "GASOLINE_REGULAR", "100\\%", 20, 0).single().id,
+            dao.findPageByPrice("w1", "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "100\\%", 20, 0).single().id,
         )
     }
 
     @Test fun recencyWindowOrdersNewestFirstWithNullsLast() = runBlocking {
         val dao = database.stationPriceDao()
-        val rows = dao.findPageByRecency("w1", "SP", "SAO PAULO", "GASOLINE_REGULAR", "", 20, 0)
+        val rows = dao.findPageByRecency("w1", "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "", 20, 0)
         assertEquals(listOf("w1|111|G", "w1|222|G", "w1|444|G", "w1|333|G"), rows.map { it.id })
     }
 
     @Test fun targetedCnpjReadIsFuelScoped() = runBlocking {
         val dao = database.stationPriceDao()
-        assertEquals("w1|111|G", dao.findByCnpj("w1", "SP", "SAO PAULO", "GASOLINE_REGULAR", "11111111111111")?.id)
-        assertNull(dao.findByCnpj("w1", "SP", "SAO PAULO", "ETHANOL", "11111111111111"))
+        assertEquals("w1|111|G", dao.findByCnpj("w1", "SP", listOf("SAO PAULO"), "GASOLINE_REGULAR", "11111111111111")?.id)
+        assertNull(dao.findByCnpj("w1", "SP", listOf("SAO PAULO"), "ETHANOL", "11111111111111"))
     }
 }
