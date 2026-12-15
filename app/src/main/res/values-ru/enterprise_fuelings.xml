@@ -87,4 +87,8 @@
     <string name="enterprise_fuelings_product_cng">Природный газ (CNG)</string>
     <string name="enterprise_fuelings_product_electricity">Электричество</string>
     <string name="enterprise_fuelings_product_arla">ARLA 32</string>
+    <string name="enterprise_fuelings_review_approved">Заправка одобрена</string>
+    <string name="enterprise_fuelings_review_rejected">Заправка отклонена</string>
+    <string name="enterprise_fuelings_review_returned">Возвращено на доработку</string>
+    <string name="enterprise_fuelings_review_cancelled">Заправка отменена</string>
 </resources>

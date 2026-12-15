@@ -37,6 +37,7 @@ import com.anpfuel.application.enterprise.expense.EnterpriseExpenseService
 import com.anpfuel.application.enterprise.expense.EnterpriseExpenseStore
 import com.anpfuel.application.enterprise.expense.ExpenseFlow
 import com.anpfuel.application.enterprise.expense.ExpenseAuthorReviewGateway
+import com.anpfuel.application.enterprise.fueling.FuelingAuthorReviewGateway
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingProducer
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingService
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingStore
@@ -335,8 +336,8 @@ object EnterpriseModule {
     /** Each visible fueling owner is independent, like the trip owner; its receipts go through EMP-DOC-004. */
     @Provides
     fun fuelingFlow(source: EnterpriseQueueSource, service: EnterpriseFuelingService, fence: EnterpriseSessionFence,
-        delivery: EnterpriseQueueService, receipts: EnterpriseReceipts): FuelingFlow =
-        FuelingFlow(source, service, fence, receipts) { account, partition -> delivery.dispatch(account, partition) }
+        delivery: EnterpriseQueueService, receipts: EnterpriseReceipts, reviews: FuelingAuthorReviewGateway): FuelingFlow =
+        FuelingFlow(source, service, fence, receipts, reviews) { account, partition -> delivery.dispatch(account, partition) }
 
     /** EMP-EXP-004: the partition's retained `expense.submit` entries, never a plaintext table (EDR-336). */
     @Provides

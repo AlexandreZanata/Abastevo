@@ -87,4 +87,8 @@
     <string name="enterprise_fuelings_product_cng">Natural gas (CNG)</string>
     <string name="enterprise_fuelings_product_electricity">Electricity</string>
     <string name="enterprise_fuelings_product_arla">ARLA 32</string>
+    <string name="enterprise_fuelings_review_approved">Fueling approved</string>
+    <string name="enterprise_fuelings_review_rejected">Fueling rejected</string>
+    <string name="enterprise_fuelings_review_returned">Returned for correction</string>
+    <string name="enterprise_fuelings_review_cancelled">Fueling cancelled</string>
 </resources>

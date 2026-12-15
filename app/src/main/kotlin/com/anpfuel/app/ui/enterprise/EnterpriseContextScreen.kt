@@ -433,7 +433,7 @@ fun EnterpriseContextScreen(
         ) else if (showFuelings && resumed && renderedSelected != null && !choosing &&
             fuelingsFor?.partition == renderedSelected.partition && fuelingsFor?.membershipId == renderedSelected.membershipId) FuelingPanel(
             // A source loss clears the owner; keep only its safe message and withhold every fueling fact.
-            state = if (fuelingsMatch) fuelingState else fuelingState.copy(fuelings = emptyList(), openFuelingId = null,
+            state = if (fuelingsMatch) fuelingState else fuelingState.copy(fuelings = emptyList(), openFuelingId = null, authorReview = null, reviewFailed = null,
                 error = fuelingState.error ?: EnterpriseAccessError.STALE),
             connected = connected,
             assets = if (assetsMatches) assetsState else assetsState.copy(snapshot = null, detailAssetId = null),
@@ -448,6 +448,9 @@ fun EnterpriseContextScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
             capture = receiptCapture,
             onAttach = { fueling, draft -> if (fuelingsMatch) fuelingViewModel.attach(fueling, draft, renderedEpoch, fuelingState.generation) },
+            onReview = { fueling ->
+                if (fuelingsMatch && currentGesture()) fuelingViewModel.review(fueling, renderedEpoch, fuelingState.generation)
+            },
         ) else if (showTrips && resumed && renderedSelected != null && !choosing &&
             tripsFor?.partition == renderedSelected.partition && tripsFor?.membershipId == renderedSelected.membershipId) TripPanel(
             // A source loss clears the owner; keep only its safe message and withhold every trip fact.

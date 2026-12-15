@@ -87,4 +87,8 @@
     <string name="enterprise_fuelings_product_cng">Erdgas (CNG)</string>
     <string name="enterprise_fuelings_product_electricity">Strom</string>
     <string name="enterprise_fuelings_product_arla">ARLA 32</string>
+    <string name="enterprise_fuelings_review_approved">Tankvorgang genehmigt</string>
+    <string name="enterprise_fuelings_review_rejected">Tankvorgang abgelehnt</string>
+    <string name="enterprise_fuelings_review_returned">Zur Korrektur zurückgegeben</string>
+    <string name="enterprise_fuelings_review_cancelled">Tankvorgang storniert</string>
 </resources>

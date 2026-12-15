@@ -68,6 +68,8 @@ class FuelingViewModel @Inject constructor(
         action(renderedEpoch, generation) { flow.attach(fuelingId, draft, renderedEpoch, generation) }
     /** "Enviar agora" exists only with a connection (12-ux-app §6). */
     fun sendNow(renderedEpoch: Long, generation: Long) = action(renderedEpoch, generation, online = true) { flow.sendNow(renderedEpoch, generation) }
+    fun review(fuelingId: String, renderedEpoch: Long, generation: Long) =
+        action(renderedEpoch, generation, online = true) { flow.review(fuelingId, renderedEpoch, generation) }
     fun openFueling(fuelingId: String?, renderedEpoch: Long, generation: Long) {
         if (isCurrent(renderedEpoch, generation)) flow.openFueling(fuelingId, renderedEpoch, generation)
     }

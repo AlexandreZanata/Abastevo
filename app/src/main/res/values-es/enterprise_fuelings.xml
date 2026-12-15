@@ -87,4 +87,8 @@
     <string name="enterprise_fuelings_product_cng">Gas natural (GNV)</string>
     <string name="enterprise_fuelings_product_electricity">Electricidad</string>
     <string name="enterprise_fuelings_product_arla">ARLA 32</string>
+    <string name="enterprise_fuelings_review_approved">Repostaje aprobado</string>
+    <string name="enterprise_fuelings_review_rejected">Repostaje rechazado</string>
+    <string name="enterprise_fuelings_review_returned">Devuelto para corrección</string>
+    <string name="enterprise_fuelings_review_cancelled">Repostaje cancelado</string>
 </resources>

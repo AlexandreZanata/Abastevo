@@ -391,8 +391,13 @@ the next revision. The device never treats a correction as approval. A retry in 
 uses the same command identifier for unchanged input after a lost reply. A newer decision replaces the
 form and asks the author to check it. The view and any unsent edits are withdrawn on a context change.
 
+**Fuelings.** In the accepted fueling detail, “Consultar decisão da empresa” retrieves the author’s
+current decision while online. It includes the revision, decision time and any return or rejection
+reason. Delivery and attachment status remain independent. Closing the record or losing the context
+withdraws the lookup. The app does not yet edit, resubmit or cancel a returned fueling.
+
 The trip action resubmits an existing record. The wider target below still covers editing trip fields,
-offline lookup and correction of expenses, other record types, notifications and the home list of returned items.
+offline lookup and correction of expenses, fueling corrections, notifications and the home list of returned items.
 
 Screens: [expenses-finance](modules/expenses-finance.md) (my submissions), plus the record's module. Offline (BR-REV-005).
 **Steps.** 1) A notification, or "Returned to me" on the home, opens the record with the reviewer's reason at the top. 2) The author edits the fields or adds the missing receipt. 3) "Reenviar" saves a new version on the device; the review state stays `RETURNED` until the server accepts it. 4) If the record changed meanwhile, it shows "Precisa de revisão" and both versions are kept.

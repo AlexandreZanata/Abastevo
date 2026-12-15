@@ -196,6 +196,10 @@ class EnterpriseFuelingService(
     override fun toString(): String = "EnterpriseFuelingService(redacted)"
 }
 
+fun interface FuelingAuthorReviewGateway {
+    suspend fun read(context: EnterpriseContextSummary, fuelingId: String): EnterpriseAccessResult<FuelingAuthorReview>
+}
+
 data class FuelingViewState(
     val generation: Long = 0,
     val epoch: Long? = null,
@@ -205,6 +209,8 @@ data class FuelingViewState(
     val loaded: Boolean = false,
     val fuelings: List<FuelingView> = emptyList(),
     val openFuelingId: String? = null,
+    val authorReview: FuelingAuthorReview? = null,
+    val reviewFailed: EnterpriseAccessError? = null,
     val captureInvalid: Boolean = false,
     /** The latest write failed; nothing was saved (BR-OFFL-002). */
     val saveFailed: Boolean = false,
@@ -235,6 +241,7 @@ class FuelingFlow(
     private val service: EnterpriseFuelingService,
     private val fence: EnterpriseSessionFence,
     private val receipts: EnterpriseReceipts? = null,
+    private val reviews: FuelingAuthorReviewGateway? = null,
     private val deliver: suspend (EnterpriseQueueAccountLease, EnterprisePartition) -> Unit,
 ) {
     private val mutable = MutableStateFlow(FuelingViewState())
@@ -276,7 +283,7 @@ class FuelingFlow(
             val request = Owner(next(), before.context, before.epoch, before.background, before.account)
             owner = request
             mutable.value = mutable.value.copy(generation = request.token, busy = true, captureInvalid = false, saveFailed = false,
-                responsibleUnknown = false, lastSaved = null, sendFailed = false, attachmentRefusal = null, receiptNotSaved = false, lastAttached = null)
+                responsibleUnknown = false, lastSaved = null, sendFailed = false, reviewFailed = null, attachmentRefusal = null, receiptNotSaved = false, lastAttached = null)
             request
         }
     }
@@ -303,6 +310,7 @@ class FuelingFlow(
             if (owner !== request || !viewCurrent(request)) return
             val open = mutable.value.openFuelingId?.takeIf { id -> fuelings.any { it.fact.fuelingId == id } }
             mutable.value = mutable.value.copy(busy = false, loaded = true, fuelings = fuelings, openFuelingId = open, lastSaved = saved,
+                authorReview = mutable.value.authorReview?.takeIf { it.fuelingId == open },
                 sendFailed = sendFailed, error = null, unlockRequired = false, unrecoverable = false, attachments = photos ?: emptyMap(),
                 attachmentsUnavailable = receipts?.enabled == true && photos == null, lastAttached = attached, receiptNotSaved = receiptNotSaved,
                 attachmentRefusal = receiptRefusal)
@@ -320,10 +328,10 @@ class FuelingFlow(
                 failure is FuelingResponsibleUnknown -> current.copy(busy = false, responsibleUnknown = true)
                 failure is ReceiptSaveRefused -> current.copy(busy = false, attachmentRefusal = failure.failure)
                 failure is EnterpriseUnlockRequired || failure is EnterpriseVaultUnrecoverable -> current.copy(busy = false, loaded = false,
-                    fuelings = emptyList(), openFuelingId = null, error = EnterpriseAccessError.UNAVAILABLE,
+                    fuelings = emptyList(), openFuelingId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE,
                     unlockRequired = failure is EnterpriseUnlockRequired, unrecoverable = failure is EnterpriseVaultUnrecoverable)
                 write -> current.copy(busy = false, saveFailed = true)
-                else -> current.copy(busy = false, loaded = false, fuelings = emptyList(), openFuelingId = null, error = EnterpriseAccessError.UNAVAILABLE)
+                else -> current.copy(busy = false, loaded = false, fuelings = emptyList(), openFuelingId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE)
             }
         }
     }
@@ -404,13 +412,41 @@ class FuelingFlow(
         }
     }
 
+    /** Check the company's own decision while this precise accepted record remains on screen. */
+    suspend fun review(fuelingId: String, renderedEpoch: Long, generation: Long) {
+        val gateway = reviews ?: return
+        val screen = mutable.value
+        val open = screen.openFueling ?: return
+        if (open.fact.fuelingId != fuelingId || open.review != FuelingReviewLine.AWAITING_APPROVAL) return
+        val request = begin(renderedEpoch, generation) ?: return
+        perform(request, write = false) {
+            account(request)
+            val answer = try { gateway.read(request.context, fuelingId) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) }
+            if (!retained(request)) { invalidateIfStale(); return@perform }
+            synchronized(monitor) {
+                if (!viewCurrent(request)) return@synchronized
+                val previous = screen.authorReview
+                val visible = mutable.value.openFuelingId == fuelingId
+                val decision = (answer as? EnterpriseAccessResult.Ok)?.value?.takeIf {
+                    visible && it.fuelingId == fuelingId &&
+                        (previous == null || it == previous || it.sequence > previous.sequence && it.revision >= previous.revision)
+                }
+                val error = if (!visible || decision != null) null else
+                    (answer as? EnterpriseAccessResult.Err)?.error ?: EnterpriseAccessError.UNAVAILABLE
+                mutable.value = mutable.value.copy(busy = false, authorReview = decision, reviewFailed = error)
+            }
+        }
+    }
+
     fun openFueling(fuelingId: String?, renderedEpoch: Long, generation: Long) {
         invalidateIfStale()
         synchronized(monitor) {
             val current = owner ?: return
             if (closed || current.epoch != renderedEpoch || current.token != generation || fence.epoch != renderedEpoch) return
             if (fuelingId != null && mutable.value.fuelings.none { it.fact.fuelingId == fuelingId }) return
-            mutable.value = mutable.value.copy(openFuelingId = fuelingId)
+            mutable.value = mutable.value.copy(openFuelingId = fuelingId, authorReview = null, reviewFailed = null)
         }
     }
 

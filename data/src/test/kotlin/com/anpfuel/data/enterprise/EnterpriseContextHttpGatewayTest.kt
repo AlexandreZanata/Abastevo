@@ -8,6 +8,7 @@ import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.expense.ExpenseCorrection
 import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
 import com.anpfuel.data.enterprise.expense.EnterpriseExpenseHttpGateway
+import com.anpfuel.data.enterprise.fueling.EnterpriseFuelingHttpGateway
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.every
 import io.mockk.mockk
@@ -77,6 +78,42 @@ class EnterpriseContextHttpGatewayTest {
             .apply { if (cookie) addHeader("Set-Cookie", this@EnterpriseContextHttpGatewayTest.cookie) }.build()
     private fun body(request: Request): JSONObject = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
     private fun error(value: EnterpriseAccessError, result: EnterpriseAccessResult<*>) = assertEquals(EnterpriseAccessResult.Err(value), result)
+
+    @Test fun `own fueling decisions only disclose the matching synthetic record with the company proof`() = runBlocking {
+        fun review() = JSONObject().put("fueling_id", c).put("sequence", 3).put("revision", 1).put("state", "RETURNED")
+            .put("reason", "Conferir os litros").put("recorded_at", "2026-11-15T16:00:00Z").put("data_mode", "SYNTHETIC")
+        var reply = review()
+        var status = 200
+        val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true)
+            else response(request, reply.toString(), status) }
+        val gateway = EnterpriseFuelingHttpGateway(fixture.client)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(account = b), c))
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), "../review"))
+        assertTrue(fixture.requests.isEmpty())
+        val decision = (gateway.read(summary(), c) as EnterpriseAccessResult.Ok).value
+        assertEquals("Conferir os litros", decision.reason)
+        val request = fixture.requests.last()
+        assertEquals("/v1/orgs/$a/fuelings/$c/mine/read", request.url.encodedPath)
+        assertEquals(0, body(request).length())
+        assertNotNull(request.header("X-CSRF"))
+        assertNotNull(request.header("Cookie"))
+        assertNull(request.header("Authorization"))
+        for (bad in listOf(review().put("fueling_id", b), review().put("data_mode", "OTHER"))) {
+            reply = bad
+            error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+        }
+        for (bad in listOf(review().put("state", "APPROVED"), review().put("state", "OTHER"), review().put("reason", ""),
+            review().put("revision", 0), review().put("sequence", "3"), review().put("extra", a), review().put("recorded_at", "yesterday"))) {
+            reply = bad
+            error(EnterpriseAccessError.UNAVAILABLE, gateway.read(summary(), c))
+        }
+        for (state in listOf("SUBMITTED", "IN_REVIEW", "CANCELLED", "APPROVED", "REJECTED")) {
+            reply = review().put("state", state).put("reason", if (state == "REJECTED") "Conferir" else "")
+            assertEquals(state, (gateway.read(summary(), c) as EnterpriseAccessResult.Ok).value.state.name)
+        }
+        status = 403
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+    }
 
     @Test fun `author expense correction uses the exact signed sequence and refuses foreign or inconsistent history`() = runBlocking {
         fun amounts() = JSONObject().put("category", "TOLL").put("payer", "EMPLOYEE")

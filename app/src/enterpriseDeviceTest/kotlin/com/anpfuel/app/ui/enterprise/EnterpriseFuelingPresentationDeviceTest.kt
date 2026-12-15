@@ -77,7 +77,11 @@ class EnterpriseFuelingPresentationDeviceTest {
         val cache = ReferenceCache.apply(null, request, ReferenceFeedResponse.parse(raw.toByteArray(), request, null), EnterpriseDeviceClock("boot-1", 1_000, System.currentTimeMillis()))
         MyAssetsViewState(generation = 9, epoch = 0, context = context, loaded = true, snapshot = MyAssets.present(cache, EnterpriseDeviceClock("boot-1", 2_000, System.currentTimeMillis())))
     }
-    private class Calls { val saved = mutableListOf<Pair<FuelingForm, ReceiptDraft?>>(); var sends = 0 }
+    private class Calls {
+        val saved = mutableListOf<Pair<FuelingForm, ReceiptDraft?>>()
+        val reviews = mutableListOf<String>()
+        var sends = 0
+    }
 
     private fun render(initial: FuelingViewState, connected: Boolean = true, pickerReturn: ReceiptPickerReturn? = null,
         readMoney: (suspend (ReceiptDraft) -> ReceiptMoneyReading?)? = null): Pair<Calls, (FuelingViewState) -> Unit> {
@@ -115,7 +119,7 @@ class EnterpriseFuelingPresentationDeviceTest {
                     FuelingPanel(current, connected, assets, {}, {}, {}, {}, { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
                         { _, form, draft -> calls.saved += form to draft },
                         { form -> FuelingWarnings(form.paidTotal == "970,00", emptyList()) }, { calls.sends++ },
-                        capture = capture)
+                        capture = capture, onReview = { calls.reviews += it })
                 }
             }
         }
@@ -155,6 +159,26 @@ class EnterpriseFuelingPresentationDeviceTest {
         compose.onNodeWithTag("enterprise-fueling-detail-paid").assertTextEquals("Total pago: R$ 970")
         compose.onNodeWithTag("enterprise-fueling-send").assertIsNotEnabled()
         assertEquals(0, calls.sends)
+    }
+
+    @Test fun theCompanyDecisionHasItsOwnReasonAndKeepsTheAcceptedReceipt() {
+        val accepted = state(accepted = true)
+        val (calls, update) = render(accepted)
+        compose.onNodeWithTag("enterprise-fueling-review-refresh").performScrollTo().performClick()
+        assertEquals(listOf(id(110)), calls.reviews)
+        val returned = FuelingAuthorReview(id(110), FuelingReviewState.RETURNED, 1, 3,
+            "Conferir os litros", Instant.parse("2026-11-15T17:00:00Z"))
+        update(accepted.copy(authorReview = returned))
+        compose.onNodeWithTag("enterprise-fueling-review").performScrollTo().assertTextEquals("Devolvido para correção")
+        compose.onNodeWithTag("enterprise-fueling-review-reason").assertTextContains(returned.reason, substring = true)
+        compose.onNodeWithTag("enterprise-fueling-review-version").assertTextContains("Revisão 1", substring = true)
+        compose.onNodeWithTag("enterprise-fueling-sync", useUnmergedTree = true).onChildren().assertAny(hasText("Aceito pela empresa", substring = true))
+        update(accepted.copy(authorReview = returned.copy(state = FuelingReviewState.APPROVED, reason = "", revision = 2, sequence = 6)))
+        compose.onNodeWithTag("enterprise-fueling-review").assertTextEquals("Abastecimento aprovado")
+        compose.onNodeWithTag("enterprise-fueling-review-reason").assertDoesNotExist()
+        update(state())
+        compose.onNodeWithTag("enterprise-fueling-review-refresh").assertDoesNotExist()
+        assertTrue(calls.saved.isEmpty() && calls.sends == 0)
     }
 
     @Test fun acceptanceFollowsTheReceiptAndTheReceiptPhotoKeepsItsOwnProgress() {

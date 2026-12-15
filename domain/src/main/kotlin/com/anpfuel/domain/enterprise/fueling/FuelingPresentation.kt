@@ -1,5 +1,7 @@
 package com.anpfuel.domain.enterprise.fueling
 
+import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.review.ReviewState
 import com.anpfuel.domain.enterprise.sync.EnterpriseQueueEntry
 import com.anpfuel.domain.enterprise.sync.EnterpriseSyncProjection
 import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
@@ -10,6 +12,21 @@ import java.time.Instant
  * What the fueling screen may state (EMP-FUEL-011, B-BR-EMP-458, EDR-295): facts from the immutable operation, the
  * sync state from its own retained receipt, and only the review state that receipt proves.
  */
+
+typealias FuelingReviewState = ReviewState
+
+/** A private company decision. Neither the delivery receipt nor the file status proves this state. */
+data class FuelingAuthorReview(val fuelingId: String, val state: FuelingReviewState, val revision: Long,
+    val sequence: Long, val reason: String, val recordedAt: Instant) {
+    init {
+        EnterprisePartition.requireId(fuelingId)
+        require(revision > 0 && sequence >= revision && state != ReviewState.DRAFT)
+        val needsReason = state == ReviewState.RETURNED || state == ReviewState.REJECTED
+        require(if (needsReason) reason.isNotBlank() else reason.isEmpty())
+        require(reason.codePointCount(0, reason.length) <= 280 && reason.none { it.isISOControl() })
+    }
+    override fun toString(): String = "FuelingAuthorReview(redacted)"
+}
 
 /** The review line (BR-REV-002): awaiting approval only after the fueling's own ACCEPTED receipt. */
 enum class FuelingReviewLine { NOT_SENT, AWAITING_APPROVAL, NEEDS_REVIEW, REFUSED }

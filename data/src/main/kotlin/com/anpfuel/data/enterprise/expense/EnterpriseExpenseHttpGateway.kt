@@ -5,6 +5,7 @@ import com.anpfuel.application.enterprise.EnterpriseAccessResult
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.expense.ExpenseAuthorReviewGateway
 import com.anpfuel.data.enterprise.CompanyAccessClient
+import com.anpfuel.data.enterprise.CompanyAccessClient.AuthorRoute
 import com.anpfuel.data.enterprise.strictBoolean
 import com.anpfuel.data.enterprise.strictString
 import com.anpfuel.domain.enterprise.EnterprisePartition
@@ -24,22 +25,8 @@ import org.json.JSONObject
 class EnterpriseExpenseHttpGateway(private val client: CompanyAccessClient) : ExpenseAuthorReviewGateway {
     private val owner = CompanyAccessClient.Owner()
 
-    private suspend fun post(context: EnterpriseContextSummary, id: String, action: String, body: JSONObject): EnterpriseAccessResult<JSONObject> {
-        val binding = client.currentBinding() ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.SIGN_IN_REQUIRED)
-        if (binding.accountId != context.partition.ownerAccount || binding.origin != context.partition.origin ||
-            runCatching { EnterprisePartition.requireId(id) }.isFailure) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
-        val path = "/v1/orgs/${context.partition.organizationId}/expenses/$id/mine/$action"
-        val response = client.post(owner, binding, path, body)
-        if (response !is EnterpriseAccessResult.Err || response.error != EnterpriseAccessError.STALE) return response
-        when (val opened = client.open(owner)) {
-            is EnterpriseAccessResult.Err -> return opened
-            is EnterpriseAccessResult.Ok -> if (opened.value != binding) return EnterpriseAccessResult.Err(EnterpriseAccessError.STALE)
-        }
-        return client.post(owner, binding, path, body)
-    }
-
     override suspend fun read(context: EnterpriseContextSummary, expenseId: String): EnterpriseAccessResult<ExpenseAuthorReview> =
-        when (val result = post(context, expenseId, "read", JSONObject())) {
+        when (val result = client.postForAuthor(owner, context, expenseId, AuthorRoute.READ_EXPENSE)) {
             is EnterpriseAccessResult.Err -> result
             is EnterpriseAccessResult.Ok -> try {
                 if (result.value.strictString("expense_id") != expenseId) EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
@@ -52,7 +39,7 @@ class EnterpriseExpenseHttpGateway(private val client: CompanyAccessClient) : Ex
         val body = JSONObject().put("schema_version", 1).put("operation_id", request.operationId).put("revision", request.returned.sequence)
             .put("category", request.amounts.category).put("payer", request.amounts.payer)
             .put("paid_centavos", request.amounts.paid.toString()).put("company_centavos", request.amounts.company.toString())
-        return when (val result = post(context, request.returned.expenseId, "resubmit", body)) {
+        return when (val result = client.postForAuthor(owner, context, request.returned.expenseId, AuthorRoute.CORRECT_EXPENSE, body)) {
             is EnterpriseAccessResult.Err -> result
             is EnterpriseAccessResult.Ok -> try {
                 val expected = request.returned.afterCorrection(request.amounts)

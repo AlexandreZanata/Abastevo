@@ -92,7 +92,7 @@ class EnterpriseFuelingFlowTest {
         val attachments = EnterpriseAttachmentService(trips.source, attachmentStore, transport, trips.clock, { Instant.parse("2026-11-15T12:00:00Z") },
             entropy = { 0L }, newId = { fid(ids++) }, enabled = receiptsEnabled)
         val receipts = EnterpriseReceipts(attachments, receiptsEnabled)
-        fun flow() = FuelingFlow(trips.source, service, trips.fence, receipts) { account, partition -> queueService.dispatch(account, partition) }
+        fun flow(reviews: FuelingAuthorReviewGateway? = null) = FuelingFlow(trips.source, service, trips.fence, receipts, reviews) { account, partition -> queueService.dispatch(account, partition) }
         val meter = ReferenceMeter(fid(60), ReferenceMeterKind.ODOMETER, null, fid(61), Instant.parse("2026-11-01T00:00:00Z"))
         fun choice(org: EnterpriseContextSummary = a) = EnterpriseAssetChoice(org.partition.organizationId, fid(70), 3, AssetKind.VEHICLE,
             UsageBasis.DISTANCE, listOf(meter), Instant.parse("2026-11-15T11:00:00Z"), false)
@@ -159,6 +159,52 @@ class EnterpriseFuelingFlowTest {
         wrong.record(x.choice(x.b), x.form(), null, x.trips.fence.epoch, wrong.state.value.generation)
         assertEquals(EnterpriseAccessError.STALE, wrong.state.value.error)
         assertTrue(x.entries().isEmpty())
+    }
+
+    @Test fun `a company decision belongs to one accepted fueling and a current account lease`() = runTest {
+        val x = Fixture()
+        val calls = mutableListOf<String>()
+        var foreign = false
+        var accessDenied = false
+        var beforeReply: () -> Unit = {}
+        val flow = x.flow(FuelingAuthorReviewGateway { context, id ->
+            assertEquals(x.a.partition, context.partition)
+            calls += id
+            beforeReply()
+            if (accessDenied) EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+            else EnterpriseAccessResult.Ok(FuelingAuthorReview(if (foreign) fid(999) else id, FuelingReviewState.RETURNED,
+                1, 3, "Conferir os litros", Instant.parse("2026-11-15T18:00:00Z")))
+        })
+        flow.open(x.a, 0)
+        flow.record(x.choice(), x.form(), null, 0, flow.state.value.generation)
+        val id = requireNotNull(flow.state.value.openFuelingId)
+        suspend fun check() = flow.review(id, 0, flow.state.value.generation)
+        check()
+        assertTrue(calls.isEmpty())
+        flow.sendNow(0, flow.state.value.generation)
+        check()
+        assertEquals(listOf(id), calls)
+        assertEquals("Conferir os litros", flow.state.value.authorReview?.reason)
+        assertEquals(EnterpriseSyncStatus.ACCEPTED, flow.state.value.openFueling?.sync)
+        assertFalse(flow.state.value.authorReview.toString().contains("Conferir"))
+        accessDenied = true
+        check()
+        assertNull(flow.state.value.authorReview)
+        assertEquals(EnterpriseAccessError.ACCESS_DENIED, flow.state.value.reviewFailed)
+        accessDenied = false
+        foreign = true
+        check()
+        assertNull(flow.state.value.authorReview)
+        foreign = false
+        beforeReply = { flow.openFueling(null, 0, flow.state.value.generation) }
+        check()
+        assertNull(flow.state.value.authorReview)
+        assertFalse(flow.state.value.busy)
+        flow.openFueling(id, 0, flow.state.value.generation)
+        beforeReply = { flow.withdraw() }
+        check()
+        assertNull(flow.state.value.authorReview)
+        assertNull(flow.state.value.context)
     }
 
     @Test fun `acceptance follows only the fueling's own receipt`() = runTest {

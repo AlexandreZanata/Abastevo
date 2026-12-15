@@ -65,6 +65,7 @@ import com.anpfuel.domain.enterprise.fueling.FuelProducts
 import com.anpfuel.domain.enterprise.fueling.FuelUnit
 import com.anpfuel.domain.enterprise.fueling.FuelingEvidence
 import com.anpfuel.domain.enterprise.fueling.FuelingReviewLine
+import com.anpfuel.domain.enterprise.fueling.FuelingReviewState
 import com.anpfuel.domain.enterprise.fueling.FuelingView
 import com.anpfuel.domain.enterprise.fueling.Payer
 import com.anpfuel.domain.enterprise.fueling.PaymentMethod
@@ -133,6 +134,7 @@ internal fun FuelingPanel(
     modifier: Modifier = Modifier,
     capture: ReceiptCaptureUi? = null,
     onAttach: (String, ReceiptDraft) -> Unit = { _, _ -> },
+    onReview: ((String) -> Unit)? = null,
 ) {
     var mode by remember { mutableStateOf<FuelingMode>(FuelingMode.Home) }
     // A durable save closes the form and drops the unsaved photo; a refusal or failure keeps both.
@@ -201,7 +203,7 @@ internal fun FuelingPanel(
                         onSave = { onAttach(current.fuelingId, it) }, onCancel = { capture.reset(); mode = FuelingMode.Home }, editor = current)
                 }
                 else -> if (open != null) item {
-                    Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state.busy, capture != null,
+                    Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state, capture != null, onReview,
                         onReceipt = { capture?.reset?.invoke(); mode = FuelingMode.Receipt(open.fact.fuelingId) }, onSend = onSend)
                 } else {
                     if (state.context?.offersNewWork == true) item {
@@ -318,9 +320,10 @@ private fun StatusChip(view: FuelingView, tag: String) {
 }
 
 @Composable
-private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterprise.attachment.AttachmentView>, connected: Boolean, busy: Boolean,
-    captureEnabled: Boolean, onReceipt: () -> Unit, onSend: () -> Unit) {
+private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterprise.attachment.AttachmentView>, connected: Boolean, state: FuelingViewState,
+    captureEnabled: Boolean, onReview: ((String) -> Unit)?, onReceipt: () -> Unit, onSend: () -> Unit) {
     val fact = view.fact
+    val busy = state.busy
     FuelingCard(Modifier.testTag("enterprise-fueling-detail")) {
         Text(stringResource(productText(fact.quantity.product)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(formatted(fact.declared.occurredAt))
@@ -339,7 +342,32 @@ private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterpri
         }
         fact.placeName?.let { Text(stringResource(R.string.enterprise_fuelings_place_value, it)) }
         StatusChip(view, "enterprise-fueling-sync")
-        Text(stringResource(reviewText(view.review)), modifier = Modifier.testTag("enterprise-fueling-review"))
+        val accepted = view.review == FuelingReviewLine.AWAITING_APPROVAL
+        val decision = state.authorReview?.takeIf { accepted && it.fuelingId == fact.fuelingId }
+        val status = when (decision?.state) {
+            null -> reviewText(view.review)
+            FuelingReviewState.SUBMITTED -> R.string.enterprise_fuelings_review_awaiting
+            FuelingReviewState.IN_REVIEW -> R.string.enterprise_trips_review_checking
+            FuelingReviewState.APPROVED -> R.string.enterprise_fuelings_review_approved
+            FuelingReviewState.RETURNED -> R.string.enterprise_fuelings_review_returned
+            FuelingReviewState.REJECTED -> R.string.enterprise_fuelings_review_rejected
+            FuelingReviewState.CANCELLED -> R.string.enterprise_fuelings_review_cancelled
+            FuelingReviewState.DRAFT -> error("Unsupported fueling review")
+        }
+        Notice(stringResource(status), Modifier.testTag("enterprise-fueling-review"))
+        if (decision != null) {
+            Text(stringResource(R.string.enterprise_trips_review_recorded, decision.revision, formatted(decision.recordedAt)),
+                modifier = Modifier.testTag("enterprise-fueling-review-version"))
+            if (decision.reason.isNotEmpty()) Notice(stringResource(R.string.enterprise_fuelings_reason, decision.reason),
+                Modifier.testTag("enterprise-fueling-review-reason"))
+        }
+        if (accepted && onReview != null) {
+            if (state.reviewFailed != null) Notice(stringResource(R.string.enterprise_trips_review_unavailable))
+            OutlinedButton(onClick = { onReview(fact.fuelingId) }, enabled = connected && !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-review-refresh")) {
+                Text(stringResource(R.string.enterprise_trips_review_refresh))
+            }
+        }
         AttachmentRows(receipts, "enterprise-fueling-receipt", if (captureEnabled) onReceipt else null)
         if (captureEnabled) OutlinedButton(onClick = onReceipt, enabled = !busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-add-receipt")) {

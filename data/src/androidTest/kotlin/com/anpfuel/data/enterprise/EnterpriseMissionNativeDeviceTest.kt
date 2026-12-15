@@ -44,7 +44,9 @@ import com.anpfuel.domain.enterprise.expense.ExpenseReviewState
 import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
 import com.anpfuel.data.enterprise.fleet.EnterpriseReferenceHttpClient
 import com.anpfuel.data.enterprise.fleet.ProtectedReferenceCacheStore
+import com.anpfuel.data.enterprise.fueling.EnterpriseFuelingHttpGateway
 import com.anpfuel.data.enterprise.fueling.ProtectedFuelingStore
+import com.anpfuel.domain.enterprise.fueling.FuelingReviewState
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseQueue
 import com.anpfuel.data.enterprise.trip.EnterpriseMissionHttpGateway
 import com.anpfuel.data.enterprise.trip.ProtectedMissionStore
@@ -361,6 +363,7 @@ class EnterpriseMissionNativeDeviceTest {
             if (withExpenseReview) {
                 check(withField)
                 graph.verifyExpense(a, correct = false)
+                graph.verifyFueling(a)
             }
             assertEquals(1, trip.resubmissions.size)
             val flow = graph.openReview(a, trip.tripId)
@@ -551,6 +554,26 @@ class EnterpriseMissionNativeDeviceTest {
                 Thread.sleep(2_000)
             }
             throw AssertionError("The two synthetic receipts were not stored")
+        }
+
+        suspend fun verifyFueling(a: Organization) {
+            val flow = FuelingFlow(source, fueling, fence, receipts, EnterpriseFuelingHttpGateway(company)) { account, partition ->
+                delivery.dispatch(account, partition)
+            }
+            try {
+                flow.open(a.context(fixture), fence.epoch)
+                val fuel = flow.state.value.fuelings.single()
+                assertEquals(EnterpriseSyncStatus.ACCEPTED, fuel.sync)
+                flow.openFueling(fuel.fact.fuelingId, fence.epoch, flow.state.value.generation)
+                flow.review(fuel.fact.fuelingId, fence.epoch, flow.state.value.generation)
+                assertNull("The author must be able to read the fueling", flow.state.value.reviewFailed)
+                val decision = requireNotNull(flow.state.value.authorReview)
+                assertEquals(FuelingReviewState.APPROVED, decision.state)
+                assertEquals(1L, decision.revision)
+                assertEquals(3L, decision.sequence)
+                assertTrue(decision.reason.isEmpty())
+                assertEquals(EnterpriseSyncStatus.ACCEPTED, flow.state.value.openFueling?.sync)
+            } finally { flow.close() }
         }
 
         suspend fun verifyExpense(a: Organization, correct: Boolean) {

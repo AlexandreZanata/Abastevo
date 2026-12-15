@@ -149,7 +149,27 @@ class CompanyAccessClient(
         }
     }
 
-    /** JSON remains inside data adapters. Future read-only context transport can reuse this channel. */
+    internal enum class AuthorRoute(val collection: String, val action: String) {
+        READ_EXPENSE("expenses", "read"), CORRECT_EXPENSE("expenses", "resubmit"), READ_FUELING("fuelings", "read")
+    }
+
+    /** A company-bound channel may have been claimed by another screen. Reopen once for the same account and epoch. */
+    internal suspend fun postForAuthor(requestOwner: Owner, context: EnterpriseContextSummary, id: String,
+        route: AuthorRoute, body: JSONObject = JSONObject()): EnterpriseAccessResult<JSONObject> {
+        val binding = currentBinding() ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.SIGN_IN_REQUIRED)
+        if (binding.accountId != context.partition.ownerAccount || binding.origin != context.partition.origin ||
+            runCatching { EnterprisePartition.requireId(id) }.isFailure) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+        val path = "/v1/orgs/${context.partition.organizationId}/${route.collection}/$id/mine/${route.action}"
+        val response = post(requestOwner, binding, path, body)
+        if (response !is EnterpriseAccessResult.Err || response.error != EnterpriseAccessError.STALE) return response
+        when (val opened = open(requestOwner)) {
+            is EnterpriseAccessResult.Err -> return opened
+            is EnterpriseAccessResult.Ok -> if (opened.value != binding) return EnterpriseAccessResult.Err(EnterpriseAccessError.STALE)
+        }
+        return post(requestOwner, binding, path, body)
+    }
+
+    /** JSON remains inside data adapters. */
     internal suspend fun post(requestOwner: Owner, binding: EnterpriseAccessBinding, path: String, body: JSONObject): EnterpriseAccessResult<JSONObject> {
         val (selected, token) = synchronized(monitor) {
             channel?.takeIf { owner === requestOwner && it.binding == binding && currentBinding() == binding }?.let { it to generation }
@@ -206,11 +226,10 @@ class CompanyAccessClient(
             if (!allowed) return EnterpriseAccessResult.Err(EnterpriseAccessError.STALE)
             owned = call
             awaitCompanyResponse(call).use { response ->
-                // The account-context surface deliberately uses generic denial. It must clear cached
-                // membership hints even if a proxy/server supplies no readable private error body.
-                if (response.code in setOf(403, 404) && (path in CONTEXT_PATHS || path.contains("/expenses/") &&
-                        (path.endsWith("/mine/read") || path.endsWith("/mine/resubmit"))))
-                    return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+                // Private contexts and author decisions must be withdrawn even on an unreadable denial.
+                if (response.code in setOf(403, 404) && (path in CONTEXT_PATHS || AuthorRoute.entries.any {
+                        path.contains("/${it.collection}/") && path.endsWith("/mine/${it.action}")
+                    })) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
                 val content = response.body ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
                 if (content.contentType()?.let { it.type == "application" && it.subtype == "json" } != true ||
                     !response.headers.values("Cache-Control").any { it.split(',').any { directive -> directive.trim().equals("no-store", true) } }

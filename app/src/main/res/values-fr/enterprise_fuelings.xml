@@ -87,4 +87,8 @@
     <string name="enterprise_fuelings_product_cng">Gaz naturel (GNV)</string>
     <string name="enterprise_fuelings_product_electricity">Électricité</string>
     <string name="enterprise_fuelings_product_arla">ARLA 32</string>
+    <string name="enterprise_fuelings_review_approved">Plein approuvé</string>
+    <string name="enterprise_fuelings_review_rejected">Plein refusé</string>
+    <string name="enterprise_fuelings_review_returned">Renvoyé pour correction</string>
+    <string name="enterprise_fuelings_review_cancelled">Plein annulé</string>
 </resources>

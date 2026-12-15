@@ -87,4 +87,8 @@
     <string name="enterprise_fuelings_product_cng">天然ガス (CNG)</string>
     <string name="enterprise_fuelings_product_electricity">電気</string>
     <string name="enterprise_fuelings_product_arla">ARLA 32</string>
+    <string name="enterprise_fuelings_review_approved">給油は承認されました</string>
+    <string name="enterprise_fuelings_review_rejected">給油は却下されました</string>
+    <string name="enterprise_fuelings_review_returned">修正のため差し戻されました</string>
+    <string name="enterprise_fuelings_review_cancelled">給油はキャンセルされました</string>
 </resources>

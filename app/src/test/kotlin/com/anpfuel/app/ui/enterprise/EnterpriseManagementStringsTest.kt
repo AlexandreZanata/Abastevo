@@ -35,6 +35,10 @@ class EnterpriseManagementStringsTest {
     fun `all direct expense decisions and correction actions keep their fields in all eight locales`() =
         verify("enterprise_expenses.xml")
 
+    @Test
+    fun `all fueling decisions keep their fields in all eight locales`() =
+        verify("enterprise_fuelings.xml")
+
     private fun verify(file: String) {
         val base = strings("values", file)
         assertTrue(base.isNotEmpty())
