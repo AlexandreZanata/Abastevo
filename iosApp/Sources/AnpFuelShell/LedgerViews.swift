@@ -386,15 +386,18 @@ struct LedgerEntryEditorView: View {
     @State private var errorText: String? = nil
     @State private var confirmDelete = false
 
-    init(viewModel: AppStateViewModel, ledger: LedgerCoordinator, existing: LedgerEntryRecord?) {
+    init(
+        viewModel: AppStateViewModel, ledger: LedgerCoordinator, existing: LedgerEntryRecord?,
+        vehicleId: String? = nil, kind: LedgerEntryKind = .refuel
+    ) {
         self._viewModel = ObservedObject(wrappedValue: viewModel)
         self._ledger = ObservedObject(wrappedValue: ledger)
         self.existing = existing
         let nowMillis = Int64(Date().timeIntervalSince1970 * 1000)
-        let base = existing.map { LedgerEntryForm.editing($0) } ?? LedgerEntryForm(occurredAtMillis: nowMillis)
+        let base = existing.map { LedgerEntryForm.editing($0) } ?? LedgerEntryForm(kind: kind, occurredAtMillis: nowMillis)
         self._form = State(initialValue: base)
         self._occurredAt = State(initialValue: Date(timeIntervalSince1970: TimeInterval(base.occurredAtMillis) / 1000))
-        self._ledgerVehicleId = State(initialValue: existing?.vehicleId)
+        self._ledgerVehicleId = State(initialValue: existing?.vehicleId ?? vehicleId)
     }
 
     private var selectedVehicle: VehicleRecord? {

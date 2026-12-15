@@ -283,8 +283,34 @@ struct FuelSelectorMenu: View {
 }
 
 /// A tool or setting: icon, title, one line of help and a chevron.
-struct ToolRow: View {
+struct ToolRowLabel: View {
     @Environment(\.colorScheme) private var scheme
+    let icon: String
+    let title: String
+    var subtitle: String?
+    var trailing = "chevron_right"
+
+    var body: some View {
+        HStack(spacing: 16) {
+            AbIcon(icon).foregroundStyle(AbastevoTheme.muted(scheme))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.bodyLarge).foregroundStyle(AbastevoTheme.primary(scheme))
+                if let subtitle {
+                    Text(subtitle).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            AbIcon(trailing).foregroundStyle(AbastevoTheme.outline(scheme))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
+    }
+}
+
+struct ToolRow: View {
     let icon: String
     let title: String
     var subtitle: String?
@@ -293,22 +319,7 @@ struct ToolRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 16) {
-                AbIcon(icon).foregroundStyle(AbastevoTheme.muted(scheme))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.bodyLarge).foregroundStyle(AbastevoTheme.primary(scheme))
-                    if let subtitle {
-                        Text(subtitle).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
-                    }
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                AbIcon(locked ? "lock" : "chevron_right").foregroundStyle(AbastevoTheme.outline(scheme))
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(minHeight: 48)
-            .contentShape(Rectangle())
+            ToolRowLabel(icon: icon, title: title, subtitle: subtitle, trailing: locked ? "lock" : "chevron_right")
         }
         .buttonStyle(.plain)
         .opacity(locked ? 0.38 : 1)

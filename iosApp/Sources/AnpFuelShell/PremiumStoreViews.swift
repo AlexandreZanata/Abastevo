@@ -551,21 +551,28 @@ struct PremiumGuestOverview: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Label(String(localized: "android.premium_vehicle_benefit"), systemImage: "car")
-                        .font(.titleLarge)
+            ScrollView {
+                RowsCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 12) {
+                            AbIcon("directions_car")
+                            Text(String(localized: "android.premium_vehicle_benefit")).font(.titleLarge)
+                        }
+                        .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isHeader)
-                    Text(String(localized: "android.premium_vehicle_benefit_detail"))
-                }
-                Section(String(localized: "android.premium_signed_out_title")) {
-                    Text(String(localized: "android.premium_signed_out_message"))
-                    Button(action: signIn) {
-                        Text(String(localized: "android.profile_action_sign_in"))
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                        Text(String(localized: "android.premium_vehicle_benefit_detail")).font(.bodyMedium)
+                        RowDivider()
+                        Text(String(localized: "android.premium_signed_out_title")).font(.titleMedium)
+                        Text(String(localized: "android.premium_signed_out_message")).font(.bodyMedium)
+                        Button(action: signIn) {
+                            Text(String(localized: "android.profile_action_sign_in")).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.abastevoFilled)
                     }
-                    .buttonStyle(.abastevoFilled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
                 }
+                .padding(16)
             }
             .pageTitle(String(localized: "premium.title"))
             .toolbar {

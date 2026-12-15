@@ -417,7 +417,13 @@ class IosAppIntegrityTests(unittest.TestCase):
             editor,
             r'Text\(\s*String\(localized:\s*"ledger\.select_vehicle"[^\n]*\)\)\s*\.tag\(nil as String\?\)',
         )
-        self.assertIn("self._ledgerVehicleId = State(initialValue: existing?.vehicleId)", editor)
+        # A new entry has no vehicle unless the driver hub passes the one in use there.
+        self.assertIn("self._ledgerVehicleId = State(initialValue: existing?.vehicleId ?? vehicleId)", editor)
+        self.assertIn("vehicleId: String? = nil", editor)
+        self.assertNotIn("existing: nil, vehicleId:", views)
+        hub = profile.split("public struct DriverHubSheetView: View {", 1)[1].split("private struct DriverAccessCard", 1)[0]
+        self.assertIn("vehicles.count == 1 ? vehicles.first : vehicles.first { $0.id == chosenVehicleId }", hub)
+        self.assertEqual(hub.count("existing: nil, vehicleId: vehicle.id"), 2)
         self.assertIn(".disabled(ledgerVehicleId == nil)", editor)
         self.assertNotIn('?? "default"', views)
         # Indicators come only from the exact Core port of Android MonthlyIndicators; the former
