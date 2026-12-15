@@ -218,7 +218,7 @@ struct ActiveNavigationSheetView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button(String(localized: "map.active.start")) { coordinator.start() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.abastevoFilled)
             }
         }
     }
@@ -280,7 +280,7 @@ struct ActiveNavigationResumeButton: View {
             } label: {
                 Label(String(localized: "map.active.open"), systemImage: "location.north.line.fill")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
         }
     }
 }

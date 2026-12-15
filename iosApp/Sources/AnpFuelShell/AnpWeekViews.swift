@@ -22,7 +22,7 @@ struct AnpCityAverageCard: View {
                     Label(anp.displayWeek.map(AnpWeekText.compact) ?? String(localized: "anp.week.weeks"), systemImage: "calendar")
                         .font(.caption.bold())
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
                 .accessibilityLabel(anp.weekAccessibilityLabel)
             }
             AnpSyncStatusView(anp: anp)
@@ -32,7 +32,7 @@ struct AnpCityAverageCard: View {
                 } label: {
                     Label(String(localized: "android.onboarding_action_sync_now"), systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
                 .disabled(anp.isSyncing || anp.isLoadingCatalog || app.isOfflineSimulation)
             }
             if app.selectedMunicipality != nil, anp.displayWeek != nil {
@@ -222,7 +222,7 @@ struct AnpSyncStatusView: View {
                         Button(String(localized: "android.action_verify_again")) {
                             Task { await anp.manualSync() }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.abastevoOutlined)
                         .disabled(anp.isLoadingCatalog)
                     }
                 } else if anp.isDisplayingLatest && (anp.isStale || anp.latestIsStale) && anp.syncError == nil && !anp.isSyncing {
@@ -230,7 +230,7 @@ struct AnpSyncStatusView: View {
                         .font(.caption2)
                         .foregroundStyle(.orange)
                     Button(String(localized: "android.onboarding_action_sync_now")) { Task { await anp.manualSync() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.abastevoOutlined)
                         .disabled(anp.isLoadingCatalog)
                 }
                 if anp.readiness == .partial {
@@ -255,7 +255,7 @@ struct AnpSyncStatusView: View {
                     .foregroundStyle(.orange)
                 if anp.manualSyncNeedsRetry && anp.displayWeek != nil {
                     Button(String(localized: "android.action_retry")) { Task { await anp.manualSync() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.abastevoOutlined)
                         .disabled(anp.isLoadingCatalog)
                 }
             }
@@ -483,7 +483,7 @@ struct AnpWeekPickerContent: View {
                     .tint(AbastevoTheme.accentLight)
                 if downloaded == nil {
                     Button(String(localized: "anp.week.download_only")) { request(entry, onlyDownload: true) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.abastevoOutlined)
                 }
             }
             .font(.caption)

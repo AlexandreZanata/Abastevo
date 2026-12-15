@@ -72,8 +72,7 @@ struct IssuedKeySection: View {
                 Text(String(localized: "android.auth_saved_enter"))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(AbastevoTheme.ink)
+            .buttonStyle(.abastevoFilled)
             .disabled(isWorking)
         } header: {
             Text(issued.recovered ? String(localized: "android.auth_new_key_title") : String(localized: "android.auth_key_issued_title"))

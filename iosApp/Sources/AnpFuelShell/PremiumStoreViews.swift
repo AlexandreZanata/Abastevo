@@ -581,8 +581,7 @@ struct PremiumGuestOverview: View {
                         Text(String(localized: "android.profile_action_sign_in"))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
+                    .buttonStyle(.abastevoFilled)
                 }
             }
             .navigationTitle(String(localized: "premium.title"))
@@ -627,7 +626,7 @@ public struct PremiumStoreSheetView: View {
                 } footer: {
                     Text(String(localized: "premium.cancel_and_delete"))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
                 .disabled(model.isWorking)
                 Section {
                     if let terms = Self.termsUrl { Link(String(localized: "premium.terms_eula"), destination: terms) }
@@ -711,7 +710,7 @@ public struct PremiumStoreSheetView: View {
                 Button(String(localized: "android.action_retry")) {
                     Task { await model.retryVerification() }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
                 .disabled(model.isWorking)
             }
         }
@@ -728,7 +727,7 @@ public struct PremiumStoreSheetView: View {
                     Text(String(localized: "premium.approval_pending"))
                     if request.matches(status), AppStore.canMakePayments {
                         Button(String(localized: "premium.recheck_action")) { confirmingApproval = request }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.abastevoOutlined)
                             .disabled(model.isWorking || model.needsVerification)
                     } else {
                         Text(String(localized: "premium.recheck_blocked"))
@@ -746,7 +745,7 @@ public struct PremiumStoreSheetView: View {
         case .unknown:
             Section {
                 Button(String(localized: "android.action_retry")) { Task { await model.refresh() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                     .disabled(model.isWorking)
             }
         case .available:
@@ -758,7 +757,7 @@ public struct PremiumStoreSheetView: View {
                         Button(String(localized: "android.action_retry")) {
                             Task { await model.refresh() }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.abastevoOutlined)
                     }
                 }
             } else {

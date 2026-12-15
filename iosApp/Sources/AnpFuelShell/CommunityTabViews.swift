@@ -26,6 +26,7 @@ import UIKit
 /// Community Tab + Photo Capture & OCR + Forum + Contributors + My Contributions.
 public struct CommunityRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public var body: some View {
         NavigationStack(path: $viewModel.communityPath) {
@@ -44,7 +45,7 @@ public struct CommunityRootView: View {
                         Label(String(localized: "android.drivers_ranking"), systemImage: "trophy")
                             .frame(maxWidth: .infinity, minHeight: 36)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                     .padding(.horizontal, 16)
 
                     shortcutsRow
@@ -60,6 +61,7 @@ public struct CommunityRootView: View {
                 }
                 .padding(.vertical, 12)
             }
+            .abastevoScreen()
             .refreshable {
                 await viewModel.refreshCityData()
             }
@@ -89,8 +91,7 @@ public struct CommunityRootView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(AbastevoTheme.ink)
+            .buttonStyle(.abastevoFilled)
         }
     }
 
@@ -107,7 +108,7 @@ public struct CommunityRootView: View {
                 Spacer()
                 Image(systemName: "bubble.left.and.bubble.right.fill")
                     .font(.title2)
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(.tint)
             }
             Button {
                 viewModel.activeSheet = .forumFeed
@@ -115,12 +116,13 @@ public struct CommunityRootView: View {
                 Text(String(localized: "android.forum_card_cta"))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
         }
     }
 
     private var shortcutsRow: some View {
-        HStack(spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             Button {
                 viewModel.activeSheet = .myContributions
             } label: {
@@ -128,7 +130,7 @@ public struct CommunityRootView: View {
                     .font(.caption.bold())
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
 
             Button {
                 viewModel.activeSheet = .contributors
@@ -137,7 +139,7 @@ public struct CommunityRootView: View {
                     .font(.caption.bold())
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
         }
     }
 
@@ -156,7 +158,10 @@ public struct CommunityRootView: View {
                 .pickerStyle(.menu)
             }
 
-            if items.isEmpty && viewModel.communityReadState == .loading {
+            if viewModel.selectedMunicipality == nil {
+                Button(String(localized: "android.feed_choose_city")) { viewModel.activeSheet = .locationPicker }
+                    .buttonStyle(.abastevoOutlined)
+            } else if items.isEmpty && viewModel.communityReadState == .loading {
                 ProgressView(String(localized: "observation.feed.loading"))
             } else if items.isEmpty && viewModel.communityReadState == .unavailable {
                 Text(String(localized: "observation.feed.unavailable"))
@@ -205,7 +210,7 @@ public struct CommunityRootView: View {
                             } label: {
                                 Text(String(localized: "observation.actions.open"))
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.abastevoOutlined)
                         }
                     }
                 }
@@ -219,7 +224,7 @@ public struct CommunityRootView: View {
                 Button(String(localized: "observation.feed.more")) {
                     Task { await viewModel.loadMoreCommunity() }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
                 .disabled(viewModel.isLoadingMoreCommunity)
                 if viewModel.isLoadingMoreCommunity {
                     ProgressView(String(localized: "observation.feed.loading"))
@@ -301,8 +306,7 @@ public struct CapturePriceSheetView: View {
                             Text(String(localized: "capture.review"))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(AbastevoTheme.ink)
+                        .buttonStyle(.abastevoFilled)
                         .disabled(!ready)
                     }
                 }
@@ -452,12 +456,12 @@ public struct CapturePriceSheetView: View {
                         Label(suggestion == nil ? String(localized: "capture.change_station") : String(localized: "android.capture_not_this_station"), systemImage: "pencil")
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                     .disabled(analyzing)
                     Button(String(localized: "android.feed_choose_city")) {
                         if hasDraft { confirmCity = true } else { showCity = true }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                     .disabled(analyzing)
                 }
             } else {
@@ -467,7 +471,7 @@ public struct CapturePriceSheetView: View {
                     Button { locate() } label: {
                         Label(String(localized: "android.capture_use_my_location"), systemImage: "location")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                     .disabled(viewModel.isOfflineSimulation)
                 }
                 ForEach(candidates, id: \.stationId) { match in
@@ -479,7 +483,7 @@ public struct CapturePriceSheetView: View {
                             distance(match)
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                 }
                 Button {
                     cancelLookup()
@@ -488,7 +492,7 @@ public struct CapturePriceSheetView: View {
                     Label(viewModel.municipalityLabel, systemImage: "mappin.and.ellipse")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
                 if viewModel.selectedMunicipality != nil {
                     Button {
                         cancelLookup()
@@ -566,7 +570,7 @@ public struct CapturePriceSheetView: View {
                 Label(hasPhoto ? String(localized: "android.capture_retake") : String(localized: "capture.camera"), systemImage: "camera.fill")
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.abastevoFilled)
             .disabled(analyzing)
             #endif
             #if canImport(PhotosUI) && canImport(Vision) && canImport(ImageIO)
@@ -574,7 +578,7 @@ public struct CapturePriceSheetView: View {
                 Label(String(localized: "capture.gallery"), systemImage: "photo.on.rectangle")
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
             .disabled(analyzing || recoveredDraft != nil)
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
@@ -596,10 +600,10 @@ public struct CapturePriceSheetView: View {
                     .resizable().scaledToFit().frame(maxHeight: 260)
                 #if canImport(Vision)
                 Button(String(localized: "android.capture_read_again")) { reread(preview) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                     .disabled(analyzing)
                 Button(String(localized: "capture.crop")) { showCrop = true }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                     .disabled(analyzing)
                 #endif
             }
@@ -614,7 +618,7 @@ public struct CapturePriceSheetView: View {
             }
             if hasPhoto {
                 Button(String(localized: "android.vehicle_remove_photo"), role: .destructive) { clearReading(keepPrice: true) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
             }
             suggestedPrices.disabled(analyzing)
         }
@@ -638,7 +642,7 @@ public struct CapturePriceSheetView: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                     .disabled(!review.text(product).isEmpty)
                 }
             }
@@ -657,7 +661,7 @@ public struct CapturePriceSheetView: View {
                         }
                         .disabled(!FuelProduct.allCases.contains { review.text($0).isEmpty })
                         Button(String(localized: "capture.ignore")) { review.dismiss(value) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.abastevoOutlined)
                     }
                 }
             } else if suggestions.rows.isEmpty && suggestions.orphans.isEmpty {
@@ -699,7 +703,7 @@ public struct CapturePriceSheetView: View {
             }
             if review.canRestore {
                 Button(String(localized: "capture.restore_rows")) { review.restore() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
             }
             if review.conditional && condition == .standard {
                 Toggle(String(localized: "android.capture_default_confirmation"), isOn: Binding(
@@ -753,7 +757,7 @@ public struct CapturePriceSheetView: View {
             } label: {
                 Label(String(localized: "capture.location_request"), systemImage: "location.fill")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
             if let risk = viewModel.lastLocationRisk {
                 Text(String(localized: "capture.location_status", defaultValue: "Status: \(locationLabel(risk.verdict)) · Accuracy: \(locationLabel(risk.accuracy)) · Freshness: \(locationLabel(risk.freshness))"))
                     .font(.caption)
@@ -790,7 +794,7 @@ public struct CapturePriceSheetView: View {
                                  String(localized: "android.capture_send_prices", defaultValue: "Send \(amounts.count.formatted()) prices"))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.abastevoFilled)
                         .disabled(!ready || phase != .active)
                     }
                 }
@@ -1132,10 +1136,10 @@ private struct ResumeCaptureSheet: View {
                 Section {
                     if let station {
                         Button(String(localized: "capture.recover_action")) { resume(station) }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.abastevoFilled)
                     }
                     Button(String(localized: "capture.discard"), role: .destructive, action: discard)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.abastevoOutlined)
                 }
             }
             .privacySensitive()
@@ -1332,7 +1336,7 @@ private struct CaptureStationPicker: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
             NavigationLink(String(localized: "android.capture_station_details")) {
                 CaptureStationDetails(viewModel: viewModel, station: station)
             }
@@ -1402,7 +1406,7 @@ private struct CaptureCropSheet: View {
                         read(crop)
                         dismiss()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.abastevoFilled)
                 }
                 .padding()
             }
@@ -1543,7 +1547,7 @@ private struct BoardCameraView: View {
                     invalidate()
                     dismiss()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
             }
             switch camera.state {
             case .preparing:
@@ -1552,7 +1556,7 @@ private struct BoardCameraView: View {
                 ContentUnavailableView(String(localized: "capture.camera_unavailable"), systemImage: "camera")
                 if camera.state == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
                     Link(String(localized: "map.active.open_settings"), destination: settings)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.abastevoOutlined)
                 }
             case .ready:
                 BoardCameraPreview(camera: camera)
@@ -1568,10 +1572,10 @@ private struct BoardCameraView: View {
                             Label(busy ? String(localized: "capture.authorizing") : String(localized: "android.capture_take_photo"), systemImage: "camera.fill")
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.abastevoFilled)
                         if localOption {
                             Button(String(localized: "capture.local_only")) { takePhoto(localOnly: true) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.abastevoOutlined)
                         }
                     }
                     .disabled(busy)

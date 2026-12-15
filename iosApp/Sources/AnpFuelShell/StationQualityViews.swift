@@ -27,7 +27,7 @@ struct StationQualityCard: View {
             } label: {
                 Label(String(localized: "android.quality_entry"), systemImage: "flask")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
         }
     }
 }

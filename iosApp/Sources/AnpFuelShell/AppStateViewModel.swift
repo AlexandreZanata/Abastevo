@@ -335,9 +335,9 @@ public final class AppStateViewModel: ObservableObject {
         }
     }
 
-    public var preferredColorScheme: ColorScheme? {
-        guard let dark = snapshot.darkThemeEnabled else { return nil }
-        return dark ? .dark : .light
+    /// Light until the person turns the dark theme on, as on Android.
+    public var preferredColorScheme: ColorScheme {
+        snapshot.darkThemeEnabled == true ? .dark : .light
     }
 
     // MARK: - Navigation (B-BR-NAV-01/02)

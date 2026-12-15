@@ -54,8 +54,7 @@ struct EnterpriseHubContent: View {
                 Section {
                     Text(String(localized: "enterprise.context.sign_in"))
                     Button(String(localized: "android.enterprise_invitation_sign_in"), action: openSignIn)
-                        .buttonStyle(.borderedProminent)
-                        .tint(AbastevoTheme.ink)
+                        .buttonStyle(.abastevoFilled)
                 }
             } else if !enterprise.isOriginSupported {
                 Section {
@@ -354,8 +353,7 @@ struct EnterpriseInvitationView: View {
                     Button(enterprise.invitationRetryAccept == true ? String(localized: "android.enterprise_invitation_retry") : String(localized: "android.enterprise_invitation_accept")) {
                         enterprise.decideInvitation(accept: true)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
+                    .buttonStyle(.abastevoFilled)
                     .disabled(!consented || enterprise.invitationBusy || enterprise.invitationRetryAccept == false)
                     Button(enterprise.invitationRetryAccept == false ? String(localized: "android.enterprise_invitation_retry") : String(localized: "android.enterprise_invitation_decline")) {
                         enterprise.decideInvitation(accept: false)
@@ -376,8 +374,7 @@ struct EnterpriseInvitationView: View {
                     Button(String(localized: "android.enterprise_invitation_preview")) {
                         enterprise.previewInvitation(code: code)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
+                    .buttonStyle(.abastevoFilled)
                     .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || enterprise.invitationBusy)
                 } footer: {
                     Text(String(localized: "android.enterprise_invitation_offline"))
@@ -672,8 +669,7 @@ struct EnterpriseTripFinishView: View {
                 Button(String(localized: "android.enterprise_trips_finish")) {
                     finish(returnRunId: completedReturn?.runId)
                 }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
+                    .buttonStyle(.abastevoFilled)
                     .disabled(!checkedReturn || (completedReturn != nil && !canLinkReturn))
                 if !checkedReturn || (completedReturn != nil && !canLinkReturn) {
                     Button(String(localized: "enterprise.trip_transition.finish_unlinked")) { confirmUnlinked = true }
@@ -800,8 +796,7 @@ struct EnterpriseChecklistView: View {
                     Toggle(String(localized: "enterprise.checklist.acknowledged"), isOn: $acknowledged)
                 }
                 Button(String(localized: "android.enterprise_checklists_complete"), action: submit)
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
+                    .buttonStyle(.abastevoFilled)
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
                 }

@@ -130,8 +130,7 @@ struct EnterpriseReturnChecklistView: View {
             Button(String(localized: "android.enterprise_checklists_complete")) {
                 present(enterprise.completeReturnChecklist(binding, draftId: draft.id))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(AbastevoTheme.ink)
+            .buttonStyle(.abastevoFilled)
             .disabled(!noteEdits.isEmpty)
         } footer: {
             Text(String(localized: "android.enterprise_checklists_company_rechecks"))

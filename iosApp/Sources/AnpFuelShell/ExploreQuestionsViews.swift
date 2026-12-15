@@ -50,7 +50,7 @@ public struct MasterFaqSheetView: View {
                         .onSubmit { ask(question) }
                     Text(String(localized: "questions.hint")).font(.footnote).foregroundStyle(.secondary)
                     Button(String(localized: "android.master_explore_ask")) { ask(question) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.abastevoFilled)
                         .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Button(String(localized: "android.map_filters")) { adopt(.prices(draft)) }
                     DisclosureGroup(String(localized: "android.master_explore_suggestions"), isExpanded: $suggestions) {
@@ -221,7 +221,7 @@ public struct MasterFaqSheetView: View {
             }
             if app.isOfflineSimulation { Text(String(localized: "identity.offline")) }
             Button(String(localized: "android.map_search")) { submitted = activeQuery }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.abastevoFilled)
                 .disabled(activeQuery == nil || app.isOfflineSimulation)
         }
     }

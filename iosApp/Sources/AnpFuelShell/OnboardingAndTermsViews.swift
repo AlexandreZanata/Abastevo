@@ -18,8 +18,7 @@ public struct TermsGateView: View {
                             .font(.headline)
                             .accessibilityAddTraits(.isHeader)
                         Button(String(localized: "terms.review_again")) { declined = false }
-                            .buttonStyle(.borderedProminent)
-                            .tint(AbastevoTheme.ink)
+                            .buttonStyle(.abastevoFilled)
                     } else {
                         termsContent
                     }
@@ -86,8 +85,7 @@ public struct TermsGateView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(AbastevoTheme.ink)
+        .buttonStyle(.abastevoFilled)
         .disabled(!hasReadSummary)
         Button {
             hasReadSummary = false
@@ -247,7 +245,7 @@ private struct FirstSurveyFlow: View {
                     Spacer()
                     if page < pages.count - 1 {
                         Button(String(localized: "android.onboarding_action_skip_intro")) { move(to: 4) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.abastevoOutlined)
                     }
                 }
                 ProgressView(value: Double(page + 1), total: Double(pages.count))
@@ -513,7 +511,7 @@ public struct PrivacyDocumentSheet: View {
                 removalFailed = false
                 confirming = true
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
             if removalFailed {
                 TermsFailureText(message: String(localized: "android.terms_revoke_failed"))
             }

@@ -271,7 +271,7 @@ private struct EnterpriseFuelingCapture: View {
             }
             Section {
                 Button(String(localized: "android.enterprise_fuelings_save"), action: save)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.abastevoFilled)
                     .disabled(!current || assetId == nil || form.product == nil || preparing || staleTrip)
                 if let errorText { Text(errorText).font(.footnote).foregroundStyle(.secondary) }
             }
@@ -405,7 +405,7 @@ private struct EnterpriseFuelingDetail: View {
                                 notice = String(localized: "android.enterprise_fuelings_unavailable")
                             }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.abastevoOutlined)
                         .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering || reviewRequest != nil || phase != .active)
                         .accessibilityIdentifier("enterprise-fueling-send")
                     }
@@ -478,7 +478,7 @@ private struct EnterpriseFuelingDetail: View {
                             Text(String(localized: "android.enterprise_trips_review_refresh"))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.abastevoFilled)
                         .disabled(enterprise.isOfflineProbe() || phase != .active)
                         .accessibilityIdentifier("enterprise-fueling-review-refresh")
                     }

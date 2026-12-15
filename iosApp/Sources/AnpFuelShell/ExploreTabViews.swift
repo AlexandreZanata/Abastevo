@@ -6,6 +6,7 @@ import AnpFuelCore
 @MainActor
 public struct ExploreRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var communitySelected = false
     @State private var metric: ExplorePriceMetric = .average
@@ -22,7 +23,7 @@ public struct ExploreRootView: View {
                         EnergiaCard {
                             Text(String(localized: "android.home_city_followed", defaultValue: "Showing \(city.name), \(city.state.rawValue), where you are now"))
                             Button(String(localized: "android.home_city_followed_undo")) { viewModel.undoCityFollow() }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.abastevoOutlined)
                         }
                         .padding(.horizontal, 16)
                     }
@@ -59,6 +60,7 @@ public struct ExploreRootView: View {
                 }
                 .padding(.vertical, 12)
             }
+            .abastevoScreen()
             .task { await viewModel.followCityIfDue() }
             .refreshable {
                 await viewModel.refreshCityData()
@@ -171,7 +173,7 @@ public struct ExploreRootView: View {
             VStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.title3)
-                    .foregroundStyle(AbastevoTheme.accentLight)
+                    .foregroundStyle(AbastevoTheme.accent(colorScheme))
                 Text(title)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.primary)
@@ -180,8 +182,8 @@ public struct ExploreRootView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(Color.secondary.opacity(0.08))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(AbastevoTheme.cardBackground(colorScheme))
+            .abastevoCardOutline(AbastevoTheme.cardBorder(colorScheme))
         }
         .buttonStyle(.plain)
     }
@@ -196,11 +198,13 @@ public struct ExploreRootView: View {
         let rows = searching
             ? (currentSearch ? viewModel.sortStationRows(stationSearch.rows) : [])
             : viewModel.sortedStations
+        let heading = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            heading {
                 Text(viewModel.selectedMunicipality.map { String(localized: "explore.stations.in_city", defaultValue: "Stations in \($0.name)") } ?? String(localized: "android.nav_stations"))
                     .font(.headline)
-                Spacer()
+                if !textSize.isAccessibilitySize { Spacer() }
                 Picker(String(localized: "android.home_filter_title"), selection: $viewModel.sortOrder) {
                     ForEach(StationSortOrder.allCases) { order in
                         Text(order.localizedLabel).tag(order)
@@ -476,7 +480,7 @@ public struct StationDetailSheetView: View {
                     Label(String(localized: "android.stations_navigate_action"), systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
                 .disabled(state == .notFound || !displayStation.pinTier.allowsMapPin)
             }
         }
@@ -519,21 +523,21 @@ public struct LocationPickerSheetView: View {
                         Label(resolving ? String(localized: "android.onboarding_location_resolving") : String(localized: "android.onboarding_location_use_device"),
                               systemImage: "location")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                     .disabled(resolving)
                 } else {
                     Text(String(localized: "anp.week.no_downloads_full")).font(.footnote)
                     Button(String(localized: "anp.week.picker")) { showWeeks = true }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.abastevoFilled)
                 }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.secondary) }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         Button(String(localized: "android.map_filter_all")) { selectedState = nil }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.abastevoOutlined)
                         ForEach(BrazilianState.allCases) { uf in
                             Button(uf.rawValue) { selectedState = uf }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.abastevoOutlined)
                                 .tint(selectedState == uf ? AbastevoTheme.accentLight : .secondary)
                         }
                     }
@@ -698,7 +702,12 @@ private struct VehicleTankCarousel: View {
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 202, alignment: .leading)
         .foregroundStyle(AbastevoTheme.paper)
-        .background(AbastevoTheme.chromeControl, in: RoundedRectangle(cornerRadius: 20))
+        .background {
+            Image("CommunityHero").resizable().scaledToFill()
+                .overlay(AbastevoTheme.ink.opacity(0.55))
+                .accessibilityHidden(true)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
     @ViewBuilder
@@ -711,7 +720,7 @@ private struct VehicleTankCarousel: View {
         Button { app.activeSheet = .vehiclesLedger } label: {
             Label(String(localized: "android.profile_tool_vehicles_title"), systemImage: "car.fill").frame(minHeight: 44)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.abastevoOutlined)
     }
 
     private func card(_ row: VehicleTankRow, city: Municipality?, week: AnpSurveyWeekRef?) -> some View {
@@ -785,10 +794,10 @@ private struct VehicleTankCarousel: View {
             Text(String(localized: "tank.vehicle.incompatible_unit")).font(.footnote)
         } else if city == nil {
             Button(String(localized: "android.feed_choose_city")) { app.activeSheet = .locationPicker }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
         } else if week == nil {
             Button(String(localized: "anp.survey")) { app.activeSheet = .weekPicker }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
         } else if let estimate = row.estimate, let city {
             if row.details?.preference.stationCNPJ != nil, estimate.source != .specific {
                 Text(String(localized: "tank.vehicle.preferred_missing")).font(.footnote)
@@ -947,7 +956,7 @@ private struct MunicipalPriceCard: View {
             } label: {
                 Label(String(localized: "explore.capture_photo"), systemImage: "camera.fill")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.abastevoFilled)
         }
         .task(id: request) { await reload(request) }
         .onChange(of: active, initial: true) { _, visible in watchNetwork(visible) }

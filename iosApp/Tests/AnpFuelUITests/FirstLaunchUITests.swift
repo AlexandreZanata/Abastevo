@@ -13,21 +13,20 @@ final class FirstLaunchUITests: XCTestCase {
 
     @MainActor
     func testFirstRunReachesEveryTabInPortuguese() throws {
-        try walk(language: "pt-BR", appearance: .light, textSize: "UICTContentSizeCategoryL")
+        try walk(language: "pt-BR", dark: false, textSize: "UICTContentSizeCategoryL")
     }
 
     @MainActor
-    func testEveryTabOpensWithAccessibilityTextInDarkMode() throws {
-        try walk(language: "en", appearance: .dark, textSize: "UICTContentSizeCategoryAccessibilityL")
+    func testEveryTabOpensWithAccessibilityTextInTheDarkTheme() throws {
+        try walk(language: "en", dark: true, textSize: "UICTContentSizeCategoryAccessibilityL")
     }
 
     @MainActor
-    private func walk(language: String, appearance: XCUIDevice.Appearance, textSize: String) throws {
+    private func walk(language: String, dark: Bool, textSize: String) throws {
         let tests = Bundle(for: Self.self)
         let path = try XCTUnwrap(tests.path(forResource: language, ofType: "lproj"), "The app catalog must be in the test bundle")
         copy = try XCTUnwrap(Bundle(path: path))
-        prefix = "\(language)-\(appearance == .dark ? "dark" : "light")"
-        XCUIDevice.shared.appearance = appearance
+        prefix = "\(language)-\(dark ? "dark" : "light")"
 
         let app = XCUIApplication()
         app.launchArguments = [
@@ -59,8 +58,20 @@ final class FirstLaunchUITests: XCTestCase {
         reach(skip, in: app)
         skip.tap()
 
+        let profile = app.buttons[text("android.nav_profile")].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 20))
+        let start = app.buttons[text("android.nav_explore")].firstMatch
+        XCTAssertTrue(start.exists, "Skipping the survey must open the four tabs")
+        openProfile(in: app)
+        let theme = app.switches[text("android.profile_dark_theme_title")]
+        reach(theme, in: app)
+        if (theme.value as? String == "1") != dark {
+            theme.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(theme.value as? String, dark ? "1" : "0")
+
         for (index, key) in ["explore", "community", "map", "profile"].enumerated() {
-            let tab = app.buttons[text("android.nav_\(key)")].firstMatch
+            let tab = tabButton(key, in: app)
             XCTAssertTrue(tab.waitForExistence(timeout: 20), key)
             tab.tap()
             dismissSystemAlert()
@@ -72,6 +83,11 @@ final class FirstLaunchUITests: XCTestCase {
                 capture(app, "\(index + 4)-\(key)-\(part)")
             }
         }
+        for key in ["android.contributors_entry_title", "android.premium_entry_title", "profile.network_settings"] {
+            open(key, in: app)
+        }
+        tabButton("explore", in: app).tap()
+        open("android.master_explore_open", in: app)
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -79,6 +95,34 @@ final class FirstLaunchUITests: XCTestCase {
         let value = copy?.localizedString(forKey: key, value: nil, table: nil) ?? key
         XCTAssertNotEqual(value, key, "Missing copy")
         return value
+    }
+
+    /// The header also has a Profile button, so take the lowest match: the tab bar.
+    @MainActor
+    private func tabButton(_ key: String, in app: XCUIApplication) -> XCUIElement {
+        let matches = app.buttons.matching(identifier: text("android.nav_\(key)"))
+        return matches.element(boundBy: max(0, matches.count - 1))
+    }
+
+    @MainActor
+    private func openProfile(in app: XCUIApplication) {
+        let tab = tabButton("profile", in: app)
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+    }
+
+    /// Opens a destination whose button starts with this copy, records it and returns.
+    @MainActor
+    private func open(_ key: String, in app: XCUIApplication) {
+        let title = text(key)
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        reach(button, in: app)
+        button.tap()
+        let close = app.buttons[text("android.feed_close")].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10), title)
+        capture(app, "8-\(key.split(separator: ".").last ?? "screen")")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), title)
     }
 
     @MainActor

@@ -38,6 +38,7 @@ public struct ProfileRootView: View {
                 }
                 .padding(16)
             }
+            .abastevoScreen()
         }
     }
 
@@ -59,7 +60,7 @@ public struct ProfileRootView: View {
                 Button(String(localized: "profile.account_management")) {
                     viewModel.activeSheet = .accountManagement
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     viewModel.activeSheet = .qualityReportHistory
@@ -67,7 +68,7 @@ public struct ProfileRootView: View {
                     Label(String(localized: "quality.reports.history"), systemImage: "flask")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
             } else {
                 Text(String(localized: "android.profile_guest_title"))
                     .font(.headline)
@@ -80,8 +81,7 @@ public struct ProfileRootView: View {
                     Text(String(localized: "android.profile_action_sign_in"))
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(AbastevoTheme.ink)
+                .buttonStyle(.abastevoFilled)
             }
         }
     }
@@ -368,8 +368,7 @@ public struct DriverHubSheetView: View {
                         Button(String(localized: "driver.end_shift")) {
                             finishShift(active)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(AbastevoTheme.ink)
+                        .buttonStyle(.abastevoFilled)
                     } else if viewModel.snapshot.vehicles.isEmpty {
                         Text(String(localized: "driver.vehicle_required")).foregroundStyle(.secondary)
                     } else {
@@ -581,7 +580,7 @@ public struct ArcadeGamesSheetView: View {
                         gameState.lane = max(0, gameState.lane - 1)
                         gameState.altitude = min(0.9, gameState.altitude + 0.18)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
 
                     Button(isPlaying && !gameState.isGameOver ? String(localized: "arcade.pause") : String(localized: "arcade.play_restart")) {
                         if gameState.isGameOver {
@@ -596,7 +595,7 @@ public struct ArcadeGamesSheetView: View {
                         gameState.lane = min(2, gameState.lane + 1)
                         gameState.altitude = max(0.1, gameState.altitude - 0.15)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                 }
 
                 Spacer()

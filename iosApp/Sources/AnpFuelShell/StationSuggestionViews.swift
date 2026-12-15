@@ -355,7 +355,7 @@ struct StationCorrectionEntry: View {
             Label(String(localized: "android.station_correction_title"), systemImage: "pencil")
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.abastevoOutlined)
         .disabled(app.isAuthWorking)
         .sheet(item: $opened) { context in
             StationCorrectionForm(app: app, dossier: dossier, scope: context.scope)

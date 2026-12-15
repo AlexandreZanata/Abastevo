@@ -156,13 +156,13 @@ private struct TrainingTermsReader: View {
                         Toggle(String(localized: "android.privacy_consent_check"), isOn: $checked)
                         Button(String(localized: "android.privacy_accept_record"), action: confirm)
                             .disabled(!checked)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.abastevoFilled)
                     }
                     Button(String(localized: "android.privacy_finish_reading")) {
                         model.finishReading()
                         dismiss()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.abastevoOutlined)
                 }
                 .padding()
                 .frame(maxWidth: 680)

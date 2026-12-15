@@ -34,7 +34,12 @@ private struct StationMapGroup: Identifiable {
 @MainActor
 public struct MapRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
-    @State private var cameraPosition: MapCameraPosition = .automatic
+    /// Without a pin, automatic framing follows the phone's region, which may be another country.
+    private static let brazil = MapCameraPosition.region(MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: -14.2, longitude: -52.0),
+        span: MKCoordinateSpan(latitudeDelta: 42, longitudeDelta: 42)
+    ))
+    @State private var cameraPosition = Self.brazil
     @State private var visibleCamera: MapCamera?
     @State private var showEvSites = true
     @State private var showCombustionStations = true
@@ -83,6 +88,10 @@ public struct MapRootView: View {
             .onChange(of: viewModel.selectedMunicipality?.ibgeCode) { _, _ in resetMap() }
             .onChange(of: viewModel.snapshot.apiEnvironment) { _, _ in resetMap() }
             .onChange(of: viewModel.currentAccountIdOrNil) { _, _ in resetMap() }
+            .onChange(of: groups.map(\.id), initial: true) { _, pins in
+                if !pins.isEmpty && cameraPosition == Self.brazil { cameraPosition = .automatic }
+            }
+            .toolbar(.hidden, for: .navigationBar)
             .onChange(of: showCombustionStations) { _, enabled in if !enabled { clearSelection() } }
             .onChange(of: communityOnly) { _, _ in clearSelection() }
             .sheet(item: $groupChoice, onDismiss: {
@@ -199,7 +208,7 @@ public struct MapRootView: View {
                 } label: {
                     Label(String(localized: "android.map_search"), systemImage: "magnifyingglass")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
                 stationSourcePicker($source)
                 Picker(String(localized: "android.map_filter_fuel"), selection: Binding(
                     get: { viewModel.snapshot.selectedFuel }, set: { viewModel.selectFuel($0) }
@@ -221,14 +230,14 @@ public struct MapRootView: View {
                 } label: {
                     Label(String(localized: "map.ev_route"), systemImage: "bolt.horizontal.fill")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
 
                 Button {
                     viewModel.activeSheet = .savedPlaces
                 } label: {
                     Label(String(localized: "map.saved"), systemImage: "bookmark.fill")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
 
                 ActiveNavigationResumeButton(navigation: viewModel.navigation) {
                     viewModel.navigationDestination = $0
@@ -239,7 +248,7 @@ public struct MapRootView: View {
                 } label: {
                     Label(String(localized: "map.offline.action"), systemImage: "arrow.down.circle")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.abastevoOutlined)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -275,7 +284,7 @@ public struct MapRootView: View {
 
     private func resetMap() {
         clearSelection()
-        cameraPosition = .automatic
+        cameraPosition = viewModel.sortedStations.contains { MapStationRoute.pin(for: $0) != nil } ? .automatic : Self.brazil
         visibleCamera = nil
         visibleRegion = nil
         searchFocus = nil
@@ -688,7 +697,7 @@ private struct StationMapPanel: View {
                     .frame(minHeight: 32)
             }
             .accessibilityLabel(expanded ? String(localized: "android.station_collapse") : String(localized: "android.station_expand"))
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
             Button { route = station } label: {
                 Label(String(localized: "android.station_directions"), systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                     .frame(maxWidth: .infinity, minHeight: 32)
@@ -714,7 +723,7 @@ private struct StationMapPanel: View {
             Label(String(localized: "android.map_sheet_report"), systemImage: "camera")
                 .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.abastevoOutlined)
         .disabled(!canContribute)
         Text(String(localized: "android.station_more_prices")).font(.headline).accessibilityAddTraits(.isHeader)
         let others = rows.filter { $0.product != fuel }

@@ -210,7 +210,7 @@ private struct EnterpriseExpenseView: View {
             }
             Section {
                 Button(String(localized: "android.enterprise_expenses_save"), action: save)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.abastevoFilled)
                     .disabled(assetId == nil || preparing || stale)
                 if let notice { Text(notice).foregroundStyle(AbastevoTheme.errorRed) }
             }
@@ -296,7 +296,7 @@ private struct EnterpriseExpenseDetail: View {
                             Text(String(localized: "android.enterprise_trips_review_resubmit"))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.abastevoFilled)
                         .disabled(enterprise.isOfflineProbe() || preparing)
                         .accessibilityIdentifier("enterprise-expense-resubmit")
                     }
@@ -352,7 +352,7 @@ private struct EnterpriseExpenseDetail: View {
                         }
                         .disabled(enterprise.isOfflineProbe() || phase != .active || preparing)
                         .accessibilityIdentifier("enterprise-expense-review-refresh")
-                        if correcting { action.buttonStyle(.bordered) } else { action.buttonStyle(.borderedProminent) }
+                        if correcting { action.buttonStyle(.abastevoOutlined) } else { action.buttonStyle(.abastevoFilled) }
                     }
                 } else {
                     Text(String(localized: "android.enterprise_trips_review_unavailable")).foregroundStyle(.secondary)

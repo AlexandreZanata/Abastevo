@@ -101,7 +101,7 @@ struct CommunityDriverRankingView: View {
             } label: {
                 Text(title(choice)).frame(minHeight: 30)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoOutlined)
             .tint(area == choice ? Color.accentColor : Color.secondary)
             .accessibilityAddTraits(area == choice ? .isSelected : [])
         }
@@ -239,7 +239,7 @@ private struct CommunityDriverProfileView: View {
                     .resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 320)
                 Text(String(localized: "android.drivers_notice"))
                 Button(String(localized: "android.drivers_publish")) { confirm(.publish(preview.photo)) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.abastevoFilled)
                 Button(String(localized: "android.action_cancel"), role: .cancel) { self.preview = nil }
             } else if let driver {
                 VStack(spacing: 12) {
@@ -260,7 +260,7 @@ private struct CommunityDriverProfileView: View {
                         pickedFor = generation
                         picking = true
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.abastevoFilled)
                     if driver.hasPhoto {
                         Button(String(localized: "android.drivers_remove"), role: .destructive) { confirmingRemoval = true }
                     }

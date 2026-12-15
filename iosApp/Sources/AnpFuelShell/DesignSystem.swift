@@ -115,6 +115,61 @@ public struct EnergiaCard<Content: View>: View {
     }
 }
 
+/// Android's two action buttons: a solid neutral one and a white container with a thin outline.
+/// Neither uses a gray fill, and both keep a 44 pt target.
+struct AbastevoButtonStyle: ButtonStyle {
+    let filled: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration, filled: filled)
+    }
+
+    private struct Face: View {
+        @Environment(\.colorScheme) private var scheme
+        @Environment(\.isEnabled) private var isEnabled
+        let configuration: ButtonStyleConfiguration
+        let filled: Bool
+
+        private var foreground: AnyShapeStyle {
+            if filled { return AnyShapeStyle(scheme == .dark ? AbastevoTheme.ink : AbastevoTheme.paper) }
+            return configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tint)
+        }
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            let solid = scheme == .dark ? AbastevoTheme.mist : AbastevoTheme.ink
+            configuration.label
+                .foregroundStyle(foreground)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .frame(minHeight: 44)
+                .background(filled ? solid : AbastevoTheme.cardBackground(scheme), in: shape)
+                .overlay { if !filled { shape.strokeBorder(AbastevoTheme.cardBorder(scheme)) } }
+                .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+                .contentShape(shape)
+        }
+    }
+}
+
+extension ButtonStyle where Self == AbastevoButtonStyle {
+    static var abastevoFilled: AbastevoButtonStyle { AbastevoButtonStyle(filled: true) }
+    static var abastevoOutlined: AbastevoButtonStyle { AbastevoButtonStyle(filled: false) }
+}
+
+private struct AbastevoScreen: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
+    }
+}
+
+extension View {
+    /// The neutral page behind white containers, as on Android.
+    func abastevoScreen() -> some View { modifier(AbastevoScreen()) }
+}
+
 /// Keep the main viewport usable when enlarged controls would stack over the content.
 private struct ChromeRow<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize

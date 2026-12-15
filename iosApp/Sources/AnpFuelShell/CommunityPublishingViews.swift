@@ -161,8 +161,7 @@ public struct StationCommentComposerCard: View {
                 Button(String(localized: "android.forum_comment_publish")) {
                     publish(fuel: fuel)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(AbastevoTheme.ink)
+                .buttonStyle(.abastevoFilled)
                 .disabled(!PortableText.isValidComment(text))
             }
             if viewModel.currentAccountIdOrNil == nil {
