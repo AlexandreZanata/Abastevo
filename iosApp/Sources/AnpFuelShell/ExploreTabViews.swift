@@ -6,6 +6,7 @@ import AnpFuelCore
 @MainActor
 public struct ExploreRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var communitySelected = false
     @State private var metric: ExplorePriceMetric = .average
     @State private var retrySummary = 0
@@ -137,7 +138,8 @@ public struct ExploreRootView: View {
     }
 
     private var discoveryShortcutsGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+        let columns = Array(repeating: GridItem(.flexible()), count: textSize.isAccessibilitySize ? 1 : 3)
+        return LazyVGrid(columns: columns, spacing: 10) {
             if viewModel.snapshot.surveyPreferences.showHistory {
                 shortcutButton(title: String(localized: "android.nav_history"), icon: "chart.line.uptrend.xyaxis") {
                     viewModel.activeSheet = .priceHistory
@@ -152,7 +154,7 @@ public struct ExploreRootView: View {
             shortcutButton(title: String(localized: "explore.suggest_station"), icon: "plus.circle.fill") {
                 viewModel.activeSheet = .suggestStation
             }
-            shortcutButton(title: String(localized: "explore.faq"), icon: "questionmark.circle.fill") {
+            shortcutButton(title: String(localized: "android.master_explore_open"), icon: "questionmark.circle.fill") {
                 viewModel.activeSheet = .masterFaq
             }
             shortcutButton(title: String(localized: "ev.trip.title"), icon: "map.fill") {
@@ -173,7 +175,8 @@ public struct ExploreRootView: View {
                 Text(title)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
@@ -578,35 +581,6 @@ public struct LocationPickerSheetView: View {
                 }
             }
         }
-    }
-}
-
-public struct MasterFaqSheetView: View {
-    @Environment(\.dismiss) private var dismiss
-
-    public var body: some View {
-        NavigationStack {
-            List {
-                faqRow(q: String(localized: "explore.faq.sources_question"), a: String(localized: "explore.faq.sources_answer"))
-                faqRow(q: String(localized: "explore.faq.payment_question"), a: String(localized: "explore.faq.payment_answer"))
-                faqRow(q: String(localized: "explore.faq.offline_question"), a: String(localized: "explore.faq.offline_answer"))
-                faqRow(q: String(localized: "explore.faq.photos_question"), a: String(localized: "explore.faq.photos_answer"))
-            }
-            .navigationTitle(String(localized: "explore.faq"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
-                }
-            }
-        }
-    }
-
-    private func faqRow(q: String, a: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(q).font(.headline)
-            Text(a).font(.subheadline).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 4)
     }
 }
 

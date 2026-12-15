@@ -135,7 +135,8 @@ public struct AbastevoRootView: View {
         case .suggestStation:
             SuggestStationSheetView(viewModel: viewModel)
         case .masterFaq:
-            MasterFaqSheetView()
+            MasterFaqSheetView(app: viewModel, survey: viewModel.anpSurvey)
+                .id(viewModel.officialQualityScope)
         case .capturePrice:
             CapturePriceSheetView(viewModel: viewModel)
         case .forumFeed:

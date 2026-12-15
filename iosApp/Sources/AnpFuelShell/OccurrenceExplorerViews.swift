@@ -20,6 +20,11 @@ struct OfficialOccurrenceExplorerView: View {
     @State private var generation = UUID()
     @State private var loadedRequest: Request?
 
+    init(viewModel: AppStateViewModel, initialFilter: OccurrenceFilter = OccurrenceFilter()) {
+        self.viewModel = viewModel
+        _filter = State(initialValue: initialFilter)
+    }
+
     private enum Mode: CaseIterable, Hashable {
         case records, stations
 
