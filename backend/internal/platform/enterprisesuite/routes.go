@@ -570,14 +570,15 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 	expenseStructure := &orgpg.ResourceStructure{Kind: orgpg.ExpenseReviewStructure, Pool: o.Pool}
-	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Audit: auditStore, Periods: reviewpg.PeriodGate{},
+	costLinks := trippg.CostLinks{Store: &trippg.Store{}}
+	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{},
 		Authority: orgpg.ExpenseReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: expenseStructure}}
 	expenseAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: expenseStructure, Now: time.Now}
 	if err := expenseweb.RegisterReview(router, expenseReviews, cookies, gateway, expenseAuthorization); err != nil {
 		return err
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}
-	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Audit: auditStore, Periods: reviewpg.PeriodGate{},
+	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{},
 		Authority: orgpg.FuelingReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: fuelingStructure}}
 	fuelingAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: fuelingStructure, Now: time.Now}
 	if err := fuelweb.RegisterReview(router, fuelingReviews, cookies, gateway, fuelingAuthorization); err != nil {

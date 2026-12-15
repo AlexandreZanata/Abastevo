@@ -43,7 +43,7 @@ func planInBrowser(t *testing.T, x tripState, port int, der []byte, field, corre
 	org := x.scope.OrgID().String()
 	run := func(phase string) {
 		t.Helper()
-		in, err := json.Marshal(map[string]any{"phase": phase, "field": field, "correction": correction, "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
+		in, err := json.Marshal(map[string]any{"phase": phase, "field": field, "correction": correction, "linked": os.Getenv("EMP_TRIP021_BROWSER") == "linked", "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
 			"org": org, "asset": x.vehicle.AssetID, "employee": x.person.employee, "key": key.Key})
 		if err != nil {
 			t.Fatal("could not prepare synthetic manager")
@@ -117,6 +117,21 @@ func verifyMissionCosts(t *testing.T, x tripState, other string, correction bool
 			t.Fatal("incorrect toll revision, amount, or number of entries")
 		}
 	}
+	var associations, origins, outside int
+	errLinks := x.f.Admin.QueryRow(t.Context(), `SELECT count(*), count(DISTINCT e.origin_kind),
+  (SELECT count(*) FROM org_trip_cost_links WHERE org_id=$4)
+  FROM org_trip_cost_links l JOIN org_expenses e USING(org_id,operation_id)
+  JOIN org_trips t ON(t.org_id,t.id,t.asset_id,t.author_membership_id)=(l.org_id,l.trip_id,e.asset_id,e.author_membership_id)
+  WHERE e.org_id=$1 AND e.author_membership_id=$2 AND e.asset_id=$3 AND t.state='COMPLETED'`,
+		x.scope.OrgID().String(), x.person.member, x.vehicle.AssetID, other).Scan(&associations, &origins, &outside)
+	wantLinks := 0
+	if os.Getenv("EMP_TRIP021_BROWSER") == "linked" {
+		wantLinks = 2
+	}
+	if errLinks != nil || associations != wantLinks || origins != wantLinks || outside != 0 {
+		t.Fatal("trip associations do not match the explicit choice")
+	}
+	t.Logf("verified %d cost origins for the trip", origins)
 	var run, fuel, expense, stored, linked, foreign int
 	err := x.f.Admin.QueryRow(t.Context(), `SELECT
 	  (SELECT COUNT(*) FROM org_checklist_runs r JOIN org_trip_checklist_links l ON (r.org_id,r.id)=(l.org_id,l.run_id)

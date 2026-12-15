@@ -51149,6 +51149,9 @@ components:
       additionalProperties: false
       required: [expense_id, asset_id, reporting_day, category, payer, paid_centavos, company_centavos, sequence, revision, state, history, attachments]
       properties:
+        linked_to_trip:
+          type: boolean
+          description: Present only for a verified trip association in the manager view. No trip identity or route is returned.
         expense_id:
           $ref: '#/components/schemas/EnterpriseUUID'
         asset_id:
@@ -51370,6 +51373,9 @@ components:
       additionalProperties: false
       required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, history, attachments]
       properties:
+        linked_to_trip:
+          type: boolean
+          description: Present only for a verified trip association in the manager view. No trip identity or route is returned.
         fueling_id:
           $ref: '#/components/schemas/EnterpriseUUID'
         asset_id:

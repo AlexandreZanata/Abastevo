@@ -3,6 +3,7 @@ package adapters
 import (
 	"bytes"
 	"context"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/trip"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
@@ -91,4 +92,12 @@ func (c CostLinks) CheckHeldTx(ctx context.Context, db syncapp.DBTX, source sync
 // Never bypass the cost owner's current read authority on replay.
 func (CostLinks) CheckOwnReceiptTx(context.Context, syncapp.DBTX, syncapp.Source, protocol.Operation) (bool, error) {
 	return false, nil
+}
+
+func (c CostLinks) HasTripTx(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, kind, id string) (bool, error) {
+	queries, _, err := c.Store.port(ctx, db, scope)
+	if err != nil || !canonicalID(id) || (kind != "fueling" && kind != "expense") {
+		return false, syncapp.ErrUnavailable
+	}
+	return queries.ReviewedCostHasTrip(ctx, q.ReviewedCostHasTripParams{OrgID: scope.OrgID().String(), EntityType: kind, EntityID: id})
 }

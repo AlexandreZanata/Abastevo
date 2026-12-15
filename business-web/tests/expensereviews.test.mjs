@@ -134,3 +134,12 @@ test('The transport permits only the six direct-expense routes and separates aut
     await assert.rejects(api.privatePost(base + tail, {}), e => e.kind === 'denied');
   }
 });
+
+test('BUC-EMP-344: only a confirmed link is advertised, without exposing the trip', () => {
+  const data = view(resubmitted);
+  assert.equal(parseExpense(data, id).linked, false);
+  const scoped = parseExpense({...data, linked_to_trip:true, trip_id:uuid(37)},id);
+  assert.equal(scoped.linked,true);
+  assert.doesNotMatch(JSON.stringify(scoped),new RegExp(uuid(37)));
+  assert.throws(()=>parseExpense({...data,linked_to_trip:'true'},id));
+});

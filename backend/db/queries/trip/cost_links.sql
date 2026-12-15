@@ -34,3 +34,8 @@ WHERE (h.org_id,h.operation_id,o.membership_id,o.owner_account_id,o.enrollment_i
      =(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(membership_id)::text::uuid,
        sqlc.arg(account_id)::text::uuid,sqlc.arg(enrollment_id)::text::uuid,sqlc.arg(origin)::text)
  AND i.code='ORPHAN_REFERENCE';
+
+-- name: ReviewedCostHasTrip :one
+SELECT EXISTS(SELECT 1 FROM org_sync_operations o
+ JOIN org_trip_cost_links l ON (l.org_id,l.operation_id)=(o.org_id,o.operation_id)
+ WHERE (o.org_id,o.entity_type,o.entity_id)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(entity_type)::text,sqlc.arg(entity_id)::text::uuid));

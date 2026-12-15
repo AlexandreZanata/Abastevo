@@ -83,6 +83,7 @@ type ReviewAttachment struct {
 }
 
 type ReviewView struct {
+	LinkedToTrip bool `json:"linked_to_trip,omitempty"`
 	ReviewItem
 	History     []ReviewEntry      `json:"history"`
 	Attachments []ReviewAttachment `json:"attachments"`

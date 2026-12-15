@@ -63,7 +63,7 @@ def return_expense(page):
     print("PASS web returned the first expense revision", flush=True)
 
 
-def verify_field(page, correction):
+def verify_field(page, correction, linked):
     page.locator("#checks-load").click()
     expect(page.locator("#checks-runs button")).to_have_count(1)
     page.locator("#checks-runs button").click()
@@ -75,6 +75,7 @@ def verify_field(page, correction):
         expect(page.locator(prefix + "list button")).to_have_count(1)
         page.locator(prefix + "list button").click()
         expect(page.locator(prefix + "fields")).to_contain_text(amount)
+        expect(page.locator(prefix + "fields")).to_contain_text("Vínculo confirmado" if linked else "Sem vínculo confirmado")
         if area == "expenses" and correction:
             expect(page.locator("#expenses-fields")).to_contain_text("10,00")
             expect(page.locator("#expenses-history")).to_contain_text(TOLL_REASON)
@@ -151,7 +152,7 @@ def main():
         if data["phase"] in ("return", "approve"):
             review(page, data["phase"])
             if data["field"] and data["phase"] == "approve":
-                verify_field(page, data["correction"])
+                verify_field(page, data["correction"], data["linked"])
             if data["correction"] and data["phase"] == "return":
                 return_expense(page)
         elif data["phase"] == "plan":

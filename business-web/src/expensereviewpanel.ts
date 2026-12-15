@@ -35,7 +35,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
     if (changed) { input('reason').required = false; invalidAmount = false; }
     if (!detail) return;
     el('heading').textContent = CATEGORIES[detail.category] + ' · ' + money(detail.paid) + ' · versão ' + detail.version;
-    fields([['Data contábil', date(detail.day)], ['Veículo', vehicle || 'Referência ' + detail.asset.slice(-8)],
+    fields([['Viagem', detail.linked ? 'Vínculo confirmado' : 'Sem vínculo confirmado'], ['Data contábil', date(detail.day)], ['Veículo', vehicle || 'Referência ' + detail.asset.slice(-8)],
       ['Quem pagou', PAYERS[detail.payer]], ['Valor pago', money(detail.paid)], ['Parte da empresa', money(detail.company)],
       ['Análise', REVIEW[detail.review]], ['Sincronização', 'Recebida pelo servidor']]);
     for (const entry of detail.history) {

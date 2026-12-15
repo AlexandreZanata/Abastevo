@@ -51,6 +51,13 @@ unchanged original, the sequence of five appended review entries, the
 approval of revision two and BRL 334.50 of approved operating costs on
 both the organization and vehicle dashboards.
 
+To exercise an explicit trip choice as well, use
+`EMP_TRIP021_BROWSER=linked` with the correction procedure and add
+`-e enterpriseTripCosts 1` to stage 4b and every later stage. The browser
+checks the verified association on both reviews. The database must have
+two different cost origins on the completed trip and none on the other
+organization. In the other modes no link may be inferred from time alone.
+
 ## Layout
 
 | Path | Contents |

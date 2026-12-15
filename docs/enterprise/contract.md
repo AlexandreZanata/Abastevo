@@ -8606,10 +8606,10 @@ Evidence.
   fuelings and expenses saved on this device in the trip's organization
   (its own protected partition) for the trip's vehicle, declared between the
   trip's start and its finish (since the start while it is open). This
-  grouping exists only on the device: no trip reference is sent with a
-  fueling or an expense (`trip_id` stays null and RETRY/UNAVAILABLE at the
-  intake), the server learns nothing new, and records of another vehicle,
-  organization or account, or outside the interval, never appear.
+  grouping exists only on the device. It sends no inferred trip reference
+  and never lists records of another vehicle, organization or account, or
+  outside the interval. B-BR-EMP-633 covers a separate explicit choice
+  when creating a cost. In either case the payload's `trip_id` stays null.
 - **B-BR-EMP-523 — Each item keeps its own record state.** A reading, fueling
   or expense shows only what its own retained receipt proves: "Salvo neste
   aparelho", "Enviando", "Aceito pela empresa", "Precisa de revisão" or "Não

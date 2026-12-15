@@ -39,7 +39,8 @@ export function parseFuel(raw: unknown, id: string) {
     return { kind: e.kind, state: e.state, at: e.recorded_at, reason: e.reason, notes, tank: e.fuel_entered_tank as boolean | null };
   });
   check(history.at(-1)?.state === item.review);
-  return { ...item, history, warnings, duplicate: v.suspected_duplicate, attachments };
+  check(v.linked_to_trip === undefined || typeof v.linked_to_trip === 'boolean');
+  return { ...item, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
 }
 export type Fuel = ReturnType<typeof parseFuel>;
 type Item = ReturnType<typeof row>;

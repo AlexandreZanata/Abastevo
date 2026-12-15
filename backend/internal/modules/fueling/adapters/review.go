@@ -19,6 +19,7 @@ import (
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	reviewapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
 	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
+	tripapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -44,6 +45,7 @@ type ReviewAuthority interface {
 }
 
 type ReviewStore struct {
+	Trips     tripapp.CostSummary
 	Pool      *pgxpool.Pool
 	Authority ReviewAuthority
 	Audit     auditing.TransactionRunner
@@ -162,6 +164,12 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 		_, result, err = reviewContext(ctx, queries, scope.OrgID().String(), fueling)
 		if err != nil {
 			return err
+		}
+		if s.Trips != nil {
+			result.LinkedToTrip, err = s.Trips.HasTripTx(ctx, tx, scope, "fueling", fueling)
+			if err != nil {
+				return err
+			}
 		}
 		links, err := queries.FuelingReviewAttachments(ctx, q.FuelingReviewAttachmentsParams{OrgID: scope.OrgID().String(), FuelingID: fueling})
 		if err != nil {

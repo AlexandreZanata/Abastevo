@@ -107,6 +107,25 @@ func (q *Queries) ReadOrphanCost(ctx context.Context, arg ReadOrphanCostParams) 
 	return i, err
 }
 
+const reviewedCostHasTrip = `-- name: ReviewedCostHasTrip :one
+SELECT EXISTS(SELECT 1 FROM org_sync_operations o
+ JOIN org_trip_cost_links l ON (l.org_id,l.operation_id)=(o.org_id,o.operation_id)
+ WHERE (o.org_id,o.entity_type,o.entity_id)=($1::text::uuid,$2::text,$3::text::uuid))
+`
+
+type ReviewedCostHasTripParams struct {
+	OrgID      string `json:"org_id"`
+	EntityType string `json:"entity_type"`
+	EntityID   string `json:"entity_id"`
+}
+
+func (q *Queries) ReviewedCostHasTrip(ctx context.Context, arg ReviewedCostHasTripParams) (bool, error) {
+	row := q.db.QueryRow(ctx, reviewedCostHasTrip, arg.OrgID, arg.EntityType, arg.EntityID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const storeOrphanCost = `-- name: StoreOrphanCost :exec
 INSERT INTO org_trip_orphan_costs(org_id,review_item_id,operation_id,entity_type,entity_id,asset_id,canonical_operation)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,

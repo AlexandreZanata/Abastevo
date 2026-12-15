@@ -19,6 +19,7 @@ import (
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	reviewapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
 	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
+	tripapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -42,6 +43,7 @@ type ReviewAuthority interface {
 }
 
 type ReviewStore struct {
+	Trips     tripapp.CostSummary
 	Pool      *pgxpool.Pool
 	Authority ReviewAuthority
 	Audit     auditing.TransactionRunner
@@ -157,7 +159,7 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 	}
 	var view app.ReviewView
 	org := scope.OrgID().String()
-	err := s.transaction(ctx, scope, actor, member, id, action, func(_ pgx.Tx, queries *q.Queries) error {
+	err := s.transaction(ctx, scope, actor, member, id, action, func(tx pgx.Tx, queries *q.Queries) error {
 		source, err := reviewSource(ctx, queries, scope, actor, member, id, action)
 		if err != nil {
 			return err
@@ -172,6 +174,12 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 		head := history[len(history)-1]
 		view.ReviewItem = app.ReviewItem{ReviewStatus: head.ReviewStatus, Amounts: head.Amounts, ExpenseID: id, AssetID: source.AssetID, ReportingDay: source.ReportingDay}
 		view.History = history
+		if s.Trips != nil && !action.Own() {
+			view.LinkedToTrip, err = s.Trips.HasTripTx(ctx, tx, scope, "expense", id)
+			if err != nil {
+				return err
+			}
+		}
 		links, err := queries.ExpenseReviewAttachments(ctx, q.ExpenseReviewAttachmentsParams{OrgID: org, ExpenseID: id})
 		if err != nil {
 			return err

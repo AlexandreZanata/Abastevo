@@ -26,7 +26,7 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
     attachments(controller, browser);
     if (!fuel) { el('notes').replaceChildren(); return; }
     el('heading').textContent = product(fuel.product) + ' · ' + money(fuel.paid) + ' · revisão ' + fuel.revision;
-    fields([['Data contábil', dayLabel(fuel.day)], ['Veículo', vehicle || 'Referência ' + fuel.asset.slice(-8)],
+    fields([['Viagem', fuel.linked ? 'Vínculo confirmado' : 'Sem vínculo confirmado'], ['Data contábil', dayLabel(fuel.day)], ['Veículo', vehicle || 'Referência ' + fuel.asset.slice(-8)],
       ['Quantidade', quantity(fuel.quantity, fuel.unit)], ['Valor pago', money(fuel.paid)], ['Sincronização', 'Recebido pelo servidor'],
       ['Análise', STATES[fuel.review]], ['Alertas', fuel.warnings.map(code => WARNING[code]).join('. ') || 'Nenhum informado'],
       ['Duplicidade', fuel.duplicate ? 'Possível duplicidade. A aprovação está bloqueada até a verificação.' : 'Sem suspeita pendente']]);

@@ -51,7 +51,8 @@ export function parseExpense(raw: unknown, id: string) {
   });
   const current = history.at(-1);
   check(current && current.version === item.version && current.state === item.review && equal(current, item));
-  return { ...item, history, attachments: parseReceipts(v.attachments) };
+  check(v.linked_to_trip === undefined || typeof v.linked_to_trip === 'boolean');
+  return { ...item, linked: v.linked_to_trip === true, history, attachments: parseReceipts(v.attachments) };
 }
 type Item = ReturnType<typeof row>;
 type Expense = ReturnType<typeof parseExpense>;

@@ -105,7 +105,7 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 		return created.MissionID
 	}
 	var first, reassigned string
-	correction := os.Getenv("EMP_TRIP021_BROWSER") == "correction"
+	correction := os.Getenv("EMP_TRIP021_BROWSER") == "correction" || os.Getenv("EMP_TRIP021_BROWSER") == "linked"
 	field := correction || os.Getenv("EMP_TRIP021_BROWSER") == "field"
 	review := field || os.Getenv("EMP_TRIP021_BROWSER") == "review"
 	web := review || os.Getenv("EMP_TRIP021_BROWSER") == "1"

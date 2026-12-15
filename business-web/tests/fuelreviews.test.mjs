@@ -166,3 +166,12 @@ test('A late acknowledgement cannot issue a follow-up read or display a result a
   assert.equal(c.state.message, '');
   assert.equal(c.retryable, false);
 });
+
+test('BUC-EMP-344: only a confirmed link is advertised, without exposing the trip', () => {
+  const data = first;
+  assert.equal(parseFuel(data, id).linked, false);
+  const scoped = parseFuel({...data, linked_to_trip:true, trip_id:uuid(37)},id);
+  assert.equal(scoped.linked,true);
+  assert.doesNotMatch(JSON.stringify(scoped),new RegExp(uuid(37)));
+  assert.throws(()=>parseFuel({...data,linked_to_trip:'true'},id));
+});
