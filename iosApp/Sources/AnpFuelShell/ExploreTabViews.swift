@@ -470,6 +470,7 @@ public struct StationDetailSheetView: View {
 public struct LocationPickerSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
+    @State private var showWeeks = false
     @State private var query = ""
     @State private var selectedState: BrazilianState?
     @State private var resolving = false
@@ -480,7 +481,7 @@ public struct LocationPickerSheetView: View {
         lookup?.cancel()
         resolving = false
         if viewModel.selectMunicipality(city) { dismiss() }
-        else { failure = String(localized: "anp.error.save") }
+        else { failure = viewModel.anpSurvey.displayWeek == nil ? nil : String(localized: "anp.error.save") }
     }
 
     public var body: some View {
@@ -504,6 +505,10 @@ public struct LocationPickerSheetView: View {
                     }
                     .buttonStyle(.bordered)
                     .disabled(resolving)
+                } else {
+                    Text(String(localized: "anp.week.no_downloads_full")).font(.footnote)
+                    Button(String(localized: "anp.week.picker")) { showWeeks = true }
+                        .buttonStyle(.borderedProminent)
                 }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.secondary) }
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -547,9 +552,11 @@ public struct LocationPickerSheetView: View {
                                 }
                             }
                         }
+                        .disabled(viewModel.anpSurvey.displayWeek == nil)
                     }
                 }
             }
+            .sheet(isPresented: $showWeeks) { WeekPickerSheetView(viewModel: viewModel) }
             .onDisappear { lookup?.cancel() }
             .navigationTitle(String(localized: "android.feed_choose_city"))
             .toolbar {

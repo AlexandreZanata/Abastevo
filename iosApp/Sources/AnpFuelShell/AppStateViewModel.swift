@@ -364,6 +364,11 @@ public final class AppStateViewModel: ObservableObject {
 
     @discardableResult
     public func selectMunicipality(_ city: Municipality) -> Bool {
+        guard let week = anpSurvey.displayWeek,
+              anpSurvey.service.store.averages(weekId: week.id)?.isEmpty == false else {
+            anpSurvey.reloadLocal()
+            return false
+        }
         var next = snapshot
         next.selectedMunicipalityCode = city.ibgeCode
         guard saveSelection(next) else { return false }

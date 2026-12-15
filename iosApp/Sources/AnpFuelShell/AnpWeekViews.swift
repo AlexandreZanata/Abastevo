@@ -23,6 +23,15 @@ struct AnpCityAverageCard: View {
                 .buttonStyle(.bordered)
             }
             AnpSyncStatusView(anp: anp)
+            if anp.needsStationDetail, let city = app.selectedMunicipality {
+                Button {
+                    anp.loadStationDetail(for: city)
+                } label: {
+                    Label(String(localized: "android.onboarding_action_sync_now"), systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.bordered)
+                .disabled(anp.isSyncing || anp.isLoadingCatalog || app.isOfflineSimulation)
+            }
             content
             HStack {
                 Button {

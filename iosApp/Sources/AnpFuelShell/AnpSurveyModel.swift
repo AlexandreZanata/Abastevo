@@ -35,6 +35,7 @@ public final class AnpSurveyModel: ObservableObject {
 
     let service: AnpSurveyService
     private weak var host: AppStateViewModel?
+    private var pendingDetail: (week: AnpSurveyWeekRef, city: Municipality)?
     private var syncTask: Task<Bool, Never>?
     private var stationsLoad: Task<Void, Never>?
     private var isEvaluatingPriceDrops = false
@@ -170,10 +171,19 @@ public final class AnpSurveyModel: ObservableObject {
                 self.catalog = entries
                 self.isLoadingCatalog = false
                 self.reloadState()
+                if let requested = self.pendingDetail {
+                    self.pendingDetail = nil
+                    guard self.displayWeek == requested.week, self.host?.selectedMunicipality == requested.city else { return }
+                    self.loadStationDetail(for: requested.city, refreshCatalog: false)
+                }
             } catch {
                 guard let self else { return }
                 self.isLoadingCatalog = false
                 self.catalogError = Self.message(for: error)
+                if self.pendingDetail != nil {
+                    self.pendingDetail = nil
+                    self.syncError = self.catalogError
+                }
             }
         }
     }
@@ -209,10 +219,23 @@ public final class AnpSurveyModel: ObservableObject {
         return await syncTask?.value == true
     }
 
-    func loadStationDetail(for city: Municipality) {
-        guard !isSyncing, host?.isOfflineSimulation == false,
-              let week = displayWeek, let entry = catalog.first(where: { $0.week == week }),
-              service.isCurrent(entry, scope: city.state) == nil else { return }
+    var needsStationDetail: Bool {
+        guard let city = host?.selectedMunicipality, let manifest = displayManifest else { return false }
+        return !manifest.hasStationData || manifest.stationScope != city.state
+    }
+
+    func loadStationDetail(for city: Municipality, refreshCatalog: Bool = true) {
+        guard !isSyncing, host?.isOfflineSimulation == false, host?.selectedMunicipality == city,
+              let week = displayWeek, needsStationDetail else { return }
+        guard let entry = catalog.first(where: { $0.week == week }) else {
+            guard refreshCatalog else {
+                syncError = String(localized: "anp.error.week")
+                return
+            }
+            pendingDetail = (week, city)
+            loadCatalog()
+            return
+        }
         runSync(entry, automatic: false, activateOnSuccess: false)
     }
 
