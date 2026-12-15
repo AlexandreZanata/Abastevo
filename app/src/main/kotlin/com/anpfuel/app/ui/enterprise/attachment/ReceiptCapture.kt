@@ -60,6 +60,7 @@ import com.anpfuel.domain.enterprise.attachment.AttachmentLabel
 import com.anpfuel.domain.enterprise.attachment.AttachmentLocalFailure
 import com.anpfuel.domain.enterprise.attachment.AttachmentRefusal
 import com.anpfuel.domain.enterprise.attachment.AttachmentView
+import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
 import com.anpfuel.domain.enterprise.attachment.LegibilityIssue
 import com.anpfuel.domain.enterprise.attachment.ReceiptMoneyReading
 import com.anpfuel.domain.enterprise.attachment.ReceiptMoneySuggestion
@@ -371,6 +372,13 @@ private fun previewOf(draft: ReceiptDraft): ImageBitmap? {
         while (maxOf(bounds.outWidth, bounds.outHeight) / (scale * 2) >= PREVIEW_SIDE) scale *= 2
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = scale })?.asImageBitmap()
     } catch (_: Exception) { null } finally { bytes.fill(0) }
+}
+
+/** A final record has nothing to resend. Its independent receipt bytes may still need delivery. */
+internal fun canSendRecord(status: EnterpriseSyncStatus, receipts: List<AttachmentView>): Boolean = when (status) {
+    EnterpriseSyncStatus.SAVED_ON_DEVICE, EnterpriseSyncStatus.SENDING, EnterpriseSyncStatus.SENT -> true
+    EnterpriseSyncStatus.ACCEPTED, EnterpriseSyncStatus.NEEDS_REVIEW -> receipts.any { !it.attachment.settled }
+    EnterpriseSyncStatus.REJECTED -> false
 }
 
 /** Each attachment of one record with its own label, never the record's (B-BR-EMP-454). */

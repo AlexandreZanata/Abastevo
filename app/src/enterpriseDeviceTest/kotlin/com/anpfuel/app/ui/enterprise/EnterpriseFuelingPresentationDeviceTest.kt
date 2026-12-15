@@ -164,6 +164,7 @@ class EnterpriseFuelingPresentationDeviceTest {
     @Test fun theCompanyDecisionHasItsOwnReasonAndKeepsTheAcceptedReceipt() {
         val accepted = state(accepted = true)
         val (calls, update) = render(accepted)
+        compose.onNodeWithTag("enterprise-fueling-send").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-fueling-review-refresh").performScrollTo().performClick()
         assertEquals(listOf(id(110)), calls.reviews)
         val returned = FuelingAuthorReview(id(110), FuelingReviewState.RETURNED, 1, 3,
@@ -186,6 +187,7 @@ class EnterpriseFuelingPresentationDeviceTest {
         compose.onNodeWithTag("enterprise-fueling-sync", useUnmergedTree = true).onChildren().assertAny(hasText("Aceito pela empresa", substring = true))
         compose.onNodeWithTag("enterprise-fueling-review").assertTextEquals("Revisão: aguardando aprovação")
         compose.onNodeWithTag("enterprise-fueling-receipt-0", useUnmergedTree = true).onChildren().assertAny(hasText("Foto 1: Enviando"))
+        compose.onNodeWithTag("enterprise-fueling-send").performScrollTo().assertIsEnabled()
         compose.onAllNodesWithText("Arquivo guardado pela empresa", substring = true).assertCountEquals(0)
     }
 

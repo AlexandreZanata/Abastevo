@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
+import com.anpfuel.app.ui.enterprise.attachment.canSendRecord
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
@@ -311,9 +312,12 @@ private fun Detail(view: ExpenseView, receipts: List<AttachmentView>, connected:
         Text(stringResource(payerText(latest?.payer ?: fact.payer)))
         Text(stringResource(R.string.enterprise_expenses_decided_by_company), style = MaterialTheme.typography.bodySmall)
         if (correction == null) Feedback(state, connected)
-        if (accepted && onReview != null) OutlinedButton(onClick = { onReview(fact.expenseId, null) }, enabled = connected && !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-review-refresh")) {
-            Text(stringResource(R.string.enterprise_trips_review_refresh))
+        if (accepted && onReview != null) {
+            val refresh = { onReview(fact.expenseId, null) }
+            val modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-review-refresh")
+            val label = stringResource(R.string.enterprise_trips_review_refresh)
+            if (correction == null) Button(onClick = refresh, enabled = connected && !busy, modifier = modifier) { Text(label) }
+            else OutlinedButton(onClick = refresh, enabled = connected && !busy, modifier = modifier) { Text(label) }
         }
         AttachmentRows(receipts, "enterprise-expense-receipt", if (captureEnabled) onReceipt else null)
         if (captureEnabled) OutlinedButton(onClick = onReceipt, enabled = !busy,
@@ -331,7 +335,7 @@ private fun Detail(view: ExpenseView, receipts: List<AttachmentView>, connected:
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-expense-resubmit")) {
                 Text(stringResource(R.string.enterprise_trips_review_resubmit))
             }
-        } else OutlinedButton(onClick = onSend, enabled = connected && !busy,
+        } else if (canSendRecord(view.sync, receipts)) OutlinedButton(onClick = onSend, enabled = connected && !busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-send")) {
             Text(stringResource(R.string.enterprise_expenses_send_now))
         }

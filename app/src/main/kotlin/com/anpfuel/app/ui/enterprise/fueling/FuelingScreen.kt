@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
+import com.anpfuel.app.ui.enterprise.attachment.canSendRecord
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
@@ -363,7 +364,7 @@ private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterpri
         }
         if (accepted && onReview != null) {
             if (state.reviewFailed != null) Notice(stringResource(R.string.enterprise_trips_review_unavailable))
-            OutlinedButton(onClick = { onReview(fact.fuelingId) }, enabled = connected && !busy,
+            Button(onClick = { onReview(fact.fuelingId) }, enabled = connected && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-review-refresh")) {
                 Text(stringResource(R.string.enterprise_trips_review_refresh))
             }
@@ -373,7 +374,7 @@ private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterpri
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-add-receipt")) {
             Text(stringResource(R.string.enterprise_fuelings_add_receipt))
         }
-        OutlinedButton(onClick = onSend, enabled = connected && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-send")) {
+        if (canSendRecord(view.sync, receipts)) OutlinedButton(onClick = onSend, enabled = connected && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-send")) {
             Text(stringResource(R.string.enterprise_fuelings_send_now))
         }
     }

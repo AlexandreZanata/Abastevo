@@ -107,6 +107,7 @@ class EnterpriseExpensePresentationDeviceTest {
         compose.onNodeWithTag("enterprise-expense-sync", useUnmergedTree = true).onChildren().assertAny(hasText("Aceito pela empresa", substring = true))
         compose.onNodeWithTag("enterprise-expense-review").assertTextEquals("Revisão: aguardando aprovação")
         compose.onNodeWithTag("enterprise-expense-receipt-0", useUnmergedTree = true).onChildren().assertAny(hasText("Foto 1: Enviando"))
+        compose.onNodeWithTag("enterprise-expense-send").performScrollTo().assertIsEnabled()
         compose.onAllNodesWithText("Arquivo guardado pela empresa", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("válid", substring = true, ignoreCase = true).assertCountEquals(0)
         update(state(ack = ack("REJECTED", "FORBIDDEN")))
@@ -117,6 +118,7 @@ class EnterpriseExpensePresentationDeviceTest {
     @Test fun aReturnShowsTheReasonPrefillsTheCorrectionAndAnApprovalHidesIt() {
         val accepted = state(ack())
         val (calls, update) = render(accepted)
+        compose.onNodeWithTag("enterprise-expense-send").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-expense-review-refresh").performScrollTo().performClick()
         assertEquals(id(110), calls.reviews.single().first)
         assertNull(calls.reviews.single().second)
