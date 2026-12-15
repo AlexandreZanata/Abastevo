@@ -90,6 +90,17 @@ internal fun CommunityFeedContent(state: CommunityFeedUiState, darkTheme: Boolea
     onNavigate: (String) -> Unit, onFuel: (FuelProduct) -> Unit, onSort: (FeedSort) -> Unit,
     onRefresh: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
     var showRules by remember { mutableStateOf(false) }
+    var showDrivers by rememberSaveable { mutableStateOf(false) }
+    if (showDrivers) {
+        CommunityDriversDialog(
+            city = state.city,
+            onClose = { showDrivers = false },
+            onNavigate = { route ->
+                showDrivers = false
+                onNavigate(route)
+            },
+        )
+    }
     AnpScaffold(modifier = modifier.fillMaxSize(), topBar = {
         AbastevoHeader(
             onNotificationsClick = { onNavigate(Routes.NOTIFICATIONS) },
@@ -108,6 +119,13 @@ internal fun CommunityFeedContent(state: CommunityFeedUiState, darkTheme: Boolea
             }
             if (state.forumEnabled) item {
                 ForumCommunityCard(onExplore = { onNavigate(Routes.FORUM_FEED) })
+            }
+            item {
+                OutlinedButton(onClick = { showDrivers = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.EmojiEvents, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.drivers_ranking))
+                }
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
