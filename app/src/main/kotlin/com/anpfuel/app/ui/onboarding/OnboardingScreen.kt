@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.accessibility.headingSemantics
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
@@ -75,8 +76,6 @@ import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
 import com.anpfuel.app.ui.weekpicker.WeekPickerConfirmDialog
-import com.anpfuel.app.ui.weekpicker.WeekPickerContent
-import com.anpfuel.app.ui.weekpicker.WeekPickerUiState
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeek
 import java.time.LocalDate
@@ -180,6 +179,8 @@ internal fun OnboardingContent(
     BackHandler(enabled = uiState.step == OnboardingStep.INTRO && uiState.pageIndex > 0) {
         onPreviousPage()
     }
+    val canLeavePicker = uiState.step == OnboardingStep.WEEK_PICKER
+    BackHandler(enabled = canLeavePicker, onBack = onBackToIntro)
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -205,7 +206,7 @@ internal fun OnboardingContent(
                         Text(text = stringResource(titleRes))
                     }
                 },
-                onNavigateUp = if (uiState.step == OnboardingStep.WEEK_PICKER && !uiState.isLoadingCatalog) {
+                onNavigateUp = if (canLeavePicker) {
                     onBackToIntro
                 } else {
                     null
@@ -220,24 +221,24 @@ internal fun OnboardingContent(
     ) { innerPadding ->
         when (uiState.step) {
             OnboardingStep.SYNCING -> {
-                LoadingState(
-                    message = stringResource(R.string.sync_progress_discovering),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                )
+                val week = uiState.pendingWeekSelection?.surveyWeek
+                Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+                    LoadingState(
+                        message = week?.let {
+                            stringResource(
+                                R.string.onboarding_setup_import,
+                                SurveyWeekFormatter.formatRangeCompact(it, LocalConfiguration.current.locales[0]),
+                            )
+                        },
+                        modifier = Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    )
+                }
             }
 
             OnboardingStep.WEEK_PICKER -> {
-                WeekPickerContent(
-                    uiState = WeekPickerUiState(
-                        catalog = uiState.catalog,
-                        isLoadingCatalog = uiState.isLoadingCatalog,
-                        catalogError = uiState.catalogError,
-                        syncError = uiState.error,
-                        showSkipAction = true,
-                    ),
-                    onUseLatestWeek = onUseLatestWeekAndSync,
+                FirstSurveyStep(
+                    state = uiState,
+                    onUseLatest = onUseLatestWeekAndSync,
                     onSelectWeek = onSelectWeek,
                     onRetryCatalog = onRetryCatalog,
                     onRetrySync = onRetrySync,
@@ -265,6 +266,7 @@ internal fun OnboardingContent(
 
             OnboardingStep.LOCATION_PROMPT -> {
                 LocationPromptStep(
+                    surveyWeek = uiState.pendingWeekSelection?.surveyWeek,
                     isResolvingLocation = uiState.isResolvingLocation,
                     onUseDeviceLocation = onUseDeviceLocation,
                     onChooseManualLocation = onChooseManualLocation,

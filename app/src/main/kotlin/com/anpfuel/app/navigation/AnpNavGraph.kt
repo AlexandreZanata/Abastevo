@@ -55,6 +55,22 @@ import com.anpfuel.app.ui.vehicle.VehicleScreen
 import com.anpfuel.app.ui.weekpicker.WeekPickerRoute
 import com.anpfuel.app.viewmodel.AppStartViewModel
 
+/** Keep Home under the picker so saving, Back and Explore cannot reveal onboarding. */
+internal fun NavHostController.openFirstCityPicker() {
+    navigate(Routes.HOME) {
+        popUpTo(Routes.ONBOARDING) { inclusive = true }
+        launchSingleTop = true
+    }
+    navigate(Routes.LOCATION) { launchSingleTop = true }
+}
+
+internal fun NavHostController.returnHomeAfterCitySelection() {
+    navigate(Routes.HOME) {
+        popUpTo(Routes.HOME) { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
 @Composable
 fun AnpAppNavHost(
     navController: NavHostController,
@@ -203,11 +219,7 @@ fun AnpNavGraph(
                         popUpTo(Routes.ONBOARDING) { inclusive = true }
                     }
                 },
-                onNavigateToLocation = {
-                    navController.navigate(Routes.LOCATION) {
-                        popUpTo(Routes.ONBOARDING) { inclusive = true }
-                    }
-                },
+                onNavigateToLocation = navController::openFirstCityPicker,
             )
         }
         composable(Routes.HOME) {
@@ -371,12 +383,7 @@ fun AnpNavGraph(
         composable(Routes.LOCATION) {
             LocationPickerScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToHome = {
-                    navController.navigate(Routes.HOME) {
-                        popUpTo(Routes.HOME) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                },
+                onNavigateToHome = navController::returnHomeAfterCitySelection,
             )
         }
         composable(Routes.HISTORY) {

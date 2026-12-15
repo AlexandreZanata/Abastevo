@@ -1,7 +1,9 @@
 package com.anpfuel.app.ui.onboarding
 
 import app.cash.turbine.test
+import com.anpfuel.app.location.DeviceCityFollowGate
 import com.anpfuel.app.location.LocationPermissionHandler
+import com.anpfuel.application.error.AppError
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
 import com.anpfuel.application.usecase.location.SelectLocationResult
@@ -15,6 +17,7 @@ import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogUseCase
 import com.anpfuel.application.usecase.sync.SyncPriceTablesResult
 import com.anpfuel.domain.event.CitySelected
 import com.anpfuel.domain.event.SyncJobOutcome
+import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.model.ReverseGeocodeResult
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.model.UserPreferences
@@ -31,10 +34,12 @@ import io.mockk.mockk
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
@@ -56,6 +61,7 @@ class OnboardingViewModelTest {
     private val resolveDeviceLocationUseCase = mockk<ResolveDeviceLocationUseCase>()
     private val locationPermissionHandler = mockk<LocationPermissionHandler>()
     private val userPreferencesRepository = mockk<UserPreferencesRepository>()
+    private val gate = DeviceCityFollowGate()
 
     private lateinit var viewModel: OnboardingViewModel
 
@@ -79,6 +85,7 @@ class OnboardingViewModelTest {
             resolveDeviceLocationUseCase = resolveDeviceLocationUseCase,
             locationPermissionHandler = locationPermissionHandler,
             userPreferencesRepository = userPreferencesRepository,
+            cityFollowGate = gate,
         )
         coEvery { completeLocationPromptUseCase.invoke() } returns Unit
         coEvery { discoverSurveyWeekCatalogUseCase() } returns DiscoverSurveyWeekCatalogOutcome.Success(
@@ -136,6 +143,102 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun firstRunOffersADatedChoiceBeforeDownloadingEvenWhenAutomaticUpdatesAreOn() = runTest {
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences()
+        stubSyncCompletion()
+        loadWeekPickerCatalog()
+        assertEquals(OnboardingStep.WEEK_PICKER, viewModel.uiState.value.step)
+        coVerify(exactly = 0) { onboardingSelectWeekAndSyncUseCase(any(), any()) }
+
+        viewModel.useLatestWeekAndSync()
+        viewModel.useLatestWeekAndSync()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { onboardingSelectWeekAndSyncUseCase(catalogEntry, SurveyWeekSelectionMode.LATEST) }
+        assertEquals(OnboardingStep.LOCATION_PROMPT, viewModel.uiState.value.step)
+        assertEquals(surveyWeek, viewModel.uiState.value.pendingWeekSelection?.surveyWeek)
+    }
+
+    @Test
+    fun earlierWeekRequiresConfirmationAndRetryKeepsTheChosenWeek() = runTest {
+        val older = SurveyWeekCatalogEntry.create(
+            surveyWeek = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06"),
+            summaryUrl = "https://example.com/may.xlsx",
+            stationUrl = "https://example.com/stations-may.xlsx",
+            publishedAt = LocalDate.parse("2026-06-05"),
+        )
+        coEvery { discoverSurveyWeekCatalogUseCase() } returns
+            DiscoverSurveyWeekCatalogOutcome.Success(listOf(catalogEntry, older))
+        coEvery { onboardingSelectWeekAndSyncUseCase(older, SurveyWeekSelectionMode.SPECIFIC) } returnsMany listOf(
+            OnboardingSelectWeekAndSyncResult.SyncFailed(AppError.SyncNetworkError),
+            OnboardingSelectWeekAndSyncResult.Completed(
+                SyncPriceTablesResult(outcome = SyncJobOutcome.SUCCESS),
+                CompleteOnboardingResult.Completed,
+            ),
+        )
+        loadWeekPickerCatalog()
+        viewModel.selectWeekAndSync(older)
+        assertEquals(older, viewModel.uiState.value.pendingConfirmation)
+        viewModel.dismissPendingConfirmation()
+        coVerify(exactly = 0) { onboardingSelectWeekAndSyncUseCase(any(), any()) }
+        viewModel.selectWeekAndSync(older)
+        viewModel.confirmPendingWeek()
+        advanceUntilIdle()
+        assertEquals(OnboardingStep.WEEK_PICKER, viewModel.uiState.value.step)
+        viewModel.retrySync()
+        viewModel.retrySync()
+        advanceUntilIdle()
+        coVerify(exactly = 2) { onboardingSelectWeekAndSyncUseCase(older, SurveyWeekSelectionMode.SPECIFIC) }
+        assertEquals(OnboardingStep.LOCATION_PROMPT, viewModel.uiState.value.step)
+        assertEquals(older, viewModel.uiState.value.pendingWeekSelection)
+    }
+
+    @Test
+    fun discoveryFailureOffersRetryInsteadOfCrashingBeforeTheCityStep() = runTest {
+        coEvery { discoverSurveyWeekCatalogUseCase() } throws DomainException("BR-001")
+        loadWeekPickerCatalog()
+        assertEquals(AppError.SyncParseError, viewModel.uiState.value.catalogError)
+        assertFalse(viewModel.uiState.value.isLoadingCatalog)
+        coEvery { discoverSurveyWeekCatalogUseCase() } returns DiscoverSurveyWeekCatalogOutcome.Success(listOf(catalogEntry))
+        viewModel.retryCatalogDiscovery()
+        advanceUntilIdle()
+        assertEquals(null, viewModel.uiState.value.catalogError)
+        assertEquals(listOf(catalogEntry), viewModel.uiState.value.catalog)
+    }
+
+    @Test
+    fun skippingSlowDiscoveryCancelsItWithoutStartingAnImportOrPrompt() = runTest {
+        var cancelled = false
+        coEvery { discoverSurveyWeekCatalogUseCase() } coAnswers {
+            try { awaitCancellation() } finally { cancelled = true }
+        }
+        coEvery { completeOnboardingUseCase.skipSync() } returns CompleteOnboardingResult.Skipped
+        viewModel.navigation.test {
+            viewModel.proceedToWeekPicker()
+            runCurrent()
+            viewModel.skipSync()
+            viewModel.skipSync()
+            assertEquals(OnboardingNavigation.ToHome, awaitItem())
+            advanceUntilIdle()
+            expectNoEvents()
+        }
+        assertTrue(cancelled)
+        assertFalse(gate.claimPermissionPrompt())
+        coVerify(exactly = 1) { completeOnboardingUseCase.skipSync() }
+        coVerify(exactly = 0) { onboardingSelectWeekAndSyncUseCase(any(), any()) }
+    }
+
+    @Test
+    fun leavingTheWeekPickerDropsAnyStaleSelection() = runTest {
+        loadWeekPickerCatalog()
+        viewModel.backToIntro()
+        viewModel.useLatestWeekAndSync()
+        advanceUntilIdle()
+        coVerify(exactly = 0) { onboardingSelectWeekAndSyncUseCase(any(), any()) }
+        assertTrue(viewModel.uiState.value.catalog.isEmpty())
+        assertEquals(OnboardingStep.INTRO, viewModel.uiState.value.step)
+    }
+
+    @Test
     fun skippingTheFreeTourAndSyncOpensHomeWithoutPermissionsOrDownloads() = runTest {
         coEvery { completeOnboardingUseCase.skipSync() } returns CompleteOnboardingResult.Skipped
         viewModel.navigation.test {
@@ -165,12 +268,9 @@ class OnboardingViewModelTest {
     @Test
     fun showsLocationPromptAfterSyncWhenNoMunicipalityAndPromptNotCompleted() = runTest {
         stubSyncCompletion()
-        coEvery { userPreferencesRepository.getPreferences() } returnsMany listOf(
-            UserPreferences(autoDownloadLatestWeek = false),
-            UserPreferences(
-                onboardingCompleted = true,
-                locationPromptCompleted = false,
-            ),
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(
+            onboardingCompleted = true,
+            locationPromptCompleted = false,
         )
         loadWeekPickerCatalog()
 
@@ -183,13 +283,10 @@ class OnboardingViewModelTest {
     @Test
     fun navigatesToHomeAfterSyncWhenMunicipalityAlreadySet() = runTest {
         stubSyncCompletion()
-        coEvery { userPreferencesRepository.getPreferences() } returnsMany listOf(
-            UserPreferences(autoDownloadLatestWeek = false),
-            UserPreferences(
-                onboardingCompleted = true,
-                preferredState = BrazilianState.PARANA,
-                preferredMunicipality = "CURITIBA",
-            ),
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(
+            onboardingCompleted = true,
+            preferredState = BrazilianState.PARANA,
+            preferredMunicipality = "CURITIBA",
         )
         loadWeekPickerCatalog()
 
@@ -202,12 +299,9 @@ class OnboardingViewModelTest {
     @Test
     fun navigatesToLocationWhenPromptAlreadyCompleted() = runTest {
         stubSyncCompletion()
-        coEvery { userPreferencesRepository.getPreferences() } returnsMany listOf(
-            UserPreferences(autoDownloadLatestWeek = false),
-            UserPreferences(
-                onboardingCompleted = true,
-                locationPromptCompleted = true,
-            ),
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(
+            onboardingCompleted = true,
+            locationPromptCompleted = true,
         )
         loadWeekPickerCatalog()
 
@@ -221,9 +315,13 @@ class OnboardingViewModelTest {
     fun chooseManualLocationCompletesPromptAndNavigatesToLocationPicker() = runTest {
         viewModel.navigation.test {
             viewModel.onChooseManualLocation()
+            viewModel.onChooseManualLocation()
             assertEquals(OnboardingNavigation.ToLocation, awaitItem())
+            advanceUntilIdle()
+            expectNoEvents()
         }
 
+        assertFalse(gate.claimPermissionPrompt())
         coVerify(exactly = 1) { completeLocationPromptUseCase.invoke() }
     }
 
