@@ -212,7 +212,7 @@ struct EvCompatibilityBadge: View {
         case .compatible:
             Label(String(localized: "android.charging_explore_compatible"), systemImage: "checkmark.circle")
                 .font(.caption2)
-                .foregroundStyle(AbastevoTheme.accentLight)
+                .foregroundStyle(Color.accentColor)
         case .unknown:
             Label(String(localized: "android.charging_explore_unknown_compat"), systemImage: "questionmark.circle")
                 .font(.caption2)

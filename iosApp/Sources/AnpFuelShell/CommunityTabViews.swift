@@ -73,7 +73,7 @@ public struct CommunityRootView: View {
             HStack(spacing: 12) {
                 Image(systemName: "camera.viewfinder")
                     .font(.system(size: 32))
-                    .foregroundStyle(AbastevoTheme.accentLight)
+                    .foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(String(localized: "android.home_hero_contribute"))
                         .font(.headline)
@@ -190,7 +190,7 @@ public struct CommunityRootView: View {
                                     if obs.hasPhotoEvidence {
                                         Label(String(localized: "community.with_photo"), systemImage: "photo")
                                             .font(.caption2)
-                                            .foregroundStyle(AbastevoTheme.accentLight)
+                                            .foregroundStyle(Color.accentColor)
                                     }
                                 }
                             }

@@ -244,7 +244,7 @@ public struct CommunitySafetyNoticeLine: View {
     public var body: some View {
         if let notice = model.notice {
             Text(notice.label)
-                .foregroundStyle(AbastevoTheme.accentLight)
+                .foregroundStyle(Color.accentColor)
                 .font(.footnote)
         }
     }
@@ -297,7 +297,7 @@ struct CommunityBlockedUsersSection: View {
             if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
             if case .unblocked? = model.notice {
                 Text(String(localized: "android.blocked_users_unblocked"))
-                    .foregroundStyle(AbastevoTheme.accentLight)
+                    .foregroundStyle(Color.accentColor)
             }
         }
         .task(id: model.ownerGeneration) { await model.refreshBlockedUsers() }

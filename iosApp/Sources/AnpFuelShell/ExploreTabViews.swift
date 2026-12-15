@@ -315,7 +315,7 @@ public struct ExploreRootView: View {
                     if let promo = station.ownerPromotionText {
                         Text(promo)
                             .font(.caption2.bold())
-                            .foregroundStyle(AbastevoTheme.accentLight)
+                            .foregroundStyle(Color.accentColor)
                     }
                 }
                 Spacer()
@@ -454,7 +454,7 @@ public struct StationDetailSheetView: View {
             if let promotion = displayStation.ownerPromotionText {
                 Text(String(localized: "station.price.promotion", defaultValue: "Reported promotion: \(promotion)"))
                     .font(.caption.bold())
-                    .foregroundStyle(AbastevoTheme.accentLight)
+                    .foregroundStyle(Color.accentColor)
             }
             if state == .unavailable || state == .notFound {
                 Text(state == .notFound ? String(localized: "station.dossier.not_found")
@@ -568,7 +568,7 @@ public struct LocationPickerSheetView: View {
                                 Spacer()
                                 if city.ibgeCode == viewModel.selectedMunicipality?.ibgeCode {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(AbastevoTheme.accentLight)
+                                        .foregroundStyle(Color.accentColor)
                                 }
                             }
                         }

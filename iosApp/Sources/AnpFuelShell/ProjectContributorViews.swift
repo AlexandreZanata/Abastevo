@@ -56,6 +56,7 @@ public struct ContributorsSheetView: View {
                 }
             }
             .navigationTitle(String(localized: "android.contributors_screen_title"))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.feed_close")) { dismiss() }

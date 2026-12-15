@@ -48,7 +48,7 @@ public struct ProfileRootView: View {
                 HStack {
                     Image(systemName: "person.crop.circle.fill")
                         .font(.largeTitle)
-                        .foregroundStyle(AbastevoTheme.accentLight)
+                        .foregroundStyle(Color.accentColor)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(alias).font(.headline)
                         Text(String(localized: "android.account_screen_title"))
@@ -169,7 +169,7 @@ public struct ProfileRootView: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
-                    .foregroundStyle(AbastevoTheme.accentLight)
+                    .foregroundStyle(Color.accentColor)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.subheadline.weight(.semibold))
@@ -348,7 +348,7 @@ public struct DriverHubSheetView: View {
                     if let active = activeShift {
                         Text(String(localized: "driver.active_shift", defaultValue: "Shift in progress · Starting odometer \(active.startOdometerKm.formatted()) km"))
                             .font(.headline)
-                            .foregroundStyle(AbastevoTheme.accentLight)
+                            .foregroundStyle(Color.accentColor)
                         if let started = formattedDate(active.startedAtLabel) {
                             Text(String(localized: "driver.started", defaultValue: "Started \(started)")).foregroundStyle(.secondary)
                         }
@@ -550,7 +550,7 @@ public struct ArcadeGamesSheetView: View {
                                     }
                                     if gameState.pickupLane == laneIdx {
                                         Image(systemName: "fuelpump.fill")
-                                            .foregroundStyle(AbastevoTheme.accentLight)
+                                            .foregroundStyle(Color.accentColor)
                                             .offset(y: CGFloat(gameState.pickupProgress * 110))
                                     }
                                     Spacer()
@@ -817,8 +817,7 @@ private struct SurveySettingsSections: View {
     private var busy: Bool { survey.isSyncing || survey.isLoadingCatalog }
 
     var body: some View {
-        Section(String(localized: "android.settings_sync_section")) {
-            AnpSyncStatusView(anp: survey, showVerification: true)
+        Section {
             Button {
                 Task { await survey.manualSync() }
             } label: {
@@ -831,6 +830,10 @@ private struct SurveySettingsSections: View {
                 Label(String(localized: "android.settings_change_survey_week"), systemImage: "calendar")
             }
             .disabled(busy)
+        } header: {
+            Text(String(localized: "android.settings_sync_section"))
+        } footer: {
+            AnpSyncStatusView(anp: survey, showVerification: true)
         }
         Section(String(localized: "android.settings_preferences_section")) {
             Toggle(String(localized: "android.settings_sync_station_detail"), isOn: choice(\.syncStations))

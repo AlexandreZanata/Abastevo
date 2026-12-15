@@ -247,7 +247,7 @@ struct AnpSyncStatusView: View {
             if let notice = anp.notice {
                 Text(noticeText(notice))
                     .font(.caption)
-                    .foregroundStyle(AbastevoTheme.accentLight)
+                    .foregroundStyle(Color.accentColor)
             }
             if let error = anp.syncError, !anp.isSyncing {
                 Text(error)
@@ -331,7 +331,7 @@ struct AnpWeekPickerContent: View {
 
     var body: some View {
         List {
-            Section(String(localized: "anp.week.active")) {
+            Section {
                 if let week = anp.displayWeek {
                     Text(AnpWeekText.range(week)).font(.headline)
                     Text(activeWeekStatus)
@@ -340,7 +340,6 @@ struct AnpWeekPickerContent: View {
                 } else {
                     Text(String(localized: "anp.week.no_downloads")).foregroundStyle(.secondary)
                 }
-                AnpSyncStatusView(anp: anp, showVerification: true)
                 if let latest = anp.catalog.first {
                     Button(String(localized: "anp.week.use_latest", defaultValue: "Use the latest week (\(AnpWeekText.compact(latest.week)))")) { anp.select(latest) }
                         .disabled(anp.isSyncing)
@@ -350,6 +349,10 @@ struct AnpWeekPickerContent: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
+            } header: {
+                Text(String(localized: "anp.week.active"))
+            } footer: {
+                AnpSyncStatusView(anp: anp, showVerification: true)
             }
 
             if !anp.manifests.isEmpty {
@@ -442,7 +445,7 @@ struct AnpWeekPickerContent: View {
                 }
                 Spacer()
                 if active {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(AbastevoTheme.accentLight)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
                 }
             }
         }
@@ -469,7 +472,7 @@ struct AnpWeekPickerContent: View {
                 } else if downloaded != nil {
                     Label(String(localized: "android.week_picker_downloaded_tag"), systemImage: "checkmark.circle")
                         .font(.caption)
-                        .foregroundStyle(AbastevoTheme.accentLight)
+                        .foregroundStyle(Color.accentColor)
                 }
             }
             if let note = entry.operationalNote {

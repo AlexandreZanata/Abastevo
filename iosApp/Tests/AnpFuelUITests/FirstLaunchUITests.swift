@@ -75,7 +75,7 @@ final class FirstLaunchUITests: XCTestCase {
             XCTAssertTrue(tab.waitForExistence(timeout: 20), key)
             tab.tap()
             dismissSystemAlert()
-            XCTAssertTrue(tab.waitForExistence(timeout: 10), key)
+            XCTAssertTrue(tabButton(key, in: app).isSelected, key)
             capture(app, "\(index + 4)-\(key)")
             guard key != "map" else { continue }
             for part in ["b", "c"] {
@@ -97,11 +97,11 @@ final class FirstLaunchUITests: XCTestCase {
         return value
     }
 
-    /// The header also has a Profile button, so take the lowest match: the tab bar.
+    /// The header has a Profile button and Explore has a Community segment; the tab bar is the lowest match.
     @MainActor
     private func tabButton(_ key: String, in app: XCUIApplication) -> XCUIElement {
         let matches = app.buttons.matching(identifier: text("android.nav_\(key)"))
-        return matches.element(boundBy: max(0, matches.count - 1))
+        return matches.allElementsBoundByIndex.max { $0.frame.midY < $1.frame.midY } ?? matches.firstMatch
     }
 
     @MainActor

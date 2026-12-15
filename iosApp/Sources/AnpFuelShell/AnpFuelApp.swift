@@ -31,11 +31,11 @@ public struct AbastevoRootView: View {
     public var body: some View {
         Group {
             if !viewModel.hasAcceptedTerms {
-                TermsGateView(viewModel: viewModel)
+                TermsGateView(viewModel: viewModel).statusBarStrip()
             } else {
                 Group {
                     if !viewModel.snapshot.onboardingCompleted && !viewModel.skippedSetup {
-                        OnboardingFlowView(viewModel: viewModel)
+                        OnboardingFlowView(viewModel: viewModel).statusBarStrip()
                     } else {
                         mainFourTabShell
                     }
@@ -217,5 +217,12 @@ struct TankFillView: View {
             }
         }
         .padding()
+    }
+}
+
+private extension View {
+    /// The clock is always light, so every full screen starts with the brand's black band.
+    func statusBarStrip() -> some View {
+        overlay(alignment: .top) { AbastevoTheme.ink.ignoresSafeArea(edges: .top).frame(height: 0) }
     }
 }
