@@ -320,6 +320,10 @@ public struct AnpPreferences: Codable, Equatable, Sendable {
     public var showHistory = true
     public var retentionWeeks: Int?
 
+    /// Same choices and default as Android's station detail retention (BR-013).
+    public static let retentionOptions = [4, 8, 12, 24]
+    public var stationRetention: Int { max(1, retentionWeeks ?? 12) }
+
     public init() {}
 
     public func scope(_ cityState: BrazilianState?, explicitDetail: Bool) -> BrazilianState? {

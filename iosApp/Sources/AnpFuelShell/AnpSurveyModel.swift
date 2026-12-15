@@ -295,6 +295,31 @@ public final class AnpSurveyModel: ObservableObject {
         reloadLocal()
     }
 
+    /// Android `CacheClearScope.STATION_DETAIL_ONLY`: retention only, never the municipal averages.
+    func applyStationRetention() -> Bool {
+        do {
+            try service.store.applyStationRetention(weeks: preferences.stationRetention, displayed: displayWeek?.id)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func clearStationCache() -> Bool {
+        guard !isSyncing else { return false }
+        let applied = applyStationRetention()
+        reloadLocal()
+        return applied
+    }
+
+    func deleteAllWeeks() -> Bool {
+        guard !isSyncing else { return false }
+        clearMessages()
+        let removed = (try? service.store.deleteAllWeeks()) != nil
+        reloadLocal()
+        return removed
+    }
+
     public func cancelSync() {
         syncTask?.cancel()
     }
@@ -413,6 +438,7 @@ public final class AnpSurveyModel: ObservableObject {
                 if activateOnSuccess, !sameSelection, !self.setActiveWeek(entry.week.id, followsLatest: latest) {
                     return false
                 }
+                if outcome.manifest.hasStationData { _ = self.applyStationRetention() }
                 self.reloadLocal()
                 if manualLatest {
                     self.showManualResult(outcome)

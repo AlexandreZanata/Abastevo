@@ -803,6 +803,8 @@ private struct SurveySettingsSections: View {
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var survey: AnpSurveyModel
     @State private var failed = false
+    @State private var cleanupFailed = false
+    @State private var confirmClearAll = false
 
     private var busy: Bool { survey.isSyncing || survey.isLoadingCatalog }
 
@@ -827,12 +829,47 @@ private struct SurveySettingsSections: View {
             Toggle(String(localized: "android.settings_auto_download_latest_week"), isOn: choice(\.autoDownloadLatest))
             Toggle(String(localized: "android.settings_sync_wifi_only"), isOn: choice(\.wifiOnly))
             Toggle(String(localized: "android.settings_show_price_history"), isOn: choice(\.showHistory))
+            Picker(String(localized: "android.settings_retention_weeks"), selection: retention) {
+                ForEach(AnpPreferences.retentionOptions, id: \.self) { weeks in
+                    Text(String(format: String(localized: "android.settings_retention_weeks_option"), weeks)).tag(weeks)
+                }
+            }
             if failed { Text(String(localized: "anp.error.save")).foregroundStyle(.secondary) }
         }
         .disabled(busy)
+        Section(String(localized: "android.settings_storage_usage")) {
+            LabeledContent(String(localized: "android.settings_storage_week_count"), value: survey.manifests.count.formatted())
+            LabeledContent(String(localized: "android.settings_storage_summary_rows"), value: rows(\.averageRowCount))
+            LabeledContent(String(localized: "android.settings_storage_station_rows"), value: rows(\.stationRowCount))
+            Button(String(localized: "android.settings_clear_station_cache")) {
+                cleanupFailed = !survey.clearStationCache()
+            }
+            .frame(minHeight: 44)
+            Button(String(localized: "android.settings_clear_all_cache"), role: .destructive) { confirmClearAll = true }
+                .frame(minHeight: 44)
+            if cleanupFailed { Text(String(localized: "anp.error.save")).foregroundStyle(.secondary) }
+        }
+        .disabled(busy)
+        .alert(String(localized: "android.settings_clear_all_cache"), isPresented: $confirmClearAll) {
+            Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            Button(String(localized: "android.settings_clear_cache_confirm_action"), role: .destructive) {
+                cleanupFailed = !app.clearImportedSurveys()
+            }
+        } message: {
+            Text(String(localized: "android.settings_clear_cache_confirm"))
+        }
     }
 
-    private func choice(_ key: WritableKeyPath<AnpPreferences, Bool>) -> Binding<Bool> {
+    private func rows(_ key: KeyPath<AnpWeekManifest, Int>) -> String {
+        survey.manifests.reduce(0) { $0 + $1[keyPath: key] }.formatted()
+    }
+
+    private var retention: Binding<Int> {
+        let saved = choice(\.retentionWeeks)
+        return Binding(get: { app.snapshot.surveyPreferences.stationRetention }, set: { saved.wrappedValue = $0 })
+    }
+
+    private func choice<Value>(_ key: WritableKeyPath<AnpPreferences, Value>) -> Binding<Value> {
         Binding(
             get: { app.snapshot.surveyPreferences[keyPath: key] },
             set: { value in

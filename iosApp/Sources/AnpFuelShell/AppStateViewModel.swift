@@ -1615,6 +1615,24 @@ public final class AppStateViewModel: ObservableObject {
         }
     }
 
+    /// Android `CacheClearScope.ALL`: drop the imported surveys and return to the introduction.
+    /// The account, vehicles, records and pending contributions stay.
+    func clearImportedSurveys() -> Bool {
+        guard !anpSurvey.isSyncing else { return false }
+        var next = snapshot
+        next.onboardingCompleted = false
+        next.selectedMunicipalityCode = ""
+        next.selectedWeekId = ""
+        next.followsLatestSurvey = nil
+        guard saveSelection(next) else { return false }
+        let removed = anpSurvey.deleteAllWeeks()
+        reloadCityData()
+        guard removed else { return false }
+        activeSheet = nil
+        skippedSetup = false
+        return true
+    }
+
     public func clearOfflineCache() {
         identity.discardCapture()
         personalInbox.purge()

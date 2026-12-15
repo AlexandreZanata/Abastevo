@@ -59,6 +59,18 @@ public struct AnpWeekManifest: Codable, Equatable, Identifiable, Sendable {
 
     /// Bytes kept on the device for this week.
     public var storedBytes: Int64 { averagesFileBytes + (stationsFileBytes ?? 0) }
+
+    func withoutStations() -> AnpWeekManifest {
+        AnpWeekManifest(
+            week: week, summarySource: summarySource, stationSource: nil, stationScope: nil,
+            averageRowCount: averageRowCount, stationRowCount: 0,
+            quarantinedRowCount: quarantinedRowCount - (stationQuarantineCount ?? 0),
+            averagesFileSha256: averagesFileSha256, averagesFileBytes: averagesFileBytes,
+            stationsFileSha256: nil, stationsFileBytes: nil,
+            downloadedAtEpochSeconds: downloadedAtEpochSeconds, publishedOnIso: publishedOnIso,
+            operationalNote: operationalNote
+        )
+    }
 }
 
 public struct AnpManualVerification: Codable, Equatable, Sendable {
@@ -321,14 +333,47 @@ public final class AnpDownloadStore: @unchecked Sendable {
         dropLocked(weekId: weekId)
     }
 
-    public func deleteAllWeeks() {
+    /// BR-013: keep station rows for the newest weeks that have them. Municipal averages stay.
+    /// The manifests are committed before any file goes, so an interruption never leaves a
+    /// week pointing at a missing file. The week on screen keeps its detail.
+    @discardableResult
+    public func applyStationRetention(weeks: Int, displayed: String? = nil) throws -> Int {
         lock.lock()
         defer { lock.unlock() }
         var state = readStateLocked()
-        for manifest in state.manifests { removeFilesLocked(weekId: manifest.week.id) }
+        let expired = state.manifests.filter { $0.stationsFileSha256 != nil }
+            .sorted { $0.week > $1.week }
+            .dropFirst(max(1, weeks))
+            .map(\.week.id)
+            .filter { $0 != displayed }
+        guard !expired.isEmpty else { return 0 }
+        state.manifests = state.manifests.map { expired.contains($0.week.id) ? $0.withoutStations() : $0 }
+        do {
+            try write(JSONEncoder().encode(state), to: stateUrl())
+        } catch {
+            throw AnpStoreError.writeFailed
+        }
+        for weekId in expired {
+            try? FileManager.default.removeItem(at: stationsUrl(weekId))
+            try? FileManager.default.removeItem(at: stationsUrl(weekId, alternate: true))
+        }
+        return expired.count
+    }
+
+    /// Removes every downloaded survey. The catalog check date and alert history stay.
+    public func deleteAllWeeks() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        var state = readStateLocked()
+        let weekIds = state.manifests.map(\.week.id)
         state.manifests.removeAll()
         state.verification = nil
-        writeStateLocked(state)
+        do {
+            try write(JSONEncoder().encode(state), to: stateUrl())
+        } catch {
+            throw AnpStoreError.writeFailed
+        }
+        weekIds.forEach(removeFilesLocked)
     }
 
     public func storedBytes() -> Int64 {
