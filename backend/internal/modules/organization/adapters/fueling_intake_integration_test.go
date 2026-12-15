@@ -52,9 +52,14 @@ func fuelingGrants(t *testing.T, fx legalFixtureState) {
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_fuelings,org_fueling_warnings,org_fueling_review_entries TO "+role+";GRANT SELECT ON org_employee_identities,org_asset_unit_periods,org_asset_cost_centre_periods,org_asset_tank_products,org_meters,org_meter_readings TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	var heldSchema bool
-	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_held_fuelings') IS NOT NULL`).Scan(&heldSchema); err != nil {
+	var heldSchema, capacitySchema bool
+	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_held_fuelings') IS NOT NULL,to_regprocedure('public.org_fueling_tank_limit()') IS NOT NULL`).Scan(&heldSchema, &capacitySchema); err != nil {
 		t.Fatal(err)
+	}
+	if capacitySchema {
+		if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_asset_tanks,org_finding_settings TO "+role); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if heldSchema {
 		if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_held_fuelings TO "+role); err != nil {
@@ -132,7 +137,7 @@ func fuelingFixtureOn(t *testing.T, base selfIntakeState, costs fuelapp.CostProj
 	x.fueling, x.fuelings = handler, syncpg.NewStore(fuelingIntakeConfig(x.syncFixtureState))
 	input := fleetCreateInput()
 	input.Profile.Kind, input.Profile.UsageBasis, input.UnitID = fleet.Vehicle, fleet.Distance, x.unit
-	tank, err := fleet.NewTank(fuel.Catalog{}, fleet.Main, "100000", []string{"DIESEL_S10"})
+	tank, err := fleet.NewTank(fuel.Catalog{}, fleet.Main, "200000", []string{"DIESEL_S10"})
 	if err != nil {
 		t.Fatal(err)
 	}

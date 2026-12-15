@@ -34048,8 +34048,8 @@ components:
         is also the embedded reading's instant. The unit must be the product's catalog unit. Exactly one of reading or
         missing_reading_reason is non-null; a reading is recorded through the fleet intake with origin FUELING in the same
         transaction. Server fixes origin APP, author, enrollment, receipt, review state SUBMITTED, the unit/cost-centre
-        snapshot at the declared instant and the stored warnings; the paid total is never recomputed and ARITHMETIC_MISMATCH
-        or PRODUCT_NOT_ACCEPTED never refuse the fact. Only a NOT_FOUND typed place is stored; other place kinds, non-null
+        snapshot at the declared instant and the stored warnings; the paid total is never recomputed and ARITHMETIC_MISMATCH,
+        PRODUCT_NOT_ACCEPTED or OVER_CAPACITY never refuse the fact. Only a NOT_FOUND typed place is stored; other place kinds, non-null
         trip_id/contracted_supplier_id and nonempty attachments/depends_on/soft_references stay unavailable until their owners exist.
     EnterpriseExpenseSubmitPayload:
       type: object
@@ -52837,6 +52837,10 @@ components:
               type: string
               minLength: 1
               maxLength: 280
+            OVER_CAPACITY:
+              type: string
+              minLength: 1
+              maxLength: 280
         fuel_entered_tank:
           type: boolean
           description: Required when rejecting the fueling.
@@ -52977,7 +52981,7 @@ components:
           type: array
           items:
             type: string
-            enum: [ARITHMETIC_MISMATCH, PRODUCT_NOT_ACCEPTED]
+            enum: [ARITHMETIC_MISMATCH, PRODUCT_NOT_ACCEPTED, OVER_CAPACITY]
         suspected_duplicate:
           type: boolean
         history:
@@ -53018,6 +53022,9 @@ components:
                     type: string
                     maxLength: 280
                   PRODUCT_NOT_ACCEPTED:
+                    type: string
+                    maxLength: 280
+                  OVER_CAPACITY:
                     type: string
                     maxLength: 280
               fuel_entered_tank:

@@ -68,6 +68,13 @@ func TestMarketArtifactsExcludeFiveHundredApprovedPrivateFuelings(t *testing.T) 
 	org := x.scope.OrgID().String()
 	const privatePlace = "Posto Fictício Alfa"
 	declared := x.declaredNow(t)
+	// The largest fueling of this fixture fits its tank.
+	if _, err := fx.f.Admin.Exec(t.Context(), `SELECT set_config('anpfuel.org_id',$1,false)`, org); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.f.Admin.Exec(t.Context(), `UPDATE org_asset_tanks SET capacity=1000000 WHERE org_id=$1`, org); err != nil {
+		t.Fatal(err)
+	}
 	for i := range 500 {
 		op := x.op(t, x.syncFixtureState, declared.Add(time.Duration(i)*time.Microsecond), func(_, payload map[string]any) {
 			// A distinct exact negotiated quantity and paid amount per fueling

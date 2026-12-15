@@ -9876,3 +9876,17 @@ operator path; it does not enable anything by itself.
   and says that no position is available; it never shows a distance that was not
   calculated. The distance from positions stays apart from the distance measured
   by the meter.
+- **B-BR-EMP-642 — Warn above the tank limit (BR-FUEL-015).** The server
+  stores with each fueling the limit in force: the capacity of every tank of
+  the vehicle that accepts the product, plus the tolerance of the finding
+  settings (5 % by default), rounded down. A larger quantity stores
+  `OVER_CAPACITY`. The fueling is still accepted, and approving it needs a note
+  for the warning. A correction is measured against the same stored limit, so a
+  later change of the tank or of the tolerance applies only to later fuelings.
+  A product that no tank accepts has no limit. Fuelings stored before this rule
+  have no limit and no warning. The phone has no tank capacity and shows no
+  warning of its own.
+- **BUC-EMP-351 — Question a fueling larger than the tank (JRN-06).** A driver
+  records 215 L for a 200 L tank. The fueling arrives with the warning. The
+  manager opens it, sees that the quantity is above the tank, and returns it or
+  approves it with the reason.
