@@ -106,7 +106,7 @@
           },
           "sha256": "25cb5603acbe1b0258523862d91e6daf0d3680e0df6f25e2a59e65735ee4ee66",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "5322167204e20c35bcaeddf43642b70a6814b3c6"
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "04-works-offline.png",
@@ -129,7 +129,7 @@
           },
           "sha256": "7a8ce52e2e0212c8095c5109ab8d5fca425cd6f55fdd9a73bd25bd794947f5cc",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "5322167204e20c35bcaeddf43642b70a6814b3c6"
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "05-community-rules.png",
@@ -152,55 +152,65 @@
           },
           "sha256": "0ab365fe0c8e222beee7b500ac14bdd0e6f5412134bd9c5ffbfd2609eaaee055",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "5322167204e20c35bcaeddf43642b70a6814b3c6"
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "06-choose-survey-week.png",
-          "caption": "\"Começar\" downloads the latest ANP survey by default. \"Pular por enquanto\" opens Home without syncing.",
+          "caption": "Confirm the most recent ANP survey by date or expand earlier weeks. \"Pular por enquanto\" opens Home without syncing.",
           "strings": [
-            "onboarding_title_ready",
-            "onboarding_action_skip",
-            "onboarding_action_get_started",
-            "onboarding_week_body"
+            "week_picker_title",
+            "onboarding_setup_step_week",
+            "onboarding_setup_step_city",
+            "onboarding_setup_week",
+            "onboarding_setup_week_hint",
+            "onboarding_setup_latest",
+            "onboarding_setup_use_week",
+            "onboarding_setup_older",
+            "onboarding_action_skip"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
           ],
           "context": {
             "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
           },
-          "sha256": "440f3aee01fb1cd3f2be23f3e6b0497da8bff9368ef7deaa577299f17284c84e",
+          "sha256": "073cf5bcf4ab471b24df7b596114146ce5c0e7af2eeaa30b3db9b1bfe545dc02",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "5322167204e20c35bcaeddf43642b70a6814b3c6"
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "07-find-city.png",
-          "caption": "Find the city once with the device location, or choose it manually.",
+          "caption": "Check the imported week, then tap \"Escolher minha cidade\" or opt in to device location.",
           "strings": [
             "onboarding_location_top_title",
-            "onboarding_location_prompt_title",
-            "onboarding_location_choose_manual",
-            "onboarding_location_prompt_body",
+            "onboarding_setup_step_week",
+            "onboarding_setup_step_city",
+            "onboarding_setup_city",
+            "onboarding_setup_city_hint",
+            "onboarding_setup_week_done",
+            "onboarding_setup_manual",
             "onboarding_location_use_device"
           ],
           "extraSources": [],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/LocationPromptStep.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt"
           ],
           "context": {
             "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
           },
-          "sha256": "43ea5024efb21dd4ab0931768c8d7e2e3e2b00a4ecedaadbd5b8189dff76ffc6",
+          "sha256": "d6082b13c8866c686d5bd9c212246122c9265468a92b1f745716919ffc9824d5",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "5322167204e20c35bcaeddf43642b70a6814b3c6"
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         }
       ]
     },
@@ -227,7 +237,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "838f46fac0bd7d60aee02f63205e4662f2ddc4f793fc14a8742784c3d163669c"
+          "sha256": "e8f8d067f4082c4ef0f517e0ac27bc17e80426637860f7cf7569741ad83c8890",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "02-search-state.png",
@@ -242,7 +254,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "a40cb3e1a6835e1f9040c91d074f743d982773d2e5bfe0b1e64ad9c2a48b46d7"
+          "sha256": "73fa9999d439c5159c0237164b0970008d60088a1888f58084cf8ad87b5e82a3",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "03-municipality-list.png",
@@ -259,7 +273,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "34700999246046a544b63c2f60db05fd79817c9558a0a37aadc4b13ace738a9e"
+          "sha256": "390ea62f35bc2bb48f9d3e6a83e745501dae368c9acee609e774b85aa57a70fc",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "04-search-municipality.png",
@@ -275,7 +291,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "c385710c62cf8070f51e810f06f2ad5f4f9ed1de077ef835db63c787ae638328"
+          "sha256": "0b84a5c3f4ad40548fd1ec3935a1b5657f9a76722125eeaba19d434fe10bebd2",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "05-home-with-city.png",
@@ -958,7 +976,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "6b5580957a898d5c337f895a0310ddf81eddf7f9a4178207f15aa169c26a658c"
+          "sha256": "eaeee52b7adca4e6a0d291fde6fc6813897beef8de10288599e57bb24b4de68b",
+          "capturedOn": "2026-12-14",
+          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
         },
         {
           "file": "02-week-list.png",

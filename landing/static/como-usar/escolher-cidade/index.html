@@ -68,17 +68,17 @@
         <p class="lesson-context">Lição TU02 · 6 passos. Capturas reais do aplicativo Android em desenvolvimento, feitas em 17 de novembro e 14 de dezembro de 2026 em um emulador, com dados públicos da ANP.</p>
         <ol class="lesson-steps">
           <li class="lesson-step" id="tu02-s1">
-            <h2>Passo 1: Escolher manualmente</h2>
-            <p>Depois da primeira sincronização, o app pergunta "Encontrar sua cidade automaticamente?". Use "Usar minha localização" para detectar a cidade uma vez ou toque em "Escolher manualmente" para escolher na lista.</p>
+            <h2>Passo 1: Escolher minha cidade</h2>
+            <p>Depois de tocar em "Usar esta semana", você verá a tela "Onde você abastece?" com a pesquisa da ANP escolhida. Toque em "Escolher minha cidade" ou, se preferir usar a localização do aparelho, em "Usar minha localização".</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
-                <img src="/assets/app/first-open-07-find-city-720w.webp" srcset="/assets/app/first-open-07-find-city-360w.webp 360w, /assets/app/first-open-07-find-city-720w.webp 720w, /assets/app/first-open-07-find-city-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Tela “Encontrar sua cidade automaticamente?” com os botões “Usar minha localização” e “Escolher manualmente”.">
-                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Escolher manualmente"><rect x="54" y="1170" width="972" height="142" rx="24"></rect><circle cx="56" cy="1170" r="48"></circle><text x="56" y="1170" font-size="52">1</text></svg>
+                <img src="/assets/app/first-open-07-find-city-720w.webp" srcset="/assets/app/first-open-07-find-city-360w.webp 360w, /assets/app/first-open-07-find-city-720w.webp 720w, /assets/app/first-open-07-find-city-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Tela “Onde você abastece?” com a semana da pesquisa da ANP selecionada e os botões “Escolher minha cidade” e “Usar minha localização”.">
+                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Escolher minha cidade"><rect x="34" y="1034" width="1012" height="142" rx="24"></rect><circle cx="56" cy="1034" r="48"></circle><text x="56" y="1034" font-size="52">1</text></svg>
               </div>
               <p class="lesson-meta">Captura de 14 de dezembro de 2026</p>
             </div>
-            <p><strong>Resultado esperado:</strong> Com "Escolher manualmente", abre a tela "Selecionar localização" com a lista de estados.</p>
-            <p><strong>Se não funcionar:</strong> Se você negar a permissão de localização, nada se perde: a escolha manual continua disponível.</p>
+            <p><strong>Resultado esperado:</strong> O botão "Escolher minha cidade" abre a tela "Selecionar localização" com a lista de estados.</p>
+            <p><strong>Se não funcionar:</strong> Se o app não identificar sua cidade ou você negar a permissão de localização, escolha o estado e o município na lista.</p>
           </li>
           <li class="lesson-step" id="tu02-s2">
             <h2>Passo 2: Usar localização atual</h2>
@@ -86,9 +86,9 @@
             <div class="tutorial-visual">
               <div class="tutorial-frame">
                 <img src="/assets/app/choose-city-01-state-list-720w.webp" srcset="/assets/app/choose-city-01-state-list-360w.webp 360w, /assets/app/choose-city-01-state-list-720w.webp 720w, /assets/app/choose-city-01-state-list-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Tela “Selecionar localização” com o botão “Usar localização atual”, o campo “Buscar estado” e a lista de estados começando por Acre e Alagoas.">
-                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Usar localização atual"><rect x="36" y="246" width="1006" height="136" rx="24"></rect><circle cx="56" cy="246" r="48"></circle><text x="56" y="246" font-size="52">2</text></svg>
+                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Usar localização atual"><rect x="34" y="290" width="1012" height="142" rx="24"></rect><circle cx="56" cy="290" r="48"></circle><text x="56" y="290" font-size="52">2</text></svg>
               </div>
-              <p class="lesson-meta">Captura de 17 de novembro de 2026 · São Paulo, SP</p>
+              <p class="lesson-meta">Captura de 14 de dezembro de 2026 · São Paulo, SP</p>
             </div>
             <p><strong>Resultado esperado:</strong> Ao tocar em um estado, o app passa para a lista de municípios daquele estado.</p>
             <p><strong>Se não funcionar:</strong> A seta no topo volta para a tela anterior sem mudar a cidade.</p>
@@ -99,9 +99,9 @@
             <div class="tutorial-visual">
               <div class="tutorial-frame">
                 <img src="/assets/app/choose-city-02-search-state-720w.webp" srcset="/assets/app/choose-city-02-search-state-360w.webp 360w, /assets/app/choose-city-02-search-state-720w.webp 720w, /assets/app/choose-city-02-search-state-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Campo “Buscar estado” com o texto Sao digitado e a lista filtrada mostrando apenas São Paulo, SP.">
-                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Buscar estado"><rect x="34" y="432" width="1012" height="170" rx="24"></rect><circle cx="56" cy="432" r="48"></circle><text x="56" y="432" font-size="52">3</text></svg>
+                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Buscar estado"><rect x="34" y="458" width="1012" height="190" rx="24"></rect><circle cx="56" cy="458" r="48"></circle><text x="56" y="458" font-size="52">3</text></svg>
               </div>
-              <p class="lesson-meta">Captura de 17 de novembro de 2026 · São Paulo, SP</p>
+              <p class="lesson-meta">Captura de 14 de dezembro de 2026 · São Paulo, SP</p>
             </div>
             <p><strong>Resultado esperado:</strong> A lista mostra só os estados que combinam com o texto; no exemplo, "São Paulo".</p>
             <p><strong>Se não funcionar:</strong> Apague o texto para ver todos os estados de novo.</p>
@@ -112,9 +112,9 @@
             <div class="tutorial-visual">
               <div class="tutorial-frame">
                 <img src="/assets/app/choose-city-03-municipality-list-720w.webp" srcset="/assets/app/choose-city-03-municipality-list-360w.webp 360w, /assets/app/choose-city-03-municipality-list-720w.webp 720w, /assets/app/choose-city-03-municipality-list-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Lista “Municípios em São Paulo” em ordem alfabética, com o campo “Buscar município” no topo.">
-                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Buscar município"><rect x="36" y="266" width="1008" height="166" rx="24"></rect><circle cx="56" cy="266" r="48"></circle><text x="56" y="266" font-size="52">4</text></svg>
+                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Buscar município"><rect x="34" y="290" width="1012" height="190" rx="24"></rect><circle cx="56" cy="290" r="48"></circle><text x="56" y="290" font-size="52">4</text></svg>
               </div>
-              <p class="lesson-meta">Captura de 17 de novembro de 2026 · São Paulo, SP</p>
+              <p class="lesson-meta">Captura de 14 de dezembro de 2026 · São Paulo, SP</p>
             </div>
             <p><strong>Resultado esperado:</strong> A lista é agrupada pela letra inicial de cada município.</p>
             <p><strong>Se não funcionar:</strong> Escolheu o estado errado? Volte com a seta e toque em outro.</p>
@@ -125,9 +125,9 @@
             <div class="tutorial-visual">
               <div class="tutorial-frame">
                 <img src="/assets/app/choose-city-04-search-municipality-720w.webp" srcset="/assets/app/choose-city-04-search-municipality-360w.webp 360w, /assets/app/choose-city-04-search-municipality-720w.webp 720w, /assets/app/choose-city-04-search-municipality-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Campo “Buscar município” com o texto sao paulo e o resultado SÃO PAULO na lista.">
-                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Resultado da busca de município"><rect x="24" y="632" width="1032" height="136" rx="24"></rect><circle cx="56" cy="632" r="48"></circle><text x="56" y="632" font-size="52">5</text></svg>
+                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Resultado da busca de município"><rect x="24" y="649" width="1032" height="163" rx="24"></rect><circle cx="56" cy="649" r="48"></circle><text x="56" y="649" font-size="52">5</text></svg>
               </div>
-              <p class="lesson-meta">Captura de 17 de novembro de 2026 · São Paulo, SP</p>
+              <p class="lesson-meta">Captura de 14 de dezembro de 2026 · São Paulo, SP</p>
             </div>
             <p><strong>Resultado esperado:</strong> O app guarda a cidade e volta para a tela inicial.</p>
             <p><strong>Se não funcionar:</strong> Sem resultado? Confira a grafia; a busca aceita o nome sem acentos.</p>
