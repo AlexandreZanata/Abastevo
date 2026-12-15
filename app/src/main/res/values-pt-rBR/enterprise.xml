@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">Nenhuma empresa disponível nesta consulta.</string>
     <string name="enterprise_context_unconfirmed">Informações não confirmadas. Conecte-se e confirme o acesso antes de continuar.</string>
     <string name="enterprise_context_confirmed">Acesso confirmado nesta consulta.</string>
+    <string name="enterprise_context_reconnect">Sem conexão. Reconecte-se e escolha a empresa. Para continuar o trabalho salvo, selecione a mesma empresa de antes.</string>
     <string name="enterprise_context_offline">Sem conexão. A seleção de empresa exige confirmação online.</string>
     <string name="enterprise_context_sign_in">Entre com sua conta para consultar suas empresas.</string>
     <string name="enterprise_context_busy">Consultando suas empresas…</string>

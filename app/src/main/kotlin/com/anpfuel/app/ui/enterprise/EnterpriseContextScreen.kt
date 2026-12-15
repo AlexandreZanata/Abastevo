@@ -788,7 +788,12 @@ private fun OrganizationNotice(status: EnterpriseOrganizationStatus) {
 
 @Composable
 private fun ContextStatus(state: EnterpriseContextState, connected: Boolean, catalog: Boolean = false) {
-    if (!connected) Text(stringResource(R.string.enterprise_context_offline))
+    if (!connected) {
+        if (catalog && state.signedIn && state.selected == null) Text(
+            stringResource(R.string.enterprise_context_reconnect),
+            modifier = Modifier.testTag("enterprise-context-reconnect").semantics { liveRegion = LiveRegionMode.Polite },
+        ) else Text(stringResource(R.string.enterprise_context_offline))
+    }
     val unconfirmed = if (catalog) state.contexts.isNotEmpty() && !state.catalogConfirmed
         else state.selected != null && !state.selectionConfirmed
     if (unconfirmed) Text(

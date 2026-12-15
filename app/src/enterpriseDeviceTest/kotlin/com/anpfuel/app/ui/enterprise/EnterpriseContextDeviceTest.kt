@@ -276,9 +276,21 @@ class EnterpriseContextDeviceTest {
     @Test
     @EnterpriseRetainSyntheticSession
     fun aFreshProcessStartsPersonalWithoutReplacingTheExistingAccount() {
+        scenario.connected.value = false
         contexts.listHold = CompletableDeferred()
         enter()
+        compose.onNodeWithTag("enterprise-context-reconnect").performScrollTo().assertIsDisplayed()
+            .assertTextContains("Reconecte-se e escolha a empresa", substring = true)
+        compose.onNodeWithTag("enterprise-context-refresh").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("enterprise-home").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-context-header-name").assertDoesNotExist()
+        compose.onNodeWithText(EnterpriseContextDeviceScenario.COMPANY_A).assertDoesNotExist()
+        compose.onNodeWithText(EnterpriseContextDeviceScenario.COMPANY_B).assertDoesNotExist()
+        assertEquals(0, contexts.lists.get())
+        assertEquals(0, contexts.reads.get())
+        scenario.connected.value = true
         compose.waitUntil(10_000L) { contexts.lists.get() == 1 }
+        awaitAbsent("enterprise-context-reconnect")
         compose.onNodeWithTag("enterprise-home").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-context-name").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-context-header-name").assertDoesNotExist()
@@ -290,6 +302,9 @@ class EnterpriseContextDeviceTest {
         await(option(EnterpriseContextDeviceScenario.ORGANIZATION_A))
         compose.onNodeWithTag("enterprise-home").assertDoesNotExist()
         assertEquals(0, contexts.reads.get())
+        select(EnterpriseContextDeviceScenario.ORGANIZATION_A, EnterpriseContextDeviceScenario.COMPANY_A)
+        assertEquals(1, contexts.reads.get())
+        assertEquals(0, scenario.logins.get())
     }
 
     private fun assertSecureWindow() = compose.runOnIdle {

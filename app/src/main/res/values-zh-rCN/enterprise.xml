@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">本次查询没有可用的企业。</string>
     <string name="enterprise_context_unconfirmed">信息尚未确认。请联网并确认访问权限后再继续。</string>
     <string name="enterprise_context_confirmed">本次查询已确认访问权限。</string>
+    <string name="enterprise_context_reconnect">当前离线。请重新连接网络并选择企业。要继续已保存的工作，请选择上次使用的企业。</string>
     <string name="enterprise_context_offline">当前离线。选择企业需要在线确认。</string>
     <string name="enterprise_context_sign_in">请登录您的账户以查看所属企业。</string>
     <string name="enterprise_context_busy">正在查询您的企业…</string>

@@ -40,7 +40,7 @@ for the staging and device evidence still needed.
 |---|---|
 | Perfil tab | A neutral entry card "Modo empresa" (existing entry-card pattern, outlined button) lists the organizations of the account. With no membership it offers "Tenho um convite" and "Ativar acesso corporativo" (§4.1). B-BR-EMP-ENTRY-01: the "Modo empresa" row is grayed out and takes no tap until the signed account has a company link: a server-confirmed company list or an accepted invitation with an active membership. A device hint (one boolean per account, keyed by a hash) remembers that answer; it never grants access, and the context screen re-reads membership. While the hint is unknown and no company is in use, Perfil reads the company list once. An active company context always keeps the row open. "Entrar em uma empresa" stays available. |
 | Invitation link or code | Opens the activation flow (§4.1). |
-| App start | The app reopens in the context that was active on this device (UC-AUTH-04). It never picks an organization from a record or a notification by itself. |
+| App start | Android starts a fresh process in personal mode (B-BR-EMP-94). The user explicitly chooses a company after the server confirms access. A record or notification cannot select an organization. |
 | Organization notification | The notification names the organization. Opening it shows the item inside that organization; when another context was active, the change is announced (§4.14). |
 | Managed account | After the local unlock (SCR-PRIV-05) the app opens directly in enterprise mode. The account has no personal content (EDR-031); the four tabs remain reachable from the switcher as public, read-only data. |
 
@@ -158,6 +158,13 @@ flowchart LR
 ```
 
 ### 4.2 Choosing context
+
+**Android re-entry.** After process death, the app does not restore a company name or a selected
+membership. If the signed-in user opens the selector offline, it asks them to reconnect and choose
+the same company to resume saved work. Reconnection can populate the list but cannot open a company.
+Selection requires an exact membership read. The separate protected queue keeps records in their
+original partition. In a live process, unconfirmed display names may remain visible with a warning
+(B-BR-EMP-94, B-BR-EMP-128).
 
 **Current Android company status.** The selector and the fixed header distinguish incomplete setup, suspension
 and archival of the organization. An active member can still open an available context to inspect saved work.

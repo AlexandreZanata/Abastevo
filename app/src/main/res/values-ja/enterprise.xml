@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">今回の照会で利用できる企業はありません。</string>
     <string name="enterprise_context_unconfirmed">未確認の情報です。インターネットに接続し、アクセスを確認してから続けてください。</string>
     <string name="enterprise_context_confirmed">今回の照会でアクセスを確認しました。</string>
+    <string name="enterprise_context_reconnect">オフラインです。再接続して会社を選択してください。保存した作業を再開するには、前回と同じ会社を選択してください。</string>
     <string name="enterprise_context_offline">オフラインです。企業の選択にはオンラインでの確認が必要です。</string>
     <string name="enterprise_context_sign_in">アカウントにログインして、所属する企業を照会してください。</string>
     <string name="enterprise_context_busy">所属する企業を照会中…</string>

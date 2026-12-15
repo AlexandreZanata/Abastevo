@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">No companies available in this lookup.</string>
     <string name="enterprise_context_unconfirmed">Information not confirmed. Connect and confirm access before continuing.</string>
     <string name="enterprise_context_confirmed">Access confirmed in this lookup.</string>
+    <string name="enterprise_context_reconnect">You are offline. Reconnect and choose a company. To resume saved work, select the same company you used before.</string>
     <string name="enterprise_context_offline">No connection. Selecting a company requires online confirmation.</string>
     <string name="enterprise_context_sign_in">Sign in with your account to view your companies.</string>
     <string name="enterprise_context_busy">Loading your companies…</string>

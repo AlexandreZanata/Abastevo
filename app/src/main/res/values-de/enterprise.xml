@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">Bei dieser Abfrage sind keine Unternehmen verfügbar.</string>
     <string name="enterprise_context_unconfirmed">Nicht bestätigte Informationen. Verbinden Sie sich mit dem Internet und bestätigen Sie den Zugriff, bevor Sie fortfahren.</string>
     <string name="enterprise_context_confirmed">Zugriff bei dieser Abfrage bestätigt.</string>
+    <string name="enterprise_context_reconnect">Du bist offline. Stelle die Verbindung wieder her und wähle ein Unternehmen. Wähle für gespeicherte Arbeit dasselbe Unternehmen wie zuvor.</string>
     <string name="enterprise_context_offline">Keine Verbindung. Die Unternehmensauswahl erfordert eine Online-Bestätigung.</string>
     <string name="enterprise_context_sign_in">Melden Sie sich mit Ihrem Konto an, um Ihre Unternehmen anzuzeigen.</string>
     <string name="enterprise_context_busy">Ihre Unternehmen werden abgefragt…</string>

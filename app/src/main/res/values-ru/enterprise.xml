@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">В этом запросе нет доступных компаний.</string>
     <string name="enterprise_context_unconfirmed">Информация не подтверждена. Подключитесь к интернету и подтвердите доступ, прежде чем продолжить.</string>
     <string name="enterprise_context_confirmed">Доступ подтверждён в этом запросе.</string>
+    <string name="enterprise_context_reconnect">Нет подключения. Восстановите соединение и выберите компанию. Чтобы продолжить сохранённую работу, выберите ту же компанию, что и раньше.</string>
     <string name="enterprise_context_offline">Нет подключения. Для выбора компании требуется подтверждение онлайн.</string>
     <string name="enterprise_context_sign_in">Войдите в аккаунт, чтобы просмотреть свои компании.</string>
     <string name="enterprise_context_busy">Загрузка ваших компаний…</string>
