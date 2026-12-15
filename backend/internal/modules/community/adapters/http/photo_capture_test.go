@@ -46,3 +46,24 @@ func TestCommunityFirstPhotoCaptureHTTPAcceptsAbsentLocation(t *testing.T) {
 		t.Fatalf("no-location HTTP %d", w.Code)
 	}
 }
+
+func TestSystemCameraOptInIsStrictAndCommunityOnly(t *testing.T) {
+	const prefix = `{"client_capture_id":"capture","station_id":"d6c74c23-63db-4c24-a2e5-408cb23bad26",`
+	h := voteHandler()
+	calls := 0
+	h.PhotoCapture = func(_ context.Context, _ app.Caller, _ string, in app.PhotoCaptureIntent, body []byte) (app.PhotoCapture, bool, error) {
+		calls++
+		if in.Location != nil || in.DevelopmentPreview || !in.SystemCamera || string(body) != prefix+`"system_camera":true}` {
+			t.Fatal("capture intent or signed body changed")
+		}
+		return app.PhotoCapture{PolicyVersion: app.CommunityPhotoCapturePolicy}, false, nil
+	}
+	for _, extra := range []string{`"system_camera":true,"development_preview":true`, `"system_camera":"true"`, `"system_camera":null`, `"system_camera":true,"system_camera":false`} {
+		if w := serveVotes(h, http.MethodPost, "/v1/photo-captures", prefix+extra+"}"); w.Code != 400 || calls != 0 {
+			t.Fatalf("invalid camera opt-in reached capture, status %d", w.Code)
+		}
+	}
+	if w := serveVotes(h, http.MethodPost, "/v1/photo-captures", prefix+`"system_camera":true}`); w.Code != 201 || calls != 1 {
+		t.Fatalf("signed system camera request denied: status %d", w.Code)
+	}
+}

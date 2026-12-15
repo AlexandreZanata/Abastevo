@@ -5026,10 +5026,15 @@ paths:
                 - required: [development_preview]
                   properties:
                     development_preview: {const: true}
+                    system_camera: {const: false}
                   not: {required: [location]}
               properties:
                 client_capture_id: {type: string, minLength: 1, maxLength: 128}
                 station_id: {type: string, format: uuid}
+                system_camera:
+                  type: boolean
+                  default: false
+                  description: Request a ten-minute community capture window for the external camera. A replay never extends a receipt.
                 development_preview:
                   type: boolean
                   default: false
@@ -5038,7 +5043,7 @@ paths:
                   $ref: '#/components/schemas/LocationEvidence'
       responses:
         '201':
-          description: Owner bound authorization; camera window two minutes, submission window twenty four hours.
+          description: Owner-bound authorization with a two-minute camera window by default or ten minutes for the system camera. The submission deadline remains 24 hours from issuance.
           headers:
             Cache-Control:
               schema: {type: string, example: 'no-store'}

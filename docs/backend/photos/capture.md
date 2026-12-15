@@ -2,9 +2,38 @@
 
 Current initial-policy amendment: [ADR-021](../../decisions/021-community-first-contribution.md) / PRM15–PRM21 supersedes mandatory 150m/GPS contribution admission and proximity-based price confidence. Identity, media, privacy and source-integrity checks remain. Historical location evidence and optional nearby geometry retain their original scope; future mandatory proximity is PRM22 DEFERRED.
 
-P37-PC01, 2026-10-07. Implements B-BR-PC01/PC06 from the photo contribution plan before Android consumers. Signed `POST /v1/photo-captures` uses the existing verified identity nonce, account gate, quota and idempotency runner. It accepts `client_capture_id`, canonical `station_id` and the existing location-evidence shape. Server-time freshness, finite accuracy/coordinates and real reviewed-station PostGIS distance must pass; maximum radius is 150m. Exact fixes are discarded after evaluation and never stored in the authorization table or response.
+## B-BR-PC01 / PC06 and BUC-PC02
 
-The server returns an opaque owner/key/station-bound authorization, a two-minute camera-opening deadline and a 24-hour submission deadline. Replaying an identical idempotency request never extends these deadlines; a different body conflicts. The receipt records only ids, times and the accepted policy. Camera opening after expiry requires a new authorized interaction. Actual capture time must fall within the authorization's camera window; it is preserved through crop and retry. Upload binding consumes the authorization for one evidence session; several selected fuel observations may reference that same session, while rebinding to a different session/account/key/station fails. Expiry and revoked identity fail closed. Metadata-only submissions retain their existing behavior.
+Signed `POST /v1/photo-captures` requires a fresh proof nonce, an eligible
+identity and account, quota, a client capture id as the idempotency key and
+an active canonical station. Community v2 accepts a missing location and
+checks an optional fix for forgery. Coordinates never enter receipts.
+
+The ordinary camera window lasts two minutes. An Android system camera
+cannot refresh admission at the shutter, so the app may send
+`system_camera: true` with a fresh signed community request before handoff.
+That receipt lasts ten minutes for capture. The flag carries no claim
+about trust, position or camera provenance. Legacy and development
+receipts retain the two-minute ceiling. The server rejects a development
+preview requesting the longer window.
+
+Each receipt binds the contributor, key and station. The photo must be
+taken at or after issuance and strictly before the camera deadline.
+Submission must occur strictly before 24 hours from issuance. Replaying
+the same request cannot extend either deadline and changing the body
+conflicts. Upload binds exactly one evidence session. Several reviewed
+fuel rows may reference that same session. Cropping or retrying preserves
+the capture time. Changes to owner, key, station or session fail closed.
+
+Apply migration `000307` before serving extended requests. Existing rows
+and ordinary requests keep their deadlines. For compatibility, Android
+can submit the ordinary body once with a new proof for the same owner
+and key after an explicit HTTP 400 `community.capture-invalid` from a
+server that rejects the unknown field before idempotency reservation.
+It must respect the returned two-minute limit. Transport failures,
+conflicts, permission errors and quota failures never trigger this retry.
+An earlier v2 server can consume valid pending receipts using their
+stored deadlines after rollback.
 
 Controlled Android tests may inject test-only eligibility through a debug/instrumentation source set. It never grants server proximity, ships in release, bypasses signed backend checks or publishes historical corpus prices. Device test results distinguish this controlled path from genuine physical station acceptance.
 
