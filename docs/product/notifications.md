@@ -135,5 +135,17 @@ contract does not need any push SDK.
 - It takes the place of the three benefit shortcuts while it shows, so
   Explorar never grows by a card.
 
+## B-BR-REVIEW-01 Google Play rating request
+
+- The Play build may show Google's own rating card when the driver comes back
+  to Explorar from a station list with prices, on at least the second day with
+  such a visit. Opening the app never triggers it.
+- The app asks Google at most once every 120 days. Google decides whether the
+  card appears and does not tell the app; the app never shows a message, a
+  question, a button or a reward around it, and a failure stays silent.
+- It never competes with another question: skip it while the alert offer or a
+  location request is pending.
+- Visit days and the last request stay on the device and are never sent.
+
 Code: backend module `notifications` (`backend/internal/modules/notifications`),
 Android `ui/notifications`, local inbox in `data/local/notifications`.

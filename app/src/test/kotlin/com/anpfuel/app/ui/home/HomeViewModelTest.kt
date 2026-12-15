@@ -138,6 +138,38 @@ class HomeViewModelTest {
         assertFalse(home.uiState.value.alertsEnabledNotice)
     }
 
+    @Test
+    fun claimsTheReviewMomentOncePerVisit() = runTest(dispatcher) {
+        val engagement = FakeEngagement(com.anpfuel.domain.rule.DriverEngagement(visitDays = 2))
+        val home = homeViewModel(engagement.store)
+
+        assertFalse(home.claimReviewMoment(anotherQuestion = false))
+        engagement.visitPending = true
+        assertTrue(home.claimReviewMoment(anotherQuestion = false))
+        assertFalse(home.claimReviewMoment(anotherQuestion = false))
+    }
+
+    @Test
+    fun anotherQuestionUsesUpTheReviewMoment() = runTest(dispatcher) {
+        val engagement = FakeEngagement(com.anpfuel.domain.rule.DriverEngagement(visitDays = 2))
+        val home = homeViewModel(engagement.store)
+        engagement.visitPending = true
+
+        assertFalse(home.claimReviewMoment(anotherQuestion = true))
+        assertFalse(home.claimReviewMoment(anotherQuestion = false))
+    }
+
+    @Test
+    fun aRecordedRequestBlocksTheNextReviewMoment() = runTest(dispatcher) {
+        val engagement = FakeEngagement(com.anpfuel.domain.rule.DriverEngagement(visitDays = 2))
+        val home = homeViewModel(engagement.store)
+
+        home.onReviewRequested()
+        engagement.visitPending = true
+
+        assertFalse(home.claimReviewMoment(anotherQuestion = false))
+    }
+
     private class FakeEngagement(var engagement: com.anpfuel.domain.rule.DriverEngagement = com.anpfuel.domain.rule.DriverEngagement()) {
         var visitPending = false
         val store = mockk<com.anpfuel.data.local.preferences.DriverEngagementStore>().also { store ->

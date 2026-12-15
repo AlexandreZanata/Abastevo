@@ -518,6 +518,21 @@ class HomeViewModel @Inject constructor(
         _uiState.update { it.copy(alertsEnabledNotice = false) }
     }
 
+    /**
+     * B-BR-REVIEW-01: true when the driver is back from a station list and a
+     * rating request is due. Each visit is used once, also when [anotherQuestion]
+     * takes its turn, so two questions never follow each other.
+     */
+    fun claimReviewMoment(anotherQuestion: Boolean): Boolean {
+        val engagement = driverEngagement ?: return false
+        if (!engagement.takeStationVisit() || anotherQuestion) return false
+        return DriverEngagementRule.mayRequestReview(engagement.get(), java.time.LocalDate.now())
+    }
+
+    fun onReviewRequested() {
+        driverEngagement?.recordReviewRequest()
+    }
+
     fun refresh(locale: Locale) {
         if(_uiState.value.priceSource==HomePriceSource.COMMUNITY) {refreshCommunity();return}
         if (_uiState.value.isRefreshing) {

@@ -61,6 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -71,6 +72,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
@@ -87,6 +89,7 @@ import com.anpfuel.app.mapper.AppErrorMapper
 import com.anpfuel.app.mapper.LastSyncFormatter
 import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.navigation.Routes
+import com.anpfuel.app.review.PlayReviewRequest
 import com.anpfuel.app.ui.components.Br010EmptyState
 import com.anpfuel.app.ui.components.EmptyState
 import com.anpfuel.app.ui.components.ErrorState
@@ -126,12 +129,18 @@ fun HomeScreen(
     val requestLocationPermission = rememberLocationPermissionRequest { granted, _ ->
         if (granted) viewModel.followDeviceCity(locale)
     }
+    val context = LocalContext.current
     val alertPermission = rememberHomeAlertPermission(onAnswered = viewModel::onAlertAnswered)
+    val canAskForAlerts by rememberUpdatedState(alertPermission.canAsk)
     LaunchedEffect(lifecycleOwner, locale) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val asksLocation = viewModel.shouldAskLocationPermission()
             if (asksLocation) requestLocationPermission() else viewModel.followDeviceCity(locale)
             viewModel.refreshAlertOffer()
+            val offersAlert = viewModel.uiState.value.alertOfferDue && canAskForAlerts
+            if (viewModel.claimReviewMoment(anotherQuestion = asksLocation || offersAlert) && PlayReviewRequest.isAvailable) {
+                PlayReviewRequest.launch(context, onRequested = viewModel::onReviewRequested)
+            }
         }
     }
 
