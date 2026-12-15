@@ -11,6 +11,8 @@ import com.anpfuel.application.usecase.location.FollowDeviceCityUseCase
 import com.anpfuel.application.usecase.location.PreferredLocation
 import com.anpfuel.application.usecase.location.SelectLocationUseCase
 import com.anpfuel.application.usecase.network.ObserveNetworkConnectivityUseCase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
+import com.anpfuel.application.usecase.onboarding.FirstSurveyState
 import com.anpfuel.application.usecase.price.GetMunicipalityPricesUseCase
 import com.anpfuel.application.usecase.readiness.GetDataReadinessUseCase
 import com.anpfuel.application.usecase.sync.SyncPriceTablesUseCase
@@ -87,6 +89,8 @@ data class HomeUiState(
     val syncNotice: HomeSyncNotice? = null,
     /** B-BR-LOC-03: one-shot "now showing the city you are in"; consumed after it is shown. */
     val cityFollowNotice: HomeCityFollowNotice? = null,
+    /** B-BR-FIRST-01: explains an empty Home while the first survey downloads, or after it failed. */
+    val firstSurvey: FirstSurveyState = FirstSurveyState(),
 ) {
     /**
      * True when STALE is already verified for the displayed week:
@@ -125,6 +129,7 @@ class HomeViewModel @Inject constructor(
     private val followDeviceCity: FollowDeviceCityUseCase? = null,
     private val cityFollowGate: DeviceCityFollowGate? = null,
     private val driverEngagement: DriverEngagementStore? = null,
+    private val firstSurvey: FirstSurveyDownload? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -354,7 +359,16 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun retryFirstSurvey() {
+        firstSurvey?.retry()
+    }
+
     init {
+        firstSurvey?.let { download ->
+            viewModelScope.launch {
+                download.state.collect { survey -> _uiState.update { it.copy(firstSurvey = survey) } }
+            }
+        }
         viewModelScope.launch {
             var wasOffline = false
             observeNetworkConnectivityUseCase().collect { isConnected ->

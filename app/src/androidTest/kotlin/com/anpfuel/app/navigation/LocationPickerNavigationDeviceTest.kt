@@ -24,8 +24,12 @@ import com.anpfuel.app.ui.location.LocationPickerStep
 import com.anpfuel.app.ui.location.LocationPickerUiState
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.application.usecase.location.CatalogMunicipalityItem
+import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyState
+import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
+import com.anpfuel.domain.valueobject.SurveyWeek
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -41,6 +45,16 @@ class LocationPickerNavigationDeviceTest {
     private lateinit var controller: NavHostController
     private var homeResumes = 0
     private val city = "Cidade Exemplo"
+
+    private val week = SurveyWeekCatalogEntry.create(
+        surveyWeek = SurveyWeek.fromIsoDates("2026-11-08", "2026-11-14"),
+        summaryUrl = "https://example.invalid/summary",
+        stationUrl = "https://example.invalid/stations",
+    )
+    private val failedSurvey = FirstSurveyState(FirstSurveyPhase.FAILED, catalog = listOf(week), selected = week)
+
+    /** A city already tapped while the first survey downloads (B-BR-FIRST-01). */
+    private var awaitingSurvey by mutableStateOf(false)
 
     private fun launchPicker() {
         compose.setContent {
@@ -60,6 +74,8 @@ class LocationPickerNavigationDeviceTest {
                                 isLoading = false,
                                 states = listOf(BrazilianState.MATO_GROSSO),
                                 municipalities = listOf(CatalogMunicipalityItem(city, DataAvailability.NEVER_IN_ANP)),
+                                firstSurvey = failedSurvey,
+                                isAwaitingFirstSurvey = awaitingSurvey,
                             ),
                             onNavigateBack = { controller.popBackStack() },
                             onStateSelected = { step = LocationPickerStep.MunicipalityList(it) },
@@ -69,6 +85,7 @@ class LocationPickerNavigationDeviceTest {
                             onStateSearchQueryChange = {},
                             onMunicipalitySearchQueryChange = {},
                             onUseCurrentLocation = { error("No device location needed") },
+                            onStopAwaitingFirstSurvey = { awaitingSurvey = false },
                         )
                     }
                 }
@@ -101,6 +118,18 @@ class LocationPickerNavigationDeviceTest {
         compose.onNodeWithText("MT").assertIsDisplayed()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.action_back)).performClick()
         assertOnlyHomeRemains()
+    }
+
+    @Test
+    fun backFromTheSurveyWaitReturnsToTheSameCityList() {
+        launchPicker()
+        compose.onNodeWithText("MT").performClick()
+        compose.runOnIdle { awaitingSurvey = true }
+        compose.onNodeWithText(compose.activity.getString(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.onboarding_survey_change)).assertIsDisplayed()
+        compose.onNodeWithText(city).assertDoesNotExist()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText(city).assertIsDisplayed()
     }
 
     @Test

@@ -52,6 +52,7 @@ import com.anpfuel.app.ui.components.LoadingState
 import com.anpfuel.app.ui.components.SkeletonCard
 import com.anpfuel.app.ui.components.SkeletonGroup
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.onboarding.FirstSurveyStatus
 import com.anpfuel.app.ui.weekpicker.WeekPickerBottomSheet
 import com.anpfuel.app.ui.weekpicker.WeekPickerViewModel
 import com.anpfuel.domain.valueobject.BrazilianState
@@ -105,6 +106,9 @@ fun LocationPickerScreen(
         onStateSearchQueryChange = viewModel::onStateSearchQueryChange,
         onMunicipalitySearchQueryChange = viewModel::onMunicipalitySearchQueryChange,
         onUseCurrentLocation = viewModel::onUseCurrentLocationClick,
+        onRetryFirstSurvey = viewModel::retryFirstSurvey,
+        onChooseWeekInstead = viewModel::chooseWeekInstead,
+        onStopAwaitingFirstSurvey = viewModel::stopAwaitingFirstSurvey,
         modifier = modifier,
     )
 
@@ -136,10 +140,17 @@ internal fun LocationPickerContent(
     onMunicipalitySearchQueryChange: (String) -> Unit,
     onUseCurrentLocation: () -> Unit,
     modifier: Modifier = Modifier,
+    onRetryFirstSurvey: () -> Unit = {},
+    onChooseWeekInstead: () -> Unit = {},
+    onStopAwaitingFirstSurvey: () -> Unit = {},
 ) {
     val step = uiState.step
-    val showBackToStates = step is LocationPickerStep.MunicipalityList
-    BackHandler(enabled = showBackToStates, onBack = onBackToStates)
+    val onBack = when {
+        uiState.isAwaitingFirstSurvey -> onStopAwaitingFirstSurvey
+        step is LocationPickerStep.MunicipalityList -> onBackToStates
+        else -> null
+    }
+    BackHandler(enabled = onBack != null) { onBack?.invoke() }
 
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
@@ -150,15 +161,8 @@ internal fun LocationPickerContent(
                     Text(text = stringResource(R.string.location_picker_title))
                 },
                 navigationIcon = {
-                    if (showBackToStates) {
-                        IconButton(onClick = onBackToStates) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.action_back),
-                            )
-                        }
-                    } else if (onNavigateBack != null) {
-                        IconButton(onClick = onNavigateBack) {
+                    (onBack ?: onNavigateBack)?.let { navigateUp ->
+                        IconButton(onClick = navigateUp) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.action_back),
@@ -175,6 +179,15 @@ internal fun LocationPickerContent(
                 .padding(innerPadding),
         ) {
             when {
+                uiState.isAwaitingFirstSurvey -> {
+                    FirstSurveyStatus(
+                        survey = uiState.firstSurvey,
+                        onRetry = onRetryFirstSurvey,
+                        onChooseWeek = onChooseWeekInstead.takeIf { step is LocationPickerStep.MunicipalityList },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+
                 uiState.errorMessage != null && uiState.states.isEmpty() -> {
                     ErrorState(
                         message = uiState.errorMessage,

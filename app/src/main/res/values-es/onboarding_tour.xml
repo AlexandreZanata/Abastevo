@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onboarding_compare_title">Compara antes de repostar</string>
-    <string name="onboarding_compare_body">Descarga la encuesta semanal de la ANP, elige tu ciudad y busca estaciones en el mapa. La consulta es gratis y no requiere una cuenta.</string>
+    <string name="onboarding_compare_body">Elige tu ciudad, consulta los precios de la encuesta semanal de la ANP y busca estaciones en el mapa. La consulta es gratis y no requiere una cuenta.</string>
     <string name="onboarding_view_prices">Consultar precios</string>
     <string name="onboarding_take_tour">Conocer la aplicación</string>
     <string name="onboarding_community_body">Ayuda a otros conductores a comparar precios reales. Desde un lugar público y seguro, fotografía solo el panel. Comprueba que los precios sean legibles e indica la forma de pago. Nunca inventes precios.</string>
     <string name="onboarding_premium_title">¿Más de un vehículo?</string>
     <string name="onboarding_premium_body">El primer vehículo es gratis. Con Premium, que es opcional, puedes gestionar hasta 3 vehículos en este dispositivo. Consulta los planes en Perfil.</string>
-    <string name="onboarding_week_body">Elige la semana de la encuesta de la ANP y luego tu ciudad. Puedes cambiar ambas en la pantalla de inicio.</string>
+    <string name="onboarding_city_body">Dinos cuál es tu ciudad y consulta los precios. La encuesta más reciente de la ANP ya está elegida, y puedes cambiar la semana o la ciudad cuando quieras.</string>
     <string name="onboarding_setup_week">¿Qué semana quieres consultar?</string>
     <string name="onboarding_setup_week_hint">La ANP publica los precios cada semana. Empieza con la encuesta más reciente o elige otra fecha.</string>
     <string name="onboarding_setup_latest">Más reciente</string>
-    <string name="onboarding_setup_older">Ver semanas anteriores</string>
-    <string name="onboarding_setup_close">Ocultar semanas anteriores</string>
-    <string name="onboarding_setup_use_week">Usar esta semana</string>
     <string name="onboarding_setup_city">¿Dónde sueles repostar?</string>
     <string name="onboarding_setup_city_hint">Elige tu ciudad para comparar los precios de las gasolineras. Si lo prefieres, usa la ubicación del dispositivo.</string>
     <string name="onboarding_setup_manual">Elegir mi ciudad</string>
     <string name="onboarding_setup_import">Preparando los precios de %1$s…</string>
-    <string name="onboarding_setup_empty">No hay semanas disponibles por el momento.</string>
     <string name="onboarding_setup_week_done">Encuesta de la ANP</string>
-    <string name="onboarding_setup_step_week">Semana</string>
-    <string name="onboarding_setup_step_city">Ciudad</string>
+    <string name="onboarding_survey_finding">Buscando la encuesta más reciente…</string>
+    <string name="onboarding_survey_downloading">Descargando mientras eliges tu ciudad…</string>
+    <string name="onboarding_survey_ready">Precios listos en este dispositivo</string>
+    <string name="onboarding_survey_change">Cambiar semana</string>
+    <string name="onboarding_survey_keep">Mantener esta semana</string>
 </resources>

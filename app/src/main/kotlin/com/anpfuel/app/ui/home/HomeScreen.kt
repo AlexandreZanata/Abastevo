@@ -106,6 +106,8 @@ import com.anpfuel.app.ui.model.TankFillCostEstimateUiModel
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.onboarding.FirstSurveyStatus
+import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
 import com.anpfuel.domain.state.DataReadinessState
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
@@ -155,6 +157,12 @@ fun HomeScreen(
         }
     }
 
+    // B-BR-FIRST-01: Back from the first city list can reach Home before the survey does.
+    LaunchedEffect(uiState.firstSurvey.phase) {
+        val ready = uiState.firstSurvey.takeIf { it.phase == FirstSurveyPhase.READY }?.selected?.surveyWeek
+        if (ready != null && ready != uiState.surveyWeek) viewModel.load(locale)
+    }
+
     LaunchedEffect(uiState.priceSource, uiState.communityExpiresAt) {
         val expiry = uiState.communityExpiresAt
         if (uiState.priceSource == HomePriceSource.COMMUNITY && expiry != null) {
@@ -182,6 +190,7 @@ fun HomeScreen(
         onUndoCityFollow = { viewModel.undoCityFollow(locale) },
         onCityFollowNoticeShown = viewModel::onCityFollowNoticeShown,
         onRouteToStation = onRouteToStation,
+        onRetryFirstSurvey = viewModel::retryFirstSurvey,
         modifier = modifier,
     )
 }
@@ -208,6 +217,7 @@ internal fun HomeContent(
     onUndoCityFollow: () -> Unit = {},
     onCityFollowNoticeShown: () -> Unit = {},
     onRouteToStation: (String, String) -> Unit = { _, _ -> },
+    onRetryFirstSurvey: () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val noticeText = uiState.syncNotice?.let { syncNoticeText(it, uiState) }
@@ -424,6 +434,14 @@ internal fun HomeContent(
                         message = stringResource(AppErrorMapper.toStringRes(uiState.error)),
                         modifier = Modifier.fillMaxWidth(),
                         onRetry = onRetry,
+                    )
+                }
+
+                !uiState.hasCachedData && uiState.firstSurvey.holdsCityChoice -> {
+                    FirstSurveyStatus(
+                        survey = uiState.firstSurvey,
+                        onRetry = onRetryFirstSurvey,
+                        onChooseWeek = { onNavigate(Routes.WEEK_PICKER) },
                     )
                 }
 

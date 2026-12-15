@@ -286,7 +286,7 @@
     <string name="onboarding_body_anp_source">ANP（ブラジル石油・天然ガス・バイオ燃料庁）の公式週次燃料価格。</string>
     <string name="onboarding_title_offline">オフラインで利用可能</string>
     <string name="onboarding_body_offline">初回同期後は、インターネット接続なしで平均価格を閲覧できます。</string>
-    <string name="onboarding_title_ready">調査週を選択</string>
+    <string name="onboarding_title_ready">比較の準備ができました</string>
     <string name="onboarding_body_ready">ダウンロードするANP調査週を選択してください。スキップして、後でホームから同期することもできます。</string>
     <string name="onboarding_action_get_started">始める</string>
     <string name="onboarding_action_sync_now">今すぐ同期</string>

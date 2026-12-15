@@ -286,7 +286,7 @@
     <string name="onboarding_body_anp_source">Prix hebdomadaires officiels des carburants de l\'ANP (Agence nationale du pétrole, du gaz naturel et des biocarburants du Brésil).</string>
     <string name="onboarding_title_offline">Fonctionne hors ligne</string>
     <string name="onboarding_body_offline">Après la première synchronisation, consultez les prix moyens sans connexion Internet.</string>
-    <string name="onboarding_title_ready">Choisir la semaine d\'enquête</string>
+    <string name="onboarding_title_ready">Prêt à comparer</string>
     <string name="onboarding_body_ready">Sélectionnez la semaine d\'enquête ANP à télécharger. Vous pouvez ignorer et synchroniser plus tard depuis l\'accueil.</string>
     <string name="onboarding_action_get_started">Commencer</string>
     <string name="onboarding_action_sync_now">Synchroniser maintenant</string>

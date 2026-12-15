@@ -286,7 +286,7 @@
     <string name="onboarding_body_anp_source">Официальные еженедельные цены на топливо от ANP (Национальное агентство нефти, природного газа и биотоплива Бразилии).</string>
     <string name="onboarding_title_offline">Работает офлайн</string>
     <string name="onboarding_body_offline">После первой синхронизации просматривайте средние цены без подключения к интернету.</string>
-    <string name="onboarding_title_ready">Выберите неделю опроса</string>
+    <string name="onboarding_title_ready">Можно сравнивать</string>
     <string name="onboarding_body_ready">Выберите, какую неделю опроса ANP загрузить. Можно пропустить и синхронизировать позже с главной страницы.</string>
     <string name="onboarding_action_get_started">Начать</string>
     <string name="onboarding_action_sync_now">Синхронизировать сейчас</string>

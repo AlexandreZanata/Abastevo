@@ -156,28 +156,21 @@
         },
         {
           "file": "06-choose-survey-week.png",
-          "caption": "Confirm the most recent ANP survey by date or expand earlier weeks. \"Pular por enquanto\" opens Home without syncing.",
+          "caption": "On the city step, tap \"Trocar semana\" to use an earlier ANP survey instead of the newest one.",
           "strings": [
-            "week_picker_title",
-            "onboarding_setup_step_week",
-            "onboarding_setup_step_city",
-            "onboarding_setup_week",
-            "onboarding_setup_week_hint",
+            "onboarding_location_top_title",
+            "onboarding_setup_week_done",
             "onboarding_setup_latest",
-            "onboarding_setup_use_week",
-            "onboarding_setup_older",
-            "onboarding_action_skip"
+            "onboarding_survey_ready",
+            "onboarding_survey_keep"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
           "context": {
             "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
@@ -188,23 +181,26 @@
         },
         {
           "file": "07-find-city.png",
-          "caption": "Check the imported week, then tap \"Escolher minha cidade\" or opt in to device location.",
+          "caption": "The newest ANP survey downloads on its own. Tap \"Escolher minha cidade\" or opt in to device location.",
           "strings": [
             "onboarding_location_top_title",
-            "onboarding_setup_step_week",
-            "onboarding_setup_step_city",
             "onboarding_setup_city",
             "onboarding_setup_city_hint",
-            "onboarding_setup_week_done",
             "onboarding_setup_manual",
-            "onboarding_location_use_device"
+            "onboarding_location_use_device",
+            "onboarding_setup_week_done",
+            "onboarding_setup_latest",
+            "onboarding_survey_ready",
+            "onboarding_survey_change",
+            "onboarding_action_skip"
           ],
           "extraSources": [],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/LocationPromptStep.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/FirstSurveyStatus.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
           ],
           "context": {
             "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
@@ -969,7 +965,6 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"

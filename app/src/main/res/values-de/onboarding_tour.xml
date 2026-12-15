@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onboarding_compare_title">Vor dem Tanken vergleichen</string>
-    <string name="onboarding_compare_body">Laden Sie die wöchentliche ANP-Erhebung, wählen Sie Ihre Stadt und finden Sie Tankstellen auf der Karte. Kostenlos und ohne Konto.</string>
+    <string name="onboarding_compare_body">Wählen Sie Ihre Stadt, sehen Sie die Preise der wöchentlichen ANP-Erhebung und finden Sie Tankstellen auf der Karte. Kostenlos und ohne Konto.</string>
     <string name="onboarding_view_prices">Preise ansehen</string>
     <string name="onboarding_take_tour">App kennenlernen</string>
     <string name="onboarding_community_body">Helfen Sie anderen mit echten Preisen. Fotografieren Sie nur die Preistafel von einem sicheren öffentlichen Ort aus. Achten Sie auf lesbare Preise und nennen Sie die Zahlungsbedingungen. Erfinden Sie keine Preise.</string>
     <string name="onboarding_premium_title">Mehr als ein Fahrzeug?</string>
     <string name="onboarding_premium_body">Das erste Fahrzeug ist kostenlos. Mit dem optionalen Premium-Abo verwalten Sie auf diesem Gerät bis zu 3 Fahrzeuge. Die Tarife finden Sie im Profil.</string>
-    <string name="onboarding_week_body">Wählen Sie zuerst die Woche der ANP-Erhebung und dann Ihre Stadt. Beides lässt sich auf der Startseite ändern.</string>
+    <string name="onboarding_city_body">Nennen Sie Ihre Stadt, um die Preise zu sehen. Die neueste ANP-Erhebung ist bereits ausgewählt. Woche und Stadt können Sie jederzeit ändern.</string>
     <string name="onboarding_setup_week">Welche Woche möchten Sie sehen?</string>
     <string name="onboarding_setup_week_hint">Die ANP veröffentlicht jede Woche die Preise. Starten Sie mit der neuesten Erhebung oder wählen Sie ein anderes Datum.</string>
     <string name="onboarding_setup_latest">Neueste</string>
-    <string name="onboarding_setup_older">Frühere Wochen anzeigen</string>
-    <string name="onboarding_setup_close">Frühere Wochen ausblenden</string>
-    <string name="onboarding_setup_use_week">Diese Woche wählen</string>
     <string name="onboarding_setup_city">Wo tanken Sie?</string>
     <string name="onboarding_setup_city_hint">Wählen Sie Ihre Stadt, um die Preise der Tankstellen zu vergleichen. Sie können auch den Gerätestandort nutzen.</string>
     <string name="onboarding_setup_manual">Meine Stadt wählen</string>
     <string name="onboarding_setup_import">Preise für %1$s werden vorbereitet…</string>
-    <string name="onboarding_setup_empty">Derzeit sind keine Wochen verfügbar.</string>
     <string name="onboarding_setup_week_done">ANP-Erhebung</string>
-    <string name="onboarding_setup_step_week">Woche</string>
-    <string name="onboarding_setup_step_city">Stadt</string>
+    <string name="onboarding_survey_finding">Neueste Erhebung wird gesucht…</string>
+    <string name="onboarding_survey_downloading">Wird geladen, während Sie Ihre Stadt wählen…</string>
+    <string name="onboarding_survey_ready">Preise auf diesem Gerät bereit</string>
+    <string name="onboarding_survey_change">Andere Woche wählen</string>
+    <string name="onboarding_survey_keep">Diese Woche behalten</string>
 </resources>

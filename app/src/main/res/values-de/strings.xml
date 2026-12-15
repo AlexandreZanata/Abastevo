@@ -286,7 +286,7 @@
     <string name="onboarding_body_anp_source">Offizielle wöchentliche Kraftstoffpreise der ANP (Nationale Agentur für Erdöl, Erdgas und Biokraftstoffe Brasiliens).</string>
     <string name="onboarding_title_offline">Funktioniert offline</string>
     <string name="onboarding_body_offline">Nach der ersten Synchronisierung können Sie Durchschnittspreise ohne Internetverbindung einsehen.</string>
-    <string name="onboarding_title_ready">Erhebungswoche wählen</string>
+    <string name="onboarding_title_ready">Bereit zum Vergleichen</string>
     <string name="onboarding_body_ready">Wählen Sie, welche ANP-Erhebungswoche heruntergeladen werden soll. Sie können überspringen und später von der Startseite synchronisieren.</string>
     <string name="onboarding_action_get_started">Loslegen</string>
     <string name="onboarding_action_sync_now">Jetzt synchronisieren</string>

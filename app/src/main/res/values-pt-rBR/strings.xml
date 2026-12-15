@@ -407,7 +407,7 @@
     <string name="onboarding_body_offline">Após a primeira sincronização, consulte preços médios sem conexão com a internet.</string>
     <string name="onboarding_title_contribute">Colabore com honestidade</string>
     <string name="onboarding_body_contribute">Fotografe painéis de preço só de locais públicos seguros, mantenha os valores legíveis, escolha a condição exata e nunca invente preços ou pessoas.</string>
-    <string name="onboarding_title_ready">Escolha a semana de pesquisa</string>
+    <string name="onboarding_title_ready">Pronto para comparar</string>
     <string name="onboarding_body_ready">Selecione qual semana da ANP baixar. Você pode pular e sincronizar depois na tela inicial.</string>
     <string name="onboarding_action_get_started">Começar</string>
     <string name="onboarding_action_sync_now">Sincronizar agora</string>

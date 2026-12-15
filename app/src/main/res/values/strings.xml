@@ -407,7 +407,7 @@
     <string name="onboarding_body_offline">After the first sync, browse average prices without an internet connection.</string>
     <string name="onboarding_title_contribute">Contribute honestly</string>
     <string name="onboarding_body_contribute">Photograph price panels only from safe public spots, keep totals legible, pick the exact condition, and never invent prices or people.</string>
-    <string name="onboarding_title_ready">Choose a survey week</string>
+    <string name="onboarding_title_ready">Ready to compare</string>
     <string name="onboarding_body_ready">Select which ANP survey week to download. You can skip and sync later from home.</string>
     <string name="onboarding_action_get_started">Get started</string>
     <string name="onboarding_action_sync_now">Sync now</string>

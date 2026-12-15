@@ -286,7 +286,7 @@
     <string name="onboarding_body_anp_source">Precios semanales oficiales de combustible de la ANP (Agencia Nacional de Petróleo, Gas Natural y Biocombustibles de Brasil).</string>
     <string name="onboarding_title_offline">Funciona sin conexión</string>
     <string name="onboarding_body_offline">Después de la primera sincronización, consulte precios promedio sin conexión a internet.</string>
-    <string name="onboarding_title_ready">Elija la semana de encuesta</string>
+    <string name="onboarding_title_ready">Todo listo para comparar</string>
     <string name="onboarding_body_ready">Seleccione qué semana de encuesta de la ANP descargar. Puede omitir y sincronizar más tarde desde inicio.</string>
     <string name="onboarding_action_get_started">Comenzar</string>
     <string name="onboarding_action_sync_now">Sincronizar ahora</string>

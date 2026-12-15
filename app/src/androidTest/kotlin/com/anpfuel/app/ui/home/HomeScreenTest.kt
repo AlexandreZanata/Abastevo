@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.home
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.test.assertHasClickAction
@@ -28,6 +29,9 @@ import com.anpfuel.app.navigation.Routes
 import com.anpfuel.app.ui.model.AveragePriceUiModel
 import com.anpfuel.app.ui.model.TankFillCostEstimateUiModel
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyState
+import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.model.TankFillCostUnitPriceSource
 import com.anpfuel.domain.state.DataReadinessState
 import com.anpfuel.domain.valueobject.BrazilianState
@@ -156,6 +160,55 @@ class HomeScreenTest {
         composeTestRule.runOnIdle { assertEquals(listOf(Routes.WEEK_PICKER), routes) }
         composeTestRule.onNodeWithText(context.getString(R.string.home_hero_contribute))
             .performScrollTo().assertIsDisplayed()
+    }
+
+    /** B-BR-FIRST-01: Back from the first city list reaches Home before the survey does. */
+    @Test
+    fun emptyHomeExplainsTheFirstDownloadAndLetsAFailureBeRetried() {
+        var retried = 0
+        val routes = mutableListOf<String>()
+        var survey by mutableStateOf(FirstSurveyState(FirstSurveyPhase.DISCOVERING))
+        composeTestRule.setContent {
+            AnpFuelTheme {
+                HomeContent(
+                    uiState = HomeUiState(
+                        isLoading = false,
+                        readiness = DataReadinessState.EMPTY,
+                        hasCachedData = false,
+                        firstSurvey = survey,
+                    ),
+                    darkTheme = false,
+                    onNavigate = { routes.add(it) },
+                    onRefresh = {},
+                    onRetry = {},
+                    onWeekChanged = {},
+                    includeSurveyWeekChip = false,
+                    onRetryFirstSurvey = { retried++ },
+                )
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeTestRule.onNodeWithText(context.getString(R.string.onboarding_survey_finding)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.home_choose_survey_week)).assertDoesNotExist()
+
+        // Without a known week, changing it is not an answer to the failure.
+        composeTestRule.runOnIdle { survey = FirstSurveyState(FirstSurveyPhase.FAILED) }
+        composeTestRule.onNodeWithText(context.getString(R.string.onboarding_survey_change)).assertDoesNotExist()
+
+        val week = SurveyWeekCatalogEntry.create(
+            surveyWeek = SurveyWeek.fromIsoDates("2026-11-08", "2026-11-14"),
+            summaryUrl = "https://example.invalid/summary",
+            stationUrl = "https://example.invalid/stations",
+        )
+        composeTestRule.runOnIdle {
+            survey = FirstSurveyState(FirstSurveyPhase.FAILED, catalog = listOf(week), selected = week)
+        }
+        composeTestRule.onNodeWithText(context.getString(R.string.action_retry)).performScrollTo().performClick()
+        composeTestRule.onNodeWithText(context.getString(R.string.onboarding_survey_change)).performScrollTo().performClick()
+        composeTestRule.runOnIdle {
+            assertEquals(1, retried)
+            assertEquals(listOf(Routes.WEEK_PICKER), routes)
+        }
     }
 
     @Test
