@@ -8,10 +8,12 @@ import (
 	"strings"
 	"time"
 
+	intelligence "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
+	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -19,56 +21,51 @@ import (
 
 func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, q app.KPIOverviewQuery) (app.KPIOverviewView, error) {
 	org := scope.OrgID().String()
-	dim := q.Dimension
-	if dim == "" {
-		dim = "ORG"
+	if q.Dimension == "" {
+		q.Dimension = "ORG"
 	}
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.KpiPolicy(), false, func(tx pgx.Tx) (app.KPIOverviewView, error) {
-		var fuelSpendApproved, fuelSpendPending, fuelCountApproved, fuelCountPending int64
-		if err := tx.QueryRow(ctx, `
-			SELECT
-			  COALESCE(SUM(company_centavos) FILTER(WHERE review_state IN('APPROVED','SUBMITTED')), 0),
-			  COALESCE(SUM(company_centavos) FILTER(WHERE review_state='SUBMITTED'), 0),
-			  COUNT(*) FILTER(WHERE review_state IN('APPROVED','SUBMITTED')),
-			  COUNT(*) FILTER(WHERE review_state='SUBMITTED')
-			FROM (
-			  SELECT company_centavos, review_state FROM org_expenses WHERE org_id=$1::uuid AND origin_kind='FUELING'
-			  UNION ALL
-			  SELECT company_centavos, review_state FROM org_operating_cost_entries WHERE org_id=$1::uuid AND category='FUEL'
-			) x`, org).Scan(&fuelSpendApproved, &fuelSpendPending, &fuelCountApproved, &fuelCountPending); err != nil {
+		queries := intelligence.New(tx)
+		w, err := resolveWindow(ctx, queries, org, q)
+		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		var maintSpend int64
-		var maintCount int64
-		if err := tx.QueryRow(ctx, `
-			SELECT COALESCE(SUM(company_centavos),0), COUNT(*)
-			FROM org_operating_cost_entries
-			WHERE org_id=$1::uuid AND category='MAINTENANCE' AND review_state='APPROVED'`, org).Scan(&maintSpend, &maintCount); err != nil {
+		usage, err := readObservedUsage(ctx, queries, org, w)
+		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		var totalOpSpend int64
-		var totalOpCount int64
-		if err := tx.QueryRow(ctx, `
-			SELECT COALESCE(SUM(company_centavos),0), COUNT(*)
-			FROM (
-			  SELECT company_centavos FROM org_expenses WHERE org_id=$1::uuid AND review_state IN('APPROVED','SUBMITTED')
-			  UNION ALL
-			  SELECT company_centavos FROM org_operating_cost_entries WHERE org_id=$1::uuid AND operating_cost AND review_state='APPROVED'
-			) x`, org).Scan(&totalOpSpend, &totalOpCount); err != nil {
+		totals, err := costTotals(ctx, tx, org, nil, w, q.IncludePending, usage)
+		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		var openFindings, pendingReview, syncReview, unrecDocs int
+		fuel, err := fuelIndicators(ctx, queries, org, w)
+		if err != nil {
+			return app.KPIOverviewView{}, err
+		}
+		values := []app.KPIValueView{
+			totals["FUEL"].value("IND-001", "Gasto com combustível", q.IncludePending),
+			totals["ALL"].value("IND-008", "Custo operacional total", q.IncludePending),
+			totals["MAINTENANCE"].value("IND-011", "Custo de manutenção", q.IncludePending),
+		}
+		values = append(values, fuel...)
+		values = append(values, usage.indicators(totals["ALL"])...)
+		if w != (costWindow{}) {
+			return completeOverview(q, values, []app.PriceComparisonView{}, true), nil
+		}
+		pendingTrips, err := queries.PendingTripCount(ctx, org)
+		if err != nil {
+			return app.KPIOverviewView{}, err
+		}
+		var openFindings, pendingReview, unrecDocs int
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_findings WHERE org_id=$1::uuid AND state IN('OPEN','IN_REVIEW')`, org).Scan(&openFindings); err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		if err := tx.QueryRow(ctx, `
-			SELECT COUNT(*)
-			FROM org_sync_review_items i
-			WHERE i.org_id=$1::uuid
-			  AND NOT EXISTS (
-			    SELECT 1 FROM org_sync_review_resolutions r
-			    WHERE r.org_id=i.org_id AND r.review_item_id=i.id
-			  )`, org).Scan(&syncReview); err != nil {
+		allowed, err := s.Authority.ActivationPermissionsTx(ctx, tx, scope, actor, member)
+		if err != nil {
+			return app.KPIOverviewView{}, err
+		}
+		activation, err := readActivation(ctx, queries, org, allowed)
+		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_work_orders WHERE org_id=$1::uuid AND state IN('REQUESTED','QUOTED')`, org).Scan(&pendingReview); err != nil {
@@ -78,35 +75,7 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 			return app.KPIOverviewView{}, err
 		}
 
-		// Distance usage per asset using VALID odometer readings
-		rRows, err := tx.Query(ctx, `
-			SELECT m.asset_id::text, MIN(r.value), MAX(r.value), COUNT(*)
-			FROM org_meter_readings r JOIN org_meters m ON m.org_id=r.org_id AND m.id=r.meter_id
-			WHERE r.org_id=$1::uuid AND m.kind='ODOMETER' AND r.state='VALID'
-			GROUP BY m.asset_id`, org)
-		if err != nil {
-			return app.KPIOverviewView{}, err
-		}
-		var totalDistM int64
-		hasDistBasis := false
-		for rRows.Next() {
-			var aid string
-			var minV, maxV, cnt int64
-			if err := rRows.Scan(&aid, &minV, &maxV, &cnt); err != nil {
-				rRows.Close()
-				return app.KPIOverviewView{}, err
-			}
-			if cnt >= 2 && maxV > minV {
-				totalDistM += maxV - minV
-				hasDistBasis = true
-			}
-		}
-		if err := rRows.Err(); err != nil {
-			rRows.Close()
-			return app.KPIOverviewView{}, err
-		}
-		rRows.Close()
-
+		pendingReview += totals["ALL"].directPending + int(pendingTrips)
 		// Availability from ACTIVE assets minus merged maintenance holds over 30d window
 		var activeAssets int64
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_assets WHERE org_id=$1::uuid AND state='ACTIVE'`, org).Scan(&activeAssets); err != nil {
@@ -135,38 +104,6 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		now := time.Now().UTC()
 		unavailSec = plan.UnavailableSeconds(windows, now.Add(-30*24*time.Hour), now)
 		avail := intel.ComputeAvailability(activeSec, unavailSec)
-
-		// Closed intervals / fuelings consumption summary
-		var ivIntervals []intel.RatioInterval
-		var totalVolMilli int64
-		fRows, err := tx.Query(ctx, `
-			SELECT asset_id::text, product, SUM(quantity)
-			FROM (
-			  SELECT asset_id, product, quantity FROM org_fuelings WHERE org_id=$1::uuid
-			  UNION ALL
-			  SELECT asset_id, product, quantity_milli AS quantity FROM org_internal_fuelings WHERE org_id=$1::uuid AND review_state='APPROVED'
-			) f GROUP BY asset_id, product`, org)
-		if err != nil {
-			return app.KPIOverviewView{}, err
-		}
-		for fRows.Next() {
-			var aid, prod string
-			var qty int64
-			if err := fRows.Scan(&aid, &prod, &qty); err != nil {
-				fRows.Close()
-				return app.KPIOverviewView{}, err
-			}
-			totalVolMilli += qty
-			if hasDistBasis && totalDistM > 0 && len(ivIntervals) == 0 {
-				ivIntervals = append(ivIntervals, intel.RatioInterval{AssetID: aid, Product: prod, DistanceM: totalDistM, QuantityMilli: qty, CostCentavos: fuelSpendApproved})
-			}
-		}
-		if err := fRows.Err(); err != nil {
-			fRows.Close()
-			return app.KPIOverviewView{}, err
-		}
-		fRows.Close()
-		cons := intel.ComputeDistanceConsumption(ivIntervals)
 
 		// Stored price comparisons
 		cmpRows, err := tx.Query(ctx, `
@@ -198,74 +135,105 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		}
 		cmpRows.Close()
 
-		values := []app.KPIValueView{
-			{IndicatorID: "IND-001", NamePT: "Gasto com combustível", Status: "COMPUTED", DisplayValue: strconv.FormatInt(fuelSpendApproved, 10), Unit: "centavos", Numerator: fuelSpendApproved, Denominator: 1, ApprovedCount: int(fuelCountApproved), PendingCount: int(fuelCountPending), MethodVersion: intel.KPIVersion},
-			{IndicatorID: "IND-002", NamePT: "Volume por produto", Status: "COMPUTED", DisplayValue: strconv.FormatInt(totalVolMilli, 10), Unit: "mL", Numerator: totalVolMilli, Denominator: 1, ApprovedCount: int(fuelCountApproved), MethodVersion: intel.KPIVersion},
-			{IndicatorID: "IND-008", NamePT: "Custo operacional total", Status: "COMPUTED", DisplayValue: strconv.FormatInt(totalOpSpend, 10), Unit: "centavos", Numerator: totalOpSpend, Denominator: 1, ApprovedCount: int(totalOpCount), MethodVersion: intel.KPIVersion},
-			{IndicatorID: "IND-011", NamePT: "Custo de manutenção", Status: "COMPUTED", DisplayValue: strconv.FormatInt(maintSpend, 10), Unit: "centavos", Numerator: maintSpend, Denominator: 1, ApprovedCount: int(maintCount), MethodVersion: intel.KPIVersion},
+		values = append(values, []app.KPIValueView{
 			{IndicatorID: "IND-012", NamePT: "Disponibilidade da frota", Status: avail.Status, InsufficiencyReason: string(avail.Reason), ValueRational: avail.Ratio, DisplayValue: avail.Percent1DP, Unit: "%", Numerator: avail.AvailableSeconds, Denominator: avail.ActiveSeconds, MethodVersion: intel.KPIVersion},
 			{IndicatorID: "IND-013", NamePT: "Registros aguardando revisão", Status: "COMPUTED", DisplayValue: strconv.Itoa(pendingReview), Unit: "count", Numerator: int64(pendingReview), MethodVersion: intel.KPIVersion},
 			{IndicatorID: "IND-014", NamePT: "Documentos não conciliados", Status: "COMPUTED", DisplayValue: strconv.Itoa(unrecDocs), Unit: "count", Numerator: int64(unrecDocs), MethodVersion: intel.KPIVersion},
-			{IndicatorID: "IND-015", NamePT: "Envios offline aguardando decisão", Status: "COMPUTED", DisplayValue: strconv.Itoa(syncReview), Unit: "count", Numerator: int64(syncReview), MethodVersion: intel.KPIVersion},
+			syncReviewValue(activation),
 			{IndicatorID: "IND-019", NamePT: "Achados em aberto", Status: "COMPUTED", DisplayValue: strconv.Itoa(openFindings), Unit: "count", Numerator: int64(openFindings), MethodVersion: intel.KPIVersion},
-		}
-		if cons.Status == "COMPUTED" {
-			values = append(values, app.KPIValueView{IndicatorID: "IND-003", NamePT: "Consumo (km/L)", Status: "COMPUTED", ValueRational: cons.KmPerUnitRat, DisplayValue: cons.KmPerUnit2DP, Unit: "km/L", Numerator: cons.DistanceM, Denominator: cons.QuantityMilli, SampleSmall: cons.SmallSample, MethodVersion: intel.KPIVersion})
-		} else {
-			values = append(values, app.KPIValueView{IndicatorID: "IND-003", NamePT: "Consumo (km/L)", Status: "INSUFFICIENT_DATA", InsufficiencyReason: string(cons.Reason), Unit: "km/L", MethodVersion: intel.KPIVersion})
-		}
-		if hasDistBasis && totalDistM > 0 {
-			values = append(values, app.KPIValueView{IndicatorID: "IND-017", NamePT: "Distância percorrida", Status: "COMPUTED", DisplayValue: strconv.FormatInt(totalDistM, 10), Unit: "m", Numerator: totalDistM, MethodVersion: intel.KPIVersion})
-		} else {
-			values = append(values, app.KPIValueView{IndicatorID: "IND-017", NamePT: "Distância percorrida", Status: "INSUFFICIENT_DATA", InsufficiencyReason: string(intel.ReasonNoDistanceBasis), Unit: "m", MethodVersion: intel.KPIVersion})
-		}
+		}...)
 		if comparedN > 0 {
 			values = append(values, app.KPIValueView{IndicatorID: "IND-016", NamePT: fmt.Sprintf("Diferença em relação à referência (%d de %d comparados)", comparedN, totalCmp), Status: "COMPUTED", DisplayValue: strconv.FormatInt(priceDiffSum, 10), Unit: "centavos", Numerator: priceDiffSum, ApprovedCount: comparedN, MethodVersion: intel.PriceMethodologyVersion})
 		} else {
 			values = append(values, app.KPIValueView{IndicatorID: "IND-016", NamePT: "Diferença em relação à referência", Status: "INSUFFICIENT_DATA", InsufficiencyReason: string(intel.ReasonNoReference), Unit: "centavos", MethodVersion: intel.PriceMethodologyVersion})
 		}
 
-		// Ensure all registered IND-001..IND-020 appear in values deterministically.
-		present := make(map[string]app.KPIValueView, len(values))
-		for _, v := range values {
-			present[v.IndicatorID] = v
-		}
-		specs := intel.Indicators()
-		complete := make([]app.KPIValueView, 0, len(specs))
-		for _, spec := range specs {
-			if existing, ok := present[spec.ID]; ok {
-				complete = append(complete, existing)
-				continue
-			}
-			reason := intel.ReasonNoClosedInterval
-			switch spec.ID {
-			case "IND-004", "IND-018":
-				reason = intel.ReasonNoHourBasis
-			case "IND-005", "IND-009", "IND-020":
-				reason = intel.ReasonNoDistanceBasis
-			case "IND-006", "IND-010":
-				reason = intel.ReasonZeroDenominator
-			case "IND-007":
-				reason = intel.ReasonZeroBaseline
-			}
-			complete = append(complete, app.KPIValueView{
-				IndicatorID:         spec.ID,
-				NamePT:              spec.NamePT,
-				Status:              "INSUFFICIENT_DATA",
-				InsufficiencyReason: string(reason),
-				Unit:                spec.Unit,
-				MethodVersion:       intel.KPIVersion,
-			})
-		}
-
-		return app.KPIOverviewView{
-			Dimension:        dim,
-			IncludePending:   q.IncludePending,
-			Registry:         specs,
-			Values:           complete,
-			PriceComparisons: cmps,
-		}, nil
+		out := completeOverview(q, values, cmps, false)
+		out.Activation = activation
+		return out, nil
 	})
+}
+
+func consumptionValues(cons intel.ConsumptionSummary, excluded int, hours bool) []app.KPIValueView {
+	values := []app.KPIValueView{
+		{IndicatorID: "IND-003", NamePT: "Consumo (km/L)", Unit: "km/L"},
+		{IndicatorID: "IND-004", NamePT: "Consumo (L/100 km)", Unit: "L/100km"},
+		{IndicatorID: "IND-006", NamePT: "Custo de combustível por km", Unit: "centavos/km"},
+	}
+	if hours {
+		values = []app.KPIValueView{
+			{IndicatorID: "IND-005", NamePT: "Consumo por hora (L/h)", Unit: "L/h"},
+			{IndicatorID: "IND-007", NamePT: "Custo de combustível por hora", Unit: "centavos/h"},
+		}
+	}
+	for i := range values {
+		v := &values[i]
+		v.Status, v.InsufficiencyReason = cons.Status, string(cons.Reason)
+		v.ApprovedCount, v.ExcludedCount = cons.SampleCount, excluded
+		v.SampleSmall, v.MethodVersion = cons.SmallSample, intel.KPIVersion
+	}
+	if cons.Status == "COMPUTED" && hours {
+		values[0].ValueRational, values[0].DisplayValue = cons.LitresPerHourRat, cons.LitresPerHour2DP
+		values[0].Numerator, values[0].Denominator = cons.QuantityMilli, cons.HourSeconds
+		values[1].DisplayValue = strconv.FormatInt(cons.CentsPerHourRounded, 10)
+		values[1].Numerator, values[1].Denominator = cons.CostCentavos, cons.HourSeconds
+	} else if cons.Status == "COMPUTED" {
+		values[0].ValueRational, values[0].DisplayValue = cons.KmPerUnitRat, cons.KmPerUnit2DP
+		values[0].Numerator, values[0].Denominator = cons.DistanceM, cons.QuantityMilli
+		values[1].DisplayValue = cons.LitresPer100Km2DP
+		values[1].Numerator, values[1].Denominator = cons.QuantityMilli, cons.DistanceM
+		values[2].DisplayValue = strconv.FormatInt(cons.CentsPerKmRounded, 10)
+		values[2].Numerator, values[2].Denominator = cons.CostCentavos, cons.DistanceM
+	}
+	return values
+}
+
+func completeOverview(q app.KPIOverviewQuery, values []app.KPIValueView, cmps []app.PriceComparisonView, filtered bool) app.KPIOverviewView {
+	// Ensure all registered IND-001..IND-020 appear in values deterministically.
+	present := make(map[string]app.KPIValueView, len(values))
+	for _, v := range values {
+		present[v.IndicatorID] = v
+	}
+	specs := intel.Indicators()
+	complete := make([]app.KPIValueView, 0, len(specs))
+	for _, spec := range specs {
+		if existing, ok := present[spec.ID]; ok {
+			complete = append(complete, existing)
+			continue
+		}
+		reason := intel.ReasonNoClosedInterval
+		switch spec.ID {
+		case "IND-005", "IND-007", "IND-018":
+			reason = intel.ReasonNoHourBasis
+		case "IND-009":
+			reason = intel.ReasonNoDistanceBasis
+		case "IND-010":
+			reason = intel.ReasonZeroDenominator
+		case "IND-020":
+			reason = intel.ReasonZeroBaseline
+		}
+		if filtered {
+			// These records have no matching historical attribution.
+			// Returning an organization total here would falsify the scope.
+			reason = intel.ReasonMethodUnsupported
+		}
+		complete = append(complete, app.KPIValueView{
+			IndicatorID:         spec.ID,
+			NamePT:              spec.NamePT,
+			Status:              "INSUFFICIENT_DATA",
+			InsufficiencyReason: string(reason),
+			Unit:                spec.Unit,
+			MethodVersion:       intel.KPIVersion,
+		})
+	}
+
+	return app.KPIOverviewView{
+		Dimension: q.Dimension, DimensionID: q.DimensionID,
+		IncludePending:   q.IncludePending,
+		Registry:         specs,
+		Values:           complete,
+		PriceComparisons: cmps,
+	}
 }
 
 func (s *Store) ListFindings(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, forReview bool) ([]app.FindingView, error) {
@@ -536,33 +504,48 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 
 func (s *Store) ListAuditEvents(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, q app.AuditQuery) ([]app.AuditEventView, error) {
 	org := scope.OrgID().String()
-	lim := q.Limit
-	if lim <= 0 || lim > 200 {
-		lim = 100
-	}
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.AuditReadPolicy(), false, func(tx pgx.Tx) ([]app.AuditEventView, error) {
-		rows, err := tx.Query(ctx, `
-			SELECT operation_id::text, 'AUDIT', action, actor_id::text, target_type, target_id::text, COALESCE(reason_code,''), recorded_at
-			FROM org_audit_events
-			WHERE org_id=$1::uuid
-			  AND ($2::text='' OR actor_id=NULLIF($2,'')::uuid)
-			  AND ($3::text='' OR action=$3)
-			  AND ($4::text='' OR target_type=$4)
-			ORDER BY recorded_at DESC, operation_id LIMIT $5`, org, strings.TrimSpace(q.ActorID), strings.TrimSpace(q.Action), strings.TrimSpace(q.TargetType), lim)
+		if q.Limit < 1 || q.Limit > 100 || q.ActorID != "" && !validUUID(q.ActorID) || q.TargetID != "" && !validUUID(q.TargetID) {
+			return nil, app.ErrInvalid
+		}
+		if q.Category != "" && q.Category != "AUDIT" && q.Category != "SENSITIVE_ACCESS" {
+			return nil, app.ErrInvalid
+		}
+		var from, before pgtype.Timestamptz
+		if q.RecordedFrom != "" {
+			at, err := orgtime.ParseInstant(q.RecordedFrom)
+			if err != nil {
+				return nil, app.ErrInvalid
+			}
+			from = pgtype.Timestamptz{Time: at, Valid: true}
+		}
+		if q.RecordedBefore != "" {
+			at, err := orgtime.ParseInstant(q.RecordedBefore)
+			if err != nil || from.Valid && !from.Time.Before(at) {
+				return nil, app.ErrInvalid
+			}
+			before = pgtype.Timestamptz{Time: at, Valid: true}
+		}
+		// PostgreSQL stores microseconds. For [from,before), ceiling both
+		// bounds preserves comparisons with nanosecond instants.
+		for _, bound := range []*pgtype.Timestamptz{&from, &before} {
+			if bound.Valid {
+				bound.Time = bound.Time.Add(time.Microsecond - time.Nanosecond).Truncate(time.Microsecond)
+			}
+		}
+		events, err := intelligence.New(tx).ListScopedAuditEvents(ctx, intelligence.ListScopedAuditEventsParams{
+			OrgID: org, ActorID: q.ActorID, Action: q.Action, TargetType: q.TargetType, TargetID: q.TargetID, RowLimit: int32(q.Limit), Category: q.Category, RecordedFrom: from, RecordedBefore: before,
+		})
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
-		out := []app.AuditEventView{}
-		for rows.Next() {
-			var ev app.AuditEventView
-			var at time.Time
-			if err := rows.Scan(&ev.ID, &ev.Category, &ev.Action, &ev.ActorID, &ev.TargetType, &ev.TargetID, &ev.Reason, &at); err != nil {
-				return nil, err
-			}
-			ev.OccurredAt = at.UTC().Format(time.RFC3339Nano)
-			out = append(out, ev)
+		out := make([]app.AuditEventView, 0, len(events))
+		for _, ev := range events {
+			out = append(out, app.AuditEventView{
+				ID: ev.ID, Category: ev.Category, Action: ev.Action, ActorID: ev.ActorID, TargetType: ev.TargetType, TargetID: ev.TargetID,
+				Reason: ev.ReasonCode, OccurredAt: ev.RecordedAt.Time.UTC().Format(time.RFC3339Nano),
+			})
 		}
-		return out, rows.Err()
+		return out, nil
 	})
 }

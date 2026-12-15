@@ -48,10 +48,18 @@
     <string name="enterprise_assets_meter_odometer">Odomètre installé le %1$s</string>
     <string name="enterprise_assets_meter_hour">Horamètre installé le %1$s</string>
     <string name="enterprise_assets_meters_none">Aucun compteur en service</string>
-    <string name="enterprise_assets_offline_limits">Les relevés et la capacité des réservoirs ne font pas partie de cette liste hors ligne.</string>
+    <string name="enterprise_assets_offline_limits">Le dernier relevé de l’entreprise et la capacité des réservoirs ne font pas partie de cette liste hors ligne.</string>
     <string name="enterprise_assets_pick_title">Choisir un équipement</string>
     <string name="enterprise_assets_pick_cancel">Annuler</string>
     <string name="enterprise_assets_warning_title">L’entreprise examinera ce choix</string>
     <string name="enterprise_assets_warning_copy">Cet équipement n’est pas disponible ou ses données ne sont pas confirmées. Vous pouvez le choisir ; l’entreprise décide à l’arrivée de votre enregistrement.</string>
     <string name="enterprise_assets_warning_confirm">Choisir quand même</string>
+    <string name="enterprise_readings_title">Enregistrer un relevé</string>
+    <string name="enterprise_readings_copy">Notez ce que le tableau de bord affiche maintenant. Le relevé garde l’heure de ce moment et ne modifie pas un trajet terminé.</string>
+    <string name="enterprise_readings_save">Enregistrer le relevé</string>
+    <string name="enterprise_readings_saved">Relevé enregistré sur cet appareil.</string>
+    <string name="enterprise_readings_invalid">Vérifiez la valeur : chiffres uniquement, avec trois décimales au plus pour les km ou deux pour les heures. Rien n’a été enregistré.</string>
+    <string name="enterprise_readings_recent">Vos relevés sur cet appareil</string>
+    <string name="enterprise_readings_below">Ce relevé est inférieur à votre dernier relevé sur cet appareil. Vous pouvez quand même l’enregistrer.</string>
+    <string name="enterprise_readings_unavailable">Impossible d’ouvrir vos relevés. Revenez en arrière et réessayez.</string>
 </resources>

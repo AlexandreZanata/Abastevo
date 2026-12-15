@@ -1,0 +1,160 @@
+package application
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	expense "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
+)
+
+var ErrPeriodLocked = errors.New("expense: reporting period locked")
+
+type ReviewAction uint8
+
+const (
+	ReviewRead ReviewAction = iota + 1
+	ReviewDecide
+	OwnRead
+	OwnResubmit
+)
+
+func (a ReviewAction) Own() bool   { return a == OwnRead || a == OwnResubmit }
+func (a ReviewAction) Write() bool { return a == ReviewDecide || a == OwnResubmit }
+
+func ReviewPolicy(a ReviewAction) access.Policy {
+	switch a {
+	case ReviewRead, ReviewDecide:
+		policy := access.Policy{Permission: "exp.expense.review", Capability: "organizations", Effect: access.Read}
+		if a == ReviewDecide {
+			policy.Effect, policy.Fresh = access.ConfigurationWrite, true
+		}
+		return policy
+	case OwnRead:
+		return Policy(ReadAction)
+	case OwnResubmit:
+		return Policy(RecordAction)
+	}
+	return access.Policy{}
+}
+
+type ReviewStatus struct {
+	Sequence int64        `json:"sequence"`
+	Revision int64        `json:"revision"`
+	State    review.State `json:"state"`
+}
+
+// Amounts uses the same canonical centavos and direct categories as signed intake.
+type Amounts struct {
+	Category string `json:"category"`
+	Payer    string `json:"payer"`
+	Paid     string `json:"paid_centavos"`
+	Company  string `json:"company_centavos"`
+}
+
+func (a Amounts) valid() bool {
+	_, err := expense.NewAmounts(&a.Paid, &a.Company)
+	return err == nil && slices.Contains(DirectCategories(), a.Category) && (a.Payer == "COMPANY" || a.Payer == "EMPLOYEE")
+}
+
+type ReviewEntry struct {
+	ReviewStatus
+	Amounts
+	Kind       review.Kind `json:"kind"`
+	Reason     string      `json:"reason"`
+	RecordedAt string      `json:"recorded_at"`
+}
+
+type ReviewItem struct {
+	ReviewStatus
+	Amounts
+	ExpenseID    string `json:"expense_id"`
+	AssetID      string `json:"asset_id"`
+	ReportingDay string `json:"reporting_day"`
+}
+
+type ReviewAttachment struct {
+	DocumentID   string `json:"document_id"`
+	StorageState string `json:"storage_state"`
+}
+
+type ReviewView struct {
+	LinkedToTrip bool `json:"linked_to_trip,omitempty"`
+	ReviewItem
+	History     []ReviewEntry      `json:"history"`
+	Attachments []ReviewAttachment `json:"attachments"`
+}
+
+type ReviewInput struct {
+	ExpectedSequence int64
+	Decision         review.Kind
+	Reason           string
+	Correction       *Amounts
+}
+
+type ReviewFilter struct {
+	AfterID string
+	Limit   int
+	History bool
+}
+
+type ReviewPage struct {
+	Items  []ReviewItem
+	NextID string
+}
+
+type ReviewService interface {
+	ListReviews(context.Context, kernel.OrgScope, organization.CompanyActor, string, ReviewAction, ReviewFilter) (ReviewPage, error)
+	ReadReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, ReviewAction, string) (ReviewView, error)
+	WriteReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, ReviewAction, string, string, ReviewInput) (ReviewStatus, bool, error)
+}
+
+// ReplayReview verifies that only a new author revision can change money.
+func ReplayReview(entries []ReviewEntry) (review.Case, error) {
+	if len(entries) == 0 {
+		return review.Case{}, ErrUnavailable
+	}
+	history := make([]review.Entry, 0, len(entries))
+	for i, e := range entries {
+		if e.Sequence != int64(i+1) || !e.Amounts.valid() || (i > 0 && e.Kind != review.Resubmit && e.Amounts != entries[i-1].Amounts) {
+			return review.Case{}, ErrUnavailable
+		}
+		history = append(history, review.Entry{Kind: e.Kind, Revision: e.Revision, State: e.State, Reason: e.Reason})
+	}
+	current, err := review.Replay(history)
+	if err != nil || entries[0].Kind != review.Submit {
+		return review.Case{}, ErrUnavailable
+	}
+	return current, nil
+}
+
+// ApplyDecision keeps the submitted revision separate from the expected head
+// sequence, so an old approval cannot judge a later resubmission.
+func ApplyDecision(history []ReviewEntry, facts review.Facts, input ReviewInput) (ReviewEntry, error) {
+	if input.ExpectedSequence < 1 || (input.Decision != review.Resubmit && input.Decision.Role() != review.RoleReviewer) || (input.Decision == review.Resubmit) != (input.Correction != nil) {
+		return ReviewEntry{}, review.ErrInvalid
+	}
+	current, err := ReplayReview(history)
+	if err != nil {
+		return ReviewEntry{}, err
+	}
+	if input.ExpectedSequence != int64(len(history)) {
+		return ReviewEntry{}, review.ErrConflict
+	}
+	amounts := history[len(history)-1].Amounts
+	if input.Correction != nil {
+		if !input.Correction.valid() {
+			return ReviewEntry{}, review.ErrInvalid
+		}
+		amounts = *input.Correction
+	}
+	next, err := current.Apply(review.Command{Kind: input.Decision, Reason: input.Reason, Revision: current.Revision()}, facts)
+	if err != nil {
+		return ReviewEntry{}, err
+	}
+	return ReviewEntry{ReviewStatus: ReviewStatus{Sequence: input.ExpectedSequence + 1, Revision: next.Revision(), State: next.State()}, Kind: input.Decision, Reason: input.Reason, Amounts: amounts}, nil
+}

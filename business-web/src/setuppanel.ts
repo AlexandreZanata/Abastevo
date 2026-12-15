@@ -23,22 +23,18 @@ export function mountOrganizationSetup(doc: Document, browser: Window, source: O
   function person(id: string, members: ResponsibilityMember[]): string { if (!id) return 'Não definido'; const member = members.find(v => v.membership_id === id); return member ? (member.display_name || 'Cadastro sem perfil') + (member.eligible ? '' : ' · vínculo não disponível') : 'Vínculo histórico não disponível'; }
   function setValues(values: SettingsValues): void {
     input('setup-settings-time-zone').value = values.time_zone;
-    el<HTMLSelectElement>('setup-consumption-display').value = values.consumption_display;
-    input('setup-approval-levels').value = String(values.approval_levels_default); input('setup-closure-days').value = String(values.closure_period_days);
-    for (const kind of ['trips', 'fuelings', 'expenses'] as const) input('setup-review-' + kind).checked = values.review_required[kind];
     const policies = values.policies;
-    for (const [id, value] of [['intake-days', policies.intake_window_days], ['clock-skew', policies.clock_skew_limit_seconds], ['delegation-days', policies.delegation_maximum_days], ['invitation-days', policies.invitation_validity_days], ['activation-hours', policies.activation_validity_hours]] as const) input('setup-' + id).value = String(value);
+    for (const [id, value] of [['intake-days', policies.intake_window_days], ['invitation-days', policies.invitation_validity_days]] as const) input('setup-' + id).value = String(value);
     input('setup-invitation-confirmation').checked = policies.require_invitation_confirmation === true;
     for (const kind of RESPONSIBILITIES) for (const part of ['primary', 'substitute'] as const) el<HTMLSelectElement>(`setup-${kind}-${part}`).value = values.responsibilities[kind][part];
     el<HTMLTextAreaElement>('setup-reason').value = '';
   }
   function values(state: SetupState): SettingsValues {
+    // The other stored settings have no effect yet. They are sent back unchanged and stay out of the form.
     const v = structuredClone(state.snapshot!.settings.values);
-    v.time_zone = input('setup-settings-time-zone').value.trim(); v.consumption_display = el<HTMLSelectElement>('setup-consumption-display').value as SettingsValues['consumption_display'];
-    v.approval_levels_default = Number(input('setup-approval-levels').value); v.closure_period_days = Number(input('setup-closure-days').value);
-    for (const kind of ['trips', 'fuelings', 'expenses'] as const) v.review_required[kind] = input('setup-review-' + kind).checked;
-    v.policies.intake_window_days = Number(input('setup-intake-days').value); v.policies.clock_skew_limit_seconds = input('setup-clock-skew').value.trim();
-    v.policies.delegation_maximum_days = Number(input('setup-delegation-days').value); v.policies.invitation_validity_days = Number(input('setup-invitation-days').value); v.policies.activation_validity_hours = Number(input('setup-activation-hours').value); v.policies.require_invitation_confirmation = input('setup-invitation-confirmation').checked;
+    v.time_zone = input('setup-settings-time-zone').value.trim();
+    v.policies.intake_window_days = Number(input('setup-intake-days').value);
+    v.policies.invitation_validity_days = Number(input('setup-invitation-days').value); v.policies.require_invitation_confirmation = input('setup-invitation-confirmation').checked;
     for (const kind of RESPONSIBILITIES) for (const part of ['primary', 'substitute'] as const) v.responsibilities[kind][part] = el<HTMLSelectElement>(`setup-${kind}-${part}`).value;
     return v;
   }
@@ -58,13 +54,13 @@ export function mountOrganizationSetup(doc: Document, browser: Window, source: O
   }
   function historical(version: SettingsVersion, members: ResponsibilityMember[]): void {
     const v = version.values, yes = (value: boolean): string => value ? 'Sim' : 'Não';
-    const rows: [string, string][] = [['Revisão', String(version.revision)], ['Em vigor desde', date(version.effective_at, v.time_zone)], ['Origem', SOURCES[version.source] || 'Revisão registrada'], ['Motivo', AUTOMATIC_REASONS[version.source] || version.reason], ['Fuso', v.time_zone], ['Consumo', v.consumption_display === 'KM_PER_L' ? 'km/L' : 'L/100 km'], ['Revisão de viagens', yes(v.review_required.trips)], ['Revisão de abastecimentos', yes(v.review_required.fuelings)], ['Revisão de despesas', yes(v.review_required.expenses)], ['Níveis de aprovação', String(v.approval_levels_default)], ['Fechamento (dias)', String(v.closure_period_days)], ['Recebimento após vínculo (dias)', String(v.policies.intake_window_days)], ['Diferença do relógio (segundos)', v.policies.clock_skew_limit_seconds], ['Delegação (dias)', String(v.policies.delegation_maximum_days)], ['Convite (dias)', String(v.policies.invitation_validity_days)], ['Ativação (horas)', String(v.policies.activation_validity_hours)], ['Confirmação após aceite de convite', yes(v.policies.require_invitation_confirmation === true)]];
+    const rows: [string, string][] = [['Revisão', String(version.revision)], ['Em vigor desde', date(version.effective_at, v.time_zone)], ['Origem', SOURCES[version.source] || 'Revisão registrada'], ['Motivo', AUTOMATIC_REASONS[version.source] || version.reason], ['Fuso', v.time_zone], ['Recebimento após vínculo (dias)', String(v.policies.intake_window_days)], ['Convite (dias)', String(v.policies.invitation_validity_days)], ['Confirmação após aceite de convite', yes(v.policies.require_invitation_confirmation === true)]];
     RESPONSIBILITIES.forEach((kind, i) => { rows.push([RESPONSIBILITY_LABELS[i] + ' — responsável', person(v.responsibilities[kind].primary, members)], [RESPONSIBILITY_LABELS[i] + ' — substituto', person(v.responsibilities[kind].substitute, members)]); });
     textFields(el('setup-history-values'), rows);
   }
   function scalarValidity(): void { for (const id of SCALAR_FIELDS) { const field = el<HTMLInputElement | HTMLTextAreaElement>(id); field.setCustomValidity([...field.value].length > 120 ? 'Use até 120 caracteres.' : ''); } }
   function fieldId(field: string, current: boolean): string | undefined {
-    const ids: Record<string, string> = { name: 'setup-name', unit_name: 'setup-unit-name', time_zone: current ? 'setup-settings-time-zone' : 'setup-time-zone', consumption_display: 'setup-consumption-display', approval_levels_default: 'setup-approval-levels', closure_period_days: 'setup-closure-days', reason: 'setup-reason', 'policies.intake_window_days': 'setup-intake-days', 'policies.clock_skew_limit_seconds': 'setup-clock-skew', 'policies.delegation_maximum_days': 'setup-delegation-days', 'policies.invitation_validity_days': 'setup-invitation-days', 'policies.activation_validity_hours': 'setup-activation-hours', 'policies.require_invitation_confirmation': 'setup-invitation-confirmation' };
+    const ids: Record<string, string> = { name: 'setup-name', unit_name: 'setup-unit-name', time_zone: current ? 'setup-settings-time-zone' : 'setup-time-zone', reason: 'setup-reason', 'policies.intake_window_days': 'setup-intake-days', 'policies.invitation_validity_days': 'setup-invitation-days', 'policies.require_invitation_confirmation': 'setup-invitation-confirmation' };
     if (field.startsWith('responsibilities.')) { const [, kind, part] = field.split('.'); if (RESPONSIBILITIES.some(value => value === kind) && (part === 'primary' || part === 'substitute')) return `setup-${kind}-${part}`; }
     if (current && field === 'name') return undefined;
     return ids[field];

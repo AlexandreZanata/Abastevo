@@ -72,7 +72,7 @@
     <string name="enterprise_sync_reason_malformed">記録の形式を受け付けられませんでした</string>
     <string name="enterprise_sync_reason_device">この端末の企業登録が取り消されました</string>
     <string name="enterprise_sync_reason_membership">企業への所属が終了しました</string>
-    <string name="enterprise_sync_reason_window">受付期間が終了していました</string>
+    <string name="enterprise_sync_reason_window">この記録の受付期限が過ぎました。記録した内容を企業に伝えてください</string>
     <string name="enterprise_sync_reason_forbidden">ソースがこの操作を許可しませんでした</string>
     <string name="enterprise_sync_reason_suspended">企業は停止中でした</string>
     <string name="enterprise_sync_review_accepted">会社の審査後に承認されました</string>

@@ -44,12 +44,14 @@ import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
 import com.anpfuel.app.ui.enterprise.attachment.localFailureText
 import com.anpfuel.app.ui.enterprise.checklist.DepartureChecklistLine
 import com.anpfuel.app.ui.enterprise.checklist.departureBlocks
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
 import com.anpfuel.app.ui.enterprise.reasonText
+import com.anpfuel.app.ui.enterprise.rememberStepListState
 import com.anpfuel.app.ui.enterprise.statusText
 import com.anpfuel.app.ui.enterprise.tracking.TrackingCard
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
@@ -62,6 +64,8 @@ import com.anpfuel.application.enterprise.trip.TripViewState
 import com.anpfuel.domain.enterprise.attachment.AttachmentTarget
 import com.anpfuel.domain.enterprise.attachment.AttachmentView
 import com.anpfuel.domain.enterprise.document.DocumentTargetKind
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentReport
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentView
 import com.anpfuel.domain.enterprise.fleet.AssetKind
 import com.anpfuel.domain.enterprise.fleet.EnterpriseAssetChoice
 import com.anpfuel.domain.enterprise.meter.MeterEntryForm
@@ -86,6 +90,7 @@ import com.anpfuel.domain.enterprise.trip.TripLogbookType
 import com.anpfuel.domain.enterprise.trip.TripOperationFact
 import com.anpfuel.domain.enterprise.trip.TripRecordView
 import com.anpfuel.domain.enterprise.trip.TripReviewLine
+import com.anpfuel.domain.enterprise.trip.TripReviewState
 import com.anpfuel.domain.enterprise.trip.TripView
 import java.math.BigDecimal
 import java.time.Instant
@@ -109,9 +114,12 @@ private sealed interface TripMode {
     class Decline(val missionId: String) : TripMode
     class Lifecycle(val tripId: String, val command: TripCommand) : TripMode
     class Event(val tripId: String) : TripMode
+    class Incident(val tripId: String) : TripMode
     class Finish(val tripId: String) : TripMode
-    /** EMP-DOC-004: a photo of the reading carried by one record (owner operation and its METER_READING target). */
-    class Photo(val ownerOperationId: String, val target: AttachmentTarget) : TripMode
+    /** EMP-DOC-004: one photo of a reading or report, bound to its original operation. */
+    class Photo(val ownerOperationId: String, val target: AttachmentTarget) : TripMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.TRIP
+    }
     /** EMP-CHECK-002: the chosen vehicle's departure checklist, returning to the same start form. */
     class Checklist(val start: Start) : TripMode
 }
@@ -143,6 +151,7 @@ internal fun TripPanel(
     onReady: (String) -> Unit,
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
+    onReview: ((tripId: String, resubmitRevision: Long?) -> Unit)? = null,
     /** EMP-DOC-004 capture; null when it is switched off (B-BR-EMP-450). */
     capture: ReceiptCaptureUi? = null,
     onAttach: (String, AttachmentTarget, ReceiptDraft) -> Unit = { _, _, _ -> },
@@ -162,6 +171,7 @@ internal fun TripPanel(
     tripExtra: @Composable (TripView) -> Unit = {},
     /** EMP-ROUTE-004: hands an approved destination to the app's own route preview; null offers no navigation. */
     onNavigate: ((String) -> Unit)? = null,
+    onIncident: ((tripId: String, report: IncidentReport) -> Unit)? = null,
 ) {
     var mode by remember { mutableStateOf<TripMode>(TripMode.Home) }
     // A durable save closes the form it came from; a refusal or failure keeps the entered values.
@@ -175,7 +185,11 @@ internal fun TripPanel(
     }
     // A sealed photo closes its sheet and drops the unsaved copy; a refusal or failure keeps it for another attempt.
     LaunchedEffect(state.lastAttached) { if (state.lastAttached != null && mode is TripMode.Photo) { capture?.reset?.invoke(); mode = TripMode.Home } }
-    LaunchedEffect(state.context?.partition, state.epoch) { capture?.reset?.invoke(); mode = TripMode.Home }
+    LaunchedEffect(state.context?.partition, state.epoch) {
+        val restored = capture?.returning as? TripMode
+        if (restored == null) capture?.reset?.invoke()
+        mode = restored ?: TripMode.Home
+    }
     val photo: (String, AttachmentTarget) -> Unit = { owner, target -> capture?.reset?.invoke(); mode = TripMode.Photo(owner, target) }
     when (val current = mode) {
         is TripMode.Picker -> EnterpriseAssetPicker(
@@ -191,7 +205,9 @@ internal fun TripPanel(
         )
         is TripMode.Checklist -> if (departureContent != null) departureContent(current.start.choice.assetId, label(current.start.label)) { mode = current.start }
             else LaunchedEffect(current) { mode = current.start }
-        else -> LazyColumn(modifier.testTag("enterprise-trip-panel").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        else -> LazyColumn(modifier.testTag("enterprise-trip-panel").padding(16.dp),
+            state = rememberStepListState(current::class, state.openTripId, state.lastSaved, state.lastAttached, state.saveFailed, state.refusal, state.missionRefusal),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val open = state.openTrip
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -228,13 +244,18 @@ internal fun TripPanel(
                     onChange = { onPick(); mode = TripMode.Picker(current.missionId, state.missions?.missions?.firstOrNull { it.missionId == current.missionId }?.item?.assetId) },
                     onCancel = { mode = TripMode.Home }, checklist = checklist.takeIf { departureContent != null },
                     onDepartureCheck = onDepartureCheck, onDepartureOpen = { mode = TripMode.Checklist(current) }) }
+                is TripMode.Incident -> if (onIncident != null && open?.trip?.tripId == current.tripId) item {
+                    IncidentForm(label(open.trip.label), state.busy, onCancel = { mode = TripMode.Home }) {
+                        onIncident(current.tripId, it)
+                    }
+                }
                 is TripMode.Event -> item { EventForm(state.busy, onCancel = { mode = TripMode.Home }) { type, text -> onLog(current.tripId, type, text) } }
                 is TripMode.Finish -> state.trips.firstOrNull { it.trip.tripId == current.tripId }?.let { trip ->
                     item { FinishForm(trip, assets, state.busy, finishWarnings, onCancel = { mode = TripMode.Home }) { onFinish(current.tripId, it) } }
                 }
                 is TripMode.Mission -> state.missions?.missions?.firstOrNull { it.missionId == current.missionId }?.let { mission ->
                     item(key = "mission-detail") {
-                        MissionDetail(mission, assets, state.busy,
+                        MissionDetail(mission, assets, state.busy, offersNewWork = state.context?.offersNewWork == true,
                             onAccept = { onRespond(mission.missionId, TripMissionResponse.ACCEPT, null) },
                             onDecline = { mode = TripMode.Decline(mission.missionId) },
                             onStart = { onPick(); mode = TripMode.Picker(mission.missionId, mission.item?.assetId) },
@@ -258,15 +279,20 @@ internal fun TripPanel(
                         tag = "enterprise-trip-lifecycle-form", onCancel = { mode = TripMode.Home }) { onLifecycle(current.tripId, current.command, it) }
                 }
                 is TripMode.Photo -> if (capture != null) item {
-                    ReceiptCaptureCard(stringResource(R.string.enterprise_receipts_title_reading), capture, state.busy,
+                    val title = if (current.target.kind == DocumentTargetKind.INCIDENT) R.string.enterprise_incident_photo
+                        else R.string.enterprise_receipts_title_reading
+                    ReceiptCaptureCard(stringResource(title), capture, state.busy,
                         onSave = { onAttach(current.ownerOperationId, current.target, it) },
-                        onCancel = { capture.reset(); mode = TripMode.Home })
+                        onCancel = { capture.reset(); mode = TripMode.Home }, editor = current)
                 }
                 else -> if (open != null) {
                     tripDetail(open, connected, state.busy, onEvent = { mode = TripMode.Event(open.trip.tripId) },
                         onFinish = { mode = TripMode.Finish(open.trip.tripId) }, onReady = { onReady(open.trip.tripId) }, onSend = onSend,
                         photos = state.attachments, onPhoto = photo.takeIf { capture != null }, closing = state.closing(open.trip.tripId),
-                        state = state, tracking = tracking,
+                        state = state, tracking = tracking, onReview = onReview,
+                        onIncident = if (onIncident != null && !open.waitingForStartReview) {
+                            { mode = TripMode.Incident(open.trip.tripId) }
+                        } else null,
                         onLifecycle = if (missionsEnabled) { command -> mode = TripMode.Lifecycle(open.trip.tripId, command) } else null,
                         missionTitle = open.missionId?.let { id -> state.missions?.missions?.firstOrNull { it.missionId == id }?.item?.title },
                         extra = {
@@ -277,7 +303,7 @@ internal fun TripPanel(
                 } else {
                     if (missionsEnabled) missionsSection(state.missions, state.missionsUnavailable, connected, state.busy, state.refreshed,
                         state.refreshFailed, onRefresh = onRefreshMissions, onOpen = { mode = TripMode.Mission(it) })
-                    item {
+                    if (state.context?.offersNewWork == true) item {
                         Button(onClick = { onPick(); mode = TripMode.Picker() }, enabled = !state.busy,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-trip-start")) {
                             Text(stringResource(R.string.enterprise_trips_start))
@@ -386,9 +412,47 @@ private fun StatusChip(record: TripRecordView, tag: String) {
     }
 }
 
+/** The company decision is distinct from a delivery receipt and visible only on the open trip. */
+@Composable
+private fun AuthorReview(tripId: String, state: TripViewState, connected: Boolean, onReview: (String, Long?) -> Unit) {
+    val decision = state.authorReview?.takeIf { it.tripId == tripId }
+    val title = when (decision?.state) {
+        TripReviewState.APPROVED -> R.string.enterprise_trips_review_approved
+        TripReviewState.RETURNED -> R.string.enterprise_trips_review_returned
+        TripReviewState.REJECTED -> R.string.enterprise_trips_review_rejected
+        TripReviewState.IN_REVIEW -> R.string.enterprise_trips_review_checking
+        else -> R.string.enterprise_trips_review_awaiting
+    }
+    Text(stringResource(title), modifier = Modifier.testTag("enterprise-trip-review").semantics { liveRegion = LiveRegionMode.Polite })
+    if (decision != null) {
+        Text(stringResource(R.string.enterprise_trips_review_recorded, decision.revision, formatted(decision.recordedAt)),
+            style = MaterialTheme.typography.bodySmall)
+        if (decision.reason.isNotEmpty()) Text(decision.reason, modifier = Modifier.testTag("enterprise-trip-review-reason"))
+    } else if (state.reviewFailed != null) {
+        Notice(stringResource(R.string.enterprise_trips_review_unavailable), Modifier.testTag("enterprise-trip-review-failed"))
+    } else Text(stringResource(R.string.enterprise_trips_review_not_received))
+    val enabled = connected && !state.busy
+    if (decision?.state == TripReviewState.RETURNED && state.context?.offersNewWork == true) {
+        Button(onClick = { onReview(tripId, decision.revision) }, enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-trip-resubmit")) {
+            Text(stringResource(R.string.enterprise_trips_review_resubmit))
+        }
+    }
+    OutlinedButton(onClick = { onReview(tripId, null) }, enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-trip-review-refresh")) {
+        Text(stringResource(R.string.enterprise_trips_review_refresh))
+    }
+}
+
+private sealed class TimelineEntry(val time: Instant, val operationId: String) {
+    class Record(val record: TripRecordView) : TimelineEntry(record.fact.declared.occurredAt, record.fact.operationId)
+    class Report(val report: IncidentView) : TimelineEntry(report.fact.declared.occurredAt, report.fact.operationId)
+}
+
 /** The open trip as separate list items, so a long timeline scrolls record by record. */
 private fun LazyListScope.tripDetail(view: TripView, connected: Boolean, busy: Boolean, onEvent: () -> Unit, onFinish: () -> Unit,
     onReady: () -> Unit, onSend: () -> Unit, state: TripViewState, tracking: TripTrackingActions?,
+    onReview: ((String, Long?) -> Unit)? = null, onIncident: (() -> Unit)? = null,
     photos: Map<String, List<AttachmentView>> = emptyMap(), onPhoto: ((String, AttachmentTarget) -> Unit)? = null,
     closing: TripClosing? = null, onLifecycle: ((TripCommand) -> Unit)? = null, missionTitle: String? = null,
     extra: @Composable () -> Unit = {}) {
@@ -397,8 +461,9 @@ private fun LazyListScope.tripDetail(view: TripView, connected: Boolean, busy: B
             Text(label(view.trip.label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (view.trip.reviewWarningAccepted) Text(stringResource(R.string.enterprise_trips_asset_warning_recorded))
             Text(stringResource(stateText(view.trip.state)), modifier = Modifier.testTag("enterprise-trip-operational"))
-            Text(stringResource(reviewText(view.review)), modifier = Modifier.testTag("enterprise-trip-review"))
-            if (view.review == TripReviewLine.AWAITING_APPROVAL) Text(stringResource(R.string.enterprise_trips_review_not_received))
+            if (view.review == TripReviewLine.AWAITING_APPROVAL && onReview != null) {
+                AuthorReview(view.trip.tripId, state, connected, onReview)
+            } else Text(stringResource(reviewText(view.review)), modifier = Modifier.testTag("enterprise-trip-review"))
             if (view.waitingForStartReview) Notice(stringResource(R.string.enterprise_trips_waiting_start_review), Modifier.testTag("enterprise-trip-waiting"))
             if (view.trip.state == TripLocalState.START_REFUSED) Notice(stringResource(R.string.enterprise_trips_start_refused_notice))
             missionTitle?.let { Text(stringResource(R.string.enterprise_missions_trip_mission, it), modifier = Modifier.testTag("enterprise-trip-mission")) }
@@ -407,7 +472,8 @@ private fun LazyListScope.tripDetail(view: TripView, connected: Boolean, busy: B
     // EMP-GPS-002: shown for an organization trip in progress or one that already has a session; never for personal trips.
     if (tracking != null && (view.trip.state == TripLocalState.IN_PROGRESS || state.tracking?.session(view.trip.tripId) != null)) item(key = "detail-tracking") {
         val tripId = view.trip.tripId
-        TrackingCard(tripId, view.trip.state == TripLocalState.IN_PROGRESS, state.tracking, state.trackingRefusal, state.trackingPolicyFailed,
+        val recording = state.tracking?.session(tripId)?.state == com.anpfuel.domain.enterprise.tracking.TrackingSessionState.RECORDING
+        TrackingCard(tripId, (recording || state.context?.offersNewWork == true) && view.trip.state == TripLocalState.IN_PROGRESS, state.tracking, state.trackingRefusal, state.trackingPolicyFailed,
             connected, busy, { formatted(it) }, onStart = { tracking.onStart(tripId, it) }, onStop = { tracking.onStop(tripId) },
             onRefresh = tracking.onRefresh, collecting = tracking.collecting)
     }
@@ -415,9 +481,17 @@ private fun LazyListScope.tripDetail(view: TripView, connected: Boolean, busy: B
         Text(stringResource(R.string.enterprise_trips_timeline), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     }
     item(key = "record-start") { Record(view.start, stringResource(R.string.enterprise_trips_record_start), "start", busy, photos, onPhoto) }
-    // Events and the EMP-TRIP-011 lifecycle commands in occurrence order, each with its own sync state.
-    val timeline = (view.events + view.lifecycle).sortedWith(compareBy({ it.fact.declared.occurredAt }, { it.fact.operationId }))
-    items(timeline, key = { "record-" + it.fact.operationId }) { record ->
+    // EMP-CHECK-003 reports are distinct facts in occurrence order, never copies in the logbook.
+    if (state.incidents == null) item { Notice(stringResource(R.string.enterprise_incident_unavailable)) }
+    val reports = state.incidents.orEmpty().filter { it.fact.tripId == view.trip.tripId && it.fact.assetId == view.trip.assetId }
+    val timeline = ((view.events + view.lifecycle).map(TimelineEntry::Record) + reports.map(TimelineEntry::Report))
+        .sortedWith(compareBy({ it.time }, { it.operationId }))
+    items(timeline, key = { "record-" + it.operationId }) { row ->
+        if (row is TimelineEntry.Report) {
+            IncidentRow(row.report, busy, photos[row.operationId].orEmpty(), onPhoto)
+            return@items
+        }
+        val record = (row as TimelineEntry.Record).record
         when (val fact = record.fact) {
             is TripOperationFact.Event -> Record(record, listOfNotNull(stringResource(eventText(fact.type)), fact.text).joinToString(": "), "event-${fact.eventId}")
             is TripOperationFact.Lifecycle -> Record(record, listOfNotNull(stringResource(when (fact.command) {
@@ -434,11 +508,15 @@ private fun LazyListScope.tripDetail(view: TripView, connected: Boolean, busy: B
     if (closing != null && view.trip.state == TripLocalState.FINISHED) item(key = "detail-closing") { ClosingConference(closing) }
     item(key = "detail-actions") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (view.trip.open) {
-                Button(onClick = onEvent, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-trip-add-event")) {
+            if (view.trip.open && state.context?.offersFinish == true) {
+                if (state.context?.offersNewWork == true) Button(onClick = onEvent, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-trip-add-event")) {
                     Text(stringResource(R.string.enterprise_trips_add_event))
                 }
-                if (onLifecycle != null) {
+                if (state.context?.offersNewWork == true && onIncident != null) OutlinedButton(onClick = onIncident,
+                    enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-trip-report")) {
+                    Text(stringResource(R.string.enterprise_incident_new))
+                }
+                if (state.context?.offersNewWork == true && onLifecycle != null) {
                     val command = if (view.trip.state == TripLocalState.PAUSED) TripCommand.RESUME else TripCommand.PAUSE
                     OutlinedButton(onClick = { onLifecycle(command) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         .testTag(if (command == TripCommand.PAUSE) "enterprise-trip-pause" else "enterprise-trip-resume")) {
@@ -448,13 +526,13 @@ private fun LazyListScope.tripDetail(view: TripView, connected: Boolean, busy: B
                 OutlinedButton(onClick = onFinish, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-trip-finish")) {
                     Text(stringResource(R.string.enterprise_trips_finish))
                 }
-                if (onLifecycle != null) OutlinedButton(onClick = { onLifecycle(TripCommand.CANCEL) }, enabled = !busy,
+                if (state.context?.offersNewWork == true && onLifecycle != null) OutlinedButton(onClick = { onLifecycle(TripCommand.CANCEL) }, enabled = !busy,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-trip-cancel-trip")) {
                     Text(stringResource(R.string.enterprise_missions_cancel_trip))
                 }
             }
             extra()
-            if (view.trip.state == TripLocalState.FINISHED && view.submission == null) Button(onClick = onReady, enabled = !busy,
+            if (state.context?.offersFinish == true && view.trip.state == TripLocalState.FINISHED && view.submission == null) Button(onClick = onReady, enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-trip-ready")) { Text(stringResource(R.string.enterprise_trips_mark_ready)) }
             OutlinedButton(onClick = onSend, enabled = connected && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-trip-send")) {
                 Text(stringResource(R.string.enterprise_trips_send_now))
@@ -524,7 +602,7 @@ private fun ReadingEntry(meters: List<TripMeterChoice>, title: Int, onChange: (T
 }
 
 @Composable
-private fun Choice(text: String, selected: Boolean, tag: String, onSelect: () -> Unit) {
+internal fun Choice(text: String, selected: Boolean, tag: String, onSelect: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, onClick = onSelect, role = Role.RadioButton).testTag(tag),
         verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected = selected, onClick = null)
@@ -596,7 +674,7 @@ private fun FinishForm(view: TripView, assets: MyAssetsViewState, busy: Boolean,
 }
 
 @Composable
-private fun CancelButton(onCancel: () -> Unit) {
+internal fun CancelButton(onCancel: () -> Unit) {
     TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-trip-cancel")) {
         Text(stringResource(R.string.enterprise_trips_cancel))
     }

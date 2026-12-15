@@ -48,10 +48,18 @@
     <string name="enterprise_assets_meter_odometer">Odómetro instalado el %1$s</string>
     <string name="enterprise_assets_meter_hour">Horómetro instalado el %1$s</string>
     <string name="enterprise_assets_meters_none">Ningún medidor en uso</string>
-    <string name="enterprise_assets_offline_limits">Las lecturas y la capacidad de los tanques no forman parte de esta lista sin conexión.</string>
+    <string name="enterprise_assets_offline_limits">La última lectura de la empresa y la capacidad de los tanques no forman parte de esta lista sin conexión.</string>
     <string name="enterprise_assets_pick_title">Elegir activo</string>
     <string name="enterprise_assets_pick_cancel">Cancelar</string>
     <string name="enterprise_assets_warning_title">La empresa revisará esta elección</string>
     <string name="enterprise_assets_warning_copy">Este activo no está disponible o sus datos no están confirmados. Puedes elegirlo; la empresa decide cuando llegue tu registro.</string>
     <string name="enterprise_assets_warning_confirm">Elegir de todos modos</string>
+    <string name="enterprise_readings_title">Registrar lectura</string>
+    <string name="enterprise_readings_copy">Anota lo que muestra el tablero ahora. La lectura conserva la hora de este momento y no cambia un viaje ya finalizado.</string>
+    <string name="enterprise_readings_save">Guardar lectura</string>
+    <string name="enterprise_readings_saved">Lectura guardada en este dispositivo.</string>
+    <string name="enterprise_readings_invalid">Revisa el valor: solo números, con hasta tres decimales para km o dos para horas. No se guardó nada.</string>
+    <string name="enterprise_readings_recent">Tus lecturas en este dispositivo</string>
+    <string name="enterprise_readings_below">Esta lectura es menor que tu última en este dispositivo. Aún puedes guardarla.</string>
+    <string name="enterprise_readings_unavailable">No se pudieron abrir tus lecturas. Vuelve e inténtalo de nuevo.</string>
 </resources>

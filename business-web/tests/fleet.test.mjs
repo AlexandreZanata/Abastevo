@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compile, uuid, deferred} from './support.mjs';
+const {load, cleanup} = compile();
+process.on('exit', cleanup);
+const {FleetApi, FleetCommands, thousandths, nextStep} = await load('fleet');
+const {ApiError} = await load('api');
+const org = uuid(1), id = uuid(2), driver = uuid(3), op = uuid(4);
+const asset = {id, kind:'VEHICLE', state:'DRAFT', revision:1, name:'Synthetic 1', fleet_number:'V1', plate:'', serial_number:'',
+ usage_basis:'DISTANCE', unit_id:uuid(5), category:{id:uuid(6),label:'Truck'}, tanks:[{role:'MAIN',capacity_milli:'120000',unit:'L',products:['DIESEL_S10']}],expected_consumption:[],data_mode:'SYNTHETIC'};
+const page = value => ({items:[value], next_cursor:''});
+const api = callback => new FleetApi({privatePost:callback});
+test('B-BR-EMP-131 and UC-FLEET-01 preserve exact metres and millilitres, never round or guess a separator', () => {
+ for (const [input,output] of [['0','0'],['50,050','50050'],['0.001','1'],['1000000000','1000000000000']]) assert.equal(thousandths(input),output);
+ for (const bad of ['','-1','1e3','NaN','1.000,50','5,0001','1000000000.001']) assert.throws(()=>thousandths(bad));
+});
+test('SCR-FLEET-01 list uses scoped cursors, refuses malformed results and mismatched detail', async()=>{
+ let args;
+ const source=api((...call)=>{args=call;return page(asset)});
+ assert.equal((await source.assets(org,'DRAFT','next')).items[0].id,id);
+ assert.equal(args[0],'/v1/orgs/'+org+'/fleet/assets/list');
+ assert.deepEqual(args[1],{limit:20,state:'DRAFT',cursor:'next'});
+ await assert.rejects(api(()=>asset).detail(org,uuid(99)));
+ for (const bad of [{id:org,state:'unknown'},{revision:0},{kind:'unknown'},{tanks:[{capacity_milli:12}]},{unit_id:'bad'}])
+  await assert.rejects(api(()=>page({...asset,...bad})).assets(org,'',''));
+ await assert.rejects(api(()=>({items:[asset,asset],next_cursor:''})).assets(org,'',''));
+ await assert.rejects(source.assets('../','',''));
+});
+test('BUC-EMP-124 assignment confirmation must match asset and number of chosen employees', async()=>{
+ const req={type:'assign',asset:id,kind:'PRIMARY',people:[driver],replace:false,reason:''};
+ const ack = {asset_id:id, assignment_ids:[uuid(9)], data_mode:'SYNTHETIC',replayed:false};
+ let call;
+ const source=api((...args)=>{call=args;return ack});
+ await source.send(org,req,op);
+ assert.equal(call[0],'/v1/orgs/'+org+'/fleet/assets/'+id+'/assignments/create');
+ assert.deepEqual(call[1],{operation_id:op,schema_version:1,kind:'PRIMARY',employee_ids:[driver]});
+ for (const bad of [{asset_id:org},{assignment_ids:[]},{assignment_ids:[id,driver]}])
+  await assert.rejects(api(()=>({...ack,...bad})).send(org,req,op));
+ await assert.rejects(source.send(org,{...req,people:[driver,driver]},op));
+});
+test('unknown meter outcome reuses exact intent and opening evidence, conflict clears retry, switching drops stale reply', async()=>{
+ const calls=[], wait=deferred();
+ const commands=new FleetCommands(api((path,body)=>{
+  calls.push(structuredClone(body));
+  if (calls.length===1) throw new ApiError('unavailable');
+  if (calls.length===2) throw new ApiError('conflict','CONFLICT');
+  return wait.promise;
+ }));
+ commands.select(org);
+ const request={type:'meter',asset:id,revision:7,value:'50550',reading:uuid(10),instant:'2026-11-10T12:00:00.000Z',zone:'America/Cuiaba',offset:-14400};
+ await assert.rejects(commands.submit(request));
+ request.value='99';
+ assert.equal(commands.pending,true);
+ await assert.rejects(commands.submit(request));
+ await assert.rejects(commands.retry(),e=>e.kind==='conflict');
+ assert.equal(commands.pending,false);
+ assert.equal(calls.length,2);
+ assert.deepEqual(calls[0],calls[1]);
+ assert.equal(calls[0].opening_value,'50550');
+ assert.equal(calls[0].revision,7);
+ const old=commands.submit(request);
+ commands.select(uuid(7));
+ wait.resolve({asset_id:id,revision:8,meter_id:uuid(8),segment_id:uuid(9),opening_reading_id:uuid(10),replayed:true,data_mode:'SYNTHETIC'});
+ await assert.rejects(old,e=>e.kind==='cancelled');
+ assert.equal(commands.pending,false);
+});
+test('first mission guidance follows confirmed data only and never claims approval',()=>{
+ assert.equal(nextStep(asset,[],[]),'meter');
+ assert.equal(nextStep(asset,[{kind:'ODOMETER'}],[]),'activate');
+ assert.equal(nextStep({...asset,state:'ACTIVE'},[],[{state:'ENDED'}]),'assign');
+ assert.equal(nextStep({...asset,state:'ACTIVE'},[],[{state:'ACTIVE'}]),'mission');
+ assert.equal(nextStep({...asset,state:'ARCHIVED'},[],[]),null);
+});

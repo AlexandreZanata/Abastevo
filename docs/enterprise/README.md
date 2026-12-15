@@ -5,8 +5,10 @@ built on the same backend and Android app as the public product. Organization
 data is isolated by the boundary in
 [decision 025](../decisions/025-private-abastevo-empresas-organization-boundary.md):
 row-level security, explicit permissions and an active organization context.
-The suite is disabled in staging until the activation runbook is applied
-([operations](../operations/enterprise-activation.md)). Open work is listed in
+Verify each environment against the [activation runbook](../operations/enterprise-activation.md).
+Serving the panel, enabling the API and worker, and granting a particular
+organization access are separate checks. Keep exercises synthetic until the
+applicable release gates pass. Open work is listed in
 the [backlog](backlog/INDEX.md) and summarized in [ROADMAP.md](../../ROADMAP.md).
 
 ## Reading order

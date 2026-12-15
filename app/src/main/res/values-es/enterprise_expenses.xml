@@ -53,4 +53,10 @@
     <string name="enterprise_expenses_paid_value">Total pagado: R$ %1$s</string>
     <string name="enterprise_expenses_company_value">Importe para la empresa: R$ %1$s</string>
     <string name="enterprise_expenses_decided_by_company">Solo la empresa aprueba o devuelve un gasto; este dispositivo nunca lo hace.</string>
+    <string name="enterprise_expenses_review_approved">Gasto aprobado</string>
+    <string name="enterprise_expenses_review_rejected">Gasto rechazado</string>
+    <string name="enterprise_expenses_review_version">Revisión %1$d</string>
+    <string name="enterprise_expenses_review_correct">Corregir gasto</string>
+    <string name="enterprise_expenses_review_original">Estos importes son del primer envío. Consulta la decisión de la empresa para ver la versión actual.</string>
+    <string name="enterprise_expenses_review_conflict">El gasto ha cambiado. Comprueba la decisión actual antes de volver a enviarlo.</string>
 </resources>

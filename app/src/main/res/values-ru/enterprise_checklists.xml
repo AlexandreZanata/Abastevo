@@ -29,7 +29,7 @@
     <string name="enterprise_checklists_answer_not_ok">Не в норме</string>
     <string name="enterprise_checklists_answer_na">Не применимо</string>
     <string name="enterprise_checklists_unanswered">Нет ответа</string>
-    <string name="enterprise_checklists_note">Заметка (необязательно, до 140 символов)</string>
+    <string name="enterprise_checklists_note">Заметка (необязательно)</string>
     <string name="enterprise_checklists_save_note">Сохранить заметку</string>
     <string name="enterprise_checklists_photo_required">Для этого пункта нужно фото, если он не в норме. Фото чек-листов в этом приложении пока недоступны, поэтому здесь его нельзя завершить как «Не в норме».</string>
     <string name="enterprise_checklists_complete">Завершить чек-лист</string>

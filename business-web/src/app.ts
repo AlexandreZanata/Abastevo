@@ -1,12 +1,29 @@
 import { CompanyApi, type SessionPort } from './api.js';
 import { CompanyController, unavailableMemberships, type MembershipSource, type Phase, type State } from './controller.js';
 import { CREATE, HOME, LOGIN, organizationPath, setupPath, route } from './model.js';
-import { CurrentMemberships } from './company.js';
+import { mountOverview } from './overview.js';
+import { CurrentMemberships, orgNotice, suspendedNotice } from './company.js';
 import { EmployeeAccessApi } from './employees.js';
 import { mountEmployeeAccess } from './panel.js';
+import { mountRolePanel } from './rolepanel.js';
+import { mountFleet } from './fleetpanel.js';
 import { MissionBoardApi } from './missions.js';
 import { mountMissionBoard } from './missionpanel.js';
+import { mountTripReviews } from './tripreviewpanel.js';
+import { mountOpenTrips } from './opentrippanel.js';
+import { mountHeldTrips } from './heldtrippanel.js';
+import { mountHeldCosts } from './heldcostpanel.js';
+import { mountExpenseReviewPanel } from './expensereviewpanel.js';
+import { mountFuelReviews } from './fuelreviewpanel.js';
 import { CheckPanelApi } from './checks.js';
+import { mountMaintenance } from './maintenancepanel.js';
+import { mountSupport } from './supportpanel.js';
+import { mountBudgets } from './budgetpanel.js';
+import { mountPeriods } from './periodpanel.js';
+import { mountConnections } from './connectionpanel.js';
+import { mountInbox } from './noticepanel.js';
+import { mountExportPanel } from './exportpanel.js';
+import { mountTemplatePanel } from './templatepanel.js';
 import { mountCheckPanel } from './checkpanel.js';
 import { OrganizationSetupApi } from './setup.js';
 import { mountOrganizationSetup } from './setuppanel.js';
@@ -25,7 +42,7 @@ const COPY: Partial<Record<Phase, [string, string]>> = {
   loading: ['Carregando seu espaço', 'Verificando seu acesso. Aguarde um instante.'],
   choose: ['Escolha sua empresa', 'Use o seletor para abrir uma das empresas às quais você tem acesso.'],
   empty: ['Nenhuma empresa por aqui ainda', 'Você pode cadastrar uma empresa ou retomar um cadastro salvo pelo menu. Se recebeu um convite, confirme com quem o enviou.'],
-  ready: ['Seu espaço de trabalho', 'Você está no ambiente da empresa selecionada. Os recursos disponíveis seguem as permissões da sua conta.'],
+  ready: ['Visão geral da operação', 'Consulte a equipe, prepare a frota e acompanhe as missões da empresa.'],
   denied: ['Acesso não disponível', 'Não foi possível confirmar seu acesso a esta empresa. Volte ao início ou atualize seus acessos.'],
   unavailable: ['Suas empresas estão indisponíveis', 'Não foi possível carregar seus acessos agora. Tente novamente em instantes.'],
   'signing-out': ['Encerrando sua sessão', 'Aguarde um instante.'],
@@ -46,20 +63,89 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   };
   const key = el<HTMLInputElement>('account-key');
   const form = el<HTMLFormElement>('login-form');
+  function sections(ready:boolean) {
+    const jumps = el('workspace-jumps');
+    const picker = el<HTMLSelectElement>('workspace-destination');
+    const go = el<HTMLButtonElement>('workspace-go');
+    const back = el<HTMLButtonElement>('workspace-sections');
+    const placeholder = doc.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Selecione uma seção';
+    picker.replaceChildren(placeholder);
+    go.disabled = true;
+    const targets = new Map<string,HTMLElement>();
+    const groups: Record<string,string[]> = {
+      'Pessoas e frota': ['employees','roles','fleet','templates'],
+      'Operação': ['missions','running','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','maintenance'],
+      'Gestão e finanças': ['intel','budgets','periods','exports','audit'],
+      'Empresa': ['notices','connections','support','subscription','data','agreements'],
+    };
+    if (ready) {
+      for (const panel of doc.querySelectorAll<HTMLElement>('#workspace > section[aria-labelledby]:not([hidden])')) {
+        const title = doc.getElementById(panel.getAttribute('aria-labelledby')!);
+        if (title?.textContent && panel.contains(title)) targets.set(title.id,title);
+      }
+    }
+    const pending = new Set(targets.keys());
+    const addGroup = (label:string, ids:string[]) => {
+      const group = doc.createElement('optgroup');
+      group.label = label;
+      for (const id of ids) {
+        const title = targets.get(id);
+        if (!title || !pending.delete(id)) continue;
+        const option = doc.createElement('option');
+        option.value = id;
+        option.textContent = title.textContent;
+        group.append(option);
+      }
+      if (group.children.length) picker.append(group);
+    };
+    for (const [label, keys] of Object.entries(groups)) addGroup(label,keys.map(key=>key+'-title'));
+    addGroup('Outras seções',[...pending]);
+    jumps.hidden = back.hidden = targets.size === 0;
+    picker.onchange = () => { go.disabled = !targets.has(picker.value); };
+    go.onclick = () => {
+      const title = targets.get(picker.value);
+      if (!title || title.closest('[hidden]')) return;
+      title.tabIndex = -1;
+      title.focus({preventScroll:true});
+      title.scrollIntoView({block:'start'});
+    };
+    back.onclick = () => { picker.focus({preventScroll:true}); jumps.scrollIntoView({block:'center'}); };
+  }
+
   const select = el<HTMLSelectElement>('organization-select');
   const picker = el<HTMLFormElement>('organization-form');
   let target = route(browser.location.pathname, browser.location.search);
   let lastPhase: Phase | null = null;
   let expiryTimer = 0;
   const api = session instanceof CompanyApi ? session : null;
+  const overview = api ? mountOverview(doc, api, message => controller.reset(message)) : null;
   const panel = api ? mountEmployeeAccess(doc, browser, new EmployeeAccessApi(api), message => controller.reset(message)) : null;
+  const roles = api ? mountRolePanel(doc, browser, api, message => controller.reset(message)) : null;
+  const fleet = api ? mountFleet(doc, browser, api, message => controller.reset(message), id => { void missions?.planFor(id); }) : null;
   const missions = api ? mountMissionBoard(doc, browser, new MissionBoardApi(api), message => controller.reset(message)) : null;
+  const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message), trip => { void ops?.showTrack(trip); }) : null;
+  const running = api ? mountOpenTrips(doc, browser, api, message => controller.reset(message)) : null;
+  const heldTrips = api ? mountHeldTrips(doc, browser, api, message => controller.reset(message)) : null;
+  const fuels = api ? mountFuelReviews(doc, browser, api, message => controller.reset(message)) : null;
+  const expenses = api ? mountExpenseReviewPanel(doc, browser, api, message => controller.reset(message)) : null;
+  const heldCosts = api ? mountHeldCosts(doc, browser, api, message => controller.reset(message)) : null;
+  const maintenance = api ? mountMaintenance(doc, browser, api, message => controller.reset(message)) : null;
+  const support = api ? mountSupport(doc, browser, api, message => controller.reset(message)) : null;
+  const budgets = api ? mountBudgets(doc, browser, api, message => controller.reset(message)) : null;
+  const periods = api ? mountPeriods(doc, browser, api, message => controller.reset(message)) : null;
+  const connectors = api ? mountConnections(doc, browser, api, message => controller.reset(message)) : null;
+  const inbox = api ? mountInbox(doc, browser, api, message => controller.reset(message)) : null;
+  const reports = api ? mountExportPanel(doc, browser, api, message => controller.reset(message)) : null;
+  const templates = api ? mountTemplatePanel(doc, browser, api, message => controller.reset(message)) : null;
   const checks = api ? mountCheckPanel(doc, browser, new CheckPanelApi(api), message => controller.reset(message)) : null;
   const ops = api ? mountOperationsPanel(doc, browser, new OperationsApi(api), message => controller.reset(message)) : null;
   const intel = api ? mountIntelligencePanel(doc, browser, new IntelligenceApi(api), message => controller.reset(message)) : null;
   const agreements = api ? mountAgreementsPanel(doc, browser, new AgreementsApi(api), message => controller.reset(message)) : null;
   const billing = api ? mountPlanPanel(doc, new PlanOverviewApi(api), message => controller.reset(message)) : null;
   const data = api ? mountDataPanel(doc, browser, new DataApi(api), message => controller.reset(message)) : null;
+  const panels = [panel, roles, fleet, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, inbox, maintenance, periods, budgets, support, reports, connectors, agreements, billing, data];
   const setup = api ? mountOrganizationSetup(doc, browser, new OrganizationSetupApi(api), message => controller.reset(message), id => {
     if (target.kind !== 'create' && target.kind !== 'setup') return;
     const path = setupPath(id);
@@ -84,8 +170,10 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     // An unchanged tab-return recheck keeps focus, the pending choice and the
     // live region as they are; only the refreshed expiry deadline applies.
     if (unchanged) return;
-    if (state.phase === 'ready') { panel?.select(state.authority); missions?.select(state.authority); checks?.select(state.authority); ops?.select(state.authority); intel?.select(state.authority); agreements?.select(state.authority); billing?.select(state.authority); data?.select(state.authority); }
-    else { panel?.clear(); missions?.clear(); checks?.clear(); ops?.clear(); intel?.clear(); agreements?.clear(); billing?.clear(); data?.clear(); }
+    for (const feature of panels) {
+      if (state.phase === 'ready') feature?.select(state.authority);
+      else feature?.clear();
+    }
     if (state.phase === 'setup' && state.setupAccountId && (target.kind === 'create' || target.kind === 'setup')) setup?.select(state.setupAccountId, target.kind === 'setup' ? target.id : undefined);
     else setup?.clear();
     const busy = state.phase === 'loading' || state.phase === 'signing-out';
@@ -112,16 +200,26 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     select.appendChild(placeholder);
     for (const organization of state.organizations) {
       const option = doc.createElement('option');
-      option.value = organization.id; option.textContent = organization.name;
+      option.value = organization.id; option.textContent = organization.name + (organization.state === 'SUSPENDED' ? ' (suspensa)' :
+        organization.state === 'ARCHIVED' ? ' (arquivada)' : organization.state === 'PENDING_SETUP' ? ' (configuração pendente)' : '');
       select.appendChild(option);
     }
     select.value = state.selected?.id ?? '';
     select.disabled = busy || state.organizations.length === 0;
     el<HTMLButtonElement>('organization-open').disabled = select.disabled;
     el('organization-help').textContent = state.organizations.length > 0 ? 'Seu acesso é confirmado a cada troca.' : 'Seus acessos aparecerão aqui.';
+    const suspended = suspendedNotice(state.suspended ?? []);
+    el('suspended-access').hidden = !suspended;
+    el('suspended-access').textContent = suspended;
     el('retry-button').hidden = !['empty', 'denied', 'unavailable'].includes(state.phase);
     el('home-link').hidden = !['not-found', 'denied'].includes(state.phase);
-    el('scope-note').hidden = state.phase !== 'ready';
+    const notice = state.selected ? orgNotice(state.selected) : '';
+    el('scope-note').hidden = !notice;
+    el('scope-note').textContent = notice;
+    el('workspace-state-card').classList.toggle('active-overview',state.phase === 'ready');
+    if (state.phase === 'ready') overview?.select(state.authority);
+    else overview?.clear();
+    sections(state.phase === 'ready');
     el('workspace-state-card').hidden = state.phase === 'setup';
     const settingsLink = el<HTMLAnchorElement>('company-settings-link');
     settingsLink.hidden = state.selected === null;

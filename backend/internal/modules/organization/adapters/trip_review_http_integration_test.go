@@ -63,6 +63,25 @@ func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
 		t.Helper()
 		return matrixCall(t, fx, router, actor, path, body, want, code, key, nil)
 	}
+	driver := handoverLogin(t, d, router)
+	mine := base + "/mine/" + trip + "/review/read"
+	checkOwn := func(state, reason string, revision, sequence int) {
+		t.Helper()
+		result := call(driver, mine, map[string]any{}, 200, "", "")
+		if len(result) != 7 || result["trip_id"] != trip || result["review_state"] != state || result["revision"] != float64(revision) ||
+			result["sequence"] != float64(sequence) || result["reason"] != reason || result["data_mode"] != "SYNTHETIC" || result["recorded_at"] == nil {
+			t.Fatal("wrong author projection or private field leak", state)
+		}
+	}
+	checkOwn("SUBMITTED", "", 1, 1)
+	call(driver, base+"/"+trip+"/review/read", map[string]any{}, 403, "FORBIDDEN", "trip.trip.review")
+	call(driver, mine, map[string]any{"membership_id": owner.member}, 400, "MALFORMED", "")
+	call(driver, "/v1/orgs/"+onboardingID(t)+"/trips/mine/"+trip+"/review/read", map[string]any{}, 404, "NOT_FOUND", "")
+	call(driver, base+"/mine/"+onboardingID(t)+"/review/read", map[string]any{}, 404, "NOT_FOUND", "")
+	call(driver, base+"/mine/not-a-trip/review/read", map[string]any{}, 404, "NOT_FOUND", "")
+	call(auditor, mine, map[string]any{}, 403, "FORBIDDEN", "trip.trip.start")
+	other := handoverLogin(t, x.driver(t), router)
+	call(other, mine, map[string]any{}, 404, "NOT_FOUND", "")
 	items, _ := call(owner, base+"/review/list", map[string]any{"limit": 10}, 200, "", "")["items"].([]any)
 	if len(items) != 1 || items[0].(map[string]any)["trip_id"] != trip || items[0].(map[string]any)["review_state"] != "SUBMITTED" {
 		t.Fatal("review queue", items)
@@ -106,6 +125,23 @@ func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
 	if entries, audits := x.history(t, x.scope, trip); entries != "SUBMIT:SUBMITTED:1,OPEN:IN_REVIEW:1,RETURN:RETURNED:1" || audits != 1 {
 		t.Fatal("HTTP decision history", entries, audits)
 	}
+	checkOwn("RETURNED", "Informe o motivo da parada", 1, 3)
+	resubmit := x.submitOp(t, d, trip, 1, at.Add(95*time.Minute), nil)
+	for range 2 {
+		ack, err := x.process(t, d, resubmit)
+		if err != nil || ack.Snapshot().EntityRevision == nil || *ack.Snapshot().EntityRevision != 2 {
+			t.Fatal("resubmission or replay failed")
+		}
+	}
+	checkOwn("SUBMITTED", "", 2, 4)
+	call(owner, decide, decision(2, "REJECT", "Registro incompleto", onboardingID(t)), 200, "", "")
+	checkOwn("REJECTED", "Registro incompleto", 2, 6)
+	call(other, mine, map[string]any{}, 404, "NOT_FOUND", "")
+	if _, err := fx.f.Runtime.Exec(t.Context(), `UPDATE account_session_families SET revoked_at=clock_timestamp() WHERE id=$1`, d.person.auth.Session.FamilyID); err != nil {
+		t.Fatal(err)
+	}
+	call(driver, mine, map[string]any{}, 401, "UNAUTHENTICATED", "")
+
 	// The ADMIN author holds trip.trip.review and still cannot decide its own trip.
 	own, _ := x.completed(t, x.syncFixtureState, at.Add(2*time.Hour))
 	x.submitted(t, x.syncFixtureState, own, at.Add(3*time.Hour+30*time.Minute))
@@ -116,5 +152,8 @@ func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
 	}
 	if approved := call(owner, base+"/"+own+"/review/decide", decision(1, "APPROVE", "", onboardingID(t)), 200, "", ""); approved["review_state"] != "APPROVED" {
 		t.Fatal("independent approval", approved)
+	}
+	if result := call(admin, base+"/mine/"+own+"/review/read", map[string]any{}, 200, "", ""); result["review_state"] != "APPROVED" || result["reason"] != "" {
+		t.Fatal("missing independent approval")
 	}
 }

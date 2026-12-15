@@ -5,6 +5,13 @@ import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.expense.ExpenseCorrection
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
+import com.anpfuel.domain.enterprise.fueling.FillLevel
+import com.anpfuel.domain.enterprise.fueling.FuelProduct
+import com.anpfuel.domain.enterprise.fueling.FuelingRevisionValues
+import com.anpfuel.data.enterprise.expense.EnterpriseExpenseHttpGateway
+import com.anpfuel.data.enterprise.fueling.EnterpriseFuelingHttpGateway
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.every
 import io.mockk.mockk
@@ -75,6 +82,143 @@ class EnterpriseContextHttpGatewayTest {
     private fun body(request: Request): JSONObject = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
     private fun error(value: EnterpriseAccessError, result: EnterpriseAccessResult<*>) = assertEquals(EnterpriseAccessResult.Err(value), result)
 
+    @Test fun `own fueling decisions only disclose the matching synthetic record with the company proof`() = runBlocking {
+        fun values() = JSONObject().put("product", "DIESEL_S10").put("unit", "L").put("quantity", "50000").put("paid_centavos", "32450").put("fill", "FULL")
+        fun review() = JSONObject().put("fueling_id", c).put("sequence", 3).put("revision", 1).put("state", "RETURNED")
+            .put("reason", "Conferir os litros").put("recorded_at", "2026-11-15T16:00:00Z").put("data_mode", "SYNTHETIC").put("values", values())
+        var reply = review()
+        var status = 200
+        val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true)
+            else response(request, reply.toString(), status) }
+        val gateway = EnterpriseFuelingHttpGateway(fixture.client)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(account = b), c))
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), "../review"))
+        assertTrue(fixture.requests.isEmpty())
+        val decision = (gateway.read(summary(), c) as EnterpriseAccessResult.Ok).value
+        assertEquals("Conferir os litros", decision.reason)
+        val request = fixture.requests.last()
+        assertEquals("/v1/orgs/$a/fuelings/$c/mine/read", request.url.encodedPath)
+        assertEquals("""{"include_values":true}""", body(request).toString())
+        assertEquals(FuelingRevisionValues(FuelProduct.DIESEL_S10, 50_000, 32_450, FillLevel.FULL), decision.values)
+        assertNotNull(request.header("X-CSRF"))
+        assertNotNull(request.header("Cookie"))
+        assertNull(request.header("Authorization"))
+        for (bad in listOf(review().put("fueling_id", b), review().put("data_mode", "OTHER"))) {
+            reply = bad
+            error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+        }
+        for (bad in listOf(review().put("state", "APPROVED"), review().put("state", "OTHER"), review().put("reason", ""),
+            review().put("revision", 0), review().put("sequence", "3"), review().put("extra", a), review().put("recorded_at", "yesterday"),
+            review().apply { remove("values") }, review().put("values", values().put("unit", "M3")), review().put("values", values().put("quantity", 50000)),
+            review().put("values", values().put("quantity", "0")), review().put("values", values().put("paid_centavos", "-1")),
+            review().put("values", values().put("fill", "HALF")), review().put("values", values().put("receipt_document_id", a)))) {
+            reply = bad
+            error(EnterpriseAccessError.UNAVAILABLE, gateway.read(summary(), c))
+        }
+        for (state in listOf("SUBMITTED", "IN_REVIEW", "CANCELLED", "APPROVED", "REJECTED")) {
+            reply = review().put("state", state).put("reason", if (state == "REJECTED") "Conferir" else "")
+            assertEquals(state, (gateway.read(summary(), c) as EnterpriseAccessResult.Ok).value.state.name)
+        }
+        status = 403
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+    }
+
+    @Test fun `author expense correction uses the exact signed sequence and refuses foreign or inconsistent history`() = runBlocking {
+        fun amounts() = JSONObject().put("category", "TOLL").put("payer", "EMPLOYEE")
+            .put("paid_centavos", "1250").put("company_centavos", "1250")
+        fun entry(sequence: Int, kind: String, state: String, reason: String = "") =
+            amounts().put("revision", 1).put("sequence", sequence).put("state", state).put("kind", kind)
+                .put("recorded_at", "2026-11-15T16:00:00Z").put("reason", reason)
+        fun review() = amounts().put("expense_id", c).put("asset_id", b).put("reporting_day", "2026-11-15")
+            .put("revision", 1).put("sequence", 3).put("state", "RETURNED").put("attachments", JSONArray())
+            .put("history", JSONArray().put(entry(1, "SUBMIT", "SUBMITTED")).put(entry(2, "OPEN", "IN_REVIEW"))
+                .put(entry(3, "RETURN", "RETURNED", "Conferir o valor")))
+        var reply = review()
+        var status = 200
+        val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true)
+            else response(request, reply.toString(), status) }
+        val gateway = EnterpriseExpenseHttpGateway(fixture.client)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(account = b), c))
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), "../review"))
+        assertTrue(fixture.requests.isEmpty())
+        val expense = (gateway.read(summary(), c) as EnterpriseAccessResult.Ok).value
+        assertEquals("/v1/orgs/$a/expenses/$c/mine/read", fixture.requests.last().url.encodedPath)
+        assertEquals("Conferir o valor", expense.reason)
+        assertFalse(expense.toString().contains(expense.reason))
+        for (bad in listOf(review().put("state", "APPROVED"), review().put("revision", 3), review().put("company_centavos", "1300"),
+            review().put("company_centavos", 1250), review().put("sequence", "3"), review().put("extra", a),
+            review().also { it.getJSONArray("history").getJSONObject(2).put("reason", "") },
+            review().also { it.getJSONArray("history").getJSONObject(1).put("paid_centavos", "2000") },
+            review().also { it.getJSONArray("history").getJSONObject(1).put("state", "APPROVED") })) {
+            reply = bad
+            error(EnterpriseAccessError.UNAVAILABLE, gateway.read(summary(), c))
+        }
+        reply = review().put("expense_id", b)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+        val correction = ExpenseCorrection(a, expense, ExpenseReviewValues("PARKING", "EMPLOYEE", 980, 800))
+        reply = JSONObject().put("sequence", 4).put("revision", 2).put("state", "SUBMITTED").put("replayed", true)
+        assertTrue(gateway.resubmit(summary(), correction) is EnterpriseAccessResult.Ok)
+        val request = fixture.requests.last()
+        assertEquals("/v1/orgs/$a/expenses/$c/mine/resubmit", request.url.encodedPath)
+        assertNotNull(request.header("X-CSRF"))
+        assertNotNull(request.header("Cookie"))
+        assertNull(request.header("Authorization"))
+        val command = body(request)
+        assertEquals(a, command.getString("operation_id"))
+        assertEquals(3, command.getInt("revision"))
+        assertEquals("980", command.get("paid_centavos"))
+        assertEquals("800", command.get("company_centavos"))
+        assertFalse(command.has("asset_id"))
+        reply.put("state", "APPROVED")
+        error(EnterpriseAccessError.UNAVAILABLE, gateway.resubmit(summary(), correction))
+        status = 404
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+    }
+
+    @Test fun `the driver reads only the signed own review and never the manager route`() = runBlocking {
+        fun review() = JSONObject().put("trip_id", c).put("review_state", "RETURNED").put("revision", 1).put("sequence", 3)
+            .put("recorded_at", "2026-11-15T16:00:00Z").put("reason", "Conferir despesa").put("data_mode", "SYNTHETIC")
+        var reply = review()
+        val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true)
+            else response(request, reply.toString()) }
+        val gateway = com.anpfuel.data.enterprise.trip.EnterpriseMissionHttpGateway(fixture.client)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(account = b), c))
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), "../manager"))
+        assertTrue(fixture.requests.isEmpty())
+        val decision = (gateway.read(summary(), c) as EnterpriseAccessResult.Ok).value
+        assertEquals("Conferir despesa", decision.reason)
+        val request = fixture.requests.last()
+        assertEquals("/v1/orgs/$a/trips/mine/$c/review/read", request.url.encodedPath)
+        assertEquals(0, body(request).length())
+        assertNotNull(request.header("X-CSRF"))
+        assertNotNull(request.header("Cookie"))
+        assertNull(request.header("Authorization"))
+        for (bad in listOf(review().put("trip_id", b), review().put("data_mode", "OTHER"))) {
+            reply = bad
+            error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+        }
+        for (bad in listOf(review().put("reason", ""), review().put("reason", "a".repeat(281)), review().put("revision", "3"),
+            review().put("review_state", "APPROVED"), review().put("review_state", "FUTURE"), review().put("sequence", 0),
+            review().put("recorded_at", "unknown"), review().put("manager_id", b))) {
+            reply = bad
+            error(EnterpriseAccessError.UNAVAILABLE, gateway.read(summary(), c))
+        }
+    }
+
+    @Test fun `web capability hints do not grant or prevent driver access on Android`() = runBlocking {
+        val hints = JSONArray(List(38) { "web.permission.$it" })
+        val fixture = Fixture { request, index -> when (index) {
+            0 -> response(request, login().toString(), cookie = true)
+            1 -> response(request, read().put("permissions", hints).toString())
+            else -> response(request, read().put("permissions", JSONArray()).toString())
+        } }
+        val binding = fixture.open()
+        repeat(2) {
+            val value = (fixture.gateway.read(binding, summary()) as EnterpriseAccessResult.Ok).value
+            assertEquals(summary(), value)
+        }
+    }
+
     @Test fun `actual context DTOs bind account partition membership and expose minimum metadata only`() = runBlocking {
         val fixture = Fixture { request, index -> when (index) {
             0 -> response(request, login().toString(), cookie = true)
@@ -126,6 +270,46 @@ class EnterpriseContextHttpGatewayTest {
         }
     }
 
+    @Test fun `B-BR-EMP-171 closed unknown or contradictory lifecycle metadata cannot open a context`() = runBlocking {
+        for ((state, reason) in listOf("CLOSED" to "", "FUTURE" to "", "ACTIVE" to "SECURITY",
+            "SUSPENDED" to "", "ARCHIVED" to "unexpected", "PENDING_SETUP" to "BILLING")) {
+            val value = metadata().put("state", state).put("suspension_reason", reason)
+            val fixture = Fixture { request, index -> when (index) {
+                0 -> response(request, login().toString(), cookie = true)
+                1 -> response(request, page(listOf(value)).toString())
+                else -> response(request, read(value).toString())
+            } }
+            val binding = fixture.open()
+            // A failed lifecycle check must also withdraw any previous offline display hint.
+            error(EnterpriseAccessError.ACCESS_DENIED, fixture.gateway.list(binding))
+            error(EnterpriseAccessError.ACCESS_DENIED, fixture.gateway.read(binding, summary()))
+        }
+    }
+
+    @Test fun `SCR-ORG-12 two companies retain distinct notices and a read can replace the old one`() = runBlocking {
+        val archived = metadata().put("state", "ARCHIVED").put("suspension_reason", "SECURITY")
+        val active = metadata(b, c).put("state", "ACTIVE").put("suspension_reason", "")
+        val suspended = metadata().put("state", "SUSPENDED").put("suspension_reason", "TERMS")
+        val fixture = Fixture { request, index -> when (index) {
+            0 -> response(request, login().toString(), cookie = true)
+            1 -> response(request, page(listOf(archived, active)).toString())
+            else -> response(request, read(suspended).toString())
+        } }
+        val at = java.time.Instant.parse("2026-11-10T12:00:00Z")
+        val gateway = EnterpriseContextHttpGateway(fixture.client) { at }
+        val binding = (gateway.open() as EnterpriseAccessResult.Ok).value
+        val contexts = (gateway.list(binding) as EnterpriseAccessResult.Ok).value.contexts
+        assertEquals("ARCHIVED", contexts[0].status?.state?.name)
+        assertEquals("SECURITY", contexts[0].status?.reason?.name)
+        assertFalse(contexts[0].offersNewWork)
+        assertTrue(contexts[1].offersNewWork)
+        assertNull(contexts[1].status?.reason)
+        val selected = (gateway.read(binding, contexts[0]) as EnterpriseAccessResult.Ok).value
+        assertEquals("SUSPENDED", selected.status?.state?.name)
+        assertEquals("TERMS", selected.status?.reason?.name)
+        assertEquals(at, selected.status?.observedAt)
+    }
+
     @Test fun `empty scanned pages retain the forward cursor and the next request sends it exactly`() = runBlocking {
         val fixture = Fixture { request, index -> when (index) {
             0 -> response(request, login().toString(), cookie = true)
@@ -163,12 +347,25 @@ class EnterpriseContextHttpGatewayTest {
         assertEquals(1, fixture.requests.size)
     }
 
+    @Test fun `a suspended access carries only the company name and an older server sends none`() = runBlocking {
+        for ((names, expected) in listOf(null to emptyList(), JSONArray() to emptyList(),
+            JSONArray().put(JSONObject().put("name", "Synthetic company B")) to listOf("Synthetic company B"))) {
+            val body = page().apply { if (names != null) put("suspended_memberships", names) }
+            val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true) else response(request, body.toString()) }
+            val result = fixture.gateway.list(fixture.open()) as EnterpriseAccessResult.Ok
+            assertEquals(expected, result.value.suspended)
+            assertEquals(1, result.value.contexts.size)
+        }
+    }
+
     @Test fun `duplicate malformed unsorted oversized and backward pages refuse honestly`() = runBlocking {
         val bodies = listOf(
             page(listOf(metadata(), metadata())), page(listOf(metadata(b), metadata())), page(List(101) { metadata() }),
             page().put("next_after_org_id", "invalid"), page().put("next_after_org_id", JSONObject.NULL),
             page(listOf(metadata(b)), a), page(listOf(metadata().put("name", "\nprivate"))),
             page(listOf(metadata().put("membership_id", "bad"))),
+            page().put("suspended_memberships", JSONArray().put(JSONObject().put("name", "\nprivate"))),
+            page().put("suspended_memberships", JSONArray().put("Synthetic company")),
         )
         for (value in bodies) {
             val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true) else response(request, value.toString()) }

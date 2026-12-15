@@ -34,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -50,6 +52,8 @@ import com.anpfuel.app.ui.auth.SecureAccountWindow
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptPickerReturn
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureViewModel
 import com.anpfuel.app.ui.enterprise.attachment.rememberSystemReceiptPickers
 import com.anpfuel.app.ui.enterprise.checklist.ChecklistActions
@@ -58,6 +62,8 @@ import com.anpfuel.app.ui.enterprise.checklist.ChecklistRunPanel
 import com.anpfuel.app.ui.enterprise.checklist.ChecklistViewModel
 import com.anpfuel.app.ui.enterprise.checklist.ChecklistsHomeCard
 import com.anpfuel.app.ui.enterprise.checklist.departureRun
+import com.anpfuel.app.ui.enterprise.fleet.MeterReadingCard
+import com.anpfuel.app.ui.enterprise.fleet.MeterReadingViewModel
 import com.anpfuel.app.ui.enterprise.fleet.MyAssetsHomeCard
 import com.anpfuel.app.ui.enterprise.expense.ExpensePanel
 import com.anpfuel.app.ui.enterprise.expense.ExpenseViewModel
@@ -81,7 +87,14 @@ import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.EnterpriseContextState
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.checklist.ChecklistViewState
+import com.anpfuel.application.enterprise.fleet.MeterReadingViewState
+import com.anpfuel.domain.enterprise.EnterpriseOrganizationState
+import com.anpfuel.domain.enterprise.EnterpriseOrganizationStatus
+import com.anpfuel.domain.enterprise.EnterpriseSuspensionReason
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistContext
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,6 +115,8 @@ fun EnterpriseContextScreen(
     onNavigateTripStop: (MapRouteTarget) -> Unit = {},
     /** EMP-GPS-015: the tracking indicator and "Meu rastreamento"; last, so positional callers stay valid. */
     trackingViewModel: MyTrackingViewModel = hiltViewModel(),
+    /** B-BR-EMP-643: readings taken apart from a trip, inside "Meus ativos". */
+    readingViewModel: MeterReadingViewModel = hiltViewModel(),
 ) {
     // These are cheap local invalidation flows; keep private presentation current
     // while stopped rather than briefly resuming an earlier confirmed context.
@@ -109,6 +124,7 @@ fun EnterpriseContextScreen(
     val connected by viewModel.connected.collectAsState()
     val syncState by syncViewModel.state.collectAsState()
     val assetsState by assetsViewModel.state.collectAsState()
+    val readingState by readingViewModel.state.collectAsState()
     var showAssets by remember { mutableStateOf(false) }
     var assetsFor by remember { mutableStateOf<EnterpriseContextSummary?>(null) }
     val tripState by tripViewModel.state.collectAsState()
@@ -116,9 +132,11 @@ fun EnterpriseContextScreen(
     // EMP-DOC-004: one capture sheet owner; its unsaved photo stays in memory only (B-BR-EMP-453).
     val receiptState by receiptViewModel.state.collectAsState()
     val receiptPickers = rememberSystemReceiptPickers(receiptViewModel)
-    val receiptCapture = if (receiptViewModel.enabled) {
-        ReceiptCaptureUi(receiptState, receiptPickers, receiptViewModel::reset, receiptViewModel.readMoney)
-    } else null
+    val receiptReturn = remember { ReceiptPickerReturn() }
+    fun discardReceipt() {
+        receiptReturn.clear()
+        receiptViewModel.reset()
+    }
     var showTrips by remember { mutableStateOf(false) }
     var tripsFor by remember { mutableStateOf<EnterpriseContextSummary?>(null) }
     val fuelingState by fuelingViewModel.state.collectAsState()
@@ -142,6 +160,12 @@ fun EnterpriseContextScreen(
     var resumed by remember { mutableStateOf(false) }
     // Old UI callbacks retain their rendered primitive, never the newer delegate.
     val renderedEpoch = viewModel.epochs.collectAsState().value
+    val receiptCapture = if (receiptViewModel.enabled && renderedSelected != null && renderedSelected.offersNewWork) {
+        ReceiptCaptureUi(receiptState, receiptPickers, ::discardReceipt, receiptViewModel.readMoney).apply {
+            returning = receiptReturn.restored(renderedSelected, renderedEpoch)
+            beforePick = { editor -> receiptReturn.begin(editor, renderedSelected, renderedEpoch, viewModel.backgroundEpoch) }
+        }
+    } else null
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var choosing by remember { mutableStateOf(false) }
     var recovery by remember { mutableStateOf<Pair<EnterpriseContextSummary, Long>?>(null) }
@@ -157,30 +181,31 @@ fun EnterpriseContextScreen(
         viewModel.state.value.selected == renderedSelected
     fun closeAssets() {
         assetsViewModel.withdraw()
+        readingViewModel.withdraw()
         showAssets = false
         assetsFor = null
     }
     // SCR-TRIP-01 (EMP-TRIP-005): withdrawn with the same gestures and lifecycle as "Meus ativos".
-    fun closeTrips() {
+    fun closeTrips(keepEditor: Boolean = false) {
         tripViewModel.withdraw()
         // An unsaved photo never survives its context (B-BR-EMP-453).
-        receiptViewModel.reset()
+        if (!keepEditor) discardReceipt()
         // The trip start's departure line borrows the checklist owner (EMP-CHECK-002); it leaves with the trips.
         if (!showChecklists) checklistViewModel.withdraw()
         showTrips = false
         tripsFor = null
     }
     // SCR-FUEL-01/02 (EMP-FUEL-011): withdrawn with the same gestures and lifecycle as the trips.
-    fun closeFuelings() {
+    fun closeFuelings(keepEditor: Boolean = false) {
         fuelingViewModel.withdraw()
-        receiptViewModel.reset()
+        if (!keepEditor) discardReceipt()
         showFuelings = false
         fuelingsFor = null
     }
     // SCR-EXP-01 (EMP-EXP-004): withdrawn with the same gestures and lifecycle as the fuelings.
-    fun closeExpenses() {
+    fun closeExpenses(keepEditor: Boolean = false) {
         expenseViewModel.withdraw()
-        receiptViewModel.reset()
+        if (!keepEditor) discardReceipt()
         showExpenses = false
         expensesFor = null
     }
@@ -264,17 +289,43 @@ fun EnterpriseContextScreen(
         onSend = { if (checklistMatch) checklistViewModel.sendNow(renderedEpoch, checklistState.generation) },
     )
     SecureAccountWindow()
-    DisposableEffect(viewModel, syncViewModel, assetsViewModel, tripViewModel, fuelingViewModel, checklistViewModel, expenseViewModel, receiptViewModel) {
-        onDispose { syncViewModel.withdraw(); assetsViewModel.withdraw(); tripViewModel.withdraw(); fuelingViewModel.withdraw()
-            checklistViewModel.withdraw(); expenseViewModel.withdraw(); receiptViewModel.reset(); trackingViewModel.withdraw(); viewModel.unconfirm() }
+    DisposableEffect(viewModel, syncViewModel, assetsViewModel, tripViewModel, fuelingViewModel, checklistViewModel, expenseViewModel, receiptViewModel, readingViewModel) {
+        onDispose { syncViewModel.withdraw(); assetsViewModel.withdraw(); readingViewModel.withdraw(); tripViewModel.withdraw(); fuelingViewModel.withdraw()
+            checklistViewModel.withdraw(); expenseViewModel.withdraw(); discardReceipt(); trackingViewModel.withdraw(); viewModel.unconfirm() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        resumed = true; syncViewModel.invalidateIfStale(); assetsViewModel.invalidateIfStale(); tripViewModel.invalidateIfStale()
+        resumed = true; syncViewModel.invalidateIfStale(); assetsViewModel.invalidateIfStale(); readingViewModel.invalidateIfStale(); tripViewModel.invalidateIfStale()
         fuelingViewModel.invalidateIfStale(); checklistViewModel.invalidateIfStale(); expenseViewModel.invalidateIfStale(); viewModel.invalidateIfStale()
+        if (receiptReturn.waiting) {
+            val selected = viewModel.state.value.selected
+            val epoch = viewModel.epochs.value
+            val editor = receiptReturn.resume(selected, epoch, viewModel.backgroundEpoch)
+            if (selected == null || editor == null || !receiptViewModel.enabled) discardReceipt()
+            else when (editor.area) {
+                ReceiptEditor.Area.FUELING -> {
+                    fuelingViewModel.open(selected, epoch)
+                    fuelingsFor = selected
+                    showFuelings = true
+                }
+                ReceiptEditor.Area.EXPENSE -> {
+                    expenseViewModel.open(selected, epoch)
+                    expensesFor = selected
+                    showExpenses = true
+                }
+                ReceiptEditor.Area.TRIP -> {
+                    tripViewModel.open(selected, epoch)
+                    tripsFor = selected
+                    showTrips = true
+                }
+            }
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        resumed = false; showSync = false; openedFor = null; recovery = null; syncViewModel.withdraw(); closeAssets(); closeTrips(); closeFuelings()
-        closeExpenses(); closeChecklists(); closeMyTracking(); viewModel.unconfirm()
+        // An external camera or image picker also backgrounds this activity. Withdraw all leases as usual.
+        val keepEditor = receiptReturn.stop(receiptPickers.pending && (showTrips || showExpenses || showFuelings))
+        resumed = false; showSync = false; openedFor = null; recovery = null; syncViewModel.withdraw(); closeAssets()
+        closeTrips(keepEditor); closeFuelings(keepEditor); closeExpenses(keepEditor)
+        closeChecklists(); closeMyTracking(); viewModel.unconfirm()
     }
     LaunchedEffect(renderedSelected, renderedEpoch, resumed, choosing, state.busy, state.selectionConfirmed) {
         val selected = renderedSelected
@@ -332,14 +383,7 @@ fun EnterpriseContextScreen(
         topBar = {
             Column {
                 AnpTopAppBar(title = { Text(stringResource(R.string.enterprise_context_home)) })
-                state.selected?.let { selected ->
-                    Text(
-                        selected.organizationName,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                            .testTag("enterprise-context-header-name").semantics { heading() },
-                    )
-                }
+                state.selected?.let { selected -> EnterpriseOrganizationHeader(selected) }
                 // EMP-GPS-015 (B-BR-EMP-548): drawn once in the header that every enterprise screen shares, only while this phone collects.
                 if (BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED) EnterpriseTrackingIndicator(trackingActivity, state.selected?.organizationName, onOpen = {
                     val selected = state.selected
@@ -376,7 +420,7 @@ fun EnterpriseContextScreen(
         ) else if (showExpenses && resumed && renderedSelected != null && !choosing &&
             expensesFor?.partition == renderedSelected.partition && expensesFor?.membershipId == renderedSelected.membershipId) ExpensePanel(
             // A source loss clears the owner; keep only its safe message and withhold every expense fact.
-            state = if (expensesMatch) expenseState else expenseState.copy(expenses = emptyList(), openExpenseId = null,
+            state = if (expensesMatch) expenseState else expenseState.copy(expenses = emptyList(), tripOptions = emptyList(), openExpenseId = null, authorReview = null, reviewFailed = null,
                 error = expenseState.error ?: EnterpriseAccessError.STALE),
             connected = connected,
             assets = if (assetsMatches) assetsState else assetsState.copy(snapshot = null, detailAssetId = null),
@@ -390,10 +434,13 @@ fun EnterpriseContextScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
             capture = receiptCapture,
             onAttach = { expense, draft -> if (expensesMatch) expenseViewModel.attach(expense, draft, renderedEpoch, expenseState.generation) },
+            onReview = { expense, form ->
+                if (expensesMatch && currentGesture()) expenseViewModel.review(expense, form, renderedEpoch, expenseState.generation)
+            },
         ) else if (showFuelings && resumed && renderedSelected != null && !choosing &&
             fuelingsFor?.partition == renderedSelected.partition && fuelingsFor?.membershipId == renderedSelected.membershipId) FuelingPanel(
             // A source loss clears the owner; keep only its safe message and withhold every fueling fact.
-            state = if (fuelingsMatch) fuelingState else fuelingState.copy(fuelings = emptyList(), openFuelingId = null,
+            state = if (fuelingsMatch) fuelingState else fuelingState.copy(fuelings = emptyList(), tripOptions = emptyList(), openFuelingId = null, authorReview = null, reviewFailed = null,
                 error = fuelingState.error ?: EnterpriseAccessError.STALE),
             connected = connected,
             assets = if (assetsMatches) assetsState else assetsState.copy(snapshot = null, detailAssetId = null),
@@ -408,10 +455,16 @@ fun EnterpriseContextScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
             capture = receiptCapture,
             onAttach = { fueling, draft -> if (fuelingsMatch) fuelingViewModel.attach(fueling, draft, renderedEpoch, fuelingState.generation) },
+            onReview = { fueling ->
+                if (fuelingsMatch && currentGesture()) fuelingViewModel.review(fueling, renderedEpoch, fuelingState.generation)
+            },
+            onChange = { fueling, form ->
+                if (fuelingsMatch && currentGesture()) fuelingViewModel.change(fueling, form, renderedEpoch, fuelingState.generation)
+            },
         ) else if (showTrips && resumed && renderedSelected != null && !choosing &&
             tripsFor?.partition == renderedSelected.partition && tripsFor?.membershipId == renderedSelected.membershipId) TripPanel(
             // A source loss clears the owner; keep only its safe message and withhold every trip fact.
-            state = if (tripsMatch) tripState else tripState.copy(trips = emptyList(), openTripId = null, missions = null,
+            state = if (tripsMatch) tripState else tripState.copy(trips = emptyList(), openTripId = null, missions = null, authorReview = null, incidents = null,
                 error = tripState.error ?: EnterpriseAccessError.STALE),
             connected = connected,
             assets = if (assetsMatches) assetsState else assetsState.copy(snapshot = null, detailAssetId = null),
@@ -425,10 +478,16 @@ fun EnterpriseContextScreen(
                 if (tripsMatch) tripViewModel.start(choice, label, departure, renderedEpoch, tripState.generation,
                     if (BuildConfig.ENTERPRISE_CHECKLIST_UI_ENABLED) departureRun(renderedChecklist, choice.assetId) else null)
             },
+            onIncident = { trip, report ->
+                if (tripsMatch && currentGesture()) tripViewModel.reportIncident(trip, report, renderedEpoch, tripState.generation)
+            },
             onLog = { trip, type, text -> if (tripsMatch) tripViewModel.log(trip, type, text, renderedEpoch, tripState.generation) },
             onFinish = { trip, final -> if (tripsMatch) tripViewModel.finish(trip, final, renderedEpoch, tripState.generation) },
             finishWarnings = { trip, final -> if (tripsMatch) tripViewModel.finishWarnings(trip, final) else emptyList() },
             onReady = { trip -> if (tripsMatch) tripViewModel.markReady(trip, renderedEpoch, tripState.generation) },
+            onReview = { trip, revision ->
+                if (tripsMatch && currentGesture()) tripViewModel.review(trip, revision, renderedEpoch, tripState.generation)
+            },
             onSend = { if (tripsMatch) tripViewModel.sendNow(renderedEpoch, tripState.generation) },
             capture = receiptCapture,
             onAttach = { owner, target, draft -> if (tripsMatch) tripViewModel.attach(owner, target, draft, renderedEpoch, tripState.generation) },
@@ -479,9 +538,19 @@ fun EnterpriseContextScreen(
                 else closeAssets()
             },
             onRefresh = { if (assetsMatches) assetsViewModel.refresh(renderedEpoch, assetsState.generation) },
-            onRetry = { assetsViewModel.open(renderedSelected, renderedEpoch) },
+            onRetry = { assetsViewModel.open(renderedSelected, renderedEpoch); readingViewModel.open(renderedSelected, renderedEpoch) },
             onOpen = { id -> if (assetsMatches) assetsViewModel.detail(id, renderedEpoch, assetsState.generation) },
             modifier = Modifier.fillMaxSize().padding(padding),
+            record = { row ->
+                val readingsMatch = assetsMatches && readingState.epoch == renderedEpoch && readingState.context == renderedSelected
+                // A source loss withholds every kept reading, like the vehicle itself.
+                MeterReadingCard(if (readingsMatch) readingState else MeterReadingViewState(error = readingState.error), row.asset, row.reviewWarning, connected,
+                    onSave = { meter, raw ->
+                        if (readingsMatch && currentGesture()) assetsViewModel.choose(row.asset.id, row.reviewWarning, renderedEpoch, assetsState.generation)
+                            ?.let { readingViewModel.record(it, meter, raw, renderedEpoch, readingState.generation) }
+                    },
+                    onSend = { if (readingsMatch) readingViewModel.sendNow(renderedEpoch, readingState.generation) })
+            },
         ) else if (showSync && resumed && renderedSelected != null && !choosing &&
             openedFor?.partition == renderedSelected.partition && openedFor?.membershipId == renderedSelected.membershipId) EnterpriseSyncPanel(
             // A source loss can intentionally clear the flow owner. Keep its safe
@@ -518,10 +587,10 @@ fun EnterpriseContextScreen(
                         modifier = Modifier.testTag("enterprise-context-name").semantics { heading(); liveRegion = LiveRegionMode.Polite },
                     )
                     ContextStatus(state, connected)
-                    ContextCard {
-                        Text(stringResource(R.string.enterprise_context_empty_home))
-                        Text(stringResource(R.string.enterprise_context_ownership), style = MaterialTheme.typography.bodyMedium)
+                    selected.status?.takeUnless { selected.offersNewWork }?.let { status ->
+                        ContextCard { OrganizationNotice(status) }
                     }
+                    Text(stringResource(R.string.enterprise_context_ownership), style = MaterialTheme.typography.bodyMedium)
                     if (BuildConfig.ENTERPRISE_TRIP_UI_ENABLED) TripsHomeCard(onOpen = {
                         if (currentGesture() && !viewModel.state.value.busy) {
                             tripViewModel.open(selected, renderedEpoch)
@@ -567,6 +636,7 @@ fun EnterpriseContextScreen(
                     if (BuildConfig.ENTERPRISE_FLEET_UI_ENABLED) MyAssetsHomeCard(onOpen = {
                         if (currentGesture() && !viewModel.state.value.busy) {
                             assetsViewModel.open(selected, renderedEpoch)
+                            readingViewModel.open(selected, renderedEpoch)
                             assetsFor = selected
                             showAssets = true
                         }
@@ -655,12 +725,13 @@ private fun ContextChooser(
         }
         ContextStatus(state, connected, catalog = true)
         if (!state.signedIn) Text(stringResource(R.string.enterprise_context_sign_in))
-        else if (state.contexts.isEmpty() && state.catalogConfirmed && !state.busy) Text(stringResource(R.string.enterprise_context_empty))
+        else if (state.contexts.isEmpty() && state.suspended.isEmpty() && state.nextAfterOrganizationId == null && state.catalogConfirmed && !state.busy) Text(stringResource(R.string.enterprise_context_empty))
         for (context in state.contexts) ContextOption(
             context,
             connected && state.signedIn && !state.busy,
             onSelect = { if (beforeContextChange()) viewModel.select(context, renderedEpoch) },
         )
+        state.suspended.forEach { SuspendedAccess(it) }
         Button(
             onClick = { if (beforeContextChange()) viewModel.refresh(renderedEpoch) },
             enabled = connected && state.signedIn && !state.busy,
@@ -679,9 +750,30 @@ private fun ContextChooser(
 }
 
 @Composable
-private fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, onSelect: () -> Unit) {
+internal fun EnterpriseOrganizationHeader(selected: EnterpriseContextSummary) {
+    Text(
+        selected.organizationName,
+        style = MaterialTheme.typography.titleMedium,
+        maxLines = 2, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("enterprise-context-header-name").semantics { heading() },
+    )
+    selected.status?.takeUnless { selected.offersNewWork }?.let { status ->
+        Text(stringResource(status.title()), color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                .testTag("enterprise-context-notice").semantics { liveRegion = LiveRegionMode.Polite })
+    }
+}
+
+@Composable
+internal fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, onSelect: () -> Unit) {
     ContextCard {
         Text(context.organizationName, style = MaterialTheme.typography.titleMedium)
+        context.status?.takeUnless { context.offersNewWork }?.let { status ->
+            Text(stringResource(status.title()), style = MaterialTheme.typography.labelLarge)
+            OrganizationNotice(status)
+        }
         Button(
             onClick = onSelect,
             enabled = enabled,
@@ -690,9 +782,54 @@ private fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, o
     }
 }
 
+/** B-BR-EMP-644: the company that suspended this access is named, and nothing here can open it. */
+@Composable
+internal fun SuspendedAccess(organizationName: String) {
+    ContextCard {
+        Column(Modifier.testTag("enterprise-context-suspended").semantics(mergeDescendants = true) {}) {
+            Text(organizationName, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.enterprise_context_access_suspended))
+        }
+    }
+}
+
+private fun EnterpriseOrganizationStatus.title() = when (state) {
+    EnterpriseOrganizationState.SUSPENDED -> R.string.enterprise_context_suspended
+    EnterpriseOrganizationState.ARCHIVED -> R.string.enterprise_context_archived
+    EnterpriseOrganizationState.PENDING_SETUP -> R.string.enterprise_context_setup
+    EnterpriseOrganizationState.ACTIVE -> R.string.enterprise_context_confirmed
+}
+
+/** SCR-ORG-12. Keep the compact warning in the header and the details scrollable at large font scales. */
+@Composable
+private fun OrganizationNotice(status: EnterpriseOrganizationStatus) {
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(locale, status.observedAt) {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale).withZone(ZoneId.systemDefault())
+            .format(status.observedAt)
+    }
+    status.reason?.let { reason ->
+        Text(stringResource(when (reason) {
+            EnterpriseSuspensionReason.BILLING -> R.string.enterprise_context_reason_billing
+            EnterpriseSuspensionReason.SECURITY -> R.string.enterprise_context_reason_security
+            EnterpriseSuspensionReason.TERMS -> R.string.enterprise_context_reason_terms
+            EnterpriseSuspensionReason.LEGAL -> R.string.enterprise_context_reason_legal
+            EnterpriseSuspensionReason.OWNER_REQUEST -> R.string.enterprise_context_reason_owner
+        }))
+    }
+    if (status.state == EnterpriseOrganizationState.SUSPENDED) Text(stringResource(R.string.enterprise_context_finish))
+    Text(stringResource(R.string.enterprise_context_pending_help))
+    Text(stringResource(R.string.enterprise_context_checked, date), style = MaterialTheme.typography.bodySmall)
+}
+
 @Composable
 private fun ContextStatus(state: EnterpriseContextState, connected: Boolean, catalog: Boolean = false) {
-    if (!connected) Text(stringResource(R.string.enterprise_context_offline))
+    if (!connected) {
+        if (catalog && state.signedIn && state.selected == null) Text(
+            stringResource(R.string.enterprise_context_reconnect),
+            modifier = Modifier.testTag("enterprise-context-reconnect").semantics { liveRegion = LiveRegionMode.Polite },
+        ) else Text(stringResource(R.string.enterprise_context_offline))
+    }
     val unconfirmed = if (catalog) state.contexts.isNotEmpty() && !state.catalogConfirmed
         else state.selected != null && !state.selectionConfirmed
     if (unconfirmed) Text(

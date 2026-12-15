@@ -6,11 +6,15 @@ import (
 	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	orgweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters/http"
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	supportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters"
+	supportweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/go-chi/chi/v5"
 )
 
-// RegisterAdmin adds only the operator lifecycle surface. The admin credential
+// RegisterAdmin adds the operator lifecycle and scoped import support surfaces. The admin credential
 // plane and enterprise flag must both be enabled; company roles are unrelated.
 func RegisterAdmin(router chi.Router, o Options, admin *adminhttp.Handler) error {
 	if !o.Enabled || admin == nil || admin.Service == nil || !admin.Service.Enabled() {
@@ -25,6 +29,15 @@ func RegisterAdmin(router chi.Router, o Options, admin *adminhttp.Handler) error
 	}
 	store := &orgpg.SuspensionStore{Roots: orgpg.NewStore(o.Pool), Proof: runner, NewID: jobs.NewUUIDv4}
 	handler := orgweb.SuspensionAdmin{Service: org.SuspensionService{Enabled: true, Runner: runner, Repository: store}, Admin: admin}
-	router.Group(func(g chi.Router) { g.Use(admin.AdminMiddleware()...); handler.RegisterRoutes(g) })
+	catalog, err := audit.NewCatalog(supportpg.Definitions())
+	if err != nil {
+		return err
+	}
+	support := supportweb.AdminHandler{Admin: admin, Service: supportpg.OperatorStore{Pool: o.Pool, Runner: runner, Audit: auditing.NewStore(o.Pool, catalog)}}
+	router.Group(func(g chi.Router) {
+		g.Use(admin.AdminMiddleware()...)
+		handler.RegisterRoutes(g)
+		support.RegisterRoutes(g)
+	})
 	return nil
 }

@@ -4,9 +4,7 @@ import (
 	"context"
 
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
-	guarded "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters/http"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
-	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters/http"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/application"
 	trip "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/domain"
@@ -17,18 +15,6 @@ import (
 // TripStopsPath is the member's planned-versus-observed read of an own trip
 // (EMP-TRIP-010, EDR-309).
 const TripStopsPath = TripPrefix + "/mine/{trip_id}/stops/read"
-
-type stopsReadRequest struct{ companyRequest }
-
-func (v *stopsReadRequest) UnmarshalJSON(raw []byte) error {
-	type plain stopsReadRequest
-	var in plain
-	if err := decodeStrict(raw, &in); err != nil {
-		return err
-	}
-	*v = stopsReadRequest(in)
-	return nil
-}
 
 // projectObserved is one observed boundary with its recorded times; a
 // missing boundary is null.
@@ -105,19 +91,7 @@ func RegisterStops(router chi.Router, service app.StopsService, cookies company.
 	if router == nil || missing(service.Repository) || missing(authorization.Source) || missing(authorization.Capabilities) || missing(authorization.Records) || authorization.Now == nil {
 		return app.ErrUnavailable
 	}
-	owned, gateway, err := organization.CompanyEntry(router, cookies, gateway)
-	if err != nil {
-		return err
-	}
-	return guarded.Register(owned, TripStopsPath, gateway, handoverRule(app.OwnTripsAction), authorization, app.StopsPolicy(), ownMissions{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, _ stopsReadRequest) (any, error) {
-		actor, err := currentActor(ctx)
-		if err != nil {
-			return nil, err
-		}
-		tripID, err := tripPathID(ctx)
-		if err != nil {
-			return nil, err
-		}
+	return registerOwnRead(router, cookies, gateway, authorization, TripStopsPath, func(ctx context.Context, p orgapi.Principal, decision access.Decision, actor app.ReviewActor, tripID string) (any, error) {
 		view, err := service.Read(ctx, p.Scope, actor, decision, tripID)
 		if err != nil {
 			return nil, reviewMapped(err)

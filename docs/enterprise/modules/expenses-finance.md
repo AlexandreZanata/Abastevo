@@ -4,6 +4,16 @@
 
 Give each economic cost one source, one review history and an exact company amount. Managers track obligations and settlement without recognizing the same expense again.
 
+### EMP-BUDG-002. Scoped budget lines and consumption
+
+B-BR-EMP-198 through B-BR-EMP-201 apply to each immutable line independently. The administrative list and creation require organization-wide `budg.budget.manage`. Creation also requires fresh proof and a unique operation. The standalone `budg.budget.read` key has no role grant in this catalog. A line names a half-open period of reporting days, a required integer limit in centavos, an optional expense category and exactly one dimension. Organization lines have no target. Unit, cost centre, asset and employee targets must belong to the organization. For a purchase the employee is the recorded responsible employee. A direct expense uses the submitting employee. Stored tags survive reassignment.
+
+BUC-EMP-102 and VAL-14. The review ledger is the consumption ledger. An approval counts the latest company share of the signed expense once, including a corrected direct expense or the sole projection of a fueling. A line created later reflects existing approvals and can report negative availability. Submitted and in-review expenses are pending only. Each approval serializes on the organization and all matching lines in ID order. A positive amount exceeding any line fails the entire transaction with `BUDGET_EXCEEDED`, without recording an approval or changing its audit. Zero consumes nothing. Different lines may cover the same fact, each with its own limit. No configured line means no budget posting or added restriction. The existing review checks still apply.
+
+B-BR-EMP-60 and B-BR-EMP-62 protect unit and cost-centre archiving. A line remains open through the day before its exclusive end, including a future line. Unit targets use their local calendar and cost centres use the organization calendar. The archive check counts each open line once. Admission checks the target under the same organization lock, so an archived target cannot receive a new open line. Historical references survive archive. Asset lines are associations. A retained orphan cost protects its vehicle's operation history once per signed operation, without adding an expense or consuming capacity. Unknown reference sources still fail closed.
+
+The current phase does not accept a stored available balance, a hold, a change to a line or an overrun exception. The held total is zero until EMP-BUDG-003 supplies that ledger. No payment or transfer occurs. On rollback, close admission of new lines, retain the lines and the review history and keep the approval guard in the database.
+
 ## 2. Scope
 
 F3 delivers single-level C1 review plus complete expenses, policies, periods, budgets, holds, payables and recorded settlement. F6 extends recurring costs, statements and accounting views. Actual money movement, tax determination and bank access remain separately gated.
@@ -29,6 +39,53 @@ The organization owns expense, allocation, review case, approval step, payable, 
 **UC-FIN-01 — Record reimbursement.** An eligible approved employee-paid cost produces one payable. An authorized member records an external payment once. The expense remains unchanged and the payable's remaining amount is derived from valid settlements.
 
 **UC-BUDG-01 — Reserve a limit.** An authorized request selects its scoped line and amount. A transaction checks the remaining capacity and creates one active hold, or follows the allowed exception workflow. Release and expiry restore capacity once.
+
+### Single-level review of a direct expense
+
+BR-EXP-001, BR-APPR-001 and UC-APPR-01 apply to the signed
+`expense.submit` record. The original expense remains immutable. Its receipt
+is sequence 1 of revision 1 in `SUBMITTED`. Decisions and corrections append
+to that record. A fueling expense stays with its [fueling review](fuelings.md)
+and never enters this queue.
+
+Company endpoints are POST under `/v1/orgs/{org_id}/expenses`, with a
+company session, Origin and CSRF proof. The server checks the current
+organization, membership and scope on every request, including retries.
+
+- `/review/list` uses organization-wide `exp.expense.review` and returns
+  submitted and open records. `/{expense_id}/review/read` checks the
+  stored asset, unit, cost centre and team as applicable. Detail includes
+  the decision history, exact submitted amounts and document link metadata.
+  Content requires separate authorization and audited access.
+- `/{expense_id}/review/decide` requires fresh proof and an independent
+  reviewer. Open the submission before approving, returning or rejecting
+  it. Return and rejection require a reason. Only approval recognizes the
+  current company amount in this review. No payment is initiated.
+- `/mine/list` and `/{expense_id}/mine/read` require `exp.expense.read`
+  and show only the current member's direct expenses. The default list
+  shows returned items. Both lists accept `history: true` for all states
+  and a cursor bound to the account, membership, organization, filter,
+  route and page size.
+- `/{expense_id}/mine/resubmit` requires `exp.expense.record` and the
+  original author. Only a returned expense can be resubmitted. The author
+  supplies the corrected category, payer, total and company share in exact
+  centavos. The share cannot exceed the total. A new revision starts at
+  `SUBMITTED` with the same source, asset and reporting day. Earlier
+  values, attachments, decisions and reasons remain available.
+
+For both writes the command's `revision` names the current **sequence**.
+The result includes that sequence and the submitted revision separately.
+The server serializes decisions and period changes on the organization
+root. New writes require a writable period for the original reporting
+day. An authorized retry replays the stored result, including after period
+closure. Reusing an operation ID for changed input or judging a stale
+sequence fails without adding a decision or another expense.
+
+Migration 000310 adds an empty, organization-scoped decision log. The old
+reader still sees exactly one signed expense per origin. Recovery rolls
+back a failed migration transaction and retries the same file. On an
+application rollback close review admission and retain all decisions and
+audit events for the upgraded reader.
 
 ## 6. States and transitions
 

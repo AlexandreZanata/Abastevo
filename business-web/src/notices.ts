@@ -1,0 +1,156 @@
+import { ApiError, type CompanyTransport } from './api.js';
+import { type Authority, isUuid, record, validOrganization } from './model.js';
+import { check, day, instant, known } from './reviewqueue.js';
+
+const closure = 'org.lifecycle.closure_requested';
+const market = 'data.watch.changed';
+const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP' };
+const localDay = (day: string) => day.split('-').reverse().join('/');
+
+// Render only registered local templates. Neither current producer issues
+// links. A returned link must never become a navigation or confer access.
+function notice(raw: unknown) {
+  const v = record(raw), params = record(v.params);
+  check(isUuid(v.id) && known(KINDS, v.kind) && v.template === v.kind && v.link_path === null &&
+    instant(v.created_at) && (v.read_at === null || instant(v.read_at) && Date.parse(v.read_at) >= Date.parse(v.created_at)));
+  let text: string;
+  if (v.kind === closure) {
+    check(day(params.closes_on) && Object.keys(params).length === 1);
+    text = 'Foi solicitado o encerramento da empresa para ' + localDay(params.closes_on) + '.';
+  } else {
+    check(Object.keys(params).length === 3 && day(params.survey_end) && params.source === 'ANP' &&
+      (params.change === 'INCREASE' || params.change === 'DECREASE'));
+    text = 'O preço monitorado teve ' + (params.change === 'INCREASE' ? 'alta' : 'queda') +
+      ' no levantamento da ANP encerrado em ' + localDay(params.survey_end) + '.';
+  }
+  return { id: v.id, kind: v.kind, title: KINDS[v.kind], text, created: v.created_at, read: v.read_at };
+}
+function preference(raw: unknown) {
+  const v = record(raw);
+  check(known(KINDS, v.kind) && v.mandatory === (v.kind === closure) && typeof v.muted === 'boolean' &&
+    !(v.mandatory && v.muted) && typeof v.revision === 'number' && Number.isSafeInteger(v.revision) && v.revision >= 0);
+  return { kind: v.kind, title: KINDS[v.kind], mandatory: v.mandatory, muted: v.muted, revision: v.revision };
+}
+type Notice = ReturnType<typeof notice>;
+type Preference = ReturnType<typeof preference>;
+type Json = Record<string, unknown>;
+type Operation = (base: string, signal: AbortSignal) => Promise<Partial<State>>;
+interface State {
+  authority: Authority | null; busy: boolean; message: string; unread: boolean;
+  items: Notice[]; cursor: string; preferences: Preference[];
+}
+const fresh = (): State => ({ authority: null, busy: false, message: '', unread: true, items: [], cursor: '', preferences: [] });
+function receipt(v: Json, id: string) {
+  check(v.data_mode === 'SYNTHETIC' && v.operation_id === id && typeof v.replayed === 'boolean');
+}
+
+export class Inbox {
+  state = fresh();
+  #scope = new AbortController();
+  #retry: Operation | null = null;
+  constructor(private readonly api: CompanyTransport, private readonly render: (state: State) => void,
+    private readonly lost: (message: string) => void) {}
+  get retryable(): boolean { return !!this.#retry; }
+  clear(): void {
+    this.#scope.abort(); this.#scope = new AbortController(); this.#retry = null;
+    this.state = fresh(); this.render(this.state);
+  }
+  select(authority?: Authority): void {
+    this.clear();
+    // B-BR-EMP-218 uses an account-bound membership, independent of role
+    // permissions. The server verifies it again for every personal action.
+    if (authority && isUuid(authority.accountId) && validOrganization(authority.organization)) {
+      this.state.authority = authority; this.render(this.state);
+    }
+  }
+  async #run(work: Operation, write = false): Promise<void> {
+    const { authority, busy } = this.state;
+    if (busy || !authority || this.#retry && this.#retry !== work) return;
+    const signal = this.#scope.signal;
+    const { id, membershipId } = authority.organization;
+    this.state.busy = true; this.render(this.state);
+    try {
+      const patch = await work('/v1/orgs/' + id + '/memberships/' + membershipId + '/', signal);
+      if (signal.aborted) return;
+      this.#retry = null; Object.assign(this.state, patch);
+    } catch (error) {
+      if (signal.aborted) return;
+      const kind = error instanceof ApiError ? error.kind : 'unavailable';
+      if (kind === 'fresh' || kind === 'unauthenticated') {
+        this.clear(); this.lost('Sua sessão expirou. Entre novamente.'); return;
+      }
+      this.#retry = write && kind === 'unavailable' ? work : null;
+      if (this.#retry) this.state.message = 'O servidor não confirmou a alteração. Tente novamente com o mesmo pedido.';
+      else {
+        this.state = { ...fresh(), authority, message: kind === 'denied' ? 'Acesso ao vínculo negado. Atualize seus acessos.' :
+          kind === 'conflict' ? 'As preferências mudaram. Consulte novamente antes de alterá-las.' :
+          kind === 'limited' ? 'Muitas tentativas. Aguarde um instante.' : 'Não foi possível confirmar as notificações. Consulte novamente.' };
+      }
+    } finally {
+      if (!signal.aborted) { this.state.busy = false; this.render(this.state); }
+    }
+  }
+  async retry(): Promise<void> { if (this.#retry) await this.#run(this.#retry, true); }
+  async list(unread = true, append = false): Promise<void> {
+    const { items, cursor } = this.state;
+    if (append && (!cursor || this.state.unread !== unread)) return;
+    await this.#run(async (base, signal) => {
+      const body = { limit: 20, unread_only: unread, ...(append ? { cursor } : {}) };
+      const raw = await this.api.privatePost(base + 'notifications/self/list', body, signal);
+      check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.notices) && raw.notices.length <= 20 &&
+        typeof raw.next_cursor === 'string' && /^[a-zA-Z0-9_-]{0,2048}$/.test(raw.next_cursor));
+      const rows = [...(append ? items : []), ...raw.notices.map(notice)];
+      check(new Set(rows.map(n => n.id)).size === rows.length && (!unread || rows.every(n => n.read === null)));
+      return { items: rows, cursor: raw.next_cursor, unread, message: rows.length ? 'Notificações atualizadas.' :
+        unread ? 'Você não tem notificações por ler.' : 'Nenhuma notificação nesta empresa.' };
+    });
+  }
+  async next(): Promise<void> { await this.list(this.state.unread, true); }
+  async mark(id: string, operation: string): Promise<void> {
+    const selected = this.state.items.find(n => n.id === id);
+    if (!selected || selected.read || !isUuid(operation)) return;
+    await this.#run(async (base, signal) => {
+      const raw = await this.api.privatePost(base + 'notifications/self/' + id + '/read', { schema_version: 1, operation_id: operation }, signal);
+      receipt(raw, operation);
+      const saved = notice(raw.notice);
+      check(saved.id === id && saved.read && saved.kind === selected.kind && saved.created === selected.created && saved.text === selected.text);
+      const items = this.state.unread ? this.state.items.filter(n => n.id !== id) : this.state.items.map(n => n.id === id ? saved : n);
+      return { items, message: 'Notificação marcada como lida.' };
+    }, true);
+  }
+  async #read(base: string, signal: AbortSignal) {
+    const raw = await this.api.privatePost(base + 'notification-preferences/self/read', {}, signal);
+    check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.preferences));
+    const choices = raw.preferences.map(preference);
+    check(new Set(choices.map(p => p.kind)).size === choices.length);
+    return choices;
+  }
+  async preferences(): Promise<void> {
+    await this.#run(async (base, signal) => {
+      const choices = await this.#read(base, signal);
+      return { preferences: choices, message: choices.length ? 'Preferências consultadas.' : 'Nenhuma preferência disponível.' };
+    });
+  }
+  async change(kind: string, operation: string): Promise<void> {
+    const selected = this.state.preferences.find(p => p.kind === kind);
+    if (!selected || selected.mandatory || !isUuid(operation)) return;
+    const { revision, muted } = selected;
+    const body = { schema_version: 1, operation_id: operation, kind, muted: !muted, ...(revision ? { revision } : {}) };
+    await this.#run(async (base, signal) => {
+      const raw = await this.api.privatePost(base + 'notification-preferences/self/update', body, signal);
+      receipt(raw, operation);
+      const saved = preference(raw.preference);
+      check(saved.kind === kind && saved.muted === !muted && saved.revision === revision + 1 && !signal.aborted);
+      if (raw.replayed) {
+        // The receipt proves the command, not the current value in another tab.
+        try {
+          return { preferences: await this.#read(base, signal), message: 'Pedido confirmado. Preferências atualizadas.' };
+        } catch (e) {
+          if (e instanceof ApiError && e.kind !== 'unavailable') throw e;
+          return { preferences: [], message: 'Pedido confirmado. Consulte as preferências novamente.' };
+        }
+      }
+      return { preferences: this.state.preferences.map(p => p.kind === kind ? saved : p), message: 'Preferência salva nesta empresa.' };
+    }, true);
+  }
+}

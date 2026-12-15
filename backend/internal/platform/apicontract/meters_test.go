@@ -52,8 +52,8 @@ func TestMeterStandaloneContractHasOneExplicitAtomicOwner(t *testing.T) {
 	// trip.mission.respond, EMP-CHECK-003 check.incident.report, EMP-TRIP-011
 	// trip.pause, trip.resume and trip.cancel, EMP-GPS-004 the six
 	// gps.session.* owners and gps.track.batch, EMP-EXP-002 expense.submit
-	// and EMP-CHECK-002 check.run.complete.
-	if json.Unmarshal(raw, &owners) != nil || len(owners) != 20 {
+	// and EMP-CHECK-002 check.run.complete. EMP-FUEL-003 adds the two author commands.
+	if json.Unmarshal(raw, &owners) != nil || len(owners) != 22 {
 		t.Fatal("missing explicit source-owned operation declaration")
 	}
 	owner := owners["meter.reading.record"]
@@ -99,6 +99,18 @@ func TestMeterContractRejectsLossyValuesAndInconsistentUnits(t *testing.T) {
 	view := doc.Components.Schemas["EnterpriseMeterView"].Value
 	raw, _ = json.Marshal(view.Example)
 	var v map[string]any
+	_ = json.Unmarshal(raw, &v)
+	for _, field := range []string{"segments", "opening_reading_id"} {
+		delete(v, field)
+		if view.VisitJSON(v) == nil {
+			t.Fatal("missing meter change basis", field)
+		}
+		_ = json.Unmarshal(raw, &v)
+	}
+	v["segments"] = float64(0)
+	if view.VisitJSON(v) == nil {
+		t.Fatal("zero segment revision")
+	}
 	_ = json.Unmarshal(raw, &v)
 	v["unit"] = "s"
 	if view.VisitJSON(v) == nil {

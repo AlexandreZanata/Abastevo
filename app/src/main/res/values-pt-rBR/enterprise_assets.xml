@@ -48,10 +48,18 @@
     <string name="enterprise_assets_meter_odometer">Hodômetro instalado em %1$s</string>
     <string name="enterprise_assets_meter_hour">Horímetro instalado em %1$s</string>
     <string name="enterprise_assets_meters_none">Nenhum medidor em uso</string>
-    <string name="enterprise_assets_offline_limits">Leituras e capacidade dos tanques não fazem parte desta lista offline.</string>
+    <string name="enterprise_assets_offline_limits">A última leitura da empresa e a capacidade dos tanques não fazem parte desta lista offline.</string>
     <string name="enterprise_assets_pick_title">Escolher ativo</string>
     <string name="enterprise_assets_pick_cancel">Cancelar</string>
     <string name="enterprise_assets_warning_title">A empresa vai revisar esta escolha</string>
     <string name="enterprise_assets_warning_copy">Este ativo não está disponível ou seus dados não estão confirmados. Você pode escolhê-lo; a empresa decide quando o registro chegar.</string>
     <string name="enterprise_assets_warning_confirm">Escolher mesmo assim</string>
+    <string name="enterprise_readings_title">Registrar leitura</string>
+    <string name="enterprise_readings_copy">Anote o que o painel mostra agora. A leitura fica com a hora deste momento e não altera uma viagem já finalizada.</string>
+    <string name="enterprise_readings_save">Salvar leitura</string>
+    <string name="enterprise_readings_saved">Leitura salva neste aparelho.</string>
+    <string name="enterprise_readings_invalid">Confira o valor: só números, com até três casas decimais para km ou duas para horas. Nada foi salvo.</string>
+    <string name="enterprise_readings_recent">Suas leituras neste aparelho</string>
+    <string name="enterprise_readings_below">Esta leitura é menor que a sua última neste aparelho. Você ainda pode salvar.</string>
+    <string name="enterprise_readings_unavailable">Não foi possível abrir suas leituras. Volte e tente de novo.</string>
 </resources>

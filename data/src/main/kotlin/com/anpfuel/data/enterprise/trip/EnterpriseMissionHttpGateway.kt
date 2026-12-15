@@ -4,6 +4,7 @@ import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.EnterpriseAccessResult
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.trip.EnterpriseMissionGateway
+import com.anpfuel.application.enterprise.trip.TripAuthorReviewGateway
 import com.anpfuel.data.enterprise.CompanyAccessClient
 import com.anpfuel.data.enterprise.strictString
 import com.anpfuel.domain.enterprise.EnterprisePartition
@@ -15,6 +16,8 @@ import com.anpfuel.domain.enterprise.trip.MissionPlanView
 import com.anpfuel.domain.enterprise.trip.TripMissionLoad
 import com.anpfuel.domain.enterprise.trip.TripMissionResponse
 import com.anpfuel.domain.enterprise.trip.TripMissionState
+import com.anpfuel.domain.enterprise.trip.TripAuthorReview
+import com.anpfuel.domain.enterprise.trip.TripReviewState
 import java.time.Instant
 import org.json.JSONObject
 
@@ -23,7 +26,7 @@ import org.json.JSONObject
  * the app already uses for its context reads. One page of 100; the answer is parsed strictly and refused whole when any item
  * is assigned to another employee record than the context's own; JSON stays inside this adapter.
  */
-class EnterpriseMissionHttpGateway(private val client: CompanyAccessClient) : EnterpriseMissionGateway {
+class EnterpriseMissionHttpGateway(private val client: CompanyAccessClient) : EnterpriseMissionGateway, TripAuthorReviewGateway {
     private val owner = CompanyAccessClient.Owner()
     private class BindingDenied : IllegalArgumentException("Mission response unavailable")
 
@@ -40,6 +43,23 @@ class EnterpriseMissionHttpGateway(private val client: CompanyAccessClient) : En
             is EnterpriseAccessResult.Ok -> if (opened.value != binding) return EnterpriseAccessResult.Err(EnterpriseAccessError.STALE)
         }
         return client.post(owner, binding, path, body)
+    }
+
+    /** The driver's own trip status uses the same company channel as the assigned missions. */
+    override suspend fun read(context: EnterpriseContextSummary, tripId: String): EnterpriseAccessResult<TripAuthorReview> {
+        try { id(tripId) } catch (_: IllegalArgumentException) { return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED) }
+        val path = "/v1/orgs/${context.partition.organizationId}/trips/mine/$tripId/review/read"
+        return when (val result = post(context, path, JSONObject())) {
+            is EnterpriseAccessResult.Err -> result
+            is EnterpriseAccessResult.Ok -> try {
+                val value = result.value
+                keys(value, setOf("trip_id", "review_state", "revision", "sequence", "reason", "recorded_at", "data_mode"))
+                if (value.strictString("trip_id") != tripId || value.strictString("data_mode") != DATA_MODE)
+                    return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+                EnterpriseAccessResult.Ok(TripAuthorReview(tripId, TripReviewState.valueOf(value.strictString("review_state")),
+                    counter(value, "revision"), counter(value, "sequence"), value.strictString("reason"), instant(value.strictString("recorded_at"))))
+            } catch (_: Exception) { EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) }
+        }
     }
 
     override suspend fun mine(context: EnterpriseContextSummary): EnterpriseAccessResult<MissionInboxPage> {

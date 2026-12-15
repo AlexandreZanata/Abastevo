@@ -23,11 +23,12 @@ import (
 var (
 	ErrMeterRequired   = errors.New("intelligence: meter required")
 	ErrQuoteRequired   = errors.New("intelligence: quote required")
-	ErrControlDisabled = errors.New("intelligence: licence expiry control is disabled")
+	ErrControlDisabled = errors.New("intelligence: control is disabled")
 	ErrExportTooLarge  = errors.New("intelligence: export exceeds limit")
 )
 
 type Authority interface {
+	ActivationPermissionsTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member string) (app.ActivationPermissions, error)
 	CheckManagementTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member string, target string, policy access.Policy, ownTarget bool) error
 }
 

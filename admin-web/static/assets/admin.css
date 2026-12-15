@@ -177,6 +177,11 @@
   color: var(--muted);
 }
 
+.admin-support-case {
+  display: grid;
+  gap: 1rem;
+}
+
 .admin-form,
 .admin-control {
   display: grid;

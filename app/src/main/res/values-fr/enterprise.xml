@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">Aucune entreprise disponible pour cette consultation.</string>
     <string name="enterprise_context_unconfirmed">Informations non confirmées. Connectez-vous et confirmez l’accès avant de continuer.</string>
     <string name="enterprise_context_confirmed">Accès confirmé pour cette consultation.</string>
+    <string name="enterprise_context_reconnect">Hors connexion. Reconnectez-vous et choisissez une entreprise. Pour reprendre votre travail enregistré, sélectionnez la même entreprise qu’avant.</string>
     <string name="enterprise_context_offline">Hors connexion. Le choix d’une entreprise nécessite une confirmation en ligne.</string>
     <string name="enterprise_context_sign_in">Connectez-vous à votre compte pour consulter vos entreprises.</string>
     <string name="enterprise_context_busy">Consultation de vos entreprises…</string>
@@ -66,10 +67,26 @@
     <string name="enterprise_context_denied">Cet accès n’est pas disponible. Actualisez vos entreprises.</string>
     <string name="enterprise_context_home">Espace entreprise</string>
     <string name="enterprise_context_current">Vous êtes dans %1$s</string>
-    <string name="enterprise_context_empty_home">Les activités de cette entreprise apparaîtront ici lorsqu’elles seront disponibles.</string>
+    <string name="enterprise_context_suspended">Entreprise suspendue</string>
+    <string name="enterprise_context_access_suspended">Votre accès à cette entreprise est suspendu. Contactez l’entreprise.</string>
+    <string name="enterprise_context_archived">Entreprise archivée</string>
+    <string name="enterprise_context_setup">Configuration en attente</string>
+    <string name="enterprise_context_reason_billing">Motif de suspension : facturation</string>
+    <string name="enterprise_context_reason_security">Motif de suspension : sécurité</string>
+    <string name="enterprise_context_reason_terms">Motif de suspension : conditions d’utilisation</string>
+    <string name="enterprise_context_reason_legal">Motif de suspension : obligation légale</string>
+    <string name="enterprise_context_reason_owner">Suspension à la demande du propriétaire</string>
+    <string name="enterprise_context_finish">Vous pouvez terminer un trajet commencé avant la suspension.</string>
+    <string name="enterprise_context_pending_help">Aucune nouvelle activité possible. Consultez les éléments en attente dans Synchronisation ou contactez votre responsable.</string>
+    <string name="enterprise_context_checked">Dernière vérification sur cet appareil : %1$s</string>
     <string name="enterprise_context_ownership">Lors d’un changement d’espace, les enregistrements restent dans l’entreprise où ils ont été créés.</string>
     <string name="enterprise_context_invitation">Accepter une invitation</string>
     <string name="enterprise_context_my_companies">Voir mes entreprises</string>
     <string name="enterprise_context_close">Fermer la sélection</string>
     <string name="enterprise_context_reconfirm">Confirmer l’accès</string>
+    <string name="enterprise_cost_trip_choice">Associer au trajet commencé le %1$s</string>
+    <string name="enterprise_cost_trip_changed">Trajet indisponible. Décochez pour enregistrer sans association.</string>
+    <string name="enterprise_cost_trip_finished">Associer au trajet du %1$s au %2$s</string>
+    <string name="enterprise_cost_trip_earlier">Choisir un trajet terminé</string>
+    <string name="enterprise_cost_trip_requested">Association au trajet demandée</string>
 </resources>

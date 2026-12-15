@@ -204,6 +204,11 @@ type WorkOrderView struct {
 	State              string               `json:"state"`
 	RequesterID        string               `json:"requester_membership_id"`
 	ReviewerID         string               `json:"reviewer_membership_id,omitempty"`
+	SelectorID         string               `json:"selector_membership_id,omitempty"`
+	QuoteRequired      bool                 `json:"quote_required"`
+	Reason             string               `json:"reason,omitempty"`
+	InvoiceRequired    bool                 `json:"invoice_required"`
+	InvoiceDocumentID  string               `json:"invoice_document_id,omitempty"`
 	SelectedQuoteCents *int64               `json:"selected_quote_cents,omitempty"`
 	QuoteValidUntil    string               `json:"quote_valid_until,omitempty"`
 	ApprovedCents      *int64               `json:"approved_cents,omitempty"`
@@ -277,6 +282,7 @@ type KPIValueView struct {
 	Denominator         int64  `json:"denominator"`
 	ApprovedCount       int    `json:"approved_count"`
 	PendingCount        int    `json:"pending_count"`
+	PendingCentavos     string `json:"pending_centavos,omitempty"`
 	ExcludedCount       int    `json:"excluded_count"`
 	SampleSmall         bool   `json:"sample_small"`
 	MethodVersion       string `json:"method_version"`
@@ -298,7 +304,28 @@ type PriceComparisonView struct {
 	DisplayNote            string `json:"display_note,omitempty"`
 }
 
+// ActivationPermissions are per-source, organization-wide decisions made
+// inside the current dashboard transaction. They are never request inputs.
+type ActivationPermissions struct {
+	Invitations, Missions, Trips, Meters, Fuelings, Expenses bool
+}
+
+// Pointers distinguish zero from missing authority or an unknown duration.
+type ActivationView struct {
+	InvitationsIssued              *int64 `json:"invitations_issued,omitempty"`
+	InvitationsAccepted            *int64 `json:"invitations_accepted,omitempty"`
+	MissionsCreated                *int64 `json:"missions_created,omitempty"`
+	MissionsCompleted              *int64 `json:"missions_completed,omitempty"`
+	SecondsToFirstCompletedMission *int64 `json:"seconds_to_first_completed_mission,omitempty"`
+	SyncAccepted                   *int64 `json:"sync_accepted,omitempty"`
+	SyncRejected                   *int64 `json:"sync_rejected,omitempty"`
+	SyncSentToReview               *int64 `json:"sync_sent_to_review,omitempty"`
+	SyncPendingReview              *int64 `json:"sync_pending_review,omitempty"`
+}
+
 type KPIOverviewView struct {
+	Activation       *ActivationView       `json:"activation,omitempty"`
+	DimensionID      string                `json:"dimension_id,omitempty"`
 	Dimension        string                `json:"dimension"`
 	IncludePending   bool                  `json:"include_pending"`
 	Registry         []intel.IndicatorSpec `json:"registry"`
@@ -379,11 +406,14 @@ type AuditEventView struct {
 }
 
 type AuditQuery struct {
-	ActorID    string `json:"actor_id,omitempty"`
-	Action     string `json:"action,omitempty"`
-	TargetType string `json:"target_type,omitempty"`
-	TargetID   string `json:"target_id,omitempty"`
-	Limit      int    `json:"limit,omitempty"`
+	Category       string `json:"category,omitempty"`
+	RecordedFrom   string `json:"recorded_from,omitempty"`
+	RecordedBefore string `json:"recorded_before,omitempty"`
+	ActorID        string `json:"actor_id,omitempty"`
+	Action         string `json:"action,omitempty"`
+	TargetType     string `json:"target_type,omitempty"`
+	TargetID       string `json:"target_id,omitempty"`
+	Limit          int    `json:"limit,omitempty"`
 }
 
 type ConsolidationGrantView struct {

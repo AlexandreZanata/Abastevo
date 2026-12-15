@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">Nenhuma empresa disponível nesta consulta.</string>
     <string name="enterprise_context_unconfirmed">Informações não confirmadas. Conecte-se e confirme o acesso antes de continuar.</string>
     <string name="enterprise_context_confirmed">Acesso confirmado nesta consulta.</string>
+    <string name="enterprise_context_reconnect">Sem conexão. Reconecte-se e escolha a empresa. Para continuar o trabalho salvo, selecione a mesma empresa de antes.</string>
     <string name="enterprise_context_offline">Sem conexão. A seleção de empresa exige confirmação online.</string>
     <string name="enterprise_context_sign_in">Entre com sua conta para consultar suas empresas.</string>
     <string name="enterprise_context_busy">Consultando suas empresas…</string>
@@ -66,10 +67,26 @@
     <string name="enterprise_context_denied">Este acesso não está disponível. Atualize suas empresas.</string>
     <string name="enterprise_context_home">Modo empresa</string>
     <string name="enterprise_context_current">Você está em %1$s</string>
-    <string name="enterprise_context_empty_home">As atividades desta empresa aparecerão aqui quando estiverem disponíveis.</string>
+    <string name="enterprise_context_suspended">Empresa suspensa</string>
+    <string name="enterprise_context_access_suspended">Seu acesso a esta empresa está suspenso. Fale com a empresa.</string>
+    <string name="enterprise_context_archived">Empresa arquivada</string>
+    <string name="enterprise_context_setup">Configuração pendente</string>
+    <string name="enterprise_context_reason_billing">Motivo da suspensão: cobrança</string>
+    <string name="enterprise_context_reason_security">Motivo da suspensão: segurança</string>
+    <string name="enterprise_context_reason_terms">Motivo da suspensão: termos de uso</string>
+    <string name="enterprise_context_reason_legal">Motivo da suspensão: exigência legal</string>
+    <string name="enterprise_context_reason_owner">Suspensão solicitada pelo proprietário</string>
+    <string name="enterprise_context_finish">Você pode encerrar uma viagem iniciada antes da suspensão.</string>
+    <string name="enterprise_context_pending_help">Novas atividades indisponíveis. Veja as pendências em Sincronização ou fale com seu gestor.</string>
+    <string name="enterprise_context_checked">Última consulta neste aparelho: %1$s</string>
     <string name="enterprise_context_ownership">Os registros continuam na empresa em que foram criados ao trocar de espaço.</string>
     <string name="enterprise_context_invitation">Aceitar um convite</string>
     <string name="enterprise_context_my_companies">Ver minhas empresas</string>
     <string name="enterprise_context_close">Fechar seleção</string>
     <string name="enterprise_context_reconfirm">Confirmar acesso</string>
+    <string name="enterprise_cost_trip_choice">Vincular à viagem iniciada em %1$s</string>
+    <string name="enterprise_cost_trip_changed">Viagem indisponível. Desmarque para salvar sem vínculo.</string>
+    <string name="enterprise_cost_trip_finished">Vincular à viagem de %1$s até %2$s</string>
+    <string name="enterprise_cost_trip_earlier">Escolher uma viagem encerrada</string>
+    <string name="enterprise_cost_trip_requested">Vínculo com a viagem solicitado</string>
 </resources>

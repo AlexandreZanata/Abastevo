@@ -40,7 +40,7 @@ for the staging and device evidence still needed.
 |---|---|
 | Perfil tab | A neutral entry card "Modo empresa" (existing entry-card pattern, outlined button) lists the organizations of the account. With no membership it offers "Tenho um convite" and "Ativar acesso corporativo" (§4.1). B-BR-EMP-ENTRY-01: the "Modo empresa" row is grayed out and takes no tap until the signed account has a company link: a server-confirmed company list or an accepted invitation with an active membership. A device hint (one boolean per account, keyed by a hash) remembers that answer; it never grants access, and the context screen re-reads membership. While the hint is unknown and no company is in use, Perfil reads the company list once. An active company context always keeps the row open. "Entrar em uma empresa" stays available. |
 | Invitation link or code | Opens the activation flow (§4.1). |
-| App start | The app reopens in the context that was active on this device (UC-AUTH-04). It never picks an organization from a record or a notification by itself. |
+| App start | Android starts a fresh process in personal mode (B-BR-EMP-94). The user explicitly chooses a company after the server confirms access. A record or notification cannot select an organization. |
 | Organization notification | The notification names the organization. Opening it shows the item inside that organization; when another context was active, the change is announced (§4.14). |
 | Managed account | After the local unlock (SCR-PRIV-05) the app opens directly in enterprise mode. The account has no personal content (EDR-031); the four tabs remain reachable from the switcher as public, read-only data. |
 
@@ -137,6 +137,11 @@ Each flow names the module that specifies its screens. Diagrams show the main pa
 
 ### 4.1 Activation: invitation and managed corporate access
 
+**Current Android invitation flow.** A signed-in user can choose “Ver minhas empresas” on the code screen or
+after accepting an invitation that still needs a manager’s confirmation. The app clears the code and consent
+and requests the signed membership list. A pending invitation never activates a membership by itself. The
+user can check again without submitting the invitation a second time. A declined invitation ends the flow.
+
 Screens: [identity](modules/identity.md), SCR-PRIV-01, SCR-PRIV-05. Online only. Journeys JRN-01 and JRN-02.
 **Steps.** 1) Invitation: the employee opens the link, or types the code under "Tenho um convite", and signs in with their own account if needed. 2) The app shows the organization's name and what joining means: the company sees what is recorded in enterprise mode; personal data stays personal. 3) Corporate access: the employee chooses "Ativar acesso corporativo", types the activation code and sets the local unlock. 4) Both paths show what the company collects (SCR-PRIV-01), with nothing pre-ticked, and then open the enterprise home. 5) An expired, revoked, used or locked invitation or code says that it no longer works and that the company issues a new one.
 
@@ -153,6 +158,18 @@ flowchart LR
 ```
 
 ### 4.2 Choosing context
+
+**Android re-entry.** After process death, the app does not restore a company name or a selected
+membership. If the signed-in user opens the selector offline, it asks them to reconnect and choose
+the same company to resume saved work. Reconnection can populate the list but cannot open a company.
+Selection requires an exact membership read. The separate protected queue keeps records in their
+original partition. In a live process, unconfirmed display names may remain visible with a warning
+(B-BR-EMP-94, B-BR-EMP-128).
+
+**Current Android company status.** The selector and the fixed header distinguish incomplete setup, suspension
+and archival of the organization. An active member can still open an available context to inspect saved work.
+The details include the supplied suspension reason and the time the app checked the status. A suspension of
+the organization differs from a suspension of the individual’s access. The server rechecks each operation.
 
 Screen: SCR-AUTH-04 (UC-AUTH-04, UC-OFFL-05). Journey JRN-03.
 **Steps.** 1) The user taps the organization header, or the "Modo empresa" card in Perfil. 2) A bottom sheet lists personal mode and each organization, with its state and its count of pending sends. 3) Choosing one opens that context's home and announces "Você está em" followed by the name. 4) A suspended membership is listed disabled with the reason. Offline, the list is the last known one, marked as not confirmed. 5) With a trip in progress, the sheet says that the trip and its tracking continue; the tracking indicator follows the user (§5.4).
@@ -254,6 +271,21 @@ flowchart LR
 
 ### 4.9 Fueling with receipt capture
 
+**Optional trip on a fueling or expense (B-BR-EMP-633, BUC-EMP-344).** On Android the selected vehicle
+can offer the driver's open trip with its local start date and time. The checkbox starts clear. Changing
+vehicles clears the choice. A trip that closes before saving requires the driver to deselect it or cancel.
+Offline, the signed operation keeps the explicit choice across a restart. Delivery waits for a pending
+start first. A missing or incompatible trip leaves the cost in review and its receipt on the device.
+The separate closing summary cannot assign costs based on time. Corrections leave the original choice intact.
+
+**Current Android photo return.** A system camera or image picker can cover the app completely. The screen
+withdraws its sessions and local handles as on any background transition. For a pending picker alone, the
+current trip photo target or fueling or expense editor stays in memory. Returning to the same company, account,
+employee and membership after exactly that transition reopens the protected local list before showing the form.
+Switching context, changing session, closing the screen or losing the process discards the draft. Only an
+explicit save seals a receipt for retry. The record and each image continue to show their own delivery status.
+Only synthetic receipts are permitted during validation.
+
 Screens: [fuelings](modules/fuelings.md), [documents](modules/documents.md). Offline, except with an agreement voucher code, which is online-only. Journey JRN-01.
 **Steps.** 1) "Abastecimento" on the home or on the trip screen opens the camera on the receipt. "Sem comprovante agora" skips the photo. 2) The photo is checked for legibility on the device; the driver keeps it or retakes it. 3) The form has the asset and product already filled, and asks for quantity, total paid and the meter reading. Unit price, fill level and place are optional. 4) Missing quantity or total blocks saving (BR-MONEY-006). An arithmetic difference or a volume above the tank is a warning, not a block (BR-MONEY-005). 5) "Registrar" saves on the device and marks the fueling ready to send; the photo is sent after the record (BR-OFFL-015).
 
@@ -281,6 +313,13 @@ flowchart LR
 ```
 
 ### 4.11 Incident
+
+**Current Android trip report (BUC-EMP-186/187).** From a running or paused trip, “Relatar problema”
+uses its vehicle and asks for the category, a short description and whether the vehicle can stay in use.
+The optional location describes a part of the vehicle. The form reminds the driver to omit personal,
+document and health details. The signed report survives a restart and is delivered separately from the
+other operations. The timeline shows the kind, time and sync state without the description. After saving,
+the reporter can add a synthetic photo with independent delivery status. Real photos remain gated (OQ-04).
 
 Screens: [maintenance](modules/maintenance.md). Offline.
 **Steps.** 1) "Ocorrência" asks for the kind: breakdown, accident, fine notice, theft or damage. 2) Photos and a short note follow; the note field asks not to enter health or other sensitive details about people (BR-PRIV-007). 3) The asset and the trip in progress are already filled. 4) After saving, the app offers a maintenance request when the asset needs repair.
@@ -351,6 +390,45 @@ flowchart LR
 ```
 
 ### 4.16 Correcting a returned record
+
+**Current Android trip flow.** After the device receives an accepted submission receipt, open the trip and choose
+“Consultar decisão da empresa”. The signed author reads the current decision for this organization through
+`POST /v1/orgs/{org_id}/trips/mine/{trip_id}/review/read`. The detail shows the review status, revision and recorded
+time. A return or rejection also shows the manager’s reason. A failed lookup keeps the local trip and offers another
+check. The reason stays in memory for the open trip only and is cleared on a context or session change.
+
+Only a current `RETURNED` decision offers “Reenviar para revisão”. The action requires a connection to recheck the
+same decision. A changed answer replaces the display and stops the send. The device queues a fresh `trip.submit`
+with the exact returned revision and the existing trip identity. The first return has revision 1 and sequence 3.
+Acceptance of that resubmission advances to revision 2 and sequence 4. An approval at revision 2 and sequence 6
+is shown only after a fresh lookup. A lost connection after saving leaves the operation available for normal retry.
+The sealed trip index preserves each submission and receipt reference across process death.
+
+**Direct expenses.** An accepted expense opens with its first submitted amounts and receipt status. The
+author can check the current company decision while online. A return shows the reason, category, payer,
+paid amount and company share from that revision. “Reenviar para revisão” rechecks the latest decision
+before sending the edited values. It keeps the original expense, asset and receipt, and the server adds
+the next revision. The device never treats a correction as approval. A retry in the same open detail
+uses the same command identifier for unchanged input after a lost reply. A newer decision replaces the
+form and asks the author to check it. The view and any unsent edits are withdrawn on a context change.
+
+**Fuelings.** In the accepted fueling detail, “Consultar decisão da empresa” retrieves the author’s
+current decision while online. It includes the revision, decision time and any return or rejection
+reason. Delivery and attachment status remain independent. Closing the record or losing the context
+withdraws the lookup.
+
+A returned fueling offers “Corrigir abastecimento”, filled with the version the company holds. The author
+edits litres, total paid and tank level. Asset, product, reading, payer, trip and date stay as recorded,
+and a new receipt uses the existing attachment action. “Cancelar abastecimento” exists before analysis or
+after a return and asks for its own confirmation. Each command is signed once and works offline after the
+decision was read, because the decision itself is never stored: after process death the author checks it
+again before signing another command. The detail lists the signed command apart from the original entry,
+with its own delivery status. Accepted means received for review, never approved. When the record changed
+or the month closed first, the app keeps both versions, says that the record did not change and asks the
+author to check the current decision (B-BR-EMP-635, BUC-EMP-346).
+
+The trip action resubmits an existing record. The wider target below still covers editing trip fields,
+offline lookup and correction of expenses, notifications and the home list of returned items.
 
 Screens: [expenses-finance](modules/expenses-finance.md) (my submissions), plus the record's module. Offline (BR-REV-005).
 **Steps.** 1) A notification, or "Returned to me" on the home, opens the record with the reviewer's reason at the top. 2) The author edits the fields or adds the missing receipt. 3) "Reenviar" saves a new version on the device; the review state stays `RETURNED` until the server accepts it. 4) If the record changed meanwhile, it shows "Precisa de revisão" and both versions are kept.

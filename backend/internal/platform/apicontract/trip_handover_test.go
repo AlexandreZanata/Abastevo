@@ -12,7 +12,7 @@ import (
 func TestTripHandoverContractShapesAndGuards(t *testing.T) {
 	doc := loadSpec(t)
 	examples := map[string]map[string]any{}
-	for _, name := range []string{"EnterpriseTripHandoverRequest", "EnterpriseTripHandover", "EnterpriseTripHandoverResult", "EnterpriseTripHandoverPage", "EnterpriseTripOwnPage"} {
+	for _, name := range []string{"EnterpriseTripHandoverRequest", "EnterpriseTripHandover", "EnterpriseTripHandoverResult", "EnterpriseTripHandoverPage", "EnterpriseTripHandoverReceiverPage", "EnterpriseTripOwnPage"} {
 		schema := doc.Components.Schemas[name]
 		if schema == nil || schema.Value == nil || schema.Value.Example == nil {
 			t.Fatal("missing handover schema or explicit example", name)
@@ -82,9 +82,10 @@ func TestTripHandoverContractShapesAndGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]map[string]any{
-		"/v1/orgs/{org_id}/trips/{trip_id}/handover": {"permission": "trip.trip.close_for_other", "write": true, "fresh": true, "require_revision": true, "company_only": true, "success": 200},
-		"/v1/orgs/{org_id}/trips/handovers/list":     {"permission": "trip.trip.close_for_other", "write": false, "fresh": false, "require_revision": false, "company_only": true, "success": 200},
-		"/v1/orgs/{org_id}/trips/mine/list":          {"permission": "trip.trip.start", "write": false, "fresh": false, "require_revision": false, "company_only": true, "success": 200},
+		"/v1/orgs/{org_id}/trips/{trip_id}/handover":                {"permission": "trip.trip.close_for_other", "write": true, "fresh": true, "require_revision": true, "company_only": true, "success": 200},
+		"/v1/orgs/{org_id}/trips/handovers/list":                    {"permission": "trip.trip.close_for_other", "write": false, "fresh": false, "require_revision": false, "company_only": true, "success": 200},
+		"/v1/orgs/{org_id}/trips/{trip_id}/handover/receivers/list": {"permission": "trip.trip.close_for_other", "write": false, "fresh": false, "require_revision": false, "company_only": true, "success": 200},
+		"/v1/orgs/{org_id}/trips/mine/list":                         {"permission": "trip.trip.start", "write": false, "fresh": false, "require_revision": false, "company_only": true, "success": 200},
 	} {
 		operation := doc.Paths.Value(path).Post
 		if operation == nil {

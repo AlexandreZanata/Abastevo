@@ -135,6 +135,7 @@ func RegisterClosure(router chi.Router, service app.ClosureService, cookies comp
 		for _, v := range result.Items {
 			items = append(items, map[string]any{"trip_id": v.TripID, "asset_id": v.AssetID, "driver_employee_id": v.DriverEmployeeID, "author_membership_id": v.AuthorMembershipID,
 				"started_at": orgtime.FormatInstant(v.StartedAt), "reporting_day": v.ReportingDay, "operational_state": v.State, "revision": v.Revision,
+				"asset_label": v.AssetLabel, "responsible_membership_id": v.ResponsibleMembershipID, "responsible_name": v.ResponsibleName,
 				"author_membership_state": v.AuthorState})
 		}
 		next := ""

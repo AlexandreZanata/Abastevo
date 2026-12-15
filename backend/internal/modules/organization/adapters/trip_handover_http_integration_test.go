@@ -90,6 +90,23 @@ func TestTripHandoverThroughComposedCompanyHTTP(t *testing.T) {
 	if c := x.handoverCount(t, trip, onboardingID(t)); c.handovers != 0 {
 		t.Fatalf("a refused HTTP handover wrote state: %+v", c)
 	}
+	choices := handover + "/receivers/list"
+	call(auditor, choices, map[string]any{"limit": 10}, 403, "FORBIDDEN", "trip.trip.close_for_other")
+	call(supervisor, choices, map[string]any{"limit": 10, "extra": true}, 400, "MALFORMED", "")
+	call(supervisor, base+"/"+onboardingID(t)+"/handover/receivers/list", map[string]any{"limit": 10}, 404, "NOT_FOUND", "")
+	offered := call(supervisor, choices, map[string]any{"limit": 10}, 200, "", "")
+	people, _ := offered["items"].([]any)
+	found := false
+	for _, item := range people {
+		person := item.(map[string]any)
+		if len(person) != 3 || person["membership_id"] == d1.person.member {
+			t.Fatal("receiver answer", person)
+		}
+		found = found || person["membership_id"] == d2.person.member
+	}
+	if !found || offered["next_cursor"] != "" {
+		t.Fatal("receiver list", offered)
+	}
 	op := onboardingID(t)
 	done := call(supervisor, handover, body(1, d2.person.member, "Troca de turno", op), 200, "", "")
 	fact, _ := done["handover"].(map[string]any)
@@ -109,6 +126,12 @@ func TestTripHandoverThroughComposedCompanyHTTP(t *testing.T) {
 	items, _ := call(supervisor, base+"/handovers/list", map[string]any{"limit": 10}, 200, "", "")["items"].([]any)
 	if len(items) != 1 || items[0].(map[string]any)["trip_id"] != trip || items[0].(map[string]any)["asset_id"] != x.vehicle.AssetID {
 		t.Fatal("handover list", items)
+	}
+	// The open list names the vehicle and the person responsible now, not the starter.
+	open, _ := call(supervisor, base+"/open/list", map[string]any{"limit": 10}, 200, "", "")["items"].([]any)
+	if len(open) != 1 || open[0].(map[string]any)["responsible_membership_id"] != d2.person.member || open[0].(map[string]any)["author_membership_id"] != d1.person.member ||
+		open[0].(map[string]any)["asset_label"] == "" || open[0].(map[string]any)["revision"] != float64(2) {
+		t.Fatal("open trips after the handover", open)
 	}
 	receiver := handoverLogin(t, d2, router)
 	own, _ := call(receiver, base+"/mine/list", map[string]any{"limit": 10}, 200, "", "")["items"].([]any)

@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.enterprise
 
+import android.Manifest
 import android.content.Context
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -22,10 +23,13 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import androidx.work.WorkManager
 import com.anpfuel.app.MainActivity
 import com.anpfuel.app.R
 import com.anpfuel.app.locale.AppLocaleHolder
+import com.anpfuel.application.enterprise.EnterpriseContextGateway
+import com.anpfuel.application.enterprise.EnterpriseMembershipHints
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
@@ -62,12 +66,17 @@ annotation class EnterpriseRetainSyntheticSession
 class EnterpriseContextDeviceTest {
     @Inject lateinit var scenario: EnterpriseDeviceScenario
     @Inject lateinit var contexts: EnterpriseContextDeviceScenario
+    @Inject lateinit var gateway: EnterpriseContextGateway
+    @Inject lateinit var links: EnterpriseMembershipHints
     @Inject lateinit var auth: AuthFlow
     @Inject lateinit var sessions: AuthSessionStore
     @Inject lateinit var preferences: UserPreferencesDataStore
     @Inject lateinit var database: AnpFuelDatabase
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
+    // Home asks for the location on its own; the system dialog would cover the company screens.
+    @get:Rule(order = -1) val location: GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
     @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
     @get:Rule(order = 1) val seed = object : TestWatcher() {
         override fun starting(description: Description) {
@@ -113,7 +122,7 @@ class EnterpriseContextDeviceTest {
     private fun enter() {
         val label = compose.activity.getString(R.string.nav_profile)
         val tab = hasContentDescription(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-        compose.waitUntil(30_000L) { compose.onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000L) { compose.onAllNodes(tab).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         compose.onNode(tab).performClick()
         await("enterprise-context-entry")
         compose.onNodeWithTag("enterprise-context-entry").performScrollTo().performClick()
@@ -154,13 +163,18 @@ class EnterpriseContextDeviceTest {
     @Test
     fun twoCompaniesUseCurrentSourceAndPersonalReturnIsExplicit() {
         contexts.paginated = true
+        // Perfil probes an unknown link once. The context screen then performs its own signed read
+        // even with a remembered membership. Count both cold and previously linked installations exactly.
+        val binding = requireNotNull(gateway.currentBinding())
+        val probe = if (links.linked(binding.accountId, binding.origin) == null) 1 else 0
         enter()
         await(option(EnterpriseContextDeviceScenario.ORGANIZATION_A))
+        assertEquals(probe + 1, contexts.lists.get())
         compose.onNodeWithTag(option(EnterpriseContextDeviceScenario.ORGANIZATION_B)).assertDoesNotExist()
         select(EnterpriseContextDeviceScenario.ORGANIZATION_A, EnterpriseContextDeviceScenario.COMPANY_A)
         switcher()
         compose.onNodeWithTag("enterprise-context-refresh").performScrollTo().performClick()
-        compose.waitUntil(10_000L) { contexts.lists.get() == 2 && contexts.completedReads.get() == 2 }
+        compose.waitUntil(10_000L) { contexts.lists.get() == probe + 2 && contexts.completedReads.get() == 2 }
         compose.waitForIdle()
         compose.onNodeWithTag("enterprise-context-header-name")
             .assertTextContains(EnterpriseContextDeviceScenario.COMPANY_A, substring = true)
@@ -168,7 +182,7 @@ class EnterpriseContextDeviceTest {
         compose.onNodeWithTag("enterprise-context-next").performScrollTo().performClick()
         await(option(EnterpriseContextDeviceScenario.ORGANIZATION_B))
         compose.onNodeWithTag(option(EnterpriseContextDeviceScenario.ORGANIZATION_A)).assertDoesNotExist()
-        assertEquals(3, contexts.lists.get())
+        assertEquals(probe + 3, contexts.lists.get())
         select(EnterpriseContextDeviceScenario.ORGANIZATION_B, EnterpriseContextDeviceScenario.COMPANY_B)
         switcher()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -267,9 +281,21 @@ class EnterpriseContextDeviceTest {
     @Test
     @EnterpriseRetainSyntheticSession
     fun aFreshProcessStartsPersonalWithoutReplacingTheExistingAccount() {
+        scenario.connected.value = false
         contexts.listHold = CompletableDeferred()
         enter()
+        compose.onNodeWithTag("enterprise-context-reconnect").performScrollTo().assertIsDisplayed()
+            .assertTextContains("Reconecte-se e escolha a empresa", substring = true)
+        compose.onNodeWithTag("enterprise-context-refresh").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("enterprise-home").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-context-header-name").assertDoesNotExist()
+        compose.onNodeWithText(EnterpriseContextDeviceScenario.COMPANY_A).assertDoesNotExist()
+        compose.onNodeWithText(EnterpriseContextDeviceScenario.COMPANY_B).assertDoesNotExist()
+        assertEquals(0, contexts.lists.get())
+        assertEquals(0, contexts.reads.get())
+        scenario.connected.value = true
         compose.waitUntil(10_000L) { contexts.lists.get() == 1 }
+        awaitAbsent("enterprise-context-reconnect")
         compose.onNodeWithTag("enterprise-home").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-context-name").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-context-header-name").assertDoesNotExist()
@@ -281,6 +307,9 @@ class EnterpriseContextDeviceTest {
         await(option(EnterpriseContextDeviceScenario.ORGANIZATION_A))
         compose.onNodeWithTag("enterprise-home").assertDoesNotExist()
         assertEquals(0, contexts.reads.get())
+        select(EnterpriseContextDeviceScenario.ORGANIZATION_A, EnterpriseContextDeviceScenario.COMPANY_A)
+        assertEquals(1, contexts.reads.get())
+        assertEquals(0, scenario.logins.get())
     }
 
     private fun assertSecureWindow() = compose.runOnIdle {
