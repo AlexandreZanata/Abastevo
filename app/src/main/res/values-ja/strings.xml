@@ -263,8 +263,9 @@
     <string name="vehicle_validation_battery_capacity">有効なバッテリー容量をkWhで入力してください</string>
     <string name="vehicle_battery_kwh_format">%1$s kWh</string>
 
-    <string name="home_empty_message">燃料価格データはまだ同期されていません。</string>
-    <string name="home_empty_hint">オンボーディングを完了するか同期して、ANPの週次テーブルを読み込みます。</string>
+    <string name="home_empty_message">お住まいの地域の燃料価格</string>
+    <string name="home_empty_hint">調査週を選択し、次に都市を選んでください。登録不要で無料です。</string>
+    <string name="home_choose_survey_week">ANPの調査週を選択</string>
     <string name="home_fuel_products_preview">燃料製品（i18nプレビュー）</string>
     <string name="home_navigation_preview">画面（フェーズ8）</string>
 

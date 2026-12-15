@@ -39,6 +39,7 @@ class DeviceCityFollowGateTest {
         gate.suppressForSession()
 
         assertTrue(gate.isSuppressed)
+        assertFalse(gate.claimPermissionPrompt())
         assertFalse(gate.tryBeginFollow(1_000))
         assertFalse(gate.tryBeginFollow(1_000 + FOLLOW_INTERVAL_MILLIS * 4))
     }

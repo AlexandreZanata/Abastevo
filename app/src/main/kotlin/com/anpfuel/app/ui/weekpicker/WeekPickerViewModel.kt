@@ -3,6 +3,9 @@ package com.anpfuel.app.ui.weekpicker
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.error.AppError
+import com.anpfuel.application.error.AppErrorResolver
+import com.anpfuel.application.usecase.onboarding.CompleteOnboardingResult
+import com.anpfuel.application.usecase.onboarding.CompleteOnboardingUseCase
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogOutcome
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogUseCase
 import com.anpfuel.application.usecase.sync.DownloadSurveyWeekResult
@@ -15,14 +18,18 @@ import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -38,16 +45,17 @@ class WeekPickerViewModel @Inject constructor(
     private val getDownloadedSurveyWeeksUseCase: GetDownloadedSurveyWeeksUseCase,
     /** Recheck vehicle alerts when a selection uses a previously imported week. */
     private val syncWorkScheduler: com.anpfuel.data.worker.SyncWorkScheduler? = null,
+    private val completeOnboardingUseCase: CompleteOnboardingUseCase? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WeekPickerUiState(isLoadingCatalog = true))
     val uiState: StateFlow<WeekPickerUiState> = _uiState.asStateFlow()
 
-    private val _navigation = MutableSharedFlow<WeekPickerNavigation>(extraBufferCapacity = 1)
-    val navigation: SharedFlow<WeekPickerNavigation> = _navigation.asSharedFlow()
+    // A rotation can replace the collector just as the selected summary becomes available.
+    private val navigationChannel = Channel<WeekPickerNavigation>(Channel.CONFLATED)
+    val navigation: Flow<WeekPickerNavigation> = navigationChannel.receiveAsFlow()
 
     private var syncJob: Job? = null
-    private var cancelledByUser = false
 
     init {
         loadCatalog()
@@ -106,8 +114,10 @@ class WeekPickerViewModel @Inject constructor(
     }
 
     fun cancelSync() {
-        cancelledByUser = true
         syncJob?.cancel()
+        // Explicit dismissal must not deliver this city's result to the next picker.
+        navigationChannel.tryReceive()
+        _uiState.update { if (it.isSyncing) it else it.clearPending() }
     }
 
     fun retrySync() {
@@ -150,11 +160,10 @@ class WeekPickerViewModel @Inject constructor(
         selectionMode: SurveyWeekSelectionMode,
         persistSelection: Boolean,
     ) {
-        if (_uiState.value.isSyncing) {
+        if (_uiState.value.isSyncing || syncJob?.isActive == true) {
             return
         }
 
-        cancelledByUser = false
         syncJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -176,8 +185,15 @@ class WeekPickerViewModel @Inject constructor(
                     ) {
                         is SelectWeekAndSyncResult.Failed -> handleSyncFailed(result.error)
                         is SelectWeekAndSyncResult.Success -> {
+                            ensureActive()
+                            val completion = completeOnboardingUseCase?.completeAfterSync(result.syncResult, entry.surveyWeek)
+                            ensureActive()
+                            if (completion == CompleteOnboardingResult.NotReady || completion == CompleteOnboardingResult.Skipped) {
+                                handleSyncFailed(AppError.SyncNetworkError)
+                                return@launch
+                            }
                             refreshDownloadedWeeks(result.syncResult.outcome)
-                            _navigation.emit(WeekPickerNavigation.Completed)
+                            navigationChannel.send(WeekPickerNavigation.Completed)
                         }
                     }
                 } else {
@@ -188,45 +204,30 @@ class WeekPickerViewModel @Inject constructor(
                         }
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                // Cancellation of this picker propagates. An interrupted dependency can be retried.
+                ensureActive()
+                handleSyncFailed(AppError.SyncNetworkError)
+            } catch (error: IOException) {
+                handleSyncFailed(AppErrorResolver.fromThrowable(error))
             } finally {
-                cancelledByUser = false
                 syncJob = null
-                _uiState.update {
-                    if (it.isSyncing) {
-                        it.copy(
-                            isSyncing = false,
-                            syncError = null,
-                            pendingWeekSelection = null,
-                            pendingSelectionMode = null,
-                            pendingDownloadOnly = false,
-                        )
-                    } else {
-                        it
-                    }
-                }
+                _uiState.update { if (it.isSyncing) it.clearPending() else it }
             }
         }
     }
 
-    private fun handleSyncFailed(error: AppError) {
-        if (cancelledByUser) {
-            _uiState.update {
-                it.copy(
-                                    isSyncing = false,
-                                    syncError = null,
-                                    pendingWeekSelection = null,
-                                    pendingSelectionMode = null,
-                                    pendingDownloadOnly = false,
-                                )
-                            }
-                        } else {
-            _uiState.update {
-                it.copy(
-                    isSyncing = false,
-                    syncError = error,
-                )
-            }
-        }
+    private fun WeekPickerUiState.clearPending() = copy(
+        isSyncing = false,
+        syncError = null,
+        pendingWeekSelection = null,
+        pendingSelectionMode = null,
+        pendingDownloadOnly = false,
+    )
+
+    private suspend fun handleSyncFailed(error: AppError) {
+        currentCoroutineContext().ensureActive()
+        _uiState.update { it.copy(isSyncing = false, syncError = error) }
     }
 
     private suspend fun refreshDownloadedWeeks(outcome: SyncJobOutcome) {
@@ -234,12 +235,7 @@ class WeekPickerViewModel @Inject constructor(
         if (outcome == SyncJobOutcome.NO_NEW_DATA) syncWorkScheduler?.tryEnqueuePriceDropEvaluation()
         val downloadedWeeks = runCatching { getDownloadedSurveyWeeksUseCase() }
             .getOrDefault(_uiState.value.downloadedWeeks)
-        _uiState.update {
-            it.copy(
-                isSyncing = false,
-                syncError = null,
-                downloadedWeeks = downloadedWeeks,
-            )
-        }
+        currentCoroutineContext().ensureActive()
+        _uiState.update { it.copy(downloadedWeeks = downloadedWeeks) }
     }
 }
