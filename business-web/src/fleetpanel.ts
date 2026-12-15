@@ -3,6 +3,7 @@ import {EmployeeAccessApi, type Employee, type Page} from './employees.js';
 import {FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep,
   type Asset, type Assignment, type Unit, type Action} from './fleet.js';
 import {PRODUCTS, dateTime, instant, product, quantity} from './format.js';
+import {mountHeldReadings} from './heldpanel.js';
 import {mountMeterPanel} from './meterpanel.js';
 import {type Authority} from './model.js';
 
@@ -41,7 +42,8 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     el('field-error').textContent = message;
     item.reportValidity();
   };
-  const history = mountMeterPanel(doc,browser,api,lost);
+  const held = mountHeldReadings(doc,browser,api,lost);
+  const history = mountMeterPanel(doc,browser,api,lost,(id,message)=>open(id,false,message));
   const source = new FleetApi(api), commands = new FleetCommands(source), employees = new EmployeeAccessApi(api);
   const root = el('panel'), controls = el<HTMLFieldSetElement>('controls');
   const can = (p:string) => Boolean(authority?.permissions?.includes(p));
@@ -65,7 +67,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     el('field-error').textContent = '';
   }
   function clear() {
-    history.clear();
+    history.clear(); held.clear();
     scope.abort(); scope = new AbortController(); commands.select('');
     authority = undefined; busy = false; current = editing = undefined; retryRead = undefined;
     assets = []; units = []; people = []; cursor = filter = '';
@@ -78,6 +80,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   function selectCompany(next?:Authority) {
     clear();
     if (!next) return;
+    held.select(next);
     authority = next; commands.select(next.organization.id); root.hidden = false;
     el('load').hidden = !can('fleet.asset.read');
     status(can('fleet.asset.read') ? 'Consulte a frota para cadastrar um veículo ou retomar um rascunho.' : 'Você não tem acesso à frota desta empresa.');

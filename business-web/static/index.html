@@ -203,6 +203,46 @@
           </div>
           <p id="fleet-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <button type="button" id="fleet-retry" class="button-primary" hidden>Reenviar a mesma operação</button>
+          <section id="held-panel" class="employee-detail" aria-labelledby="held-title" hidden>
+            <h3 id="held-title">Leituras retidas na sincronização</h3>
+            <p id="held-company" class="eyebrow"></p>
+            <p>Confira os registros que chegaram do dispositivo e precisam de uma decisão antes de entrar no histórico do medidor.</p>
+            <form id="held-query" class="inline-form" autocomplete="off">
+              <label for="held-filter">Situação da leitura recebida</label>
+              <select id="held-filter">
+                <option value="OPEN">Aguardando decisão</option><option value="RESOLVED_ACCEPTED">Aceitas</option>
+                <option value="RESOLVED_REFUSED">Recusadas</option><option value="EXPIRED_UNRESOLVED">Prazo encerrado</option>
+                <option value="">Todas as situações</option>
+              </select>
+              <button id="held-load" type="submit" class="button-quiet">Consultar leituras retidas</button>
+            </form>
+            <p id="held-status" role="status" aria-live="polite" aria-atomic="true"></p>
+            <button id="held-retry" class="button-quiet" type="button" hidden>Tentar novamente</button>
+            <ul id="held-list" class="record-list" aria-label="Leituras retidas"></ul>
+            <button id="held-next" class="button-quiet" type="button" hidden>Próxima página de leituras retidas</button>
+            <section id="held-detail" aria-labelledby="held-heading" hidden>
+              <div class="section-heading">
+                <h4 id="held-heading" tabindex="-1"></h4>
+                <button id="held-reload" type="button" class="button-quiet">Atualizar esta leitura</button>
+              </div>
+              <dl id="held-fields" class="record-fields"></dl>
+              <p id="held-note"></p>
+              <form id="held-decision" autocomplete="off" hidden>
+                <div class="field-grid">
+                  <div><label for="held-action">Decisão sobre a leitura original</label>
+                    <select id="held-action" required>
+                      <option value="">Escolha uma ação</option><option value="ACCEPT">Aceitar</option><option value="REFUSE">Recusar</option>
+                    </select>
+                  </div>
+                  <div><label for="held-reason">Motivo da decisão</label>
+                    <input id="held-reason" maxlength="560" aria-describedby="held-reason-help held-status">
+                    <p id="held-reason-help" class="field-help">Até 280 caracteres. Obrigatório para recusar.</p>
+                  </div>
+                </div>
+                <button id="held-apply" type="submit" class="button-primary">Revisar e confirmar decisão</button>
+              </form>
+            </section>
+          </section>
           <fieldset id="fleet-controls" hidden>
             <legend class="sr-only">Gerenciar frota</legend>
             <p class="field-help">Ambiente de testes. Use apenas dados fictícios.</p>
@@ -281,6 +321,36 @@
                 <button id="meters-retry" type="button" class="button-quiet" hidden>Tentar novamente</button>
                 <h5 id="meters-heading" tabindex="-1"></h5>
                 <p id="meters-stamp" class="field-help"></p>
+                <details id="meters-boundary" hidden>
+                  <summary>Registrar reinício ou troca de medidor</summary>
+                  <p id="meters-boundary-help" class="field-help"></p>
+                  <form id="meters-change" autocomplete="off">
+                    <div class="field-grid">
+                      <div><label for="meters-kind">O que aconteceu com o medidor?</label>
+                        <select id="meters-kind" required>
+                          <option value="">Escolha uma ocorrência</option>
+                          <option value="RESET">O mesmo medidor reiniciou</option>
+                          <option value="REPLACE">Outro medidor foi instalado</option>
+                        </select>
+                      </div>
+                      <div><label for="meters-event">Data e hora da ocorrência no fuso local</label><input id="meters-event" type="datetime-local" step="1" required></div>
+                    </div>
+                    <div id="meters-reset" class="field-grid" hidden>
+                      <div><label for="meters-before">Leitura imediatamente antes</label><input id="meters-before" maxlength="14"></div>
+                      <div><label for="meters-after">Leitura imediatamente depois</label><input id="meters-after" maxlength="14"></div>
+                    </div>
+                    <div id="meters-replace" hidden>
+                      <label class="check-label"><input id="meters-unknown" type="checkbox">Não conheço a leitura final. O uso até a troca ficará incompleto.</label>
+                      <div class="field-grid">
+                        <div><label for="meters-final">Leitura final do medidor removido</label><input id="meters-final" maxlength="14"></div>
+                        <div><label for="meters-label">Nome do novo medidor</label><input id="meters-label" maxlength="280"></div>
+                        <div><label for="meters-opening">Leitura inicial do novo medidor</label><input id="meters-opening" maxlength="14"></div>
+                        <div><label for="meters-modulus">Valor em que o novo medidor volta a zero (opcional)</label><input id="meters-modulus" maxlength="14"></div>
+                      </div>
+                    </div>
+                    <button id="meters-save" class="button-quiet" type="submit">Conferir e registrar ocorrência</button>
+                  </form>
+                </details>
                 <ul id="meters-list" class="record-list" aria-label="Histórico de leituras"></ul>
                 <button id="meters-next" type="button" class="button-quiet" hidden>Próxima página de leituras</button>
                 <form id="meters-editor" autocomplete="off" hidden>

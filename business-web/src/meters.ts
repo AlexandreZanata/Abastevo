@@ -121,7 +121,8 @@ export class MeterSession<S extends Session> {
         }
         if (error.kind === 'invalid' || error.kind === 'conflict' || error.kind === 'review') {
           this.#writing = false;
-          const message = error.code === 'AMENDMENT_REQUIRED' ? 'Este registro já foi aprovado e exige uma retificação antes de alterar a leitura.' :
+          const message = error.code === 'SELF_APPROVAL' ? 'A leitura deve ser analisada por outra pessoa.' :
+            error.code === 'AMENDMENT_REQUIRED' ? 'Este registro já foi aprovado e exige uma retificação antes de alterar a leitura.' :
             'O servidor recusou a alteração. Atualize os dados e confira os campos.';
           this.state = { ...this.state, phase: 'failed', message }; this.draw(); return;
         }
@@ -131,16 +132,16 @@ export class MeterSession<S extends Session> {
         'Não foi possível atualizar os dados. Consulte novamente.' }; this.draw();
     }
   }
-  protected async write(path: string, input: Json, verify: (ack: Json) => string, reload: (message: string) => Promise<void>) {
+  protected async write(path: string, input: Json, verify: (ack: Json, operation: string) => string, reload: (message: string) => Promise<void>) {
     const body = { schema_version: 1, operation_id: crypto.randomUUID(), ...input };
     await this.run(async (org, signal) => {
       let message = '';
       try {
         const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + path, body, signal);
         if (signal.aborted) return;
-        check(typeof raw.replayed === 'boolean'); message = verify(raw);
+        check(typeof raw.replayed === 'boolean'); message = verify(raw, body.operation_id);
       } catch (error) {
-        if (!(error instanceof ApiError) || error.kind !== 'conflict' || error.code === 'AMENDMENT_REQUIRED') throw error;
+        if (!(error instanceof ApiError) || error.kind !== 'conflict' || error.code === 'AMENDMENT_REQUIRED' || error.code === 'SELF_APPROVAL') throw error;
         message = 'O registro mudou. Confira os dados atuais antes de decidir novamente.';
       }
       if (signal.aborted) return;
@@ -153,12 +154,14 @@ export class MeterSession<S extends Session> {
   }
 }
 
+export type Change = { change: 'RESET'; at: string; before: string; after: string } |
+  { change: 'REPLACE'; at: string; label: string; final: string; unknown: boolean; opening: string; modulus: string };
 interface View extends Session {
   asset: Target | null; meters: Meter[]; latest: Latest | null; items: Row[]; filter: string; cursor: string; evaluated: string;
 }
 const path = (asset: string, meter: string) => 'fleet/assets/' + asset + '/meters/' + meter + '/';
 export class Meters extends MeterSession<View> {
-  constructor(api: CompanyTransport, draw: () => void, lost: (message: string) => void) {
+  constructor(api: CompanyTransport, draw: () => void, lost: (message: string) => void, private readonly reloadVehicle?: (id: string, message: string) => Promise<void>) {
     super(api, draw, lost, () => ({ phase: 'closed', authority: null, asset: null, meters: [], items: [], latest: null, filter: '', evaluated: '', cursor: '', message: '' }));
   }
   get canCorrect() { return this.state.authority?.permissions?.includes('meter.reading.correct') === true; }
@@ -188,6 +191,55 @@ export class Meters extends MeterSession<View> {
       check(new Set(items.map(i => i.id)).size === items.length && items.every(i => !filter || i.state === (queue ? 'SUSPECT' : filter)));
       this.show({ phase: 'ready', latest: data, items, filter, message, cursor: page.next_cursor, evaluated: page.evaluated_at });
     });
+  }
+  async change(input: Change) {
+    const { asset, latest: meter } = this.state;
+    if (this.locked || !this.canCorrect || !asset || !meter || meter.removed || meter.segments >= 1_000_000) return;
+    const body: Json = { revision: meter.segments, change: input.change, kind: meter.kind };
+    try {
+      const date = new Date(input.at);
+      check(Number.isFinite(date.getTime()));
+      Object.assign(body, { occurred_at: date.toISOString(), entry_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        device_offset_seconds: -date.getTimezoneOffset() * 60 });
+      const oldValue = (text: string) => {
+        const v = baseValue(meter.kind, text);
+        check(!meter.modulus || BigInt(v) < BigInt(meter.modulus));
+        return v;
+      };
+      if (input.change === 'REPLACE') {
+        check(validReason(input.label) && Boolean(input.unknown) === !input.final.trim());
+        if (input.unknown) body.final_unknown = true;
+        else body.final_value = oldValue(input.final);
+        body.label = input.label.trim(); body.opening_value = baseValue(meter.kind, input.opening);
+        if (input.modulus) {
+          const modulus = baseValue(meter.kind, input.modulus);
+          check(BigInt(modulus) > BigInt(String(body.opening_value))); body.modulus = modulus;
+        }
+      } else {
+        check(input.change === 'RESET');
+        body.before_value = oldValue(input.before); body.after_value = oldValue(input.after);
+      }
+    } catch {
+      this.show({ message: 'Confira o instante e as leituras. Cada valor precisa ficar abaixo do limite do respectivo medidor.' }); return;
+    }
+    let changedMeter = false;
+    await this.write(path(asset.id, meter.id) + 'change', body, raw => {
+      const usage = record(raw.implied_usage), swap = input.change === 'REPLACE';
+      check(raw.data_mode === 'SYNTHETIC' && raw.asset_id === asset.id && raw.meter_id === meter.id && raw.change === input.change &&
+        raw.closed_segment_id === meter.segment && isUuid(raw.opened_segment_id) && raw.opened_segment_id !== meter.segment &&
+        isUuid(raw.opening_reading_id) && positive(raw.segments) && instant(raw.at) && Date.parse(raw.at) === Date.parse(String(body.occurred_at)) &&
+        raw.opening_value === (swap ? body.opening_value : body.after_value) &&
+        raw.closing_value === (swap ? body.final_value ?? null : body.before_value) &&
+        (swap ? isUuid(raw.new_meter_id) && raw.new_meter_id !== meter.id : raw.new_meter_id === null));
+      changedMeter = swap;
+      const outcome = swap ? 'Troca de medidor registrada.' : 'Reinício do medidor registrado.';
+      if (body.final_unknown) {
+        check(usage.status === 'INSUFFICIENT_DATA' && usage.reason === 'METER_GAP' && usage.value === null);
+        return outcome + ' Dados insuficientes para calcular o uso final.';
+      }
+      check(usage.status === 'OK' && count(usage.value, max[meter.kind]));
+      return outcome + ' Uso calculado de ' + formatMeter(meter.kind, usage.value) + '.';
+    }, message => changedMeter && this.reloadVehicle ? this.reloadVehicle(asset.id, message) : this.list(meter.id, '', false, message));
   }
   async decide(id: string, decision: Decision, reason: string, value = '', correctedAt = '') {
     const { asset, latest: meter, items, filter } = this.state;

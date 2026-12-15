@@ -15,6 +15,9 @@ METER, SEGMENT, ANCHOR, ITEM, REPLACEMENT = (uid(i) for i in range(131, 136))
 ASSET_PATH = BASE + f"fleet/assets/{VEHICLE}/"
 METER_PATH = ASSET_PATH + f"meters/{METER}/"
 REASON = "Valor conferido no painel do veículo"
+HELD = uid(151)
+REVIEW_PATH = BASE + "sync/reviews/meter-readings/"
+DECLINE = "O veículo foi retirado de operação"
 
 
 def page(items):
@@ -37,6 +40,13 @@ class MeterApi(Reviews):
         self.item = {**self.anchor, "id": ITEM, "value": "50000000", "occurred_at": AT, "origin": "FUELING", "revision": 1,
                      "state": "SUSPECT", "recorded_state": "SUSPECT", "flags": ["READING_BELOW_PREVIOUS"]}
         self.rows = [self.anchor, self.item]
+        self.held = dict(review_item_id=HELD, operation_id=uid(152), payload_digest="sha256:" + "a" * 64,
+                         author_account_id=uid(153), author_membership_id=uid(154), author_employee_id=uid(155), enrollment_id=uid(156),
+                         received_at=AT, expires_at="2027-02-16T12:00:00Z", code="ASSET_UNAVAILABLE", state="OPEN", revision=1, resolution=None,
+                         fact=dict(operation_id=uid(152), asset_id=VEHICLE, meter_id=METER, segment_id=SEGMENT, reading_id=uid(157),
+                                   kind="ODOMETER", value="53110000", occurred_at=AT, entry_zone="UTC", device_offset_seconds=0,
+                                   origin="STANDALONE", method="TYPED"))
+        self.installed = None
 
     def answer(self, path, body, csrf):
         self.calls.append(path)
@@ -45,9 +55,44 @@ class MeterApi(Reviews):
         if path == ASSET_PATH + "read":
             return 200, self.asset
         if path == ASSET_PATH + "meters/list":
-            return page([self.meter])
+            return page([self.meter] + ([self.installed] if self.installed else []))
         if path == ASSET_PATH + "assignments/list":
             return page([])
+        if path == REVIEW_PATH + "list":
+            return page([self.held] if not body.get("state") or body["state"] == self.held["state"] else [])
+        if path == REVIEW_PATH + f"{HELD}/read":
+            return 200, self.held
+        if path == REVIEW_PATH + f"{HELD}/resolve":
+            assert body["decision"] == "REFUSE" and body["revision"] == 1 and body["reason"] == DECLINE
+            assert body["operation_id"] not in self.operations
+            self.operations.add(body["operation_id"])
+            answer = dict(schema_version=1, review_item_id=HELD, resolution_id=body["operation_id"], operation_id=self.held["operation_id"],
+                          payload_digest=self.held["payload_digest"], review_revision=2, outcome="REFUSED", entity_revision=None, reason=DECLINE, resolved_at=AT)
+            self.held.update(revision=2, resolution=answer, state="RESOLVED_REFUSED")
+            return 200, dict(**DATA, resolution=answer, replayed=False)
+        if path == METER_PATH + "change":
+            assert body["operation_id"] not in self.operations and body["revision"] == self.meter["segments"]
+            self.operations.add(body["operation_id"])
+            old = self.meter["segment_id"]
+            if body["change"] == "RESET":
+                assert body["before_value"] == "53200000" and body["after_value"] == "5000"
+                new = {**self.anchor, "id": uid(158), "value": "5000", "occurred_at": body["occurred_at"], "origin": "STANDALONE"}
+                self.meter.update(segments=2, opening_reading_id=new["id"], segment_id=uid(159), latest=new)
+                self.rows = [new]
+                return 200, dict(**DATA, change="RESET", meter_id=METER, asset_id=VEHICLE, at=body["occurred_at"], closed_segment_id=old,
+                                 segments=2, opened_segment_id=uid(159), opening_reading_id=new["id"], new_meter_id=None,
+                                 opening_value="5000", closing_value="53200000", closing_reading_id=None, reevaluated=[], replayed=False,
+                                 implied_usage=dict(status="OK", reason=None, value="99995"))
+            assert body["change"] == "REPLACE" and body["label"] == "Hodômetro novo" and body["opening_value"] == "0"
+            assert body["final_unknown"] and "final_value" not in body
+            self.meter.update(removed_at=body["occurred_at"])
+            new = {**self.anchor, "id": uid(162), "value": "0", "occurred_at": body["occurred_at"]}
+            self.installed = dict(**DATA, id=uid(160), asset_id=VEHICLE, label=body["label"], kind="ODOMETER", unit="m", segments=1,
+                                  installed_at=body["occurred_at"], segment_id=uid(161), opening_reading_id=new["id"], latest=new)
+            return 200, dict(**DATA, change="REPLACE", meter_id=METER, asset_id=VEHICLE, at=body["occurred_at"], closed_segment_id=old,
+                             segments=1, opened_segment_id=uid(161), opening_reading_id=new["id"], new_meter_id=uid(160),
+                             opening_value="0", closing_value=None, closing_reading_id=None, reevaluated=[], replayed=False,
+                             implied_usage=dict(status="INSUFFICIENT_DATA", reason="METER_GAP", value=None))
         if path == METER_PATH + "latest":
             return 200, self.meter
         if path == METER_PATH + "readings/list":
@@ -103,10 +148,47 @@ def exercise(browser, origin, screenshots):
     expect(surface.locator("#meters-list")).to_contain_text(REASON)
     expect(surface.locator("#meters-list button")).to_have_count(0)
     assert len(api.operations) == 1
+    surface.locator("#meters-boundary summary").click()
+    surface.locator("#meters-kind").select_option("RESET")
+    surface.locator("#meters-event").fill("2026-11-20T10:00")
+    surface.locator("#meters-before").fill("53200")
+    surface.locator("#meters-after").fill("5")
+    surface.locator("#meters-save").click()
+    expect(surface.locator("#meters-status")).to_contain_text("99,995 km")
+    expect(surface.locator("#meters-heading")).to_contain_text("5 km")
+    expect(surface.locator("#meters-list button")).to_have_count(0)
+    surface.locator("#meters-boundary summary").click()
+    surface.locator("#meters-kind").select_option("REPLACE")
+    surface.locator("#meters-event").fill("2026-11-21T10:00")
+    surface.locator("#meters-unknown").check()
+    expect(surface.locator("#meters-final")).to_be_disabled()
+    surface.locator("#meters-opening").fill("0")
+    surface.locator("#meters-label").fill("Hodômetro novo")
+    surface.locator("#meters-save").click()
+    expect(surface.locator("#fleet-fields")).to_contain_text("Hodômetro novo")
+    expect(surface.locator("#fleet-status")).to_contain_text("insuficientes")
+    expect(surface.locator("#meters-source option")).to_have_count(2)
+    surface.locator("#held-load").click()
+    surface.locator("#held-list button").click()
+    expect(surface.locator("#held-heading")).to_be_focused()
+    expect(surface.locator("#held-fields")).to_contain_text("Veículo indisponível")
+    surface.locator("#held-action").select_option("REFUSE")
+    surface.locator("#held-apply").click()
+    expect(surface.locator("#held-reason")).to_be_focused()
+    assert len(api.operations) == 3
+    surface.locator("#held-reason").fill(DECLINE)
+    viewport_checks(surface, "held", screenshots)
+    surface.locator("#held-apply").click()
+    expect(surface.locator("#held-fields")).to_contain_text("Recusada")
+    expect(surface.locator("#held-fields")).to_contain_text(DECLINE)
+    expect(surface.locator("#held-decision")).to_be_hidden()
+    assert len(api.operations) == 4
+    assert api.held["payload_digest"] not in surface.content() and api.held["enrollment_id"] not in surface.content()
     surface.locator("#organization-select").select_option(SECOND)
     surface.locator("#organization-open").click()
     expect(surface.locator("#meters-panel")).to_be_hidden()
-    assert REASON not in surface.content()
+    expect(surface.locator("#held-panel")).to_be_hidden()
+    assert REASON not in surface.content() and DECLINE not in surface.content()
     assert not errors
     context.close()
 
