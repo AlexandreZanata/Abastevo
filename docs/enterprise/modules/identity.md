@@ -22,7 +22,13 @@ revisions. Final fresh manager authority is rechecked after projection and
 receipt waits. Exact retries preserve original acknowledgements and later
 reissued invitations; equivalent contacts and unrelated metadata do not revoke
 admission. ACTIVE memberships, personal sessions and other organizations remain
-unchanged. Contact evidence records
+unchanged. When a contact change ends a bound, never-active invitation, the
+projection already holds the organization root. Both membership guards must
+preserve account-before-root locking. For that terminal reduction the model
+guard reads the immutable account origin without a row lock. The revision
+guard still checks the terminal acceptance, unchanged identity and absence of
+roles. A concurrent confirmation must observe the conflict after the root is
+released. Contact evidence records
 real HTTP/PostGIS, contention, proof waits, atomic faults and source recovery.
 Managed activation producers remain gated by GOV-013/IDN-006..008 and must
 integrate the contact source before activation; no managed-code inventory or
