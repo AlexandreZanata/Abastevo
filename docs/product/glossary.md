@@ -182,6 +182,12 @@ Shared enum values:
 **THEN** require unmetered network constraint  
 **AND** manual sync may proceed on metered with optional user confirmation
 
+**GIVEN** any network preference\
+**WHEN** the scheduled sync is registered\
+**THEN** it checks for a newer survey once a day, so a price drop reaches the driver about a day after ANP publishes it\
+**AND** a check that finds nothing new reads only the ANP listing and downloads no table\
+**AND** a failed check waits for the next day, never for the next week
+
 ### BR-015 — Single Active Sync Job
 **GIVEN** a `SyncJob` is in a non-terminal state  
 **WHEN** another sync is requested  
