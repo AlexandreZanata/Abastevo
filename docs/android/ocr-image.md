@@ -11,7 +11,20 @@ can qualify a split diesel heading. A conflicting price or unsupported
 specification requires manual choice.
 
 Board parsing preserves two or three decimal places, including a separated
-decimal mark and a per-litre suffix. Before framing or restoring split digits,
+decimal mark and a per-litre suffix. A raised third digit survives as a
+superscript or as a single smaller digit immediately beside the cents and
+aligned to the top. A detached number, a percentage or a fraction repeated
+as a child of the full price cannot supply an extra price. Three digits
+without a separator need a nearby fuel name.
+
+The [live viewfinder](ocr-live-framing.md) and still photo use the same
+board detector. A complete line with a fuel and a plausible amount can
+locate a board on its own. An unlabelled amount returned twice by the
+recognizer cannot. When straightening the photo, the output rectangle
+includes the rotated corners and the scale fits the full rectangle into
+the 2048-pixel budget.
+
+Before framing or restoring split digits,
 exclude numbers identified as contact details, dates, pump totals, volumes,
 percentages or discounts by their own text, their enclosing line or an
 adjacent label. A payment or membership hint anywhere in the readings

@@ -114,6 +114,9 @@ object FuelBoardOcr {
 
     private val specPrefix = Regex("""(?:DIESEL\s*)?S\s*-?""")
     private val specDigits = Regex("""[0-9]{1,3}""")
+    private const val SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+    private val superscript = Regex("""(?<=\d[.,]\d\d)[$SUPERSCRIPTS]""")
+    private val twoDecimals = Regex("""(?:R\$\s*)?\d{1,2}[.,]\d{2}""")
     private val paymentHint = Regex(
         """\b(VISTA|AVISTA|DINHEIRO|CARTAO|CARTOES|CREDITO|DEBITO|PIX|APP|CLUBE|FIDELIDADE|PROMOCAO|DESCONTO|DESCONTOS|CASHBACK)\b""",
     )
@@ -135,6 +138,7 @@ object FuelBoardOcr {
             .filter { it.text.length <= 256 && it.right > it.left && it.bottom > it.top }
             .map { token ->
                 val text = token.text.replace(spacedDecimal, "$1").replace(perLitre, "")
+                    .replace(superscript) { SUPERSCRIPTS.indexOf(it.value.single()).toString() }
                 if (token.text == text) token else token.copy(text = text)
             }.distinct()
         val excluded = tokens.filter { token ->
@@ -167,6 +171,39 @@ object FuelBoardOcr {
         }
     }
 
+    /** Some boards print a much smaller final digit above the cents. Never infer a missing digit. */
+    private fun recoverRaisedDigits(tokens: List<Token>): List<Token> {
+        val digits = tokens.filter { it.text.length == 1 && it.text[0] in '0'..'9' }
+        val complete = tokens.filter { price.containsMatchIn(it.text) }
+        return tokens.mapNotNull { value ->
+            val text = value.text.trim()
+            // A complete line such as "6, 387" can also return "387" as a child element.
+            // That child is never a second, separator-less price.
+            if (text.length == 3 && fractionFragment.matches(text) && complete.any { parent ->
+                    parent.left <= value.left + 2 && parent.top <= value.top + 2 &&
+                        parent.right >= value.right - 2 && parent.bottom >= value.bottom - 2 &&
+                        price.findAll(parent.text).any { it.value.takeLast(3) == text }
+                }
+            ) return@mapNotNull null
+            if (digits.isEmpty() || !twoDecimals.matches(text)) return@mapNotNull value
+            val raised = digits.singleOrNull { digit ->
+                val height = value.height.toDouble()
+                (digit.left - value.right) in 0..(height * 0.25).toInt() &&
+                    digit.height / height in 0.3..0.7 &&
+                    abs(digit.top - value.top) <= height * 0.2 && digit.bottom < value.bottom
+            } ?: return@mapNotNull value
+            value.copy(text = text + raised.text, right = raised.right)
+        }
+    }
+
+    /** A complete line can be the only recognition of an otherwise clear board. */
+    internal fun isPricedFuelLine(text: String): Boolean {
+        val amount = price.findAll(text).singleOrNull()?.value ?: return false
+        if (text.trim() == amount || !isFuelLabel(text)) return false
+        val milli = PortablePriceOcr.parseCandidates(amount).singleOrNull()?.priceMilli ?: return false
+        return plausible(milli)
+    }
+
     /**
      * In a tilted view, a price can sit level with a different fuel. Compare centres
      * along the text baseline. Use recognizer angles first. If unavailable, two
@@ -196,7 +233,7 @@ object FuelBoardOcr {
     }
 
     fun associate(input: List<Token>): Result {
-        val original = priceBoardTokens(input)
+        val original = recoverRaisedDigits(priceBoardTokens(input))
         val slope = boardSlope(original)
         val recovered = recoverSplitPrices(original)
         // A three-digit fraction must not also become a standalone D,DD price.
@@ -305,6 +342,8 @@ object FuelBoardOcr {
             val ranked = rank(value, priced)
             val best = ranked.firstOrNull()
             if (best == null) {
+                // Without a nearby label there is no reason to interpret a three-digit code as money.
+                if (fractionFragment.matches(value.text.trim())) continue
                 // Priced value with no recognizable label nearby (the name
                 // itself was misread beyond recovery): keep it for manual
                 // fuel choice instead of silently dropping it.

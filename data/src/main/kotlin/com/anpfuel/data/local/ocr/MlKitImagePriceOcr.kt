@@ -30,6 +30,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -197,8 +198,8 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
     /** The board alone: straightened by the text tilt and enlarged to the target digit height. */
     private fun boardView(source: Bitmap, frame: FuelBoardFraming.Frame, enhance: Boolean, scale: Float): Bitmap {
         val output = Bitmap.createBitmap(
-            (frame.width * scale).roundToInt().coerceIn(1, MAX_VIEW_SIDE),
-            (frame.height * scale).roundToInt().coerceIn(1, MAX_VIEW_SIDE), Bitmap.Config.ARGB_8888)
+            ceil(frame.uprightWidth * scale).toInt().coerceIn(1, MAX_VIEW_SIDE),
+            ceil(frame.uprightHeight * scale).toInt().coerceIn(1, MAX_VIEW_SIDE), Bitmap.Config.ARGB_8888)
         try {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             if (enhance) paint.colorFilter = ColorMatrixColorFilter(stretchedGray(source, frame))

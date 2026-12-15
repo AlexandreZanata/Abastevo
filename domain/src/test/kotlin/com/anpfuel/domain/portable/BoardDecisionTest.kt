@@ -128,4 +128,27 @@ class BoardDecisionTest {
         val elements = board.filterNot { it.text.contains(" ") }.map { it.copy(angle = -9f) }
         assertEquals(expected, read(elements).rows.toSet())
     }
+
+    @Test fun `keep explicit superscript thousandths and combine one adjacent raised digit only`() {
+        val samples = listOf(
+            listOf(token("5,99⁹", 180)) to 5999L,
+            listOf(token("6.11²", 180)) to 6112L,
+            listOf(token("5,98", 180), Token("7", 282, 0, 296, 19)) to 5987L,
+            listOf(token("6.31", 180), Token("8", 284, 1, 300, 18)) to 6318L,
+            listOf(token("6, 387", 180), token("6,", 180, 20), token("387", 210, 67)) to 6387L,
+        )
+        val missed = samples.filter { (parts, amount) ->
+            val result = read(listOf(token("Gasolina", 0)) + parts)
+            result.rows != listOf(Row(FuelProduct.GASOLINE_REGULAR, amount)) || result.orphans.isNotEmpty()
+        }
+        assertTrue(missed.isEmpty()) { "Wrong precision for ${missed.map { it.second }}" }
+    }
+
+    @Test fun `ordinary neighboring digits discounts and bare codes are not thousandths or prices`() {
+        val price = listOf(token("Gasolina", 0), token("5,99", 180))
+        for (extra in listOf(token("8", 282), Token("7", 340, 0, 360, 19), Token("5%", 282, 0, 310, 19))) {
+            assertEquals(listOf(Row(FuelProduct.GASOLINE_REGULAR, 5990L)), read(price + extra).rows)
+        }
+        assertTrue(read(listOf(token("379", 200))).orphans.isEmpty())
+    }
 }

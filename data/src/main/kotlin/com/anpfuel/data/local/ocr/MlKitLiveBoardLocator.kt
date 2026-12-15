@@ -7,6 +7,8 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 
 /**
  * Finds the price board in camera preview frames (B-BR-PC02 live framing) with the same
@@ -15,6 +17,8 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
  * model every frame simply shows no board.
  */
 object MlKitLiveBoardLocator {
+    private val analysis = Dispatchers.Default.asExecutor()
+
     fun open(): Session = Session(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS))
 
     /** One recognizer for one camera session; close it with the camera. */
@@ -32,16 +36,22 @@ object MlKitLiveBoardLocator {
             val width = if (quarter) image.height else image.width
             val height = if (quarter) image.width else image.height
             try {
-                recognizer.process(InputImage.fromMediaImage(image, rotationDegrees)).addOnCompleteListener { task ->
-                    val frame = if (task.isSuccessful && !closed) FuelBoardFraming.locate(boardTokens(task.result), width, height) else null
-                    onResult(frame?.let {
-                        LiveBoardZoom.Board(
-                            it.left.toDouble() / width,
-                            it.top.toDouble() / height,
-                            it.right.toDouble() / width,
-                            it.bottom.toDouble() / height,
-                        )
-                    })
+                recognizer.process(InputImage.fromMediaImage(image, rotationDegrees)).addOnCompleteListener(analysis) { task ->
+                    // Never parse a board on the UI thread or strand the outstanding CameraX proxy.
+                    val board = try {
+                        if (!task.isSuccessful || closed) null
+                        else FuelBoardFraming.locate(boardTokens(task.result), width, height)?.let {
+                            LiveBoardZoom.Board(
+                                it.left.toDouble() / width,
+                                it.top.toDouble() / height,
+                                it.right.toDouble() / width,
+                                it.bottom.toDouble() / height,
+                            )
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    onResult(if (closed) null else board)
                 }
             } catch (_: Exception) {
                 onResult(null)

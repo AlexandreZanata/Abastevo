@@ -26,6 +26,16 @@ object FuelBoardFraming {
     ) {
         val width get() = right - left
         val height get() = bottom - top
+
+        // Bounding box after straightening. Keeping the original dimensions can cut off
+        // the leftmost fuel name or the last digit on the opposite corner.
+        val uprightWidth get() = uprightSpan(width, height)
+        val uprightHeight get() = uprightSpan(height, width)
+
+        private fun uprightSpan(side: Int, other: Int): Double {
+            val angle = Math.toRadians(angleDegrees)
+            return side * abs(cos(angle)) + other * abs(sin(angle))
+        }
     }
 
     /** Digit height the framed reading aims for; small digits are the main cause of missed rows. */
@@ -49,6 +59,12 @@ object FuelBoardFraming {
         val usable = FuelBoardOcr.priceBoardTokens(tokens)
         val labels = usable.filter { FuelBoardOcr.isFuelLabel(it.text) && !isPrice(it) }
         val separated = usable.filter { isPrice(it) }
+        val inline = labels.filter { label ->
+            FuelBoardOcr.isPricedFuelLine(label.text) && separated.none { amount ->
+                amount.cx in label.left.toDouble()..label.right.toDouble() &&
+                    amount.cy in label.top.toDouble()..label.bottom.toDouble()
+            }
+        }
         // LED boards drop the separator ("659"); such a number counts only beside a fuel name.
         val bare = usable.filter { barePrice.matches(it.text.trim()) }.filter { value ->
             labels.any { label ->
@@ -56,7 +72,7 @@ object FuelBoardFraming {
                 abs(label.cy - value.cy) <= h * 1.5 && value.left >= label.left
             }
         }
-        val candidates = (separated + bare).distinct()
+        val candidates = (separated + bare + inline).distinct()
         if (candidates.isEmpty()) return null
         val tallest = candidates.maxOf { textHeight(it) }
         // Board digits are the largest prices in the scene; small ones are ads or watermarks.
@@ -67,7 +83,11 @@ object FuelBoardFraming {
                 abs(value.cy - label.cy) <= h * 3 && abs(value.cx - label.cx) <= width * 0.65
             }
         }
-        if (near.isEmpty() && prices.size < 2) return null
+        // A line and its own amount element count as one observation.
+        if (near.isEmpty() && prices.none { a ->
+                prices.any { b -> a.right <= b.left || a.bottom <= b.top }
+            }
+        ) return null
         val priceHeight = median(prices.map { textHeight(it) })
         val box = (prices + near).toMutableList()
         var left = box.minOf { it.left }
@@ -77,14 +97,14 @@ object FuelBoardFraming {
         // Rows whose price was read in pieces ("6." + "45") or not at all still belong to the
         // board: take in names and board-sized digit groups stacked with what was found.
         val stackable = labels + usable.filter { digits.matches(it.text.trim()) && textHeight(it) >= priceHeight * 0.5 }
-        repeat(6) {
+        for (pass in 1..6) {
             val reach = priceHeight * 4
             val spread = (right - left) / 2
             val added = stackable.filter { token ->
                 token !in box && token.right >= left - spread && token.left <= right + spread &&
                     token.bottom >= top - reach && token.top <= bottom + reach
             }
-            if (added.isEmpty()) return@repeat
+            if (added.isEmpty()) break
             box += added
             left = box.minOf { it.left }; top = box.minOf { it.top }
             right = box.maxOf { it.right }; bottom = box.maxOf { it.bottom }
@@ -114,7 +134,7 @@ object FuelBoardFraming {
     fun zoomFor(frame: Frame, maxSide: Int = 2048, digitHeight: Int = TARGET_PRICE_HEIGHT): Double {
         val floor = if (digitHeight >= TARGET_PRICE_HEIGHT) 1.0 else MIN_ZOOM
         val wanted = (digitHeight.toDouble() / max(1, frame.priceHeight)).coerceIn(floor, MAX_ZOOM)
-        val fit = maxSide.toDouble() / max(1, max(frame.width, frame.height))
+        val fit = maxSide.toDouble() / max(1.0, max(frame.uprightWidth, frame.uprightHeight))
         return min(wanted, fit)
     }
 
