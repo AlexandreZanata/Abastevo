@@ -147,12 +147,38 @@ Price reference:
 
 **UC-FUEL-11 — Store the price reference.** Actor: system, when a fueling is accepted. Main flow: for each price source read the reference for the product and place → store value and basis, or "unavailable" with the reason. Result: a fixed snapshot that [intelligence](intelligence.md) compares later.
 
-The company review endpoints use the stored fueling allocation and
-`fuel.fueling.review` for their target. A fresh reviewer opens the submitted
-record and uses its current review sequence to decide it. Approval retains
-one note per recorded warning and requires that duplicate suspicion be
-resolved. Rejection records whether fuel entered the tank. The immutable
-decision supplies the approved-match basis for a fuel card statement.
+### Company review API
+
+The company panel sends a company cookie, Origin and CSRF proof. The
+server checks current membership and `fuel.fueling.review` on each request.
+The context hint controls visibility only.
+
+- `POST /v1/orgs/{org_id}/fuelings/review/list` requires organization-wide
+  coverage. Its default queue includes `SUBMITTED` and `IN_REVIEW` based on
+  the latest review entry. Set `history` to true to include decided records.
+  Pages contain up to 100 records ordered by fueling UUID. The cursor binds
+  the caller, organization, membership, route, history flag and page size.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read` checks coverage
+  of the stored fueling. It returns the asset, reporting day, product,
+  quantity in thousandths, paid centavos, recorded warnings, suspected
+  duplicate flag, decision history, and linked document IDs and storage
+  states. Opening receipt content still requires a separate audited request
+  under `doc.document.view_content`. A document link grants no access.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide` requires
+  fresh proof. An independent reviewer opens a submitted record and uses
+  the current review sequence as the command revision. Approval requires
+  one note per warning and no unresolved duplicate suspicion. Return and
+  rejection require a reason. Rejection also records whether fuel entered
+  the tank. The immutable approval supplies the basis for a fuel card match.
+
+The decision transaction checks the financial period for the linked
+expense's stored reporting day. A closed month returns `409 PERIOD_LOCKED`.
+An authorized reopening permits new decisions. A historical fueling still
+awaiting its expense projection has an empty reporting day and remains
+readable, with decisions unavailable until the projection exists. An
+authorized retry of a committed decision replays the same result even if
+finance closed the month afterward. Review does not duplicate the expense
+or change the original signed submission.
 
 ## 6. States and transitions
 

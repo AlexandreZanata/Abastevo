@@ -27,6 +27,8 @@ func TestFuelCardPreviewAndConfirmationPreserveOneCost(t *testing.T) {
 	x := fuelingFixture(t)
 	ctx := t.Context()
 	fx := x.deviceFixtureState
+	periodGrant(t, fx.f)
+	linkGrants(t, fx)
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
 	if _, err := x.f.Admin.Exec(ctx, "GRANT SELECT ON org_connector_approvals,org_finding_settings TO "+role+
 		"; GRANT SELECT,INSERT,UPDATE ON org_connections,identity_rate_windows TO "+role+

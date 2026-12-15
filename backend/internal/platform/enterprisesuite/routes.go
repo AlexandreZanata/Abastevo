@@ -555,7 +555,7 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}
-	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Audit: auditStore,
+	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Audit: auditStore, Periods: reviewpg.PeriodGate{},
 		Authority: orgpg.FuelingReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: fuelingStructure}}
 	fuelingAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: fuelingStructure, Now: time.Now}
 	if err := fuelweb.RegisterReview(router, fuelingReviews, cookies, gateway, fuelingAuthorization); err != nil {

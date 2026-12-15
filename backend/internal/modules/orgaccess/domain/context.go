@@ -24,11 +24,18 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	facts := ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
 	// find.finding.resolve and org.group.manage gate only fresh-proof routes
 	// (the consolidation list included), so they follow the write controls.
-	for _, permission := range []Permission{"idn.employee.read", "idn.employee.manage", "idn.invitation.manage", "subs.plan.manage", "find.finding.resolve", "org.group.manage"} {
+	for _, permission := range []Permission{"idn.employee.read", "idn.employee.manage", "idn.invitation.manage", "subs.plan.manage",
+		"find.finding.resolve", "org.group.manage", "fleet.asset.manage", "fleet.asset.assign", "meter.reading.correct", "auth.role.assign", "idn.membership.manage"} {
 		if permission != "idn.employee.read" && !fresh {
 			continue
 		}
-		if _, e := CoveringRules(scope, member, assignments, permission, facts, now); e == nil {
+		target := facts
+		if permission == "auth.role.assign" {
+			// Match the role list's non-owner selector. Commands still
+			// enforce the requested role and prevent privilege escalation.
+			target.RequestedRole = Admin
+		}
+		if _, e := CoveringRules(scope, member, assignments, permission, target, now); e == nil {
 			permissions = append(permissions, permission)
 		}
 	}
@@ -38,7 +45,8 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	// read routes without fresh proof; their commands still require it there.
 	for _, permission := range []Permission{"doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read",
 		"kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record",
-		"gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage"} {
+		"gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage",
+		"org.structure.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review"} {
 		if _, e := CoveringRules(scope, member, assignments, permission, facts, now); e == nil {
 			permissions = append(permissions, permission)
 		}

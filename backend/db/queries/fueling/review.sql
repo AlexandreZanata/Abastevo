@@ -13,10 +13,38 @@ JOIN org_employee_identities person ON (person.org_id,person.id)=(reviewer.org_i
 WHERE (f.org_id,f.id)=(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid);
 
 -- name: ListFuelingReviewEntries :many
-SELECT sequence,kind,revision,state,reason
-FROM org_fueling_review_entries
-WHERE (org_id,fueling_id)=(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid)
-ORDER BY sequence;
+SELECT r.sequence,r.kind,r.revision,r.state,r.reason,r.recorded_at,r.warning_notes,r.fuel_entered_tank,
+       f.asset_id::text AS asset_id,f.product,f.unit,f.quantity,f.paid_centavos,
+       COALESCE(e.reporting_day::text,'')::text AS reporting_day
+FROM org_fueling_review_entries r
+JOIN org_fuelings f ON (f.org_id,f.id)=(r.org_id,r.fueling_id)
+LEFT JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
+WHERE (r.org_id,r.fueling_id)=(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid)
+ORDER BY r.sequence;
+
+-- name: FuelingReviewAttachments :many
+-- Link metadata only. Document bytes require the separate audited content route.
+SELECT l.document_id::text AS document_id,d.storage_state
+FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
+WHERE (l.org_id,l.target_kind,l.target_id)=(sqlc.arg('org_id')::text::uuid,'FUELING',sqlc.arg('fueling_id')::text::uuid)
+ORDER BY l.document_id;
+
+-- name: FuelingReviewQueue :many
+-- The signed fact stays SUBMITTED forever. Only its latest review entry
+-- reflects the decision. The primary key keeps the page stable as it changes.
+SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,f.quantity,f.paid_centavos,
+       COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state
+FROM org_fuelings f
+JOIN LATERAL (
+    SELECT h.sequence,h.state FROM org_fueling_review_entries h
+    WHERE (h.org_id,h.fueling_id)=(f.org_id,f.id)
+    ORDER BY h.sequence DESC LIMIT 1
+) r ON true
+LEFT JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
+WHERE f.org_id=sqlc.arg('org_id')::text::uuid
+  AND (sqlc.arg('after_id')::text='' OR f.id>NULLIF(sqlc.arg('after_id')::text,'')::uuid)
+  AND (sqlc.arg('history')::boolean OR r.state IN ('SUBMITTED','IN_REVIEW'))
+ORDER BY f.id LIMIT sqlc.arg('row_limit')::int;
 
 -- name: ReadFuelingDecision :one
 SELECT sequence,state FROM org_fueling_review_entries

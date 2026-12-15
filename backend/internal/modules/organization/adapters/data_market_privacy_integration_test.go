@@ -25,6 +25,7 @@ import (
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
+	reviewpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/adapters"
 	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
 	"github.com/go-chi/chi/v5"
@@ -60,7 +61,7 @@ func TestMarketArtifactsExcludeFiveHundredApprovedPrivateFuelings(t *testing.T) 
 	}
 	// Exercise every review through the same authority and owning store as
 	// HTTP. The volume fixture is independent of the HTTP write-rate window.
-	reviews := fuelpg.ReviewStore{Pool: fx.f.Runtime, Audit: auditpg.NewStore(fx.f.Runtime, catalog),
+	reviews := fuelpg.ReviewStore{Pool: fx.f.Runtime, Audit: auditpg.NewStore(fx.f.Runtime, catalog), Periods: reviewpg.PeriodGate{},
 		Authority: orgpg.FuelingReviewAuthority{Memberships: fx.store.Memberships, Roles: fx.store.Roles, Capabilities: fx.flags,
 			Structure: &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: fx.f.Runtime}}}
 	reviewer := orgapp.CompanyActor{AccountID: owner.account, SessionID: owner.session}
