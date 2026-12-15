@@ -1313,9 +1313,9 @@
     <string name="driver_hub_status_offline_title">Sem conexão para verificar</string>
     <string name="driver_hub_status_offline_body">Seus dados locais continuam disponíveis para leitura, correção e exportação. Tente novamente quando houver rede.</string>
     <string name="driver_hub_status_lapsed_title">Assinatura não ativa</string>
-    <string name="driver_hub_status_lapsed_body">Leitura, exportação e correção dos dados mantidos continuam disponíveis. Nenhum checkout é criado aqui.</string>
+    <string name="driver_hub_status_lapsed_body">O primeiro veículo é grátis. Com o Premium, acompanhe os gastos de até 3 veículos neste aparelho.</string>
     <string name="driver_hub_status_signed_out_title">Entre para abrir a central</string>
-    <string name="driver_hub_status_signed_out_body">A central usa o dono da sessão. Dados de outra conta nunca são exibidos.</string>
+    <string name="driver_hub_status_signed_out_body">Entre para conferir sua assinatura e acessar os registros da sua conta.</string>
     <string name="driver_hub_status_unavailable_title">Verificação indisponível</string>
     <string name="driver_hub_status_unavailable_body">Não foi possível confirmar o acesso agora. Seus dados locais continuam preservados; tente novamente.</string>
     <string name="driver_hub_retry">Tentar novamente</string>

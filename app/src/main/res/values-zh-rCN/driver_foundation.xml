@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="driver_hub_choose_vehicle">选择车辆</string>
     <string name="ledger_review_required">保存前请确认旧里程读数的单位。</string>
     <string name="ledger_review_saved">已保存的数值（单位未确认）：%1$d</string>
     <string name="ledger_review_metres">确认 %1$s 公里（原数值为米）</string>

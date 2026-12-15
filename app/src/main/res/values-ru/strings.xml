@@ -1300,9 +1300,9 @@
     <string name="driver_hub_status_offline_title">Нет подключения для проверки</string>
     <string name="driver_hub_status_offline_body">Ваши локальные данные по-прежнему доступны для просмотра, исправления и экспорта. Повторите попытку при подключении к сети.</string>
     <string name="driver_hub_status_lapsed_title">Подписка неактивна</string>
-    <string name="driver_hub_status_lapsed_body">Просмотр, экспорт и исправление сохранённых данных остаются доступны. Оформление оплаты здесь не запускается.</string>
+    <string name="driver_hub_status_lapsed_body">Первый автомобиль можно добавить бесплатно. С Premium вы можете отслеживать расходы на 3 автомобиля на этом устройстве.</string>
     <string name="driver_hub_status_signed_out_title">Войдите, чтобы открыть центр</string>
-    <string name="driver_hub_status_signed_out_body">Центр использует владельца текущего сеанса. Данные другой учётной записи не отображаются.</string>
+    <string name="driver_hub_status_signed_out_body">Войдите, чтобы проверить подписку и посмотреть записи в своём аккаунте.</string>
     <string name="driver_hub_status_unavailable_title">Проверка недоступна</string>
     <string name="driver_hub_status_unavailable_body">Не удалось подтвердить доступ. Ваши локальные данные сохранены; повторите попытку.</string>
     <string name="driver_hub_retry">Повторить</string>

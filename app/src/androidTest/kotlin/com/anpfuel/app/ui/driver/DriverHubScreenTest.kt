@@ -2,12 +2,15 @@ package com.anpfuel.app.ui.driver
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.valueobject.FuelProduct
@@ -41,12 +44,14 @@ class DriverHubScreenTest {
         onWork: (String) -> Unit = {},
         fontScale: Float = 1f,
     ) {
+        val current = mutableStateOf(state)
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 AnpFuelTheme(dynamicColor = false) {
                     DriverHubContent(
-                        state = state,
+                        state = current.value,
+                        onSelectVehicle = { current.value = current.value.copy(selectedVehicleId = it) },
                         onNavigateBack = {},
                         onOpenVehicles = onVehicles,
                         onOpenEntries = onEntries,
@@ -94,9 +99,66 @@ class DriverHubScreenTest {
         assertTrue(vehicles)
     }
 
+    @Test fun sameNameVehiclesExposeTheirGaragePositionAndTankSize() {
+        val second = Vehicle.create(
+            displayName = vehicle.displayName, tankCapacity = TankCapacity.of(45.0),
+            fuelProduct = FuelProduct.GASOLINE_REGULAR, priceSource = VehiclePriceSource.cheapest(),
+        )
+        var target = ""
+        render(
+            DriverHubUiState(loading = false, access = DriverHubAccess.VERIFIED, vehicles = listOf(vehicle, second)),
+            onRefuel = { target = it },
+        )
+        val activity = compose.activity
+        compose.onNodeWithText(activity.getString(R.string.driver_hub_vehicle_position, "Gol", 1, 2)).assertExists()
+        compose.onNodeWithText(activity.getString(R.string.driver_hub_vehicle_position, "Gol", 2, 2))
+            .performScrollTo().performClick().assertIsSelected()
+        val fuel = text(com.anpfuel.app.mapper.FuelProductI18n.toStringRes(FuelProduct.GASOLINE_REGULAR))
+        compose.onNodeWithText(activity.getString(R.string.home_tank_fill_cost_liters_format, fuel, 45)).assertExists()
+        compose.onNodeWithText(text(R.string.driver_hub_quick_refuel)).performScrollTo().performClick()
+        assertEquals(second.id.value, target)
+    }
+
+    @Test fun allActionsFollowTheChosenVehicleAtLargeFontScale() {
+        val second = Vehicle.create(
+            displayName = "Polo", tankCapacity = TankCapacity.of(45.0),
+            fuelProduct = FuelProduct.GASOLINE_REGULAR, priceSource = VehiclePriceSource.cheapest(),
+        )
+        val opened = mutableListOf<String>()
+        val record: (String) -> Unit = { opened.add(it) }
+        render(
+            DriverHubUiState(loading = false, access = DriverHubAccess.OFFLINE, vehicles = listOf(vehicle, second)),
+            onWork = record, onEntries = record, onMonthly = record, onRefuel = record, onCharge = record,
+            fontScale = 2f,
+        )
+        compose.onNodeWithText(text(R.string.driver_hub_quick_refuel)).assertDoesNotExist()
+        compose.onNodeWithText(second.displayName).performScrollTo().performClick().assertIsSelected()
+        listOf(
+            R.string.driver_hub_quick_refuel, R.string.driver_hub_quick_charge, R.string.driver_hub_open_work,
+            R.string.driver_hub_open_entries, R.string.driver_hub_open_export,
+        ).forEach { compose.onNodeWithText(text(it)).performScrollTo().performClick() }
+        assertEquals(List(5) { second.id.value }, opened)
+        compose.onNodeWithText(vehicle.displayName).performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText(text(R.string.driver_hub_open_work)).performScrollTo().performClick()
+        assertEquals(vehicle.id.value, opened.last())
+    }
+
+    @Test fun removedVehicleRequiresConfirmationEvenWithOneVehicleLeft() {
+        var opened = ""
+        render(
+            DriverHubUiState(loading = false, vehicles = listOf(vehicle), selectedVehicleId = null),
+            onRefuel = { opened = it },
+        )
+        compose.onNodeWithText(text(R.string.driver_hub_quick_refuel)).assertDoesNotExist()
+        compose.onNodeWithText(vehicle.displayName).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.driver_hub_quick_refuel)).performScrollTo().performClick()
+        assertEquals(vehicle.id.value, opened)
+    }
+
     @Test fun lapseOffersPremiumAndRetainedNote() {
         var premium = false
         render(DriverHubUiState(loading = false, access = DriverHubAccess.LAPSED), onPremium = { premium = true })
+        compose.onNodeWithText(text(R.string.driver_hub_status_lapsed_body)).assertExists()
         compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_open_premium)).performClick()
         assertTrue(premium)
         compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_retained_note)).assertExists()
@@ -113,6 +175,7 @@ class DriverHubScreenTest {
     @Test fun signedOutOffersSignIn() {
         var signIn = false
         render(DriverHubUiState(loading = false, access = DriverHubAccess.SIGNED_OUT), onSignIn = { signIn = true })
+        compose.onNodeWithText(text(R.string.driver_hub_status_signed_out_body)).assertExists()
         compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_sign_in)).performClick()
         assertTrue(signIn)
     }

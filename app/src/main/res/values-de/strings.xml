@@ -1300,9 +1300,9 @@
     <string name="driver_hub_status_offline_title">Keine Verbindung zur Überprüfung</string>
     <string name="driver_hub_status_offline_body">Ihre lokalen Daten stehen weiterhin zum Lesen, Korrigieren und Exportieren zur Verfügung. Versuchen Sie es erneut, sobald eine Netzwerkverbindung besteht.</string>
     <string name="driver_hub_status_lapsed_title">Abonnement nicht aktiv</string>
-    <string name="driver_hub_status_lapsed_body">Gespeicherte Daten können weiterhin gelesen, exportiert und korrigiert werden. Hier wird kein Bezahlvorgang erstellt.</string>
+    <string name="driver_hub_status_lapsed_body">Das erste Fahrzeug ist kostenlos. Mit Premium kannst du die Kosten für bis zu 3 Fahrzeuge auf diesem Gerät verfolgen.</string>
     <string name="driver_hub_status_signed_out_title">Melden Sie sich an, um die Zentrale zu öffnen</string>
-    <string name="driver_hub_status_signed_out_body">Die Zentrale verwendet das Konto der aktuellen Sitzung. Daten eines anderen Kontos werden niemals angezeigt.</string>
+    <string name="driver_hub_status_signed_out_body">Melde dich an, um dein Abo zu prüfen und die Einträge in deinem Konto zu sehen.</string>
     <string name="driver_hub_status_unavailable_title">Überprüfung nicht verfügbar</string>
     <string name="driver_hub_status_unavailable_body">Der Zugang konnte gerade nicht bestätigt werden. Ihre lokalen Daten bleiben erhalten; versuchen Sie es erneut.</string>
     <string name="driver_hub_retry">Erneut versuchen</string>
