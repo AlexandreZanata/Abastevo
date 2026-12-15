@@ -28,8 +28,15 @@ impossible.
 - `ui/premium/PremiumEntry.kt`: one gold/crown entry component, full in Profile
   and compact in Manage account. It uses the shared container shape rather than a
   one-off radius.
-- Profile: Premium category immediately below the signed-in account card, shown
-  only for `AUTHENTICATED` or `OFFLINE_ACCOUNT` sessions.
+- Profile shows the Premium entry below the guest or signed-in account card.
+  Guests see the vehicle allowance in place of a management summary and
+  can choose free sign-in or registration from the benefit page.
+  The guest view makes no private status request and shows no account status,
+  store offer, trial, purchase, restore or management controls.
+- Sign-in from Premium returns to Premium on completion. The page refreshes
+  for the current account on resume. Opening the page or signing in never
+  starts checkout. The free sign-in button on Profile still returns to Profile,
+  and Manage account stays limited to `AUTHENTICATED` or `OFFLINE_ACCOUNT`.
 - Manage account: old Premium section and Premium query removed; one compact
   shortcut remains; account/key/backup/logout/delete actions preserved.
 - `PremiumViewModel` moved to `ui/premium`; generation and owner fencing preserved
