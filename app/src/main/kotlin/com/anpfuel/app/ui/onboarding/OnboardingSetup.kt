@@ -18,10 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -166,7 +164,6 @@ private fun CityQuestion(
 private fun SurveyCard(survey: FirstSurveyState, onRetry: () -> Unit) {
     val chrome = LocalAbastevoChromeColors.current
     val locale = LocalConfiguration.current.locales[0]
-    val ready = survey.phase == FirstSurveyPhase.READY
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = AnpContainerDefaults.containerShape(),
@@ -179,24 +176,14 @@ private fun SurveyCard(survey: FirstSurveyState, onRetry: () -> Unit) {
                 .padding(AbastevoSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
-            ) {
-                Icon(
-                    if (ready) Icons.Default.Check else Icons.Outlined.CalendarMonth,
-                    contentDescription = null,
-                    tint = chrome.accent,
-                    modifier = Modifier.size(20.dp),
-                )
-                val name = stringResource(R.string.onboarding_setup_week_done)
-                val latest = stringResource(R.string.onboarding_setup_latest)
-                Text(
-                    if (survey.selected != null && survey.selected == survey.catalog.firstOrNull()) "$name · $latest" else name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = chrome.accent,
-                )
-            }
+            // No icon beside the title: it shares its left edge with the dates and the status.
+            val name = stringResource(R.string.onboarding_setup_week_done)
+            val latest = stringResource(R.string.onboarding_setup_latest)
+            Text(
+                if (survey.selected != null && survey.selected == survey.catalog.firstOrNull()) "$name · $latest" else name,
+                style = MaterialTheme.typography.titleMedium,
+                color = chrome.accent,
+            )
             val headline = survey.selected?.let { SurveyWeekFormatter.formatRangeCompact(it.surveyWeek, locale) }
                 ?: stringResource(R.string.onboarding_setup_week).takeIf { survey.phase == FirstSurveyPhase.NEEDS_CHOICE }
             if (headline != null) {
