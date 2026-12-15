@@ -279,6 +279,19 @@ struct IconBadge: View {
     }
 }
 
+/// Soft green badge of the records and their tools.
+struct TonalBadge: View {
+    @Environment(\.colorScheme) private var scheme
+    let icon: String
+
+    var body: some View {
+        AbIcon(icon, size: 22)
+            .foregroundStyle(AbastevoTheme.onAccentContainer(scheme))
+            .padding(9)
+            .background(AbastevoTheme.accentContainer(scheme), in: Circle())
+    }
+}
+
 // MARK: - Containers and rows
 
 /// One-line selector with the current choice, as Android's filter, sort and fuel fields.

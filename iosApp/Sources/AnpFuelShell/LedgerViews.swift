@@ -117,129 +117,72 @@ enum LedgerFormat {
     }
 }
 
+/// Vehicle cards, as Android's Veículos. The records of one vehicle open from its card.
 struct LedgerHomeView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var ledger: LedgerCoordinator
     let close: () -> Void
 
-    @State private var pendingDelete: LedgerEntryRecord?
+    private enum Page: Hashable {
+        case add, edit(String), records(String), allRecords
+    }
+
+    @Environment(\.colorScheme) private var scheme
+    @State private var page: Page?
+    @State private var pendingVehicle: VehicleRecord?
     @State private var showPremium = false
     @State private var premiumContext: VehicleEditorContext?
-    @State private var resumeVehicle = false
 
     var body: some View {
         let vehicles = viewModel.snapshot.vehicles
-        let entries = viewModel.snapshot.ledgerEntries.sorted { lhs, rhs in
-            lhs.occurredAtMillis != rhs.occurredAtMillis ? lhs.occurredAtMillis > rhs.occurredAtMillis : lhs.id > rhs.id
-        }
-        let unused = vehicles.isEmpty && entries.isEmpty
+        let admission = ledger.admissionForNewVehicle()
         NavigationStack {
-            List {
-                Section {
-                    VStack(spacing: 12) {
-                        Button { viewModel.activeSheet = .driverHub } label: {
-                            Text(String(localized: "android.driver_hub_title")).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.abastevoOutlined)
-                        if vehicles.isEmpty {
-                            EmptyStateCard(
-                                icon: "directions_car",
-                                message: String(localized: "android.vehicle_empty_message"),
-                                hint: String(localized: "android.vehicle_empty_hint"),
-                                actionLabel: String(localized: "android.vehicle_add")
-                            ) { resumeVehicle = true }
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Button { viewModel.activeSheet = .driverHub } label: {
+                        Text(String(localized: "android.driver_hub_title")).frame(maxWidth: .infinity)
                     }
-                }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets())
-
-                if !vehicles.isEmpty {
-                    Section(String(localized: "android.profile_tool_vehicles_title")) {
+                    .buttonStyle(.abastevoOutlined)
+                    if vehicles.isEmpty {
+                        EmptyStateCard(
+                            icon: "directions_car",
+                            message: String(localized: "android.vehicle_empty_message"),
+                            hint: String(localized: "android.vehicle_empty_hint"),
+                            actionLabel: String(localized: "android.vehicle_add")
+                        ) { page = .add }
+                    } else {
                         ForEach(vehicles) { vehicle in
-                            NavigationLink {
-                                VehicleEditorView(viewModel: viewModel, existing: vehicle)
-                            } label: {
-                                HStack(spacing: 12) {
-                                    VehicleThumbnail(viewModel: viewModel, vehicleId: vehicle.id)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(vehicle.name).font(.titleMedium)
-                                        Text(vehicleDetail(vehicle)).font(.bodyMedium).foregroundStyle(.secondary)
-                                        Text(vehicle.propulsion.localizedLabel).font(.bodySmall).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .padding(.vertical, 8)
-                            }
-                            .accessibilityHint(String(localized: "android.vehicle_edit"))
+                            VehicleCard(
+                                viewModel: viewModel, vehicle: vehicle,
+                                edit: { page = .edit(vehicle.id) }, openRecords: { page = .records(vehicle.id) },
+                                openCharging: { viewModel.activeSheet = .evExplore }, delete: { pendingVehicle = vehicle }
+                            )
                         }
-                        .onDelete { offsets in
-                            let ids = Set(offsets.map { vehicles[$0].id })
-                            viewModel.removeVehicles(ids)
-                        }
-                        Text(String(localized: "ledger.vehicle_delete_retention"))
-                            .font(.bodySmall)
-                            .foregroundStyle(.secondary)
+                        if admission != .accept { addingBlocked(admission) }
                     }
-
-                    addVehicleSection
-                }
-
-                if !unused {
-                    Section(String(localized: "ledger.section")) {
-                        NavigationLink {
-                            LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: nil)
-                        } label: {
-                            Label(String(localized: "android.ledger_entry_add_title"), systemImage: "plus.circle")
-                        }
-                        .disabled(vehicles.isEmpty)
-                        if vehicles.isEmpty {
-                            Text(String(localized: "ledger.no_vehicle_for_entries")).foregroundStyle(.secondary)
-                        }
-                    }
-
-                    LedgerIndicatorsSection(viewModel: viewModel, ledger: ledger)
-                }
-
-                Section(String(localized: "ledger.cloud_export")) {
-                    NavigationLink {
-                        LedgerServerAnalysisView(viewModel: viewModel, ledger: ledger)
-                    } label: {
-                        Label(String(localized: "ledger.server.analysis"), systemImage: "chart.bar.xaxis")
-                    }
-                    NavigationLink {
-                        LedgerSyncView(viewModel: viewModel, ledger: ledger)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(String(localized: "android.ledger_sync_title")).font(.titleSmall)
-                            Text(syncSubtitle).font(.bodySmall).foregroundStyle(.secondary)
-                        }
-                    }
-                    ShareLink(item: ledger.exportCsv()) {
-                        Label(String(localized: "android.monthly_export"), systemImage: "square.and.arrow.up")
+                    RowsCard {
+                        ToolRow(
+                            icon: "receipt_long", title: String(localized: "ledger.cloud_export"), subtitle: syncSubtitle
+                        ) { page = .allRecords }
                     }
                 }
-
-                if !unused {
-                    Section(String(localized: "ledger.entries_count", defaultValue: "Entries (\(entries.count.formatted()))")) {
-                        if entries.isEmpty {
-                            Text(String(localized: "ledger.no_entries")).foregroundStyle(.secondary)
-                        }
-                        ForEach(entries) { entry in
-                            if entry.kind == .odometer {
-                                LedgerEntryRow(entry: entry, vehicles: vehicles, status: ledger.status(of: entry))
-                            } else {
-                                NavigationLink {
-                                    LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: entry)
-                                } label: {
-                                    LedgerEntryRow(entry: entry, vehicles: vehicles, status: ledger.status(of: entry))
-                                }
-                            }
-                        }
-                        .onDelete { offsets in
-                            pendingDelete = offsets.first.map { entries[$0] }
-                        }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .padding(.bottom, 72)
+            }
+            .abastevoScreen()
+            .overlay(alignment: .bottomTrailing) {
+                if !vehicles.isEmpty, admission == .accept {
+                    Button { page = .add } label: {
+                        AbIcon("add")
+                            .foregroundStyle(AbastevoTheme.onPrimary(scheme))
+                            .padding(16)
+                            .background(AbastevoTheme.primary(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
                     }
+                    .buttonStyle(.plain)
+                    .padding(16)
+                    .accessibilityLabel(String(localized: "android.vehicle_add"))
                 }
             }
             .pageTitle(String(localized: "android.nav_vehicles"))
@@ -250,39 +193,46 @@ struct LedgerHomeView: View {
             }
             .onAppear { ledger.refresh() }
             .task { await ledger.refreshPremiumProof() }
-            .navigationDestination(isPresented: $resumeVehicle) {
-                VehicleEditorView(viewModel: viewModel, existing: nil)
-            }
+            .navigationDestination(item: $page) { destination($0) }
             .fullScreenCover(isPresented: $showPremium, onDismiss: {
                 Task {
                     guard let context = premiumContext, context == viewModel.vehicleEditorContext else { return }
                     await ledger.refreshPremiumProof()
                     if context == viewModel.vehicleEditorContext, ledger.admissionForNewVehicle() == .accept {
-                        resumeVehicle = true
+                        page = .add
                     }
                 }
             }) {
                 PremiumStoreSheetView(model: viewModel.premiumStore)
             }
             .alert(
-                String(localized: "android.ledger_entry_delete_confirm"),
-                isPresented: Binding(
-                    get: { pendingDelete != nil },
-                    set: { if !$0 { pendingDelete = nil } }
-                )
-            ) {
-                Button(String(localized: "android.vehicle_delete"), role: .destructive) {
-                    if let record = pendingDelete {
-                        ledger.delete(record)
-                    }
-                    pendingDelete = nil
-                }
-                Button(String(localized: "android.action_cancel"), role: .cancel) {
-                    pendingDelete = nil
-                }
-            } message: {
-                Text(String(localized: "ledger.delete_sync_message"))
+                String(localized: "android.vehicle_delete_confirm"),
+                isPresented: Binding(get: { pendingVehicle != nil }, set: { if !$0 { pendingVehicle = nil } }),
+                presenting: pendingVehicle
+            ) { vehicle in
+                Button(String(localized: "android.vehicle_delete"), role: .destructive) { viewModel.removeVehicles([vehicle.id]) }
+                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            } message: { _ in
+                Text(String(localized: "ledger.vehicle_delete_retention"))
             }
+        }
+    }
+
+    @ViewBuilder
+    private func destination(_ page: Page) -> some View {
+        switch page {
+        case .add:
+            VehicleEditorView(viewModel: viewModel, existing: nil)
+        case .edit(let id):
+            if let vehicle = viewModel.snapshot.vehicles.first(where: { $0.id == id }) {
+                VehicleEditorView(viewModel: viewModel, existing: vehicle)
+            }
+        case .records(let id):
+            if let vehicle = viewModel.snapshot.vehicles.first(where: { $0.id == id }) {
+                VehicleRecordsView(viewModel: viewModel, ledger: ledger, vehicle: vehicle)
+            }
+        case .allRecords:
+            AllLedgerRecordsView(viewModel: viewModel, ledger: ledger, syncSubtitle: syncSubtitle)
         }
     }
 
@@ -298,45 +248,320 @@ struct LedgerHomeView: View {
         return String(localized: "ledger.status.sync_enabled")
     }
 
-    private func vehicleDetail(_ vehicle: VehicleRecord) -> String {
-        var parts: [String] = []
-        if vehicle.propulsion.supportsFuel {
-            parts.append(vehicle.primaryFuel.localizedName)
-            parts.append(String(localized: "ledger.tank", defaultValue: "Tank: \(LedgerUnits.formatScaled(vehicle.tankCapacityMilliLiters, fractionDigits: 3, locale: .current)) L"))
-        }
-        if vehicle.propulsion.supportsElectric {
-            parts.append(String(localized: "ledger.battery", defaultValue: "Battery: \(LedgerUnits.formatScaled(vehicle.batteryCapacityWh, fractionDigits: 3, locale: .current)) kWh"))
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    @ViewBuilder
-    private var addVehicleSection: some View {
-        let admission = ledger.admissionForNewVehicle()
-        Section(String(localized: "android.vehicle_add")) {
-            switch admission {
-            case .accept:
-                NavigationLink {
-                    VehicleEditorView(viewModel: viewModel, existing: nil)
-                } label: {
-                    Label(String(localized: "android.vehicle_add"), systemImage: "plus.circle")
-                }
-            case .premiumRequired, .hostedAuthorityRequired:
-                Text(LedgerCoordinator.admissionMessage(admission)).font(.bodySmall)
-                if viewModel.currentAccountIdOrNil == nil {
-                    Button(String(localized: "ledger.sign_in_free")) { viewModel.activeSheet = .auth }
-                } else {
-                    Button(String(localized: "ledger.explore_premium")) {
-                        premiumContext = viewModel.vehicleEditorContext
-                        showPremium = true
+    private func addingBlocked(_ admission: VehicleAdmissionOutcome) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(LedgerCoordinator.admissionMessage(admission))
+                .font(.bodyMedium)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+            if admission != .capacityExceeded {
+                FlowRow {
+                    if viewModel.currentAccountIdOrNil == nil {
+                        Button(String(localized: "ledger.sign_in_free")) { viewModel.activeSheet = .auth }
+                            .buttonStyle(.abastevoOutlined)
+                    } else {
+                        Button(String(localized: "ledger.explore_premium")) {
+                            premiumContext = viewModel.vehicleEditorContext
+                            showPremium = true
+                        }
+                        .buttonStyle(.abastevoOutlined)
                     }
                     Button(String(localized: "android.premium_refresh_status")) {
                         Task { await ledger.refreshPremiumProof() }
                     }
+                    .buttonStyle(.abastevoText)
                 }
-            case .capacityExceeded:
-                Text(LedgerCoordinator.admissionMessage(admission)).font(.bodySmall)
             }
+        }
+    }
+}
+
+/// Photo, name and what the car runs on. Records, charging and removal are icons on the card.
+private struct VehicleCard: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var viewModel: AppStateViewModel
+    let vehicle: VehicleRecord
+    let edit: () -> Void
+    let openRecords: () -> Void
+    let openCharging: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VehicleThumbnail(viewModel: viewModel, vehicleId: vehicle.id).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 0) {
+                    Text(vehicle.name)
+                        .font(.titleMedium)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityHint(String(localized: "android.vehicle_edit"))
+                        .accessibilityAction(.default, edit)
+                    icon("list", String(localized: "android.ledger_entries_title"), openRecords)
+                    if vehicle.propulsion.supportsElectric {
+                        icon("ev_station", String(localized: "android.charging_explore_title"), openCharging)
+                    }
+                    icon("delete", String(localized: "android.vehicle_delete"), delete)
+                }
+                ForEach(details, id: \.self) { line in
+                    Text(line).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme))
+                }
+                Text(vehicle.propulsion.localizedLabel).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
+            }
+        }
+        .padding(16)
+        .frame(minHeight: 112)
+        .background(AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: edit)
+    }
+
+    private func icon(_ name: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            AbIcon(name).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private var details: [String] {
+        var lines: [String] = []
+        if vehicle.propulsion.supportsFuel {
+            let litres = LedgerUnits.formatScaled(vehicle.tankCapacityMilliLiters, fractionDigits: 3, locale: .current)
+            lines.append("\(vehicle.primaryFuel.localizedName) (\(litres) L)")
+        }
+        if vehicle.propulsion.supportsElectric {
+            lines.append("\(LedgerUnits.formatScaled(vehicle.batteryCapacityWh, fractionDigits: 3, locale: .current)) kWh")
+        }
+        return lines
+    }
+}
+
+/// One vehicle's records, as Android's Lançamentos: quick actions, efficiency, month and one card per entry.
+private struct VehicleRecordsView: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var ledger: LedgerCoordinator
+    let vehicle: VehicleRecord
+
+    private enum Page: Hashable {
+        case add(LedgerEntryKind), edit(String), month
+    }
+
+    private struct EstimateID: Hashable {
+        let scope: LedgerEstimateScope
+        let vehicleId: String
+    }
+
+    @State private var page: Page?
+    @State private var pendingDelete: LedgerEntryRecord?
+
+    private var entries: [LedgerEntryRecord] {
+        viewModel.snapshot.ledgerEntries.filter { $0.vehicleId == vehicle.id }.newestFirst
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    if vehicle.propulsion.supportsFuel {
+                        quickAction("local_gas_station", String(localized: "android.ledger_entry_add_refuel"), .refuel)
+                    }
+                    if vehicle.propulsion.supportsElectric {
+                        quickAction("ev_station", String(localized: "android.ledger_entry_add_charge"), .charge)
+                    }
+                    quickAction("receipt_long", String(localized: "android.ledger_entry_add_expense"), .expense)
+                }
+                if let scope = ledger.estimateScope {
+                    FormCard {
+                        LedgerEstimateEditor(ledger: ledger, vehicleId: vehicle.id, scope: scope)
+                            .id(EstimateID(scope: scope, vehicleId: vehicle.id))
+                    }
+                }
+                RowsCard {
+                    ToolRow(icon: "calendar_month", title: String(localized: "android.monthly_open")) { page = .month }
+                }
+                Text(String(localized: "android.ledger_entries_title"))
+                    .font(.titleMedium)
+                    .padding(.top, 8)
+                    .accessibilityAddTraits(.isHeader)
+                if entries.isEmpty {
+                    EmptyStateCard(message: String(localized: "android.ledger_entries_empty"))
+                }
+                ForEach(entries) { entry in card(entry) }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .abastevoScreen()
+        .pageTitle(vehicle.name)
+        .navigationDestination(item: $page) { destination($0) }
+        .ledgerEntryDeletion($pendingDelete, ledger: ledger)
+    }
+
+    @ViewBuilder
+    private func destination(_ page: Page) -> some View {
+        switch page {
+        case .add(let kind):
+            LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: nil, vehicleId: vehicle.id, kind: kind)
+        case .edit(let id):
+            if let entry = entries.first(where: { $0.id == id }) {
+                LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: entry)
+            }
+        case .month:
+            List { LedgerIndicatorsSection(viewModel: viewModel, ledger: ledger, vehicleId: vehicle.id) }
+                .pageTitle(String(localized: "android.monthly_title"))
+        }
+    }
+
+    private func quickAction(_ icon: String, _ title: String, _ kind: LedgerEntryKind) -> some View {
+        Button { page = .add(kind) } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    AbIcon(icon)
+                    Spacer()
+                    AbIcon("add", size: 20)
+                }
+                Text(title).font(.titleSmall).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(AbastevoTheme.primary(scheme))
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
+            .background(AbastevoTheme.cardBackground(scheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func card(_ entry: LedgerEntryRecord) -> some View {
+        FormCard {
+            HStack(spacing: 12) {
+                TonalBadge(icon: entry.kind.icon)
+                LedgerEntryRow(entry: entry, vehicles: [vehicle], status: ledger.status(of: entry))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: 4) {
+                if entry.kind != .odometer {
+                    action("edit", String(localized: "android.ledger_entry_edit")) { page = .edit(entry.id) }
+                }
+                action("delete", String(localized: "android.vehicle_delete")) { pendingDelete = entry }
+            }
+        }
+    }
+
+    private func action(_ icon: String, _ label: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            AbIcon(icon).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Every vehicle's records with cloud copy and export, which have no page of their own on Android.
+private struct AllLedgerRecordsView: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var ledger: LedgerCoordinator
+    let syncSubtitle: String
+
+    @State private var pendingDelete: LedgerEntryRecord?
+
+    var body: some View {
+        let vehicles = viewModel.snapshot.vehicles
+        let entries = viewModel.snapshot.ledgerEntries.newestFirst
+        let unused = vehicles.isEmpty && entries.isEmpty
+        List {
+            if !unused {
+                Section(String(localized: "ledger.section")) {
+                    NavigationLink {
+                        LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: nil)
+                    } label: {
+                        Label(String(localized: "android.ledger_entry_add_title"), systemImage: "plus.circle")
+                    }
+                    .disabled(vehicles.isEmpty)
+                    if vehicles.isEmpty {
+                        Text(String(localized: "ledger.no_vehicle_for_entries")).foregroundStyle(.secondary)
+                    }
+                }
+                LedgerIndicatorsSection(viewModel: viewModel, ledger: ledger)
+            }
+
+            Section(String(localized: "ledger.cloud_export")) {
+                NavigationLink {
+                    LedgerServerAnalysisView(viewModel: viewModel, ledger: ledger)
+                } label: {
+                    Label(String(localized: "ledger.server.analysis"), systemImage: "chart.bar.xaxis")
+                }
+                NavigationLink {
+                    LedgerSyncView(viewModel: viewModel, ledger: ledger)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "android.ledger_sync_title")).font(.titleSmall)
+                        Text(syncSubtitle).font(.bodySmall).foregroundStyle(.secondary)
+                    }
+                }
+                ShareLink(item: ledger.exportCsv()) {
+                    Label(String(localized: "android.monthly_export"), systemImage: "square.and.arrow.up")
+                }
+            }
+
+            if !unused {
+                Section(String(localized: "ledger.entries_count", defaultValue: "Entries (\(entries.count.formatted()))")) {
+                    if entries.isEmpty {
+                        Text(String(localized: "ledger.no_entries")).foregroundStyle(.secondary)
+                    }
+                    ForEach(entries) { entry in
+                        if entry.kind == .odometer {
+                            LedgerEntryRow(entry: entry, vehicles: vehicles, status: ledger.status(of: entry))
+                        } else {
+                            NavigationLink {
+                                LedgerEntryEditorView(viewModel: viewModel, ledger: ledger, existing: entry)
+                            } label: {
+                                LedgerEntryRow(entry: entry, vehicles: vehicles, status: ledger.status(of: entry))
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        pendingDelete = offsets.first.map { entries[$0] }
+                    }
+                }
+            }
+        }
+        .pageTitle(String(localized: "ledger.cloud_export"))
+        .ledgerEntryDeletion($pendingDelete, ledger: ledger)
+    }
+}
+
+private extension [LedgerEntryRecord] {
+    var newestFirst: [LedgerEntryRecord] {
+        sorted { lhs, rhs in
+            lhs.occurredAtMillis != rhs.occurredAtMillis ? lhs.occurredAtMillis > rhs.occurredAtMillis : lhs.id > rhs.id
+        }
+    }
+}
+
+private extension LedgerEntryKind {
+    var icon: String {
+        switch self {
+        case .refuel: return "local_gas_station"
+        case .charge: return "ev_station"
+        case .expense: return "receipt_long"
+        case .odometer: return "update"
+        }
+    }
+}
+
+private extension View {
+    @MainActor
+    func ledgerEntryDeletion(_ entry: Binding<LedgerEntryRecord?>, ledger: LedgerCoordinator) -> some View {
+        alert(
+            String(localized: "android.ledger_entry_delete_confirm"),
+            isPresented: Binding(get: { entry.wrappedValue != nil }, set: { if !$0 { entry.wrappedValue = nil } }),
+            presenting: entry.wrappedValue
+        ) { record in
+            Button(String(localized: "android.vehicle_delete"), role: .destructive) { ledger.delete(record) }
+            Button(String(localized: "android.action_cancel"), role: .cancel) {}
+        } message: { _ in
+            Text(String(localized: "ledger.delete_sync_message"))
         }
     }
 }
@@ -572,6 +797,8 @@ struct LedgerEntryEditorView: View {
 struct LedgerIndicatorsSection: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var ledger: LedgerCoordinator
+    /// Set when the page already belongs to one vehicle; its efficiency is then edited on that vehicle's records.
+    var vehicleId: String?
 
     private struct EstimateEditorID: Hashable {
         let scope: LedgerEstimateScope
@@ -587,10 +814,12 @@ struct LedgerIndicatorsSection: View {
             if viewModel.snapshot.vehicles.isEmpty {
                 Text(String(localized: "ledger.no_vehicle_for_metrics")).foregroundStyle(.secondary)
             } else {
-                Picker(String(localized: "ledger.vehicle"), selection: $indicatorVehicleId) {
-                    Text(String(localized: "ledger.select_vehicle")).tag(nil as String?)
-                    ForEach(viewModel.snapshot.vehicles) { vehicle in
-                        Text(vehicle.name).tag(Optional(vehicle.id))
+                if vehicleId == nil {
+                    Picker(String(localized: "ledger.vehicle"), selection: $indicatorVehicleId) {
+                        Text(String(localized: "ledger.select_vehicle")).tag(nil as String?)
+                        ForEach(viewModel.snapshot.vehicles) { vehicle in
+                            Text(vehicle.name).tag(Optional(vehicle.id))
+                        }
                     }
                 }
                 HStack {
@@ -613,9 +842,11 @@ struct LedgerIndicatorsSection: View {
                     .accessibilityLabel(String(localized: "android.monthly_next"))
                 }
                 if let scope = ledger.estimateScope,
-                   let vehicle = viewModel.snapshot.vehicles.first(where: { $0.id == indicatorVehicleId }) {
-                    LedgerEstimateEditor(ledger: ledger, vehicleId: vehicle.id, scope: scope)
-                        .id(EstimateEditorID(scope: scope, vehicleId: vehicle.id))
+                   let vehicle = viewModel.snapshot.vehicles.first(where: { $0.id == vehicleId ?? indicatorVehicleId }) {
+                    if vehicleId == nil {
+                        LedgerEstimateEditor(ledger: ledger, vehicleId: vehicle.id, scope: scope)
+                            .id(EstimateEditorID(scope: scope, vehicleId: vehicle.id))
+                    }
                     switch ledger.indicators(vehicle: vehicle, year: year, month: month) {
                     case .success(let result):
                         LedgerIndicatorsContent(result: result)

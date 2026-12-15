@@ -14177,7 +14177,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sou colaborador do projeto"
+            "value": "Sou contribuidor"
           }
         },
         "ru": {
@@ -14548,7 +14548,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconhecer contribuição"
+            "value": "Ser contribuidor"
           }
         },
         "ru": {
@@ -17066,7 +17066,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colaboradores do projeto"
+            "value": "Contribuidores do projeto"
           }
         },
         "ru": {
@@ -17331,7 +17331,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colaboradores do projeto"
+            "value": "Contribuidores do projeto"
           }
         },
         "ru": {
@@ -22110,7 +22110,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking your companies…"
+            "value": "Loading your companies…"
           }
         },
         "pt-BR": {
@@ -22164,7 +22164,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Access confirmed."
+            "value": "Access confirmed in this lookup."
           }
         },
         "pt-BR": {
@@ -22272,7 +22272,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This access is unavailable. Refresh your companies."
+            "value": "This access is not available. Refresh your companies."
           }
         },
         "pt-BR": {
@@ -22326,7 +22326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No companies are available."
+            "value": "No companies available in this lookup."
           }
         },
         "pt-BR": {
@@ -22594,7 +22594,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accept an invitation"
+            "value": "Accept an invite"
           }
         },
         "pt-BR": {
@@ -22648,7 +22648,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See my companies"
+            "value": "View my companies"
           }
         },
         "pt-BR": {
@@ -22702,7 +22702,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Records stay with the company where they were created when you switch workspaces."
+            "value": "When you switch workspaces, records stay with the company where they were created."
           }
         },
         "pt-BR": {
@@ -23025,7 +23025,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a workspace"
+            "value": "Choose workspace"
           }
         },
         "pt-BR": {
@@ -29296,7 +29296,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accept invitation"
+            "value": "Accept invite"
           }
         },
         "pt-BR": {
@@ -29512,7 +29512,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invitation code"
+            "value": "Invite code"
           }
         },
         "pt-BR": {
@@ -29566,7 +29566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Access activates after someone responsible at the company confirms it."
+            "value": "This access is activated only after a company administrator confirms it."
           }
         },
         "pt-BR": {
@@ -29674,7 +29674,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Decline invitation"
+            "value": "Decline invite"
           }
         },
         "pt-BR": {
@@ -29728,7 +29728,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invitation declined. No access was granted."
+            "value": "Invite declined. No access was granted."
           }
         },
         "pt-BR": {
@@ -29888,7 +29888,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again to confirm your access."
+            "value": "Confirm your access by signing in to your account again."
           }
         },
         "pt-BR": {
@@ -29942,7 +29942,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter the code sent by the person responsible at your company."
+            "value": "Enter the code the company administrator sent you."
           }
         },
         "pt-BR": {
@@ -29996,7 +29996,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The code is invalid or expired. Ask the person responsible for a new one."
+            "value": "Invalid or expired code. Ask the administrator for a new one."
           }
         },
         "pt-BR": {
@@ -30104,7 +30104,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect to the internet to review or respond to an invitation. The company confirms decisions online."
+            "value": "Connect to the internet to view or respond to an invite. No decision is confirmed without a connection."
           }
         },
         "pt-BR": {
@@ -30158,7 +30158,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invitation accepted. Someone responsible at the company still needs to confirm your access."
+            "value": "Invite accepted. Your access still depends on confirmation by a company administrator."
           }
         },
         "pt-BR": {
@@ -30212,7 +30212,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View invitation"
+            "value": "View invite"
           }
         },
         "pt-BR": {
@@ -30266,7 +30266,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The company can see your employee record, the account alias that accepted the invitation, and your activity in this company. Your personal credentials, personal vehicles, private history, and access to other companies stay private."
+            "value": "The company will see your employee record, the nickname of the account that accepted the invite and your actions in this company. It will not see your personal credentials, personal vehicles, private history or other companies you have access to."
           }
         },
         "pt-BR": {
@@ -30320,7 +30320,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use a different code"
+            "value": "Use another code"
           }
         },
         "pt-BR": {
@@ -30590,7 +30590,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Company invitation"
+            "value": "Company invite"
           }
         },
         "pt-BR": {
@@ -30698,7 +30698,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legal entity information unverified"
+            "value": "Legal details not verified"
           }
         },
         "pt-BR": {
@@ -30752,7 +30752,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified legal entity information"
+            "value": "Legal details verified"
           }
         },
         "pt-BR": {
@@ -46118,6 +46118,589 @@
         }
       }
     },
+    "android.home_savings_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See stations by price"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver postos por preço"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver estaciones por precio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tankstellen nach Preis"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir les stations par prix"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "価格順にスタンドを見る"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "АЗС по цене"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按价格查看加油站"
+          }
+        }
+      }
+    },
+    "android.home_savings_amount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ less"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a menos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ menos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ weniger"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ de moins"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ お得"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На %1$@ меньше"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "少花 %1$@"
+          }
+        }
+      }
+    },
+    "android.home_savings_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At the lowest surveyed price (%1$@/L) instead of the city average (%2$@/L)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No menor preço pesquisado (%1$@/L), em vez da média da cidade (%2$@/L)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al precio más bajo de la encuesta (%1$@/L), en vez del promedio de la ciudad (%2$@/L)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum niedrigsten erhobenen Preis (%1$@/L) statt zum Stadtdurchschnitt (%2$@/L)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au prix relevé le plus bas (%1$@/L), au lieu de la moyenne de la ville (%2$@/L)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "市内平均（%2$@/L）ではなく、調査の最安値（%1$@/L）で給油した場合。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По самой низкой цене опроса (%1$@/л) вместо средней по городу (%2$@/л)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按调查最低价（%1$@/升）而非城市均价（%2$@/升）加油。"
+          }
+        }
+      }
+    },
+    "android.home_savings_ethanol_above": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Above 70%%, gasoline tends to pay off in a flex-fuel car."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acima de 70%%, a gasolina costuma compensar no carro flex."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por encima del 70%%, la gasolina suele convenir en un auto flex."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über 70 %% lohnt sich Benzin im Flex-Fuel-Auto meist."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au-dessus de 70 %%, l’essence est souvent avantageuse avec une voiture flex."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "70%%を超えると、フレックス車ではガソリンが有利な傾向です。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выше 70%% бензин обычно выгоднее для flex-автомобиля."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高于 70%% 时，灵活燃料车通常用汽油更划算。"
+          }
+        }
+      }
+    },
+    "android.home_savings_ethanol_below": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Below 70%%, ethanol tends to pay off in a flex-fuel car."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abaixo de 70%%, o etanol costuma compensar no carro flex."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por debajo del 70%%, el etanol suele convenir en un auto flex."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unter 70 %% lohnt sich Ethanol im Flex-Fuel-Auto meist."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous 70 %%, l’éthanol est souvent avantageux avec une voiture flex."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "70%%未満なら、フレックス車ではエタノールが有利な傾向です。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ниже 70%% этанол обычно выгоднее для flex-автомобиля."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低于 70%% 时，灵活燃料车通常用乙醇更划算。"
+          }
+        }
+      }
+    },
+    "android.home_savings_ethanol_even": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At 70%%, the two tend to cost the same per km."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em 70%%, os dois costumam custar o mesmo por km."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al 70%%, ambos suelen costar lo mismo por km."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei 70 %% kosten beide pro km meist gleich viel."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À 70 %%, les deux coûtent en général autant au km."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "70%%では、1 kmあたりの費用はほぼ同じです。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При 70%% оба обычно стоят одинаково на км."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 70%% 时，两者每公里费用通常相同。"
+          }
+        }
+      }
+    },
+    "android.home_savings_ethanol_ratio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ethanol at %1$lld%% of the gasoline price"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etanol a %1$lld%% do preço da gasolina"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etanol al %1$lld%% del precio de la gasolina"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ethanol bei %1$lld %% des Benzinpreises"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éthanol à %1$lld %% du prix de l’essence"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エタノールはガソリン価格の%1$lld%%"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этанол — %1$lld%% от цены бензина"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "乙醇为汽油价格的 %1$lld%%"
+          }
+        }
+      }
+    },
+    "android.home_savings_overline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld L"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld L"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld L"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld L"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld L"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld L"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld л"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld 升"
+          }
+        }
+      }
+    },
+    "android.home_savings_share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share this difference"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar esta diferença"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir esta diferencia"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Unterschied teilen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager cet écart"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この差額を共有"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поделиться разницей"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享这一差价"
+          }
+        }
+      }
+    },
+    "android.home_savings_share_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ in %2$@: %3$@/L at the lowest surveyed price and %4$@/L on the city average. That is %5$@ less for %6$lld L. ANP survey, %7$@.\n\nSee the stations on Abastevo: %8$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ em %2$@: %3$@/L no menor preço pesquisado e %4$@/L na média da cidade. São %5$@ a menos em %6$lld L. Pesquisa ANP, %7$@.\n\nVeja os postos no Abastevo: %8$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ en %2$@: %3$@/L en el precio más bajo relevado y %4$@/L en el promedio de la ciudad. Son %5$@ menos en %6$lld L. Relevamiento ANP, %7$@.\n\nMira las estaciones en Abastevo: %8$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ in %2$@: %3$@/L beim niedrigsten erhobenen Preis und %4$@/L im Stadtdurchschnitt. Das sind %5$@ weniger bei %6$lld L. ANP-Erhebung, %7$@.\n\nTankstellen in Abastevo ansehen: %8$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ à %2$@ : %3$@/L au prix relevé le plus bas et %4$@/L en moyenne dans la ville. Soit %5$@ de moins pour %6$lld L. Relevé ANP, %7$@.\n\nVoir les stations sur Abastevo : %8$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@の%1$@：調査での最安値は%3$@/L、市の平均は%4$@/L。%6$lld Lで%5$@安くなります。ANP調査、%7$@。\n\nAbastevoでスタンドを見る：%8$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@: %3$@/л — самая низкая цена в опросе, %4$@/л — средняя по городу. Это на %5$@ меньше за %6$lld л. Опрос ANP, %7$@.\n\nАЗС в Abastevo: %8$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@的%1$@：调查最低价%3$@/升，全市均价%4$@/升。%6$lld升可少花%5$@。ANP调查，%7$@。\n\n在 Abastevo 查看加油站：%8$@"
+          }
+        }
+      }
+    },
+    "android.home_savings_source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP survey, %1$@. Check the price at the pump."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesquisa ANP, %1$@. Confirme o preço na bomba."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encuesta ANP, %1$@. Confirma el precio en el surtidor."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP-Erhebung, %1$@. Preis an der Zapfsäule prüfen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enquête ANP, %1$@. Vérifiez le prix à la pompe."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP調査、%1$@。給油機の価格をご確認ください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Опрос ANP, %1$@. Проверьте цену на колонке."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP 调查，%1$@。请以加油机价格为准。"
+          }
+        }
+      }
+    },
     "android.home_source_anp": {
       "extractionState": "manual",
       "localizations": {
@@ -46544,6 +47127,112 @@
         }
       }
     },
+    "android.ledger_entries_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No entries yet. Add a refuel or expense to start."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem lançamentos. Adicione um abastecimento ou despesa."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin registros. Agregue una carga o un gasto."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Einträge. Tankfüllung oder Ausgabe hinzufügen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune entrée. Ajoutez un plein ou une dépense."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録がありません。給油または費用を追加してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записей нет. Добавьте заправку или расход."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无记录。请添加加油或费用。"
+          }
+        }
+      }
+    },
+    "android.ledger_entries_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entries"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lançamentos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registros"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrées"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录"
+          }
+        }
+      }
+    },
     "android.ledger_entry_add_charge": {
       "extractionState": "manual",
       "localizations": {
@@ -46813,6 +47502,59 @@
         }
       },
       "comment": "Android resource: ledger_entry_delete_confirm"
+    },
+    "android.ledger_entry_edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeiten"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
+          }
+        }
+      }
     },
     "android.ledger_entry_edit_title": {
       "extractionState": "manual",
@@ -50570,7 +51312,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preço não informado nesta fonte."
+            "value": "Sem preço para esta estação."
           }
         },
         "es": {
@@ -51995,6 +52737,59 @@
         }
       },
       "comment": "Android resource: monthly_next"
+    },
+    "android.monthly_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensal"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensual"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monatlich"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensuel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "月次"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За месяц"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "月度"
+          }
+        }
+      }
     },
     "android.monthly_previous": {
       "extractionState": "manual",
@@ -54240,7 +55035,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Associated with the current company. The record does not establish an occurrence at this address."
+            "value": "Linked to the current company; does not prove an incident at this address"
           }
         },
         "pt-BR": {
@@ -54505,7 +55300,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No records for the selected sources and period"
+            "value": "No records found for the selected sources and period"
           }
         },
         "pt-BR": {
@@ -54717,7 +55512,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tipo"
+            "value": "Type"
           }
         },
         "pt-BR": {
@@ -54771,7 +55566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "State"
+            "value": "UF"
           }
         },
         "pt-BR": {
@@ -54877,7 +55672,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source record. It does not establish an infringement, culpability, or safety."
+            "value": "Source record; does not prove a violation, fault or safety"
           }
         },
         "pt-BR": {
@@ -54983,7 +55778,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved data. Current association is unverified."
+            "value": "Saved data; current link not verified"
           }
         },
         "pt-BR": {
@@ -55089,7 +55884,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source unavailable for this search"
+            "value": "Source unavailable for this query"
           }
         },
         "pt-BR": {
@@ -55142,7 +55937,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This source does not support the filter"
+            "value": "Filter not available for this source"
           }
         },
         "pt-BR": {
@@ -63174,7 +63969,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The sample assessment considers the fuel and related assays. Assessing the entire station requires more than a single result."
+            "value": "The sample verdict considers the fuel and the complementary tests. A single result does not rate the whole station."
           }
         },
         "pt-BR": {
@@ -63227,7 +64022,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld assays · last on %2$@"
+            "value": "Tests: %1$lld • Last sample: %2$@"
           }
         },
         "pt-BR": {
@@ -63280,7 +64075,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result unavailable"
+            "value": "Result not reported"
           }
         },
         "pt-BR": {
@@ -63333,7 +64128,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conforming assay"
+            "value": "Compliant test"
           }
         },
         "pt-BR": {
@@ -63386,7 +64181,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use current edition"
+            "value": "Follow current edition"
           }
         },
         "pt-BR": {
@@ -63439,7 +64234,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edition %1$@ · published %2$@"
+            "value": "Edition %1$@ • published on %2$@"
           }
         },
         "pt-BR": {
@@ -63492,7 +64287,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No published assays for this fuel in this revision."
+            "value": "No published tests for this fuel in this revision."
           }
         },
         "pt-BR": {
@@ -63651,7 +64446,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historical revision. Check the current edition too."
+            "value": "Historical revision. Also check the current edition."
           }
         },
         "pt-BR": {
@@ -63704,7 +64499,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next page of assays"
+            "value": "Next page of tests"
           }
         },
         "pt-BR": {
@@ -63810,7 +64605,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Official data is unavailable for this revision."
+            "value": "No official data available for this revision."
           }
         },
         "pt-BR": {
@@ -63863,7 +64658,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nonconforming assay"
+            "value": "Non-compliant test"
           }
         },
         "pt-BR": {
@@ -63916,7 +64711,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Observed %1$@"
+            "value": "Sampling reported by the source: %1$@"
           }
         },
         "pt-BR": {
@@ -63969,7 +64764,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sample counts are unavailable. Each assay below is an individual record."
+            "value": "Sample count not yet available. The tests below are individual records."
           }
         },
         "pt-BR": {
@@ -64075,7 +64870,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again to view your private information."
+            "value": "Sign in again to view your private data."
           }
         },
         "pt-BR": {
@@ -64128,7 +64923,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ANP guidance and contact channels"
+            "value": "ANP guidance and channels"
           }
         },
         "pt-BR": {
@@ -64181,7 +64976,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You’ll open the official ANP website. You can choose to submit a complaint there. Abastevo will not send your report."
+            "value": "You will open the official ANP website. Abastevo will not send your report. You decide whether to file a submission there."
           }
         },
         "pt-BR": {
@@ -64234,7 +65029,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request an appeal"
+            "value": "Appeal"
           }
         },
         "pt-BR": {
@@ -64287,7 +65082,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t open the browser. Try again."
+            "value": "Could not open the browser. Try again."
           }
         },
         "pt-BR": {
@@ -64393,7 +65188,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evidence: personal account without a verified purchase."
+            "value": "Evidence: personal statement without a verified purchase."
           }
         },
         "pt-BR": {
@@ -64499,7 +65294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send this explanation for another review?"
+            "value": "Send this justification for a new review?"
           }
         },
         "pt-BR": {
@@ -64552,7 +65347,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send this information to Abastevo for private review? The ANP will receive no complaint."
+            "value": "Send this information for private review in Abastevo? No complaint will be sent to ANP."
           }
         },
         "pt-BR": {
@@ -64658,7 +65453,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdraw this report? Its text will be removed."
+            "value": "Withdraw this report? The text will be removed."
           }
         },
         "pt-BR": {
@@ -64711,7 +65506,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The report changed. Refresh the list and select the latest revision."
+            "value": "The report has changed. Refresh the list and select the current revision before trying again."
           }
         },
         "pt-BR": {
@@ -64817,7 +65612,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Date of experience (YYYY-MM-DD)"
+            "value": "Experience date (YYYY-MM-DD)"
           }
         },
         "pt-BR": {
@@ -64923,7 +65718,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You haven’t submitted any reports"
+            "value": "You have not sent any reports yet"
           }
         },
         "pt-BR": {
@@ -64976,7 +65771,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use the form above to submit your first report for this station."
+            "value": "Use the form above to send the first report for this station."
           }
         },
         "pt-BR": {
@@ -65029,7 +65824,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A report concerns a station and a fuel. Open the station page, choose View quality analyses, then Report an experience or view my reports."
+            "value": "A report is always about a station and a fuel. Open the station page, tap \"View quality analyses\" and then \"Report an experience or view my reports\"."
           }
         },
         "pt-BR": {
@@ -65188,7 +65983,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t complete the request."
+            "value": "Could not complete the lookup or submission."
           }
         },
         "pt-BR": {
@@ -65241,7 +66036,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the date, text, and report details."
+            "value": "Check the date, text and report details."
           }
         },
         "pt-BR": {
@@ -65294,7 +66089,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request a review of this sample’s association"
+            "value": "Request review of this sample's link"
           }
         },
         "pt-BR": {
@@ -65559,7 +66354,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reports record your personal account. They do not verify a purchase or provide a lab result or official finding. Leave out other people’s personal information."
+            "value": "Your report is a personal statement. It is not a lab report, verified purchase or official result. Do not include other people's personal data."
           }
         },
         "pt-BR": {
@@ -65771,7 +66566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The submission remains unconfirmed. Try again to check or complete the same submission."
+            "value": "No confirmation yet. Try again to check or complete the same submission."
           }
         },
         "pt-BR": {
@@ -66089,7 +66884,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reason: evidence did not support the association."
+            "value": "Reason: link not supported by the evidence."
           }
         },
         "pt-BR": {
@@ -66195,7 +66990,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reason: personal account recorded."
+            "value": "Reason: statement recorded."
           }
         },
         "pt-BR": {
@@ -66248,7 +67043,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reason: awaiting initial evaluation."
+            "value": "Reason: in triage."
           }
         },
         "pt-BR": {
@@ -66354,7 +67149,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abastevo received your request. This receipt does not confirm fuel quality or an ANP complaint."
+            "value": "Request received by Abastevo. This does not confirm the fuel quality or a complaint to ANP."
           }
         },
         "pt-BR": {
@@ -66460,7 +67255,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Starting"
+            "value": "Engine start"
           }
         },
         "pt-BR": {
@@ -66619,7 +67414,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reviewed personal account"
+            "value": "Reviewed — personal report"
           }
         },
         "pt-BR": {
@@ -66725,7 +67520,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdrawn by author"
+            "value": "Withdrawn by the author"
           }
         },
         "pt-BR": {
@@ -66778,7 +67573,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit report"
+            "value": "Send report"
           }
         },
         "pt-BR": {
@@ -66831,7 +67626,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Describe your experience or explain your appeal"
+            "value": "Describe the experience or justify the appeal"
           }
         },
         "pt-BR": {
@@ -66884,7 +67679,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Up to 1,000 characters. Leave out documents and sensitive data."
+            "value": "Up to 1,000 characters. Do not send documents or sensitive data."
           }
         },
         "pt-BR": {
@@ -67043,7 +67838,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t list editions. Available analyses appear below."
+            "value": "Could not list the editions. The available analyses remain below."
           }
         },
         "pt-BR": {
@@ -67096,7 +67891,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "From %1$@ to %2$@"
+            "value": "Samples from %1$@ to %2$@"
           }
         },
         "pt-BR": {
@@ -67202,7 +67997,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld samples · %2$lld visits"
+            "value": "Samples: %1$lld • Visits: %2$lld"
           }
         },
         "pt-BR": {
@@ -67255,7 +68050,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A quality score requires a calibrated scoring method. No score is available."
+            "value": "Score unavailable: there is no calibrated numeric methodology."
           }
         },
         "pt-BR": {
@@ -67361,7 +68156,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The data is old or its latest update is unconfirmed. Check when the sample was collected."
+            "value": "Old data or no confirmed update. Check the sampling date."
           }
         },
         "pt-BR": {
@@ -67467,7 +68262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load quality data."
+            "value": "Could not load quality data."
           }
         },
         "pt-BR": {
@@ -67573,7 +68368,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld conforming · %2$lld nonconforming · %3$lld unresolved"
+            "value": "Compliant: %1$lld • Non-compliant: %2$lld • Inconclusive: %3$lld"
           }
         },
         "pt-BR": {
@@ -71600,7 +72395,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comunidade"
+            "value": "Community"
           }
         },
         "pt-BR": {
@@ -80575,6 +81370,59 @@
       },
       "comment": "Android resource: vehicle_delete"
     },
+    "android.vehicle_delete_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove this vehicle?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover este veículo?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar este vehículo?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Fahrzeug entfernen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer ce véhicule ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この車両を削除しますか？"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить этот транспорт?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除此车辆？"
+          }
+        }
+      }
+    },
     "android.vehicle_edit": {
       "extractionState": "manual",
       "localizations": {
@@ -80688,49 +81536,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No vehicles yet"
+            "value": "Your first vehicle"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum veículo cadastrado"
+            "value": "Seu primeiro veículo"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no hay vehículos"
+            "value": "Tu primer vehículo"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch keine Fahrzeuge"
+            "value": "Ihr erstes Fahrzeug"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun véhicule pour le moment"
+            "value": "Votre premier véhicule"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "車両がまだありません"
+            "value": "最初の車両"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Транспорт ещё не добавлен"
+            "value": "Ваш первый автомобиль"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚无车辆"
+            "value": "您的第一辆车"
           }
         }
       },
@@ -116115,59 +116963,6 @@
         }
       }
     },
-    "ledger.battery": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Battery: %1$@ kWh"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bateria: %1$@ kWh"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Batería: %1$@ kWh"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Batterie: %1$@ kWh"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Batterie : %1$@ kWh"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バッテリー：%1$@ kWh"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Батарея: %1$@ кВт·ч"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "电池：%1$@ kWh"
-          }
-        }
-      }
-    },
     "ledger.centavos_per_kilometre": {
       "extractionState": "manual",
       "localizations": {
@@ -125916,59 +126711,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "您的数据（免费）"
-          }
-        }
-      }
-    },
-    "ledger.tank": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tank: %1$@ L"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tanque: %1$@ L"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Depósito: %1$@ L"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tank: %1$@ L"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réservoir : %1$@ L"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "燃料タンク：%1$@ L"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Бак: %1$@ л"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "油箱：%1$@ L"
           }
         }
       }

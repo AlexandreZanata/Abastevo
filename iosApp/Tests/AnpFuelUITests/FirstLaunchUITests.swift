@@ -27,8 +27,8 @@ final class FirstLaunchUITests: XCTestCase {
         // One unreachable page fails the test but still lets the others be captured.
         continueAfterFailure = true
         let app = try launch(language: "pt-BR", prefix: "dados", textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"])
-        let hero = app.staticTexts[text("android.home_hero_title")]
-        XCTAssertTrue(hero.waitForExistence(timeout: 30), "Terms and setup are already done with the invented data")
+        let savings = app.buttons[text("android.home_savings_action")]
+        XCTAssertTrue(savings.waitForExistence(timeout: 30), "Terms and setup are already done with the invented data")
         dismissSystemAlert()
         captureWithScroll(app, "explore", parts: 3)
         visit("android.nav_stations", name: "stations", in: app) {
@@ -41,7 +41,14 @@ final class FirstLaunchUITests: XCTestCase {
             back(in: app)
         }
         visit("android.nav_history", name: "history", in: app)
-        visit("android.nav_vehicles", name: "vehicles", in: app)
+        visit("android.nav_vehicles", name: "vehicles", in: app) {
+            let records = app.buttons[text("android.ledger_entries_title")].firstMatch
+            reach(records, in: app)
+            records.tap()
+            XCTAssertTrue(app.buttons[text("android.monthly_open")].waitForExistence(timeout: 10))
+            capture(app, "vehicle-records")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
         visit("android.nav_settings", name: "settings", in: app, parts: 3)
         visit("android.nav_location", name: "city", in: app) {
             let state = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mato Grosso,")).firstMatch

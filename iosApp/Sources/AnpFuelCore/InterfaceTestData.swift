@@ -89,7 +89,7 @@ public enum InterfaceTestData {
 
     private static func average(_ product: FuelProduct, _ mean: Int64, _ low: Int64, _ high: Int64) -> AnpMunicipalityAverage {
         AnpMunicipalityAverage(
-            state: .MT, municipality: "SORRISO", product: product, stationCount: 3, unit: "R$/l",
+            state: .MT, municipality: "SORRISO", product: product, stationCount: 8, unit: "R$/l",
             averageMilli: mean, minimumMilli: low, maximumMilli: high
         )
     }

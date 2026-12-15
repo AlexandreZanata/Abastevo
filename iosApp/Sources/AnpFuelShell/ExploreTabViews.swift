@@ -11,7 +11,7 @@ public struct ExploreRootView: View {
     }
 }
 
-/// Same order as Android's Explorar: hero, benefits, price source, one card per fuel, map, shortcuts.
+/// Same order as Android's Explorar: tank or city difference, hero, benefits, price source, one card per fuel, map, shortcuts.
 @MainActor
 private struct ExploreHome: View {
     @ObservedObject var viewModel: AppStateViewModel
@@ -44,9 +44,21 @@ private struct ExploreHome: View {
                     if !communitySelected, anp.hasHomeStatus {
                         AnpSyncStatusView(anp: anp)
                     }
+                    // The driver's own tank leads; without a vehicle, the city's difference does.
                     if hasVehicle {
                         VehicleTankCarousel(app: viewModel, survey: anp)
-                    } else if !needsSetup {
+                    }
+                    if !communitySelected, let week = anp.displayWeek, let city = viewModel.selectedMunicipality,
+                       let saving = CitySavingsRule.saving(anp.cityAverages) {
+                        HomeSavingsCard(
+                            saving: saving, parity: CitySavingsRule.ethanolParity(anp.cityAverages),
+                            week: AnpWeekText.compact(week), city: "\(city.name), \(city.state.rawValue)"
+                        ) {
+                            viewModel.selectFuel(saving.product)
+                            viewModel.activeSheet = .stations
+                        }
+                    }
+                    if !hasVehicle, !needsSetup {
                         CommunityHeroCard { viewModel.activeSheet = .capturePrice }
                     }
                     if !benefitsDismissed, !needsSetup {
@@ -167,6 +179,86 @@ private struct ExploreHome: View {
             PillButton(title: String(localized: "android.nav_vehicles"), icon: "directions_car_outlined") { viewModel.activeSheet = .vehiclesLedger }
             PillButton(title: String(localized: "android.nav_settings"), icon: "settings_outlined") { viewModel.activeSheet = .settings }
         }
+    }
+}
+
+/// B-BR-HOME-SAVINGS-01: what choosing the station changes in this city, before any account or vehicle.
+private struct HomeSavingsCard: View {
+    @Environment(\.colorScheme) private var scheme
+    let saving: CitySaving
+    let parity: EthanolParity?
+    let week: String
+    let city: String
+    let viewStations: () -> Void
+
+    private var lowest: String { AnpPriceRounding.formatBrl(milli: saving.lowestMilli, locale: .current) }
+    private var average: String { AnpPriceRounding.formatBrl(milli: saving.averageMilli, locale: .current) }
+    private var amount: String { AnpPriceRounding.formatBrl(milli: saving.amountMilli, locale: .current) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(String(
+                        format: String(localized: "android.home_savings_overline"), saving.product.localizedName, saving.litres
+                    ))
+                    .font(.labelMedium)
+                    .foregroundStyle(AbastevoTheme.chromeMuted)
+                    Text(String(format: String(localized: "android.home_savings_amount"), amount)).font(.headlineMedium)
+                    Text(String(format: String(localized: "android.home_savings_detail"), lowest, average)).font(.bodyMedium)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                ShareLink(item: shareText) {
+                    AbIcon("share", size: 20)
+                        .frame(width: 48, height: 48)
+                        .background(AbastevoTheme.chromeControl, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "android.home_savings_share"))
+            }
+            if let parity {
+                Rectangle().fill(AbastevoTheme.chromeMuted.opacity(0.35)).frame(height: 1)
+                HStack(spacing: 12) {
+                    FuelIcon(.ethanol, size: 28)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(String(format: String(localized: "android.home_savings_ethanol_ratio"), parity.wholePercent))
+                            .font(.titleSmall)
+                        Text(String(format: comparison(parity.position)))
+                            .font(.bodySmall)
+                            .foregroundStyle(AbastevoTheme.chromeMuted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Button(action: viewStations) {
+                Text(String(localized: "android.home_savings_action")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.abastevoOnHero)
+            Text(String(format: String(localized: "android.home_savings_source"), week))
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.chromeMuted)
+        }
+        .foregroundStyle(.white)
+        .padding(16)
+        .background(AbastevoTheme.hero(scheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func comparison(_ position: EthanolParityPosition) -> String {
+        switch position {
+        case .below: return String(localized: "android.home_savings_ethanol_below")
+        case .even: return String(localized: "android.home_savings_ethanol_even")
+        case .above: return String(localized: "android.home_savings_ethanol_above")
+        }
+    }
+
+    /// The same figures with their source and week. No account, position or vehicle goes along.
+    private var shareText: String {
+        String(
+            format: String(localized: "android.home_savings_share_text"),
+            saving.product.localizedName, city, lowest, average, amount, saving.litres, week, ForumPublicPost.publicHome
+        )
     }
 }
 

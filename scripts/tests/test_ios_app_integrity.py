@@ -426,10 +426,12 @@ class IosAppIntegrityTests(unittest.TestCase):
             editor,
             r'Text\(\s*String\(localized:\s*"ledger\.select_vehicle"[^\n]*\)\)\s*\.tag\(nil as String\?\)',
         )
-        # A new entry has no vehicle unless the driver hub passes the one in use there.
+        # A new entry has no vehicle unless the driver hub or one vehicle's records pass theirs.
         self.assertIn("self._ledgerVehicleId = State(initialValue: existing?.vehicleId ?? vehicleId)", editor)
         self.assertIn("vehicleId: String? = nil", editor)
-        self.assertNotIn("existing: nil, vehicleId:", views)
+        records = views.split("private struct VehicleRecordsView: View {", 1)[1].split("private struct AllLedgerRecordsView", 1)[0]
+        self.assertEqual(records.count("existing: nil, vehicleId: vehicle.id"), 1)
+        self.assertEqual(views.count("existing: nil, vehicleId:"), 1)
         hub = profile.split("public struct DriverHubSheetView: View {", 1)[1].split("private struct DriverAccessCard", 1)[0]
         self.assertIn("vehicles.count == 1 ? vehicles.first : vehicles.first { $0.id == chosenVehicleId }", hub)
         self.assertEqual(hub.count("existing: nil, vehicleId: vehicle.id"), 2)

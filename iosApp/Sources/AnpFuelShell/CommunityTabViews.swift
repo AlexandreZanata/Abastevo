@@ -36,6 +36,14 @@ public struct CommunityRootView: View {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     contributeCard
                     forumCard
+                    Button { viewModel.activeSheet = .driverRanking } label: {
+                        HStack(spacing: 8) {
+                            AbIcon("emoji_events_outlined", size: 20)
+                            Text(String(localized: "android.drivers_ranking"))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.abastevoOutlined)
                     feedHeading
                     sortMenu
                     FuelSelectorMenu(selected: viewModel.snapshot.selectedFuel) { viewModel.selectFuel($0) }

@@ -119,10 +119,7 @@ public struct ProfileRootView: View {
                     tool("history", String(localized: "android.profile_tool_history_title"), String(localized: "android.profile_tool_history_subtitle"), .priceHistory)
                 }
                 tool("local_gas_station", String(localized: "android.profile_tool_stations_title"), String(localized: "android.profile_tool_stations_subtitle"), .stations)
-                tool("ev_station", String(localized: "ev.catalog.title"), nil, .evExplore)
-                tool("route_outlined", String(localized: "ev.trip.title"), nil, .evTripPlanner)
                 tool("calendar_month", String(localized: "android.profile_tool_week_picker_title"), String(localized: "android.profile_tool_week_picker_subtitle"), .weekPicker)
-                tool("emoji_events_outlined", String(localized: "android.drivers_ranking"), nil, .driverRanking)
                 if signedIn {
                     tool("person_outlined", String(localized: "android.profile_action_manage_account"), String(localized: "android.profile_signed_in_title"), .accountManagement)
                 }
@@ -140,7 +137,7 @@ public struct ProfileRootView: View {
     }
 
     @ViewBuilder
-    private func tool(_ icon: String, _ title: String, _ subtitle: String?, _ destination: AppModalSheet) -> some View {
+    private func tool(_ icon: String, _ title: String, _ subtitle: String, _ destination: AppModalSheet) -> some View {
         ToolRow(icon: icon, title: title, subtitle: subtitle) { viewModel.activeSheet = destination }
         RowDivider()
     }

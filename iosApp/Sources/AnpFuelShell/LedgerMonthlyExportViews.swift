@@ -15,15 +15,25 @@ struct LedgerEstimateEditor: View {
     @State private var configured: LedgerEstimatedEfficiency?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(String(localized: "android.ledger_entry_estimate_label")).font(.titleSmall)
-            if let configured {
-                let value = configured.formatted(locale: .current)
-                Text(String(localized: "android.ledger_entry_estimate_saved", defaultValue: "Using \(value) km/L for estimates"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                TonalBadge(icon: "speed")
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(String(localized: "android.ledger_entry_estimate_label")).font(.titleSmall)
+                    if let configured {
+                        let value = configured.formatted(locale: .current)
+                        Text(String(localized: "android.ledger_entry_estimate_saved", defaultValue: "Using \(value) km/L for estimates"))
+                            .font(.bodySmall)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if configured != nil {
+                    Button(String(localized: "android.ledger_entry_estimate_clear"), action: clear)
+                        .buttonStyle(.borderless)
+                }
             }
-            HStack {
+            HStack(spacing: 8) {
                 TextField(
                     String(localized: "android.ledger_entry_estimate_label"),
                     text: $input,
@@ -33,13 +43,10 @@ struct LedgerEstimateEditor: View {
                 .keyboardType(.decimalPad)
                 #endif
                 .onChange(of: input) { _, _ in errorText = nil }
-                Button(String(localized: "android.vehicle_save"), action: save)
+                Button(action: save) { IconBadge(icon: "check", size: 44) }
                     .buttonStyle(.borderless)
                     .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if configured != nil {
-                    Button(String(localized: "android.ledger_entry_estimate_clear"), action: clear)
-                        .buttonStyle(.borderless)
-                }
+                    .accessibilityLabel(String(localized: "android.vehicle_save"))
             }
             if let errorText {
                 Text(errorText).font(.bodySmall).foregroundStyle(.secondary)

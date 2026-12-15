@@ -623,6 +623,7 @@ private struct MapFiltersSheet: View {
                     RowDivider()
                     FlowRow {
                         PillButton(title: String(localized: "map.saved"), icon: "bookmark_border") { leave(for: .savedPlaces) }
+                        PillButton(title: String(localized: "ev.catalog.title"), icon: "ev_station") { leave(for: .evExplore) }
                         PillButton(title: String(localized: "map.ev_route"), icon: "route_outlined") { leave(for: .evTripPlanner) }
                     }
                 }
