@@ -227,6 +227,9 @@ form .button-primary { width: 100%; }
 #stock-entry :where(select,input:not([type=checkbox])) { max-width: 100%; width: 100%; }
 #stock-entry button { margin-block-start: .75rem; }
 #stock-status:empty, #stock-ledger:empty { display: none; }
+#support-list article { display: grid; gap: .5rem; padding-block: 1.25rem; border-block-start: 1px solid var(--line); margin-block-start: 1rem; }
+#support-list article > * { margin: 0; }
+#support-list .state-actions { margin-top: .75rem; }
 #intel-activation { margin-block: 1.5rem; }
 #intel-activation dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
 #intel-activation dl div { min-width: 0; padding-block: .75rem; border-block-start: 1px solid var(--line); }

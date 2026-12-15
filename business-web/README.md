@@ -116,6 +116,7 @@ python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playw
 (cd business-web && npm run build && python3 tests/tripreviews.py)
 (cd business-web && npm run build && python3 tests/missionboard.py)   # synthetic routes
 (cd business-web && npm run build && python3 tests/checkpanel.py)     # synthetic routes
+(cd admin-web && npm run build) && python3 business-web/tests/supportaccess.py   # both panels, real API
 ```
 
 `browser.py` migrates only the explicit disposable database, runs the API as a
@@ -127,6 +128,8 @@ preferences, then restores the organization for the next test. The card
 flow uses an approved source account scoped to the disposable database.
 It verifies two confirmations retain one line and create no new expense,
 including a check that the disabled integration refuses further previews.
+`supportaccess.py` signs in to this panel and to the admin panel in separate
+sessions and applies the SQL of the support runbook as written.
 The default run checks the export queue, exact audit filters and refusals
 for a driver, a different organization and a file still being prepared.
 To exercise the real worker and private downloads too, set

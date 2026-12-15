@@ -9729,3 +9729,28 @@ operator path; it does not enable anything by itself.
   each cost gets its own receipt. A valid link names one immutable cost
   origin even after a retry or an expense correction. No reference leaves
   the ordinary independent expense and fueling paths unchanged.
+
+### Company-approved help with card import exceptions (JRN-13)
+
+- **B-BR-EMP-634 — Consent applies to one operator and one statement.**
+  The restricted operator must bind an active `support_agent` assignment to
+  the exact admin session and organization. The ordinary runtime cannot
+  provision that binding. A fresh admin request names only
+  `FUEL_CARD_IMPORT` and a two-hour duration. An active company with an
+  organization-wide `back.support.approve` member may deny the request or
+  approve one confirmed statement batch containing unmatched rows. A fresh
+  company decision can end access early. Every read checks the same live
+  admin session, staff assignment, binding, organization and unexpired
+  consent. Both audits must commit before any diagnostic leaves the service.
+  Only counts of linked and unmatched rows leave the company boundary.
+  Source identifiers, amounts, CSV data, credentials, documents, locations
+  and other batches remain outside the grant.
+- **BUC-EMP-345 — Inspect the exceptions of a synthetic card import.**
+  An operator requests help for the organization that reported a failed
+  reconciliation. An authorized company member compares the reference,
+  selects the specific batch and approves. The support agent can see the
+  number of rows requiring review. The company can see when access occurred
+  and revoke consent immediately. The end of the window is exclusive.
+  A different operator, a replacement session, concurrent denial, revocation,
+  audit failure and replay of an earlier diagnostic cannot release results.
+  A malformed file rejected before a batch exists remains outside this flow.

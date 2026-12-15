@@ -62,6 +62,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"exp.expense.read", "/expenses/mine/list", false, false},
 	{"exp.expense.record", "/expenses/{expense_id}/mine/resubmit", false, true},
 	{"exp.expense.review", "/expenses/review/list", false, false},
+	{"back.support.approve", "/support/list", false, false},
 	{"budg.budget.manage", "/budgets/lines/list", false, false},
 	{"fin.period.close", "/finance/periods/list", false, false},
 	{"fin.period.reopen", "/finance/periods/{period}/reopen", true, true},
@@ -267,6 +268,8 @@ func matrixPrivateState(t *testing.T, fx deviceFixtureState) string {
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_expenses x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,expense_id,sequence) FROM org_expense_review_entries x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_budget_lines x),
+ (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,request_id,revision) FROM org_support_events x),
+ (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_support_operator_grants x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_role_assignments x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,employee_id) FROM org_employee_profiles x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,revision) FROM org_settings_versions x),
@@ -736,7 +739,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 			}
 		})
 	}
-	if exercised != 590 || allowed != 236 || denied != 354 {
+	if exercised != 600 || allowed != 238 || denied != 362 {
 		t.Fatal("runtime matrix coverage drift", exercised, allowed, denied)
 	}
 	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 25 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant covers no organization-level representative nor another unit's asset", exercised, allowed, denied)

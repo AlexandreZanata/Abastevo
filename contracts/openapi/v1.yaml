@@ -14998,6 +14998,117 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/support/decide:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseSupportDecide
+      summary: Approve one import batch, deny support or end access
+      description: A fresh company approver chooses the exact batch for APPROVE. DENY and END omit the batch. The server rechecks the binding and consent revision.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: back.support.approve
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseSupportDecideRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000000314
+              request_id: 7b0e2a54-0000-4000-8000-000000000315
+              revision: 1
+              decision: DENY
+      responses:
+        '200':
+          description: Committed consent revision or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseSupportDecideResponse'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/support/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseSupportList
+      summary: Review support windows and import exceptions
+      description: Organization-wide support approvers read the 100 latest requests and up to 100 confirmed card batches with unresolved lines.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: back.support.approve
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseSupportListRequest'
+            example: {}
+      responses:
+        '200':
+          description: Current windows, access counts and company-only batch references.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseSupportListResponse'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/budgets/lines/create:
     post:
       tags:
@@ -16660,6 +16771,274 @@ paths:
                   data_mode: SYNTHETIC
                   operation_id: 7b0e2a54-0000-4000-8000-000000002001
                 replayed: false
+  /v1/admin/organizations/{org_id}/support/read:
+    post:
+      tags:
+      - admin
+      operationId: adminSupportRead
+      summary: Read approved reconciliation counts
+      description: Checks the current admin session, live support assignment and binding, exact consent and expiry. Every successful diagnostic is audited. Submit a new Idempotency-Key for each read. Reusing a receipt cannot retrieve diagnostic content.
+      security:
+      - AdminSessionCookie: []
+      x-abastevo-organization-operator:
+        action: admin.support.view
+        cookie: true
+        csrf: true
+        fresh: false
+        require_revision: true
+        require_reason: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSupportRead'
+            example:
+              schema_version: 1
+              revision: 2
+              category: FUEL_CARD_IMPORT
+              duration_minutes: 120
+              reason: CARD_IMPORT_EXCEPTIONS
+              request_id: 7b0e2a54-0000-4000-8000-000000000315
+      responses:
+        '400':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '200':
+          description: Read approved reconciliation counts.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSupportDiagnostic'
+              example:
+                request_id: 7b0e2a54-0000-4000-8000-000000000315
+                category: FUEL_CARD_IMPORT
+                total: 3
+                linked: 2
+                unmatched: 1
+                expires_at: '2026-12-15T03:00:00Z'
+  /v1/admin/organizations/{org_id}/support/request:
+    post:
+      tags:
+      - admin
+      operationId: adminSupportRequest
+      summary: Request a two-hour card import diagnosis
+      description: Requires a fresh administrative session explicitly bound to an active support agent and organization. Its operation identifier becomes the request reference. No company data is released.
+      security:
+      - AdminSessionCookie: []
+      x-abastevo-organization-operator:
+        action: admin.support.request
+        cookie: true
+        csrf: true
+        fresh: true
+        require_revision: true
+        require_reason: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSupportRequest'
+            example:
+              schema_version: 1
+              revision: 1
+              category: FUEL_CARD_IMPORT
+              duration_minutes: 120
+              reason: CARD_IMPORT_EXCEPTIONS
+      responses:
+        '400':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '200':
+          description: Request a two-hour card import diagnosis.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSupportAcknowledgement'
+              example:
+                request_id: 7b0e2a54-0000-4000-8000-000000000315
   /v1/admin/organizations/{org_id}/suspend:
     post:
       tags:
@@ -50970,6 +51349,113 @@ components:
         company_centavos:
           type: string
           pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+    EnterpriseSupportListRequest:
+      type: object
+      additionalProperties: false
+      properties: {}
+    EnterpriseSupportListResponse:
+      type: object
+      additionalProperties: false
+      required: [items, batches, category, duration_minutes, data_mode]
+      properties:
+        data_mode: {type: string, enum: [SYNTHETIC]}
+        category: {type: string, enum: [FUEL_CARD_IMPORT]}
+        duration_minutes: {type: integer, enum: [120]}
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [request_id, revision, state, expires_at, views]
+            properties:
+              request_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              revision: {type: integer, minimum: 1, maximum: 3}
+              state: {type: string, enum: [REQUESTED, APPROVED, ACTIVE, DENIED, ENDED, EXPIRED]}
+              expires_at: {type: string, format: date-time}
+              batch_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              views: {type: integer, minimum: 0}
+        batches:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [batch_id, total, unmatched, confirmed_at]
+            properties:
+              batch_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              total: {type: integer, minimum: 1}
+              unmatched: {type: integer, minimum: 1}
+              confirmed_at: {type: string, format: date-time}
+    EnterpriseSupportDecideRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, request_id, revision, decision]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        request_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, minimum: 1, maximum: 2}
+        decision: {type: string, enum: [APPROVE, DENY, END]}
+        batch_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+    EnterpriseSupportDecideResponse:
+      type: object
+      additionalProperties: false
+      required: [request_id, revision, decision, replayed, data_mode]
+      properties:
+        request_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, minimum: 2, maximum: 3}
+        decision: {type: string, enum: [APPROVE, DENY, END]}
+        replayed: {type: boolean}
+        data_mode: {type: string, enum: [SYNTHETIC]}
+    AdminSupportRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, revision, category, duration_minutes, reason]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        revision: {type: integer, enum: [1]}
+        category: {type: string, enum: [FUEL_CARD_IMPORT]}
+        duration_minutes: {type: integer, enum: [120]}
+        reason: {type: string, enum: [CARD_IMPORT_EXCEPTIONS]}
+    AdminSupportAcknowledgement:
+      type: object
+      additionalProperties: false
+      required: [request_id]
+      properties:
+        request_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+    AdminSupportRead:
+      type: object
+      additionalProperties: false
+      required: [schema_version, revision, request_id, category, duration_minutes, reason]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        revision: {type: integer, enum: [2]}
+        request_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category: {type: string, enum: [FUEL_CARD_IMPORT]}
+        duration_minutes: {type: integer, enum: [120]}
+        reason: {type: string, enum: [CARD_IMPORT_EXCEPTIONS]}
+    AdminSupportDiagnostic:
+      type: object
+      additionalProperties: false
+      required: [request_id, category, total, linked, unmatched, expires_at]
+      properties:
+        request_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category: {type: string, enum: [FUEL_CARD_IMPORT]}
+        total: {type: integer, minimum: 1}
+        linked: {type: integer, minimum: 0}
+        unmatched: {type: integer, minimum: 1}
+        expires_at: {type: string, format: date-time}
     EnterpriseBudgetLineListRequest:
       type: object
       additionalProperties: false

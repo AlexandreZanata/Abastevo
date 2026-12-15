@@ -81,10 +81,12 @@
   },
   {
    "permission": "back.support.approve",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Platform support-session approval routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/support/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/support/decide",
+    "POST /v1/orgs/{org_id}/support/list"
+   ]
   },
   {
    "permission": "budg.budget.manage",

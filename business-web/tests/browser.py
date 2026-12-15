@@ -32,6 +32,7 @@ from playwright.sync_api import Error as PlaywrightError, sync_playwright, expec
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "business-web/dist"
+ADMIN_DIST = ROOT / "admin-web/dist"
 CONTROL_DSN = os.environ.get("ANPFUEL_TEST_DATABASE_URL", "")
 EXPORT_STORAGE = os.environ.get('EMP_EXPORT_BROWSER') == '1'
 _SYNTHETIC_CLIENTS = itertools.count(1)
@@ -140,7 +141,8 @@ def export_worker(temp, env):
                 raise AssertionError("Local export worker failed to run cleanly")
 
 
-def run(dsn):
+def run(dsn, checks=None, admin_hash=""):
+    """With an admin key digest, the same proxy also answers as the admin host."""
     if not urlparse(dsn).path.removeprefix("/").startswith("emp_web_browser_"):
         raise AssertionError("Browser acceptance requires its newly created owned database")
     api_port = free_port()
@@ -190,14 +192,18 @@ def run(dsn):
             else:
                 path = self.path.split("?", 1)[0]
                 local = path.removeprefix("/empresas/")
-                if self.path.startswith("/empresas/") and ".." not in local and "%" not in local:
-                    if path == "/empresas/criar/" or re.fullmatch(r"/empresas/organizacoes/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/(?:configuracao/)?", path):
-                        target = DIST / "index.html"
+                administration = bool(admin_hash) and self.headers.get("Host", "").startswith("admin.localhost:")
+                if administration:
+                    local = path.removeprefix("/admin/")
+                root = ADMIN_DIST if administration else DIST
+                if self.path.startswith("/admin/" if administration else "/empresas/") and ".." not in local and "%" not in local:
+                    if not administration and path == "/empresas/criar/" or re.fullmatch(r"/empresas/organizacoes/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/(?:configuracao/)?", path):
+                        target = root / "index.html"
                     else:
-                        target = DIST / (local + "index.html" if local.endswith("/") or local == "" else local)
+                        target = root / (local + "index.html" if local.endswith("/") or local == "" else local)
                 else:
-                    target = DIST / "__absent__"
-                raw = target.read_bytes() if target.is_file() else (DIST / "404.html").read_bytes()
+                    target = root / "__absent__"
+                raw = target.read_bytes() if target.is_file() else (root / "404.html").read_bytes()
                 self.send_response(200 if target.is_file() else 404)
                 self.send_header("Content-Type", mimetypes.guess_type(str(target))[0] or "text/html")
                 self.send_header("Cache-Control", "no-store")
@@ -239,6 +245,8 @@ def run(dsn):
                    # creation names its own client so the per-client creation
                    # allowance (5/hour) bills distinct clients, as behind Caddy.
                    ANPFUEL_TRUSTED_PROXIES="127.0.0.1/32")
+        if admin_hash:
+            env.update(ANPFUEL_ADMIN_KEY_SHA256=admin_hash, ANPFUEL_ADMIN_ORIGIN=origin.replace("//localhost", "//admin.localhost"))
         subprocess.run(["go", "run", "./cmd/migrate"], cwd=ROOT / "backend", env=env,
                        check=True, stdout=subprocess.DEVNULL)
         subprocess.run(["go", "build", "-o", str(temp / "api"), "./cmd/api"], cwd=ROOT / "backend", env=env, check=True)
@@ -267,7 +275,7 @@ def run(dsn):
                         raise AssertionError("Local disposable API did not become ready" + (": " + ", ".join(sorted(set(details))) if details else ""))
                     time.sleep(.1)
                 with export_worker(temp, env):
-                    browser_checks(origin, dsn)
+                    (checks or browser_checks)(origin, dsn)
             finally:
                 api.terminate()
                 if api.wait(timeout=15) != 0:

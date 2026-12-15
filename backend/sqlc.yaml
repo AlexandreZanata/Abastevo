@@ -1082,3 +1082,23 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+
+  - engine: postgresql
+    queries: db/queries/orgsupport
+    schema:
+      - db/migrations/000004_identity.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000140_admin_sessions_audit.sql
+      - db/migrations/000143_staff_roles.sql
+      - db/migrations/000165_org_audit_events.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000172_organization_onboarding.sql
+      - db/migrations/000277_organization_fuel_card_statements.sql
+      - db/migrations/000314_organization_import_support.sql
+    gen:
+      go:
+        package: orgsupport
+        out: db/queries/orgsupport
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
