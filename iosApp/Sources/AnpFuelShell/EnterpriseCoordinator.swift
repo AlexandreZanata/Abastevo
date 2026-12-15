@@ -1438,7 +1438,8 @@ public final class EnterpriseCoordinator: ObservableObject {
                 clearTripField()
                 mutate(current.partition) { $0.locked = true }
                 active = EnterpriseActiveCompany(partition: current.partition, summary: current.summary, employeeId: current.employeeId,
-                                                 enrollment: outcome.enrollment, confirmedAtMillis: Self.nowMillis(), locked: true)
+                                                 enrollment: outcome.enrollment, confirmedAtMillis: Self.nowMillis(),
+                                                 statusObservedAtMillis: current.statusObservedAtMillis, locked: true)
                 notice = String(localized: "enterprise.custody.locked_retained")
             case .erase:
                 cancelMissionRefresh()
