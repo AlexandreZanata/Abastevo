@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.location
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -122,6 +123,7 @@ internal fun LocationPickerContent(
 ) {
     val step = uiState.step
     val showBackToStates = step is LocationPickerStep.MunicipalityList
+    BackHandler(enabled = showBackToStates, onBack = onBackToStates)
 
     AnpScaffold(
         modifier = modifier.fillMaxSize(),

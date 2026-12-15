@@ -7,5 +7,19 @@
     <string name="onboarding_community_body">Ajude outros motoristas a comparar preços reais. De um lugar público e seguro, fotografe só o painel. Confira se os valores estão legíveis e informe a condição de pagamento. Nunca invente preços.</string>
     <string name="onboarding_premium_title">Mais de um veículo?</string>
     <string name="onboarding_premium_body">O primeiro veículo é grátis. Com o Premium opcional, acompanhe até 3 veículos neste aparelho. Consulte os planos em Perfil.</string>
-    <string name="onboarding_week_body">Por padrão, o app baixa a pesquisa mais recente da ANP. Escolha outra semana pelo calendário ou sincronize depois na tela inicial.</string>
+    <string name="onboarding_week_body">Escolha a semana da pesquisa da ANP e depois a cidade. Você pode mudar as duas na tela inicial.</string>
+    <string name="onboarding_setup_week">Qual semana você quer consultar?</string>
+    <string name="onboarding_setup_week_hint">A ANP publica os preços por semana. Comece pela pesquisa mais recente ou escolha outra data.</string>
+    <string name="onboarding_setup_latest">Mais recente</string>
+    <string name="onboarding_setup_older">Ver semanas anteriores</string>
+    <string name="onboarding_setup_close">Ocultar semanas anteriores</string>
+    <string name="onboarding_setup_use_week">Usar esta semana</string>
+    <string name="onboarding_setup_city">Onde você abastece?</string>
+    <string name="onboarding_setup_city_hint">Escolha sua cidade para comparar os preços dos postos. Se preferir, use a localização do aparelho.</string>
+    <string name="onboarding_setup_manual">Escolher minha cidade</string>
+    <string name="onboarding_setup_import">Preparando os preços de %1$s…</string>
+    <string name="onboarding_setup_empty">Não há semanas disponíveis no momento.</string>
+    <string name="onboarding_setup_week_done">Pesquisa da ANP</string>
+    <string name="onboarding_setup_step_week">Semana</string>
+    <string name="onboarding_setup_step_city">Cidade</string>
 </resources>

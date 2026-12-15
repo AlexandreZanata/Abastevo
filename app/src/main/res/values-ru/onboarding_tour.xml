@@ -7,5 +7,19 @@
     <string name="onboarding_community_body">Помогите другим водителям сравнить реальные цены. Из безопасного общественного места сфотографируйте только табло. Проверьте, что цены читаются, и укажите условия оплаты. Не придумывайте цены.</string>
     <string name="onboarding_premium_title">Несколько машин?</string>
     <string name="onboarding_premium_body">Первая машина бесплатна. С необязательной подпиской Premium на этом устройстве можно вести учёт до 3 машин. Тарифы доступны в профиле.</string>
-    <string name="onboarding_week_body">По умолчанию загружается последний обзор ANP. Выберите другую неделю в календаре или выполните синхронизацию позже на главном экране.</string>
+    <string name="onboarding_week_body">Выберите неделю обзора ANP, а затем город. Оба параметра можно изменить на главном экране.</string>
+    <string name="onboarding_setup_week">За какую неделю показать цены?</string>
+    <string name="onboarding_setup_week_hint">ANP публикует цены каждую неделю. Начните с последнего обзора или выберите другую дату.</string>
+    <string name="onboarding_setup_latest">Последняя</string>
+    <string name="onboarding_setup_older">Предыдущие недели</string>
+    <string name="onboarding_setup_close">Скрыть предыдущие недели</string>
+    <string name="onboarding_setup_use_week">Выбрать эту неделю</string>
+    <string name="onboarding_setup_city">Где вы заправляетесь?</string>
+    <string name="onboarding_setup_city_hint">Выберите город, чтобы сравнить цены на АЗС. Можно также использовать местоположение устройства.</string>
+    <string name="onboarding_setup_manual">Выбрать свой город</string>
+    <string name="onboarding_setup_import">Готовим данные о ценах (%1$s)…</string>
+    <string name="onboarding_setup_empty">Сейчас нет доступных недель.</string>
+    <string name="onboarding_setup_week_done">Обзор ANP</string>
+    <string name="onboarding_setup_step_week">Неделя</string>
+    <string name="onboarding_setup_step_city">Город</string>
 </resources>

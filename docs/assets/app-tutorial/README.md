@@ -69,8 +69,8 @@ Landing pages: `/como-usar/`, `/como-usar/conta-e-privacidade/`, `/termos/`, `/p
 | 03 | [`first-open/03-welcome.png`](first-open/03-welcome.png) | "Consultar preços" starts the weekly ANP and city flow without an account. "Conhecer o app" opens the optional tour. |
 | 04 | [`first-open/04-works-offline.png`](first-open/04-works-offline.png) | After the first sync the averages work without internet. |
 | 05 | [`first-open/05-community-rules.png`](first-open/05-community-rules.png) | Share legible prices from a safe public place. The next page explains the free first vehicle and optional Premium plan. |
-| 06 | [`first-open/06-choose-survey-week.png`](first-open/06-choose-survey-week.png) | "Começar" downloads the latest ANP survey by default. "Pular por enquanto" opens Home without syncing. |
-| 07 | [`first-open/07-find-city.png`](first-open/07-find-city.png) | Find the city once with the device location, or choose it manually. |
+| 06 | [`first-open/06-choose-survey-week.png`](first-open/06-choose-survey-week.png) | Confirm the most recent ANP survey by date or expand earlier weeks. "Pular por enquanto" opens Home without syncing. |
+| 07 | [`first-open/07-find-city.png`](first-open/07-find-city.png) | Check the imported week, then tap "Escolher minha cidade" or opt in to device location. |
 
 ### Choose the city
 

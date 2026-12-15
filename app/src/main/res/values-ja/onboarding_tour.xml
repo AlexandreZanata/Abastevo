@@ -7,5 +7,19 @@
     <string name="onboarding_community_body">正確な価格を共有して、ほかのドライバーの価格比較に役立てましょう。安全な公共の場所から価格表示板だけを撮影し、金額が読めることを確認して支払い条件を記入します。架空の価格を入力しないでください。</string>
     <string name="onboarding_premium_title">車を複数お持ちですか？</string>
     <string name="onboarding_premium_body">1 台目は無料です。任意の Premium プランでは、この端末で最大 3 台まで管理できます。プランはプロフィールで確認できます。</string>
-    <string name="onboarding_week_body">標準では ANP の最新調査をダウンロードします。カレンダーで別の週を選んだり、後でホームから同期したりできます。</string>
+    <string name="onboarding_week_body">ANP の調査週を選んでから、都市を選びます。どちらもホーム画面で変更できます。</string>
+    <string name="onboarding_setup_week">どの週の価格を確認しますか？</string>
+    <string name="onboarding_setup_week_hint">ANP は毎週価格を公表しています。最新の調査を確認するか、別の日付を選んでください。</string>
+    <string name="onboarding_setup_latest">最新</string>
+    <string name="onboarding_setup_older">過去の週を見る</string>
+    <string name="onboarding_setup_close">過去の週を隠す</string>
+    <string name="onboarding_setup_use_week">この週を選ぶ</string>
+    <string name="onboarding_setup_city">どこで給油しますか？</string>
+    <string name="onboarding_setup_city_hint">都市を選んで給油所の価格を比較しましょう。端末の位置情報も利用できます。</string>
+    <string name="onboarding_setup_manual">都市を選ぶ</string>
+    <string name="onboarding_setup_import">%1$s の価格を準備しています…</string>
+    <string name="onboarding_setup_empty">現在、選択できる週はありません。</string>
+    <string name="onboarding_setup_week_done">ANP の調査</string>
+    <string name="onboarding_setup_step_week">週</string>
+    <string name="onboarding_setup_step_city">都市</string>
 </resources>

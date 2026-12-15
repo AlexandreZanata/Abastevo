@@ -214,9 +214,11 @@ Shared enum values:
 
 ### BR-020 — Auto-Download Latest Survey Week
 **GIVEN** `autoDownloadLatestWeek` is enabled (default: `true`)  
-**WHEN** onboarding completes, app cold-starts, or background sync runs  
+**WHEN** the app cold-starts after onboarding or background sync runs\
 **THEN** discover the ANP catalog, set `activeSurveyWeek` to the newest entry, and trigger UC-001 for that week  
-**AND** skip the week picker unless the user disabled this preference
+**AND** skip the week picker unless the user disabled this preference.
+
+**On first setup**, recommend the latest dated survey and wait for an explicit choice. A confirmed earlier week takes precedence for that import. Keep the automatic update preference unchanged.
 
 **GIVEN** the user disabled `autoDownloadLatestWeek`  
 **WHEN** no `activeSurveyWeek` is set  

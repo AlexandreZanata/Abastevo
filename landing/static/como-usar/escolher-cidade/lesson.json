@@ -8,27 +8,28 @@
     {
       "stepId": "tu02-s1",
       "image": "/assets/app/first-open-07-find-city-720w.webp",
-      "imageSha256": "2d892499da53d86b51b05ee100f8f115e51bda694fc0aab94b4bd4613e615b79",
+      "imageSha256": "0d30a1d969899ad3fd4e7c3675bd1ffbe1f7410fbb94b3503eb95e6adaedbd64",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
-      "state": "Primeira abertura: pergunta sobre a cidade",
-      "prerequisite": "Termos aceitos e primeira pesquisa sincronizada.",
-      "instructionPtBr": "Depois da primeira sincronização, o app pergunta \"Encontrar sua cidade automaticamente?\". Use \"Usar minha localização\" para detectar a cidade uma vez ou toque em \"Escolher manualmente\" para escolher na lista.",
-      "controlLabelPtBr": "Escolher manualmente",
-      "expectedPtBr": "Com \"Escolher manualmente\", abre a tela \"Selecionar localização\" com a lista de estados.",
-      "recoveryPtBr": "Se você negar a permissão de localização, nada se perde: a escolha manual continua disponível.",
-      "altPtBr": "Tela “Encontrar sua cidade automaticamente?” com os botões “Usar minha localização” e “Escolher manualmente”.",
+      "state": "Escolha da cidade com a semana da ANP visível",
+      "prerequisite": "Semana da pesquisa da ANP confirmada em \"Usar esta semana\".",
+      "instructionPtBr": "Depois de tocar em \"Usar esta semana\", você verá a tela \"Onde você abastece?\" com a pesquisa da ANP escolhida. Toque em \"Escolher minha cidade\" ou, se preferir usar a localização do aparelho, em \"Usar minha localização\".",
+      "controlLabelPtBr": "Escolher minha cidade",
+      "expectedPtBr": "O botão \"Escolher minha cidade\" abre a tela \"Selecionar localização\" com a lista de estados.",
+      "recoveryPtBr": "Se o app não identificar sua cidade ou você negar a permissão de localização, escolha o estado e o município na lista.",
+      "altPtBr": "Tela “Onde você abastece?” com a semana da pesquisa da ANP selecionada e os botões “Escolher minha cidade” e “Usar minha localização”.",
       "target": {
-        "x": 54,
-        "y": 1170,
-        "width": 972,
+        "x": 34,
+        "y": 1034,
+        "width": 1012,
         "height": 142
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/LocationPromptStep.kt",
-        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt"
       ],
       "capturedAt": "2026-12-14",
       "privacyReviewed": true,
@@ -37,7 +38,7 @@
     {
       "stepId": "tu02-s2",
       "image": "/assets/app/choose-city-01-state-list-720w.webp",
-      "imageSha256": "7d5664069f9baa728ef095efdfab884599093705f06e6112106dd2a28e538447",
+      "imageSha256": "f4c4a31ebcaedab0367854d8820323e571ee9c955eff8ea69322d0788071487d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de estados",
@@ -48,24 +49,24 @@
       "recoveryPtBr": "A seta no topo volta para a tela anterior sem mudar a cidade.",
       "altPtBr": "Tela “Selecionar localização” com o botão “Usar localização atual”, o campo “Buscar estado” e a lista de estados começando por Acre e Alagoas.",
       "target": {
-        "x": 36,
-        "y": 246,
-        "width": 1006,
-        "height": 136
+        "x": 34,
+        "y": 290,
+        "width": 1012,
+        "height": 142
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu02-s3",
       "image": "/assets/app/choose-city-02-search-state-720w.webp",
-      "imageSha256": "e3a2a7a69ea975649b1168812b410a6d6577cfc2e6aa97f4913995562167d95e",
+      "imageSha256": "454c9fe6dfe821f800eca261f58376073fd751fb02018f59de81b2e912cc8767",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Busca de estado com texto digitado",
@@ -77,23 +78,23 @@
       "altPtBr": "Campo “Buscar estado” com o texto Sao digitado e a lista filtrada mostrando apenas São Paulo, SP.",
       "target": {
         "x": 34,
-        "y": 432,
+        "y": 458,
         "width": 1012,
-        "height": 170
+        "height": 190
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu02-s4",
       "image": "/assets/app/choose-city-03-municipality-list-720w.webp",
-      "imageSha256": "87dace86eeb1562b517581781ad21246913fa8e3d1f1e04ab6b9dea255324f5d",
+      "imageSha256": "5fd4e6a3edd53f25cd61c206b2094964b04306ba34974f80613ac7e1bd4988c8",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de municípios do estado",
@@ -104,10 +105,10 @@
       "recoveryPtBr": "Escolheu o estado errado? Volte com a seta e toque em outro.",
       "altPtBr": "Lista “Municípios em São Paulo” em ordem alfabética, com o campo “Buscar município” no topo.",
       "target": {
-        "x": 36,
-        "y": 266,
-        "width": 1008,
-        "height": 166
+        "x": 34,
+        "y": 290,
+        "width": 1012,
+        "height": 190
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -115,14 +116,14 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu02-s5",
       "image": "/assets/app/choose-city-04-search-municipality-720w.webp",
-      "imageSha256": "b0c4f6acac0613f294f00856338273f8f9013119bac7c6228042c6c8157143c8",
+      "imageSha256": "b86a60812a9c875b3ee5ed4bb3afb1f88966af3ac7546c9a35741b1aff3116b2",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Busca de município com resultado",
@@ -134,9 +135,9 @@
       "altPtBr": "Campo “Buscar município” com o texto sao paulo e o resultado SÃO PAULO na lista.",
       "target": {
         "x": 24,
-        "y": 632,
+        "y": 649,
         "width": 1032,
-        "height": 136
+        "height": 163
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -144,7 +145,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },

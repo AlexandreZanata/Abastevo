@@ -7,5 +7,19 @@
     <string name="onboarding_community_body">帮助其他司机比较真实价格。请在安全的公共场所仅拍摄价格牌，确保价格清晰可读，并注明付款条件。切勿编造价格。</string>
     <string name="onboarding_premium_title">有多辆车？</string>
     <string name="onboarding_premium_body">第一辆车免费。选择订阅 Premium 后，可在此设备上管理最多 3 辆车。请在个人资料中查看方案。</string>
-    <string name="onboarding_week_body">默认下载最新的 ANP 调查。您可以在日历中选择其他周，或稍后在首页同步。</string>
+    <string name="onboarding_week_body">先选择 ANP 调查的周次，再选择城市。您可以在首页更改这两项设置。</string>
+    <string name="onboarding_setup_week">您想查看哪一周的油价？</string>
+    <string name="onboarding_setup_week_hint">ANP 每周公布油价。您可以查看最新调查，也可以选择其他日期。</string>
+    <string name="onboarding_setup_latest">最新</string>
+    <string name="onboarding_setup_older">查看之前几周</string>
+    <string name="onboarding_setup_close">收起之前几周</string>
+    <string name="onboarding_setup_use_week">选择这一周</string>
+    <string name="onboarding_setup_city">您通常在哪里加油？</string>
+    <string name="onboarding_setup_city_hint">选择您所在的城市，比较各加油站的价格。您也可以使用设备定位。</string>
+    <string name="onboarding_setup_manual">选择我的城市</string>
+    <string name="onboarding_setup_import">正在准备%1$s的油价…</string>
+    <string name="onboarding_setup_empty">暂无可选周次。</string>
+    <string name="onboarding_setup_week_done">ANP 调查</string>
+    <string name="onboarding_setup_step_week">周次</string>
+    <string name="onboarding_setup_step_city">城市</string>
 </resources>

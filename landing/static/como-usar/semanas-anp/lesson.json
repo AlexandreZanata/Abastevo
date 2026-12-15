@@ -8,26 +8,27 @@
     {
       "stepId": "tu06-s1",
       "image": "/assets/app/first-open-06-choose-survey-week-720w.webp",
-      "imageSha256": "3b0ee6cf5860b1eec9d52cb1ebee424d2c9776313aa2c27aefef9b07754f59a1",
+      "imageSha256": "6a720d9ef8c0b43e899706f68d8034fa63290f48929a8979b1a803b78c6f3b9c",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
-      "state": "Primeira abertura: escolha da semana",
-      "prerequisite": "Termos aceitos; telas de boas-vindas em andamento.",
-      "instructionPtBr": "Na primeira tela, toque em \"Consultar preços\". Se preferir fazer o passeio, toque em \"Conhecer o app\" e depois em \"Começar\" na última etapa.",
-      "controlLabelPtBr": "Começar",
-      "expectedPtBr": "Por padrão, o app baixa a pesquisa mais recente da ANP. Se desativou o download automático, escolha uma semana na lista.",
-      "recoveryPtBr": "Para sincronizar mais tarde, toque em \"Pular\" e depois em \"Pular por enquanto\".",
-      "altPtBr": "Tela de boas-vindas “Escolha a semana de pesquisa” com os botões “Começar” e “Pular por enquanto”.",
+      "state": "Primeiro acesso com o catálogo de pesquisas da ANP disponível",
+      "prerequisite": "Termos aceitos e conexão com a internet para baixar a pesquisa.",
+      "instructionPtBr": "Na primeira tela, toque em \"Consultar preços\". Confira as datas e toque em \"Usar esta semana\". Para outra data, abra \"Ver semanas anteriores\", escolha o período e confirme em \"Baixar esta semana\".",
+      "controlLabelPtBr": "Usar esta semana",
+      "expectedPtBr": "Depois de baixar a pesquisa, o app mostra o período escolhido e pergunta \"Onde você abastece?\". Escolha sua cidade para ver os preços.",
+      "recoveryPtBr": "Se o download falhar, confira a data e toque em \"Tentar novamente\". Para consultar mais tarde, toque em \"Pular por enquanto\".",
+      "altPtBr": "Seleção da semana da ANP com a pesquisa mais recente em destaque e o botão “Ver semanas anteriores”.",
       "target": {
-        "x": 34,
-        "y": 1359,
-        "width": 1012,
+        "x": 76,
+        "y": 1082,
+        "width": 928,
         "height": 142
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
       "capturedAt": "2026-12-14",
@@ -37,7 +38,7 @@
     {
       "stepId": "tu06-s2",
       "image": "/assets/app/survey-weeks-01-open-week-picker-720w.webp",
-      "imageSha256": "4c0a2ece0b66f7f76258c43a118e5ccfe5ed1b94e5a8e59ead33ef231045d373",
+      "imageSha256": "4a67f420f9f1b7ee7acaf18f8bc065573f60eb0af0ff4e62b1e53e34e5fd98ea",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Painel de semanas aberto sobre a tela inicial",
@@ -48,9 +49,9 @@
       "recoveryPtBr": "Arraste o painel para baixo para fechar sem trocar de semana.",
       "altPtBr": "Tela inicial em Sorriso, MT, com o painel “Semana de pesquisa” aberto, o botão “Usar semana mais recente” e o resumo “Cada semana inclui”.",
       "target": {
-        "x": 612,
-        "y": 232,
-        "width": 420,
+        "x": 610,
+        "y": 278,
+        "width": 424,
         "height": 124
       },
       "availability": "Disponível",
@@ -62,7 +63,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-14",
       "privacyReviewed": true,
       "demoOnly": false
     },
