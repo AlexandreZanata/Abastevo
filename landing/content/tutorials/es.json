@@ -1,6 +1,7 @@
 {
   "lastmod": "2026-12-14",
   "common": {
+    "translationNote": "Traducción y revisión con IA. Prevalece el original en portugués.",
     "metaLabel": "Tutorial",
     "available": "Disponible",
     "planned": "Planificado",
@@ -519,10 +520,10 @@
         },
         "tu13-s3": {
           "title": "Iniciar sesión o crear cuenta gratuita",
-          "instruction": "La consulta de precios funciona sin cuenta. En “Perfil”, el “Modo invitado” ofrece “Entrar o crear una cuenta gratuita” para calificar, comentar y votar.",
+          "instruction": "Puedes consultar precios sin cuenta. En “Perfil”, toca “Entrar o crear una cuenta gratuita” para calificar, comentar y votar. También puedes abrir “Plan y beneficios Premium” para ver el límite de vehículos antes de iniciar sesión.",
           "expected": "El botón abre “Cuenta gratuita”.",
           "recovery": "Si ya tienes una cuenta, usa el mismo método de acceso que antes. Si vinculaste Google, toca “Continuar con Google” y elige la misma cuenta.",
-          "visual": "Perfil de invitado con botón de cuenta, panel del conductor, relatos privados y tema oscuro desactivado."
+          "visual": "Perfil en modo invitado con el botón “Entrar o crear una cuenta gratuita”. Debajo, la tarjeta “Plan y beneficios Premium” muestra el límite de tres vehículos en este dispositivo."
         },
         "tu13-s4": {
           "title": "Crear cuenta",

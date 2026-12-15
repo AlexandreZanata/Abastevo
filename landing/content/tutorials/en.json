@@ -1,6 +1,7 @@
 {
   "lastmod": "2026-12-14",
   "common": {
+    "translationNote": "Translated and reviewed with AI. The Portuguese original takes precedence.",
     "metaLabel": "App tutorial",
     "available": "Available",
     "planned": "Planned",
@@ -519,10 +520,10 @@
         },
         "tu13-s3": {
           "title": "Sign in or create a free account",
-          "instruction": "You can check prices without an account. In “Profile”, “Guest mode” offers “Sign in or create free account” so you can rate, comment and vote.",
+          "instruction": "You can check prices without an account. In “Profile”, tap “Sign in or create free account” to rate, comment and vote. You can also open “Premium plan and benefits” to see the vehicle limit before you sign in.",
           "expected": "The button opens “Free account”.",
           "recovery": "If you already have an account, use the same sign-in method as before. If you linked Google, tap “Continue with Google” and choose the same account.",
-          "visual": "Guest profile with the account button, Driver hub, private reports and Dark theme turned off."
+          "visual": "Profile in guest mode with the “Sign in or create free account” button. The “Premium plan and benefits” card below it shows a limit of three vehicles on this device."
         },
         "tu13-s4": {
           "title": "Create account",
