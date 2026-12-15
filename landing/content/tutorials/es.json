@@ -780,7 +780,7 @@
         "tu26-s4": {
           "title": "Vehículo guardado",
           "instruction": "Guarda el formulario. La lista muestra vehículo, combustible, capacidad y referencia de precio.",
-          "expected": "El ejemplo es Mi auto, gasolina regular (50 L) y “Estación más barata”. El icono de lista abre sus “Registros”.",
+          "expected": "El ejemplo es Mi auto, gasolina regular (50 L) y “Estación más barata”. El icono de lista abre sus “Registros”. Si tienes más de un vehículo, abre el “Centro del conductor” y elige el vehículo antes de registrar un gasto o iniciar un turno.",
           "recovery": "El icono de papelera elimina el vehículo tras una confirmación.",
           "visual": "Mi auto en Vehículos con gasolina regular, tanque de 50 L, referencia de estación más barata e iconos de registros y eliminación."
         },

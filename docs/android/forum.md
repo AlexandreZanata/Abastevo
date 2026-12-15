@@ -40,6 +40,13 @@ bottom-tab action keeps current `navigateToTabBase` semantics. External article
 opening returns to the same detail, not a new app root. No public deep links in
 baseline; add only if a verified distribution need and host contract exist.
 
+From the feed or detail, an explicit Share tap opens the Android system
+chooser. Keep the public title and nonblank excerpt in order. Attribute the
+text to the localized forum and include the same public homepage as Settings
+once, without inventing a post permalink. Do not append profile, station,
+account, location or campaign identifiers. Choosing a recipient and sending
+remain user actions.
+
 Use navigation-entry-scoped Hilt ViewModels, immutable StateFlow UiState and
 `collectAsStateWithLifecycle`. State distinguishes initial loading, refreshing,
 loading next page, empty, content, offline/stale, terminal error, cursor expiry,

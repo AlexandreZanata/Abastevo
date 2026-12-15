@@ -1300,9 +1300,9 @@
     <string name="driver_hub_status_offline_title">Connexion indisponible pour la vérification</string>
     <string name="driver_hub_status_offline_body">Vos données locales restent accessibles pour consultation, correction et exportation. Réessayez lorsque vous serez connecté.</string>
     <string name="driver_hub_status_lapsed_title">Abonnement inactif</string>
-    <string name="driver_hub_status_lapsed_body">La consultation, l’exportation et la correction des données conservées restent disponibles. Aucun paiement ne sera initié ici.</string>
+    <string name="driver_hub_status_lapsed_body">Le premier véhicule est gratuit. Avec Premium, suivez les dépenses de 3 véhicules au maximum sur cet appareil.</string>
     <string name="driver_hub_status_signed_out_title">Connectez-vous pour ouvrir cet espace</string>
-    <string name="driver_hub_status_signed_out_body">Cet espace utilise le propriétaire de la session. Les données d’un autre compte ne sont jamais affichées.</string>
+    <string name="driver_hub_status_signed_out_body">Connectez-vous pour vérifier votre abonnement et consulter les données de votre compte.</string>
     <string name="driver_hub_status_unavailable_title">Vérification indisponible</string>
     <string name="driver_hub_status_unavailable_body">Impossible de confirmer votre accès pour le moment. Vos données locales sont conservées ; réessayez.</string>
     <string name="driver_hub_retry">Réessayer</string>

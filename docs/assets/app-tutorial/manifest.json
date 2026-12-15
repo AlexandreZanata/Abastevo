@@ -1691,9 +1691,9 @@
             "emulatorArtifact": true,
             "notes": "Synthetic signed-in state rendered locally in the debug app on the tutorial emulator. No account, credentials or purchases."
           },
-          "sha256": "b3b73516d4bc63f6a09b228e31c50555761c9fc7222a73b92f4bde0276cb8008",
+          "sha256": "cd3e6d0eb8068a2b61dc7263a7ddd505988da9f7142a65ebe8a2027b81576435",
           "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "appSourceCommit": "7b2e7fa42c3bf5dad06f95de7eea5bab7fac4627"
         },
         {
           "file": "02-shift-and-earnings.png",
@@ -1713,7 +1713,8 @@
             "account": "signed-in",
             "knownIssue": "Shift and earnings labels are hard-coded Portuguese in DriverWorkScreen.kt (not string resources)."
           },
-          "sha256": "2f5b96c354d3bebbecd9604926168493a0c53b66477871bd5d90f053bb85ff8d"
+          "sha256": "74465b10e5df0d088aa73b2248d478bc249e7eee5ef660ffc7cfbc14fd86573a",
+          "appSourceCommit": "7b2e7fa42c3bf5dad06f95de7eea5bab7fac4627"
         }
       ]
     },
@@ -1740,6 +1741,7 @@
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumSocial.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
           ],
           "context": {
@@ -1790,7 +1792,8 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumSocial.kt"
           ],
           "context": {
             "city": "sorriso-mt",

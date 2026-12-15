@@ -229,7 +229,11 @@ function fakeDom(slug) {
   const errors = Object.fromEntries(names.map((n) => [n, el({ hidden: true })]));
   const result = el();
   const fallback = el();
-  const panel = el({ querySelector: (s) => (s === '[data-tool-result]' ? result : s === '[data-tool-fallback]' ? fallback : null) });
+  const sampleDate = el();
+  const sample = el({ hidden: true, querySelector: (s) => s === 'time' ? sampleDate : null });
+  const panel = el({ querySelector: (s) => ({
+    '[data-tool-result]': result, '[data-tool-fallback]': fallback, '[data-tool-sample]': sample,
+  })[s] ?? null });
   const listeners = {};
   const form = el({
     hidden: true,
@@ -237,12 +241,53 @@ function fakeDom(slug) {
     elements: { namedItem: (n) => fields[n] || null },
     querySelector: (s) => errors[/data-error-for="([^"]+)"/.exec(s)?.[1]] || null,
     closest: () => panel,
-    addEventListener: (type, fn) => { listeners[type] = fn; },
+    addEventListener: (type, fn) => {
+      const previous = listeners[type];
+      listeners[type] = (event) => { previous?.(event); fn(event); };
+    },
     ownerDocument: doc,
   });
   doc.querySelectorAll = () => [form];
-  return { doc, form, fields, errors, result, fallback, listeners };
+  return { doc, form, fields, errors, result, fallback, listeners, sample, sampleDate };
 }
+
+test('survey links prefill editable prices and show the date without sending edits', () => {
+  const dom = fakeDom('etanol-ou-gasolina');
+  tools.setupTools(dom.doc, '', '#medias=4250,6250,2026-10-17');
+  assert.equal(dom.fields.etanol.value, '4,250');
+  assert.equal(dom.fields.gasolina.value, '6,250');
+  assert.equal(dom.sample.hidden, false);
+  assert.equal(dom.sampleDate.dateTime, '2026-10-17');
+  assert.equal(dom.sampleDate.textContent, '17/10/2026');
+  assert.match(dom.result.children[0].textContent, /etanol tende a sair mais barato/);
+  dom.listeners.input({ target: dom.fields.consumo_etanol });
+  assert.equal(dom.sample.hidden, false);
+  assert.equal(dom.result.children.length, 0, 'an old verdict no longer describes the edited values');
+  dom.fields.etanol.value = '5,22';
+  dom.listeners.input({ target: dom.fields.etanol });
+  assert.equal(dom.sample.hidden, true);
+  dom.listeners.submit({ preventDefault() {} });
+  assert.match(dom.result.children[0].textContent, /gasolina tende a sair mais barata/);
+  dom.listeners.input({ target: dom.fields.gasolina });
+  assert.equal(dom.result.children.length, 0, 'subsequent edits also dismiss the previous verdict');
+  assert.match(page('etanol-ou-gasolina'), /data-tool-sample hidden>[^<]+<time><\/time>/);
+  assert.doesNotMatch(page('consumo-medio'), /data-tool-sample/);
+});
+
+test('malformed and conflicting fragments never manufacture a survey result', () => {
+  for (const value of ['0,6200', '4000,30001', '4120', '-2,4222', '2e3,6200', '<img>,6000', '4000,6000,2026-02-30', '4000,6000,2026-11-30&city=x']) {
+    const dom = fakeDom('etanol-ou-gasolina');
+    tools.setupTools(dom.doc, '', '#medias=' + value + (value.includes('2026') ? '' : ',2026-10-17'));
+    assert.equal(dom.fields.etanol.value, '', value);
+    assert.equal(dom.sample.hidden, true);
+    assert.equal(dom.result.children.length, 0);
+  }
+  const dom = fakeDom('etanol-ou-gasolina');
+  tools.setupTools(dom.doc, '?gasolina=5,28', '#medias=4250,6250,2026-10-17');
+  assert.equal(dom.fields.gasolina.value, '5,28');
+  assert.equal(dom.fields.etanol.value, '');
+  assert.equal(dom.sample.hidden, true);
+});
 
 test('enhancement: reveals the form, applies prefill, renders text-only results and errors', () => {
   const dom = fakeDom('etanol-ou-gasolina');
@@ -341,6 +386,13 @@ test('localized tool page: strings travel as JSON data and inputs never leave th
     tools.setupTools(dom.doc, '');
     dom.listeners.submit({ preventDefault() {} });
     assert.equal(dom.result.children[0].textContent, 'Review the highlighted fields to calculate.');
+    const sample = fakeDom('etanol-ou-gasolina');
+    sample.doc.getElementById = dom.doc.getElementById;
+    tools.setupTools(sample.doc, '', '#medias=4250,6250,2026-10-17');
+    assert.equal(sample.fields.etanol.value, '4.250');
+    assert.equal(sample.fields.gasolina.value, '6.250');
+    assert.equal(sample.sampleDate.textContent, '2026-10-17');
+    assert.match(sample.result.children[0].textContent, /ethanol tends to cost less/);
     assert.equal(tools.runTool('no-such-tool', {}, tools.readToolI18n(dom.doc)).errors._, 'Unknown tool: no-such-tool');
     assert.equal(tools.readToolI18n({ getElementById: (id) => (id === 'tool-i18n' ? { textContent: block[1] } : null) }).decimal, '.');
     assert.ok(html.includes('data-tool="etanol-ou-gasolina"'), 'form keeps the shared calculator id');

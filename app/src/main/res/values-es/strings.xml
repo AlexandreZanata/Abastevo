@@ -1300,9 +1300,9 @@
     <string name="driver_hub_status_offline_title">Sin conexión para verificar</string>
     <string name="driver_hub_status_offline_body">Tus datos locales siguen disponibles para lectura, corrección y exportación. Inténtalo de nuevo cuando tengas conexión.</string>
     <string name="driver_hub_status_lapsed_title">Suscripción inactiva</string>
-    <string name="driver_hub_status_lapsed_body">La lectura, exportación y corrección de los datos conservados siguen disponibles. Aquí no se inicia ningún proceso de pago.</string>
+    <string name="driver_hub_status_lapsed_body">El primer vehículo es gratis. Con Premium, controla los gastos de hasta 3 vehículos en este dispositivo.</string>
     <string name="driver_hub_status_signed_out_title">Inicia sesión para abrir el centro</string>
-    <string name="driver_hub_status_signed_out_body">El centro utiliza la cuenta de la sesión. Nunca se muestran los datos de otra cuenta.</string>
+    <string name="driver_hub_status_signed_out_body">Inicia sesión para comprobar tu suscripción y consultar los registros de tu cuenta.</string>
     <string name="driver_hub_status_unavailable_title">Verificación no disponible</string>
     <string name="driver_hub_status_unavailable_body">No se pudo confirmar el acceso ahora. Tus datos locales siguen conservados; inténtalo de nuevo.</string>
     <string name="driver_hub_retry">Intentar de nuevo</string>

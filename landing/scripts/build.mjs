@@ -75,12 +75,14 @@ export function validateStoreState(storeState, storeUrl) {
   }
 }
 
-function renderPlayButton(locale, storeUrl) {
-  return `<a href="${escapeHtml(storeUrl)}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer"><span class="store-btn-icon" aria-hidden="true"><svg fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg></span><span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
-}
-
 // Only coarse, fixed campaign names go to Play. Never include the current
 // route, a user's city, a search term or values from a calculator.
+function renderPlayButton(locale, storeUrl, campaign) {
+  const link = new URL(storeUrl);
+  link.searchParams.set('referrer', `utm_source=abastevo_site&utm_medium=web&utm_campaign=${campaign}`);
+  return `<a href="${escapeHtml(link.href)}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer"><span class="store-btn-icon" aria-hidden="true"><svg fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg></span><span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
+}
+
 function addAppInvite(html, entry, locale, storeUrl) {
   if (!entry.indexable || entry.stale) return html;
   let family;
@@ -98,14 +100,12 @@ function addAppInvite(html, entry, locale, storeUrl) {
     return html;
   }
   if (!html.includes(before)) throw new Error(`Missing app invitation placement for ${entry.route}`);
-  const link = new URL(storeUrl);
-  link.searchParams.set('referrer', `utm_source=abastevo_site&utm_medium=web&utm_campaign=${family}`);
   const invite = `<aside class="app-invite" aria-labelledby="app-invite-title">
           <div>
             <strong id="app-invite-title">${escapeHtml(t(locale, `appInvite.${family}.title`))}</strong>
             <p>${escapeHtml(t(locale, `appInvite.${family}.body`))}</p>
           </div>
-          ${renderPlayButton(locale, link.href)}
+          ${renderPlayButton(locale, storeUrl, family)}
         </aside>`;
   return html.replace(before, () => `${invite}\n        ${before}`);
 }
@@ -482,7 +482,8 @@ export function build(options = {}) {
       // The hero and Android card share the verified listing. Prelaunch
       // leaves the hero with just the gallery link and the card's notice.
       if (storeState === 'published') {
-        html = html.replaceAll(/<!-- STORE_STATE_SLOT -->[\s\S]*?<!-- \/STORE_STATE_SLOT -->/g, () => renderPlayButton(locale, storeUrl));
+        html = html.replaceAll(/<!-- STORE_STATE_SLOT (hero|app) -->[\s\S]*?<!-- \/STORE_STATE_SLOT -->/g,
+          (_, slot) => renderPlayButton(locale, storeUrl, `home_${slot}`));
       }
       if (srcRel === 'index.html') {
         if (appSchema) {

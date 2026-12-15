@@ -61,6 +61,17 @@ Localized price pages link to ANP as their source and show the survey period.
 Prices use BRL and the canonical survey unit. The English and Spanish
 catalogs provide the page copy and the AI review disclosure.
 
+### Android link on public results
+
+When the portal and landing share the published `https://abastevo.com.br`
+origin, indexable price and station pages include one optional Google Play
+link after the results. The browser sends no referrer. The Play campaign
+identifies only the page family (`prices` or `station`). It contains no
+address, station ID, fuel, city, search term or visitor identifier. No
+store resource is loaded to display the link. Standalone, preview,
+official-only and noindex pages omit it. Source attribution, ranking and
+structured data remain independent of the invitation.
+
 ### Official records
 
 `/fiscalizacao/` consumes a frozen FQ `quality-official-export-v1` JSONL and
@@ -305,6 +316,15 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   relation between two means: it says the general rule and that each car's
   break-even differs, links the calculator and the guide of the landing, and
   never says “compensa”, “hoje” or “esta semana”.
+  On the shared site a state or city ratio also opens the local-language
+  calculator with editable sample means. Its fragment carries, in order,
+  ethanol and regular gasoline in thousandths of a real per litre and the
+  survey end date, for example `#medias=4250,6250,2026-10-17`. It carries
+  no place, station, account or user input. Both means must fit the tool's
+  price limits. The browser treats the fragment as unverified link data,
+  never as a live price or an official statistic. A manual query takes
+  precedence and edits stay in the form. The ratio page uses exact sums,
+  while the calculator uses the displayed three-decimal prices.
 
 ## Page fields (public allowlist)
 

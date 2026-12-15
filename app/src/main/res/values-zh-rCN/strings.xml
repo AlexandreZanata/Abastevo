@@ -1300,9 +1300,9 @@
     <string name="driver_hub_status_offline_title">无法联网验证</string>
     <string name="driver_hub_status_offline_body">您的本地数据仍可查看、修改和导出。请联网后重试。</string>
     <string name="driver_hub_status_lapsed_title">订阅未激活</string>
-    <string name="driver_hub_status_lapsed_body">您仍可查看、导出和修改已保存的数据。此处不会创建结账流程。</string>
+    <string name="driver_hub_status_lapsed_body">首辆车免费。使用 Premium 可在此设备上记录最多 3 辆车的开支。</string>
     <string name="driver_hub_status_signed_out_title">登录以打开中心</string>
-    <string name="driver_hub_status_signed_out_body">中心使用当前会话所属的账户，不会显示其他账户的数据。</string>
+    <string name="driver_hub_status_signed_out_body">登录后即可查看订阅状态和账号中的记录。</string>
     <string name="driver_hub_status_unavailable_title">暂时无法验证</string>
     <string name="driver_hub_status_unavailable_body">目前无法确认访问权限。您的本地数据仍被保留；请重试。</string>
     <string name="driver_hub_retry">重试</string>

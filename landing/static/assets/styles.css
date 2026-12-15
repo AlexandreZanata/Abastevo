@@ -1503,6 +1503,8 @@ a.store-pill {
 .tool-result p:last-child { margin-bottom: 0; }
 .tool-fallback, .tool-privacy { margin-top: 1rem; font-size: .9375rem; color: var(--muted); }
 .tool-fallback { margin-top: 0; }
+.tool-panel .tool-sample { margin: 0 0 1.25rem; color: var(--ink); font-size: .9375rem; line-height: 1.5; }
+.tool-sample time { font-weight: 700; white-space: nowrap; }
 
 /* A static next step for readers who want to continue on Android. */
 .app-invite {

@@ -1318,9 +1318,9 @@
     <string name="driver_hub_status_offline_title">No connection to verify</string>
     <string name="driver_hub_status_offline_body">Your local data is still available to read, correct and export. Try again when you are back online.</string>
     <string name="driver_hub_status_lapsed_title">Subscription not active</string>
-    <string name="driver_hub_status_lapsed_body">Reading, exporting and correcting retained data remain available. No checkout is created here.</string>
+    <string name="driver_hub_status_lapsed_body">Your first vehicle is free. With Premium, track expenses for up to 3 vehicles on this device.</string>
     <string name="driver_hub_status_signed_out_title">Sign in to open the hub</string>
-    <string name="driver_hub_status_signed_out_body">The hub uses the session owner. Data from another account is never shown.</string>
+    <string name="driver_hub_status_signed_out_body">Sign in to check your subscription and see the records linked to your account.</string>
     <string name="driver_hub_status_unavailable_title">Verification unavailable</string>
     <string name="driver_hub_status_unavailable_body">Could not confirm access right now. Your local data is still preserved; try again.</string>
     <string name="driver_hub_retry">Try again</string>

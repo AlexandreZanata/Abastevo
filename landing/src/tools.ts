@@ -638,7 +638,25 @@ export function readToolI18n(doc: Document): ToolLocale | null {
   }
 }
 
-export function setupTools(doc: Document, search: string): void {
+// Public sample prices arrive in the fragment, never in a server request.
+// Treat them as editable suggestions, not as verified or live prices.
+function sampleFromLink(hash: string, decimal: string) {
+  const match = /^#medias=([1-9]\d{0,4}),([1-9]\d{0,4}),(\d{4}-\d\d-\d\d)$/.exec(hash);
+  if (!match) return null;
+  const [, ethanol, gasoline, day] = match;
+  const date = new Date(day + 'T00:00:00Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day ||
+      Number(ethanol) > PRICE_MAX * 1000 || Number(gasoline) > PRICE_MAX * 1000) return null;
+  return {
+    day,
+    prices: {
+      etanol: formatNumber(Number(ethanol) / 1000, 3, decimal),
+      gasolina: formatNumber(Number(gasoline) / 1000, 3, decimal),
+    },
+  };
+}
+
+export function setupTools(doc: Document, search: string, hash = ''): void {
   const locale = readToolI18n(doc);
   for (const form of Array.from(doc.querySelectorAll<HTMLFormElement>('form[data-tool]'))) {
     const spec = TOOL_SPECS[form.dataset.tool ?? ''];
@@ -648,6 +666,23 @@ export function setupTools(doc: Document, search: string): void {
     panel.querySelector<HTMLElement>('[data-tool-fallback]')?.setAttribute('hidden', '');
     form.hidden = false;
     const prefill = readPrefill(search, spec);
+    if (spec.id === 'etanol-ou-gasolina' && Object.keys(prefill).length === 0) {
+      const sample = sampleFromLink(hash, locale?.decimal ?? ',');
+      const note = panel.querySelector<HTMLElement>('[data-tool-sample]');
+      const time = note?.querySelector<HTMLTimeElement>('time');
+      if (sample && note && time) {
+        Object.assign(prefill, sample.prices);
+        time.dateTime = sample.day;
+        time.textContent = locale?.decimal === '.' ? sample.day : sample.day.split('-').reverse().join('/');
+        note.hidden = false;
+        form.addEventListener('input', (event) => {
+          const field = event.target;
+          if (field === form.elements.namedItem('etanol') || field === form.elements.namedItem('gasolina')) {
+            note.hidden = true;
+          }
+        });
+      }
+    }
     for (const [name, value] of Object.entries(prefill)) {
       const el = form.elements.namedItem(name) as FieldElement | null;
       if (!el) continue;
@@ -658,12 +693,13 @@ export function setupTools(doc: Document, search: string): void {
       event.preventDefault();
       renderOutcome(form, result, spec, true, locale);
     });
+    form.addEventListener('input', () => result.replaceChildren());
     if (Object.keys(prefill).length > 0) renderOutcome(form, result, spec, false, locale);
   }
 }
 
 if (typeof document !== 'undefined' && typeof location !== 'undefined') {
-  const start = (): void => setupTools(document, location.search);
+  const start = (): void => setupTools(document, location.search, location.hash);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 }

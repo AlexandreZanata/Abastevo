@@ -1300,9 +1300,9 @@
     <string name="driver_hub_status_offline_title">接続がなく確認できません</string>
     <string name="driver_hub_status_offline_body">ローカルデータの閲覧、修正、エクスポートは引き続き可能です。接続後にもう一度お試しください。</string>
     <string name="driver_hub_status_lapsed_title">サブスクリプションが有効ではありません</string>
-    <string name="driver_hub_status_lapsed_body">保持されたデータの閲覧、エクスポート、修正は引き続き可能です。ここで決済手続きは開始されません。</string>
+    <string name="driver_hub_status_lapsed_body">1台目は無料です。Premium では、この端末で最大3台の車両の費用を管理できます。</string>
     <string name="driver_hub_status_signed_out_title">センターを開くにはログインしてください</string>
-    <string name="driver_hub_status_signed_out_body">センターはログイン中のアカウントを使用します。別のアカウントのデータは表示されません。</string>
+    <string name="driver_hub_status_signed_out_body">ログインして、定期購入の状況とアカウントの記録を確認できます。</string>
     <string name="driver_hub_status_unavailable_title">確認を利用できません</string>
     <string name="driver_hub_status_unavailable_body">現在アクセスを確認できません。ローカルデータは保持されています。もう一度お試しください。</string>
     <string name="driver_hub_retry">もう一度試す</string>

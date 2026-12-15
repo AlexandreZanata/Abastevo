@@ -132,7 +132,12 @@ const templates = `
 </body>
 </html>{{end}}
 
-{{define "modules"}}{{range .Modules}}{{if .Links}}<section class="link-module">
+{{define "modules"}}{{with playInvite .}}
+<aside class="app-invite" aria-labelledby="app-invite-title">
+  <div><strong id="app-invite-title">{{.Title}}</strong><p>{{.Body}}</p></div>
+  <a href="{{.Href}}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{.Action}}</a>
+</aside>
+{{end}}{{range .Modules}}{{if .Links}}<section class="link-module">
   <h2>{{.Title}}</h2>
   <ul class="link-list">{{range .Links}}<li><a href="{{.Href}}">{{.Label}}</a>{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}</li>{{end}}</ul>
 </section>{{end}}{{end}}{{end}}
@@ -156,7 +161,8 @@ const templates = `
   </table>
 </div>{{else}}<div class="notice"><strong>Sem resumo nesta pesquisa.</strong><p>Não há observações compatíveis para este recorte.</p></div>{{end}}{{end}}
 
-{{define "parityLine"}}{{if .}}<p>Etanol ÷ gasolina comum nesta amostra: {{.}} (referência geral: 70%). <a href="/precos/etanol-ou-gasolina/">Ver por estado e cidade</a></p>{{end}}{{end}}
+{{define "parityLine"}}{{with .}}<p>Etanol ÷ gasolina comum nesta amostra: {{.Ratio}} (referência geral: 70%). <a href="/precos/etanol-ou-gasolina/">Ver por estado e cidade</a></p>
+  {{if .SampleFragment}}<p><a class="sample-link" href="{{print "/ferramentas/etanol-ou-gasolina/" .SampleFragment}}">{{.CalculatorLabel}}</a></p>{{end}}{{end}}{{end}}
 
 {{define "parityTable"}}<div class="table-wrap"><table>
     <caption>Relação entre as médias da amostra de etanol hidratado e de gasolina comum; cálculo abastevo</caption>

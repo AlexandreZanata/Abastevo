@@ -262,6 +262,8 @@
     "toolFallback": "La calculadora interactiva necesita JavaScript. Sin él, la cuenta sigue siendo simple: sigue la fórmula y el ejemplo resuelto de abajo.",
     "calculate": "Calcular",
     "toolPrivacy": "La cuenta se hace en tu navegador. Nada de lo que escribes se envía ni se guarda.",
+    "samplePrices": "Precios medios del enlace para la semana que terminó el",
+    "sampleEdit": "Comprueba los precios de la estación y ajusta los valores si hace falta.",
     "toolPrices": "Precios de referencia para la cuenta",
     "toolPricesBody": "Usa el precio que viste en el surtidor o consulta los {prices}, con la fecha de recolección. Un precio de referencia es una muestra de la semana encuestada, no una garantía del valor en la estación hoy.",
     "otherTools": "Otras herramientas",
