@@ -56,7 +56,12 @@ public struct AbastevoRootView: View {
                     WeekPickerSheetView(viewModel: viewModel, inSheet: true).abastevoDefaults()
                 }
                 .fullScreenCover(item: $viewModel.activeSheet) { sheet in
-                    page { sheetDestination(sheet) }
+                    // As on Android, the company takes the whole screen. It is left by its own back button.
+                    if sheet == .enterpriseHub && viewModel.currentAccountIdOrNil != nil {
+                        sheetDestination(sheet).abastevoDefaults()
+                    } else {
+                        page { sheetDestination(sheet) }
+                    }
                 }
                 .fullScreenCover(item: $viewModel.navigationDestination) { destination in
                     ActiveNavigationSheetView(viewModel: viewModel, destination: destination).abastevoDefaults()

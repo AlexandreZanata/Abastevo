@@ -182,7 +182,26 @@ final class FirstLaunchUITests: XCTestCase {
              in: app, parts: 3)
         page("assets", tab: "profile", [hub, "android.enterprise_assets_open"], in: app)
         page("asset", tab: "profile", [hub, "android.enterprise_assets_open", vehicle], in: app, parts: 3)
-        page("queue", tab: "profile", [hub, "android.enterprise_sync_open"], in: app, parts: 2)
+        page("queue", tab: "profile", [hub, "android.enterprise_sync_open"], in: app, parts: 3)
+        let decided = NSPredicate(format: "label CONTAINS %@", text("android.enterprise_sync_review_refused"))
+        let refused = app.buttons.matching(decided).firstMatch
+        reach(refused, in: app)
+        refused.tap()
+        let hide = app.buttons["enterprise-sync-hide"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 10))
+        captureWithScroll(app, "queue-record", parts: 2)
+        reach(hide, in: app)
+        hide.tap()
+        let confirm = app.alerts.buttons[text("android.enterprise_sync_hide_confirm")]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        capture(app, "queue-hide")
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_sync_hidden")].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let history = app.buttons["enterprise-sync-mode-history"]
+        for _ in 0..<8 where !(history.exists && history.isHittable) { app.swipeDown() }
+        history.tap()
+        captureWithScroll(app, "queue-history", parts: 2)
 
         // The older fueling was accepted, and the invented company returned it for correction.
         page("fueling-list-again", tab: "profile", [hub, "android.enterprise_fuelings_open_list"], in: app)
@@ -215,10 +234,21 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
-    /// Starts at a tab, taps each button in turn and records the page it reaches. Every page keeps the tab bar,
-    /// so one that could not be opened does not stop the next ones.
+    /// The company has no tab bar, as on Android, so its pages are left one by one.
+    @MainActor
+    private func returnToTabs(_ tab: String, in app: XCUIApplication) {
+        for _ in 0..<8 where !tabButton(tab, in: app).exists {
+            let back = app.navigationBars.buttons.element(boundBy: 0)
+            guard back.waitForExistence(timeout: 5) else { return }
+            back.tap()
+        }
+    }
+
+    /// Starts at a tab, taps each button in turn and records the page it reaches. One that could not be opened
+    /// does not stop the next ones.
     @MainActor
     private func page(_ name: String, tab: String, _ path: [String], in app: XCUIApplication, parts: Int = 1) {
+        returnToTabs(tab, in: app)
         let start = tabButton(tab, in: app)
         XCTAssertTrue(start.waitForExistence(timeout: 10), name)
         start.tap()
