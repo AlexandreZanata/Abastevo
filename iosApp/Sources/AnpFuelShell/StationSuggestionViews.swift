@@ -332,3 +332,306 @@ public struct SuggestStationSheetView: View {
         return String(localized: "station.suggestion.read_failed")
     }
 }
+
+@MainActor
+struct StationCorrectionEntry: View {
+    @ObservedObject var app: AppStateViewModel
+    let dossier: StationDossier
+    @State private var opened: Context?
+
+    private struct Context: Identifiable {
+        let id = UUID()
+        let scope: AccountDataExportScope
+    }
+
+    var body: some View {
+        Button {
+            if let scope = app.privateAccountScope {
+                opened = Context(scope: scope)
+            } else {
+                app.activeSheet = .auth
+            }
+        } label: {
+            Label(String(localized: "android.station_correction_title"), systemImage: "pencil")
+                .frame(maxWidth: .infinity, minHeight: 48)
+        }
+        .buttonStyle(.bordered)
+        .disabled(app.isAuthWorking)
+        .sheet(item: $opened) { context in
+            StationCorrectionForm(app: app, dossier: dossier, scope: context.scope)
+        }
+    }
+}
+
+@MainActor
+private struct StationCorrectionForm: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var app: AppStateViewModel
+    let dossier: StationDossier
+    let scope: AccountDataExportScope
+
+    private enum Action {
+        case history
+        case submit(StationCorrection.Submission)
+        case status(StationCorrection)
+        case cancel(StationCorrection)
+    }
+
+    private struct Request {
+        let id = UUID()
+        let action: Action
+        init(_ action: Action) { self.action = action }
+    }
+
+    @State private var field = StationCorrection.Field.displayName
+    @State private var text = ""
+    @State private var operationId = UUID().uuidString.lowercased()
+    @State private var items: [StationCorrection] = []
+    @State private var loaded = false
+    @State private var request: Request? = Request(.history)
+    @State private var confirm: StationCorrection?
+    @State private var failure: String?
+    @State private var sent = false
+    @State private var needsSignIn = false
+    @State private var forbidden = false
+
+    private var current: Bool { app.privateAccountScope == scope && app.hasAcceptedTerms }
+    private var online: Bool { current && !app.isOfflineSimulation }
+    private var station: StationRecord { dossier.station }
+    private var openField: Bool { items.contains { $0.field == field && $0.status.isOpen } }
+    private var draft: StationCorrection.Submission? {
+        StationCorrection.Submission(
+            stationId: station.id, field: field, input: text, municipalityCode: station.municipalityCode,
+            state: dossier.state, operationId: operationId, scope: scope
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if current {
+                    Section {
+                        Text(station.name).font(.headline)
+                        if !station.address.isEmpty { Text(station.address) }
+                        if !online { Text(String(localized: "correction.offline")) }
+                        if let failure { Text(failure).foregroundStyle(.red) }
+                        if needsSignIn {
+                            Button(String(localized: "android.notifications_sign_in_action")) {
+                                dismiss()
+                                app.activeSheet = .auth
+                            }
+                        }
+                    }
+                    if !needsSignIn && !forbidden {
+                        editor
+                        if request != nil { ProgressView() }
+                        history
+                    }
+                }
+            }
+            .privacySensitive()
+            .navigationTitle(String(localized: "android.station_correction_title"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "android.feed_close")) { dismiss() }
+                }
+            }
+            .task(id: request?.id) {
+                if let request { await perform(request) }
+            }
+            .onChange(of: current, initial: true) { _, valid in
+                if !valid {
+                    clearPrivateState()
+                    dismiss()
+                }
+            }
+            .onChange(of: online) { _, connected in
+                confirm = nil
+                request = connected && !needsSignIn && !forbidden ? Request(.history) : nil
+            }
+            .onDisappear { clearPrivateState() }
+            .confirmationDialog(
+                String(localized: "android.suggest_cancel"),
+                isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
+                titleVisibility: .visible, presenting: confirm
+            ) { item in
+                Button(String(localized: "android.suggest_cancel"), role: .destructive) {
+                    if online && request == nil && items.contains(item) { request = Request(.cancel(item)) }
+                }
+                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            } message: { item in
+                Text(Self.label(item.field))
+            }
+        }
+    }
+
+    private var editor: some View {
+        Section {
+            Text(String(localized: "android.station_correction_review"))
+            Picker(String(localized: "correction.field"), selection: $field) {
+                Text(Self.label(.displayName)).tag(StationCorrection.Field.displayName)
+                if StationCorrection.Submission.allowsAddress(station.municipalityCode, dossier.state) {
+                    Text(Self.label(.address)).tag(StationCorrection.Field.address)
+                }
+                Text(String(localized: "android.station_correction_closed")).tag(StationCorrection.Field.operatingStatus)
+            }
+            .pickerStyle(.inline)
+            .onChange(of: field) { _, _ in
+                text = ""
+                edited()
+            }
+            if field != .operatingStatus {
+                TextField(Self.label(field), text: Binding(get: { text }, set: { value in
+                    guard value != text else { return }
+                    text = value
+                    edited()
+                }))
+                Text(String(localized: "correction.privacy")).font(.footnote)
+                if !text.isEmpty && draft == nil {
+                    Text(String(localized: "android.suggest_invalid")).foregroundStyle(.red)
+                }
+            }
+            if sent { Text(String(localized: "android.station_correction_sent")) }
+            if openField {
+                Text(String(localized: "correction.open"))
+            } else {
+                Button(String(localized: "android.suggest_submit")) {
+                    if let draft, online, request == nil { request = Request(.submit(draft)) }
+                }
+                .disabled(draft == nil || !online)
+            }
+        }
+        .disabled(request != nil)
+    }
+
+    @ViewBuilder
+    private var history: some View {
+        Section(String(localized: "correction.history")) {
+            Text(String(localized: "correction.window")).font(.footnote)
+            Button(String(localized: "android.suggest_refresh_status")) { request = Request(.history) }
+                .disabled(!online || request != nil)
+            if loaded && items.isEmpty { Text(String(localized: "correction.empty")) }
+        }
+        ForEach(items) { item in
+            Section(Self.label(item.field)) {
+                Text(Self.label(item.status)).font(.headline)
+                Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
+                if let decision = item.decidedAt {
+                    Text(String(localized: "correction.decision", defaultValue: "Decision on \(decision.formatted(date: .abbreviated, time: .shortened))"))
+                }
+                Button(String(localized: "android.suggest_refresh_status")) { request = Request(.status(item)) }
+                if item.canCancel {
+                    Button(String(localized: "android.suggest_cancel"), role: .destructive) { confirm = item }
+                }
+            }
+            .disabled(!online || request != nil)
+        }
+    }
+
+    private func clearPrivateState() {
+        request = nil
+        items = []
+        confirm = nil
+        text = ""
+        failure = nil
+        loaded = false
+        sent = false
+    }
+
+    private func edited() {
+        operationId = UUID().uuidString.lowercased()
+        sent = false
+        failure = nil
+    }
+
+    private func perform(_ command: Request) async {
+        defer { if request?.id == command.id { request = nil } }
+        guard online, request?.id == command.id, !Task.isCancelled else { return }
+        let client = app.communityGateway
+        failure = nil
+        do {
+            let rows: [StationCorrection]
+            switch command.action {
+            case .history:
+                rows = try await client.stationCorrections(stationId: station.id, scope: scope)
+            case .submit(let draft):
+                let row = try await client.submitStationCorrection(draft)
+                rows = [row] + items.filter { $0.id != row.id }
+            case .status(let item):
+                let row = try await client.stationCorrectionStatus(item, scope: scope)
+                rows = items.map { $0.id == row.id ? row : $0 }
+            case .cancel(let item):
+                let row = try await client.cancelStationCorrection(item, scope: scope)
+                rows = items.map { $0.id == row.id ? row : $0 }
+            }
+            guard online, request?.id == command.id, !Task.isCancelled else { return }
+            items = Array(rows.prefix(20))
+            if case .history = command.action { loaded = true }
+            if case .submit = command.action {
+                text = ""
+                operationId = UUID().uuidString.lowercased()
+                sent = rows.first?.status == .pending
+            } else {
+                sent = false
+            }
+        } catch {
+            guard online, request?.id == command.id, !Task.isCancelled else { return }
+            sent = false
+            if let refusal = error as? SignedTransportError {
+                switch refusal {
+                case .sessionRequired, .refused(401, _, _):
+                    clearPrivateState()
+                    needsSignIn = true
+                    return
+                case .refused(403, _, _):
+                    clearPrivateState()
+                    forbidden = true
+                    failure = String(localized: "station.suggestion.author_forbidden")
+                    return
+                case .refused(400, _, _): failure = String(localized: "android.suggest_invalid")
+                case .refused(404, _, _): failure = String(localized: "station.suggestion.not_found")
+                case .refused(409, .some("correction.open"), _): failure = String(localized: "correction.open")
+                case .refused(409, .some("correction.closed"), _): failure = String(localized: "station.suggestion.closed")
+                case .refused(409, .some("correction.idempotency-conflict"), _): failure = String(localized: "android.suggest_conflict")
+                case .refused(429, .some("correction.quota-exceeded"), _): failure = String(localized: "correction.quota")
+                default: break
+                }
+            } else if error as? CommunityWriteError == .signInRequired {
+                clearPrivateState()
+                needsSignIn = true
+                return
+            }
+            if failure == nil {
+                if case .submit = command.action {
+                    failure = String(localized: "android.station_correction_failed")
+                } else {
+                    failure = String(localized: "station.suggestion.read_failed")
+                }
+            }
+        }
+    }
+
+    private static func label(_ field: StationCorrection.Field) -> String {
+        switch field {
+        case .displayName: return String(localized: "android.suggest_display")
+        case .address: return String(localized: "android.station_correction_address")
+        case .operatingStatus: return String(localized: "correction.operating")
+        case .brand: return String(localized: "correction.brand")
+        case .location: return String(localized: "correction.location")
+        }
+    }
+
+    private static func label(_ status: StationCorrection.Status) -> String {
+        switch status {
+        case .pending: return String(localized: "station.suggestion.pending")
+        case .autoVerified: return String(localized: "correction.auto_verified")
+        case .accepted: return String(localized: "station.suggestion.approved")
+        case .rejected: return String(localized: "station.suggestion.rejected")
+        case .expired: return String(localized: "correction.expired")
+        case .cancelled: return String(localized: "station.suggestion.cancelled")
+        case .superseded: return String(localized: "correction.superseded")
+        case .frozen: return String(localized: "correction.frozen")
+        case .unknown: return String(localized: "android.station_claim_unknown")
+        }
+    }
+}

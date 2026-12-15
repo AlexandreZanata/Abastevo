@@ -347,6 +347,10 @@ public struct StationDetailSheetView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     identityCard(displayStation, state: identityState)
+                    if let canonical = verified, let registry = dossier.identity {
+                        StationCorrectionEntry(app: viewModel, dossier: registry)
+                            .id(canonical.id + read.origin)
+                    }
                     if current, let registry = dossier.identity {
                         StationDirectorySourcesCard(dossier: registry)
                     }
