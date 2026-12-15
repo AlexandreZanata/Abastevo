@@ -1,14 +1,10 @@
-import { ApiError, type CompanyTransport, type ContentTransport } from './api.js';
-import { CheckPanelApi, type ContentFile } from './checks.js';
 import { isUuid, record } from './model.js';
-import { check, day, instant, known, positive, RESULT, REVIEW, ReviewQueue, STEP, validReason, type QueueState } from './reviewqueue.js';
+import { check, day, instant, known, positive, RESULT, REVIEW, ReceiptQueue, STEP, validReason, parseReceipts } from './reviewqueue.js';
 
 export const WARNING = {
   ARITHMETIC_MISMATCH: 'O total informado diverge do cálculo pela quantidade e pelo preço unitário',
   PRODUCT_NOT_ACCEPTED: 'O produto não consta entre os aceitos pelo veículo',
 };
-export const STORAGE = { UPLOADING: 'Envio em andamento', RECEIVED: 'Em verificação', STORED: 'Armazenado', QUARANTINED: 'Retido para verificação',
-  FAILED: 'Falha no envio', REPLACED: 'Substituído', DELETED: 'Excluído' };
 const UNITS = { DIESEL_S10: 'L', DIESEL_S500: 'L', ETHANOL: 'L', GASOLINE_REGULAR: 'L', GASOLINE_ADDITIVED: 'L', GASOLINE_PREMIUM_GRADE: 'L',
   ARLA_32: 'L', CNG: 'M3', ELECTRICITY: 'KWH' };
 const amount = (v: unknown, max: number): v is string => typeof v === 'string' && /^(0|[1-9]\d{0,12})$/.test(v) && Number(v) <= max;
@@ -24,15 +20,10 @@ function row(raw: unknown) {
 export function parseFuel(raw: unknown, id: string) {
   const v = record(raw), item = row(v);
   check(item.id === id && typeof v.suspected_duplicate === 'boolean' && Array.isArray(v.history) && v.history.length === item.revision &&
-    Array.isArray(v.warnings) && Array.isArray(v.attachments));
+    Array.isArray(v.warnings));
   const warnings = v.warnings.map(code => { check(known(WARNING, code)); return code; });
   check(new Set(warnings).size === warnings.length);
-  const attachments = v.attachments.map(value => {
-    const a = record(value);
-    check(isUuid(a.document_id) && known(STORAGE, a.storage_state));
-    return { id: a.document_id, storage: a.storage_state };
-  });
-  check(new Set(attachments.map(a => a.id)).size === attachments.length);
+  const attachments = parseReceipts(v.attachments);
   const history = v.history.map((value, i) => {
     const e = record(value);
     check(e.sequence === i + 1 && known(STEP, e.kind) && (i === 0 ? e.kind === 'SUBMIT' : i === 1 ? e.kind === 'OPEN' :
@@ -53,16 +44,11 @@ export function parseFuel(raw: unknown, id: string) {
 export type Fuel = ReturnType<typeof parseFuel>;
 type Item = ReturnType<typeof row>;
 
-export class FuelReviews extends ReviewQueue<Item, Fuel> {
+export class FuelReviews extends ReceiptQueue<Item, Fuel> {
   protected readonly permission = 'fuel.fueling.review';
   protected readonly resource = 'fuelings';
   protected parseRow = row;
   protected parseDetail = parseFuel;
-  private readonly documents: CheckPanelApi;
-  constructor(api: CompanyTransport & ContentTransport, render: (state: QueueState<Item, Fuel>) => void, sessionLost: (message: string) => void) {
-    super(api, render, sessionLost);
-    this.documents = new CheckPanelApi(api);
-  }
   async decide(decision: keyof typeof RESULT, reason: string, notes: Record<string, string> = {}, tank?: boolean): Promise<void> {
     const { detail } = this.state;
     if (this.locked || !detail?.day || !known(RESULT, decision) || (decision === 'OPEN' ? detail.review !== 'SUBMITTED' : detail.review !== 'IN_REVIEW')) return;
@@ -83,27 +69,5 @@ export class FuelReviews extends ReviewQueue<Item, Fuel> {
     }
     await this.send('review/decide', fields, ack => ack.sequence === detail.revision + 1 && ack.state === RESULT[decision],
       decision === 'OPEN' ? 'Análise iniciada. Confira os dados antes de decidir.' : 'Decisão registrada no servidor.');
-  }
-  canDownload(id: string): boolean {
-    return this.state.authority?.permissions?.includes('doc.document.view_content') === true &&
-      this.state.detail?.attachments.some(a => a.id === id && a.storage === 'STORED') === true;
-  }
-  async content(id: string): Promise<ContentFile | null> {
-    if (this.locked || !this.canDownload(id)) return null;
-    let file: ContentFile | null = null;
-    await this.run(async (org, signal) => {
-      try {
-        const result = await this.documents.content(org, id, signal);
-        if (signal.aborted || !this.canDownload(id)) return;
-        file = result;
-        this.show({ phase: 'ready', message: 'Acesso ao comprovante registrado no servidor.' });
-      } catch (error) {
-        if (signal.aborted) return;
-        if (error instanceof ApiError && ['denied', 'fresh', 'unauthenticated'].includes(error.kind)) throw error;
-        // Content is never queued for retry. Each new download needs a fresh action.
-        this.show({ phase: 'failed', message: 'Não foi possível baixar o comprovante. Solicite o download novamente.' });
-      }
-    });
-    return file;
   }
 }

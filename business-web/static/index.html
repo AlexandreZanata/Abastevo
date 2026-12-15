@@ -436,6 +436,64 @@
             </form>
           </section>
         </section>
+        <section id="expenses-panel" class="mission-board" aria-labelledby="expenses-title" hidden>
+          <div class="section-heading">
+            <div><p id="expenses-company" class="eyebrow"></p><h2 id="expenses-title" tabindex="-1">Despesas avulsas</h2></div>
+            <div class="state-actions">
+              <button id="expenses-load" class="button-quiet" type="button">Despesas para analisar</button>
+              <button id="expenses-all" class="button-quiet" type="button">Histórico da empresa</button>
+              <button id="expenses-mine" class="button-quiet" type="button">Minhas devoluções</button>
+              <button id="expenses-submitted" class="button-quiet" type="button">Minhas despesas</button>
+            </div>
+          </div>
+          <p id="expenses-intro">Consulte as despesas avulsas registradas nesta empresa. Os comprovantes têm acesso separado.</p>
+          <p id="expenses-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button id="expenses-retry" class="button-quiet" type="button" hidden>Tentar novamente</button>
+          <p id="expenses-stamp" class="field-help"></p>
+          <ul id="expenses-list" class="record-list" aria-label="Despesas avulsas"></ul>
+          <button id="expenses-next" type="button" class="button-quiet" hidden>Próxima página de despesas avulsas</button>
+          <section id="expenses-detail" class="employee-detail" aria-labelledby="expenses-heading" hidden>
+            <div class="section-heading">
+              <h3 id="expenses-heading" tabindex="-1"></h3>
+              <button id="expenses-reload" class="button-quiet" type="button">Atualizar despesa</button>
+            </div>
+            <dl id="expenses-fields" class="record-fields"></dl>
+            <h4 id="expenses-attachments-title">Comprovantes</h4>
+            <ul id="expenses-attachments" class="record-list" aria-labelledby="expenses-attachments-title"></ul>
+            <p id="expenses-content-help" class="field-help"></p>
+            <h4 id="expenses-history-title">Histórico da despesa</h4>
+            <ol id="expenses-history" class="record-list" aria-labelledby="expenses-history-title"></ol>
+            <button id="expenses-begin" class="button-primary" type="button" hidden>Iniciar análise</button>
+            <form id="expenses-decision" autocomplete="off" hidden>
+              <fieldset><legend>Analisar esta despesa</legend>
+                <div class="field-grid">
+                  <div><label for="expenses-action">Decisão</label><select id="expenses-action" required>
+                    <option value="">Escolha uma ação</option><option id="expenses-approve" value="APPROVE">Aprovar</option>
+                    <option value="RETURN">Devolver para correção</option><option value="REJECT">Rejeitar</option>
+                  </select></div>
+                  <div><label for="expenses-reason">Motivo</label>
+                    <input id="expenses-reason" aria-describedby="expenses-reason-help expenses-status" maxlength="560">
+                    <p id="expenses-reason-help" class="field-help">Até 280 caracteres. Obrigatório para devolver ou rejeitar.</p>
+                  </div>
+                </div>
+                <button class="button-primary" type="submit">Registrar decisão</button>
+              </fieldset>
+            </form>
+            <form id="expenses-correction" autocomplete="off" hidden>
+              <fieldset><legend>Corrigir minha despesa</legend>
+                <p id="expenses-request"></p>
+                <p class="field-help">Confira a categoria, o pagamento e a parte que cabe à empresa. A data, o veículo e os comprovantes serão mantidos.</p>
+                <div class="field-grid">
+                  <div><label for="expenses-category">Categoria da despesa</label><select id="expenses-category" required></select></div>
+                  <div><label for="expenses-payer">Quem pagou</label><select id="expenses-payer" required></select></div>
+                  <div><label for="expenses-paid">Valor pago (R$)</label><input id="expenses-paid" type="text" inputmode="decimal" maxlength="14" aria-describedby="expenses-status" required></div>
+                  <div><label for="expenses-share">Parte da empresa (R$)</label><input id="expenses-share" type="text" inputmode="decimal" maxlength="14" aria-describedby="expenses-status" required></div>
+                </div>
+                <button class="button-primary" type="submit">Reenviar para análise</button>
+              </fieldset>
+            </form>
+          </section>
+        </section>
         <section id="checks-panel" class="mission-board" aria-labelledby="checks-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">CHECKLISTS E OCORRÊNCIAS</p><h2 id="checks-title" tabindex="-1">Checklists, danos e ocorrências</h2></div><button id="checks-load" class="button-quiet" type="button">Consultar checklists e ocorrências</button></div>
           <p class="field-help">Mostra somente o que o servidor confirmou. Liberar um veículo e tratar uma ocorrência exigem confirmação recente do seu acesso, e o servidor confere cada operação.</p>

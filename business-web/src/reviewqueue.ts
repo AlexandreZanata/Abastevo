@@ -1,6 +1,7 @@
 import { dateTime } from './format.js';
-import { ApiError, type CompanyTransport } from './api.js';
-import { type Authority, isUuid, validOrganization } from './model.js';
+import { ApiError, type CompanyTransport, type ContentTransport } from './api.js';
+import { CheckPanelApi, type ContentFile } from './checks.js';
+import { type Authority, isUuid, record, validOrganization } from './model.js';
 
 export const REVIEW = { DRAFT: 'Rascunho', SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovada', REJECTED: 'Rejeitada', RETURNED: 'Devolvida para correção' };
 export const RESULT = { OPEN: 'IN_REVIEW', APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
@@ -42,7 +43,10 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   #scope = new AbortController();
   #retry: Work | null = null;
   #writing = false;
-  protected abstract readonly resource: 'trips' | 'fuelings';
+  protected abstract readonly resource: 'trips' | 'fuelings' | 'expenses';
+  protected get audience(): 'review' | 'mine' { return 'review'; }
+  protected relevant(state: Review): boolean { return pending(state); }
+  protected refresh(item: Item, detail: Detail): Item { return { ...item, review: detail.review, revision: detail.revision }; }
   protected abstract readonly permission: string;
   protected abstract parseRow(raw: unknown): Item;
   protected abstract parseDetail(raw: unknown, id: string): Detail;
@@ -100,13 +104,13 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
     if (this.locked || next && !this.state.cursor) return;
     const cursor = next ? this.state.cursor : '';
     await this.run(async (org, signal) => {
-      const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/review/list',
+      const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + this.audience + '/list',
         { limit: 20, ...(cursor && { cursor }), ...(history && { history }) }, signal);
       if (signal.aborted) return;
       check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.items) && raw.items.length <= 20 &&
         typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 8192 && (!raw.next_cursor || raw.next_cursor !== cursor));
       const items = raw.items.map(item => this.parseRow(item));
-      check(new Set(items.map(i => i.id)).size === items.length && (history || items.every(i => pending(i.review))));
+      check(new Set(items.map(i => i.id)).size === items.length && (history || items.every(i => this.relevant(i.review))));
       this.show({ phase: 'ready', items, history, cursor: raw.next_cursor, listedAt: new Date().toISOString(), detail: null });
     });
   }
@@ -115,13 +119,13 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
     if (!isUuid(id)) { this.show({ message: 'Confira o código do registro.' }); return; }
     this.show({ detail: null, vehicle: '', driver: '' });
     await this.run(async (org, signal) => {
-      const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + id + '/review/read', {}, signal);
+      const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + id + '/' + this.audience + '/read', {}, signal);
       if (signal.aborted) return;
       const detail = this.parseDetail(raw, id);
       // Never present a decision as still pending from an older queue snapshot.
       const items = this.state.items
-        .filter(i => i.id !== id || this.state.history || pending(detail.review))
-        .map(i => i.id !== id ? i : { ...i, review: detail.review, revision: detail.revision });
+        .filter(i => i.id !== id || this.state.history || this.relevant(detail.review))
+        .map(i => i.id !== id ? i : this.refresh(i, detail));
       const { vehicle, driver } = await this.labels(org, detail, signal);
       if (!signal.aborted) this.show({ phase: 'ready', items, detail, vehicle, driver, message });
     });
@@ -147,7 +151,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
     ]);
     return { vehicle, driver };
   }
-  protected async send(tail: 'review/decide' | 'amendments/propose', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
+  protected async send(tail: 'review/decide' | 'amendments/propose' | 'mine/resubmit', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
     const { detail } = this.state;
     if (this.locked || !detail) return;
     const body = Object.freeze({ schema_version: 1, operation_id: crypto.randomUUID(), revision: detail.revision, ...fields });
@@ -171,7 +175,52 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   }
 }
 
-// Both queues use the same keyboard and retry behaviour. Private fields and
+export const STORAGE = { UPLOADING: 'Envio em andamento', RECEIVED: 'Em verificação', STORED: 'Armazenado', QUARANTINED: 'Retido para verificação',
+  FAILED: 'Falha no envio', REPLACED: 'Substituído', DELETED: 'Excluído' };
+
+export function parseReceipts(raw: unknown) {
+  check(Array.isArray(raw));
+  const attachments = raw.map(value => {
+    const a = record(value);
+    check(isUuid(a.document_id) && known(STORAGE, a.storage_state));
+    return { id: a.document_id, storage: a.storage_state };
+  });
+  check(new Set(attachments.map(a => a.id)).size === attachments.length);
+  return attachments;
+}
+type WithReceipts = RecordRef & { attachments: ReturnType<typeof parseReceipts> };
+
+export abstract class ReceiptQueue<Item extends RecordRef, Detail extends WithReceipts> extends ReviewQueue<Item, Detail> {
+  private readonly documents: CheckPanelApi;
+  constructor(api: CompanyTransport & ContentTransport, render: (state: QueueState<Item, Detail>) => void, sessionLost: (message: string) => void) {
+    super(api, render, sessionLost);
+    this.documents = new CheckPanelApi(api);
+  }
+  canDownload(id: string): boolean {
+    return this.state.authority?.permissions?.includes('doc.document.view_content') === true &&
+      this.state.detail?.attachments.some(a => a.id === id && a.storage === 'STORED') === true;
+  }
+  async content(id: string): Promise<ContentFile | null> {
+    if (this.locked || !this.canDownload(id)) return null;
+    let file: ContentFile | null = null;
+    await this.run(async (org, signal) => {
+      try {
+        const result = await this.documents.content(org, id, signal);
+        if (signal.aborted || !this.canDownload(id)) return;
+        file = result;
+        this.show({ phase: 'ready', message: 'Acesso ao comprovante registrado no servidor.' });
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ApiError && ['denied', 'fresh', 'unauthenticated'].includes(error.kind)) throw error;
+        // Content is never queued for retry. Each new download needs a fresh action.
+        this.show({ phase: 'failed', message: 'Não foi possível baixar o comprovante. Solicite o download novamente.' });
+      }
+    });
+    return file;
+  }
+}
+
+// Review queues use the same keyboard and retry behaviour. Private fields and
 // entered reasons are removed from the DOM on a scope change, including logout.
 export function reviewElements(doc: Document, prefix: string) {
   function el<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -227,8 +276,35 @@ export function reviewElements(doc: Document, prefix: string) {
     else if (phase === 'failed' && controller.retryable) el('retry').focus();
     return changed;
   }
-  function bind<I extends RecordRef, D extends RecordRef>(controller: ReviewQueue<I, D>): void {
-    el('load').addEventListener('click', () => { void controller.list(false, false); });
+  function attachments<I extends RecordRef, D extends WithReceipts>(controller: ReceiptQueue<I, D>, browser: Window) {
+    el('attachments').replaceChildren(); el('content-help').textContent = '';
+    const receipts = controller.state.detail?.attachments;
+    if (!receipts) return;
+    async function download(id: string, number: number): Promise<void> {
+      const file = await controller.content(id);
+      if (!file || !controller.canDownload(id)) return;
+      const url = URL.createObjectURL(new Blob([file.bytes], { type: file.mediaType }));
+      const link = doc.createElement('a');
+      link.href = url; link.download = 'comprovante-' + number + '.jpg'; link.hidden = true;
+      doc.body.append(link); link.click(); link.remove();
+      browser.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+    for (const [i, attachment] of receipts.entries()) {
+      const li = node('li', 'Comprovante ' + (i + 1) + ' · ' + STORAGE[attachment.storage]);
+      if (controller.canDownload(attachment.id)) {
+        const button = node('button', 'Baixar comprovante ' + (i + 1));
+        button.type = 'button'; button.className = 'button-quiet'; button.disabled = controller.locked;
+        button.addEventListener('click', () => { void download(attachment.id, i + 1); });
+        const action = node('p', ''); action.append(button); li.append(action);
+      }
+      el('attachments').append(li);
+    }
+    if (receipts.length === 0) el('attachments').append(node('li', 'Nenhum comprovante vinculado.'));
+    else el('content-help').textContent = controller.state.authority?.permissions?.includes('doc.document.view_content') ?
+      'Cada acesso a um comprovante armazenado fica registrado.' : 'Para baixar, é necessária a permissão de conteúdo de documentos.';
+  }
+  function bind<I extends RecordRef, D extends RecordRef>(controller: ReviewQueue<I, D>, load = () => { void controller.list(false, false); }): void {
+    el('load').addEventListener('click', load);
     el('next').addEventListener('click', () => { void controller.list(true); });
     el('retry').addEventListener('click', () => { void controller.retry(); });
     el('reload').addEventListener('click', () => { if (controller.state.detail) void controller.open(controller.state.detail.id); });
@@ -236,5 +312,5 @@ export function reviewElements(doc: Document, prefix: string) {
   function fields(rows: [string, string][]): void {
     for (const [label, value] of rows) el('fields').append(node('dt', label), node('dd', value));
   }
-  return { el, node, input, select, render, bind, fields };
+  return { el, node, input, select, render, bind, fields, attachments };
 }

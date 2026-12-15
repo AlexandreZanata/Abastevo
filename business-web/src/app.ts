@@ -10,6 +10,7 @@ import { mountFleet } from './fleetpanel.js';
 import { MissionBoardApi } from './missions.js';
 import { mountMissionBoard } from './missionpanel.js';
 import { mountTripReviews } from './tripreviewpanel.js';
+import { mountExpenseReviewPanel } from './expensereviewpanel.js';
 import { mountFuelReviews } from './fuelreviewpanel.js';
 import { CheckPanelApi } from './checks.js';
 import { mountCheckPanel } from './checkpanel.js';
@@ -64,12 +65,14 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const missions = api ? mountMissionBoard(doc, browser, new MissionBoardApi(api), message => controller.reset(message)) : null;
   const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message)) : null;
   const fuels = api ? mountFuelReviews(doc, browser, api, message => controller.reset(message)) : null;
+  const expenses = api ? mountExpenseReviewPanel(doc, browser, api, message => controller.reset(message)) : null;
   const checks = api ? mountCheckPanel(doc, browser, new CheckPanelApi(api), message => controller.reset(message)) : null;
   const ops = api ? mountOperationsPanel(doc, browser, new OperationsApi(api), message => controller.reset(message)) : null;
   const intel = api ? mountIntelligencePanel(doc, browser, new IntelligenceApi(api), message => controller.reset(message)) : null;
   const agreements = api ? mountAgreementsPanel(doc, browser, new AgreementsApi(api), message => controller.reset(message)) : null;
   const billing = api ? mountPlanPanel(doc, new PlanOverviewApi(api), message => controller.reset(message)) : null;
   const data = api ? mountDataPanel(doc, browser, new DataApi(api), message => controller.reset(message)) : null;
+  const panels = [panel, roles, fleet, missions, trips, fuels, expenses, checks, ops, intel, agreements, billing, data];
   const setup = api ? mountOrganizationSetup(doc, browser, new OrganizationSetupApi(api), message => controller.reset(message), id => {
     if (target.kind !== 'create' && target.kind !== 'setup') return;
     const path = setupPath(id);
@@ -94,8 +97,10 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     // An unchanged tab-return recheck keeps focus, the pending choice and the
     // live region as they are; only the refreshed expiry deadline applies.
     if (unchanged) return;
-    if (state.phase === 'ready') { panel?.select(state.authority); roles?.select(state.authority); fleet?.select(state.authority); missions?.select(state.authority); trips?.select(state.authority); fuels?.select(state.authority); checks?.select(state.authority); ops?.select(state.authority); intel?.select(state.authority); agreements?.select(state.authority); billing?.select(state.authority); data?.select(state.authority); }
-    else { panel?.clear(); roles?.clear(); fleet?.clear(); missions?.clear(); trips?.clear(); fuels?.clear(); checks?.clear(); ops?.clear(); intel?.clear(); agreements?.clear(); billing?.clear(); data?.clear(); }
+    for (const feature of panels) {
+      if (state.phase === 'ready') feature?.select(state.authority);
+      else feature?.clear();
+    }
     if (state.phase === 'setup' && state.setupAccountId && (target.kind === 'create' || target.kind === 'setup')) setup?.select(state.setupAccountId, target.kind === 'setup' ? target.id : undefined);
     else setup?.clear();
     const busy = state.phase === 'loading' || state.phase === 'signing-out';

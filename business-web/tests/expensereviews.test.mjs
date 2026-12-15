@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compile, uuid, deferred } from './support.mjs';
+const { load, cleanup } = compile();
+process.on('exit', cleanup);
+const { ApiError, CompanyApi } = await load('api');
+const { ExpenseReviews, parseExpense, cents } = await load('expensereviews');
+
+const org = uuid(1), id = uuid(2), base = '/v1/orgs/' + org + '/expenses/';
+const authority = (permissions, organization = org) => ({ accountId: uuid(4), organization: { id: organization,
+  membershipId: uuid(5), name: 'Empresa de teste' }, permissions });
+const permission = ['exp.expense.review'], own = ['exp.expense.read', 'exp.expense.record'];
+const initial = { category: 'PARKING', payer: 'EMPLOYEE', paid_centavos: '6010', company_centavos: '6010' };
+const corrected = { category: 'TOLL', payer: 'COMPANY', paid_centavos: '4200', company_centavos: '2150' };
+const item = { ...initial, expense_id: id, asset_id: uuid(10), reporting_day: '2026-11-23' };
+const state = { SUBMIT: 'SUBMITTED', OPEN: 'IN_REVIEW', APPROVE: 'APPROVED', RETURN: 'RETURNED', REJECT: 'REJECTED', RESUBMIT: 'SUBMITTED' };
+function step(sequence, kind, reason = '', values = initial, revision = 1) {
+  return { ...values, revision, sequence, kind, reason, recorded_at: '2026-11-23T12:00:00Z', state: state[kind] };
+}
+const submitted = [step(1, 'SUBMIT')], review = [...submitted, step(2, 'OPEN')];
+const returned = [...review, step(3, 'RETURN', 'Confira o valor')];
+const resubmitted = [...returned, step(4, 'RESUBMIT', '', corrected, 2)];
+const receipt = { document_id: uuid(11), storage_state: 'STORED' };
+const view = history => ({ ...item, ...history.at(-1), history, attachments: [receipt] });
+function client(permissions, history, handler = () => undefined) {
+  const calls = [];
+  const c = new ExpenseReviews({ async privatePost(path, body, signal) {
+    const tail = path.slice(base.length);
+    calls.push({ tail, body, signal });
+    const reply = handler(tail, body);
+    if (reply !== undefined) return reply;
+    if (tail.endsWith('/list')) return { data_mode: 'SYNTHETIC', items: [view(history)], next_cursor: '' };
+    if (tail.endsWith('/read')) return view(history);
+    const previous = history.at(-1);
+    const change = tail.endsWith('/resubmit');
+    const next = step(previous.sequence + 1, change ? 'RESUBMIT' : body.decision, body.reason ?? '',
+      change || previous.revision === 2 ? corrected : initial, previous.revision + Number(change));
+    history = [...history, next];
+    return { revision: next.revision, sequence: next.sequence, state: next.state, replayed: false };
+  } }, () => {}, () => {});
+  c.select(authority(permissions));
+  return { c, calls };
+}
+
+test('Direct expenses preserve integer centavos without rounding, exponent syntax or floating-point conversion', () => {
+  assert.equal(cents('60,1'), '6010'); assert.equal(cents(' 0,01 '), '1'); assert.equal(cents('0'), '0');
+  assert.equal(cents('42.00'), '4200'); assert.equal(cents('10000000000,00'), '1000000000000');
+  for (const bad of ['','-1','1,005','1e2','1.000,00','10000000000.01','Infinity']) assert.equal(cents(bad), null);
+});
+
+test('Expense history rejects cross-record data, value changes outside resubmission and contradictory decisions', () => {
+  const data = view(resubmitted);
+  const expense = parseExpense({ ...data, capability: 'do not retain' }, id);
+  assert.equal(expense.revision, 4); assert.equal(expense.version, 2);
+  assert.equal(expense.history[2].paid, '6010'); assert.equal(expense.paid, '4200');
+  assert.doesNotMatch(JSON.stringify(expense), /do not retain/);
+  for (const patch of [{ expense_id: org }, { state: 'RETURNED' }, { revision: 1 }, { paid_centavos: '4210' },
+    { company_centavos: '9999' }, { payer: 'MANAGER' }, { category: 'FUEL' }, { sequence: 5 }, { attachments: [receipt, receipt] },
+    { history: [submitted[0], step(2, 'OPEN', '', corrected), ...resubmitted.slice(2)] },
+    { history: [submitted[0], step(2, 'APPROVE'), ...resubmitted.slice(2)] },
+    { history: [...review, step(3, 'RETURN'), resubmitted[3]] }]) assert.throws(() => parseExpense({ ...data, ...patch }, id));
+});
+
+test('A reviewer opens the current revision, returns it with a reason and cannot resubmit on behalf of the author', async () => {
+  const { c, calls } = client(permission, submitted);
+  await c.list(); await c.open(id); await c.decide('APPROVE', ''); await c.decide('OPEN', '');
+  await c.decide('REJECT', ' '); await c.decide('RETURN', ''); await c.decide('RETURN', 'Confira o valor');
+  assert.equal(c.state.detail.review, 'RETURNED'); assert.equal(c.state.items.length, 0);
+  await c.resubmit(corrected); await c.switchTo(true, false);
+  assert.deepEqual(calls.map(call => call.tail), ['review/list', id + '/review/read', id + '/review/decide', id + '/review/read',
+    id + '/review/decide', id + '/review/read']);
+  assert.deepEqual(calls.filter(x => x.body.decision).map(x => [x.body.decision, x.body.revision]), [['OPEN', 1], ['RETURN', 2]]);
+  assert.equal(c.canDownload(receipt.document_id), false);
+});
+
+test('An author corrects only a returned own expense and reads back the newer submission with both versions intact', async () => {
+  const { c, calls } = client([...own, 'doc.document.view_content'], returned);
+  await c.list(); await c.open(id); await c.decide('OPEN', '');
+  assert.equal(c.canDownload(receipt.document_id), true);
+  for (const patch of [{ payer: 'unknown' }, { category: 'FUEL' }, { company_centavos: '4300' }, { paid_centavos: 4200 },
+    { paid_centavos: '0042' }, { company_centavos: '-1' }]) await c.resubmit({ ...corrected, ...patch });
+  assert.equal(calls.length, 2);
+  await c.resubmit({ ...corrected, asset_id: uuid(40), reporting_day: '2026-10-01', extra: 'discard' });
+  assert.deepEqual(calls.map(x => x.tail), ['mine/list', id + '/mine/read', id + '/mine/resubmit', id + '/mine/read']);
+  assert.deepEqual(calls[2].body, { ...corrected, revision: 3, schema_version: 1, operation_id: calls[2].body.operation_id });
+  assert.equal(c.state.detail.version, 2); assert.equal(c.state.detail.history[2].reason, 'Confira o valor');
+  assert.equal(c.state.items.length, 0);
+  await c.resubmit(corrected); assert.equal(calls.length, 4);
+});
+
+test('Reading own history never grants a write and the reviewer cannot decide a corrected revision using its version number', async () => {
+  const reader = client(['exp.expense.read'], returned);
+  await reader.c.open(id); await reader.c.resubmit(corrected); assert.equal(reader.calls.length, 1);
+  const { c, calls } = client(permission, resubmitted);
+  await c.open(id); await c.decide('OPEN', ''); await c.decide('APPROVE', '');
+  assert.deepEqual(calls.filter(x => x.body.decision).map(x => x.body.revision), [4, 5]);
+  assert.equal(c.state.detail.review, 'APPROVED');
+});
+
+test('Switching between company and own queues clears selection and binds retries to a single session and operation', async () => {
+  let first = true;
+  const { c, calls } = client([...permission, ...own], returned, tail => {
+    if (tail.endsWith('/resubmit') && first) { first = false; throw new ApiError('unavailable'); }
+  });
+  await c.list(false, true); await c.open(id); await c.switchTo(true, false);
+  assert.equal(c.state.detail, null); assert.equal(calls.at(-1).tail, 'mine/list');
+  await c.open(id); await c.resubmit(corrected); await c.switchTo(false, true);
+  assert.equal(c.state.phase, 'failed'); assert.equal(c.mine, true);
+  await c.retry();
+  assert.deepEqual(calls.filter(x => x.body.operation_id).map(x => x.body.operation_id), [calls[4].body.operation_id, calls[4].body.operation_id]);
+  const answer = deferred();
+  const late = client(own, returned, () => answer.promise);
+  const pending = late.c.open(id); late.c.select(authority(permission, uuid(80))); answer.resolve(view(returned)); await pending;
+  assert.equal(late.c.state.detail, null); assert.equal(late.c.mine, false); assert.ok(late.calls[0].signal.aborted);
+});
+
+test('Closed periods and stale acknowledgements do not announce a successful correction', async () => {
+  const locked = client(own, returned, tail => { if (tail.endsWith('/resubmit')) throw new ApiError('conflict', 'PERIOD_LOCKED'); });
+  await locked.c.open(id); await locked.c.resubmit(corrected); assert.match(locked.c.state.message, /fechado/);
+  assert.equal(locked.c.retryable, false);
+  const stale = client(own, returned, tail => tail.endsWith('/resubmit') ? { state: 'SUBMITTED', revision: 1, sequence: 4, replayed: false } : undefined);
+  await stale.c.open(id); await stale.c.resubmit(corrected); assert.equal(stale.c.state.phase, 'failed');
+  assert.equal(stale.c.state.detail.review, 'RETURNED');
+});
+
+test('The transport permits only the six direct-expense routes and separates author from reviewer commands', async () => {
+  const api = new CompanyApi(() => assert.fail('A rejected path or missing session must not send a request'));
+  for (const tail of ['review/list', 'mine/list', id + '/review/read', id + '/review/decide', id + '/mine/read', id + '/mine/resubmit']) {
+    await assert.rejects(api.privatePost(base + tail, {}), e => e.kind === 'unauthenticated');
+  }
+  for (const tail of ['list', 'review/read', 'mine/decide', 'review/list/', 'mine/list?history=true', 'mine/list#detail', 'mine/../review/list',
+    id + '/mine/decide', id + '/review/resubmit', id + '/review/delete', id + '/content/read', id + '/mine/read?organization=' + org,
+    id + '/review/decide/', 'invalid/mine/read']) {
+    await assert.rejects(api.privatePost(base + tail, {}), e => e.kind === 'denied');
+  }
+});
