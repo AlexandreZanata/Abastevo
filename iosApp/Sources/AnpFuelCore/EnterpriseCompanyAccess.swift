@@ -578,6 +578,22 @@ public actor EnterpriseCompanyClient {
         return try EnterpriseTripAuthorReview.read(body, tripId: tripId)
     }
 
+    /// This is the driver's read-only endpoint, never the organization's reviewer channel.
+    public func fuelingAuthorReview(
+        partition: EnterprisePartition, fuelingId: String, familyId: String
+    ) async throws -> EnterpriseFuelingAuthorReview {
+        guard partition.origin == origin, EnterpriseValues.isId(fuelingId),
+              let session = await sessions.liveSession(), session.accountId == partition.accountId,
+              session.familyId == familyId else { throw EnterpriseAccessError.accessDenied }
+        try Task.checkCancellation()
+        let path = "/v1/orgs/\(partition.organizationId)/fuelings/\(fuelingId)/mine/read"
+        let (body, owner) = try await post(path, body: [:], expectedSession: session)
+        try Task.checkCancellation()
+        guard owner == partition.accountId, let current = await sessions.liveSession(),
+              current.accountId == owner, current.familyId == familyId else { throw EnterpriseAccessError.stale }
+        return try EnterpriseFuelingAuthorReview.read(body, fuelingId: fuelingId)
+    }
+
     // MARK: - Channel
 
     /// Posts on the current channel, opening it first; a channel the server forgot is reopened once.

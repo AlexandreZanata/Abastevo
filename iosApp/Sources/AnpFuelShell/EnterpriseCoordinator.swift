@@ -1629,3 +1629,73 @@ extension EnterpriseCoordinator {
         return decision
     }
 }
+
+struct EnterpriseFuelingReviewBinding: Equatable {
+    let generation: UUID
+    let familyId: String
+    let partition: EnterprisePartition
+    let enrollment: EnterpriseEnrollment
+    let employeeId: String
+    let operationId: String
+    let fuelingId: String
+    let payloadDigest: String
+    let receiptRevision: Int64
+    let receivedAt: String
+}
+
+extension EnterpriseCoordinator {
+    /// Ask the existing company queue to deliver due work. Only resume exhausted items of this record.
+    func sendFuelingNow(_ item: EnterpriseQueueItem, partition: EnterprisePartition, membershipId: String) throws {
+        guard !isDelivering, !isOfflineProbe(), let active, !active.locked,
+              active.partition == partition, partition.accountId == accountId, partition.origin == origin,
+              active.summary.membershipId == membershipId, active.enrollment.membershipId == membershipId,
+              var held = snapshot, held.partition == partition, !held.locked,
+              held.membershipId == membershipId, held.enrollment == active.enrollment,
+              held.queue.first(where: { $0.id == item.id }) == item, item.canSendFueling(attachments: held.attachments),
+              let employee = active.employeeId,
+              item.ownedFuelingId(partition: partition, enrollment: active.enrollment, employeeId: employee) != nil else {
+            throw EnterpriseAccessError.stale
+        }
+        var paused: [String] = []
+        if item.status == .exhausted { paused.append(item.id) }
+        if item.status.isReceived {
+            paused += held.attachments.filter { item.ownsFuelingReceipt($0) && $0.status == .exhausted }.map(\.id)
+        }
+        if !paused.isEmpty {
+            for id in paused { EnterpriseQueue.retryNow(id: id, in: &held) }
+            guard store.save(held) else { throw EnterpriseAccessError.unavailable }
+            snapshot = held
+        }
+        deliverNow()
+    }
+
+    func fuelingReviewBinding(_ operationId: String) -> EnterpriseFuelingReviewBinding? {
+        guard let active, !active.locked, active.partition.accountId == accountId, active.partition.origin == origin,
+              active.summary.organizationId == active.partition.organizationId,
+              active.summary.membershipId == active.enrollment.membershipId,
+              let employee = active.employeeId, let family = sessions.currentFamilyId(),
+              let held = snapshot, !held.locked, held.partition == active.partition,
+              held.membershipId == active.summary.membershipId, held.enrollment == active.enrollment,
+              let item = held.queue.first(where: { $0.id == operationId }),
+              let revision = item.entityRevision, let receivedAt = item.receivedAt,
+              let fueling = item.acceptedFuelingId(
+                  partition: held.partition, enrollment: active.enrollment, employeeId: employee
+              ) else { return nil }
+        return EnterpriseFuelingReviewBinding(
+            generation: generation, familyId: family, partition: held.partition, enrollment: active.enrollment,
+            employeeId: employee, operationId: item.id, fuelingId: fueling, payloadDigest: item.operation.payloadDigest,
+            receiptRevision: revision, receivedAt: receivedAt
+        )
+    }
+
+    func checkFuelingReview(_ binding: EnterpriseFuelingReviewBinding) async throws -> EnterpriseFuelingAuthorReview {
+        try Task.checkCancellation()
+        guard !isOfflineProbe(), fuelingReviewBinding(binding.operationId) == binding else { throw EnterpriseAccessError.stale }
+        let decision = try await companyClient().fuelingAuthorReview(
+            partition: binding.partition, fuelingId: binding.fuelingId, familyId: binding.familyId
+        )
+        try Task.checkCancellation()
+        guard !isOfflineProbe(), fuelingReviewBinding(binding.operationId) == binding else { throw EnterpriseAccessError.stale }
+        return decision
+    }
+}

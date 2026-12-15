@@ -203,17 +203,23 @@ final class EnterpriseTransportTests: XCTestCase {
         let accountId = session.accountId
         let trip = "7b0e2a54-0000-4000-8000-000000009611"
         let reviewPath = "/v1/orgs/\(org)/trips/mine/\(trip)/review/read"
+        let fueling = "7b0e2a54-0000-4000-8000-000000009612"
+        let fuelingReviewPath = "/v1/orgs/\(org)/fuelings/\(fueling)/mine/read"
         let cookieHeader = "__Host-empresas-session=abv_company_\(secret); Path=/; Expires=Thu, 19 Nov 2026 20:00:00 GMT; HttpOnly; Secure; SameSite=Strict"
         let exchange = ScriptedExchange { request in
             switch request.url?.path ?? "" {
             case EnterpriseCompanyWire.loginPath:
                 return ScriptedExchange.Reply(200, #"{"account_id":"\#(accountId)","csrf_token":"\#(csrf)","authenticated_at":"2026-11-15T12:00:00Z","expires_at":"2026-11-15T20:00:00Z"}"#,
                                               headers: ["Set-Cookie": cookieHeader, "Content-Type": "application/json"])
-            case reviewPath:
+            case reviewPath, fuelingReviewPath:
                 guard request.httpMethod == "POST", FakeIdentityBackend.json(request).isEmpty,
                       request.value(forHTTPHeaderField: "X-CSRF") == csrf,
                       request.value(forHTTPHeaderField: "Cookie") == "__Host-empresas-session=abv_company_\(secret)" else {
                     return ScriptedExchange.Reply(403, "{}")
+                }
+                if request.url?.path == fuelingReviewPath {
+                    guard request.httpBody != nil else { return ScriptedExchange.Reply(400, "{}") }
+                    return ScriptedExchange.Reply(200, #"{"fueling_id":"\#(fueling)","state":"APPROVED","revision":1,"sequence":2,"reason":"","recorded_at":"2026-11-15T16:00:00Z","data_mode":"SYNTHETIC"}"#)
                 }
                 return ScriptedExchange.Reply(200, #"{"trip_id":"\#(trip)","review_state":"RETURNED","revision":1,"sequence":3,"reason":"Fixture","recorded_at":"2026-11-15T16:00:00Z","data_mode":"SYNTHETIC"}"#)
             case EnterpriseCompanyWire.contextsListPath:
@@ -257,6 +263,24 @@ final class EnterpriseTransportTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), origin)
         XCTAssertNil(request.value(forHTTPHeaderField: "Signature"))
         XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+
+        let count = exchange.requests.count
+        do {
+            _ = try await client.fuelingAuthorReview(partition: partition, fuelingId: fueling, familyId: "stale")
+            XCTFail("A stale family cannot request the author's company decision")
+        } catch let error as EnterpriseAccessError {
+            XCTAssertEqual(error, .accessDenied)
+        }
+        XCTAssertEqual(exchange.requests.count, count)
+        let review = try await client.fuelingAuthorReview(partition: partition, fuelingId: fueling, familyId: session.familyId)
+        XCTAssertEqual(review.state, .approved)
+        XCTAssertEqual(review.sequence, 2)
+        XCTAssertEqual(exchange.requests.count, count + 1)
+        let lookup = try XCTUnwrap(exchange.requests.last)
+        XCTAssertEqual(lookup.url?.path, fuelingReviewPath)
+        XCTAssertEqual(lookup.value(forHTTPHeaderField: "Origin"), origin)
+        XCTAssertNil(lookup.value(forHTTPHeaderField: "Signature"))
+        XCTAssertNil(lookup.value(forHTTPHeaderField: "Authorization"))
     }
 
     func testCompanyRefusalsAreShownWithoutLocalEffects() async throws {

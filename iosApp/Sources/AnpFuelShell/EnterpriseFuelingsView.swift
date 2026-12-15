@@ -345,14 +345,21 @@ private struct EnterpriseFuelingDetail: View {
     let membershipId: String
     let operationId: String
 
+    @Environment(\.scenePhase) private var phase
+    @State private var lookup: EnterpriseFuelingReviewBinding?
+    @State private var decision: EnterpriseFuelingAuthorReview?
+    @State private var reviewRequest: Task<Void, Never>?
+    @State private var reviewFailed = false
     @State private var receipt: Data?
     @State private var preparing = false
     @State private var notice: String?
 
     var body: some View {
         let writable = enterprise.active?.partition == partition && enterprise.active?.summary.membershipId == membershipId
-        let snapshot = writable ? enterprise.snapshot : nil
+        let snapshot = writable && enterprise.snapshot?.partition == partition && enterprise.snapshot?.membershipId == membershipId
+            ? enterprise.snapshot : nil
         let entry = snapshot?.queue.first { $0.id == operationId && $0.kind == .fueling }
+        let current = entry?.status == .accepted ? enterprise.fuelingReviewBinding(operationId) : nil
         List {
             if let entry, let fact = EnterpriseFuelingOperations.fact(entry.operation, partition: partition) {
                 Section {
@@ -373,9 +380,23 @@ private struct EnterpriseFuelingDetail: View {
                     }
                     Text(EnterpriseCoordinator.statusLabel(entry))
                 }
+                reviewSection(entry.status, current: current)
                 Section(String(localized: "android.enterprise_fuelings_receipt_title")) {
-                    ForEach(snapshot?.attachments.filter { $0.targetKind == "FUELING" && $0.targetId == fact.id } ?? []) {
+                    ForEach(snapshot?.attachments.filter { entry.ownsFuelingReceipt($0) } ?? []) {
                         Text(EnterpriseCoordinator.attachmentLabel($0))
+                    }
+                    if let snapshot, !snapshot.locked, entry.canSendFueling(attachments: snapshot.attachments) {
+                        Button(String(localized: "android.enterprise_fuelings_send_now")) {
+                            do {
+                                try enterprise.sendFuelingNow(entry, partition: partition, membershipId: membershipId)
+                                notice = nil
+                            } catch {
+                                notice = String(localized: "android.enterprise_fuelings_unavailable")
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering || reviewRequest != nil || phase != .active)
+                        .accessibilityIdentifier("enterprise-fueling-send")
                     }
                     if snapshot?.locked == false, entry.status != .rejected {
                         EnterpriseFuelingPhotoInput(bytes: $receipt, preparing: $preparing) { writable }
@@ -399,9 +420,109 @@ private struct EnterpriseFuelingDetail: View {
             }
         }
         .navigationTitle(String(localized: "android.enterprise_fuelings_open"))
+        .onDisappear { clearReview() }
+        .onChange(of: phase) { _, value in
+            if value != .active { clearReview() }
+        }
+        .onChange(of: current) { _, value in
+            if lookup != value { clearReview() }
+        }
         .onChange(of: writable) { _, value in
             if !value { receipt = nil }
         }
+    }
+
+    @ViewBuilder
+    private func reviewSection(_ status: EnterpriseQueueStatus, current: EnterpriseFuelingReviewBinding?) -> some View {
+        let visible = current != nil && current == lookup && phase == .active && reviewRequest == nil && !reviewFailed ? decision : nil
+        Section {
+            Text(reviewLabel(status, state: visible?.state))
+                .font(.headline)
+                .accessibilityIdentifier("enterprise-fueling-review")
+            if let visible, let time = EnterpriseValues.parseInstantMillis(visible.recordedAt) {
+                Text(String(format: String(localized: "android.enterprise_trips_review_recorded"),
+                            locale: Locale.current, visible.revision, EnterpriseLabels.dateTime(millis: time)))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("enterprise-fueling-review-version")
+                if !visible.reason.isEmpty {
+                    Text(verbatim: String(format: String(localized: "android.enterprise_fuelings_reason"),
+                                          locale: Locale.current, visible.reason))
+                        .privacySensitive()
+                        .accessibilityIdentifier("enterprise-fueling-review-reason")
+                }
+            }
+            if status == .accepted {
+                if current == nil || (lookup == current && reviewFailed) {
+                    Text(String(localized: "android.enterprise_trips_review_unavailable")).foregroundStyle(.secondary)
+                } else if enterprise.isOfflineProbe() {
+                    Text(String(localized: "android.enterprise_trips_review_not_received")).foregroundStyle(.secondary)
+                }
+                if let current {
+                    if reviewRequest != nil {
+                        ProgressView(String(localized: "android.enterprise_trips_review_refresh"))
+                    } else {
+                        Button {
+                            checkReview(current)
+                        } label: {
+                            Text(String(localized: "android.enterprise_trips_review_refresh"))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(enterprise.isOfflineProbe() || phase != .active)
+                        .accessibilityIdentifier("enterprise-fueling-review-refresh")
+                    }
+                }
+            }
+        }
+        .privacySensitive()
+    }
+
+    private func reviewLabel(_ status: EnterpriseQueueStatus, state: EnterpriseFuelingAuthorReview.State?) -> String {
+        switch status {
+        case .pending, .exhausted: return String(localized: "android.enterprise_fuelings_review_not_sent")
+        case .inReview: return String(localized: "android.enterprise_fuelings_review_needs")
+        case .rejected: return String(localized: "android.enterprise_fuelings_review_refused")
+        case .accepted:
+            switch state {
+            case .none, .submitted: return String(localized: "android.enterprise_fuelings_review_awaiting")
+            case .inReview: return String(localized: "android.enterprise_trips_review_checking")
+            case .approved: return String(localized: "android.enterprise_fuelings_review_approved")
+            case .returned: return String(localized: "android.enterprise_fuelings_review_returned")
+            case .rejected: return String(localized: "android.enterprise_fuelings_review_rejected")
+            case .cancelled: return String(localized: "android.enterprise_fuelings_review_cancelled")
+            }
+        }
+    }
+
+    private func checkReview(_ binding: EnterpriseFuelingReviewBinding) {
+        guard reviewRequest == nil, phase == .active, binding.operationId == operationId,
+              binding.partition == partition, binding.enrollment.membershipId == membershipId,
+              enterprise.fuelingReviewBinding(operationId) == binding, !enterprise.isOfflineProbe() else { return }
+        if lookup != binding { decision = nil }
+        lookup = binding
+        reviewFailed = false
+        reviewRequest = Task { @MainActor in
+            defer { if !Task.isCancelled { reviewRequest = nil } }
+            do {
+                let answer = try await enterprise.checkFuelingReview(binding)
+                try Task.checkCancellation()
+                guard lookup == binding, phase == .active, enterprise.fuelingReviewBinding(operationId) == binding,
+                      answer.canReplace(decision) else { throw EnterpriseAccessError.stale }
+                decision = answer
+            } catch {
+                guard !Task.isCancelled, lookup == binding else { return }
+                // Hide the last decision but retain its revision guard until this binding ends.
+                reviewFailed = true
+            }
+        }
+    }
+
+    private func clearReview() {
+        reviewRequest?.cancel()
+        reviewRequest = nil
+        lookup = nil
+        decision = nil
+        reviewFailed = false
     }
 }
 

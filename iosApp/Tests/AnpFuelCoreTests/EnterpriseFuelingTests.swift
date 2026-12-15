@@ -64,6 +64,57 @@ final class EnterpriseFuelingTests: XCTestCase {
         )
     }
 
+    func testFuelingReviewAcceptsOnlyTheAuthorProjectionAndRedactsItsReason() throws {
+        let id = "7b0e2a54-0000-4000-8000-000000009505"
+        let valid: [String: Any] = [
+            "fueling_id": id, "state": "SUBMITTED", "revision": 1, "sequence": 1,
+            "reason": "", "recorded_at": "2026-11-15T16:00:00.123Z", "data_mode": "SYNTHETIC",
+        ]
+        func read(_ overrides: [String: Any]) throws -> EnterpriseFuelingAuthorReview {
+            try EnterpriseFuelingAuthorReview.read(valid.merging(overrides) { _, new in new }, fuelingId: id)
+        }
+        for state in ["SUBMITTED", "IN_REVIEW", "APPROVED", "CANCELLED"] {
+            XCTAssertEqual(try read(["state": state]).state.rawValue, state)
+            XCTAssertThrowsError(try read(["state": state, "reason": "Fixture"]))
+        }
+        for state in ["RETURNED", "REJECTED"] {
+            let text = String(repeating: "🚐", count: 280)
+            let review = try read(["state": state, "reason": text])
+            XCTAssertEqual(review.reason, text)
+            XCTAssertFalse(String(describing: review).contains(text))
+            XCTAssertFalse(String(reflecting: review).contains(text))
+            for invalid in ["", "  ", "x\n", "x\u{85}", text + "x"] {
+                XCTAssertThrowsError(try read(["state": state, "reason": invalid]))
+            }
+        }
+        for key in valid.keys {
+            var missing = valid
+            missing.removeValue(forKey: key)
+            XCTAssertThrowsError(try EnterpriseFuelingAuthorReview.read(missing, fuelingId: id))
+        }
+        let invalid: [[String: Any]] = [
+            ["fueling_id": account], ["data_mode": "LIVE"], ["reviewer_id": membership],
+            ["review_state": "APPROVED"], ["state": "DRAFT"], ["state": "VOIDED"],
+            ["reason": NSNull()], ["recorded_at": "2026-02-29T16:00:00Z"], ["revision": 2],
+            ["revision": 0], ["sequence": 0], ["sequence": "1"], ["revision": true],
+            ["sequence": false], ["sequence": 1.0], ["revision": 1.0], ["sequence": UInt64.max],
+        ]
+        for fields in invalid { XCTAssertThrowsError(try read(fields)) }
+
+        let initial = try read(["state": "RETURNED", "reason": "Fixture", "revision": 2, "sequence": 3])
+        XCTAssertTrue(initial.canReplace(nil))
+        XCTAssertTrue(initial.canReplace(initial))
+        XCTAssertTrue(try read(["revision": 2, "sequence": 4]).canReplace(initial))
+        XCTAssertTrue(try read(["revision": 3, "sequence": 4]).canReplace(initial))
+        XCTAssertFalse(try read(["revision": 1, "sequence": 4]).canReplace(initial))
+        XCTAssertFalse(try read(["revision": 2, "sequence": 2]).canReplace(initial))
+        XCTAssertFalse(try read(["state": "APPROVED", "revision": 2, "sequence": 3]).canReplace(initial))
+        let foreign = try EnterpriseFuelingAuthorReview.read(
+            valid.merging(["fueling_id": organization]) { _, new in new }, fuelingId: organization
+        )
+        XCTAssertFalse(initial.canReplace(foreign))
+    }
+
     func testEverySharedFuelingSubmitVector() throws {
         let text = try fixture("fueling-submit-v1", folder: "fueling",
                                digest: "67068cfba629ff0fe6ec6299fb2c892bcc2c6e001424ebb0a012d6a1ecf5f0b8")
@@ -98,6 +149,47 @@ final class EnterpriseFuelingTests: XCTestCase {
                 XCTAssertEqual(String(fact.paidCentavos), args["paid"], row[0])
                 XCTAssertEqual(fact.payment.rawValue, args["payment"], row[0])
                 XCTAssertNil(EnterpriseFuelingOperations.fact(built, partition: other), row[0])
+                let device = EnterpriseEnrollment(membershipId: membership, enrollmentId: enrollment, revision: 1)
+                var item = EnterpriseQueueItem(operation: built, kind: .fueling, summary: "", createdAtMillis: 1)
+                func allowsRead(_ partition: EnterprisePartition, _ current: EnterpriseEnrollment, _ employee: String) -> Bool {
+                    item.acceptedFuelingId(partition: partition, enrollment: current, employeeId: employee) == fuelingId
+                }
+                var receipt = EnterpriseAttachmentItem(
+                    documentId: account, declarationId: organization, linkId: enrollment,
+                    sha256: String(repeating: "0", count: 64), bytes: 10,
+                    targetKind: "FUELING", targetId: fuelingId, ownerOperationId: built.operationId
+                )
+                let otherReceipt = EnterpriseAttachmentItem(
+                    documentId: membership, declarationId: organization, linkId: enrollment,
+                    sha256: String(repeating: "0", count: 64), bytes: 10,
+                    targetKind: "FUELING", targetId: fuelingId, ownerOperationId: account
+                )
+                XCTAssertTrue(item.canSendFueling(attachments: []))
+                item.status = .rejected
+                XCTAssertFalse(item.canSendFueling(attachments: [receipt]))
+                for received in [EnterpriseQueueStatus.accepted, .inReview] {
+                    item.status = received
+                    XCTAssertFalse(item.canSendFueling(attachments: []))
+                    XCTAssertFalse(item.canSendFueling(attachments: [otherReceipt]))
+                    for state in [EnterpriseAttachmentStatus.waitingOwner, .pending, .exhausted, .delivered, .refused] {
+                        receipt.status = state
+                        XCTAssertEqual(item.canSendFueling(attachments: [receipt]), state != .delivered && state != .refused)
+                    }
+                }
+                let author = command.responsibleEmployeeId
+                item.status = .accepted
+                XCTAssertFalse(allowsRead(partition, device, author))
+                item.receivedAt = "2026-11-15T16:00:00Z"
+                item.entityRevision = 1
+                XCTAssertTrue(allowsRead(partition, device, author))
+                XCTAssertFalse(allowsRead(other, device, author))
+                XCTAssertFalse(allowsRead(partition, device, organization))
+                XCTAssertFalse(allowsRead(partition, .init(membershipId: account, enrollmentId: enrollment, revision: 1), author))
+                XCTAssertFalse(allowsRead(partition, .init(membershipId: membership, enrollmentId: account, revision: 1), author))
+                for status in [EnterpriseQueueStatus.pending, .exhausted, .rejected, .inReview] {
+                    item.status = status
+                    XCTAssertFalse(allowsRead(partition, device, author))
+                }
             } else {
                 let refusal: EnterpriseOperationError = row[3] == "UNSUPPORTED" ? .unsupported : .malformed
                 XCTAssertThrowsError(try EnterpriseFuelingOperations.build(envelope: envelope, fuelingId: fuelingId, input: command), row[0]) {
