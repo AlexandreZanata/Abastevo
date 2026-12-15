@@ -715,6 +715,7 @@ struct LedgerIndicatorsContent: View {
 }
 
 struct LedgerSyncView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var ledger: LedgerCoordinator
 
@@ -730,7 +731,7 @@ struct LedgerSyncView: View {
                 }
             } else if let state = ledger.syncState {
                 statusSection(state)
-                pullSection
+                pullSection(state)
                 if !state.conflicts.isEmpty {
                     Section(String(localized: "ledger.sync.conflicts_count", defaultValue: "Conflicts (\(state.conflicts.count.formatted()))")) {
                         ForEach(state.conflicts) { conflict in
@@ -768,6 +769,14 @@ struct LedgerSyncView: View {
         }
         .navigationTitle(String(localized: "android.ledger_sync_title"))
         .onAppear { ledger.refresh() }
+        .onDisappear { ledger.cancelRestore() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { ledger.cancelRestore() }
+        }
+        .onChange(of: viewModel.accountDataExportScope) { _, _ in
+            ledger.cancelRestore()
+            ledger.refresh()
+        }
         .alert(String(localized: "ledger.sync.enable_prompt"), isPresented: $confirmEnable) {
             Button(String(localized: "android.map_activate")) { ledger.setSyncEnabled(true) }
             Button(String(localized: "android.action_cancel"), role: .cancel) {}
@@ -823,21 +832,50 @@ struct LedgerSyncView: View {
         }
     }
 
-    private var pullSection: some View {
+    private func pullSection(_ state: LedgerSyncState) -> some View {
         Section(String(localized: "ledger.sync.pull_section")) {
-            Text(String(localized: "ledger.sync.pull_explanation"))
+            Text(String(localized: "android.ledger_sync_explanation"))
                 .font(.caption)
-            Button(ledger.isPulling ? String(localized: "ledger.sync.downloading") : String(localized: "ledger.sync.pull_action")) { ledger.pull() }
-                .disabled(ledger.isPulling)
-            if let report = ledger.lastPullReport {
-                Text(String(localized: "ledger.sync.pull_counts", defaultValue: "New: \(report.added.formatted()) · Updated: \(report.updated.formatted()) · Unchanged: \(report.unchanged.formatted()) · Local edits kept: \(report.skippedHeld.formatted()) · Deleted here: \(report.skippedDeleted.formatted()) · Voided: \(report.skippedVoided.formatted()) · Unreadable: \(report.undecodable.formatted())"))
-                    .font(.caption2)
+            if !state.enabled || state.consentedDatasets.isEmpty || state.consentRevision == nil {
+                Text(String(localized: "ledger.restore.participation"))
                     .foregroundStyle(.secondary)
-                if report.truncated {
-                    Text(String(localized: "ledger.sync.more_pages"))
-                        .font(.caption2)
+            } else if ledger.isPulling {
+                ProgressView(String(localized: "ledger.sync.downloading"))
+                Button(String(localized: "android.action_cancel"), role: .cancel) { ledger.cancelRestore() }
+            } else if let preview = ledger.restorePreview, preview.owner == viewModel.accountDataExportScope {
+                restoreSummary(preview)
+                Button(String(localized: "android.ledger_sync_confirm")) { ledger.confirmRestore() }
+                    .disabled(!preview.canConfirm || ledger.isWorking)
+                Button(String(localized: "android.action_cancel"), role: .cancel) { ledger.cancelRestore() }
+                ForEach(preview.items, id: \.id) { item in
+                    Text(String(
+                        format: String(localized: "android.ledger_sync_pull_item"),
+                        item.dataset.localizedLabel, item.id, item.revision
+                    ))
+                    .font(.footnote)
+                    .privacySensitive()
                 }
+            } else {
+                Button(String(localized: "android.ledger_sync_preview")) { ledger.previewRestore() }
+                    .disabled(ledger.isWorking)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func restoreSummary(_ preview: LedgerRestorePreview) -> some View {
+        Text(String(
+            format: String(localized: "android.ledger_sync_diff"),
+            Int64(preview.items.count), Int64(preview.localCount), Int64(preview.erased), Int64(preview.voided)
+        ))
+        .privacySensitive()
+        if preview.unreadable > 0 {
+            Text(String(format: String(localized: "ledger.restore.unreadable"), Int64(preview.unreadable)))
+        }
+        if preview.truncated {
+            Text(String(localized: "android.ledger_sync_truncated"))
+        } else if preview.items.isEmpty {
+            Text(String(localized: "android.ledger_sync_empty"))
         }
     }
 

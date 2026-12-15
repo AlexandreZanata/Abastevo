@@ -309,6 +309,8 @@ public struct LedgerServerRecord: Equatable, Sendable {
     public let voided: Bool
     /// Decoded payload; nil when the server copy cannot be represented safely.
     public let record: LedgerEntryRecord?
+    /// Sorted wire JSON also detects changes to fields omitted by the local model.
+    private let wirePayload: Data?
 
     public init(
         dataset: LedgerDataset,
@@ -317,7 +319,8 @@ public struct LedgerServerRecord: Equatable, Sendable {
         occurredAtMillis: Int64,
         revision: Int64,
         voided: Bool,
-        record: LedgerEntryRecord?
+        record: LedgerEntryRecord?,
+        wirePayload: Data? = nil
     ) {
         self.dataset = dataset
         self.id = id
@@ -326,6 +329,7 @@ public struct LedgerServerRecord: Equatable, Sendable {
         self.revision = revision
         self.voided = voided
         self.record = record
+        self.wirePayload = wirePayload
     }
 
     public var canonicalPayload: String? {
@@ -374,6 +378,149 @@ public protocol LedgerSyncGateway: Sendable {
     ) async throws -> LedgerRecordsPage
     func setConsent(accountId: String, datasets: [LedgerDataset], enabled: Bool) async throws -> LedgerConsentStatus
     func eraseAll(accountId: String) async throws
+}
+
+/// Bounded cloud reads are never persisted. A failed page discards the entire listing.
+public struct LedgerRestoreRead: Sendable {
+    let rows: [LedgerServerRecord]
+    let truncated: Bool
+
+    public static func fetch(
+        scope: LedgerSyncScope, datasets: [LedgerDataset], gateway: any LedgerSyncGateway,
+        isCurrent: @Sendable () async -> Bool
+    ) async throws -> Self {
+        guard !datasets.isEmpty, Set(datasets).count == datasets.count else { throw LedgerSyncError.invalidPage }
+        var rows: [LedgerServerRecord] = []
+        var truncated = false
+        for dataset in datasets {
+            var seen = Set<String>()
+            var cursor: String?
+            for _ in 0..<5 {
+                try Task.checkCancellation()
+                guard await isCurrent() else { throw LedgerSyncError.ownerMismatch }
+                let page = try await gateway.listRecords(
+                    accountId: scope.accountId, dataset: dataset, vehicleId: nil,
+                    limit: LedgerSyncEngine.pageLimit, cursor: cursor
+                )
+                try Task.checkCancellation()
+                guard await isCurrent() else { throw LedgerSyncError.ownerMismatch }
+                guard page.items.count <= LedgerSyncEngine.pageLimit, page.items.allSatisfy({ $0.dataset == dataset }) else {
+                    throw LedgerSyncError.invalidPage
+                }
+                rows.append(contentsOf: page.items)
+                cursor = page.nextCursor
+                guard let next = cursor else { break }
+                guard !next.isEmpty, seen.insert(next).inserted else { throw LedgerSyncError.invalidPage }
+            }
+            if cursor != nil { truncated = true }
+        }
+        return Self(rows: rows, truncated: truncated)
+    }
+}
+
+public enum LedgerRestoreError: Error, Sendable {
+    case stale
+    case persistence
+}
+
+/// Ephemeral restore authority. Scope and payload comparisons cover both reads.
+public struct LedgerRestorePreview: Sendable {
+    public let owner: AccountDataExportScope
+    public let items: [LedgerServerRecord]
+    public let localCount: Int
+    public let erased: Int
+    public let voided: Int
+    public let unreadable: Int
+    public let truncated: Bool
+    private let scope: LedgerSyncScope
+    private let consentRevision: Int64
+    private let datasets: [LedgerDataset]
+    private let createdAtMillis: Int64
+
+    public var canConfirm: Bool { !items.isEmpty && !truncated }
+    public var requiredDatasets: [LedgerDataset] {
+        let affected = Set(items.map(\.dataset))
+        return datasets.filter { affected.contains($0) }
+    }
+
+    public init(
+        owner: AccountDataExportScope, state: LedgerSyncState, records: [LedgerEntryRecord],
+        read: LedgerRestoreRead, nowMillis: Int64
+    ) throws {
+        guard state.enabled, let revision = state.consentRevision, !state.consentedDatasets.isEmpty,
+              state.scope.origin == owner.origin, owner.ownerScope.hasPrefix("account:\(state.scope.accountId):"),
+              nowMillis >= 0 else { throw LedgerRestoreError.stale }
+        let existing = Set(records.map(\.id))
+        let deleted = Set(state.deletedKeys + state.localOnlyKeys)
+        let held = Set(state.commands.map(\.key) + state.conflicts.map(\.key))
+        var ids = Set<String>()
+        var imports: [LedgerServerRecord] = []
+        var erased = 0
+        var voided = 0
+        var unreadable = 0
+        for row in read.rows {
+            // The shell uses the record ID alone for edits, so cross-dataset duplicates are ambiguous.
+            guard state.consentedDatasets.contains(row.dataset), ids.insert(row.id).inserted,
+                  row.revision > 0 else { throw LedgerSyncError.invalidPage }
+            let key = LedgerSyncKeys.key(row.dataset, row.id)
+            if row.voided { voided += 1; continue }
+            if deleted.contains(key) { erased += 1; continue }
+            if existing.contains(row.id) || held.contains(key) { continue }
+            guard let entry = row.record, entry.dataset == row.dataset, entry.id == row.id,
+                  entry.vehicleId == row.vehicleId, entry.occurredAtMillis == row.occurredAtMillis,
+                  LedgerRecordRules.isSyncable(entry), let payload = row.canonicalPayload else {
+                unreadable += 1
+                continue
+            }
+            if let ack = state.acked[key], ack.revision > row.revision ||
+                (ack.revision == row.revision && ack.payloadJson != payload) {
+                throw LedgerRestoreError.stale
+            }
+            imports.append(row)
+        }
+        self.owner = owner
+        scope = state.scope
+        consentRevision = revision
+        datasets = state.consentedDatasets
+        createdAtMillis = nowMillis
+        items = imports
+        localCount = records.count
+        self.erased = erased
+        self.voided = voided
+        self.unreadable = unreadable
+        truncated = read.truncated
+    }
+
+    public func isValid(owner: AccountDataExportScope, state: LedgerSyncState, nowMillis: Int64) -> Bool {
+        canConfirm && self.owner == owner && scope == state.scope && state.enabled &&
+            consentRevision == state.consentRevision && datasets == state.consentedDatasets &&
+            nowMillis >= createdAtMillis && nowMillis - createdAtMillis <= 300_000
+    }
+
+    /// A later remote addition was never previewed and must wait for another confirmation.
+    public func confirm(
+        owner: AccountDataExportScope, state: LedgerSyncState, records: [LedgerEntryRecord],
+        read: LedgerRestoreRead, nowMillis: Int64
+    ) throws -> (state: LedgerSyncState, records: [LedgerEntryRecord]) {
+        guard isValid(owner: owner, state: state, nowMillis: nowMillis), !read.truncated else {
+            throw LedgerRestoreError.stale
+        }
+        let fresh = try Self(owner: owner, state: state, records: records, read: read, nowMillis: nowMillis)
+        let candidates = Dictionary(uniqueKeysWithValues: fresh.items.map { ($0.id, $0) })
+        var next = state
+        var additions: [LedgerEntryRecord] = []
+        for item in items {
+            guard candidates[item.id] == item, let entry = item.record, let payload = item.canonicalPayload else {
+                throw LedgerRestoreError.stale
+            }
+            let key = LedgerSyncKeys.key(item.dataset, item.id)
+            next.acked[key] = LedgerAck(revision: item.revision, payloadJson: payload, atMillis: nowMillis)
+            additions.append(entry)
+        }
+        for dataset in requiredDatasets { next.pullCursors[dataset.rawValue] = nil }
+        next.lastPullAtMillis = nowMillis
+        return (next, records + additions)
+    }
 }
 
 public enum LedgerFailure: Equatable, Sendable {
@@ -1049,6 +1196,17 @@ public final class LedgerSyncStore: @unchecked Sendable {
         writeAll(all)
     }
 
+    /// Only a fully decoded file with the unchanged owner's state may be replaced.
+    /// A restore never creates a missing consent or discards another account's state.
+    public func replaceForRestore(_ next: LedgerSyncState, replacing previous: LedgerSyncState) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        var all = readAll()
+        guard next.scope == previous.scope, all[previous.scope.key] == previous else { return false }
+        all[next.scope.key] = next
+        return writeAll(all)
+    }
+
     /// Logout and deletion drop the owner's queue, acknowledgements and cursors on every origin.
     public func purge(accountId: String) {
         lock.lock()
@@ -1071,12 +1229,17 @@ public final class LedgerSyncStore: @unchecked Sendable {
         return decoded
     }
 
-    private func writeAll(_ states: [String: LedgerSyncState]) {
-        guard let data = try? JSONEncoder().encode(states) else { return }
-        try? data.write(to: fileUrl, options: .atomic)
+    @discardableResult
+    private func writeAll(_ states: [String: LedgerSyncState]) -> Bool {
+        do {
+            try JSONEncoder().encode(states).write(to: fileUrl, options: .atomic)
+        } catch {
+            return false
+        }
         var url = fileUrl
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? url.setResourceValues(values)
+        return true
     }
 }

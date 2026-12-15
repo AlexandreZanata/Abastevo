@@ -164,8 +164,8 @@ public enum LedgerSyncWire {
             }
             if let vehicleId, vehicleId != owner { return nil }
             var record: LedgerEntryRecord?
-            if JSONSerialization.isValidJSONObject(payloadObject),
-               let payloadData = try? JSONSerialization.data(withJSONObject: payloadObject),
+            let wirePayload = try? JSONSerialization.data(withJSONObject: payloadObject, options: [.sortedKeys])
+            if let payloadData = wirePayload,
                let decoded = LedgerWire.decodePayload(payloadData, dataset: dataset),
                decoded.id == id, decoded.vehicleId == owner {
                 record = decoded
@@ -178,7 +178,8 @@ public enum LedgerSyncWire {
                     occurredAtMillis: occurred,
                     revision: revision,
                     voided: voided,
-                    record: record
+                    record: record,
+                    wirePayload: wirePayload
                 )
             )
         }

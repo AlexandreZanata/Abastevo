@@ -36629,6 +36629,218 @@
       },
       "comment": "Android resource: ledger_sync_charge"
     },
+    "android.ledger_sync_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellung bestätigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm restore"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar restauración"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmer la restauration"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元を確認"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar restauração"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтвердить восстановление"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认恢复"
+          }
+        }
+      }
+    },
+    "android.ledger_sync_diff": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importieren: %1$lld · Lokal behalten: %2$lld · Gelöschte übersprungen: %3$lld · Stornierte übersprungen: %4$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import: %1$lld · Local records kept: %2$lld · Erased skipped: %3$lld · Voided skipped: %4$lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar: %1$lld · Locales conservados: %2$lld · Eliminados omitidos: %3$lld · Anulados omitidos: %4$lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer : %1$lld · Locaux conservés : %2$lld · Supprimés ignorés : %3$lld · Annulés ignorés : %4$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り込み: %1$lld · 保持するローカル記録: %2$lld · 削除済みを除外: %3$lld · 無効を除外: %4$lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar: %1$lld · Locais preservados: %2$lld · Excluídos ignorados: %3$lld · Anulados ignorados: %4$lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импорт: %1$lld · Сохранено локальных: %2$lld · Пропущено удалённых: %3$lld · Пропущено отменённых: %4$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入：%1$lld · 保留本地记录：%2$lld · 跳过已删除：%3$lld · 跳过已作废：%4$lld"
+          }
+        }
+      }
+    },
+    "android.ledger_sync_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts zu importieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to import"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada que importar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à importer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り込む記録はありません"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada para importar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нечего импортировать"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可导入的记录"
+          }
+        }
+      }
+    },
+    "android.ledger_sync_error": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorgang fehlgeschlagen. Lokale Arbeit bleibt erhalten; erneut versuchen oder abbrechen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to complete. Local work is retained; retry or cancel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo completar. El trabajo local se conserva; reintenta o cancela."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de terminer. Le travail local est conservé ; réessayez ou annulez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了できませんでした。ローカル作業は保持されます。再試行するかキャンセルしてください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir. O trabalho local foi preservado; tente novamente ou cancele."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось завершить. Локальная работа сохранена; повторите или отмените."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法完成。本地工作已保留；请重试或取消。"
+          }
+        }
+      }
+    },
     "android.ledger_sync_expense": {
       "extractionState": "manual",
       "localizations": {
@@ -36683,6 +36895,59 @@
       },
       "comment": "Android resource: ledger_sync_expense"
     },
+    "android.ledger_sync_explanation": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausstehende lokale Änderungen sind noch nicht gesichert. Lokale Einträge bleiben erhalten; Uploads erfordern ausdrückliche Teilnahme. Die Wiederherstellung importiert fehlende Einträge und behält lokale Arbeit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending local edits are not backed up. Controls keep local records; uploads require explicit participation. Restore imports missing records and preserves existing local work."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios locales pendientes aún no tienen copia. Los controles conservan los registros locales; el envío requiere participación explícita. La restauración importa registros ausentes y conserva el trabajo local."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modifications locales en attente ne sont pas sauvegardées. Les contrôles conservent les données locales ; les envois exigent une participation explicite. La restauration importe les éléments absents et préserve le travail local."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留中のローカル編集はまだバックアップされていません。ローカル記録は保持され、送信には明示的な参加が必要です。復元は不足する記録を取り込み、既存の作業を保持します。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterações locais pendentes ainda não têm backup. Os controles preservam os registros locais; o envio exige participação explícita. A restauração importa registros ausentes e preserva o trabalho local existente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидающие локальные изменения ещё не сохранены в копии. Локальные записи сохраняются; отправка требует явного согласия. Восстановление импортирует отсутствующие записи и сохраняет локальную работу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待处理的本地编辑尚未备份。控制选项会保留本地记录；上传需要明确参与。恢复只导入缺少的记录并保留现有本地工作。"
+          }
+        }
+      }
+    },
     "android.ledger_sync_keep_mine": {
       "extractionState": "manual",
       "localizations": {
@@ -36736,6 +37001,271 @@
         }
       },
       "comment": "Android resource: ledger_sync_keep_mine"
+    },
+    "android.ledger_sync_partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellung mit übersprungenen unlesbaren Einträgen abgeschlossen. Prüfen und erneut versuchen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore completed with unreadable items skipped. Review and retry."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauración completada omitiendo elementos ilegibles. Revisa y reintenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauration terminée avec des éléments illisibles ignorés. Vérifiez et réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読めない項目を除外して復元しました。確認して再試行してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauração concluída com itens ilegíveis ignorados. Revise e tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановление завершено с пропуском нечитаемых записей. Проверьте и повторите."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复完成，已跳过无法读取的项目。请检查后重试。"
+          }
+        }
+      }
+    },
+    "android.ledger_sync_preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellung prüfen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview restore"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista previa de restauración"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperçu de restauration"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元プレビュー"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prévia da restauração"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предпросмотр восстановления"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览恢复"
+          }
+        }
+      }
+    },
+    "android.ledger_sync_pull_item": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · Revision %3$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · revision %3$lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · revisión %3$lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · révision %3$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · リビジョン %3$lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · revisão %3$lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · версия %3$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · 修订版 %3$lld"
+          }
+        }
+      }
+    },
+    "android.ledger_sync_restored": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellung abgeschlossen. Lokale Einträge bleiben erhalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore completed. Local records were retained."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauración completada. Se conservaron los registros locales."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauration terminée. Les éléments locaux sont conservés."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元が完了しました。ローカル記録は保持されました。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauração concluída. Os registros locais foram preservados."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановление завершено. Локальные записи сохранены."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复完成。本地记录已保留。"
+          }
+        }
+      }
+    },
+    "android.ledger_sync_stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschau abgelaufen oder Daten/Konto geändert. Neue Vorschau erstellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview expired or data/account changed. Preview again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vista previa caducó o cambiaron los datos o la cuenta. Genera otra."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperçu expiré ou données/compte modifiés. Créez un nouvel aperçu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビューが期限切れ、またはデータやアカウントが変更されました。再作成してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A prévia expirou ou os dados ou a conta mudaram. Gere outra prévia."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предпросмотр устарел либо изменились данные или аккаунт. Создайте новый."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览已过期，或数据或账户已更改。请重新预览。"
+          }
+        }
+      }
     },
     "android.ledger_sync_take_server": {
       "extractionState": "manual",
@@ -36844,6 +37374,59 @@
         }
       },
       "comment": "Android resource: ledger_sync_title"
+    },
+    "android.ledger_sync_truncated": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschaulimit erreicht. Sicherung vor der Bestätigung eingrenzen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview limit reached. Refine the backup before confirming."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se alcanzó el límite de vista previa. Limite la copia antes de confirmar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limite atteinte. Réduisez la sauvegarde avant de confirmer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビューの上限に達しました。確認前にバックアップを絞り込んでください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limite da prévia atingido. Restrinja o backup antes de confirmar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Достигнут предел предпросмотра. Сузьте копию перед подтверждением."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已达到预览上限。请缩小备份范围后确认。"
+          }
+        }
+      }
     },
     "android.location_search_no_matches": {
       "extractionState": "manual",
@@ -104036,6 +104619,112 @@
         }
       }
     },
+    "ledger.restore.participation": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktiviere die private Synchronisierung für eine Vorschau der Wiederherstellung."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on private sync to preview a restore."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa la sincronización privada para ver la vista previa de la restauración."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez la synchronisation privée pour afficher l’aperçu de la restauration."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元内容をプレビューするにはプライベート同期を有効にしてください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ative a sincronização privada para ver a prévia da restauração."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите приватную синхронизацию для предварительного просмотра восстановления."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启私人同步以预览恢复内容。"
+          }
+        }
+      }
+    },
+    "ledger.restore.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übersprungene unlesbare Einträge: %1$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unreadable records skipped: %1$lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registros ilegibles omitidos: %1$lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrements illisibles ignorés : %1$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み取れずにスキップした記録：%1$lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registros ilegíveis ignorados: %1$lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропущено нечитаемых записей: %1$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过的不可读记录：%1$lld"
+          }
+        }
+      }
+    },
     "ledger.review_fuel": {
       "extractionState": "manual",
       "localizations": {
@@ -107481,59 +108170,6 @@
         }
       }
     },
-    "ledger.sync.more_pages": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More pages are available. Tap again to continue where you left off."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda há páginas; toque de novo para continuar de onde parou."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quedan páginas. Toca de nuevo para continuar donde lo dejaste."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weitere Seiten sind verfügbar. Tippe erneut, um fortzufahren."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "D’autres pages sont disponibles. Touchez à nouveau pour reprendre."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "続きのページがあります。もう一度タップすると再開します。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Есть ещё страницы. Нажмите снова для продолжения."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还有更多页面。再次点按即可继续。"
-          }
-        }
-      }
-    },
     "ledger.sync.offline": {
       "extractionState": "manual",
       "localizations": {
@@ -107689,165 +108325,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "上传已暂停：服务器要求 Premium（professional.write）或同意。记录仍保存在此设备上，删除仍然免费。"
-          }
-        }
-      }
-    },
-    "ledger.sync.pull_action": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Download account entries"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Baixar lançamentos da conta"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descargar registros de la cuenta"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontoeinträge herunterladen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Télécharger les écritures du compte"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アカウントの記録をダウンロード"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скачать записи аккаунта"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下载账户记录"
-          }
-        }
-      }
-    },
-    "ledger.sync.pull_counts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New: %1$@ · Updated: %2$@ · Unchanged: %3$@ · Local edits kept: %4$@ · Deleted here: %5$@ · Voided: %6$@ · Unreadable: %7$@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Novos: %1$@ · Atualizados: %2$@ · Iguais: %3$@ · Mantidos com edição local: %4$@ · Excluídos aqui: %5$@ · Anulados: %6$@ · Ilegíveis: %7$@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nuevos: %1$@ · Actualizados: %2$@ · Sin cambios: %3$@ · Ediciones locales conservadas: %4$@ · Eliminados aquí: %5$@ · Anulados: %6$@ · Ilegibles: %7$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neu: %1$@ · Aktualisiert: %2$@ · Unverändert: %3$@ · Lokale Änderungen erhalten: %4$@ · Hier gelöscht: %5$@ · Ungültig: %6$@ · Unlesbar: %7$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nouvelles : %1$@ · Mises à jour : %2$@ · Identiques : %3$@ · Modifications locales conservées : %4$@ · Supprimées ici : %5$@ · Annulées : %6$@ · Illisibles : %7$@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新規：%1$@ · 更新：%2$@ · 変更なし：%3$@ · 端末での編集を保持：%4$@ · 端末で削除済み：%5$@ · 無効：%6$@ · 読み込み不可：%7$@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новые: %1$@ · Обновлены: %2$@ · Без изменений: %3$@ · Локальные изменения сохранены: %4$@ · Удалены здесь: %5$@ · Аннулированы: %6$@ · Не читаются: %7$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新增：%1$@ · 已更新：%2$@ · 未更改：%3$@ · 保留本地编辑：%4$@ · 在此处删除：%5$@ · 已作废：%6$@ · 无法读取：%7$@"
-          }
-        }
-      }
-    },
-    "ledger.sync.pull_explanation": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Downloads entries missing on this device and newer versions of entries without local edits. Local entries and pending edits are preserved."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traz lançamentos da conta que faltam neste aparelho e versões mais novas de registros sem edição pendente. Nada local é apagado ou sobrescrito com edições pendentes."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descarga los registros que faltan en este dispositivo y versiones más recientes sin cambios locales. Se conservan los registros y cambios pendientes de este dispositivo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lädt auf diesem Gerät fehlende Einträge und neuere Versionen ohne lokale Änderungen. Lokale Einträge und ausstehende Änderungen bleiben erhalten."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Télécharge les écritures manquantes et les versions récentes sans modification locale. Les écritures et modifications locales sont préservées."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この端末にない記録と、ローカル編集がない記録の新しいバージョンをダウンロードします。端末の記録や保留中の編集は保持されます。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скачивает отсутствующие записи и новые версии записей без локальных изменений. Локальные записи и ожидающие изменения сохраняются."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下载此设备上缺少的记录，以及没有待处理本地编辑的较新版本。本地记录和待处理编辑会保留。"
           }
         }
       }
@@ -108113,59 +108590,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "服务器拒绝了请求（%1$@）。"
-          }
-        }
-      }
-    },
-    "ledger.sync.repeated_page": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The server returned the same page again. Try again."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O servidor repetiu a página; tente novamente."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El servidor devolvió la misma página. Inténtalo de nuevo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Server hat dieselbe Seite erneut zurückgegeben. Versuche es noch einmal."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le serveur a renvoyé la même page. Réessayez."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サーバーが同じページを返しました。もう一度お試しください。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сервер повторно вернул ту же страницу. Попробуйте ещё раз."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务器重复返回了同一页。请重试。"
           }
         }
       }
