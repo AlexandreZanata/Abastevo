@@ -119,9 +119,11 @@ public struct EnergiaCard<Content: View>: View {
 struct AbastevoButtonStyle: ButtonStyle {
     enum Kind { case filled, outlined, text, onHero }
     let kind: Kind
+    /// Takes the whole row, as most of Android's page buttons do.
+    var wide = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Face(configuration: configuration, kind: kind)
+        Face(configuration: configuration, kind: kind, wide: wide)
     }
 
     private struct Face: View {
@@ -129,6 +131,7 @@ struct AbastevoButtonStyle: ButtonStyle {
         @Environment(\.isEnabled) private var isEnabled
         let configuration: ButtonStyleConfiguration
         let kind: Kind
+        let wide: Bool
 
         private var label: Color {
             if configuration.role == .destructive, kind != .filled { return scheme == .dark ? .red : AbastevoTheme.errorRed }
@@ -164,7 +167,7 @@ struct AbastevoButtonStyle: ButtonStyle {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .frame(minHeight: 48)
+                .frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
                 .background(fill, in: shape)
                 .overlay { shape.strokeBorder(border.color, lineWidth: border.width) }
                 .opacity(configuration.isPressed ? 0.7 : (isEnabled || kind == .filled ? 1 : 0.45))
@@ -177,6 +180,8 @@ extension ButtonStyle where Self == AbastevoButtonStyle {
     static var abastevoFilled: AbastevoButtonStyle { AbastevoButtonStyle(kind: .filled) }
     static var abastevoOutlined: AbastevoButtonStyle { AbastevoButtonStyle(kind: .outlined) }
     static var abastevoText: AbastevoButtonStyle { AbastevoButtonStyle(kind: .text) }
+    static var abastevoWideFilled: AbastevoButtonStyle { AbastevoButtonStyle(kind: .filled, wide: true) }
+    static var abastevoWideOutlined: AbastevoButtonStyle { AbastevoButtonStyle(kind: .outlined, wide: true) }
     /// Light action on a black card.
     static var abastevoOnHero: AbastevoButtonStyle { AbastevoButtonStyle(kind: .onHero) }
 }

@@ -11,7 +11,6 @@ public struct MasterFaqSheetView: View {
     @State private var draft = ExploreRankDraft()
     @State private var week: AnpSurveyWeekRef?
     @State private var submitted: ExploreRankQuery?
-    @State private var suggestions = true
     @State private var showingGarage = false
     @State private var showingCharging = false
     @State private var showingActions = false
@@ -38,32 +37,32 @@ public struct MasterFaqSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    TextField(String(localized: "android.master_explore_hint"), text: Binding(
-                        get: { question },
-                        set: { input in
-                            question = input
-                            intent = nil
-                        }
-                    ), axis: .vertical)
-                        .onSubmit { ask(question) }
-                    Text(String(localized: "questions.hint")).font(.bodySmall).foregroundStyle(.secondary)
-                    Button(String(localized: "android.master_explore_ask")) { ask(question) }
-                        .buttonStyle(.abastevoFilled)
-                        .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button(String(localized: "android.map_filters")) { adopt(.prices(draft)) }
-                    DisclosureGroup(String(localized: "android.master_explore_suggestions"), isExpanded: $suggestions) {
-                        ForEach(examples.indices, id: \.self) { index in
-                            let item = examples[index]
-                            Button(item.title) { ask(item.text) }
-                        }
+            CardPage {
+                TextField(String(localized: "android.master_explore_hint"), text: Binding(
+                    get: { question },
+                    set: { input in
+                        question = input
+                        intent = nil
+                    }
+                ))
+                .submitLabel(.search)
+                .onSubmit { ask(question) }
+                Text(String(localized: "questions.hint")).font(.bodySmall).foregroundStyle(.secondary)
+                Button(String(localized: "android.master_explore_ask")) { ask(question) }
+                    .buttonStyle(.abastevoWideFilled)
+                    .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button(String(localized: "android.map_filters")) { adopt(.prices(draft)) }
+                GroupTitle(text: String(localized: "android.master_explore_suggestions"))
+                FlowRow(spacing: 8) {
+                    ForEach(examples.indices, id: \.self) { index in
+                        let item = examples[index]
+                        PillButton(title: item.title, selected: false) { ask(item.text) }
                     }
                 }
 
                 if let intent { interpretation(intent) }
 
-                Section {
+                PageSection {
                     DisclosureGroup(String(localized: "explore.faq")) {
                         faqRow(q: String(localized: "explore.faq.sources_question"), a: String(localized: "explore.faq.sources_answer"))
                         faqRow(q: String(localized: "explore.faq.payment_question"), a: String(localized: "explore.faq.payment_answer"))
@@ -99,7 +98,6 @@ public struct MasterFaqSheetView: View {
         if case .prices(let parsed) = value { draft = parsed }
         selectedVehicle = nil
         intent = value
-        suggestions = false
     }
 
     @ViewBuilder
@@ -108,9 +106,9 @@ public struct MasterFaqSheetView: View {
         case .prices:
             filters
         case .unsupported:
-            Section { Text(String(localized: "questions.unsupported")) }
+            PageSection { Text(String(localized: "questions.unsupported")) }
         case .official(let kind, let state):
-            Section(state?.fullName ?? String(localized: "region.brazil")) {
+            PageSection(state?.fullName ?? String(localized: "region.brazil")) {
                 if let kind {
                     official(kind, state: state)
                 } else {
@@ -120,16 +118,16 @@ public struct MasterFaqSheetView: View {
                 }
             }
         case .energy:
-            Section { Text(String(localized: "android.master_explore_energy_pending")) }
+            PageSection { Text(String(localized: "android.master_explore_energy_pending")) }
         case .scenario:
-            Section { Text(String(localized: "android.master_explore_scenario_pending")) }
+            PageSection { Text(String(localized: "android.master_explore_scenario_pending")) }
         case .costChoice:
-            Section(String(localized: "android.master_explore_alternatives")) {
+            PageSection(String(localized: "android.master_explore_alternatives")) {
                 Button(String(localized: "ev.trip.energy")) { adopt(.energy) }
                 Button(String(localized: "ev.catalog.dc")) { adopt(.charging(nil, .dc, false)) }
             }
         case .componentChoice:
-            Section(String(localized: "android.master_explore_alternatives")) {
+            PageSection(String(localized: "android.master_explore_alternatives")) {
                 Button(String(localized: "ev.trip.energy")) { adopt(.energy) }
                 Button(String(localized: "android.enterprise_expenses_category_parking")) { adopt(.scenario) }
             }
@@ -160,9 +158,9 @@ public struct MasterFaqSheetView: View {
 
     @ViewBuilder
     private var filters: some View {
-        Section(String(localized: "android.map_filters")) {
+        PageSection(String(localized: "android.map_filters")) {
             Text(String(localized: "questions.weekly"))
-            Picker(String(localized: "android.week_picker_title"), selection: $week) {
+            CardPicker(String(localized: "android.week_picker_title"), selection: $week) {
                 Text(String(localized: "questions.choose")).tag(AnpSurveyWeekRef?.none)
                 ForEach(weeks) { item in Text(AnpWeekText.range(item)).tag(Optional(item)) }
             }
@@ -178,28 +176,28 @@ public struct MasterFaqSheetView: View {
                     Button(fuel.localizedName) { draft.fuel = fuel }
                 }
             }
-            Picker(String(localized: "android.map_filter_fuel"), selection: $draft.fuel) {
+            CardPicker(String(localized: "android.map_filter_fuel"), selection: $draft.fuel) {
                 Text(String(localized: "questions.choose")).tag(FuelProduct?.none)
                 ForEach(FuelProduct.allCases) { fuel in
                     Text(fuel.localizedName + " · " + fuel.shortUnitLabel).tag(Optional(fuel))
                 }
             }
-            Picker(String(localized: "questions.measure"), selection: $draft.metric) {
+            CardPicker(String(localized: "questions.measure"), selection: $draft.metric) {
                 Text(String(localized: "questions.choose")).tag(ExploreMetric?.none)
                 ForEach(ExploreMetric.allCases, id: \.self) { metric in Text(metric.title).tag(Optional(metric)) }
             }
-            Picker(String(localized: "android.home_filter_title"), selection: $draft.ascending) {
+            CardPicker(String(localized: "android.home_filter_title"), selection: $draft.ascending) {
                 Text(String(localized: "questions.choose")).tag(Bool?.none)
                 Text(String(localized: "android.home_filter_lowest")).tag(Optional(true))
                 Text(String(localized: "android.home_filter_highest")).tag(Optional(false))
             }
         }
-        Section(String(localized: "ev.catalog.scope")) {
+        PageSection(String(localized: "ev.catalog.scope")) {
             if !draft.cityChoices.isEmpty {
                 Text(String(localized: "android.master_explore_alternatives"))
                 ForEach(draft.cityChoices) { city in Button(city.displayTitle) { select(city) } }
             }
-            Picker(String(localized: "android.location_state_label"), selection: Binding(
+            CardPicker(String(localized: "android.location_state_label"), selection: Binding(
                 get: { draft.state },
                 set: { state in
                     draft.state = state
@@ -221,7 +219,7 @@ public struct MasterFaqSheetView: View {
             }
             if app.isOfflineSimulation { Text(String(localized: "identity.offline")) }
             Button(String(localized: "android.map_search")) { submitted = activeQuery }
-                .buttonStyle(.abastevoFilled)
+                .buttonStyle(.abastevoWideFilled)
                 .disabled(activeQuery == nil || app.isOfflineSimulation)
         }
     }
@@ -236,7 +234,7 @@ public struct MasterFaqSheetView: View {
     private func charging(_ connector: ChargingConnector?, current: ChargingCurrent?, publicOnly: Bool) -> some View {
         let vehicles = app.snapshot.vehicles.filter { $0.propulsion.supportsElectric && $0.batteryCapacityWh > 0 }
         let vehicle = vehicles.count == 1 ? vehicles.first : vehicles.first { $0.id == selectedVehicle }
-        Section(String(localized: "android.master_explore_choose_vehicle")) {
+        PageSection(String(localized: "android.master_explore_choose_vehicle")) {
             if let current { Text(current == .ac ? String(localized: "ev.catalog.ac") : String(localized: "ev.catalog.dc")) }
             if publicOnly { Text(String(localized: "android.charging_explore_public_only")) }
             if vehicles.isEmpty {
@@ -319,15 +317,18 @@ private struct ExploreCitySelector: View {
     @State private var text = ""
 
     var body: some View {
-        List {
+        CardPage {
             let rows = catalog.search(query: text, state: state)
             ForEach(rows) { city in
-                Button(city.displayTitle) {
+                Button {
                     select(city)
                     dismiss()
+                } label: {
+                    SelectorCard(title: city.displayTitle) { AbIcon("location_on_outlined") }
                 }
+                .buttonStyle(.plain)
             }
-            if rows.isEmpty { Text(String(localized: "android.map_no_results")) }
+            if rows.isEmpty { EmptyStateCard(icon: "location_on_outlined", message: String(localized: "android.map_no_results")) }
         }
         .searchable(text: $text)
         .pageTitle(String(localized: "android.map_city_label"))
@@ -348,8 +349,8 @@ private struct ExplorePriceResults: View {
     @State private var lookupFailed = false
 
     var body: some View {
-        List {
-            Section {
+        CardPage {
+            PageSection {
                 Text(query.fuel.localizedName + " · " + query.fuel.shortUnitLabel).font(.titleMedium)
                 Text(query.city?.displayTitle ?? query.state?.fullName ?? String(localized: "region.brazil"))
                 Text(query.metric.title + " · " + (query.ascending ? String(localized: "android.home_filter_lowest")
@@ -358,21 +359,29 @@ private struct ExplorePriceResults: View {
                 Text(String(localized: "questions.weekly")).font(.bodySmall)
             }
             if let results {
-                Section(String(localized: "ev.catalog.scope")) {
+                PageSection(String(localized: "ev.catalog.scope")) {
                     coverage(results)
                 }
-                Section(String(localized: "android.master_explore_results")) {
+                PageSection(String(localized: "android.master_explore_results")) {
                     if results.stations.isEmpty && results.areas.isEmpty {
-                        Text(String(localized: "android.master_explore_no_results"))
+                        Text(String(localized: "android.master_explore_no_results")).foregroundStyle(.secondary)
                     }
                     ForEach(results.stations) { row in
                         Button { lookingUp = row.id } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(money(Decimal(row.amountMilliBrl))).font(.titleMedium)
-                                Text(place(row.ibgeCode, row.state) + " · " + AnpWeekText.day(row.collectedOn))
-                                Label(String(localized: "capture.station"), systemImage: "chevron.right").font(.bodySmall)
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(money(Decimal(row.amountMilliBrl))).font(.titleMedium)
+                                    Text(place(row.ibgeCode, row.state) + " · " + AnpWeekText.day(row.collectedOn))
+                                        .font(.bodySmall)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                AbIcon("chevron_right")
                             }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(String(localized: "capture.station"))
                         .disabled(lookingUp != nil || app.isOfflineSimulation)
                         if lookingUp == row.id { ProgressView() }
                     }
@@ -504,8 +513,8 @@ private struct ExploreSanctionResults: View {
     @State private var failed = false
 
     var body: some View {
-        List {
-            Section(String(localized: "region.brazil")) {
+        CardPage {
+            PageSection(String(localized: "region.brazil")) {
                 Text(String(localized: "questions.snapshots"))
                 Text(String(localized: "android.occurrence_no_guilt")).font(.bodySmall)
                 if let results {
@@ -523,7 +532,7 @@ private struct ExploreSanctionResults: View {
             }
             if let results {
                 ForEach(results.items) { item in
-                    VStack(alignment: .leading) {
+                    FormCard(spacing: 4) {
                         Text(item.proceedingRef).font(.titleMedium)
                         Text(item.status)
                         if let extracted = item.sourceClockValue ?? item.asOf ?? item.sourcePeriod {
@@ -594,8 +603,8 @@ private struct ExploreAssaySearch: View {
     }
 
     var body: some View {
-        List {
-            Section {
+        CardPage {
+            PageSection {
                 NavigationLink(city?.displayTitle ?? String(localized: "android.map_city_label")) {
                     ExploreCitySelector(catalog: app.municipalityCatalog, state: initialState) { selected in
                         city = selected
@@ -604,16 +613,17 @@ private struct ExploreAssaySearch: View {
                 }
                 TextField(String(localized: "capture.station"), text: $name)
                 Button(String(localized: "android.map_search")) { search(next: false) }
+                    .buttonStyle(.abastevoWideFilled)
                     .disabled(city == nil || StationDossierCodec.normalizedSearch(name).isEmpty || app.isOfflineSimulation)
             }
             if app.isOfflineSimulation { Text(String(localized: "identity.offline")) }
             ForEach(rows) { station in
-                NavigationLink {
+                LinkCard {
                     StationQualityView(viewModel: app, station: station, fuel: app.snapshot.selectedFuel)
                 } label: {
-                    VStack(alignment: .leading) {
-                        Text(station.name)
-                        Text(station.address).font(.bodySmall)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(station.name).font(.titleMedium)
+                        Text(station.address).font(.bodySmall).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -626,7 +636,7 @@ private struct ExploreAssaySearch: View {
                 Button(String(localized: "android.master_explore_more")) { search(next: true) }
                     .disabled(app.isOfflineSimulation)
             } else if request != nil && rows.isEmpty {
-                Text(String(localized: "android.map_no_results"))
+                EmptyStateCard(message: String(localized: "android.map_no_results"))
             }
         }
         .onChange(of: name) { _, _ in reset() }

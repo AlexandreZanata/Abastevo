@@ -155,13 +155,28 @@ struct StationFeedbackCard: View {
             Button(String(localized: "android.station_feedback_guest")) { app.activeSheet = .auth }
                 .font(.bodySmall)
         } else {
-            Picker(String(localized: "android.station_feedback_rate"), selection: $selectedStars) {
-                Text(String(localized: "station.feedback.choose_stars")).tag(0)
-                ForEach(1...5, id: \.self) { stars in Text(stars.formatted()).tag(stars) }
+            HStack(spacing: 0) {
+                ForEach(1...5, id: \.self) { stars in
+                    Button { selectedStars = stars } label: {
+                        Image(systemName: stars <= selectedStars ? "star.fill" : "star")
+                            .font(.title3)
+                            .foregroundStyle(AbastevoTheme.accentLight)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(stars.formatted()) ★")
+                    .accessibilityAddTraits(stars == selectedStars ? .isSelected : [])
+                }
             }
+            .disabled(isWriting)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(String(localized: "android.station_feedback_rate"))
             Button(String(localized: "android.station_page_rating_save")) {
                 startWrite(.rate(selectedStars))
-            }.disabled(isWriting || selectedStars == 0)
+            }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(isWriting || selectedStars == 0)
             Button(String(localized: "android.station_feedback_delete_rating"), role: .destructive) {
                 startWrite(.removeRating)
             }.disabled(isWriting)
@@ -476,7 +491,7 @@ private struct StationFeedbackEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardPage {
                 TextField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
                     .lineLimit(3...8)
             }

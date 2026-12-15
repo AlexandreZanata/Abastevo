@@ -346,17 +346,13 @@ struct PersonalInboxView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardPage {
                 if let input, input == model.context {
-                    if input.owner == nil {
-                        Section {
-                            Text(String(localized: "android.notifications_sign_in_hint"))
-                            Button(String(localized: "android.notifications_sign_in_action")) { host.activeSheet = .auth }
-                        }
-                    }
                     if model.stale && !model.busy {
-                        Text(String(localized: "android.notifications_not_refreshed")).foregroundStyle(.secondary)
-                        Button(String(localized: "android.action_retry")) { Task { await model.refresh(on: host) } }
+                        NoticeRow(
+                            text: String(localized: "android.notifications_not_refreshed"),
+                            actionLabel: String(localized: "android.action_retry")
+                        ) { Task { await model.refresh(on: host) } }
                     }
                     if model.storageError {
                         Text(String(localized: "inbox.storage_error"))
@@ -364,22 +360,19 @@ struct PersonalInboxView: View {
                             Button(String(localized: "android.action_retry")) { Task { await model.refresh(on: host) } }
                         }
                     }
-                    if model.markFailed { Text(String(localized: "android.notifications_mark_failed")) }
-                    if targetFailed { Text(String(localized: "android.forum_unavailable_hint")) }
-                    if model.hasUnread {
-                        Button(String(localized: "android.notifications_mark_all_read")) {
-                            Task { await model.mark(nil, on: host) }
-                        }
-                        .disabled(model.busy || opening)
+                    if model.markFailed {
+                        Text(String(localized: "android.notifications_mark_failed"))
+                            .font(.bodySmall)
+                            .foregroundStyle(AbastevoTheme.errorRed)
                     }
-                    if model.busy || opening { ProgressView() }
+                    if targetFailed { Text(String(localized: "android.forum_unavailable_hint")) }
+                    if model.busy || opening { ProgressView().frame(maxWidth: .infinity) }
                     if model.rows.isEmpty && !model.busy && !model.stale {
-                        Section {
-                            Label(String(localized: "android.notifications_empty_title"), systemImage: "bell")
-                                .font(.titleMedium)
-                            Text(String(localized: "android.notifications_empty_hint")).foregroundStyle(.secondary)
-                            settings
-                        }
+                        EmptyStateCard(
+                            icon: "notifications_active_outlined", message: String(localized: "android.notifications_empty_title"),
+                            hint: String(localized: "android.notifications_empty_hint"),
+                            actionLabel: String(localized: "android.notifications_settings"), action: openSystemSettings
+                        )
                     }
                     ForEach(model.rows) { row in
                         Button {
@@ -395,10 +388,16 @@ struct PersonalInboxView: View {
                             Task { await model.refresh(on: host, more: true) }
                         }.disabled(model.busy || opening)
                     }
+                    if input.owner == nil {
+                        NoticeRow(
+                            text: String(localized: "android.notifications_sign_in_hint"),
+                            actionLabel: String(localized: "android.notifications_sign_in_action")
+                        ) { host.activeSheet = .auth }
+                    }
                 } else if input == nil && !host.isAuthWorking {
                     Button(String(localized: "android.notifications_sign_in_action")) { host.activeSheet = .auth }
                 } else {
-                    ProgressView()
+                    ProgressView().frame(maxWidth: .infinity)
                 }
             }
             .privacySensitive()
@@ -407,17 +406,14 @@ struct PersonalInboxView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        settings
-                        #if os(iOS)
-                        Button(String(localized: "android.notifications_settings")) {
-                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                        }
-                        #endif
-                    } label: {
-                        Label(String(localized: "android.notifications_settings"), systemImage: "gearshape")
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if model.hasUnread, input != nil, input == model.context {
+                        Button { Task { await model.mark(nil, on: host) } } label: { AbIcon("check") }
+                            .disabled(model.busy || opening)
+                            .accessibilityLabel(String(localized: "android.notifications_mark_all_read"))
                     }
+                    Button { host.activeSheet = .settings } label: { AbIcon("settings_outlined") }
+                        .accessibilityLabel(String(localized: "android.nav_settings"))
                 }
             }
             .refreshable { await model.refresh(on: host) }
@@ -439,8 +435,10 @@ struct PersonalInboxView: View {
         .onDisappear { openTask?.cancel() }
     }
 
-    private var settings: some View {
-        Button(String(localized: "android.nav_settings")) { host.activeSheet = .settings }
+    private func openSystemSettings() {
+        #if os(iOS)
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+        #endif
     }
 
     private func open(_ row: PersonalNotice, scope: PersonalInboxModel.Context) async {
@@ -487,48 +485,58 @@ private struct PersonalInboxRow: View {
             let detail = author.isEmpty
                 ? String(localized: "android.notifications_forum_reply_body_anonymous", defaultValue: "Someone replied to “\(title)”")
                 : String(localized: "android.notifications_forum_reply_body", defaultValue: "\(author) replied to “\(title)”")
-            return ("bubble.left", String(localized: "android.notifications_forum_reply_title"), detail)
+            return ("forum_outlined", String(localized: "android.notifications_forum_reply_title"), detail)
         case .decision(let station, let fuel, let accepted):
             let name = [fuel?.localizedName, station].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             if accepted {
-                return ("checkmark.seal", String(localized: "android.notifications_contribution_validated_title"),
+                return ("check_circle", String(localized: "android.notifications_contribution_validated_title"),
                         String(localized: "android.notifications_contribution_validated_body", defaultValue: "\(name) is now confirmed by the community."))
             }
-            return ("exclamationmark.circle", String(localized: "android.notifications_contribution_rejected_title"),
+            return ("error_outline", String(localized: "android.notifications_contribution_rejected_title"),
                     String(localized: "android.notifications_contribution_rejected_body", defaultValue: "\(name). Check My contributions for the reason."))
         case .city(let city, let drops):
             let detail = drops.map { drop in
                 String(localized: "android.notifications_city_drop_fuel", defaultValue: "\(drop.fuel.localizedName) \(money(drop.price)) (−\(money(drop.difference)))")
             }.joined(separator: " · ")
-            return ("chart.line.downtrend.xyaxis",
+            return ("trending_down",
                     String(localized: "android.notifications_city_drop_title", defaultValue: "Fuel got cheaper in \(city.name), \(city.state.rawValue)"),
                     detail)
         case .week(let week):
-            return ("calendar", String(localized: "android.notifications_new_week_title"),
+            return ("calendar_month_outlined", String(localized: "android.notifications_new_week_title"),
                     String(localized: "android.notifications_new_week_body", defaultValue: "Prices for \(AnpWeekText.range(week)) are available."))
         case .vehicle(let name, let price):
-            return ("car", String(localized: "android.notifications_vehicle_drop_title"),
+            return ("trending_down", String(localized: "android.notifications_vehicle_drop_title"),
                     String(localized: "android.notifications_vehicle_drop_body", defaultValue: "\(name) is now \(money(price))"))
         }
     }
 
     var body: some View {
         let label = text
-        HStack(alignment: .top) {
-            Image(systemName: label.icon).foregroundStyle(AbastevoTheme.accent(colorScheme)).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label.title).font(.titleMedium)
-                Text(label.detail).font(.bodyMedium)
-                Text(Date(timeIntervalSince1970: Double(item.created) / 1_000), style: .relative)
-                    .font(.bodySmall).foregroundStyle(.secondary)
+        RowsCard {
+            HStack(alignment: .top, spacing: 12) {
+                AbIcon(label.icon, size: 20)
+                    .foregroundStyle(item.read ? AbastevoTheme.primary(colorScheme) : AbastevoTheme.onPrimary(colorScheme))
+                    .padding(10)
+                    .background(item.read ? .clear : AbastevoTheme.primary(colorScheme), in: Circle())
+                    .overlay { if item.read { Circle().strokeBorder(AbastevoTheme.divider(colorScheme)) } }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text(label.title).font(.titleSmall).fontWeight(item.read ? .semibold : .bold).lineLimit(2)
+                        if !item.read {
+                            Circle().fill(AbastevoTheme.accent(colorScheme)).frame(width: 8, height: 8)
+                                .accessibilityLabel(String(localized: "android.notifications_unread"))
+                        }
+                    }
+                    Text(label.detail).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(colorScheme)).lineLimit(3)
+                    Text(Date(timeIntervalSince1970: Double(item.created) / 1_000), style: .relative)
+                        .font(.labelMedium)
+                        .foregroundStyle(AbastevoTheme.muted(colorScheme))
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 0)
-            if !item.read {
-                Circle().fill(AbastevoTheme.accent(colorScheme)).frame(width: 9, height: 9)
-                    .accessibilityLabel(String(localized: "android.notifications_unread"))
-            }
+            .padding(16)
         }
-        .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

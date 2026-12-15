@@ -131,14 +131,13 @@ struct MapDiscoverySearchSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardPage {
                 if let scope = activeScope, let city = viewModel.selectedMunicipality, scope.municipalityCode == city.ibgeCode {
                     if showStations { stationSection(scope: scope) }
                     if showCharging { chargingSection(scope: scope, city: city) }
                     appleSection(scope: scope)
                 } else {
-                    Text(String(localized: "android.search_min_chars_hint"))
-                        .foregroundStyle(.secondary)
+                    EmptyStateCard(icon: "search", message: String(localized: "android.search_min_chars_hint"))
                 }
             }
             .pageTitle(String(localized: "android.map_search"))
@@ -210,7 +209,7 @@ struct MapDiscoverySearchSheet: View {
     }
 
     private func stationSection(scope: StationCatalogSearchModel.Scope) -> some View {
-        Section(String(localized: "map.search_abastevo_stations")) {
+        PageSection(String(localized: "map.search_abastevo_stations")) {
             if stations.isCurrent(scope) {
                 if stations.showsLoadedFallback {
                     Text(String(localized: "android.server_station_cached"))
@@ -228,9 +227,10 @@ struct MapDiscoverySearchSheet: View {
                         searchRow(
                             station.name, address: station.address,
                             warning: stationLocationWarning(station),
-                            symbol: "fuelpump"
+                            icon: "local_gas_station"
                         )
                     }
+                    .buttonStyle(.plain)
                 }
                 if stations.cursor != nil, !stations.isLoading {
                     Button(String(localized: "android.feed_load_more")) {
@@ -254,7 +254,7 @@ struct MapDiscoverySearchSheet: View {
     }
 
     private func chargingSection(scope: StationCatalogSearchModel.Scope, city: Municipality) -> some View {
-        Section(String(localized: "android.charging_explore_title")) {
+        PageSection(String(localized: "android.charging_explore_title")) {
             let matches = chargingMatches(scope: scope, city: city)
             if viewModel.evCatalog.snapshot == nil {
                 Text(String(localized: "android.charging_catalog_unavailable"))
@@ -269,16 +269,17 @@ struct MapDiscoverySearchSheet: View {
                         searchRow(
                             place.displayName, address: place.addressLine,
                             warning: place.coordinate == nil ? String(localized: "android.map_location_unknown") : nil,
-                            symbol: "bolt.car"
+                            icon: "ev_station"
                         )
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
     }
 
     private func appleSection(scope: StationCatalogSearchModel.Scope) -> some View {
-        Section(String(localized: "map.search_apple_maps")) {
+        PageSection(String(localized: "map.search_apple_maps")) {
             switch apple.phase(for: scope) {
             case .idle, .loading:
                 ProgressView().accessibilityLabel(String(localized: "android.map_search"))
@@ -294,8 +295,9 @@ struct MapDiscoverySearchSheet: View {
                         Button {
                             onSelect(.apple(title: place.title, coordinate: place.coordinate))
                         } label: {
-                            searchRow(place.title, address: place.address, warning: nil, symbol: "mappin")
+                            searchRow(place.title, address: place.address, warning: nil, icon: "location_on_outlined")
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -306,10 +308,11 @@ struct MapDiscoverySearchSheet: View {
         Text(String(localized: "android.map_no_results")).foregroundStyle(.secondary)
     }
 
-    private func searchRow(_ title: String, address: String?, warning: String?, symbol: String) -> some View {
-        Label {
+    private func searchRow(_ title: String, address: String?, warning: String?, icon: String) -> some View {
+        HStack(spacing: 12) {
+            AbIcon(icon)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
+                Text(title).font(.titleMedium)
                 if let address, !address.isEmpty, address != title {
                     Text(address).foregroundStyle(.secondary).font(.bodyMedium)
                 }
@@ -317,9 +320,11 @@ struct MapDiscoverySearchSheet: View {
                     Text(warning).foregroundStyle(.secondary).font(.bodySmall)
                 }
             }
-        } icon: {
-            Image(systemName: symbol)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            AbIcon("chevron_right")
         }
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

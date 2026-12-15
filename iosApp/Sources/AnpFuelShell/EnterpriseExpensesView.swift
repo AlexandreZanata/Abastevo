@@ -23,17 +23,15 @@ struct EnterpriseExpensesView: View {
     }
 
     var body: some View {
-        List {
+        CardPage {
             if let snapshot = enterprise.expenseSnapshot(company) {
-                Section {
+                PageSection {
                     Text(String(localized: "android.enterprise_expenses_home_copy"))
                     if !snapshot.locked {
-                        NavigationLink {
+                        NavigationLink(String(localized: "android.enterprise_expenses_new")) {
                             EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: nil)
-                        } label: {
-                            Label(String(localized: "android.enterprise_expenses_new"), systemImage: "plus.circle.fill")
-                                .frame(minHeight: 44)
                         }
+                        .buttonStyle(.abastevoWideFilled)
                         .accessibilityIdentifier("enterprise-expense-new")
                     }
                 } footer: {
@@ -41,11 +39,11 @@ struct EnterpriseExpensesView: View {
                 }
                 let items = snapshot.queue.reversed().filter { $0.kind == .expense }
                 if items.isEmpty {
-                    Text(String(localized: "android.enterprise_expenses_empty")).foregroundStyle(.secondary)
+                    EmptyStateCard(icon: "receipt_long", message: String(localized: "android.enterprise_expenses_empty"))
                 }
                 ForEach(items) { item in
                     if let fact = item.expenseFact(partition: company.partition, enrollment: company.enrollment) {
-                        NavigationLink {
+                        LinkCard {
                             EnterpriseExpenseView(enterprise: enterprise, company: company, operationId: item.id)
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
@@ -103,7 +101,7 @@ private struct EnterpriseExpenseFields: View {
     @Binding var draft: EnterpriseExpenseDraft
 
     var body: some View {
-        Picker(String(localized: "android.enterprise_expenses_category"), selection: $draft.category) {
+        CardPicker(String(localized: "android.enterprise_expenses_category"), selection: $draft.category) {
             Text(verbatim: "—").tag(nil as String?)
             ForEach(["TOLL", "PARKING", "MAINTENANCE", "LEASE", "INSURANCE", "FINE", "OTHER"], id: \.self) { code in
                 Text(EnterpriseCoordinator.categoryLabel(code)).tag(Optional(code))
@@ -116,7 +114,7 @@ private struct EnterpriseExpenseFields: View {
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("enterprise-expense-company")
         Text(String(localized: "android.enterprise_expenses_company_hint")).font(.bodySmall).foregroundStyle(.secondary)
-        Picker(String(localized: "android.enterprise_expenses_payer"), selection: $draft.payer) {
+        CardPicker(String(localized: "android.enterprise_expenses_payer"), selection: $draft.payer) {
             Text(verbatim: "—").tag(nil as EnterpriseExpensePayer?)
             Text(String(localized: "android.enterprise_expenses_payer_company")).tag(Optional(EnterpriseExpensePayer.company))
             Text(String(localized: "android.enterprise_expenses_payer_employee")).tag(Optional(EnterpriseExpensePayer.employee))
@@ -188,9 +186,9 @@ private struct EnterpriseExpenseView: View {
     private var form: some View {
         let trip = enterprise.costTrip(assetId: assetId, partition: company.partition, membershipId: company.summary.membershipId)
         let stale = linkedTripId != nil && linkedTripId != trip?.id
-        return Form {
-            Section {
-                Picker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
+        return CardPage {
+            PageSection {
+                CardPicker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
                     Text(String(localized: "android.enterprise_assets_pick_title")).tag(nil as String?)
                     ForEach(enterprise.assets) { item in
                         Text(EnterpriseCoordinator.assetLabel(item)).tag(Optional(item.id))
@@ -199,7 +197,7 @@ private struct EnterpriseExpenseView: View {
                 EnterpriseCostTripPicker(trip: trip, selected: $linkedTripId)
                 EnterpriseExpenseFields(draft: $draft)
             }
-            Section {
+            PageSection {
                 EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) {
                     enterprise.expenseSnapshot(company)?.locked == false
                 }
@@ -208,9 +206,9 @@ private struct EnterpriseExpenseView: View {
             } footer: {
                 Text(String(localized: "android.enterprise_expenses_synthetic_notice"))
             }
-            Section {
+            PageSection {
                 Button(String(localized: "android.enterprise_expenses_save"), action: save)
-                    .buttonStyle(.abastevoFilled)
+                    .buttonStyle(.abastevoWideFilled)
                     .disabled(assetId == nil || preparing || stale)
                 if let notice { Text(notice).foregroundStyle(AbastevoTheme.errorRed) }
             }
@@ -269,10 +267,10 @@ private struct EnterpriseExpenseDetail: View {
         let current = snapshot == nil ? nil : enterprise.expenseReviewBinding(operationId)
         let visible = phase == .active && lookup != nil && lookup == current && !failed ? decision : nil
         let correcting = visible?.state == .returned && enterprise.allowsExpenseCorrection
-        Form {
+        CardPage {
             if let snapshot, let item = snapshot.queue.first(where: { $0.id == operationId && $0.kind == .expense }),
                let fact = item.expenseFact(partition: company.partition, enrollment: company.enrollment) {
-                Section {
+                PageSection {
                     if let notice { Text(notice).font(.bodySmall) }
                     EnterpriseExpenseSummary(fact: fact, values: visible?.values ?? fact.values)
                     let payer = visible?.values.payer ?? fact.values.payer
@@ -284,7 +282,7 @@ private struct EnterpriseExpenseDetail: View {
                 reviewSection(item, current: current, visible: visible, correcting: correcting)
                 receiptSection(item, snapshot: snapshot, correcting: correcting)
                 if correcting, let current {
-                    Section(String(localized: "android.enterprise_expenses_review_correct")) {
+                    PageSection(String(localized: "android.enterprise_expenses_review_correct")) {
                         EnterpriseExpenseFields(draft: $correction)
                         Button {
                             guard let values = correction.values else {
@@ -296,14 +294,14 @@ private struct EnterpriseExpenseDetail: View {
                             Text(String(localized: "android.enterprise_trips_review_resubmit"))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.abastevoFilled)
+                        .buttonStyle(.abastevoWideFilled)
                         .disabled(enterprise.isOfflineProbe() || preparing)
                         .accessibilityIdentifier("enterprise-expense-resubmit")
                     }
                     .disabled(request != nil)
                 }
                 if let error {
-                    Section { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                    PageSection { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
                 }
             } else {
                 Text(String(localized: "android.enterprise_expenses_unavailable"))
@@ -320,7 +318,7 @@ private struct EnterpriseExpenseDetail: View {
         _ item: EnterpriseQueueItem, current: EnterpriseExpenseReviewBinding?,
         visible: EnterpriseExpenseAuthorReview?, correcting: Bool
     ) -> some View {
-        Section {
+        PageSection {
             Text(label(item.status, state: visible?.state))
                 .font(.titleMedium).accessibilityIdentifier("enterprise-expense-review")
             if let visible {
@@ -352,7 +350,7 @@ private struct EnterpriseExpenseDetail: View {
                         }
                         .disabled(enterprise.isOfflineProbe() || phase != .active || preparing)
                         .accessibilityIdentifier("enterprise-expense-review-refresh")
-                        if correcting { action.buttonStyle(.abastevoOutlined) } else { action.buttonStyle(.abastevoFilled) }
+                        if correcting { action.buttonStyle(.abastevoWideOutlined) } else { action.buttonStyle(.abastevoWideFilled) }
                     }
                 } else {
                     Text(String(localized: "android.enterprise_trips_review_unavailable")).foregroundStyle(.secondary)
@@ -365,7 +363,7 @@ private struct EnterpriseExpenseDetail: View {
     private func receiptSection(
         _ item: EnterpriseQueueItem, snapshot: EnterprisePartitionSnapshot, correcting: Bool
     ) -> some View {
-        Section {
+        PageSection {
             ForEach(snapshot.attachments.filter { item.ownsExpenseReceipt($0) }) { photo in
                 Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: item.holdsOrphanCost))
             }

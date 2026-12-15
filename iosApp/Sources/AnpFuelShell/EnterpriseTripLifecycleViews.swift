@@ -38,7 +38,7 @@ struct EnterpriseTripLifecycleControls: View {
             }
             .sheet(item: $choice) { selected in
                 NavigationStack {
-                    Form {
+                    CardPage {
                         if selected.action == .cancel {
                             Text(String(localized: "enterprise.trip_cancel.explanation"))
                         }

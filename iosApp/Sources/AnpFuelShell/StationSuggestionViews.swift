@@ -48,12 +48,12 @@ public struct SuggestStationSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            Form {
+            CardPage {
                 if scope.accountId == nil {
-                    Section {
-                        Text(String(localized: "android.suggest_signin"))
-                        Button(String(localized: "android.auth_title")) { viewModel.activeSheet = .auth }
-                    }
+                    EmptyStateCard(
+                        icon: "person_outlined", message: String(localized: "android.suggest_signin"),
+                        actionLabel: String(localized: "android.auth_title")
+                    ) { viewModel.activeSheet = .auth }
                 } else if formScope?.accountId == scope.accountId && formScope?.origin == scope.origin {
                     proposalForm
                     requests
@@ -94,7 +94,7 @@ public struct SuggestStationSheetView: View {
     }
 
     private var proposalForm: some View {
-        Section(String(localized: "station.suggestion.fields")) {
+        Group {
             if proposalQueued {
                 Button(String(localized: "android.suggest_new_form")) { resetForm() }
             } else {
@@ -103,7 +103,10 @@ public struct SuggestStationSheetView: View {
                     isChargingSite ? String(localized: "android.charging_suggestion_name_optional") : String(localized: "android.suggest_display"),
                     text: $displayName
                 )
-                Button(viewModel.municipalityLabel) { openingCityPicker = true }
+                Button { openingCityPicker = true } label: {
+                    SelectorCard(title: viewModel.municipalityLabel) { AbIcon("location_on_outlined") }
+                }
+                .buttonStyle(.plain)
                 if isChargingSite {
                     TextField(String(localized: "android.charging_suggestion_address"), text: $address)
                     Text(String(localized: "android.charging_suggestion_help"))
@@ -118,20 +121,23 @@ public struct SuggestStationSheetView: View {
                 }
                 if let duplicate {
                     Text(String(localized: "android.suggest_duplicate_hint", defaultValue: "Already listed as \(duplicate.name) — review will link duplicates."))
-                        .font(.bodySmall)
+                        .font(.bodyMedium)
+                        .foregroundStyle(AbastevoTheme.errorRed)
                 }
                 if let formWarning {
-                    Text(formWarning).foregroundStyle(.secondary)
+                    Text(formWarning).foregroundStyle(AbastevoTheme.errorRed)
                 }
                 Button(String(localized: "android.suggest_submit")) { enqueue() }
+                    .buttonStyle(.abastevoWideFilled)
                     .disabled(viewModel.isAuthWorking)
             }
         }
     }
 
     private var requests: some View {
-        Section(String(localized: "android.suggest_mine_title")) {
-            if let requestNotice { Text(requestNotice).font(.bodySmall) }
+        Group {
+            GroupTitle(text: String(localized: "android.suggest_mine_title"))
+            if let requestNotice { PageNotice(text: requestNotice) }
             if isLoading { ProgressView() }
             if scope.offline {
                 Text(String(localized: "station.suggestion.status_offline"))
@@ -141,24 +147,28 @@ public struct SuggestStationSheetView: View {
                 Button(String(localized: "android.suggest_refresh_status")) { Task { await refresh() } }
                     .disabled(isLoading || isCancelling)
             }
-            if let selecting { statusRow(selecting, showsActions: true) }
+            if let selecting { FormCard { statusRow(selecting, showsActions: true) } }
             ForEach(items) { item in
                 if item.id != selecting?.id {
-                    Button { Task { await load(item.id) } } label: { statusRow(item, showsActions: false) }
+                    Button { Task { await load(item.id) } } label: {
+                        FormCard { statusRow(item, showsActions: false) }
+                    }
+                    .buttonStyle(.plain)
                         .disabled(isCancelling || scope.offline)
                 }
             }
             ForEach(queued.filter { item in
                 item.receiptId.map { receiptId in !items.contains { $0.id == receiptId } } ?? true
             }) { item in
-                CommunityOutboxRow(viewModel: viewModel, item: item)
-                if item.status == .accepted {
-                    Text(String(localized: "android.suggest_sent")).font(.bodySmall).foregroundStyle(.secondary)
+                FormCard {
+                    CommunityOutboxRow(viewModel: viewModel, item: item)
+                    if item.status == .accepted {
+                        Text(String(localized: "android.suggest_sent")).font(.bodySmall).foregroundStyle(.secondary)
+                    }
                 }
             }
             if items.isEmpty && queued.isEmpty && !isLoading && requestNotice == nil && !scope.offline {
-                Text(String(localized: "station.suggestion.empty"))
-                    .foregroundStyle(.secondary)
+                EmptyStateCard(message: String(localized: "station.suggestion.empty"))
             }
         }
     }
@@ -352,10 +362,9 @@ struct StationCorrectionEntry: View {
                 app.activeSheet = .auth
             }
         } label: {
-            Label(String(localized: "android.station_correction_title"), systemImage: "pencil")
-                .frame(maxWidth: .infinity, minHeight: 48)
+            Text(String(localized: "android.station_correction_title"))
         }
-        .buttonStyle(.abastevoOutlined)
+        .buttonStyle(.abastevoWideOutlined)
         .disabled(app.isAuthWorking)
         .sheet(item: $opened) { context in
             StationCorrectionForm(app: app, dossier: dossier, scope: context.scope)
@@ -408,13 +417,13 @@ private struct StationCorrectionForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardPage {
                 if current {
-                    Section {
+                    PageSection {
                         Text(station.name).font(.titleMedium)
                         if !station.address.isEmpty { Text(station.address) }
                         if !online { Text(String(localized: "correction.offline")) }
-                        if let failure { Text(failure).foregroundStyle(.red) }
+                        if let failure { Text(failure).foregroundStyle(AbastevoTheme.errorRed) }
                         if needsSignIn {
                             Button(String(localized: "android.notifications_sign_in_action")) {
                                 dismiss()
@@ -465,17 +474,17 @@ private struct StationCorrectionForm: View {
         }
     }
 
+    private var fields: [StationCorrection.Field] {
+        StationCorrection.Submission.allowsAddress(station.municipalityCode, dossier.state)
+            ? [.displayName, .address, .operatingStatus] : [.displayName, .operatingStatus]
+    }
+
     private var editor: some View {
-        Section {
+        PageSection {
             Text(String(localized: "android.station_correction_review"))
-            Picker(String(localized: "correction.field"), selection: $field) {
-                Text(Self.label(.displayName)).tag(StationCorrection.Field.displayName)
-                if StationCorrection.Submission.allowsAddress(station.municipalityCode, dossier.state) {
-                    Text(Self.label(.address)).tag(StationCorrection.Field.address)
-                }
-                Text(String(localized: "android.station_correction_closed")).tag(StationCorrection.Field.operatingStatus)
+            ChipPicker(title: String(localized: "correction.field"), values: fields, selection: $field) {
+                $0 == .operatingStatus ? String(localized: "android.station_correction_closed") : Self.label($0)
             }
-            .pickerStyle(.inline)
             .onChange(of: field) { _, _ in
                 text = ""
                 edited()
@@ -488,7 +497,7 @@ private struct StationCorrectionForm: View {
                 }))
                 Text(String(localized: "correction.privacy")).font(.bodySmall)
                 if !text.isEmpty && draft == nil {
-                    Text(String(localized: "android.suggest_invalid")).foregroundStyle(.red)
+                    Text(String(localized: "android.suggest_invalid")).foregroundStyle(AbastevoTheme.errorRed)
                 }
             }
             if sent { Text(String(localized: "android.station_correction_sent")) }
@@ -498,6 +507,7 @@ private struct StationCorrectionForm: View {
                 Button(String(localized: "android.suggest_submit")) {
                     if let draft, online, request == nil { request = Request(.submit(draft)) }
                 }
+                .buttonStyle(.abastevoWideFilled)
                 .disabled(draft == nil || !online)
             }
         }
@@ -506,14 +516,14 @@ private struct StationCorrectionForm: View {
 
     @ViewBuilder
     private var history: some View {
-        Section(String(localized: "correction.history")) {
+        PageSection(String(localized: "correction.history")) {
             Text(String(localized: "correction.window")).font(.bodySmall)
             Button(String(localized: "android.suggest_refresh_status")) { request = Request(.history) }
                 .disabled(!online || request != nil)
             if loaded && items.isEmpty { Text(String(localized: "correction.empty")) }
         }
         ForEach(items) { item in
-            Section(Self.label(item.field)) {
+            PageSection(Self.label(item.field)) {
                 Text(Self.label(item.status)).font(.titleMedium)
                 Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
                 if let decision = item.decidedAt {

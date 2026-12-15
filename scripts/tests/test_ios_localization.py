@@ -36,6 +36,14 @@ VIEW_TEXT_CALLS = {
     "accessibilityValue",
     "alert",
     "confirmationDialog",
+    "pageTitle",
+    "PageSection",
+    "PageNotice",
+    "NoticeRow",
+    "CardPicker",
+    "ChipPicker",
+    "LabeledField",
+    "GroupTitle",
 }
 # A file and literal may be added only when that text is intentionally identical
 # in every locale, with the reason alongside the entry.

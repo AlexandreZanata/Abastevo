@@ -38,9 +38,9 @@ struct EnterpriseReturnChecklistView: View {
     private var acceptedRunID: String? { queueItem?.status == .accepted ? draft?.completion?.runId : nil }
 
     var body: some View {
-        Form {
+        CardPage {
             if let binding, loadedBinding == binding {
-                Section {
+                PageSection {
                     Text(trip.assetLabel).font(.titleMedium)
                     if let template = draft?.applicable ?? book?.cached(assetId: trip.assetId) {
                         if let name = template.name { Text(name) }
@@ -95,7 +95,7 @@ struct EnterpriseReturnChecklistView: View {
     }
 
     private func availability(binding: EnterpriseReturnChecklistBinding) -> some View {
-        Section {
+        PageSection {
             if let applicable = book?.cached(assetId: trip.assetId) {
                 if applicable.required {
                     Button(String(localized: "android.enterprise_checklists_start")) { start(binding) }
@@ -119,7 +119,7 @@ struct EnterpriseReturnChecklistView: View {
                 answerSection(item, draft: draft, binding: binding)
             }
         }
-        Section {
+        PageSection {
             if draft.applicable.policyMode == "WARN" && hasCriticalIssue(draft) {
                 Toggle(String(localized: "enterprise.checklist.acknowledged"), isOn: Binding(
                     get: { self.draft?.acknowledged == true }, set: { value in
@@ -130,7 +130,7 @@ struct EnterpriseReturnChecklistView: View {
             Button(String(localized: "android.enterprise_checklists_complete")) {
                 present(enterprise.completeReturnChecklist(binding, draftId: draft.id))
             }
-            .buttonStyle(.abastevoFilled)
+            .buttonStyle(.abastevoWideFilled)
             .disabled(!noteEdits.isEmpty)
         } footer: {
             Text(String(localized: "android.enterprise_checklists_company_rechecks"))
@@ -142,26 +142,18 @@ struct EnterpriseReturnChecklistView: View {
         let offset = item.position - 1
         let answer = draft.answers[offset]
         let note = draft.notes[offset]
-        return Section(item.label) {
+        return PageSection(item.label) {
             if item.critical {
                 Text(String(localized: "android.enterprise_checklists_critical")).foregroundStyle(AbastevoTheme.errorRed)
             }
-            Picker(String(localized: "enterprise.checklist.answer"), selection: Binding(
+            EnterpriseChecklistAnswerChips(item: item, selection: Binding(
                 get: { answer }, set: { value in
                     let result = enterprise.updateReturnChecklist(binding, draftId: draft.id, position: item.position,
                                                                   answer: value, note: value == nil ? "" : note)
                     if case .success = result, value == nil { noteEdits[item.position] = nil }
                     present(result)
                 }
-            )) {
-                Text(String(localized: "android.enterprise_checklists_unanswered")).tag(nil as EnterpriseChecklistAnswer?)
-                Text(String(localized: "android.enterprise_checklists_answer_ok")).tag(Optional(EnterpriseChecklistAnswer.ok))
-                Text(String(localized: "android.enterprise_checklists_answer_not_ok")).tag(Optional(EnterpriseChecklistAnswer.notOk))
-                if item.optional {
-                    Text(String(localized: "android.enterprise_checklists_answer_na")).tag(Optional(EnterpriseChecklistAnswer.notApplicable))
-                }
-            }
-            .accessibilityLabel(item.label)
+            ))
             if let answer {
                 TextField(String(localized: "android.enterprise_checklists_note"), text: Binding(
                     get: { noteEdits[item.position] ?? note }, set: { value in
@@ -187,7 +179,7 @@ struct EnterpriseReturnChecklistView: View {
     }
 
     private func completionSection(_ completion: EnterpriseReturnChecklistCompletion, binding: EnterpriseReturnChecklistBinding) -> some View {
-        Section {
+        PageSection {
             LabeledContent(String(localized: "android.enterprise_checklists_outcome_title"), value: outcome(completion.outcome))
             if let item = queueItem {
                 Text(EnterpriseCoordinator.statusLabel(item)).foregroundStyle(.secondary)

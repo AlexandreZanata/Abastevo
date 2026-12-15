@@ -84,15 +84,18 @@ struct LedgerServerAnalysisView: View {
     }
 
     var body: some View {
-        List {
+        CardPage {
             if query.scope == nil {
-                Text(String(localized: "ledger.sync.sign_in"))
+                EmptyStateCard(
+                    icon: "person_outlined", message: String(localized: "ledger.sync.sign_in"),
+                    actionLabel: String(localized: "android.profile_action_sign_in")
+                ) { viewModel.activeSheet = .auth }
             } else {
-                Picker(String(localized: "ledger.server.analysis"), selection: $isComparing) {
-                    Text(String(localized: "ledger.server.reports")).tag(false)
-                    Text(String(localized: "ledger.server.compare")).tag(true)
-                }
-                .pickerStyle(.segmented)
+                SegmentedChoice(
+                    label: String(localized: "ledger.server.analysis"),
+                    options: [(false, String(localized: "ledger.server.reports")), (true, String(localized: "ledger.server.compare"))],
+                    selection: $isComparing
+                )
 
                 if isComparing { comparisonForm } else { reportForm }
                 if task != nil { ProgressView() }
@@ -101,7 +104,7 @@ struct LedgerServerAnalysisView: View {
                 if loadedQuery == query, !isComparing, let report { reportResults(report) }
                 if loadedQuery == query, !isComparing, let csv {
                     ShareLink(item: ServerLedgerCsvFile(document: csv), preview: SharePreview(String(localized: "ledger.server.csv"))) {
-                        Label(String(localized: "ledger.server.csv"), systemImage: "square.and.arrow.up")
+                        Text(String(localized: "ledger.server.csv"))
                     }
                 }
             }
@@ -115,7 +118,7 @@ struct LedgerServerAnalysisView: View {
     }
 
     private var reportForm: some View {
-        Section {
+        PageSection {
             DatePicker(String(localized: "ledger.server.month"), selection: $selectedDay, displayedComponents: .date)
             if let period = query.period, let date = period.interval?.start {
                 Text(date.formatted(.dateTime.year().month(.wide)))
@@ -135,11 +138,11 @@ struct LedgerServerAnalysisView: View {
 
     private var comparisonForm: some View {
         Group {
-            Section(String(localized: "ledger.server.baseline")) {
+            PageSection(String(localized: "ledger.server.baseline")) {
                 vehiclePicker($baselineVehicle)
                 DatePicker(String(localized: "ledger.server.month"), selection: $baselineDay, displayedComponents: .date)
             }
-            Section(String(localized: "ledger.server.current")) {
+            PageSection(String(localized: "ledger.server.current")) {
                 vehiclePicker($currentVehicle)
                 DatePicker(String(localized: "ledger.server.month"), selection: $selectedDay, displayedComponents: .date)
             }
@@ -149,7 +152,7 @@ struct LedgerServerAnalysisView: View {
     }
 
     private func vehiclePicker(_ selection: Binding<String?>) -> some View {
-        Picker(String(localized: "ledger.select_vehicle"), selection: selection) {
+        CardPicker(String(localized: "ledger.select_vehicle"), selection: selection) {
             Text(String(localized: "ledger.select_vehicle")).tag(nil as String?)
             ForEach(viewModel.snapshot.vehicles) { vehicle in
                 Text(vehicle.name).tag(Optional(vehicle.id))
@@ -165,7 +168,7 @@ struct LedgerServerAnalysisView: View {
     }
 
     private func reportResults(_ result: LedgerServerReport) -> some View {
-        Section(String(localized: "ledger.server.reports")) {
+        PageSection(String(localized: "ledger.server.reports")) {
             if let generated = result.generatedDate {
                 Text(generated.formatted(date: .abbreviated, time: .shortened))
                     .font(.bodySmall).foregroundStyle(.secondary)
@@ -206,7 +209,7 @@ struct LedgerServerAnalysisView: View {
     }
 
     private func comparisonResults(_ result: LedgerServerComparison) -> some View {
-        Section(String(localized: "ledger.server.compare")) {
+        PageSection(String(localized: "ledger.server.compare")) {
             if let issue = result.issue {
                 Text(issueLabel(issue)).foregroundStyle(.secondary)
             }

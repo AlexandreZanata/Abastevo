@@ -351,7 +351,7 @@ public struct OwnObservationHistorySection: View {
     }
 
     public var body: some View {
-        Section(String(localized: "community.owner_history")) {
+        PageSection(String(localized: "community.owner_history")) {
             switch viewModel.identity.ownHistoryState {
             case .loading:
                 ProgressView()

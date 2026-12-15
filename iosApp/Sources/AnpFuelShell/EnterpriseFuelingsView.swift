@@ -14,21 +14,22 @@ struct EnterpriseFuelingsView: View {
 
     var body: some View {
         let held = currentSnapshot
-        List {
-            Section {
+        CardPage {
+            Group {
                 if held?.locked == false {
                     NavigationLink(String(localized: "android.enterprise_fuelings_new")) {
                         EnterpriseFuelingCapture(enterprise: enterprise, partition: partition, membershipId: membershipId)
                     }
+                    .buttonStyle(.abastevoWideFilled)
                 }
                 if let held {
                     let rows = held.queue.reversed().filter { $0.kind == .fueling }
                     if rows.isEmpty {
-                        Text(String(localized: "android.enterprise_fuelings_empty")).foregroundStyle(.secondary)
+                        EmptyStateCard(icon: "local_gas_station", message: String(localized: "android.enterprise_fuelings_empty"))
                     }
                     ForEach(rows) { row in
                         if let fact = EnterpriseFuelingOperations.fact(row.operation, partition: partition) {
-                            NavigationLink {
+                            LinkCard {
                                 EnterpriseFuelingDetail(enterprise: enterprise, partition: partition,
                                                         membershipId: membershipId, operationId: row.id)
                             } label: {
@@ -49,7 +50,7 @@ struct EnterpriseFuelingsView: View {
             if let trip = held?.openTrip, held?.locked == false {
                 EnterpriseTripAuthorizationSection(enterprise: enterprise, tripId: trip.id)
             } else {
-                Section(String(localized: "enterprise.fueling.authorization_title")) {
+                PageSection(String(localized: "enterprise.fueling.authorization_title")) {
                     Text(String(localized: "enterprise.fueling.authorization_no_trip")).foregroundStyle(.secondary)
                     Text(String(localized: "enterprise.fueling.redemption_at_station")).foregroundStyle(.secondary)
                 }
@@ -80,7 +81,7 @@ struct EnterpriseTripAuthorizationSection: View {
     var body: some View {
         let available = enterprise.tripFieldAvailable(tripId: tripId)
         let state = enterprise.tripFieldState(tripId: tripId)
-        Section {
+        PageSection {
             if !available {
                 Text(String(localized: "enterprise.fueling.authorization_after_start")).foregroundStyle(.secondary)
             } else if let state {
@@ -193,9 +194,9 @@ private struct EnterpriseFuelingCapture: View {
     var body: some View {
         let trip = enterprise.costTrip(assetId: assetId, partition: partition, membershipId: membershipId)
         let staleTrip = linkedTripId != nil && linkedTripId != trip?.id
-        Form {
-            Section {
-                Picker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
+        CardPage {
+            PageSection {
+                CardPicker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
                     Text(String(localized: "android.enterprise_assets_pick_title")).tag(nil as String?)
                     if current {
                         ForEach(enterprise.assets) { asset in
@@ -204,7 +205,7 @@ private struct EnterpriseFuelingCapture: View {
                     }
                 }
                 EnterpriseCostTripPicker(trip: trip, selected: $linkedTripId)
-                Picker(String(localized: "android.enterprise_fuelings_product"), selection: $form.product) {
+                CardPicker(String(localized: "android.enterprise_fuelings_product"), selection: $form.product) {
                     Text(String(localized: "enterprise.fueling.select_product")).tag(nil as EnterpriseFuelingProduct?)
                     ForEach(EnterpriseFuelingProduct.allCases, id: \.rawValue) { product in
                         Text(product.fieldTitle).tag(Optional(product))
@@ -219,7 +220,7 @@ private struct EnterpriseFuelingCapture: View {
                 }
                 decimal(String(localized: "android.enterprise_fuelings_paid"), text: $form.paid)
                 decimal(String(localized: "android.enterprise_fuelings_discount"), text: $form.discount)
-                Picker(String(localized: "android.enterprise_fuelings_fill"), selection: $form.fill) {
+                CardPicker(String(localized: "android.enterprise_fuelings_fill"), selection: $form.fill) {
                     ForEach(EnterpriseFuelingFill.allCases, id: \.rawValue) { fill in
                         Text(fill.fieldTitle).tag(fill)
                     }
@@ -229,12 +230,12 @@ private struct EnterpriseFuelingCapture: View {
                         .font(.bodySmall).foregroundStyle(.secondary)
                 }
             }
-            Section {
-                Picker(String(localized: "android.enterprise_fuelings_payer"), selection: $form.payer) {
+            PageSection {
+                CardPicker(String(localized: "android.enterprise_fuelings_payer"), selection: $form.payer) {
                     Text(String(localized: "android.enterprise_fuelings_payer_company")).tag(EnterpriseExpensePayer.company)
                     Text(String(localized: "android.enterprise_fuelings_payer_employee")).tag(EnterpriseExpensePayer.employee)
                 }
-                Picker(String(localized: "android.enterprise_fuelings_payment"), selection: $form.payment) {
+                CardPicker(String(localized: "android.enterprise_fuelings_payment"), selection: $form.payment) {
                     ForEach(EnterpriseFuelingPayment.allCases, id: \.rawValue) { payment in
                         Text(payment.fieldTitle).tag(payment)
                     }
@@ -242,7 +243,7 @@ private struct EnterpriseFuelingCapture: View {
                 TextField(String(localized: "android.enterprise_fuelings_place"), text: $form.place)
             }
             if let asset {
-                Section(String(localized: "android.enterprise_fuelings_reading")) {
+                PageSection(String(localized: "android.enterprise_fuelings_reading")) {
                     if asset.meters.isEmpty {
                         Text(String(localized: "android.enterprise_fuelings_no_meter")).foregroundStyle(.secondary)
                     } else {
@@ -251,7 +252,7 @@ private struct EnterpriseFuelingCapture: View {
                     if withoutReading || asset.meters.isEmpty {
                         TextField(String(localized: "android.enterprise_fuelings_absence_reason"), text: $reason)
                     } else {
-                        Picker(String(localized: "android.enterprise_fuelings_reading"), selection: $meterId) {
+                        CardPicker(String(localized: "android.enterprise_fuelings_reading"), selection: $meterId) {
                             Text(String(localized: "enterprise.fueling.select_meter")).tag(nil as String?)
                             ForEach(asset.meters) { meter in
                                 Text(meter.fieldTitle).tag(Optional(meter.id))
@@ -266,12 +267,12 @@ private struct EnterpriseFuelingCapture: View {
                     }
                 }
             }
-            Section(String(localized: "android.enterprise_fuelings_receipt_optional")) {
+            PageSection(String(localized: "android.enterprise_fuelings_receipt_optional")) {
                 EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { current }
             }
-            Section {
+            PageSection {
                 Button(String(localized: "android.enterprise_fuelings_save"), action: save)
-                    .buttonStyle(.abastevoFilled)
+                    .buttonStyle(.abastevoWideFilled)
                     .disabled(!current || assetId == nil || form.product == nil || preparing || staleTrip)
                 if let errorText { Text(errorText).font(.bodySmall).foregroundStyle(.secondary) }
             }
@@ -368,9 +369,9 @@ private struct EnterpriseFuelingDetail: View {
             ? enterprise.snapshot : nil
         let entry = snapshot?.queue.first { $0.id == operationId && $0.kind == .fueling }
         let current = entry?.status == .accepted ? enterprise.fuelingReviewBinding(operationId) : nil
-        List {
+        CardPage {
             if let entry, let fact = EnterpriseFuelingOperations.fact(entry.operation, partition: partition) {
-                Section {
+                PageSection {
                     LabeledContent(String(localized: "android.enterprise_fuelings_product"), value: fact.product.fieldTitle)
                     LabeledContent(String(localized: "android.enterprise_fuelings_fill"), value: fact.fill.fieldTitle)
                     Text(fact.fieldQuantity)
@@ -392,7 +393,7 @@ private struct EnterpriseFuelingDetail: View {
                     }
                 }
                 reviewSection(entry.status, current: current)
-                Section(String(localized: "android.enterprise_fuelings_receipt_title")) {
+                PageSection(String(localized: "android.enterprise_fuelings_receipt_title")) {
                     ForEach(snapshot?.attachments.filter { entry.ownsFuelingReceipt($0) } ?? []) {
                         Text(EnterpriseCoordinator.attachmentLabel($0, orphan: entry.holdsOrphanCost))
                     }
@@ -405,7 +406,7 @@ private struct EnterpriseFuelingDetail: View {
                                 notice = String(localized: "android.enterprise_fuelings_unavailable")
                             }
                         }
-                        .buttonStyle(.abastevoOutlined)
+                        .buttonStyle(.abastevoWideOutlined)
                         .disabled(enterprise.isOfflineProbe() || enterprise.isDelivering || reviewRequest != nil || phase != .active)
                         .accessibilityIdentifier("enterprise-fueling-send")
                     }
@@ -446,7 +447,7 @@ private struct EnterpriseFuelingDetail: View {
     @ViewBuilder
     private func reviewSection(_ status: EnterpriseQueueStatus, current: EnterpriseFuelingReviewBinding?) -> some View {
         let visible = current != nil && current == lookup && phase == .active && reviewRequest == nil && !reviewFailed ? decision : nil
-        Section {
+        PageSection {
             Text(reviewLabel(status, state: visible?.state))
                 .font(.titleMedium)
                 .accessibilityIdentifier("enterprise-fueling-review")
@@ -478,7 +479,7 @@ private struct EnterpriseFuelingDetail: View {
                             Text(String(localized: "android.enterprise_trips_review_refresh"))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.abastevoFilled)
+                        .buttonStyle(.abastevoWideFilled)
                         .disabled(enterprise.isOfflineProbe() || phase != .active)
                         .accessibilityIdentifier("enterprise-fueling-review-refresh")
                     }

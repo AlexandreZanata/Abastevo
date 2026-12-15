@@ -48,17 +48,17 @@ struct CommunityDriverRankingView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    CommunityDriverProfileView(host: host, selected: nil)
-                } label: {
-                    Label(String(localized: "android.drivers_mine"), systemImage: "person.crop.circle")
+        CardPage {
+            NavigationLink {
+                CommunityDriverProfileView(host: host, selected: nil)
+            } label: {
+                HStack(spacing: 8) {
+                    AbIcon("account_circle_outlined", size: 20)
+                    Text(String(localized: "android.drivers_mine"))
                 }
-                ViewThatFits(in: .horizontal) {
-                    HStack { filters }.fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading) { filters }
-                }
+            }
+            FlowRow { filters }
+            VStack(alignment: .leading, spacing: 8) {
                 if let city = query.city {
                     Text(area == .city ? city.displayTitle : area == .state ? city.state.fullName : String(localized: "android.drivers_brazil"))
                         .font(.titleMedium).accessibilityAddTraits(.isHeader)
@@ -67,16 +67,16 @@ struct CommunityDriverRankingView: View {
                 }
                 Text(String(localized: "android.drivers_rules")).font(.bodyMedium).foregroundStyle(.secondary)
             }
-            Section {
+            Group {
                 if loaded != query {
                     ProgressView()
                 } else if failed {
                     DriverFailureView { retry = UUID() }
                 } else if rows.isEmpty {
-                    Text(String(localized: "android.drivers_empty"))
+                    EmptyStateCard(icon: "emoji_events_outlined", message: String(localized: "android.drivers_empty"))
                 } else {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, driver in
-                        NavigationLink {
+                        LinkCard {
                             CommunityDriverProfileView(host: host, selected: driver)
                         } label: {
                             HStack(spacing: 12) {
@@ -105,19 +105,14 @@ struct CommunityDriverRankingView: View {
 
     private var filters: some View {
         ForEach(CommunityDriverArea.allCases, id: \.self) { choice in
-            Button {
+            PillButton(title: title(choice), selected: area == choice) {
                 if choice != .brazil && query.city == nil {
                     chooseCity(for: choice)
                 } else {
                     pendingArea = nil
                     area = choice
                 }
-            } label: {
-                Text(title(choice)).frame(minHeight: 30)
             }
-            .buttonStyle(.abastevoOutlined)
-            .tint(area == choice ? Color.accentColor : Color.secondary)
-            .accessibilityAddTraits(area == choice ? .isSelected : [])
         }
     }
 
@@ -241,7 +236,7 @@ private struct CommunityDriverProfileView: View {
     }
 
     var body: some View {
-        List {
+        CardPage {
             if loaded != context || preparing || writing {
                 ProgressView()
             } else if issue == .signIn {
@@ -253,7 +248,7 @@ private struct CommunityDriverProfileView: View {
                     .resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 320)
                 Text(String(localized: "android.drivers_notice"))
                 Button(String(localized: "android.drivers_publish")) { confirm(.publish(preview.photo)) }
-                    .buttonStyle(.abastevoFilled)
+                    .buttonStyle(.abastevoWideFilled)
                 Button(String(localized: "android.action_cancel"), role: .cancel) { self.preview = nil }
             } else if let driver {
                 VStack(spacing: 12) {
@@ -274,7 +269,7 @@ private struct CommunityDriverProfileView: View {
                         pickedFor = generation
                         picking = true
                     }
-                    .buttonStyle(.abastevoFilled)
+                    .buttonStyle(.abastevoWideFilled)
                     if driver.hasPhoto {
                         Button(String(localized: "android.drivers_remove"), role: .destructive) { confirmingRemoval = true }
                     }

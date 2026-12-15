@@ -37,10 +37,7 @@ struct AccountAccessErrorSection: View {
 
     var body: some View {
         if let error {
-            Section {
-                Text(AccountAccessCopy.message(for: error))
-                    .foregroundStyle(.red)
-            }
+            PageNotice(text: AccountAccessCopy.message(for: error), isError: true)
         }
     }
 }
@@ -52,7 +49,7 @@ struct IssuedKeySection: View {
     let onContinue: () -> Void
 
     var body: some View {
-        Section {
+        PageSection {
             Text(warning)
                 .font(.bodyMedium)
             if issued.recoverable {
@@ -72,7 +69,7 @@ struct IssuedKeySection: View {
                 Text(String(localized: "android.auth_saved_enter"))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.abastevoFilled)
+            .buttonStyle(.abastevoWideFilled)
             .disabled(isWorking)
         } header: {
             Text(issued.recovered ? String(localized: "android.auth_new_key_title") : String(localized: "android.auth_key_issued_title"))
@@ -217,7 +214,13 @@ struct AccountReauthenticationSection: View {
     @ObservedObject var access: AccountAccessModel
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(String(localized: "android.auth_reauthenticate_title"))
+                .font(.titleMedium)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.auth_error_fresh_login"))
+                .font(.bodyMedium)
+                .foregroundStyle(.secondary)
             if access.profile?.hasAccountKey != false {
                 SecureField(String(localized: "android.auth_key_label"), text: $access.keyEntry)
                     .textInputAutocapitalization(.never)
@@ -225,7 +228,7 @@ struct AccountReauthenticationSection: View {
                 Button { access.reauthenticateWithKey() } label: {
                     Text(String(localized: "android.auth_key_login")).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.abastevoFilled)
+                .buttonStyle(.abastevoWideFilled)
                 .disabled(viewModel.isAuthWorking || access.keyEntry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if access.profile?.providers.contains(PortableAuth.providerGoogle) == true {
@@ -234,10 +237,6 @@ struct AccountReauthenticationSection: View {
             if access.profile?.providers.contains(PortableAuth.providerApple) == true {
                 AppleReauthenticationButton(viewModel: viewModel, access: access)
             }
-        } header: {
-            Text(String(localized: "android.auth_reauthenticate_title"))
-        } footer: {
-            Text(String(localized: "android.auth_error_fresh_login"))
         }
     }
 }
@@ -284,29 +283,36 @@ struct AccountProfileSection: View {
     @ObservedObject var access: AccountAccessModel
 
     var body: some View {
-        Section {
+        PageSection {
             if let profile = access.profile {
                 if !profile.profileComplete && profile.providers.contains(PortableAuth.providerGoogle) {
                     Text(String(localized: "auth.google.confirm_name")).font(.titleMedium)
                 }
-                LabeledContent(String(localized: "android.auth_public_name"), value: profile.publicName)
+                Text(String(localized: "android.auth_public_name")).font(.titleMedium)
+                Text(profile.publicName)
                 NavigationLink {
                     PublicNameEditView(viewModel: viewModel, access: access, initialName: profile.name ?? access.pendingGoogleName)
                 } label: {
                     Text(String(localized: "android.auth_edit_name"))
                 }
-                if !profile.providers.contains(PortableAuth.providerGoogle) && !needsLinkProof {
-                    GoogleSignInControl(viewModel: viewModel, access: access, mode: .link)
-                }
-                if let hint = profile.recoveryEmailHint {
-                    LabeledContent(String(localized: "android.auth_recovery_email_title"), value: hint)
-                }
+                .buttonStyle(.abastevoText)
+                RowDivider()
+                Text(String(localized: "android.auth_recovery_email_title")).font(.titleMedium)
+                if let hint = profile.recoveryEmailHint { Text(hint) }
                 NavigationLink {
                     AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .recoveryEmail)
                 } label: {
                     Text(profile.recoveryEmailHint == nil
                          ? String(localized: "android.auth_add_recovery_email")
                          : String(localized: "android.auth_change_email"))
+                }
+                .buttonStyle(.abastevoText)
+                if profile.providers.contains(PortableAuth.providerGoogle) {
+                    RowDivider()
+                    Text(String(localized: "android.auth_google_linked"))
+                } else if !needsLinkProof {
+                    RowDivider()
+                    GoogleSignInControl(viewModel: viewModel, access: access, mode: .link)
                 }
             } else if access.isLoadingProfile {
                 ProgressView()
@@ -327,7 +333,7 @@ struct AccountProfileSection: View {
             }
         }
         if let profile = access.profile, !profile.providers.contains(PortableAuth.providerGoogle), needsLinkProof {
-            AccountReauthenticationSection(viewModel: viewModel, access: access)
+            FormCard { AccountReauthenticationSection(viewModel: viewModel, access: access) }
             AccountAccessErrorSection(error: access.error)
         }
     }
@@ -352,20 +358,19 @@ struct PublicNameEditView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
+        CardPage {
+            PageSection {
                 TextField(String(localized: "android.auth_public_name"), text: $name)
                     .textContentType(.name)
                     .autocorrectionDisabled()
             } footer: {
                 Text(String(localized: "android.auth_name_helper"))
             }
-            Section {
-                Button(String(localized: "android.auth_save_name")) {
-                    access.saveName(name) { dismiss() }
-                }
-                .disabled(viewModel.isAuthWorking || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button(String(localized: "android.auth_save_name")) {
+                access.saveName(name) { dismiss() }
             }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(viewModel.isAuthWorking || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             AccountAccessErrorSection(error: access.error)
         }
         .pageTitle(String(localized: "android.auth_edit_name"))

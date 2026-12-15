@@ -509,8 +509,8 @@ private struct StationRepresentationSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            CardPage {
+                PageSection {
                     Text(String(localized: "android.station_claim_explanation"))
                     if model.busy { ProgressView() }
                     if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
@@ -522,19 +522,18 @@ private struct StationRepresentationSheet: View {
                     }
                 }
                 if model.ready {
-                    Section {
-                        Picker(String(localized: "android.station_claim_role"), selection: $model.role) {
-                            ForEach(StationClaimRole.allCases) { role in
-                                Text(role.title).tag(role)
-                            }
-                        }
+                    PageSection {
+                        ChipPicker(
+                            title: String(localized: "android.station_claim_role"), values: StationClaimRole.allCases, selection: $model.role
+                        ) { $0.title }
                         Text(String(localized: "android.station_claim_scopes")).font(.bodySmall)
                         Button(String(localized: "android.station_claim_open")) { Task { await model.openClaim() } }
+                            .buttonStyle(.abastevoWideFilled)
                     }
                     .disabled(model.busy)
 
                     if !model.claims.isEmpty {
-                        Section(String(localized: "station.owner.my_claims")) {
+                        PageSection(String(localized: "station.owner.my_claims")) {
                             ForEach(model.claims) { claim in
                                 Button {
                                     model.select(claim)
@@ -589,7 +588,7 @@ private struct StationRepresentationSheet: View {
     }
 
     private func claimDetails(_ claim: StationRepresentationClaim) -> some View {
-        Section(claim.state.title) {
+        PageSection(claim.state.title) {
             if claim.canSupplyProof(at: Date()) && !model.proofUnavailable {
                 Text(String(localized: "android.station_claim_privacy"))
                     .font(.bodySmall)
@@ -614,6 +613,7 @@ private struct StationRepresentationSheet: View {
                     Text(String(localized: "android.station_claim_ready_bytes", defaultValue: "Selected PDF: \(bytes) bytes. Confirm before sending."))
                         .foregroundStyle(.secondary)
                     Button(String(localized: "android.station_claim_send")) { Task { await model.submitProof() } }
+                        .buttonStyle(.abastevoWideFilled)
                 }
             }
             if claim.canSupplyProof {
@@ -634,8 +634,8 @@ private struct StationManagementView: View {
     @ObservedObject var model: StationRepresentationModel
 
     var body: some View {
-        Form {
-            Section {
+        CardPage {
+            PageSection {
                 Text(String(localized: "android.station_management_server"))
                 Text(String(localized: "android.station_management_canonical")).font(.bodySmall)
                 if model.busy { ProgressView() }
@@ -647,22 +647,25 @@ private struct StationManagementView: View {
                     .disabled(model.busy)
             }
             if model.managementScopes.contains("profile.edit") {
-                Section(String(localized: "android.station_profile_title")) {
+                PageSection(String(localized: "android.station_profile_title")) {
                     ForEach(StationBusinessField.allCases) { field in
-                        TextField(field.title, text: fieldBinding(field), axis: .vertical)
-                            .lineLimit(1...5)
+                        LabeledField(title: field.title) {
+                            TextField(field.title, text: fieldBinding(field), axis: .vertical)
+                                .lineLimit(1...5)
+                        }
                     }
                     if !model.changed.isEmpty && !StationRepresentationRules.validateBusinessFields(model.changed) {
                         Text(String(localized: "android.station_management_invalid")).font(.bodySmall).foregroundStyle(.secondary)
                     }
                     Button(String(localized: "android.station_management_save")) { Task { await model.save() } }
+                        .buttonStyle(.abastevoWideFilled)
                         .disabled(!StationRepresentationRules.validateBusinessFields(model.changed))
                 }
                 .disabled(!model.canEdit)
             }
             if model.managementScopes.contains("reply.official") {
-                Section(String(localized: "android.station_management_reply")) {
-                    Picker(String(localized: "android.map_filter_fuel"), selection: $model.fuel) {
+                PageSection(String(localized: "android.station_management_reply")) {
+                    CardPicker(String(localized: "android.map_filter_fuel"), selection: $model.fuel) {
                         ForEach(FuelProduct.allCases) { fuel in Text(fuel.localizedName).tag(fuel) }
                     }
                     TextField(String(localized: "android.station_management_reply_text"), text: $model.reply, axis: .vertical)
@@ -671,6 +674,7 @@ private struct StationManagementView: View {
                     Text(String(localized: "android.station_management_reply_count", defaultValue: "\(count) / 280 characters"))
                         .font(.bodySmall).foregroundStyle(.secondary)
                     Button(String(localized: "android.station_management_publish")) { Task { await model.sendReply() } }
+                        .buttonStyle(.abastevoWideFilled)
                         .disabled(!PortableText.isValidComment(model.reply))
                 }
                 .disabled(!model.canReply)

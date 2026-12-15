@@ -399,6 +399,10 @@ public enum CommunityWire {
                 object["region_municipality_ibge"] = NSNumber(value: code)
             }
         }
+        if let fuel = draft.topicFuel.flatMap(ForumFuelProduct.init) { object["fuel_product"] = fuel.rawValue }
+        if let alias = draft.publicAlias?.trimmingCharacters(in: .whitespacesAndNewlines), !alias.isEmpty {
+            object["public_alias"] = alias
+        }
         return DeviceIdentityWire.encode(object)
     }
 

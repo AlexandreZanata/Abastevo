@@ -40,9 +40,12 @@ struct DriverAccountingView: View {
     }
 
     var body: some View {
-        List {
+        CardPage {
             if viewModel.currentAccountIdOrNil == nil {
-                Text(String(localized: "driver.sync.sign_in")).foregroundStyle(.secondary)
+                EmptyStateCard(
+                    icon: "person_outlined", message: String(localized: "driver.sync.sign_in"),
+                    actionLabel: String(localized: "android.profile_action_sign_in")
+                ) { viewModel.activeSheet = .auth }
             } else {
                 earningSection
                 queueSection
@@ -84,11 +87,11 @@ struct DriverAccountingView: View {
     }
 
     private var earningSection: some View {
-        Section(String(localized: "driver.sync.earning")) {
+        PageSection(String(localized: "driver.sync.earning")) {
             if shifts.isEmpty {
                 Text(String(localized: "driver.sync.finish_first")).foregroundStyle(.secondary)
             } else {
-                Picker(String(localized: "driver.finished_shifts"), selection: $shiftId) {
+                CardPicker(String(localized: "driver.finished_shifts"), selection: $shiftId) {
                     Text(String(localized: "driver.sync.select_shift")).tag(nil as String?)
                     ForEach(shifts) { shift in
                         Text(shiftLabel(shift)).tag(Optional(shift.id))
@@ -99,7 +102,7 @@ struct DriverAccountingView: View {
                         .disabled(registering || viewModel.accountDataExportScope == nil)
                 }
                 if selectedShift != nil {
-                    Picker(String(localized: "driver.sync.platform"), selection: $platform) {
+                    CardPicker(String(localized: "driver.sync.platform"), selection: $platform) {
                         Text(String(localized: "driver.sync.select_platform")).tag(nil as DriverPlatform?)
                         ForEach(DriverPlatform.allCases, id: \.rawValue) { platform in
                             Text(platformLabel(platform)).tag(Optional(platform))
@@ -116,6 +119,7 @@ struct DriverAccountingView: View {
                         moneyField(String(localized: "driver.sync.inclusive_net"), text: $net)
                     }
                     Button(String(localized: "driver.sync.queue")) { queue() }
+                        .buttonStyle(.abastevoWideFilled)
                         .disabled(platform == nil || amount == nil || viewModel.isAuthWorking)
                 }
             }
@@ -123,13 +127,14 @@ struct DriverAccountingView: View {
     }
 
     private var queueSection: some View {
-        Section(String(localized: "driver.sync.queue_title")) {
+        PageSection(String(localized: "driver.sync.queue_title")) {
             if model.isDispatching { ProgressView() }
             if !model.entries.isEmpty {
                 Button(String(localized: "driver.sync.resume")) { Task { await model.resumeWaiting() } }
                     .disabled(viewModel.accountDataExportScope == nil || model.isDispatching)
             }
             ForEach(model.entries) { entry in
+                if entry.id != model.entries.first?.id { RowDivider() }
                 VStack(alignment: .leading, spacing: 4) {
                     let date = Date(timeIntervalSince1970: TimeInterval(entry.createdAtMillis) / 1000)
                     Text(date.formatted(date: .abbreviated, time: .shortened))

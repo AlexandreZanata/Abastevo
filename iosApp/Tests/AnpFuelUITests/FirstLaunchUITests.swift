@@ -108,6 +108,63 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// The pages behind the tabs, each reached by its own buttons, to compare with the Android captures.
+    @MainActor
+    func testInnerPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launch(language: "pt-BR", prefix: "interna", textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"])
+        XCTAssertTrue(app.buttons[text("android.home_savings_action")].waitForExistence(timeout: 30))
+        dismissSystemAlert()
+
+        page("notifications", tab: "explore", ["android.notifications_screen_title"], in: app)
+        page("suggest-station", tab: "explore", ["android.nav_stations", "android.suggest_open_action"], in: app, parts: 2)
+        page("questions", tab: "explore", ["android.nav_stations", "android.master_explore_open"], in: app)
+        page("quality", tab: "explore", ["android.nav_stations", "explore.quality"], in: app)
+        page("vehicle-add", tab: "explore", ["android.nav_vehicles", "android.vehicle_add"], in: app, parts: 2)
+        page("records-all", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export"], in: app, parts: 2)
+        page("records-analysis", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export", "ledger.server.analysis"], in: app)
+        page("alerts", tab: "explore", ["android.nav_settings", "alerts.title"], in: app)
+        page("training-consent", tab: "explore", ["android.nav_settings", "privacy.ocr_consent"], in: app)
+        page("drivers", tab: "community", ["android.drivers_ranking"], in: app)
+        page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
+        page("saved-places", tab: "map", ["android.map_filters", "map.saved"], in: app)
+        page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app)
+        page("charging-route", tab: "map", ["android.map_filters", "map.ev_route"], in: app, parts: 2)
+        page("sign-in", tab: "profile", ["android.profile_action_sign_in"], in: app)
+        page("sign-up", tab: "profile", ["android.profile_action_sign_in", "android.auth_create_with_email"], in: app)
+        page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
+        page("games", tab: "profile", ["android.games_title"], in: app)
+        page("company", tab: "profile", ["android.enterprise_invitation_entry"], in: app)
+        page("privacy", tab: "profile", ["android.profile_tool_privacy_title"], in: app)
+        page("contributors", tab: "profile", ["android.contributors_entry_title"], in: app, parts: 2)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Starts at a tab, taps each button in turn and records the page it reaches. Every page keeps the tab bar,
+    /// so one that could not be opened does not stop the next ones.
+    @MainActor
+    private func page(_ name: String, tab: String, _ path: [String], in app: XCUIApplication, parts: Int = 1) {
+        let start = tabButton(tab, in: app)
+        XCTAssertTrue(start.waitForExistence(timeout: 10), name)
+        start.tap()
+        _ = app.navigationBars.firstMatch.waitForNonExistence(timeout: 3)
+        dismissSystemAlert()
+        for key in path {
+            let title = text(key)
+            let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            _ = button.waitForExistence(timeout: 5)
+            for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeUp() }
+            guard button.exists, button.isHittable else {
+                XCTFail("\(name) does not show \(title)")
+                capture(app, "\(name)-missing")
+                return
+            }
+            button.tap()
+        }
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), name)
+        captureWithScroll(app, name, parts: parts)
+    }
+
     @MainActor
     private func launch(language: String, prefix: String, textSize: String, extra: [String] = []) throws -> XCUIApplication {
         let tests = Bundle(for: Self.self)

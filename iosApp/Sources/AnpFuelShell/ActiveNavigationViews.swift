@@ -27,18 +27,19 @@ struct ActiveNavigationSheetView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardPage {
                 if !coordinator.hasSession && coordinator.destination?.id != destination.id && destination.isRoutable {
                     // Another route may have just ended. Never reuse its preview for this station.
-                    Section(String(localized: "map.route.destination")) {
+                    PageSection(String(localized: "map.route.destination")) {
                         Text(destination.title).font(.titleMedium)
                         Button(String(localized: "map.route.calculate")) {
                             coordinator.prepare(destination: destination)
                             plan()
                         }
+                        .buttonStyle(.abastevoWideFilled)
                     }
                 } else if shownDestination.isRoutable {
-                    Section(String(localized: "map.route.destination")) {
+                    PageSection(String(localized: "map.route.destination")) {
                         Text(shownDestination.title).font(.titleMedium)
                         if shownDestination.approximateEntrance {
                             Label(String(localized: "android.map_route_approximate"), systemImage: "exclamationmark.triangle")
@@ -50,7 +51,7 @@ struct ActiveNavigationSheetView: View {
                         }
                         routeMap
                     }
-                    Section {
+                    PageSection {
                         status
                         if let route = coordinator.mapRoute {
                             if let progress = coordinator.progress {
@@ -74,7 +75,7 @@ struct ActiveNavigationSheetView: View {
                         }
                     }
                     if !coordinator.hasSession, let route = coordinator.mapRoute {
-                        Section(String(localized: "android.map_route_steps")) {
+                        PageSection(String(localized: "android.map_route_steps")) {
                             ForEach(route.steps.indices, id: \.self) { index in
                                 let step = route.steps[index]
                                 if !step.instructions.isEmpty {
@@ -85,7 +86,7 @@ struct ActiveNavigationSheetView: View {
                     }
                     externalNavigation
                 } else {
-                    ContentUnavailableView(String(localized: "map.route.destination_unverified"), systemImage: "location.slash")
+                    EmptyStateCard(icon: "location_on_outlined", message: String(localized: "map.route.destination_unverified"))
                 }
             }
             .pageTitle(String(localized: "map.route.navigation"))
@@ -218,13 +219,13 @@ struct ActiveNavigationSheetView: View {
                     .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 Button(String(localized: "map.active.start")) { coordinator.start() }
-                    .buttonStyle(.abastevoFilled)
+                    .buttonStyle(.abastevoWideFilled)
             }
         }
     }
 
     private var externalNavigation: some View {
-        Section {
+        PageSection {
             Button(String(localized: "map.route.open_apple_maps")) {
                 NavigationCoordinator.mapItem(shownDestination.point).openInMaps(
                     launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]
@@ -298,16 +299,19 @@ private struct NavigationOriginPicker: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardPage {
                 if loading { ProgressView() }
                 if unavailable {
                     Text(String(localized: "map.active.origin_failed"))
                 }
                 ForEach(Array(results.enumerated()), id: \.offset) { _, point in
-                    Button(point.label) {
+                    Button {
                         chose(point)
                         dismiss()
+                    } label: {
+                        SelectorCard(title: point.label) { AbIcon("location_on_outlined") }
                     }
+                    .buttonStyle(.plain)
                 }
             }
             .pageTitle(String(localized: "map.active.choose_origin"))

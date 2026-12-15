@@ -52,6 +52,12 @@ extension AbastevoTheme {
     static func onAccentContainer(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.733, green: 0.969, blue: 0.816) : Color(red: 0.024, green: 0.271, blue: 0.165)
     }
+    static func errorContainer(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.549, green: 0.114, blue: 0.094) : Color(red: 0.976, green: 0.871, blue: 0.863)
+    }
+    static func onErrorContainer(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.976, green: 0.871, blue: 0.863) : Color(red: 0.255, green: 0.055, blue: 0.043)
+    }
     /// Boundary of chips, fields and text actions.
     static func outline(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.545, green: 0.549, blue: 0.561) : Color(red: 0.522, green: 0.522, blue: 0.506)

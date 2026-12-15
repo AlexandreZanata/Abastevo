@@ -10,14 +10,14 @@ public struct TrainingConsentSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            List {
-                Section {
+            CardPage {
+                PageSection {
                     Text(String(localized: "android.privacy_training_unavailable"))
                     Text(String(localized: "android.privacy_training_optional"))
                 }
                 documentSection
                 preferenceSection
-                Section(String(localized: "android.privacy_rights_heading")) {
+                PageSection(String(localized: "android.privacy_rights_heading")) {
                     Text(String(localized: "android.privacy_rights_body"))
                         .textSelection(.enabled)
                 }
@@ -38,7 +38,7 @@ public struct TrainingConsentSheetView: View {
     }
 
     private var documentSection: some View {
-        Section(String(localized: "privacy.consent_document")) {
+        PageSection(String(localized: "privacy.consent_document")) {
             if TrainingTermsContract.verifiedDigestMatches() {
                 Text(String(localized: "android.privacy_terms_language"))
                     .font(.bodyMedium)
@@ -52,7 +52,7 @@ public struct TrainingConsentSheetView: View {
 
     @ViewBuilder
     private var preferenceSection: some View {
-        Section {
+        PageSection {
             if model.hasOwner {
                 preferenceStatus
                 if !model.confirmedGrant, !model.termsSuperseded, !model.isPendingRevocation,
@@ -66,8 +66,8 @@ public struct TrainingConsentSheetView: View {
                     }
                     if model.review?.canConfirm == true {
                         Button(String(localized: "android.privacy_confirm_preference")) { model.grant() }
+                            .buttonStyle(.abastevoWideFilled)
                             .disabled(!model.canGrant)
-                            .fontWeight(.semibold)
                     }
                 }
                 Button(String(localized: "android.privacy_revoke_delete"), role: .destructive) { model.revoke() }
@@ -156,13 +156,13 @@ private struct TrainingTermsReader: View {
                         Toggle(String(localized: "android.privacy_consent_check"), isOn: $checked)
                         Button(String(localized: "android.privacy_accept_record"), action: confirm)
                             .disabled(!checked)
-                            .buttonStyle(.abastevoFilled)
+                            .buttonStyle(.abastevoWideFilled)
                     }
                     Button(String(localized: "android.privacy_finish_reading")) {
                         model.finishReading()
                         dismiss()
                     }
-                    .buttonStyle(.abastevoOutlined)
+                    .buttonStyle(.abastevoWideOutlined)
                 }
                 .padding()
                 .frame(maxWidth: 680)

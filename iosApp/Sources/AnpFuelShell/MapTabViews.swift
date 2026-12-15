@@ -99,15 +99,18 @@ public struct MapRootView: View {
                 if comparison == nil { selectedPin = nil }
             }) { group in
                 NavigationStack {
-                    List(group.stations) { station in
-                        Button {
-                            select(station)
-                            groupChoice = nil
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Text(station.name).font(.titleMedium)
-                                Text(station.address).font(.bodySmall)
+                    CardPage {
+                        ForEach(group.stations) { station in
+                            Button {
+                                select(station)
+                                groupChoice = nil
+                            } label: {
+                                FormCard(spacing: 2) {
+                                    Text(station.name).font(.titleMedium)
+                                    Text(station.address).font(.bodySmall).foregroundStyle(.secondary)
+                                }
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                     .pageTitle(group.title)

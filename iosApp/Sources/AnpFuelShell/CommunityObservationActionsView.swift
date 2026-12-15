@@ -35,8 +35,8 @@ struct CommunityObservationActionsView: View {
     }
 
     var body: some View {
-        List {
-            Section {
+        CardPage {
+            PageSection {
                 Text(observation.stationName).font(.titleMedium)
                 Text(AbastevoTheme.formatBrlMilli(observation.amountMilli)).font(.title3)
                 Text(observation.condition.localizedLabel).foregroundStyle(.secondary)
@@ -72,7 +72,7 @@ struct CommunityObservationActionsView: View {
     }
 
     @ViewBuilder private var tallySection: some View {
-        Section(String(localized: "android.community_helpful_title")) {
+        PageSection(String(localized: "android.community_helpful_title")) {
             if isLoading {
                 ProgressView(String(localized: "observation.actions.loading"))
             }

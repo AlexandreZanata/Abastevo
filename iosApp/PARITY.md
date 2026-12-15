@@ -48,6 +48,8 @@ Pending Apple and staging checks include switched origin during loads, disabled 
 ## B-BR-IOS-I18N / BUC-IOS-I18N — Language and regional formats
 
 - The app follows the operating system's preferred app language. English is the development language. The available languages match Android: English, Brazilian Portuguese, Spanish, German, French, Japanese, Russian and Simplified Chinese.
+- Inner pages follow Android's layout: white cards over the neutral page, a filled main action, outlined secondary actions, chips for short choices and an empty-state card. `CardPage.swift` holds the shared pieces. iOS keeps its own navigation gesture, menus, date pickers, switches, share sheet and system permission prompts.
+- `FirstLaunchUITests` opens the pages reachable without an account with invented data and leaves a screenshot of each. Compare them with the Android app before accepting a layout change. Pages that need an account, a company, the camera or GPS still need staging or a device.
 - App copy and permission prompts use String Catalogs. Shared labels use the matching Android resource translations where their meaning is the same. Display dates, numbers and units follow the regional format, and prices stay in BRL.
 - Localization leaves signed request bytes, wire formats and the authoritative wording of hash-bound legal terms intact.
 

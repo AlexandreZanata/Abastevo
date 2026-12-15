@@ -599,29 +599,31 @@ public struct PremiumStoreSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            List {
+            CardPage {
                 statusSection
                 purchaseSection
                 capabilitiesSection
-                Section {
+                GroupTitle(text: String(localized: "android.premium_actions_section_title"))
+                RowsCard {
                     ToolRow(icon: "refresh", title: String(localized: "android.premium_refresh_status")) {
                         Task { await model.refresh() }
                     }
+                    RowDivider()
                     ToolRow(icon: "credit_card", title: String(localized: "premium.manage_app_store")) {
                         model.showManageSheet = true
                     }
+                    RowDivider()
                     ToolRow(icon: "history", title: String(localized: "android.premium_restore")) {
                         Task { await model.restore() }
                     }
-                } footer: {
-                    Text(String(localized: "premium.cancel_and_delete"))
                 }
-                .listRowInsets(EdgeInsets())
                 .disabled(model.isWorking)
-                Section {
+                Text(String(localized: "premium.cancel_and_delete")).font(.bodySmall).foregroundStyle(.secondary)
+                FlowRow {
                     if let terms = Self.termsUrl { Link(String(localized: "premium.terms_eula"), destination: terms) }
                     if let privacy = Self.privacyUrl { Link(String(localized: "premium.privacy_policy"), destination: privacy) }
                 }
+                .buttonStyle(.abastevoText)
             }
             .pageTitle(String(localized: "premium.title"))
             .toolbar {
@@ -657,7 +659,7 @@ public struct PremiumStoreSheetView: View {
     }
 
     private var statusSection: some View {
-        Section(String(localized: "android.premium_status_section_title")) {
+        PageSection(String(localized: "android.premium_status_section_title")) {
             if let status = model.status {
                 Text(Self.stateLabel(status)).font(.titleMedium)
                 if let until = status.validUntil, status.isPremiumActive, let label = Self.dateLabel(until) {
@@ -700,7 +702,7 @@ public struct PremiumStoreSheetView: View {
                 Button(String(localized: "android.action_retry")) {
                     Task { await model.retryVerification() }
                 }
-                .buttonStyle(.abastevoOutlined)
+                .buttonStyle(.abastevoWideOutlined)
                 .disabled(model.isWorking)
             }
         }
@@ -710,14 +712,14 @@ public struct PremiumStoreSheetView: View {
     private var purchaseSection: some View {
         switch model.availability {
         case .active:
-            Section { Text(String(localized: "premium.active_platforms")) }
+            PageSection { Text(String(localized: "premium.active_platforms")) }
         case .pending:
-            Section {
+            PageSection {
                 if let request = model.approval, let status = model.status, status.state != "PENDING" {
                     Text(String(localized: "premium.approval_pending"))
                     if request.matches(status), AppStore.canMakePayments {
                         Button(String(localized: "premium.recheck_action")) { confirmingApproval = request }
-                            .buttonStyle(.abastevoOutlined)
+                            .buttonStyle(.abastevoWideOutlined)
                             .disabled(model.isWorking || model.needsVerification)
                     } else {
                         Text(String(localized: "premium.recheck_blocked"))
@@ -727,39 +729,33 @@ public struct PremiumStoreSheetView: View {
                 }
             }
         case .managed:
-            Section { Text(String(localized: "android.premium_management_guidance")) }
+            PageSection { Text(String(localized: "android.premium_management_guidance")) }
         case .unavailable:
             if model.status != nil {
-                Section { Text(String(localized: "premium.iphone_subscription_unavailable")).foregroundStyle(.secondary) }
+                PageSection { Text(String(localized: "premium.iphone_subscription_unavailable")).foregroundStyle(.secondary) }
             }
         case .unknown:
-            Section {
-                Button(String(localized: "android.action_retry")) { Task { await model.refresh() } }
-                    .buttonStyle(.abastevoOutlined)
-                    .disabled(model.isWorking)
-            }
+            Button(String(localized: "android.action_retry")) { Task { await model.refresh() } }
+                .buttonStyle(.abastevoWideOutlined)
+                .disabled(model.isWorking)
         case .available:
             if !AppStore.canMakePayments {
-                Section { Text(String(localized: "premium.restricted")) }
+                PageSection { Text(String(localized: "premium.restricted")) }
             } else if model.plans.isEmpty {
                 if !model.isWorking && !model.needsVerification {
-                    Section {
-                        Button(String(localized: "android.action_retry")) {
-                            Task { await model.refresh() }
-                        }
-                        .buttonStyle(.abastevoOutlined)
+                    Button(String(localized: "android.action_retry")) {
+                        Task { await model.refresh() }
                     }
+                    .buttonStyle(.abastevoWideOutlined)
                 }
             } else {
-                Section(String(localized: "premium.subscribe_app_store")) {
+                VStack(alignment: .leading, spacing: 12) {
+                    GroupTitle(text: String(localized: "premium.subscribe_app_store"))
                     ForEach(model.plans) { plan in
                         PremiumPlanCard(plan: plan) {
                             Task { await model.purchase(plan) }
                         }
                         .disabled(model.isWorking || model.needsVerification)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
                     }
                 }
             }
@@ -779,9 +775,12 @@ public struct PremiumStoreSheetView: View {
                 ("professional.report", String(localized: "android.premium_capability_professional_report")),
             ].filter { status.capabilities.contains($0.0) }
             if !labels.isEmpty {
-                Section(String(localized: "android.premium_capabilities_title")) {
+                PageSection(String(localized: "android.premium_capabilities_title")) {
                     ForEach(labels, id: \.0) { item in
-                        Label(item.1, systemImage: "checkmark.circle")
+                        HStack(spacing: 10) {
+                            AbIcon("check").foregroundStyle(AbastevoTheme.accentLight)
+                            Text(item.1).font(.bodyMedium)
+                        }
                     }
                 }
             }

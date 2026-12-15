@@ -40,7 +40,7 @@ struct AccountExportSection: View {
     private var serverScope: AccountDataExportScope? { viewModel.accountDataExportScope }
 
     var body: some View {
-        Section(String(localized: "account.connected_identity")) {
+        PageSection(String(localized: "account.connected_identity")) {
             Text(alias)
             Button(String(localized: "account.local_export")) {
                 guard let localOwner else { return }

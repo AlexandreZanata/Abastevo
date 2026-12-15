@@ -42,10 +42,8 @@ struct AdvancedAlertsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Text(String(localized: "alerts.service_boundary")).foregroundStyle(.secondary)
-                }
+            CardPage {
+                Text(String(localized: "alerts.service_boundary")).font(.bodyMedium).foregroundStyle(.secondary)
                 if let owner = input.scope, owner == model.scope {
                     ownerSections(scope: owner)
                 } else if input.scope == nil {
@@ -85,7 +83,7 @@ struct AdvancedAlertsView: View {
 
     @ViewBuilder
     private func ownerSections(scope: AccountDataExportScope) -> some View {
-        Section {
+        PageSection {
             Picker(String(localized: "alerts.title"), selection: $pane) {
                 Text(String(localized: "alerts.rules")).tag(Pane.rules)
                 Text(String(localized: "alerts.inbox")).tag(Pane.inbox)
@@ -110,7 +108,7 @@ struct AdvancedAlertsView: View {
             }
         }
         if pane == .rules { ruleSection(scope: scope) } else { inboxSection }
-        Section {
+        PageSection {
             Toggle(String(localized: "alerts.local_notifications"), isOn: Binding(
                 get: { model.notificationsEnabled }, set: { value in Task { await model.setNotifications(value, scope: scope, on: viewModel) } }
             ))
@@ -125,13 +123,15 @@ struct AdvancedAlertsView: View {
     }
 
     private func ruleSection(scope: AccountDataExportScope) -> some View {
-        Section(String(localized: "alerts.rules")) {
+        VStack(alignment: .leading, spacing: 12) {
+            GroupTitle(text: String(localized: "alerts.rules"))
             if let error = model.rulesError { Text(errorText(error)).foregroundStyle(.secondary) }
             if let rules = model.rules {
-                if rules.isEmpty { Text(String(localized: "alerts.rules_empty")) }
-                ForEach(rules) { row in ruleRow(row, scope: scope) }
+                if rules.isEmpty { EmptyStateCard(icon: "notifications_outlined", message: String(localized: "alerts.rules_empty")) }
+                ForEach(rules) { row in FormCard { ruleRow(row, scope: scope) } }
             }
             Button(String(localized: "alerts.create")) { editor = Editor(existing: nil, scope: scope) }
+                .buttonStyle(.abastevoWideFilled)
                 .disabled(model.busy || model.pending || (model.rules?.count ?? 0) >= 20)
             Text(String(localized: "alerts.capability_note")).font(.bodySmall).foregroundStyle(.secondary)
         }
@@ -165,16 +165,16 @@ struct AdvancedAlertsView: View {
             Button(String(localized: "alerts.delete"), role: .destructive) { request(.delete(row), scope: scope) }
                 .disabled(model.busy || model.pending)
         }
-        .buttonStyle(.borderless)
     }
 
     private var inboxSection: some View {
-        Section(String(localized: "alerts.inbox")) {
+        VStack(alignment: .leading, spacing: 12) {
+            GroupTitle(text: String(localized: "alerts.inbox"))
             if let error = model.inboxError { Text(errorText(error)).foregroundStyle(.secondary) }
             if let inbox = model.inbox {
-                if inbox.items.isEmpty { Text(String(localized: "alerts.inbox_empty")) }
+                if inbox.items.isEmpty { EmptyStateCard(message: String(localized: "alerts.inbox_empty")) }
                 ForEach(inbox.items) { item in
-                    VStack(alignment: .leading, spacing: 6) {
+                    FormCard(spacing: 6) {
                         Text(inboxStatus(item.status)).font(.titleMedium)
                         if let stationId = item.stationId,
                            let station = viewModel.stations.first(where: { $0.id == stationId }) {
@@ -288,11 +288,10 @@ private struct AdvancedAlertEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section(String(localized: "alerts.rule_predicates")) {
-                    Picker(String(localized: "alerts.rule_match"), selection: $op) {
-                        Text(String(localized: "alerts.match_all")).tag(AdvancedAlertOperator.all)
-                        Text(String(localized: "alerts.match_any")).tag(AdvancedAlertOperator.any)
+            CardPage {
+                PageSection(String(localized: "alerts.rule_predicates")) {
+                    ChipPicker(title: String(localized: "alerts.rule_match"), values: [AdvancedAlertOperator.all, .any], selection: $op) {
+                        $0 == .all ? String(localized: "alerts.match_all") : String(localized: "alerts.match_any")
                     }
                     ForEach($predicates) { $predicate in
                         predicateEditor($predicate)
@@ -306,7 +305,7 @@ private struct AdvancedAlertEditor: View {
                         Button(String(localized: "alerts.add_predicate")) { predicates.append(PredicateDraft()) }
                     }
                 }
-                Section(String(localized: "alerts.rule_target")) {
+                PageSection(String(localized: "alerts.rule_target")) {
                     NavigationLink {
                         AdvancedAlertStationPicker(stations: stations, selected: $selectedStations)
                     } label: {
@@ -315,15 +314,13 @@ private struct AdvancedAlertEditor: View {
                     Text(String(localized: "alerts.city_unavailable")).font(.bodySmall).foregroundStyle(.secondary)
                 }
                 scheduleEditor
-                if invalid { Text(String(localized: "alerts.invalid")).foregroundStyle(.secondary) }
+                if invalid { Text(String(localized: "alerts.invalid")).foregroundStyle(AbastevoTheme.errorRed) }
+                Button(String(localized: "alerts.save")) { commit() }.buttonStyle(.abastevoWideFilled)
             }
             .pageTitle(existing == nil ? String(localized: "alerts.create") : String(localized: "alerts.edit"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "alerts.save")) { commit() }
                 }
             }
         }
@@ -331,21 +328,18 @@ private struct AdvancedAlertEditor: View {
 
     @ViewBuilder
     private func predicateEditor(_ draft: Binding<PredicateDraft>) -> some View {
-        Picker(String(localized: "alerts.predicate_kind"), selection: draft.kind) {
-            Text(String(localized: "alerts.threshold")).tag(AdvancedAlertPredicateKind.threshold)
-            Text(String(localized: "alerts.change")).tag(AdvancedAlertPredicateKind.change)
+        ChipPicker(title: String(localized: "alerts.predicate_kind"), values: [AdvancedAlertPredicateKind.threshold, .change], selection: draft.kind) {
+            $0 == .threshold ? String(localized: "alerts.threshold") : String(localized: "alerts.change")
         }
-        Picker(String(localized: "android.vehicle_fuel_product_label"), selection: draft.fuel) {
+        CardPicker(String(localized: "android.vehicle_fuel_product_label"), selection: draft.fuel) {
             ForEach(FuelProduct.allCases.filter { $0 != .lpgP13 }) { fuel in
                 Text(fuel.localizedName).tag(fuel)
             }
         }
         LabeledContent(String(localized: "alerts.unit"), value: draft.wrappedValue.fuel == .cng
                        ? String(localized: "alerts.unit_cubic_metre") : String(localized: "alerts.unit_litre"))
-        Picker(String(localized: "alerts.source"), selection: draft.source) {
-            ForEach(AdvancedAlertSource.allCases) { source in Text(sourceLabel(source)).tag(source) }
-        }
-        Picker(String(localized: "alerts.condition"), selection: draft.condition) {
+        ChipPicker(title: String(localized: "alerts.source"), values: AdvancedAlertSource.allCases, selection: draft.source, label: sourceLabel)
+        CardPicker(String(localized: "alerts.condition"), selection: draft.condition) {
             ForEach(AdvancedAlertCondition.allCases) { condition in Text(conditionLabel(condition)).tag(condition) }
         }
         if draft.wrappedValue.kind == .threshold {
@@ -359,7 +353,7 @@ private struct AdvancedAlertEditor: View {
 
     private var scheduleEditor: some View {
         let weekdays = Calendar.current.weekdaySymbols
-        return Section(String(localized: "alerts.schedule")) {
+        return PageSection(String(localized: "alerts.schedule")) {
             ForEach(weekdays.indices, id: \.self) { day in
                 Toggle(weekdays[day], isOn: Binding(
                     get: { days.contains(day) }, set: { enabled in
@@ -477,13 +471,15 @@ private struct AdvancedAlertStationPicker: View {
         let known = stations.filter { CommunityWire.isUuid($0.id) && $0.id == $0.id.lowercased() }
         let visible = known.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
         let unknown = selected.subtracting(Set(known.map(\.id))).sorted()
-        List {
+        CardPage {
             ForEach(visible) { station in
-                Toggle(station.name, isOn: Binding(
-                    get: { selected.contains(station.id) }, set: { value in
-                        if value { selected.insert(station.id) } else { selected.remove(station.id) }
-                    }
-                ))
+                FormCard {
+                    Toggle(station.name, isOn: Binding(
+                        get: { selected.contains(station.id) }, set: { value in
+                            if value { selected.insert(station.id) } else { selected.remove(station.id) }
+                        }
+                    ))
+                }
                 .disabled(selected.count >= 10 && !selected.contains(station.id))
             }
             ForEach(unknown, id: \.self) { id in

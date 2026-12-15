@@ -1216,7 +1216,10 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     /// Queues a forum topic (`POST /v1/forum/topics`, account session plus device proof). It enters moderation.
-    public func publishForumTopic(categoryCode: String, title: String, body: String) -> Result<CommunityOutboxItem, AppValidationError> {
+    public func publishForumTopic(
+        categoryCode: String, title: String, body: String, uf: String?, municipalityIbge: Int?,
+        fuel: ForumFuelProduct?, alias: String
+    ) -> Result<CommunityOutboxItem, AppValidationError> {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !categoryCode.isEmpty else {
@@ -1225,13 +1228,15 @@ public final class AppStateViewModel: ObservableObject {
         guard CommunityWire.isValidTopic(title: cleanTitle, body: cleanBody) else {
             return .failure(AppValidationError(String(localized: "forum.topic.invalidText")))
         }
-        let city = selectedMunicipality
+        let name = alias.trimmingCharacters(in: .whitespacesAndNewlines)
         let draft = CommunityTextDraft(
             text: cleanBody,
             categoryCode: categoryCode,
             title: cleanTitle,
-            regionUf: city?.state.rawValue,
-            regionMunicipalityIbge: city.flatMap { Int($0.ibgeCode) }
+            regionUf: uf,
+            regionMunicipalityIbge: municipalityIbge,
+            topicFuel: fuel?.rawValue,
+            publicAlias: name.isEmpty ? nil : name
         )
         guard let item = identity.enqueue(kind: .forumTopic, price: nil, text: draft) else {
             return .failure(AppValidationError(String(localized: "identity.device.keyUnavailable")))

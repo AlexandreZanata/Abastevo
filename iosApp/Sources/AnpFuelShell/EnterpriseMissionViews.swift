@@ -6,8 +6,8 @@ struct EnterpriseMissionInboxView: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
 
     var body: some View {
-        List {
-            Section {
+        CardPage {
+            PageSection {
                 if enterprise.missionsLoaded {
                     ageNotice
                     if enterprise.missionsTruncated {
@@ -33,13 +33,13 @@ struct EnterpriseMissionInboxView: View {
                 }
             }
             if enterprise.missionsLoaded {
-                Section {
+                Group {
                     if enterprise.missionRows.isEmpty {
-                        Text(String(localized: "android.enterprise_missions_empty")).foregroundStyle(.secondary)
+                        EmptyStateCard(icon: "route_outlined", message: String(localized: "android.enterprise_missions_empty"))
                     }
                     ForEach(enterprise.missionRows) { row in
                         if let item = row.item {
-                            NavigationLink {
+                            LinkCard {
                                 EnterpriseMissionDetailView(enterprise: enterprise, id: row.id)
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
@@ -106,9 +106,9 @@ private struct EnterpriseMissionDetailView: View {
     private var row: EnterpriseMissionRow? { enterprise.missionRows.first { $0.id == id } }
 
     var body: some View {
-        List {
+        CardPage {
             if let row, let item = row.item {
-                Section {
+                PageSection {
                     if let state = row.state { Text(EnterpriseMissionText.state(state)).fontWeight(.semibold) }
                     if let start = EnterpriseValues.parseInstantMillis(item.startsAt),
                        let end = EnterpriseValues.parseInstantMillis(item.endsAt) {
@@ -157,7 +157,7 @@ private struct EnterpriseMissionDetailView: View {
 
     @ViewBuilder
     private func answerSection(_ row: EnterpriseMissionRow) -> some View {
-        Section {
+        PageSection {
             if let status = EnterpriseMissionText.answer(row.response) { Text(status) }
             if let code = row.refusalCode, row.response == .refused {
                 let reason = EnterpriseCoordinator.codeLabel(code)
@@ -166,6 +166,7 @@ private struct EnterpriseMissionDetailView: View {
             }
             if row.canAnswer {
                 Button(String(localized: "android.enterprise_missions_accept")) { respond(.accept) }
+                    .buttonStyle(.abastevoWideFilled)
                 Button(String(localized: "android.enterprise_missions_decline")) { decline.toggle() }
                 if decline {
                     TextField(String(localized: "android.enterprise_missions_decline_reason"), text: $reason, axis: .vertical)
@@ -214,9 +215,9 @@ private struct EnterpriseMissionTripView: View {
     let tripId: String
 
     var body: some View {
-        List {
+        CardPage {
             if let held = enterprise.snapshot, let trip = held.trips.first(where: { $0.id == tripId }) {
-                Section {
+                PageSection {
                     Text(trip.assetLabel).font(.titleMedium)
                     Text(EnterpriseTripLifecycleLabels.state(trip.localState)).foregroundStyle(.secondary)
                     let started = EnterpriseLabels.dateTime(millis: trip.startedAtMillis)

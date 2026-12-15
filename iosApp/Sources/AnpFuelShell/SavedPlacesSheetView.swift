@@ -42,23 +42,18 @@ public struct SavedPlacesSheetView: View {
     public var body: some View {
         let inventory = viewModel.visibleSavedMap
         NavigationStack {
-            List {
-                Section {
-                    Button(String(localized: "map.saved.import_gpx"), systemImage: "square.and.arrow.down") {
-                        pickerScope = viewModel.currentSavedMapScope
-                        showImporter = pickerScope != nil
-                    }
-                    .disabled(viewModel.currentSavedMapScope == nil || operation != nil)
-                    Button(String(localized: "map.saved.export_gpx"), systemImage: "square.and.arrow.up") {
-                        requestExport(.everything)
-                    }
-                    .disabled(!inventory.hasExportableRecords || operation != nil)
-                    if operation != nil { ProgressView() }
-                    if let status = message ?? viewModel.savedMapMessage {
-                        Text(status).font(.bodyMedium).foregroundStyle(.secondary)
-                    }
+            CardPage {
+                if let status = message ?? viewModel.savedMapMessage { PageNotice(text: status) }
+                Button(String(localized: "map.saved.import_gpx")) {
+                    pickerScope = viewModel.currentSavedMapScope
+                    showImporter = pickerScope != nil
                 }
-                Section(String(localized: "map.saved.places")) {
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(viewModel.currentSavedMapScope == nil || operation != nil)
+                Button(String(localized: "map.saved.export_gpx")) { requestExport(.everything) }
+                    .disabled(!inventory.hasExportableRecords || operation != nil)
+                if operation != nil { ProgressView().frame(maxWidth: .infinity) }
+                PageSection(String(localized: "map.saved.places")) {
                     if inventory.places.isEmpty, inventory.legacyPlaces.isEmpty {
                         Text(String(localized: "map.saved.no_places")).foregroundStyle(.secondary)
                     }
@@ -69,7 +64,7 @@ public struct SavedPlacesSheetView: View {
                         row(title: place.title, subtitle: place.subtitle, selection: .legacyPlace(place.id))
                     }
                 }
-                Section(String(localized: "map.saved.trips")) {
+                PageSection(String(localized: "map.saved.trips")) {
                     if inventory.trips.isEmpty, inventory.legacyTrips.isEmpty {
                         Text(String(localized: "map.saved.no_trips")).foregroundStyle(.secondary)
                     }
@@ -119,13 +114,19 @@ public struct SavedPlacesSheetView: View {
     }
 
     private func row(title: String, subtitle: String?, selection: SavedMapStore.Selection) -> some View {
-        VStack(alignment: .leading) {
-            Text(title).font(.titleMedium)
-            if let subtitle, !subtitle.isEmpty {
-                Text(subtitle).font(.bodySmall).foregroundStyle(.secondary)
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.titleMedium)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle).font(.bodySmall).foregroundStyle(.secondary)
+                }
             }
-        }
-        .swipeActions(edge: .trailing) {
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if case .legacyTrip = selection { } else {
+                Button { requestExport(selection) } label: { AbIcon("share_outlined").frame(width: 44, height: 44) }
+                    .disabled(operation != nil)
+                    .accessibilityLabel(String(localized: "map.saved.export_gpx") + " · " + title)
+            }
             Button(role: .destructive) {
                 do {
                     try viewModel.deleteSavedMap(selection)
@@ -134,17 +135,11 @@ public struct SavedPlacesSheetView: View {
                     show(error)
                 }
             } label: {
-                Label(String(localized: "map.saved.delete"), systemImage: "trash")
+                AbIcon("delete_outline").frame(width: 44, height: 44)
             }
+            .accessibilityLabel(String(localized: "map.saved.delete") + " · " + title)
         }
-        .contextMenu {
-            if case .legacyTrip = selection { } else {
-                Button(String(localized: "map.saved.export_gpx"), systemImage: "square.and.arrow.up") {
-                    requestExport(selection)
-                }
-                .disabled(operation != nil)
-            }
-        }
+        .buttonStyle(.plain)
     }
 
     private func legacyTripSummary(_ trip: SavedTripRecord) -> String {

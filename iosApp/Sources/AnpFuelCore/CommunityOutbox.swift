@@ -104,6 +104,10 @@ public struct CommunityTextDraft: Codable, Equatable, Sendable {
     public let title: String?
     public let regionUf: String?
     public let regionMunicipalityIbge: Int?
+    /// Wire code of the fuel a forum topic is about.
+    public let topicFuel: String?
+    /// Public name chosen for one topic, fixed at creation.
+    public let publicAlias: String?
 
     public init(
         text: String,
@@ -114,7 +118,9 @@ public struct CommunityTextDraft: Codable, Equatable, Sendable {
         categoryCode: String? = nil,
         title: String? = nil,
         regionUf: String? = nil,
-        regionMunicipalityIbge: Int? = nil
+        regionMunicipalityIbge: Int? = nil,
+        topicFuel: String? = nil,
+        publicAlias: String? = nil
     ) {
         self.text = text
         self.stationId = stationId
@@ -125,6 +131,8 @@ public struct CommunityTextDraft: Codable, Equatable, Sendable {
         self.title = title
         self.regionUf = regionUf
         self.regionMunicipalityIbge = regionMunicipalityIbge
+        self.topicFuel = topicFuel
+        self.publicAlias = publicAlias
     }
 }
 

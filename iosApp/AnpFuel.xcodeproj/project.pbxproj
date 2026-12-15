@@ -340,6 +340,7 @@
 		DF8F6AF25C48F21C6F8EAD10 /* ForumLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70EDD65FE999E62F630FDA2B /* ForumLook.swift */; };
 		3AF032997104E6E4C446A09E /* CitySavingsRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3E5C91A1BCBA4D31A2BF6A /* CitySavingsRule.swift */; };
 		B9F74DA17068C8B21ED64363 /* CitySavingsRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6534778FBC070829EF090D0 /* CitySavingsRuleTests.swift */; };
+		74CB6C93338C392193C3A67E /* CardPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EECDD6E7A7149855D9A7B39 /* CardPage.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -716,6 +717,7 @@
 		70EDD65FE999E62F630FDA2B /* ForumLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForumLook.swift; sourceTree = "<group>"; };
 		5C3E5C91A1BCBA4D31A2BF6A /* CitySavingsRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitySavingsRule.swift; sourceTree = "<group>"; };
 		F6534778FBC070829EF090D0 /* CitySavingsRuleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitySavingsRuleTests.swift; sourceTree = "<group>"; };
+		8EECDD6E7A7149855D9A7B39 /* CardPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPage.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -933,6 +935,7 @@
 			67867E3341942DA7564F29C6,
 			0DD166A8AFE69EC96D7C00DD,
 			70EDD65FE999E62F630FDA2B,
+			8EECDD6E7A7149855D9A7B39,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1459,6 +1462,7 @@
 			7606BDE8931724EAD3463643,
 			77D64BB22DCE4EA144DC63BB,
 			DF8F6AF25C48F21C6F8EAD10,
+			74CB6C93338C392193C3A67E,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,

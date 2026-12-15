@@ -30,13 +30,9 @@ public struct ContributorsSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    NavigationLink {
-                        ContributorSelfView(app: viewModel, editing: false)
-                    } label: {
-                        Label(String(localized: "android.claim_entry_button"), systemImage: "person.badge.key.fill")
-                    }
+            CardPage {
+                NavigationLink(String(localized: "android.claim_entry_button")) {
+                    ContributorSelfView(app: viewModel, editing: false)
                 }
                 ForEach(items.indices, id: \.self) { index in
                     publicRow(items[index])
@@ -44,12 +40,13 @@ public struct ContributorsSheetView: View {
                 if loading {
                     ProgressView()
                 } else if let failure {
-                    Text(failure)
-                    Button(String(localized: "android.contributors_retry")) { read(reset: true) }
+                    EmptyStateCard(
+                        icon: "groups_outlined", message: failure, actionLabel: String(localized: "android.contributors_retry")
+                    ) { read(reset: true) }
                 } else if items.isEmpty && cursor == nil {
-                    ContentUnavailableView(
-                        String(localized: "android.contributors_empty_title"), systemImage: "person.2",
-                        description: Text(String(localized: "android.contributors_empty_message"))
+                    EmptyStateCard(
+                        icon: "groups_outlined", message: String(localized: "android.contributors_empty_title"),
+                        hint: String(localized: "android.contributors_empty_message")
                     )
                 } else if cursor != nil {
                     Button(String(localized: "android.contributors_load_more")) { read(reset: false) }
@@ -75,10 +72,15 @@ public struct ContributorsSheetView: View {
     }
 
     private func publicRow(_ item: PublicContributor) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(item.displayName).font(.titleMedium)
-            if let login = item.githubLogin {
-                Label(String(localized: "android.contributors_verified_badge") + " · " + login, systemImage: "checkmark.seal")
+        FormCard(spacing: 8) {
+            HStack(spacing: 8) {
+                Text(item.displayName).font(.titleMedium).frame(maxWidth: .infinity, alignment: .leading)
+                if let login = item.githubLogin {
+                    AbIcon("check")
+                        .foregroundStyle(AbastevoTheme.accentLight)
+                        .accessibilityElement()
+                        .accessibilityLabel(String(localized: "android.contributors_verified_badge") + " · " + login)
+                }
             }
             if !item.contributorSince.isEmpty {
                 Text(String(format: String(localized: "android.contributors_since"), item.contributorSince))
@@ -91,11 +93,8 @@ public struct ContributorsSheetView: View {
             ForEach(links.indices, id: \.self) { index in
                 let link = links[index]
                 if let url = link.safeURL {
-                    Link(destination: url) {
-                        Label(link.platform + " · " + link.handle, systemImage: "arrow.up.right.square")
-                            .frame(minHeight: 44)
-                    }
-                    .buttonStyle(.borderless)
+                    Link(destination: url) { Text(link.platform + " · " + link.handle) }
+                        .buttonStyle(.abastevoOutlined)
                 }
             }
         }
@@ -315,17 +314,19 @@ private struct ContributorSelfView: View {
     @State private var visible = false
 
     var body: some View {
-        Form {
+        CardPage {
             if phase == .background {
                 EmptyView()
             } else if app.isOfflineSimulation {
-                Text(String(localized: "android.contributors_offline"))
+                EmptyStateCard(icon: "cloud_off_outlined", message: String(localized: "android.contributors_offline"))
             } else if app.accountDataExportScope == nil {
-                Text(String(localized: "android.claim_signed_out"))
-                Button(String(localized: "android.profile_action_sign_in")) { app.activeSheet = .auth }
+                EmptyStateCard(
+                    icon: "account_circle_outlined", message: String(localized: "android.claim_signed_out"),
+                    actionLabel: String(localized: "android.profile_action_sign_in")
+                ) { app.activeSheet = .auth }
             } else if model.scope == app.accountDataExportScope {
                 if model.busy { ProgressView() }
-                if let notice = model.notice { Text(notice).accessibilityAddTraits(.isStaticText) }
+                if let notice = model.notice { PageNotice(text: notice) }
                 if model.loaded {
                     if editing {
                         profileFields.disabled(model.busy || model.requiresRead)
@@ -390,18 +391,19 @@ private struct ContributorSelfView: View {
     @ViewBuilder
     private var claims: some View {
         if let issued = model.issued {
-            Section { verificationCode(issued.code) }
+            PageSection { verificationCode(issued.code) }
         }
         if !model.claims.contains(where: \.isPending) {
-            Section {
+            PageSection {
                 TextField(String(localized: "android.claim_login_label"), text: $model.login)
                     .autocorrectionDisabled()
                 Button(String(localized: "android.claim_open_button")) { model.requestCode(on: app) }
+                    .buttonStyle(.abastevoWideFilled)
             }
         }
-        if model.claims.isEmpty { Text(String(localized: "android.claim_empty")) }
+        if model.claims.isEmpty { EmptyStateCard(message: String(localized: "android.claim_empty")) }
         ForEach(model.claims) { claim in
-            Section {
+            PageSection {
                 Text(claim.githubLogin).font(.titleMedium)
                 Text(stateLabel(claim.state))
                 if let expiry = claim.expiry {
@@ -462,20 +464,20 @@ private struct ContributorSelfView: View {
     @ViewBuilder
     private var profileFields: some View {
         if model.profile?.exists == false { Text(String(localized: "android.profile_empty")) }
-        Section {
+        PageSection {
             TextField(String(localized: "android.profile_name_label"), text: $model.draft.displayName)
             if attemptedSave, model.draft.issue == .name {
-                Text(String(localized: "android.profile_name_error")).foregroundStyle(.red)
+                Text(String(localized: "android.profile_name_error")).foregroundStyle(AbastevoTheme.errorRed)
             }
         }
-        Section {
+        PageSection {
             handleFields($model.draft.first)
             handleFields($model.draft.second)
             if attemptedSave, model.draft.issue == .links {
-                Text(String(localized: "android.profile_links_error")).foregroundStyle(.red)
+                Text(String(localized: "android.profile_links_error")).foregroundStyle(AbastevoTheme.errorRed)
             }
         }
-        Section {
+        PageSection {
             Toggle(String(localized: "android.profile_visibility_label"), isOn: Binding(
                 get: { model.draft.isPublic },
                 set: {
@@ -487,7 +489,7 @@ private struct ContributorSelfView: View {
                 Toggle(String(localized: "android.profile_consent_text"), isOn: $model.draft.consent)
             }
             if attemptedSave, model.draft.issue == .consent {
-                Text(String(localized: "android.profile_consent_error")).foregroundStyle(.red)
+                Text(String(localized: "android.profile_consent_error")).foregroundStyle(AbastevoTheme.errorRed)
             }
             Toggle(String(localized: "android.profile_roles_label"), isOn: $model.draft.showRoles)
             if let roles = model.profile?.roles, !roles.isEmpty {
@@ -503,7 +505,7 @@ private struct ContributorSelfView: View {
 
     @ViewBuilder
     private func handleFields(_ binding: Binding<ProjectHandle>) -> some View {
-        Picker(String(localized: "android.profile_platform_label"), selection: binding.platform) {
+        CardPicker(String(localized: "android.profile_platform_label"), selection: binding.platform) {
             ForEach(ProjectHandle.platforms, id: \.self) { platform in Text(platform).tag(platform) }
         }
         TextField(String(localized: "android.profile_handle_label"), text: binding.handle).autocorrectionDisabled()
