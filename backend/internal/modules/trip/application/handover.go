@@ -35,23 +35,25 @@ var (
 	ErrSelfHandover = errors.New("trip: handover by a party of the handover")
 )
 
-// HandoverAction selects one of the three handover policies.
+// HandoverAction selects one of the handover policies.
 type HandoverAction uint8
 
 const (
 	HandoverWriteAction HandoverAction = iota + 1
 	HandoverReadAction
 	OwnTripsAction
+	HandoverReceiversAction
 )
 
 // HandoverPolicy is trip.trip.close_for_other (a fresh configuration write
-// for a handover, a read for the organization's handovers) or trip.trip.start
+// for a handover, a read for the organization's handovers and for the people
+// who can receive one trip) or trip.trip.start
 // for the member's own open trips.
 func HandoverPolicy(action HandoverAction) access.Policy {
 	switch action {
 	case HandoverWriteAction:
 		return access.Policy{Permission: "trip.trip.close_for_other", Capability: "organizations", Effect: access.ConfigurationWrite, Fresh: true}
-	case HandoverReadAction:
+	case HandoverReadAction, HandoverReceiversAction:
 		return access.Policy{Permission: "trip.trip.close_for_other", Capability: "organizations", Effect: access.Read}
 	case OwnTripsAction:
 		return access.Policy{Permission: "trip.trip.start", Capability: "organizations", Effect: access.Read}
@@ -168,15 +170,31 @@ type OwnTripPage struct {
 	NextID string
 }
 
+// HandoverReceiver is one person the handover command would accept now for
+// the trip. The command decides again.
+type HandoverReceiver struct {
+	private
+	EmployeeID, MembershipID, DisplayName, RegistrationNumber string
+}
+
+// HandoverReceiverPage holds the eligible people of one scanned page; NextID
+// is the last scanned employee when more candidates remain.
+type HandoverReceiverPage struct {
+	private
+	Receivers []HandoverReceiver
+	NextID    string
+}
+
 // HandoverRepository owns the transaction, the in-transaction company
 // authority, the receiver's eligibility and the audit event.
 type HandoverRepository interface {
 	HandOver(context.Context, kernel.OrgScope, ReviewActor, string, HandoverCommand) (HandoverResult, bool, error)
 	ListHandovers(context.Context, kernel.OrgScope, ReviewActor, string, QueueFilter) (HandoverPage, error)
 	ListOwnTrips(context.Context, kernel.OrgScope, ReviewActor, string, QueueFilter) (OwnTripPage, error)
+	ListHandoverReceivers(context.Context, kernel.OrgScope, ReviewActor, string, string, QueueFilter) (HandoverReceiverPage, error)
 }
 
-// HandoverService serves the three handover routes.
+// HandoverService serves the handover routes.
 type HandoverService struct {
 	Enabled    bool
 	Repository HandoverRepository
@@ -249,6 +267,42 @@ func (s HandoverService) List(ctx context.Context, scope kernel.OrgScope, actor 
 		seen[v.Handover.OperationID] = true
 	}
 	return HandoverPage{Items: slices.Clone(page.Items), NextID: page.NextID}, nil
+}
+
+// Receivers pages the people the handover of one open trip would accept now.
+func (s HandoverService) Receivers(ctx context.Context, scope kernel.OrgScope, actor ReviewActor, decision access.Decision, tripID string, filter QueueFilter) (HandoverReceiverPage, error) {
+	if !s.Enabled {
+		return HandoverReceiverPage{}, ErrReviewDisabled
+	}
+	if err := filter.Validate(); err != nil {
+		return HandoverReceiverPage{}, err
+	}
+	policy := HandoverPolicy(HandoverReceiversAction)
+	if err := authorizedReview(ctx, scope, actor, decision, tripID, policy); err != nil {
+		return HandoverReceiverPage{}, err
+	}
+	if absentPort(s.Repository) {
+		return HandoverReceiverPage{}, ErrUnavailable
+	}
+	page, err := s.Repository.ListHandoverReceivers(ctx, scope, actor, decision.Subject().MembershipID(), tripID, filter)
+	if guard := authorizedReview(ctx, scope, actor, decision, tripID, policy); guard != nil {
+		return HandoverReceiverPage{}, guard
+	}
+	if err != nil {
+		return HandoverReceiverPage{}, err
+	}
+	if len(page.Receivers) > filter.Limit || page.NextID != "" && (!canonicalID(page.NextID) || page.NextID <= filter.AfterID) {
+		return HandoverReceiverPage{}, ErrUnavailable
+	}
+	prior := filter.AfterID
+	for _, v := range page.Receivers {
+		if !canonicalID(v.EmployeeID) || !canonicalID(v.MembershipID) || v.EmployeeID <= prior || page.NextID != "" && v.EmployeeID > page.NextID ||
+			!validAssigneeText(v.DisplayName, 200) || !validAssigneeText(v.RegistrationNumber, 64) {
+			return HandoverReceiverPage{}, ErrUnavailable
+		}
+		prior = v.EmployeeID
+	}
+	return HandoverReceiverPage{Receivers: slices.Clone(page.Receivers), NextID: page.NextID}, nil
 }
 
 // Mine returns the open trips the requesting member is currently responsible

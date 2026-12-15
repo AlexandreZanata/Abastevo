@@ -147,12 +147,45 @@ Price reference:
 
 **UC-FUEL-11 — Store the price reference.** Actor: system, when a fueling is accepted. Main flow: for each price source read the reference for the product and place → store value and basis, or "unavailable" with the reason. Result: a fixed snapshot that [intelligence](intelligence.md) compares later.
 
-The company review endpoints use the stored fueling allocation and
-`fuel.fueling.review` for their target. A fresh reviewer opens the submitted
-record and uses its current review sequence to decide it. Approval retains
-one note per recorded warning and requires that duplicate suspicion be
-resolved. Rejection records whether fuel entered the tank. The immutable
-decision supplies the approved-match basis for a fuel card statement.
+### Company review API
+
+The company panel sends a company cookie, Origin and CSRF proof. The
+server checks current membership and `fuel.fueling.review` for the reviewer.
+The context hint controls visibility only.
+
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read` requires
+  `fuel.fueling.read` for the author's own membership. The empty request
+  returns only the fueling ID, state, revision, sequence, decision time,
+  synthetic mode and the return or rejection reason. The original account,
+  membership and current canonical employee must match. An unrelated
+  member, including an owner, cannot use this path to inspect someone
+  else's work. A sync receipt alone does not mean approval.
+- `POST /v1/orgs/{org_id}/fuelings/review/list` requires organization-wide
+  coverage. Its default queue includes `SUBMITTED` and `IN_REVIEW` based on
+  the latest review entry. Set `history` to true to include decided records.
+  Pages contain up to 100 records ordered by fueling UUID. The cursor binds
+  the caller, organization, membership, route, history flag and page size.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read` checks coverage
+  of the stored fueling. It returns the asset, reporting day, product,
+  quantity in thousandths, paid centavos, recorded warnings, suspected
+  duplicate flag, decision history, and linked document IDs and storage
+  states. Opening receipt content still requires a separate audited request
+  under `doc.document.view_content`. A document link grants no access.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide` requires
+  fresh proof. An independent reviewer opens a submitted record and uses
+  the current review sequence as the command revision. Approval requires
+  one note per warning and no unresolved duplicate suspicion. Return and
+  rejection require a reason. Rejection also records whether fuel entered
+  the tank. The immutable approval supplies the basis for a fuel card match.
+
+The decision transaction checks the financial period for the linked
+expense's stored reporting day. A closed month returns `409 PERIOD_LOCKED`.
+An authorized reopening permits new decisions. A historical fueling still
+awaiting its expense projection has an empty reporting day and remains
+readable, with decisions unavailable until the projection exists. An
+authorized retry of a committed decision replays the same result even if
+finance closed the month afterward. Review does not duplicate the expense
+or change the original signed submission.
 
 ## 6. States and transitions
 
@@ -219,6 +252,18 @@ Which role holds each key is the matrix in [07-permissions](../permissions.md) �
 - **Concurrency.** A review decision and an amendment name the revision they act on; the loser of a race receives `CONFLICT`. The submit handler locks the asset's fueling sequence while it checks duplicates, so two similar fuelings arriving together are both stored and both flagged.
 - **Recalculation.** One job per asset and tank group, de-duplicated by that key, rebuilds intervals from the earliest changed position. It is safe to re-run: an interval gets a new revision only when its input digest changes.
 - **Corrections.** Before approval a change is an edit with revision history (BR-AMD-006). After approval it is an amendment or a void. A wrong reading is corrected in [fleet](fleet.md), and that correction triggers recalculation here.
+
+### UC-FUEL-03 and UC-FUEL-04. Signed author commands
+
+The existing signed operation schema 1 binds the account, organization, membership, device and fueling identity. The author supplies the current entity revision, without dependencies, soft references or attachments. Only the original author with current record authority can submit either command. Neither command changes the original operation, reporting day, product, unit, asset, reading, payer or trip link.
+
+- `fueling.correct` accepts a returned fueling. The payload has exactly `quantity` and `paid_total` as canonical integer strings in the original units, `fill` and `receipt_document_id`. A null receipt retains existing evidence. A selected document must already be stored and linked to this fueling in the same organization. Older links remain readable under the existing document policy. The company receives a new SUBMITTED revision with recomputed arithmetic, duplicate and warning checks. The initial expense remains the sole cost. Review, budget posting, statement matching and indicators use the applicable revision.
+- `fueling.cancel` accepts a submitted or returned fueling with exactly `reason`, an optional explanation encoded as an empty string when absent. Cancellation is terminal and retains the reading with a check marker. Correcting a meter reading remains a fleet decision.
+- A changed revision or intervening decision retains the signed attempt for review with `STALE_REVISION`. A closed reporting month uses `PERIOD_LOCKED`. Neither changes costs or review state. Retries return the original receipt under current authority.
+- The author can request `include_values` on the existing private status read. The default response stays unchanged and contains no receipt identifiers. The optional values include product, unit, quantity, paid centavos and fill. Review history names each revision and keeps original evidence available to the authorized reviewer.
+- Android derives availability from the decision it just read: correction needs `RETURNED` with its values, cancellation needs `SUBMITTED` or `RETURNED`, and neither is offered while an earlier command of the same fueling waits for its answer. `contracts/testdata/enterprise/fueling/fueling-author-v1.psv` fixes the exact signed bytes for both languages.
+
+Rollback closes new author command admission while retaining every accepted revision and its review, receipt and expense. Keep revision-aware reads and posting checks installed.
 
 ## 9. Events, notifications and integrations
 

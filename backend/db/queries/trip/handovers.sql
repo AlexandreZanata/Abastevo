@@ -19,6 +19,20 @@ SELECT m.employee_id::text AS employee_id,m.account_id::text AS account_id,m.sta
 FROM org_memberships m JOIN org_employee_identities e ON(e.org_id,e.id)=(m.org_id,m.employee_id)
 WHERE m.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND m.id=CAST(sqlc.arg(membership_id)::text AS uuid);
 
+-- name: ListTripHandoverCandidates :many
+-- People assigned to the trip's vehicle at the instant, in employee order.
+-- The store keeps only the ones EligibleReceiverTx accepts.
+SELECT m.id::text AS membership_id,m.account_id::text AS account_id,e.id::text AS employee_id,
+ COALESCE(p.display_name,'')::text AS display_name,COALESCE(p.registration_number,'')::text AS registration_number
+FROM org_employee_identities e
+JOIN org_memberships m ON m.org_id=e.org_id AND m.employee_id=e.id AND m.state='ACTIVE' AND m.account_id IS NOT NULL
+LEFT JOIN org_employee_profiles p ON p.org_id=e.org_id AND p.employee_id=e.id
+WHERE e.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND e.state='ACTIVE' AND e.merged_into IS NULL
+ AND EXISTS(SELECT 1 FROM org_asset_assignments a WHERE a.org_id=e.org_id AND a.asset_id=CAST(sqlc.arg(asset_id)::text AS uuid) AND a.employee_id=e.id
+  AND a.valid_from<=sqlc.arg(at)::timestamptz AND(a.valid_to IS NULL OR sqlc.arg(at)::timestamptz<a.valid_to))
+ AND(sqlc.arg(after_id)::text='' OR e.id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))
+ORDER BY e.id LIMIT sqlc.arg(row_limit)::integer;
+
 -- name: TripHandoverNow :one
 SELECT clock_timestamp()::timestamptz AS now;
 

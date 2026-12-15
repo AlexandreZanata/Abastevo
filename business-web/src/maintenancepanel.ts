@@ -1,0 +1,219 @@
+import { type CompanyTransport } from './api.js';
+import { money } from './format.js';
+import { controls } from './privatepanel.js';
+import { Maintenance, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
+
+type State = Maintenance['state'];
+const date = (iso: string) => iso.split('-').reverse().join('/');
+const assetLabel = (v: State['vehicles'][number]) => [v.name, v.fleet_number, v.plate || v.serial_number].filter(Boolean).join(' · ');
+const tabs = { plans: 'Planos preventivos', orders: 'Ordens de serviço', review: 'Revisar orçamentos' };
+const yesNo = { no: 'Não', yes: 'Sim' };
+export function mountMaintenance(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {
+  const { make, area, form, button, input, select, options, panel, title, retry, update } = controls(doc, 'maintenance');
+  title.textContent = 'Manutenção da frota';
+  const tools = area(panel, 'state-actions');
+  const menu = (Object.keys(tabs) as Array<keyof typeof tabs>).map(key =>
+    ({ key, control: button(tools, key, tabs[key], () => { void c.list(key); }) }));
+  const fleet = button(tools, 'load', 'Consultar frota ativa', () => { void c.vehicles(); });
+  const more = button(tools, 'more', 'Mais veículos', () => { void c.vehicles(true); });
+  const add = area(panel);
+  const asset = select(add, 'asset', 'Veículo, máquina ou implemento', {});
+  const plan = make(add, 'details', 'new-plan');
+  make(plan, 'summary', '', 'Criar plano preventivo');
+  const createPlan = form(plan, 'plan-form'), main = area(createPlan, 'field-grid');
+  const name = input(main, 'name', 'Nome do plano'); name.maxLength = 160;
+  const baseline = input(main, 'baseline', 'Data de referência', 'date');
+  const dateAt = input(main, 'date', 'Data da avaliação', 'date');
+  const rebase = select(main, 'rebase', 'Próximo intervalo do medidor', { ACTUAL: 'A partir da leitura realizada', SCHEDULED: 'A partir da leitura prevista' });
+  const blocking = select(main, 'blocking', 'Bloquear o uso quando vencido', yesNo);
+  make(createPlan, 'p', '', 'Escolha ao menos um critério. Para distância ou horas, informe o intervalo, o aviso e as duas leituras de um medidor em serviço.', 'field-help');
+  const criteria: Record<string, HTMLInputElement> = {};
+  for (const [legend, labels] of [
+    ['Calendário', { months: 'Intervalo em meses', days: 'Intervalo em dias adicionais', leadDays: 'Avisar com quantos dias de antecedência' }],
+    ['Odômetro', { distance: 'Intervalo (km)', leadKm: 'Avisar antes (km)', baseKm: 'Leitura de referência (km)', km: 'Leitura atual (km)' }],
+    ['Horímetro', { hours: 'Intervalo (h)', leadHours: 'Avisar antes (h)', baseHours: 'Leitura de referência (h)', hoursNow: 'Leitura atual (h)' }],
+  ] as const) {
+    const group = make(createPlan, 'fieldset'); make(group, 'legend', '', legend);
+    const grid = area(group, 'field-grid');
+    for (const [id, text] of Object.entries(labels)) {
+      const field = input(grid, id, text, 'text', false); field.inputMode = 'decimal'; criteria[id] = field;
+    }
+  }
+  button(createPlan, 'save', 'Salvar plano preventivo');
+  const order = make(add, 'details', 'new-order');
+  make(order, 'summary', '', 'Abrir ordem de serviço');
+  const create = form(order, 'order-form'), fields = area(create, 'field-grid');
+  const kind = select(fields, 'kind', 'Tipo de manutenção', KINDS);
+  const description = input(fields, 'description', 'Descrição do serviço'); description.maxLength = 1000;
+  const tolerance = input(fields, 'tolerance', 'Tolerância sobre o valor aprovado (%)', 'number');
+  tolerance.min = '0'; tolerance.max = '100'; tolerance.defaultValue = '10';
+  const invoice = select(fields, 'invoice', 'Exigir nota fiscal no fechamento', yesNo);
+  button(create, 'create', 'Abrir ordem de serviço');
+  const caption = make(panel, 'h3', 'caption');
+  const hint = make(panel, 'p', '', '', 'field-help');
+  const records = make(panel, 'ul', 'list', '', 'record-list');
+  const detail = make(panel, 'section', 'detail', '', 'employee-detail');
+  function ask(text: string) {
+    return !c.locked && browser.confirm(text + ' na empresa ' + c.state.authority!.organization.name + '?');
+  }
+  const assetName = (id: string) => {
+    const v = c.state.vehicles.find(item => item.id === id);
+    return v ? assetLabel(v) : 'Veículo fora da lista consultada';
+  };
+  function newItem() {
+    plan.hidden = !asset.value || !c.has(TABS.plans);
+    order.hidden = !asset.value || !c.has(TABS.orders);
+  }
+  function resetForms() { createPlan.reset(); create.reset(); plan.open = order.open = false; }
+  asset.onchange = () => { resetForms(); newItem(); };
+  create.onsubmit = e => {
+    e.preventDefault();
+    if (!asset.value || !ask('Abrir ordem para ' + assetName(asset.value))) return;
+    void c.create(asset.value, { kind: kind.value, description: description.value, tolerance: tolerance.value, invoice: invoice.value }, browser.crypto.randomUUID());
+  };
+  createPlan.onsubmit = e => {
+    e.preventDefault();
+    if (!asset.value || !ask('Criar plano para ' + assetName(asset.value))) return;
+    const data: Fields = { name: name.value, baseline: baseline.value, date: dateAt.value, blocking: blocking.value, rebase: rebase.value };
+    for (const [key, field] of Object.entries(criteria)) data[key] = field.value;
+    void c.addPlan(asset.value, data, browser.crypto.randomUUID());
+  };
+  function start(title: string) {
+    detail.replaceChildren(); detail.hidden = false;
+    const heading = make(detail, 'h3', 'heading', title); heading.tabIndex = -1;
+    detail.setAttribute('aria-labelledby', heading.id); heading.focus(); return heading;
+  }
+  function editPlan(v: State['plans'][number]) {
+    if (c.locked || !c.state.plans.includes(v)) return;
+    start(v.name + ' · ' + DUE[v.state]);
+    make(detail, 'p', '', assetName(v.asset) + (v.blocking ? ' · Bloqueio após vencimento' : ''));
+    if (v.due) make(detail, 'p', '', 'Prazo em ' + date(v.due));
+    if (v.metres !== undefined) make(detail, 'p', '', 'Odômetro previsto em ' + (v.metres / 1000).toLocaleString('pt-BR') + ' km');
+    if (v.seconds !== undefined) make(detail, 'p', '', 'Horímetro previsto em ' + (v.seconds / 3600).toLocaleString('pt-BR') + ' h');
+    if (v.projected) make(detail, 'p', '', 'Projeção de vencimento em ' + date(v.projected));
+    if (!c.active || !v.active) return;
+    const actions = form(detail, 'occurrence'), grid = area(actions, 'field-grid');
+    const action = select(grid, 'step', 'Ação no plano', OCCURRENCES);
+    const current = input(grid, 'evaluation', 'Data da avaliação ou do serviço', 'date');
+    const km = v.metres === undefined ? null : input(grid, 'odometer', 'Leitura atual (km)');
+    const hours = v.seconds === undefined ? null : input(grid, 'meter', 'Leitura atual (h)');
+    const projection = area(actions, 'field-grid');
+    const windowDay = input(projection, 'window-day', 'Para projetar, informe a data da leitura anterior', 'date', false);
+    const windowKm = input(projection, 'window-km', 'Leitura anterior (km)', 'text', false);
+    const reason = input(actions, 'skip-reason', 'Motivo da dispensa'); reason.maxLength = 500;
+    const submit = button(area(actions, 'state-actions'), 'run', '');
+    const choose = () => {
+      projection.hidden = !km || action.value !== 'RECOMPUTE';
+      reason.parentElement!.hidden = action.value !== 'SKIP_OCCURRENCE'; reason.required = !reason.parentElement!.hidden;
+      submit.textContent = action.selectedOptions[0].text;
+    };
+    action.onchange = choose; choose();
+    actions.onsubmit = e => {
+      e.preventDefault();
+      if (!ask(submit.textContent + ' para o plano ' + v.name)) return;
+      void c.occurrence(v, action.value as keyof typeof OCCURRENCES, { date: current.value, km: km?.value, hoursNow: hours?.value,
+        windowDay: windowDay.value, windowKm: windowKm.value, reason: reason.value }, browser.crypto.randomUUID());
+    };
+  }
+  function execution(parent: HTMLElement) {
+    const group = area(parent);
+    const entries = new Map<HTMLElement, () => Fields>();
+    let index = 0;
+    const add = () => {
+      const row = make(group, 'fieldset'); const id = 'line-' + ++index;
+      make(row, 'legend', '', 'Item ' + index);
+      const grid = area(row, 'field-grid');
+      const type = select(grid, id + '-kind', 'Tipo do item', LINES);
+      const quantity = input(grid, id + '-quantity', 'Quantidade');
+      const price = input(grid, id + '-price', 'Valor unitário (R$)');
+      quantity.inputMode = price.inputMode = 'decimal';
+      type.onchange = () => {
+        const labor = type.value === 'LABOR';
+        quantity.labels![0].textContent = labor ? 'Horas de trabalho' : 'Quantidade';
+        price.labels![0].textContent = labor ? 'Valor por hora (R$)' : 'Valor unitário (R$)';
+      };
+      entries.set(row, () => ({ kind: type.value, quantity: quantity.value, price: price.value }));
+      button(row, '', 'Remover item', () => { row.remove(); entries.delete(row); });
+    };
+    add(); button(parent, 'add-line', 'Adicionar item', add);
+    const grid = area(parent, 'field-grid');
+    const discount = input(grid, 'discount', 'Desconto (R$)', 'text', false);
+    const paid = input(grid, 'paid', 'Total pago (R$)');
+    return () => ({ lines: [...entries.values()].map(entry => entry()), discount: discount.value, paid: paid.value });
+  }
+  function editOrder(v: State['orders'][number]) {
+    if (c.locked || !c.state.orders.includes(v)) return;
+    start('OS nº ' + v.number + ' · ' + STATES[v.state] + ' · Revisão ' + v.revision);
+    make(detail, 'p', '', assetName(v.asset) + ' · ' + KINDS[v.kind] + ' · ' + v.description);
+    make(detail, 'p', '', 'Tolerância de ' + v.tolerance + '%' + (v.required ? ' · Nota fiscal obrigatória' : '') + (v.invoice ? ' · Nota vinculada' : ''));
+    if (v.hold) make(detail, 'strong', '', 'Veículo indisponível para uso.');
+    if (v.reason) make(detail, 'p', '', 'Motivo registrado · ' + v.reason);
+    if (v.quote !== undefined) make(detail, 'p', '', 'Orçamento de ' + money(v.quote) + (v.until ? ' · Válido até ' + date(v.until) : ''));
+    if (v.state === 'QUOTED' && (!v.selector || v.quoteRequired)) make(detail, 'p', '', 'Registre uma nova cotação para permitir a aprovação.');
+    if (v.approved !== undefined) make(detail, 'p', '', 'Valor aprovado de ' + money(v.approved));
+    if (v.paid !== undefined) {
+      make(detail, 'p', '', 'Peças ' + money(v.parts) + ' · Serviços ' + money(v.service) + ' · Desconto ' + money(v.discount) + ' · Total pago ' + money(v.paid));
+      if (v.mismatch) make(detail, 'strong', '', 'O total pago diverge dos itens após o desconto.');
+    }
+    const allowed = c.actions(v);
+    if (!allowed.length) {
+      if (c.state.tab === 'review' && (v.state === 'QUOTED' || v.state === 'REQUESTED')) make(detail, 'p', '', 'A decisão cabe a uma pessoa autorizada que não tenha solicitado o serviço nem escolhido a cotação.');
+      return;
+    }
+    const actions = form(detail, 'command');
+    const action = select(actions, 'action', 'Próxima ação', Object.fromEntries(allowed.map(k => [k, ACTIONS[k]])));
+    const extra = area(actions), submit = button(area(actions, 'state-actions'), 'apply', '');
+    let collect: () => OrderFields;
+    const choose = () => {
+      const key = action.value; extra.replaceChildren(); collect = () => ({});
+      submit.textContent = action.selectedOptions[0].text;
+      if (key === 'QUOTE') {
+        const grid = area(extra, 'field-grid');
+        const quote = input(grid, 'quote', 'Valor do orçamento (R$)');
+        const until = input(grid, 'until', 'Validade (opcional)', 'date', false);
+        collect = () => ({ quote: quote.value, until: until.value });
+      } else if (key === 'CANCEL' || key === 'REJECT' || key === 'RETURN' || key === 'APPROVE') {
+        const reason = input(extra, 'reason', key === 'APPROVE' ? 'Observação (opcional)' : 'Motivo da decisão', 'text', key !== 'APPROVE');
+        reason.maxLength = 500; reason.spellcheck = false;
+        if (key === 'APPROVE') submit.textContent += ' ' + money(v.quote);
+        collect = () => ({ reason: reason.value });
+      } else if (key === 'COMPLETE' || key === 'CLOSE') {
+        const lines = key === 'COMPLETE' ? execution(extra) : () => ({});
+        const document = v.invoice ? null : input(extra, 'document', 'ID da nota fiscal que você já enviou à empresa', 'text', key === 'CLOSE' && !!v.required);
+        if (key === 'CLOSE') submit.textContent += ' de ' + money(v.paid);
+        collect = () => ({ ...lines(), invoice: document?.value.trim() });
+      } else if (key === 'START') make(extra, 'p', '', 'O início do serviço deixará o veículo indisponível até a liberação.');
+    };
+    action.onchange = choose; choose();
+    actions.onsubmit = e => {
+      e.preventDefault();
+      if (!ask(submit.textContent + ' para a OS nº ' + v.number)) return;
+      void c.change(v, action.value as keyof typeof ACTIONS, collect(), browser.crypto.randomUUID());
+    };
+  }
+  let priorOrders: State['orders'] = [], priorVehicles: State['vehicles'] = [];
+  function draw(state: State) {
+    for (const { key, control } of menu) control.hidden = !c.has(TABS[key]);
+    fleet.hidden = !c.has('fleet.asset.read'); more.hidden = !state.cursor;
+    if (!state.authority || priorVehicles !== state.vehicles) {
+      const selected = priorVehicles.every((v, i) => state.vehicles[i] === v) ? asset.value : '';
+      if (!selected) resetForms();
+      options(asset, { '': 'Selecione um veículo', ...Object.fromEntries(state.vehicles.map(v => [v.id, assetLabel(v)])) });
+      asset.value = selected;
+      priorVehicles = state.vehicles;
+    }
+    add.hidden = !state.vehicles.length || !c.active || !(c.has(TABS.plans) || c.has(TABS.orders)); newItem();
+    if (!state.authority || priorOrders !== state.orders) {
+      resetForms(); records.replaceChildren(); detail.replaceChildren(); detail.hidden = true;
+      caption.hidden = !state.tab; caption.textContent = state.tab ? tabs[state.tab] : '';
+      hint.hidden = !state.orders.length; hint.textContent = hint.hidden ? '' : state.tab === 'review' ? 'Até 200 ordens em aberto para conferência.' : 'Até 200 ordens mais recentes, incluindo o histórico.';
+      for (const v of state.plans) button(make(records, 'li'), '', v.name + ' · ' + DUE[v.state] + ' · ' + assetName(v.asset), () => editPlan(v));
+      for (const v of state.orders) button(make(records, 'li'), '', 'OS nº ' + v.number + ' · ' + STATES[v.state] + ' · ' + v.description, () => editOrder(v));
+      records.hidden = !records.childElementCount; priorOrders = state.orders;
+    }
+    update(state, c.retryable);
+  }
+  const c = new Maintenance(api, draw, lost);
+  retry.onclick = () => { void c.retry(); };
+  return c;
+}

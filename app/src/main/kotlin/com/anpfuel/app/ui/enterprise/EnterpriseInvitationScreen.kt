@@ -19,6 +19,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import com.anpfuel.app.ui.designsystem.TextButton
@@ -51,6 +52,7 @@ import com.anpfuel.app.ui.auth.SecureAccountWindow
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.application.enterprise.CompanyModeEntryRule
 import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.EnterpriseInvitationDecision
 import com.anpfuel.application.enterprise.EnterpriseInvitationStage
@@ -76,6 +78,14 @@ fun EnterpriseInvitationScreen(
     var consent by remember(viewModel, inputEpoch, state.preview, state.error) { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val back = { viewModel.restart(); onNavigateBack() }
+    val checkCompanies = {
+        if (inputEpoch == viewModel.epochs.value && connected && CompanyModeEntryRule.canCheckCompanies(viewModel.state.value)) {
+            code = ""; consent = false
+            focus.clearFocus()
+            viewModel.restart()
+            onContexts()
+        }
+    }
     SecureAccountWindow()
     BackHandler(onBack = back)
     DisposableEffect(viewModel) { onDispose { viewModel.restart() } }
@@ -125,6 +135,10 @@ fun EnterpriseInvitationScreen(
                                 enabled = connected && state.signedIn && !state.busy && code.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-preview"),
                             ) { Text(stringResource(R.string.enterprise_invitation_preview)) }
+                            if (CompanyModeEntryRule.canCheckCompanies(state)) OutlinedButton(
+                                onClick = checkCompanies, enabled = connected,
+                                modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-check-access"),
+                            ) { Text(stringResource(R.string.enterprise_context_my_companies)) }
                         }
                         EnterpriseInvitationStage.PREVIEW -> state.preview?.let { preview ->
                             Text(preview.organizationName, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
@@ -172,11 +186,12 @@ fun EnterpriseInvitationScreen(
                                 modifier = Modifier.testTag("enterprise-invitation-result").semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.titleMedium,
                             )
-                            if (acknowledgement.active) Button(
-                                onClick = { viewModel.restart(); onContexts() },
-                                modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-contexts"),
-                            ) { Text(stringResource(R.string.enterprise_context_my_companies)) }
-                            Button(onClick = back, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_invitation_done)) }
+                            if (CompanyModeEntryRule.canCheckCompanies(state)) {
+                                Button(onClick = checkCompanies, enabled = connected,
+                                    modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-contexts"),
+                                ) { Text(stringResource(R.string.enterprise_context_my_companies)) }
+                                OutlinedButton(onClick = back, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_invitation_done)) }
+                            } else Button(onClick = back, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_invitation_done)) }
                         }
                     }
                     if (state.busy) {

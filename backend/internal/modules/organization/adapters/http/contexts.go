@@ -96,7 +96,11 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 			for _, v := range page.Organizations {
 				organizations = append(organizations, contextMetadata(v))
 			}
-			response = map[string]any{"account_id": session.AccountID, "organizations": organizations, "next_after_org_id": page.NextAfterOrgID}
+			suspended := make([]map[string]any, 0, len(page.SuspendedNames))
+			for _, name := range page.SuspendedNames {
+				suspended = append(suspended, map[string]any{"name": name})
+			}
+			response = map[string]any{"account_id": session.AccountID, "organizations": organizations, "next_after_org_id": page.NextAfterOrgID, "suspended_memberships": suspended}
 		} else {
 			org, err := kernel.ParseOrgID(read.OrganizationID)
 			if err != nil || org.String() != read.OrganizationID {

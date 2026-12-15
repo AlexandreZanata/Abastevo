@@ -72,7 +72,7 @@
     <string name="enterprise_sync_reason_malformed">O formato do registro não pôde ser aceito</string>
     <string name="enterprise_sync_reason_device">O vínculo deste aparelho com a empresa foi revogado</string>
     <string name="enterprise_sync_reason_membership">O vínculo com a empresa foi encerrado</string>
-    <string name="enterprise_sync_reason_window">A janela de recebimento estava encerrada</string>
+    <string name="enterprise_sync_reason_window">O prazo para receber este registro terminou. Informe à empresa o que você registrou</string>
     <string name="enterprise_sync_reason_forbidden">A fonte não autorizou esta operação</string>
     <string name="enterprise_sync_reason_suspended">A empresa estava suspensa</string>
     <string name="enterprise_sync_review_accepted">Aceito após revisão da empresa</string>

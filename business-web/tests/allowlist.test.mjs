@@ -11,13 +11,17 @@ const csrf = 'abv_company_csrf_' + 'a'.repeat(64);
 const now = Date.parse('2026-11-28T18:00:00Z');
 const view = { account_id: uuid(1), authenticated_at: new Date(now).toISOString(), expires_at: new Date(now + 8 * 3600_000).toISOString() };
 const proof = { account: { account_id: uuid(1) }, session: { family_id: uuid(2), access_token: 'synthetic-access' } };
-async function signedIn() {
+async function signedIn(withOverview = false) {
   const calls = [];
   const api = new CompanyApi(async (path, init) => {
     calls.push(path);
     if (path.endsWith('/session/read') && init.headers['X-CSRF'] === undefined) return json({ error: { code: 'UNAUTHENTICATED' } }, 401);
     if (path.endsWith('/keys/login')) return json(proof);
     if (path.includes('/org-access/session/')) return json({ ...view, csrf_token: csrf });
+    if (withOverview && path.endsWith('/stock/tanks/list')) return json({data_mode:'SYNTHETIC',tanks:[]});
+    if (withOverview && path.endsWith('/intelligence/kpis/overview')) {
+      return json({ data_mode: 'SYNTHETIC', overview: { dimension: 'ORG', include_pending: false, values: [] } });
+    }
     return json({});
   }, () => now);
   await api.signIn('synthetic-key');
@@ -31,17 +35,18 @@ const ACCEPTED = [
   `/v1/orgs/${org}/intelligence/kpis/overview`, `/v1/orgs/${org}/intelligence/findings/list`, `/v1/orgs/${org}/intelligence/findings/decide`,
   `/v1/orgs/${org}/audit/events/list`, `/v1/orgs/${org}/maintenance/plans/list`, `/v1/orgs/${org}/maintenance/work-orders/list`,
   `/v1/orgs/${org}/maintenance/work-orders/save`, `/v1/orgs/${org}/stock/tanks/list`, `/v1/orgs/${org}/stock/tanks/save`,
-  `/v1/orgs/${org}/stock/movements/record`, `/v1/orgs/${org}/consolidation/grants/list`,
+  `/v1/orgs/${org}/stock/movements/list`, `/v1/orgs/${org}/stock/movements/record`, `/v1/orgs/${org}/consolidation/grants/list`,
   `/v1/orgs/${org}/station-agreements/list`, `/v1/orgs/${org}/station-agreements/propose`, `/v1/orgs/${org}/station-agreements/${id}/read`,
   `/v1/orgs/${org}/station-agreements/${id}/suspend`, `/v1/orgs/${org}/station-agreements/${id}/end`,
   `/v1/orgs/${org}/fueling-authorizations/list`, `/v1/orgs/${org}/fueling-authorizations/issue`, `/v1/orgs/${org}/fueling-authorizations/${id}/cancel`,
   `/v1/orgs/${org}/fueling-redemptions/list`,
 ];
+const MAINTENANCE = ['plans/save','work-orders/review/list','work-orders/review/decide'].map(path=>'/v1/orgs/'+org+'/maintenance/'+path);
 // Near misses: unused server routes, other planes, suffixes, queries and traversal.
 const REFUSED = [
   `/v1/orgs/${org}/intelligence/kpis/overviews`, `/v1/orgs/${org}/intelligence/findings/review/list`, `/v1/orgs/${org}/intelligence/settings/save`,
-  `/v1/orgs/${org}/audit/events/list?limit=500`, `/v1/orgs/${org}/audit/events/export`, `/v1/orgs/${org}/maintenance/plans/save`,
-  `/v1/orgs/${org}/maintenance/work-orders/review/decide`, `/v1/orgs/${org}/maintenance/requests/mine`, `/v1/orgs/${org}/stock/movements/list`,
+  `/v1/orgs/${org}/audit/events/list?limit=500`, `/v1/orgs/${org}/audit/events/export`, `/v1/orgs/${org}/maintenance/plans/save/`,
+  `/v1/orgs/${org}/maintenance/work-orders/review/decides`, `/v1/orgs/${org}/maintenance/work-orders/review/list?all`, `/v1/orgs/${org}/maintenance/requests/mine`, `/v1/orgs/${org}/stock/movements/list/`, `/v1/orgs/${org}/stock/movements/lists`,
   `/v1/orgs/${org}/stock/tanks/list/`, `/v1/orgs/${org}/consolidation/grants/save`,
   `/v1/orgs/${org}/station-agreements/${id}/accept`, `/v1/orgs/${org}/station-agreements/not-an-identifier/read`, `/v1/orgs/${org}/station-agreements/${id}/read/x`,
   `/v1/orgs/${org}/fueling-authorizations/${id}/read`, `/v1/orgs/${org}/fueling-authorizations/${id}/redeem`, `/v1/orgs/${org}/fueling-redemptions/confirm`,
@@ -51,8 +56,8 @@ const REFUSED = [
 
 test('the transport admits exactly the management and agreements routes the panels send', async () => {
   const { api, calls } = await signedIn();
-  for (const path of ACCEPTED) assert.deepEqual(await api.privatePost(path, {}), {}, path);
-  assert.deepEqual(calls, ACCEPTED);
+  for (const path of [...ACCEPTED,...MAINTENANCE]) assert.deepEqual(await api.privatePost(path, {}), {}, path);
+  assert.deepEqual(calls, [...ACCEPTED,...MAINTENANCE]);
 });
 
 test('near-miss management and agreement routes are refused before any request', async () => {
@@ -62,15 +67,15 @@ test('near-miss management and agreement routes are refused before any request',
 });
 
 test('every IntelligenceApi and AgreementsApi call reaches the server through the allowlist', async () => {
-  const { api, calls } = await signedIn();
+  const { api, calls } = await signedIn(true);
   const intel = new IntelligenceApi(api), agreements = new AgreementsApi(api);
   await intel.kpiOverview(org, 'ORG', false); await intel.listFindings(org); await intel.decideFinding(org, {}); await intel.listAudit(org);
   await intel.listPlans(org); await intel.listWorkOrders(org); await intel.saveWorkOrder(org, {}); await intel.listTanks(org);
-  await intel.saveTank(org, {}); await intel.recordMovement(org, {}); await intel.listConsolidation(org);
+  await intel.saveTank(org, {}); await intel.movements(org, id); await intel.recordMovement(org, {}); await intel.listConsolidation(org);
   await agreements.listAgreements(org); await agreements.readAgreement(org, id); await agreements.proposeAgreement(org, {});
   await agreements.applyAgreement(org, id, 'SUSPEND', {}); await agreements.applyAgreement(org, id, 'END', {});
   await agreements.listAuthorizations(org); await agreements.issueAuthorization(org, {}); await agreements.cancelAuthorization(org, id, {});
   await agreements.listRedemptions(org);
-  assert.equal(calls.length, 20);
+  assert.equal(calls.length, 21);
   assert.deepEqual([...calls].sort(), [...ACCEPTED].sort());
 });

@@ -204,12 +204,15 @@ type MeterReadingResult struct {
 }
 type MeterView struct {
 	private
-	Reference   meter.MeterRef
-	Label       string
-	InstalledAt time.Time
-	RemovedAt   *time.Time
-	Segment     meter.SegmentRef
-	Latest      *meter.Reading
+	Reference        meter.MeterRef
+	Label            string
+	InstalledAt      time.Time
+	RemovedAt        *time.Time
+	Segment          meter.SegmentRef
+	OpeningReadingID string
+	// Segments is the change revision on company list and latest views.
+	Segments int64
+	Latest   *meter.Reading
 }
 
 func (v MeterView) Clone() MeterView {

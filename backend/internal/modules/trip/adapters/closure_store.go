@@ -253,7 +253,8 @@ func (s *ClosureStore) ListOpenTrips(ctx context.Context, scope kernel.OrgScope,
 				return app.ErrUnavailable
 			}
 			page.Items = append(page.Items, app.OpenTrip{TripID: row.ID, AssetID: row.AssetID, DriverEmployeeID: row.DriverEmployeeID, AuthorMembershipID: row.AuthorMembershipID,
-				ReportingDay: row.ReportingDay, StartedAt: started, Revision: row.Revision, State: trip.State(row.State), AuthorState: row.AuthorMembershipState})
+				ReportingDay: row.ReportingDay, StartedAt: started, Revision: row.Revision, State: trip.State(row.State), AuthorState: row.AuthorMembershipState,
+				AssetLabel: row.AssetLabel, ResponsibleMembershipID: row.ResponsibleMembershipID, ResponsibleName: row.ResponsibleName})
 		}
 		again, err := s.Authority.CheckTripCloseTx(ctx, tx, scope, actor, member, org, false)
 		if err != nil {

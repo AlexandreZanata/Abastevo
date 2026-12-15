@@ -53,4 +53,10 @@
     <string name="enterprise_expenses_paid_value">Bezahlter Betrag: R$ %1$s</string>
     <string name="enterprise_expenses_company_value">Betrag für das Unternehmen: R$ %1$s</string>
     <string name="enterprise_expenses_decided_by_company">Nur das Unternehmen genehmigt eine Ausgabe oder gibt sie zurück; dieses Gerät tut das nie.</string>
+    <string name="enterprise_expenses_review_approved">Ausgabe genehmigt</string>
+    <string name="enterprise_expenses_review_rejected">Ausgabe abgelehnt</string>
+    <string name="enterprise_expenses_review_version">Version %1$d</string>
+    <string name="enterprise_expenses_review_correct">Ausgabe korrigieren</string>
+    <string name="enterprise_expenses_review_original">Diese Beträge stammen aus dem ersten Antrag. Rufe die Entscheidung des Unternehmens für die aktuelle Version ab.</string>
+    <string name="enterprise_expenses_review_conflict">Die Ausgabe hat sich geändert. Prüfe vor dem erneuten Senden die aktuelle Entscheidung.</string>
 </resources>

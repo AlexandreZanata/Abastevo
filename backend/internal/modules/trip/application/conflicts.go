@@ -16,6 +16,7 @@ import (
 	meter "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain/meter"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
@@ -60,8 +61,9 @@ func ConflictPolicy(write bool) access.Policy {
 
 // heldCodes are the held codes each trip owner keeps (B-BR-EMP-407).
 var heldCodes = map[string][]string{
-	StartOperationType:  {AssetBusy, AssetUnavailable, PermissionChanged, OrphanReference},
-	FinishOperationType: {TripAlreadyClosed},
+	StartOperationType: {AssetBusy, AssetUnavailable, PermissionChanged, OrphanReference},
+	// B-BR-EMP-406: a finish delivered after its member left is held too.
+	FinishOperationType: {TripAlreadyClosed, syncapp.LateHeldCode},
 	EventOperationType:  {TripAlreadyClosed, StaleRevision},
 	SubmitOperationType: {StaleRevision},
 	// EMP-TRIP-011 lifecycle commands on a closed trip or a stale revision.

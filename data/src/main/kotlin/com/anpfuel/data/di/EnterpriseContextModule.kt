@@ -5,6 +5,7 @@ import com.anpfuel.application.enterprise.EnterpriseContextGateway
 import com.anpfuel.application.enterprise.EnterpriseLocalContext
 import com.anpfuel.application.enterprise.EnterpriseContextProtection
 import com.anpfuel.application.enterprise.EnterpriseSessionFence
+import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
 import com.anpfuel.data.enterprise.CompanyAccessClient
 import com.anpfuel.data.enterprise.EnterpriseContextHttpGateway
 import dagger.Module
@@ -25,6 +26,6 @@ object EnterpriseContextModule {
 
     @Provides
     fun contextFlow(gateway: EnterpriseContextGateway, localContext: EnterpriseLocalContext,
-        protection: EnterpriseContextProtection, fence: EnterpriseSessionFence): EnterpriseContextFlow =
-        EnterpriseContextFlow(gateway, localContext, protection, fence)
+        protection: EnterpriseContextProtection, fence: EnterpriseSessionFence, delivery: EnterpriseDeliveryActivity): EnterpriseContextFlow =
+        EnterpriseContextFlow(gateway, localContext, protection, fence, delivery)
 }

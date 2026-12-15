@@ -173,7 +173,7 @@ func tripFixtureOn(t *testing.T, base selfIntakeState) tripState {
 	x.trips = syncpg.NewStore(tripIntakeConfig(x.syncFixtureState))
 	input := fleetCreateInput()
 	input.Profile.Kind, input.Profile.UsageBasis, input.UnitID = fleet.Vehicle, fleet.Distance, x.unit
-	tank, err := fleet.NewTank(fuel.Catalog{}, fleet.Main, "100000", []string{"DIESEL_S10"})
+	tank, err := fleet.NewTank(fuel.Catalog{}, fleet.Main, "200000", []string{"DIESEL_S10"})
 	if err != nil {
 		t.Fatal(err)
 	}

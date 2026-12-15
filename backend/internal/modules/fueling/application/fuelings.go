@@ -175,7 +175,7 @@ type Record struct {
 type Prepared struct {
 	private
 	AuthorEmployeeID, AssetState, ExistingOperation, UnitID, CostCentreID string
-	ResponsibleActive, ProductAccepted                                    bool
+	ResponsibleActive, ResponsibleKnown, ProductAccepted                  bool
 }
 
 // CostProjection stores the one FUELING expense of a fueling inserted in
@@ -191,4 +191,18 @@ type Store interface {
 	PrepareFuelingTx(context.Context, syncapp.DBTX, kernel.OrgScope, syncapp.Source, Command) (Prepared, error)
 	InsertFuelingTx(context.Context, syncapp.DBTX, kernel.OrgScope, syncapp.Source, Command, Prepared, fuel.Arithmetic) error
 	ReadFuelingTx(context.Context, syncapp.DBTX, kernel.OrgScope, string) (Record, error)
+}
+
+// ReadingFits applies the fleet reading intake's own checks before any
+// write: the declared instant inside the meter's service and the value of
+// the meter's kind within its modulus.
+func ReadingFits(v CommandInput, view *fleetapp.MeterView) bool {
+	if v.Reading == nil {
+		return view == nil
+	}
+	if view == nil || v.Declared.OccurredAt.Before(view.InstalledAt) || view.RemovedAt != nil && !v.Declared.OccurredAt.Before(*view.RemovedAt) {
+		return false
+	}
+	_, err := meter.NewValue(view.Reference.Kind(), v.Reading.Value.Count(), view.Reference.Modulus())
+	return err == nil && v.Reading.Value.Kind() == view.Reference.Kind()
 }

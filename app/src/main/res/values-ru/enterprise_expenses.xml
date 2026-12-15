@@ -53,4 +53,10 @@
     <string name="enterprise_expenses_paid_value">Оплачено всего: R$ %1$s</string>
     <string name="enterprise_expenses_company_value">Сумма для компании: R$ %1$s</string>
     <string name="enterprise_expenses_decided_by_company">Утверждает или возвращает расход только компания; это устройство так никогда не делает.</string>
+    <string name="enterprise_expenses_review_approved">Расход одобрен</string>
+    <string name="enterprise_expenses_review_rejected">Расход отклонён</string>
+    <string name="enterprise_expenses_review_version">Версия %1$d</string>
+    <string name="enterprise_expenses_review_correct">Исправить расход</string>
+    <string name="enterprise_expenses_review_original">Указаны суммы из первой заявки. Чтобы увидеть текущую версию, проверьте решение компании.</string>
+    <string name="enterprise_expenses_review_conflict">Расход изменился. Перед повторной отправкой проверьте последнее решение.</string>
 </resources>

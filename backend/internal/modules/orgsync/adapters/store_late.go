@@ -187,7 +187,7 @@ func (s *Store) ProcessLate(ctx context.Context, source app.Source, op protocol.
 			return app.ErrUnavailable
 		}
 		// An owner without a held path keeps eligible work retryable with no
-		// new claim (fuelings until FUEL-003, EDR-177).
+		// new claim.
 		if decision.Holds() && (holder == nil || nilPort(proof) || !slices.Contains(descriptor.Results(), protocol.AcceptedForReview)) {
 			return app.ErrUnavailable
 		}

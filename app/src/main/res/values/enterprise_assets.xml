@@ -48,10 +48,18 @@
     <string name="enterprise_assets_meter_odometer">Odometer installed on %1$s</string>
     <string name="enterprise_assets_meter_hour">Hour meter installed on %1$s</string>
     <string name="enterprise_assets_meters_none">No meter in service</string>
-    <string name="enterprise_assets_offline_limits">Readings and tank capacity are not part of this offline list.</string>
+    <string name="enterprise_assets_offline_limits">The company\'s latest reading and the tank capacity are not part of this offline list.</string>
     <string name="enterprise_assets_pick_title">Choose an asset</string>
     <string name="enterprise_assets_pick_cancel">Cancel</string>
     <string name="enterprise_assets_warning_title">The company will review this choice</string>
     <string name="enterprise_assets_warning_copy">This asset is not available or its data is not confirmed. You may choose it; the company decides when your record arrives.</string>
     <string name="enterprise_assets_warning_confirm">Choose anyway</string>
+    <string name="enterprise_readings_title">Record a reading</string>
+    <string name="enterprise_readings_copy">Note what the panel shows now. The reading keeps this moment\'s time and does not change a finished trip.</string>
+    <string name="enterprise_readings_save">Save reading</string>
+    <string name="enterprise_readings_saved">Reading saved on this device.</string>
+    <string name="enterprise_readings_invalid">Check the value: digits only, with up to three decimals for km or two for hours. Nothing was saved.</string>
+    <string name="enterprise_readings_recent">Your readings on this device</string>
+    <string name="enterprise_readings_below">This reading is lower than your last one on this device. You can still save it.</string>
+    <string name="enterprise_readings_unavailable">Your readings could not be opened. Go back and try again.</string>
 </resources>

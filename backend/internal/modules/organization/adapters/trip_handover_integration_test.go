@@ -123,6 +123,25 @@ func (x tripHandoverState) handOver(scope kernel.OrgScope, r tripReviewer, trip 
 	return x.handovers.HandOver(context.Background(), scope, r.actor, r.member, command)
 }
 
+// receivers reads every page of the people the trip can be handed to now.
+func (x tripHandoverState) receivers(t *testing.T, scope kernel.OrgScope, r tripReviewer, trip string, limit int) ([]tripapp.HandoverReceiver, error) {
+	t.Helper()
+	var out []tripapp.HandoverReceiver
+	for filter := (tripapp.QueueFilter{Limit: limit}); ; {
+		page, err := x.handovers.ListHandoverReceivers(context.Background(), scope, r.actor, r.member, trip, filter)
+		if err != nil {
+			return nil, err
+		}
+		if out = append(out, page.Receivers...); page.NextID == "" {
+			return out, nil
+		}
+		if page.NextID <= filter.AfterID {
+			t.Fatal("the receiver list does not advance")
+		}
+		filter.AfterID = page.NextID
+	}
+}
+
 func (x tripHandoverState) mine(t *testing.T, d syncFixtureState) tripapp.OwnTripPage {
 	t.Helper()
 	r := deviceReviewer(d)
@@ -376,6 +395,24 @@ func TestTripHandoverRefusesIneligibleClosedStaleSelfAndUncovered(t *testing.T) 
 	ineligible("suspended member", suspended.person.member)
 	// Separation: the ADMIN who is the receiver, or who drives the trip.
 	admin := deviceReviewer(x.syncFixtureState)
+	// The list offers exactly the people the handover accepts: the other
+	// assigned driver and the assigned ADMIN, never the reader.
+	for _, limit := range []int{1, 50} {
+		for name, want := range map[string][]string{"supervisor": {d2.person.member, admin.member}, "admin": {d2.person.member}} {
+			reader := map[string]tripReviewer{"supervisor": sup, "admin": admin}[name]
+			got, err := x.receivers(t, x.scope, reader, trip, limit)
+			members := make([]string, 0, len(got))
+			for _, v := range got {
+				members = append(members, v.MembershipID)
+			}
+			slices.Sort(members)
+			slices.Sort(want)
+			if err != nil || !slices.Equal(members, want) {
+				t.Fatal("eligible receivers", name, limit, members, want, err)
+			}
+		}
+	}
+	nothing("reading the receivers")
 	if _, _, err := x.handOver(x.scope, admin, trip, 1, admin.member, "Assumo a viagem", onboardingID(t)); !errors.Is(err, tripapp.ErrSelfHandover) {
 		t.Fatal("the recorder handed the trip over to itself", err)
 	}
@@ -384,6 +421,9 @@ func TestTripHandoverRefusesIneligibleClosedStaleSelfAndUncovered(t *testing.T) 
 	for name, r := range map[string]tripReviewer{"auditor": x.staff(t, "AUDITOR", "ORG", ""), "driver": deviceReviewer(d2), "approver": x.staff(t, "APPROVER", "ORG", "")} {
 		if _, _, err := x.handOver(x.scope, r, trip, 1, d2.person.member, "Troca de turno", onboardingID(t)); !errors.Is(err, permission.ErrPermissionDenied) {
 			t.Fatal("a role without trip.trip.close_for_other handed over", name, err)
+		}
+		if _, err := x.receivers(t, x.scope, r, trip, 50); !errors.Is(err, permission.ErrPermissionDenied) {
+			t.Fatal("a role without trip.trip.close_for_other read the receivers", name, err)
 		}
 		nothing(name)
 	}
@@ -398,6 +438,9 @@ func TestTripHandoverRefusesIneligibleClosedStaleSelfAndUncovered(t *testing.T) 
 	stranger := tripReviewer{actor: tripapp.ReviewActor{AccountID: other.actor.AccountID, SessionID: other.actor.SessionID}, member: other.member}
 	if _, _, err := x.handOver(other.scope, stranger, trip, 1, d2.person.member, "Troca de turno", onboardingID(t)); !errors.Is(err, tripapp.ErrNotFound) {
 		t.Fatal("another organization's trip was not NOT_FOUND", err)
+	}
+	if _, err := x.receivers(t, other.scope, stranger, trip, 50); !errors.Is(err, tripapp.ErrNotFound) {
+		t.Fatal("another organization read the receivers of the trip", err)
 	}
 	if _, _, err := x.handOver(x.scope, sup, onboardingID(t), 1, d2.person.member, "Troca de turno", onboardingID(t)); !errors.Is(err, tripapp.ErrNotFound) {
 		t.Fatal("an unknown trip was not NOT_FOUND", err)
@@ -435,6 +478,9 @@ func TestTripHandoverRefusesIneligibleClosedStaleSelfAndUncovered(t *testing.T) 
 	x.eventState.tripState.accepted(t, finish, ack, err, 5, 0)
 	if _, _, err := x.handOver(x.scope, sup, trip, 5, d2.person.member, "Troca de turno", onboardingID(t)); !errors.Is(err, tripapp.ErrHandoverConflict) {
 		t.Fatal("a completed trip was handed over", err)
+	}
+	if _, err := x.receivers(t, x.scope, sup, trip, 50); !errors.Is(err, tripapp.ErrHandoverConflict) {
+		t.Fatal("a completed trip offered receivers", err)
 	}
 	cancelled := x.startOp(t, d2, at.Add(2*time.Hour), absentReading)
 	ack, err = x.process(t, d2, cancelled)

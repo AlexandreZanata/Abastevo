@@ -56,7 +56,15 @@
     <string name="enterprise_trips_review_awaiting">Revisão: aguardando aprovação</string>
     <string name="enterprise_trips_review_needs">Revisão: o envio precisa de revisão</string>
     <string name="enterprise_trips_review_refused">Revisão: o envio não foi aceito</string>
-    <string name="enterprise_trips_review_not_received">A decisão da empresa ainda não é recebida neste aparelho.</string>
+    <string name="enterprise_trips_review_not_received">Consulte a decisão da empresa quando estiver online.</string>
+    <string name="enterprise_trips_review_approved">Viagem aprovada</string>
+    <string name="enterprise_trips_review_returned">Devolvida para correção</string>
+    <string name="enterprise_trips_review_rejected">Viagem rejeitada</string>
+    <string name="enterprise_trips_review_checking">Em análise</string>
+    <string name="enterprise_trips_review_recorded">Revisão %1$d · %2$s</string>
+    <string name="enterprise_trips_review_unavailable">Não foi possível confirmar a decisão. Verifique a conexão e o acesso à empresa.</string>
+    <string name="enterprise_trips_review_resubmit">Reenviar para revisão</string>
+    <string name="enterprise_trips_review_refresh">Consultar decisão da empresa</string>
     <string name="enterprise_trips_waiting_start_review">Os demais registros desta viagem aguardam a revisão do início pela empresa.</string>
     <string name="enterprise_trips_start_refused_notice">A empresa não aceitou este início. Os demais registros ficam neste aparelho.</string>
     <string name="enterprise_trips_send_now">Enviar agora</string>
@@ -76,4 +84,20 @@
     <string name="enterprise_trips_driver_unknown">Confirme a empresa de novo antes de iniciar uma viagem.</string>
     <string name="enterprise_trips_record_status">Envio: %1$s</string>
     <string name="enterprise_trips_reason">Motivo: %1$s</string>
+    <string name="enterprise_incident_new">Relatar problema</string>
+    <string name="enterprise_incident_damage">Avaria</string>
+    <string name="enterprise_incident_breakdown">Pane</string>
+    <string name="enterprise_incident_accident">Acidente</string>
+    <string name="enterprise_incident_theft">Roubo ou furto</string>
+    <string name="enterprise_incident_fine">Notificação de multa</string>
+    <string name="enterprise_incident_other">Outra ocorrência</string>
+    <string name="enterprise_incident_privacy">Descreva apenas o veículo. Não inclua nomes, documentos ou informações de saúde.</string>
+    <string name="enterprise_incident_description">O que aconteceu?</string>
+    <string name="enterprise_incident_position">Parte do veículo (opcional)</string>
+    <string name="enterprise_incident_question">O veículo pode continuar em uso?</string>
+    <string name="enterprise_incident_yes">Sim</string>
+    <string name="enterprise_incident_no">Não</string>
+    <string name="enterprise_incident_save">Salvar ocorrência</string>
+    <string name="enterprise_incident_photo">Adicionar foto do problema</string>
+    <string name="enterprise_incident_unavailable">Não foi possível ler as ocorrências. O histórico pode estar incompleto.</string>
 </resources>

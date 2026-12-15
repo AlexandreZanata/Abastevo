@@ -24,6 +24,9 @@ import com.anpfuel.domain.enterprise.attachment.AttachmentView
 import com.anpfuel.domain.enterprise.expense.ExpenseView
 import com.anpfuel.domain.enterprise.fueling.FuelingView
 import com.anpfuel.domain.enterprise.fleet.EnterpriseAssetChoice
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentOperations
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentReport
+import com.anpfuel.domain.enterprise.maintenance.incident.IncidentView
 import com.anpfuel.domain.enterprise.meter.MeterDomainException
 import com.anpfuel.domain.enterprise.meter.MeterEntryForm
 import com.anpfuel.domain.enterprise.meter.MeterKind
@@ -83,7 +86,47 @@ class EnterpriseTripStartHints {
     override fun toString(): String = "EnterpriseTripStartHints(redacted)"
 }
 
-private fun bookOf(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt): TripBook {
+/** EDR-402: an own trip of one vehicle a cost may name, either open ([finishedAt] is null) or finished on this device. */
+class TripCostOption(val tripId: String, val assetId: String, val startedAt: Instant, val finishedAt: Instant? = null) {
+    override fun toString(): String = "TripCostOption(redacted)"
+}
+
+class TripCostUnavailable : IllegalStateException("Trip unavailable for this cost")
+
+/** The finished trips offered for each vehicle beside its open one. */
+internal const val FINISHED_COST_TRIPS = 5
+
+private val COST_STATES = setOf(TripLocalState.IN_PROGRESS, TripLocalState.PAUSED, TripLocalState.FINISHED)
+
+/** The open trip first, then the most recently finished ones of each vehicle (B-BR-EMP-638). */
+internal suspend fun costTrips(store: EnterpriseTripStore?, attempt: EnterpriseQueueAttempt,
+    context: EnterpriseContextSummary): List<TripCostOption> {
+    if (store == null || context.employeeId == null) return emptyList()
+    if (attempt.partition != context.partition || attempt.enrollment.target.membershipId != context.membershipId) throw EnterpriseLocalDenied()
+    val snapshot = try { store.read(attempt) } catch (_: EnterprisePersistenceUnavailable) { return emptyList() }
+    attempt.assertCurrent()
+    val book = snapshot.book?.requireBinding(context.membershipId, attempt.enrollment.enrollmentId) ?: return emptyList()
+    val entries = snapshot.entries
+    return book.trips.mapNotNull { trip ->
+        if (trip.state !in COST_STATES) return@mapNotNull null
+        val entry = entries[trip.startOperationId] ?: return@mapNotNull null
+        if (entry.acknowledgement?.result in setOf(SyncResult.REJECTED, SyncResult.ACCEPTED_FOR_REVIEW)) return@mapNotNull null
+        val start = TripOperations.read(entry.operation) as? TripOperationFact.Start ?: return@mapNotNull null
+        if (start.driverEmployeeId != context.employeeId || start.assetId != trip.assetId || start.tripId != trip.tripId) return@mapNotNull null
+        TripCostOption(trip.tripId, trip.assetId, trip.startedAt, trip.finishedAt)
+    }.groupBy { it.assetId }.values.flatMap { own ->
+        own.filter { it.finishedAt == null } + own.filter { it.finishedAt != null }.sortedByDescending { it.finishedAt }.take(FINISHED_COST_TRIPS)
+    }
+}
+
+/** Repeat the state/asset check under the same protected transaction that inserts the cost. */
+internal fun checkCostTrip(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt, tripId: String?, assetId: String) {
+    if (tripId == null) return
+    val current = bookOf(tx, attempt).trip(tripId)
+    if (current == null || current.state !in COST_STATES || current.assetId != assetId) throw TripCostUnavailable()
+}
+
+internal fun bookOf(tx: EnterpriseQueueTransaction, attempt: EnterpriseQueueAttempt): TripBook {
     val member = attempt.enrollment.target.membershipId
     val enrollment = attempt.enrollment.enrollmentId
     return tx.record(EnterpriseTripProducers.BOOK_RECORD_ID)?.let { TripBook.decode(it.envelope).requireBinding(member, enrollment) }
@@ -116,8 +159,12 @@ class EnterpriseTripProducer(private val type: String, private val hints: Enterp
                 book.withFinish(fact.tripId, id, at)
             }
             is TripOperationFact.Submit -> {
-                require(fact.revision == 1L && fact.dependsOn == listOfNotNull(book.trip(fact.tripId)?.finishOperationId))
-                book.withSubmission(fact.tripId, id)
+                // A resubmission follows a confirmed finish. Both the original and first return name revision 1.
+                if (fact.dependsOn.isEmpty()) book.withResubmission(fact.tripId, id, fact.revision)
+                else {
+                    require(fact.revision == 1L && fact.dependsOn == listOfNotNull(book.trip(fact.tripId)?.finishOperationId))
+                    book.withSubmission(fact.tripId, id)
+                }
             }
             is TripOperationFact.Lifecycle -> {
                 // A device command depends on its own trip's start and expects the trip's next local revision (EDR-344).
@@ -185,6 +232,7 @@ class EnterpriseTripService(
     private val newId: () -> String = { java.util.UUID.randomUUID().toString() },
     /** EMP-TRIP-021: the partition's mission inbox, which a planned trip's start is checked against (B-BR-EMP-529). */
     private val missions: EnterpriseMissionStore? = null,
+    private val incidentStore: EnterpriseIncidentStore? = null,
 ) {
     private suspend fun attempt(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): EnterpriseQueueAttempt {
         account.assertCurrent()
@@ -270,6 +318,38 @@ class EnterpriseTripService(
         return operationId
     }
 
+    suspend fun incidents(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): List<IncidentView> {
+        val reports = incidentStore ?: return emptyList()
+        val attempt = attempt(account, partition)
+        val entries = reports.read(attempt)
+        attempt.assertCurrent()
+        return entries.map(IncidentOperations::view)
+    }
+
+    /** A trip report always names this driver's own active trip and its vehicle. */
+    suspend fun reportIncident(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary,
+        tripId: String, report: IncidentReport): String {
+        val attempt = attempt(account, context.partition)
+        if (incidentStore == null || !context.offersNewWork || context.employeeId == null ||
+            attempt.enrollment.target.membershipId != context.membershipId) throw EnterpriseLocalDenied()
+        val snapshot = store.read(attempt)
+        val trip = snapshot.book?.requireBinding(context.membershipId, attempt.enrollment.enrollmentId)?.trip(tripId)
+            ?: throw TripLocalException(TripLocalFailure.UNKNOWN_TRIP)
+        val start = snapshot.entries[trip.startOperationId] ?: throw EnterprisePersistenceUnavailable()
+        val fact = TripOperations.read(start.operation) as? TripOperationFact.Start ?: throw EnterprisePersistenceUnavailable()
+        if (fact.driverEmployeeId != context.employeeId || fact.assetId != trip.assetId || fact.tripId != tripId)
+            throw EnterpriseLocalDenied()
+        if (!trip.open || start.acknowledgement?.result in setOf(SyncResult.ACCEPTED_FOR_REVIEW, SyncResult.REJECTED))
+            throw TripLocalException(TripLocalFailure.TRIP_NOT_OPEN)
+        val declared = now().first
+        if (declared.occurredAt < trip.startedAt) throw TripLocalException(TripLocalFailure.BEFORE_START)
+        val id = newId()
+        val operation = IncidentOperations.report(envelope(attempt, id, declared), newId(), trip.assetId, tripId, report)
+        attempt.assertCurrent()
+        save(context.partition, operation)
+        return id
+    }
+
     suspend fun log(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, tripId: String, type: TripLogbookType,
         text: String?): String {
         val attempt = attempt(account, partition)
@@ -345,6 +425,26 @@ class EnterpriseTripService(
         return operationId
     }
 
+    /** A returned trip reuses the finish but never the identity of an earlier submission (BR-REV-002). */
+    internal suspend fun resubmit(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary,
+        review: TripAuthorReview, current: () -> Boolean): String {
+        val attempt = attempt(account, context.partition)
+        if (attempt.enrollment.target.membershipId != context.membershipId || !context.offersNewWork) throw EnterpriseLocalDenied()
+        require(review.state == TripReviewState.RETURNED)
+        val snapshot = store.read(attempt)
+        val book = snapshot.book ?: throw EnterpriseLocalDenied()
+        val trip = book.trip(review.tripId) ?: throw EnterpriseLocalDenied()
+        if (TripPresentation.view(trip, snapshot.entries).review != TripReviewLine.AWAITING_APPROVAL)
+            throw TripLocalException(TripLocalFailure.ALREADY_SUBMITTED)
+        val id = newId()
+        book.withResubmission(review.tripId, id, review.revision)
+        val operation = build { TripOperations.submit(envelope(attempt, id, now().first), review.tripId, review.revision, null) }
+        attempt.assertCurrent()
+        if (!current()) throw EnterpriseLocalDenied()
+        save(context.partition, operation)
+        return id
+    }
+
     /** METER-003: a final reading below the departure or at an implausible rate is warned, never blocked. */
     fun finishWarnings(trip: TripView, final: TripCapture): List<ReadingFlag> {
         if (final !is TripCapture.Reading) return emptyList()
@@ -374,6 +474,11 @@ class TripRelatedRecords(
     override fun toString(): String = "TripRelatedRecords(redacted)"
 }
 
+/** Only the signed author's own review. A read never calls the manager's review endpoint. */
+fun interface TripAuthorReviewGateway {
+    suspend fun read(context: EnterpriseContextSummary, tripId: String): EnterpriseAccessResult<TripAuthorReview>
+}
+
 data class TripViewState(
     val generation: Long = 0,
     val epoch: Long? = null,
@@ -383,6 +488,9 @@ data class TripViewState(
     val loaded: Boolean = false,
     val trips: List<TripView> = emptyList(),
     val openTripId: String? = null,
+    /** The reason remains in memory only while the corresponding trip stays open. */
+    val authorReview: TripAuthorReview? = null,
+    val reviewFailed: EnterpriseAccessError? = null,
     /** The latest action was refused on the device (B-BR-EMP-377); nothing was saved. */
     val refusal: TripLocalFailure? = null,
     val captureInvalid: Boolean = false,
@@ -405,6 +513,8 @@ data class TripViewState(
     val lastAttached: String? = null,
     /** EMP-TRIP-020: the conference reads related records; null lists were unreadable (said, never shown as none). */
     val relatedEnabled: Boolean = false,
+    /** Null means the reports could not be read, so the timeline is incomplete. */
+    val incidents: List<IncidentView>? = emptyList(),
     val fuelings: List<FuelingView>? = null,
     val expenses: List<ExpenseView>? = null,
     /** EMP-GPS-002: the partition's tracking state; null when tracking is not wired or could not be read. */
@@ -456,6 +566,7 @@ class TripFlow(
     private val tracking: TripTracking? = null,
     /** EMP-TRIP-021 missions inbox; absent when it is switched off (`ENTERPRISE_MISSION_UI_ENABLED`). Before [deliver] too. */
     private val missions: EnterpriseMissionService? = null,
+    private val reviews: TripAuthorReviewGateway? = null,
     private val deliver: suspend (EnterpriseQueueAccountLease, EnterprisePartition) -> Unit,
 ) {
     private val mutable = MutableStateFlow(TripViewState())
@@ -542,6 +653,7 @@ class TripFlow(
             catch (cancelled: CancellationException) { throw cancelled }
             catch (denied: EnterpriseLocalDenied) { throw denied }
             catch (_: Exception) { null }
+        val incidents = readable { service.incidents(account, request.context.partition) }
         val fuelings = related?.let { r -> readable { r.fuelings(account, request.context.partition) } }
         val expenses = related?.let { r -> readable { r.expenses(account, request.context.partition) } }
         if (!retained(request)) { invalidateIfStale(); return }
@@ -549,9 +661,13 @@ class TripFlow(
             if (owner !== request || !viewCurrent(request)) return
             val open = mutable.value.openTripId?.takeIf { id -> trips.any { it.trip.tripId == id } }
             mutable.value = mutable.value.copy(busy = false, loaded = true, trips = trips, openTripId = open, lastSaved = saved,
+                authorReview = mutable.value.authorReview?.takeIf { decision -> decision.tripId == open &&
+                    trips.any { it.trip.tripId == open && it.review == TripReviewLine.AWAITING_APPROVAL &&
+                        it.trip.reviewRevision == decision.revision } },
+                reviewFailed = null,
                 sendFailed = sendFailed, error = null, unlockRequired = false, unrecoverable = false,
                 attachments = photos ?: emptyMap(), attachmentsUnavailable = receipts?.enabled == true && photos == null, lastAttached = attached,
-                relatedEnabled = related != null, fuelings = fuelings, expenses = expenses, tracking = screen,
+                relatedEnabled = related != null, fuelings = fuelings, expenses = expenses, incidents = incidents, tracking = screen,
                 trackingPolicyFailed = policyFailed,
                 missions = inbox, missionsUnavailable = missions != null && inbox == null, refreshed = refreshed, refreshFailed = refreshFailed)
         }
@@ -580,11 +696,11 @@ class TripFlow(
                 failure is TripCaptureInvalid -> current.copy(busy = false, captureInvalid = true)
                 failure is TripDriverUnknown -> current.copy(busy = false, driverUnknown = true)
                 failure is EnterpriseUnlockRequired || failure is EnterpriseVaultUnrecoverable -> current.copy(busy = false, loaded = false,
-                    trips = emptyList(), openTripId = null, error = EnterpriseAccessError.UNAVAILABLE,
+                    trips = emptyList(), openTripId = null, authorReview = null, incidents = null, error = EnterpriseAccessError.UNAVAILABLE,
                     unlockRequired = failure is EnterpriseUnlockRequired, unrecoverable = failure is EnterpriseVaultUnrecoverable)
                 // A failed write saved nothing and says so; the list read before it stays as it was.
                 write -> current.copy(busy = false, saveFailed = true)
-                else -> current.copy(busy = false, loaded = false, trips = emptyList(), openTripId = null, error = EnterpriseAccessError.UNAVAILABLE)
+                else -> current.copy(busy = false, loaded = false, trips = emptyList(), openTripId = null, authorReview = null, incidents = null, error = EnterpriseAccessError.UNAVAILABLE)
             }
         }
     }
@@ -625,6 +741,9 @@ class TripFlow(
     suspend fun start(choice: EnterpriseAssetChoice, label: TripAssetLabel, departure: TripCapture, renderedEpoch: Long, generation: Long,
         departureRunId: String? = null) =
         write(renderedEpoch, generation) { request, account -> service.start(account, request.context, choice, label, departure, departureRunId) }
+
+    suspend fun reportIncident(tripId: String, report: IncidentReport, renderedEpoch: Long, generation: Long) =
+        write(renderedEpoch, generation) { request, account -> service.reportIncident(account, request.context, tripId, report) }
 
     suspend fun log(tripId: String, type: TripLogbookType, text: String?, renderedEpoch: Long, generation: Long) =
         write(renderedEpoch, generation) { request, account -> service.log(account, request.context.partition, tripId, type, text) }
@@ -746,13 +865,50 @@ class TripFlow(
         }
     }
 
+    /** An explicit resubmission rereads the exact return. A stale tap never acknowledges a changed decision. */
+    suspend fun review(tripId: String, resubmitRevision: Long?, renderedEpoch: Long, generation: Long) {
+        val gateway = reviews ?: return
+        val screen = mutable.value
+        val open = screen.openTrip?.takeIf { it.trip.tripId == tripId && it.review == TripReviewLine.AWAITING_APPROVAL } ?: return
+        val previous = screen.authorReview
+        if (resubmitRevision != null && (previous?.state != TripReviewState.RETURNED || previous.tripId != tripId ||
+                previous.revision != resubmitRevision || screen.context?.offersNewWork != true)) return
+        val request = begin(renderedEpoch, generation) ?: return
+        perform(request, write = resubmitRevision != null) {
+            val lease = account(request)
+            val answer = try { gateway.read(request.context, tripId) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) }
+            if (!retained(request)) { invalidateIfStale(); return@perform }
+            val decision = (answer as? EnterpriseAccessResult.Ok)?.value?.takeIf {
+                it.tripId == tripId && it.revision == open.trip.reviewRevision &&
+                    (previous == null || it == previous || it.sequence > previous.sequence)
+            }
+            val submit = resubmitRevision != null && decision != null && decision == previous
+            synchronized(monitor) {
+                if (!viewCurrent(request)) return@perform
+                val visible = mutable.value.openTripId == tripId
+                if (!visible || !submit) {
+                    val error = if (visible && decision == null) (answer as? EnterpriseAccessResult.Err)?.error
+                        ?: EnterpriseAccessError.UNAVAILABLE else null
+                    mutable.value = mutable.value.copy(busy = false, authorReview = decision?.takeIf { visible }, reviewFailed = error)
+                    return@perform
+                }
+            }
+            val saved = service.resubmit(lease, request.context, requireNotNull(decision)) {
+                retained(request) && mutable.value.openTripId == tripId
+            }
+            if (retained(request)) publish(request, saved = saved) else invalidateIfStale()
+        }
+    }
+
     fun openTrip(tripId: String?, renderedEpoch: Long, generation: Long) {
         invalidateIfStale()
         synchronized(monitor) {
             val current = owner ?: return
             if (closed || current.epoch != renderedEpoch || current.token != generation || fence.epoch != renderedEpoch) return
             if (tripId != null && mutable.value.trips.none { it.trip.tripId == tripId }) return
-            mutable.value = mutable.value.copy(openTripId = tripId)
+            mutable.value = mutable.value.copy(openTripId = tripId, authorReview = null, reviewFailed = null)
         }
     }
 

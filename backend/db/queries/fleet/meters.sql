@@ -13,7 +13,13 @@ VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(id)::text AS uuid),CAS
 -- EMP-METER-005: segment-keyed reads below count a reading in the segment
 -- B-BR-EMP-481 derives (the inlined org_meter_reading_segment rule over
 -- 000198 columns, so older upgrade images still run), not its recorded one.
-SELECT m.id::text AS id,m.asset_id::text AS asset_id,m.kind,m.label,COALESCE(m.modulus,0)::bigint AS modulus,m.installed_at,m.installed_submicro,m.removed_at,m.removed_submicro,s.id::text AS segment_id,s.opened_at,s.opened_submicro,s.closed_at,s.closed_submicro
+SELECT m.id::text AS id,m.asset_id::text AS asset_id,m.kind,m.label,COALESCE(m.modulus,0)::bigint AS modulus,m.installed_at,m.installed_submicro,m.removed_at,m.removed_submicro,s.id::text AS segment_id,s.opened_at,s.opened_submicro,s.closed_at,s.closed_submicro,
+ s.opening_reading_id::text AS opening_reading_id,
+ -- The panel uses the current segment count as its optimistic change
+ -- revision. Signed intake and other point reads do not need the count.
+ CASE WHEN sqlc.arg(include_segments)::boolean THEN
+   (SELECT count(*) FROM org_meter_segments h WHERE (h.org_id,h.meter_id)=(m.org_id,m.id))
+ ELSE 0 END::bigint AS segments
 FROM org_meters m JOIN org_meter_segments s ON(s.org_id,s.meter_id)=(m.org_id,m.id)
 WHERE m.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND m.asset_id=CAST(sqlc.arg(asset_id)::text AS uuid) AND m.id=CAST(sqlc.arg(id)::text AS uuid) AND s.closed_at IS NULL;
 

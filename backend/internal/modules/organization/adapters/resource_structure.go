@@ -54,6 +54,13 @@ const (
 	GeofenceStructure
 	// FuelingReviewStructure resolves the stored allocation and team snapshot.
 	FuelingReviewStructure
+	// ExpenseReviewStructure uses a direct cost's stored allocation and author teams at receipt.
+	ExpenseReviewStructure
+	// HeldCostStructure: a held fueling or direct expense (B-BR-EMP-637)
+	// resolves to its declared asset, that asset's allocation at the declared
+	// instant and the teams of its author and responsible employee at the
+	// receipt; a held correction or cancellation to its stored fueling.
+	HeldCostStructure
 )
 
 // ResourceStructure is the EMP-AUTH-006 structural scope lookup for one
@@ -98,6 +105,11 @@ const fuelingReviewStructure = `SELECT f.asset_id::text,COALESCE(f.unit_id::text
   AND l.started_at<=f.received_at AND(l.ended_at IS NULL OR l.ended_at>f.received_at)),'{}'::text[])
 FROM org_fuelings f WHERE f.org_id=$1 AND f.id=$2`
 
+const expenseReviewStructure = `SELECT e.asset_id::text,COALESCE(e.unit_id::text,''),COALESCE(e.cost_centre_id::text,''),
+ COALESCE((SELECT array_agg(DISTINCT l.team_id::text) FROM org_team_links l WHERE l.org_id=e.org_id AND l.employee_id=e.author_employee_id
+  AND l.started_at<=e.received_at AND(l.ended_at IS NULL OR l.ended_at>e.received_at)),'{}'::text[])
+FROM org_expenses e WHERE e.org_id=$1 AND e.id=$2 AND e.origin_kind='DIRECT'`
+
 // heldTripStructure reads only immutable held facts, the retained
 // allocation periods and team link periods (half-open, at the receipt).
 const heldTripStructure = `SELECT x.asset_id::text,COALESCE(x.unit_id::text,''),COALESCE(x.cost_centre_id::text,''),
@@ -115,6 +127,28 @@ FROM(SELECT h.asset_id,u.unit_id,CASE WHEN u.unit_id IS NULL THEN NULL ELSE c.co
   (SELECT e.trip_id FROM org_trip_held_events e WHERE e.org_id=i.org_id AND e.review_item_id=i.id),(SELECT s.trip_id FROM org_trip_held_submissions s WHERE s.org_id=i.org_id AND s.review_item_id=i.id),
   (SELECT h.trip_id FROM org_trip_held_transitions h WHERE h.org_id=i.org_id AND h.review_item_id=i.id))
  WHERE i.org_id=$1 AND i.id=$2 AND i.operation_type IN('trip.finish','trip.event.record','trip.submit','trip.pause','trip.resume','trip.cancel')) x`
+
+// heldCostStructure reads only the retained signed operation, the allocation
+// periods and the team link periods. $3 names the operation the permission
+// covers, so one review permission never reaches the other queue.
+const heldCostStructure = `SELECT x.asset_id::text,COALESCE(x.unit_id::text,''),COALESCE(x.cost_centre_id::text,''),
+ COALESCE((SELECT array_agg(DISTINCT l.team_id::text) FROM org_team_links l WHERE l.org_id=$1 AND l.employee_id IN(x.author_employee_id,x.responsible_employee_id)
+  AND l.started_at<=x.received_at AND(l.ended_at IS NULL OR l.ended_at>x.received_at)),'{}'::text[])
+FROM(SELECT h.asset_id,u.unit_id,CASE WHEN u.unit_id IS NULL THEN NULL ELSE c.cost_centre_id END AS cost_centre_id,i.author_employee_id,
+  (h.raw->'payload'->>'responsible_employee_id')::uuid AS responsible_employee_id,a.received_at
+ FROM org_sync_review_items i
+ JOIN org_sync_acknowledgements a ON(a.org_id,a.operation_id,a.review_item_id,a.review_proof_version)=(i.org_id,i.operation_id,i.id,i.proof_version)
+ CROSS JOIN LATERAL(SELECT k.asset_id,convert_from(k.canonical_operation,'UTF8')::jsonb AS raw FROM org_held_cost(i.org_id,i.operation_id) k WHERE k.review_item_id=i.id) h
+ LEFT JOIN org_asset_unit_periods u ON u.org_id=i.org_id AND u.asset_id=h.asset_id AND u.valid_from<=(h.raw->>'occurred_at')::timestamptz AND(u.valid_to IS NULL OR(h.raw->>'occurred_at')::timestamptz<u.valid_to)
+ LEFT JOIN org_asset_cost_centre_periods c ON c.org_id=i.org_id AND c.asset_id=h.asset_id AND c.valid_from<=(h.raw->>'occurred_at')::timestamptz AND(c.valid_to IS NULL OR(h.raw->>'occurred_at')::timestamptz<c.valid_to)
+ WHERE i.org_id=$1 AND i.id=$2 AND i.operation_type=$3
+ UNION ALL
+ SELECT f.asset_id,f.unit_id,f.cost_centre_id,f.author_employee_id,f.responsible_employee_id,a.received_at
+ FROM org_sync_review_items i
+ JOIN org_sync_acknowledgements a ON(a.org_id,a.operation_id,a.review_item_id,a.review_proof_version)=(i.org_id,i.operation_id,i.id,i.proof_version)
+ JOIN org_fueling_change_holds x ON(x.org_id,x.review_item_id,x.operation_id)=(i.org_id,i.id,i.operation_id)
+ JOIN org_fuelings f ON(f.org_id,f.id)=(x.org_id,x.fueling_id)
+ WHERE i.org_id=$1 AND i.id=$2 AND $3='fueling.submit' AND i.operation_type IN('fueling.correct','fueling.cancel')) x`
 
 // missionStructure reads the mission's immutable unit and asset.
 const missionStructure = `SELECT unit_id::text,COALESCE(asset_id::text,'') FROM org_trip_missions WHERE org_id=$1 AND id=$2`
@@ -222,14 +256,32 @@ func (r *ResourceStructure) resolveTx(ctx context.Context, tx pgx.Tx, scope kern
 	// stored structure; EMP-GPS-012 (EDR-281): a recorded-track read uses the
 	// same snapshot; EMP-TRIP-012 (EDR-255): a handover covers the trip
 	// through it too.
-	case r.Kind == FuelingReviewStructure && policy.Permission == "fuel.fueling.review",
+	case r.Kind == ExpenseReviewStructure && policy.Permission == "exp.expense.review",
+		r.Kind == FuelingReviewStructure && policy.Permission == "fuel.fueling.review",
 		r.Kind == TripStructure && (policy.Permission == "trip.trip.review" || policy.Permission == "meter.reading.correct" || policy.Permission == "trip.trip.close_for_other" || policy.Permission == "gps.track.read" || policy.Permission == "gps.location.read_live"):
 		query := tripStructure
-		if r.Kind == FuelingReviewStructure {
+		switch r.Kind {
+		case ExpenseReviewStructure:
+			query = expenseReviewStructure
+		case FuelingReviewStructure:
 			query = fuelingReviewStructure
 		}
 		var teams []string
 		if err := tx.QueryRow(ctx, query, scope.OrgID().String(), facts.ID).Scan(&out.AssetID, &out.UnitID, &out.CostCentreID, &teams); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return permissions.ResourceFacts{}, errStructureNotFound
+			}
+			return permissions.ResourceFacts{}, org.ErrUnavailable
+		}
+		slices.Sort(teams)
+		out.Teams = teams
+	case r.Kind == HeldCostStructure && (policy.Permission == "fuel.fueling.review" || policy.Permission == "exp.expense.review"):
+		held := "fueling.submit"
+		if policy.Permission == "exp.expense.review" {
+			held = "expense.submit"
+		}
+		var teams []string
+		if err := tx.QueryRow(ctx, heldCostStructure, scope.OrgID().String(), facts.ID, held).Scan(&out.AssetID, &out.UnitID, &out.CostCentreID, &teams); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return permissions.ResourceFacts{}, errStructureNotFound
 			}

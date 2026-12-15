@@ -7,6 +7,7 @@ WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND id=CAST(sqlc.arg(membershi
 -- Admission facts of one fueling, taken after the root and asset locks.
 SELECT a.state AS asset_state,
  EXISTS(SELECT 1 FROM org_employee_identities e WHERE e.org_id=a.org_id AND e.id=CAST(sqlc.arg(responsible_id)::text AS uuid) AND e.state='ACTIVE' AND e.merged_into IS NULL)::boolean AS responsible_active,
+ EXISTS(SELECT 1 FROM org_employee_identities e WHERE e.org_id=a.org_id AND e.id=CAST(sqlc.arg(responsible_id)::text AS uuid))::boolean AS responsible_known,
  EXISTS(SELECT 1 FROM org_asset_tank_products p WHERE p.org_id=a.org_id AND p.asset_id=a.id AND p.product=sqlc.arg(product)::text)::boolean AS product_accepted,
  COALESCE((SELECT f.operation_id::text FROM org_fuelings f WHERE f.org_id=a.org_id AND f.id=CAST(sqlc.arg(fueling_id)::text AS uuid)),'')::text AS existing_operation
 FROM org_assets a WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.id=CAST(sqlc.arg(asset_id)::text AS uuid);
@@ -46,12 +47,14 @@ SELECT f.id::text AS id,f.operation_id::text AS operation_id,f.payload_digest,f.
  f.missing_reading_reason,COALESCE(f.unit_id::text,'')::text AS unit_id,COALESCE(f.cost_centre_id::text,'')::text AS cost_centre_id,
  f.gross_centavos,f.expected_centavos,f.difference_centavos,f.derived_price_milli_brl,f.review_state,f.revision,
  COALESCE((SELECT array_agg(w.code ORDER BY w.code) FROM org_fueling_warnings w WHERE w.org_id=f.org_id AND w.fueling_id=f.id AND w.revision=f.revision),'{}')::text[] AS warnings,
- COALESCE((SELECT r.state FROM org_fueling_review_entries r WHERE r.org_id=f.org_id AND r.fueling_id=f.id ORDER BY r.sequence DESC LIMIT 1),'')::text AS review_entry_state
+ COALESCE((SELECT r.state FROM org_fueling_review_entries r WHERE r.org_id=f.org_id AND r.fueling_id=f.id AND r.sequence=1),'')::text AS review_entry_state
 FROM org_fuelings f WHERE f.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND f.id=CAST(sqlc.arg(id)::text AS uuid);
 
 -- name: FuelingReviewStateByReading :many
 -- EMP-METER-004 (B-BR-EMP-290): the review state of the fueling that carries a reading.
-SELECT review_state FROM org_fuelings WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND reading_id=CAST(sqlc.arg(reading_id)::text AS uuid);
+SELECT (SELECT r.state FROM org_fueling_review_entries r WHERE (r.org_id,r.fueling_id)=(f.org_id,f.id)
+ ORDER BY r.sequence DESC LIMIT 1)::text AS review_state
+FROM org_fuelings f WHERE f.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND f.reading_id=CAST(sqlc.arg(reading_id)::text AS uuid);
 
 -- name: FuelingDocumentAuthor :one
 -- EMP-FUEL-011 (EDR-297): the authoring membership of one stored fueling, the

@@ -858,12 +858,18 @@ VALUES($1,$2,'DIRECT',$2,1,$3,$4,$5,$6,$7,$8,'TOLL',1250,1250,'EMPLOYEE',clock_t
 		t.Fatal("insert accepted without an organization setting", err)
 	}
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
-	// EMP-EXP-004 (000257): org_document_links references org_expenses, so TRUNCATE ... CASCADE also reaches it
-	// (it keeps its own retained guard); grant it too so only the guards can refuse.
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_expenses,org_document_links TO "+role); err != nil {
+	// Document links (000257) and review entries (000310) reference
+	// expenses. Grant every CASCADE target in this disposable fixture to
+	// exercise each append-only trigger independently of runtime grants.
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_expenses,org_document_links,org_expense_review_entries TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	for _, statement := range []string{`UPDATE org_expenses SET company_centavos=0`, `UPDATE org_expenses SET review_state='SUBMITTED'`, `DELETE FROM org_expenses`, `TRUNCATE org_expenses CASCADE`} {
+	// The 000312 link also references org_expenses. This disposable role
+	// needs TRUNCATE on the dependent table to reach the retention guard.
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_trip_cost_links TO "+role); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{`UPDATE org_expenses SET company_centavos=0`, `UPDATE org_expenses SET review_state='SUBMITTED'`, `DELETE FROM org_expenses`, `TRUNCATE org_expenses CASCADE`, `UPDATE org_expense_review_entries SET reason='changed'`, `DELETE FROM org_expense_review_entries`, `TRUNCATE org_expense_review_entries`} {
 		if code := sqlState(t, x.legalFixtureState, x.scope, statement); code != "55000" {
 			t.Fatal("expense history accepted ordinary maintenance", statement, code)
 		}

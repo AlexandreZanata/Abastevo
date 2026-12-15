@@ -25,6 +25,13 @@ func TestEnterpriseSyncComponents(t *testing.T) {
 		"/v1/orgs/{org_id}/sync/reviews/meter-readings/list":                     false,
 		"/v1/orgs/{org_id}/sync/reviews/meter-readings/{review_item_id}/read":    false,
 		"/v1/orgs/{org_id}/sync/reviews/meter-readings/{review_item_id}/resolve": false,
+		// B-BR-EMP-637: the two held cost queues of the same mechanism.
+		"/v1/orgs/{org_id}/sync/reviews/fuelings/list":                     false,
+		"/v1/orgs/{org_id}/sync/reviews/fuelings/{review_item_id}/read":    false,
+		"/v1/orgs/{org_id}/sync/reviews/fuelings/{review_item_id}/resolve": false,
+		"/v1/orgs/{org_id}/sync/reviews/expenses/list":                     false,
+		"/v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/read":    false,
+		"/v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/resolve": false,
 		// EMP-TRIP-007: the trip conflict queue of the same mechanism.
 		"/v1/orgs/{org_id}/sync/reviews/trips/list":                     false,
 		"/v1/orgs/{org_id}/sync/reviews/trips/{review_item_id}/read":    false,

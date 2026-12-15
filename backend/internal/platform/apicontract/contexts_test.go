@@ -2,8 +2,53 @@ package apicontract
 
 import (
 	"net/http"
+	"slices"
 	"testing"
+	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 )
+
+// Every hint the server can return must be declared: the composed PostGIS
+// walk checks one member, and a new permission is easy to forget here.
+func TestAccountContextContractDeclaresEveryPermissionHint(t *testing.T) {
+	document, _ := companyRoutes(t)
+	view := document.Components.Schemas["EnterpriseAccountContextView"].Value.Properties["permissions"].Value
+	const org, member = "7b0e2a54-0000-4000-8000-000000000001", "7b0e2a54-0000-4000-8000-000000000601"
+	id, err := kernel.ParseOrgID(org)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := kernel.NewOrgScope(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	seen := map[string]bool{}
+	for _, role := range domain.SystemCatalog().Roles() {
+		for scopeType, target := range map[domain.ScopeType]string{domain.OrgScope: org, domain.SelfScope: member} {
+			assignment, err := domain.RehydrateAssignment(scope, domain.AssignmentSnapshot{OrgID: id, ID: "7b0e2a54-0000-4000-8000-000000000701",
+				MembershipID: member, AssignedBy: member, Role: role.Key, Scope: scopeType, TargetID: target, ValidFrom: now.Add(-time.Hour), Revision: 1, Reason: "synthetic contract"})
+			if err != nil {
+				continue
+			}
+			hints, _, err := domain.ContextHints(scope, member, []domain.Assignment{assignment}, now, true)
+			if err != nil {
+				t.Fatal(role.Key, err)
+			}
+			for _, hint := range hints {
+				seen[string(hint)] = true
+				if !slices.Contains(view.Items.Value.Enum, any(string(hint))) {
+					t.Errorf("%s can receive undeclared permission %s", role.Key, hint)
+				}
+			}
+		}
+	}
+	if len(seen) < 40 || view.MaxItems == nil || int(*view.MaxItems) != len(view.Items.Value.Enum) {
+		t.Fatal("incomplete permission contract", len(seen), view.MaxItems, len(view.Items.Value.Enum))
+	}
+}
 
 func TestAccountContextContractsRequireOwnAccountEntry(t *testing.T) {
 	document, router := companyRoutes(t)

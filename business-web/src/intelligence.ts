@@ -1,5 +1,7 @@
 import { ApiError, type CompanyTransport } from './api.js';
-import { type Authority, record } from './model.js';
+import { stockTanks } from './stock.js';
+import { FleetApi } from './fleet.js';
+import { type Authority, isUuid, record } from './model.js';
 
 function intelErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
@@ -34,6 +36,10 @@ export interface KpiValueItem {
   unit: string;
   sampleSmall: boolean;
   insufficiencyReason: string;
+  approvedCount: number;
+  excludedCount: number;
+  pendingCount: number;
+  pendingCentavos?: string;
 }
 
 export interface FindingItem {
@@ -78,6 +84,7 @@ export interface WorkOrderItem {
 }
 
 export interface StockTankItem {
+  state: 'ACTIVE' | 'ARCHIVED';
   id: string;
   name: string;
   product: string;
@@ -95,8 +102,47 @@ export interface ConsolidationGrantItem {
   revision: number;
 }
 
+const ACTIVATION_FIELDS = [
+  'invitations_issued', 'invitations_accepted', 'missions_created', 'missions_completed',
+  'seconds_to_first_completed_mission', 'sync_accepted', 'sync_rejected', 'sync_sent_to_review', 'sync_pending_review',
+] as const;
+export type Activation = Partial<Record<typeof ACTIVATION_FIELDS[number], number>>;
+interface Overview { values: KpiValueItem[]; activation?: Activation }
+
+function parseActivation(raw: unknown, dimension: string): Activation | undefined {
+  if (raw === undefined) return undefined;
+  if (dimension !== 'ORG') throw new ApiError('unavailable');
+  const source = record(raw), result: Activation = {};
+  for (const key of ACTIVATION_FIELDS) {
+    if (!(key in source)) continue;
+    const value = source[key];
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new ApiError('unavailable');
+    result[key] = value;
+  }
+  const validCounts = (completed?: number, total?: number): boolean =>
+    completed === undefined ? total === undefined : total !== undefined && completed <= total;
+  const sync = [result.sync_accepted, result.sync_sent_to_review, result.sync_rejected].filter(n => n !== undefined);
+  if (!Object.keys(result).length || !validCounts(result.invitations_accepted, result.invitations_issued) ||
+      !validCounts(result.missions_completed, result.missions_created) ||
+      (result.seconds_to_first_completed_mission !== undefined && !result.missions_completed) ||
+      (sync.length !== 0 && sync.length !== 3) ||
+      (result.sync_pending_review !== undefined && (result.sync_sent_to_review === undefined || result.sync_pending_review > result.sync_sent_to_review))) {
+    throw new ApiError('unavailable');
+  }
+  return result;
+}
+
+interface Choice { id: string; name: string }
+export function allowedDimension(auth: Authority | null, dimension: string): boolean {
+  const permissions = auth?.permissions ?? [];
+  return permissions.includes('kpi.dashboard.read') && (dimension === 'ORG' ||
+    dimension === 'UNIT' && permissions.includes('org.structure.manage') ||
+    dimension === 'ASSET' && permissions.includes('fleet.asset.read'));
+}
+
 export interface IntelligenceSource {
-  kpiOverview(orgId: string, dimension: string, includePending: boolean): Promise<{ values: KpiValueItem[] }>;
+  targets(orgId: string, dimension: string, cursor: string, signal: AbortSignal, activeOnly?: boolean): Promise<{items: Choice[]; nextCursor: string}>;
+  kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId?: string, signal?: AbortSignal): Promise<Overview>;
   listFindings(orgId: string): Promise<{ findings: FindingItem[] }>;
   decideFinding(orgId: string, payload: Record<string, unknown>): Promise<void>;
   listAudit(orgId: string): Promise<{ events: AuditEventItem[] }>;
@@ -105,7 +151,8 @@ export interface IntelligenceSource {
   saveWorkOrder(orgId: string, payload: Record<string, unknown>): Promise<void>;
   listTanks(orgId: string): Promise<{ tanks: StockTankItem[] }>;
   saveTank(orgId: string, payload: Record<string, unknown>): Promise<void>;
-  recordMovement(orgId: string, payload: Record<string, unknown>): Promise<void>;
+  movements(orgId:string, tank:string, signal?:AbortSignal):Promise<Record<string, unknown>>;
+  recordMovement(orgId:string, payload:Record<string, unknown>, signal?:AbortSignal):Promise<Record<string, unknown>>;
   listConsolidation(orgId: string): Promise<{ grants: ConsolidationGrantItem[] }>;
 }
 
@@ -131,7 +178,11 @@ export interface IntelligenceState {
   phase: 'closed' | 'idle' | 'loading' | 'ready' | 'failed';
   authority: Authority | null;
   dimension: string;
+  dimensionId: string;
+  targets: Choice[];
+  nextCursor: string;
   includePending: boolean;
+  activation?: Activation;
   kpis: KpiValueItem[];
   findings: FindingItem[];
   auditEvents: AuditEventItem[];
@@ -146,7 +197,7 @@ export interface IntelligenceState {
   message: string;
 }
 const initialIntelligence = (): IntelligenceState => ({
-  phase: 'closed', authority: null, dimension: 'ORG', includePending: false,
+  phase: 'closed', authority: null, dimension: 'ORG', dimensionId: '', targets: [], nextCursor: '', includePending: false,
   kpis: [], findings: [], auditEvents: [], plans: [], complianceCount: 0,
   workOrders: [], tanks: [], grants: [], loaded: [], failed: [], message: '',
 });
@@ -154,24 +205,51 @@ const initialIntelligence = (): IntelligenceState => ({
 export class IntelligenceApi implements IntelligenceSource {
   constructor(private readonly api: CompanyTransport) {}
 
-  async kpiOverview(orgId: string, dimension: string, includePending: boolean): Promise<{ values: KpiValueItem[] }> {
-    const res = await this.api.privatePost(`/v1/orgs/${orgId}/intelligence/kpis/overview`, { dimension, include_pending: includePending });
-    const ov = record(res.overview) ?? {};
-    const raw = Array.isArray(ov.values) ? ov.values : [];
-    return {
-      values: raw.map((item) => {
-        const r = record(item) ?? {};
-        return {
-          indicatorId: String(r.indicator_id ?? ''),
-          namePt: String(r.name_pt ?? ''),
-          status: String(r.status ?? ''),
-          displayValue: String(r.display_value ?? ''),
-          unit: String(r.unit ?? ''),
-          sampleSmall: Boolean(r.sample_small),
-          insufficiencyReason: String(r.insufficiency_reason ?? ''),
-        };
-      }),
+  async targets(org: string, dimension: string, cursor: string, signal: AbortSignal, activeOnly = false) {
+    const fleet = new FleetApi(this.api);
+    if (dimension === 'UNIT') {
+      const page = await fleet.units(org, cursor, signal);
+      return { ...page, items: page.items.map(u => ({id: u.id, name: [u.name, u.code].filter(Boolean).join(' · ')})) };
+    }
+    if (dimension !== 'ASSET') throw new ApiError('invalid');
+    const page = await fleet.assets(org, activeOnly ? 'ACTIVE' : '', cursor, signal);
+    return { ...page, items: page.items.map(a => ({id: a.id, name: [a.name, a.fleet_number, a.plate].filter(Boolean).join(' · ')})) };
+  }
+
+  async kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId = '', signal?: AbortSignal): Promise<Overview> {
+    if (dimension === 'ORG' ? dimensionId !== '' : !['UNIT','ASSET'].includes(dimension) || !isUuid(dimensionId)) {
+      throw new ApiError('invalid');
+    }
+    const res = await this.api.privatePost(`/v1/orgs/${orgId}/intelligence/kpis/overview`, {
+      dimension, include_pending: includePending, ...(dimensionId && {dimension_id: dimensionId}),
+    }, signal);
+    const ov = record(res.overview);
+    if (res.data_mode !== 'SYNTHETIC' || ov.dimension !== dimension || (ov.dimension_id ?? '') !== dimensionId || ov.include_pending !== includePending ||
+        !Array.isArray(ov.values)) throw new ApiError('unavailable');
+    const identifiers = new Set<string>();
+    const count = (value: unknown): number => {
+      if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new ApiError('unavailable');
+      return value;
     };
+    const values = ov.values.map(item => {
+      const r = record(item);
+      if (typeof r.indicator_id !== 'string' || !/^IND-\d{3}$/.test(r.indicator_id) || identifiers.has(r.indicator_id) ||
+          typeof r.name_pt !== 'string' || !r.name_pt.trim() || typeof r.unit !== 'string' ||
+          typeof r.sample_small !== 'boolean' || (r.status !== 'COMPUTED' && r.status !== 'INSUFFICIENT_DATA')) throw new ApiError('unavailable');
+      identifiers.add(r.indicator_id);
+      const display = r.display_value ?? '', reason = r.insufficiency_reason ?? '';
+      if (typeof display !== 'string' || typeof reason !== 'string' ||
+          (r.status === 'COMPUTED' ? !/^-?\d{1,19}(?:\.\d+)?$/.test(display) : !reason) ||
+          (r.unit.startsWith('centavos') && display.includes('.'))) throw new ApiError('unavailable');
+      const pending = r.pending_centavos;
+      if (pending !== undefined && (typeof pending !== 'string' || !/^\d{1,19}$/.test(pending) || r.unit !== 'centavos')) {
+        throw new ApiError('unavailable');
+      }
+      return { indicatorId: r.indicator_id, namePt: r.name_pt, status: r.status, displayValue: display,
+        unit: r.unit, sampleSmall: r.sample_small, insufficiencyReason: reason, approvedCount: count(r.approved_count),
+        pendingCount: count(r.pending_count), pendingCentavos: pending, excludedCount: count(r.excluded_count) };
+    });
+    return { values, activation: parseActivation(ov.activation, dimension) };
   }
 
   async listFindings(orgId: string): Promise<{ findings: FindingItem[] }> {
@@ -263,29 +341,20 @@ export class IntelligenceApi implements IntelligenceSource {
 
   async listTanks(orgId: string): Promise<{ tanks: StockTankItem[] }> {
     const res = await this.api.privatePost(`/v1/orgs/${orgId}/stock/tanks/list`, {});
-    const raw = Array.isArray(res.tanks) ? res.tanks : [];
-    return {
-      tanks: raw.map((item) => {
-        const r = record(item) ?? {};
-        return {
-          id: String(r.id ?? ''),
-          name: String(r.name ?? ''),
-          product: String(r.product ?? ''),
-          unit: String(r.unit ?? ''),
-          quantityMilli: Number(r.quantity_milli ?? 0),
-          valueCentavos: Number(r.value_centavos ?? 0),
-          allowNegative: Boolean(r.allow_negative),
-        };
-      }),
-    };
+    return {tanks:stockTanks(res)};
+  }
+
+  movements(orgId:string, tank:string, signal?:AbortSignal) {
+    if (!isUuid(tank)) throw new ApiError('invalid');
+    return this.api.privatePost(`/v1/orgs/${orgId}/stock/movements/list`, {tank_id:tank}, signal);
   }
 
   async saveTank(orgId: string, payload: Record<string, unknown>): Promise<void> {
     await this.api.privatePost(`/v1/orgs/${orgId}/stock/tanks/save`, payload);
   }
 
-  async recordMovement(orgId: string, payload: Record<string, unknown>): Promise<void> {
-    await this.api.privatePost(`/v1/orgs/${orgId}/stock/movements/record`, payload);
+  recordMovement(orgId:string, payload:Record<string, unknown>, signal?:AbortSignal) {
+    return this.api.privatePost(`/v1/orgs/${orgId}/stock/movements/record`, payload, signal);
   }
 
   async listConsolidation(orgId: string): Promise<{ grants: ConsolidationGrantItem[] }> {
@@ -309,6 +378,13 @@ export class IntelligenceApi implements IntelligenceSource {
 export class IntelligenceController {
   state: IntelligenceState = initialIntelligence();
   #generation = 0;
+  #readScope = new AbortController();
+
+  #cancel(): void {
+    this.#generation++;
+    this.#readScope.abort();
+    this.#readScope = new AbortController();
+  }
 
   constructor(
     private readonly source: IntelligenceSource,
@@ -319,7 +395,7 @@ export class IntelligenceController {
   // Without a hint for any section the panel stays closed with an explanation
   // and sends nothing; the server would refuse the reads anyway.
   select(authority: Authority): void {
-    this.#generation++;
+    this.#cancel();
     if (intelligenceAccess(authority).sections.length === 0) {
       this.state = { ...initialIntelligence(), message: INTELLIGENCE_NO_ACCESS };
       this.onRender(this.state);
@@ -330,20 +406,64 @@ export class IntelligenceController {
   }
 
   clear(): void {
-    this.#generation++;
+    this.#cancel();
     this.state = initialIntelligence();
     this.onRender(this.state);
   }
 
-  setFilters(dimension: string, includePending: boolean): void {
-    if (!this.state.authority) return;
-    this.state = { ...this.state, dimension, includePending };
+  setFilters(dimension: string, includePending: boolean, dimensionId = ''): void {
+    if (!allowedDimension(this.state.authority, dimension)) return;
+    const changed = this.state.dimension !== dimension;
+    if (dimensionId && (changed || !this.state.targets.some(t => t.id === dimensionId))) return;
+    this.#cancel();
+    this.state = { ...this.state, dimension, dimensionId, includePending, kpis: [], activation: undefined,
+      loaded: this.state.loaded.filter(key => key !== 'kpis'), failed: this.state.failed.filter(key => key !== 'kpis'),
+      ...(changed && { targets: [], nextCursor: '' }) };
+    if (dimension !== 'ORG' && !dimensionId) {
+      if (!this.state.targets.length) { void this.#choices(''); return; }
+      this.state = { ...this.state, phase: 'ready', message: 'Escolha uma opção para consultar os indicadores.' };
+      this.onRender(this.state);
+      return;
+    }
     void this.refresh();
+  }
+
+  async moreTargets(): Promise<void> {
+    if (this.state.nextCursor && this.state.phase !== 'loading') await this.#choices(this.state.nextCursor);
+  }
+
+  async #choices(cursor: string): Promise<void> {
+    const { authority, dimension } = this.state;
+    if (!authority || dimension === 'ORG' || !allowedDimension(authority, dimension)) return;
+    const generation = this.#generation;
+    this.state = { ...this.state, phase: 'loading', message: 'Carregando opções…' };
+    this.onRender(this.state);
+    try {
+      const page = await this.source.targets(authority.organization.id, dimension, cursor, this.#readScope.signal);
+      if (generation !== this.#generation) return;
+      const targets = [...(cursor ? this.state.targets : []), ...page.items];
+      if (new Set(targets.map(t => t.id)).size !== targets.length) throw new ApiError('unavailable');
+      this.state = { ...this.state, phase: 'ready', targets, nextCursor: page.nextCursor,
+        message: targets.length ? 'Opções atualizadas.' : 'Nenhuma opção disponível neste recorte.' };
+    } catch (err) {
+      if (generation !== this.#generation) return;
+      if (err instanceof ApiError && err.kind === 'unauthenticated' && this.sessionLost) {
+        this.sessionLost(intelErrorMessage(err));
+        return;
+      }
+      this.state = { ...this.state, phase: 'failed', message: intelErrorMessage(err) };
+    }
+    this.onRender(this.state);
   }
 
   async #read(section: IntelligenceSection, orgId: string, next: IntelligenceState): Promise<void> {
     switch (section) {
-      case 'kpis': next.kpis = (await this.source.kpiOverview(orgId, next.dimension, next.includePending)).values; return;
+      case 'kpis': {
+        const result = await this.source.kpiOverview(orgId, next.dimension, next.includePending, next.dimensionId, this.#readScope.signal);
+        next.kpis = result.values;
+        next.activation = result.activation;
+        return;
+      }
       case 'findings': next.findings = (await this.source.listFindings(orgId)).findings; return;
       case 'audit': next.auditEvents = (await this.source.listAudit(orgId)).events; return;
       case 'plans': { const res = await this.source.listPlans(orgId); next.plans = res.plans; next.complianceCount = res.compliance.length; return; }
@@ -359,7 +479,9 @@ export class IntelligenceController {
     const auth = this.state.authority;
     if (!auth) return;
     const generation = this.#generation;
-    const sections = intelligenceAccess(auth).sections;
+    const choosing = this.state.dimension !== 'ORG' && !this.state.dimensionId;
+    if (choosing && !this.state.targets.length && !done) { await this.#choices(''); return; }
+    const sections = intelligenceAccess(auth).sections.filter(key => key !== 'kpis' || !choosing);
     this.state = { ...this.state, phase: 'loading', message: 'Carregando indicadores e controles de gestão…' };
     this.onRender(this.state);
     const next: IntelligenceState = { ...this.state };
@@ -381,7 +503,7 @@ export class IntelligenceController {
       }
     }
     for (const section of failed) {
-      if (section === 'kpis') next.kpis = [];
+      if (section === 'kpis') { next.kpis = []; next.activation = undefined; }
       if (section === 'findings') next.findings = [];
       if (section === 'audit') next.auditEvents = [];
       if (section === 'plans') { next.plans = []; next.complianceCount = 0; }
@@ -432,14 +554,6 @@ export class IntelligenceController {
   async createTank(operationId: string, name: string, product: string, unit: string, capacityMilli: number): Promise<void> {
     await this.#command('Salvando tanque interno…', 'Tanque interno salvo.',
       orgId => this.source.saveTank(orgId, { schema_version: 1, operation_id: operationId, name, product, unit, capacity_milli: capacityMilli }));
-  }
-
-  async receiveStock(operationId: string, tankId: string, product: string, unit: string, quantityMilli: number, amountCentavos: number): Promise<void> {
-    await this.#command('Registrando entrada em tanque…', 'Entrada em tanque registrada.',
-      orgId => this.source.recordMovement(orgId, {
-        schema_version: 1, operation_id: operationId, tank_id: tankId, kind: 'RECEIPT',
-        product, unit, quantity_milli: quantityMilli, amount_centavos: amountCentavos,
-      }));
   }
 
   async createWorkOrder(operationId: string, assetId: string, kind: string, description: string): Promise<void> {

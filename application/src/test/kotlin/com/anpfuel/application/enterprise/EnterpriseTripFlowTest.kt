@@ -138,7 +138,7 @@ internal class TripFlowFixture(val disk: TripDisk = TripDisk(), val server: Trip
         EnterpriseOperationDelivery(operations.map(server::answer))
     }, EnterpriseQueueRegistry(*EnterpriseTripProducers.all(hints)), clock, { 0 })
     val service = EnterpriseTripService(source, queueService::save, store, hints, clock, { ZoneId.of("America/Cuiaba") }, { wall }, { tid(nonce++) })
-    fun flow() = TripFlow(source, service, fence) { account, partition -> queueService.dispatch(account, partition) }
+    fun flow(reviews: TripAuthorReviewGateway? = null) = TripFlow(source, service, fence, reviews = reviews) { account, partition -> queueService.dispatch(account, partition) }
 
     val meter = ReferenceMeter(tid(60), ReferenceMeterKind.ODOMETER, null, tid(61), Instant.parse("2026-11-01T00:00:00Z"))
     fun choice(asset: Int = 70, org: EnterpriseContextSummary = a) = EnterpriseAssetChoice(org.partition.organizationId, tid(asset), 3,
@@ -197,6 +197,86 @@ class EnterpriseTripFlowTest {
         assertEquals(5, f.server.delivered.size); assertEquals(5, f.server.delivered.distinct().size)
         flow.sendNow(f.fence.epoch, flow.state.value.generation)
         assertEquals(5, f.server.delivered.size, "an accepted record is never sent again")
+    }
+
+    @Test fun `a returned trip keeps its receipts and survives loss, replay and process restart without resubmitting twice`() = runTest {
+        val f = TripFlowFixture()
+        var offline = false
+        var count = 0
+        val gateway = TripAuthorReviewGateway { context, id ->
+            assertEquals(f.a, context)
+            count++
+            if (offline) EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
+            else EnterpriseAccessResult.Ok(TripAuthorReview(id, TripReviewState.RETURNED, 1, 3, "Conferir despesa", Instant.EPOCH))
+        }
+        val flow = f.flow(gateway)
+        f.recordWholeTrip(flow)
+        val id = flow.state.value.trips.single().trip.tripId
+        fun version() = flow.state.value.generation
+        flow.openTrip(id, f.fence.epoch, version())
+        flow.review(id, null, f.fence.epoch, version())
+        assertEquals(0, count, "a local save is not an approval")
+        flow.sendNow(f.fence.epoch, version())
+        val original = f.entries().toMap()
+        flow.review(id, null, f.fence.epoch, version())
+        assertEquals("Conferir despesa", flow.state.value.authorReview?.reason)
+        assertFalse(flow.state.value.authorReview.toString().contains("Conferir"))
+        offline = true
+        flow.review(id, 1L, f.fence.epoch, version())
+        assertNull(flow.state.value.authorReview)
+        assertEquals(EnterpriseAccessError.UNAVAILABLE, flow.state.value.reviewFailed)
+        assertEquals(original, f.entries())
+        offline = false
+        flow.review(id, null, f.fence.epoch, version())
+        val tap = version()
+        flow.review(id, 1L, f.fence.epoch, tap)
+        flow.review(id, 1L, f.fence.epoch, tap)
+        assertNull(flow.state.value.authorReview)
+        assertEquals(6, f.entries().size)
+        assertTrue(original.all { (key, value) -> f.entries()[key] === value })
+        val resubmitted = flow.state.value.openTrip!!.submission!!
+        assertEquals(1L, (resubmitted.fact as TripOperationFact.Submit).revision)
+        assertTrue(resubmitted.fact.dependsOn.isEmpty(), "the finish is already confirmed")
+        assertEquals(EnterpriseSyncStatus.SAVED_ON_DEVICE, resubmitted.sync)
+        flow.close()
+        val next = f.flow(gateway)
+        next.open(f.a, f.fence.epoch)
+        next.sendNow(f.fence.epoch, next.state.value.generation)
+        next.openTrip(id, f.fence.epoch, next.state.value.generation)
+        next.review(id, null, f.fence.epoch, next.state.value.generation)
+        assertNull(next.state.value.authorReview, "the old return must not reopen the same revision")
+        assertEquals(6, f.server.delivered.distinct().size)
+    }
+
+    @Test fun `a changed decision or a context switch during a review cannot queue a new operation or expose the old reason`() = runTest {
+        val f = TripFlowFixture()
+        lateinit var flow: TripFlow
+        var response = TripReviewState.RETURNED
+        var switch = false
+        flow = f.flow(TripAuthorReviewGateway { _, id ->
+            if (switch) flow.open(f.b, f.fence.epoch)
+            val returned = response == TripReviewState.RETURNED
+            val sequence = if (returned) 3L else 6L
+            EnterpriseAccessResult.Ok(TripAuthorReview(id, response, 1L, sequence,
+                if (returned) "Conferir" else "", Instant.EPOCH))
+        })
+        f.recordWholeTrip(flow)
+        val id = flow.state.value.trips.single().trip.tripId
+        fun generation() = flow.state.value.generation
+        flow.sendNow(f.fence.epoch, generation())
+        flow.openTrip(id, f.fence.epoch, generation())
+        flow.review(id, null, f.fence.epoch, generation())
+        response = TripReviewState.APPROVED
+        flow.review(id, 1, f.fence.epoch, generation())
+        assertEquals(TripReviewState.APPROVED, flow.state.value.authorReview?.state)
+        assertEquals(5, f.entries().size)
+        switch = true
+        response = TripReviewState.RETURNED
+        flow.review(id, null, f.fence.epoch, generation())
+        assertEquals(f.b, flow.state.value.context)
+        assertNull(flow.state.value.authorReview)
+        assertNull(flow.state.value.openTripId)
+        assertTrue(f.entries(f.b.partition).isEmpty())
     }
 
     @Test fun `a held start shows needs review with its code while its children wait`() = runTest {

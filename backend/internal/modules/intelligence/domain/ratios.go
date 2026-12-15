@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 )
 
@@ -69,12 +70,25 @@ func roundHalfUpBig(num, den *big.Int) int64 {
 	return new(big.Int).Quo(new(big.Int).Add(num, half), den).Int64()
 }
 
+// A bounded output keeps a large exact intermediate from wrapping around
+// when converted to cents per kilometre or hour.
+func costPerUnit(cents, scale, usage int64) (int64, bool) {
+	scaled := new(big.Int).Mul(big.NewInt(cents), big.NewInt(scale))
+	scaled.Add(scaled, big.NewInt(usage/2))
+	rounded := scaled.Quo(scaled, big.NewInt(usage))
+	if !rounded.IsInt64() {
+		return 0, false
+	}
+	return rounded.Int64(), true
+}
+
 // ComputeDistanceConsumption evaluates IND-003, IND-004, IND-006 using ratio-of-sums.
 func ComputeDistanceConsumption(intervals []RatioInterval) ConsumptionSummary {
 	if len(intervals) == 0 {
 		return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonNoClosedInterval}
 	}
 	var sumDist, sumQty, sumCost int64
+	var included int
 	products := map[string]bool{}
 	for _, iv := range intervals {
 		if iv.Product == "CNG" {
@@ -83,6 +97,10 @@ func ComputeDistanceConsumption(intervals []RatioInterval) ConsumptionSummary {
 		if iv.DistanceM <= 0 || iv.QuantityMilli <= 0 {
 			continue
 		}
+		if iv.CostCentavos < 0 || sumDist > math.MaxInt64-iv.DistanceM || sumQty > math.MaxInt64-iv.QuantityMilli || sumCost > math.MaxInt64-iv.CostCentavos {
+			return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonMethodUnsupported}
+		}
+		included++
 		products[iv.Product] = true
 		sumDist += iv.DistanceM
 		sumQty += iv.QuantityMilli
@@ -95,6 +113,10 @@ func ComputeDistanceConsumption(intervals []RatioInterval) ConsumptionSummary {
 		return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonNoClosedInterval}
 	}
 	kmPerUnitRat := new(big.Rat).SetFrac64(sumDist, sumQty).RatString()
+	cost, ok := costPerUnit(sumCost, 1000, sumDist)
+	if !ok {
+		return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonMethodUnsupported}
+	}
 	return ConsumptionSummary{
 		Status:            "COMPUTED",
 		DistanceM:         sumDist,
@@ -103,9 +125,9 @@ func ComputeDistanceConsumption(intervals []RatioInterval) ConsumptionSummary {
 		KmPerUnitRat:      kmPerUnitRat,
 		KmPerUnit2DP:      formatScaled2DP(sumDist, 1, sumQty),
 		LitresPer100Km2DP: formatScaled2DP(sumQty, 100, sumDist),
-		CentsPerKmRounded: roundHalfUpBig(new(big.Int).Mul(big.NewInt(sumCost), big.NewInt(1000)), big.NewInt(sumDist)),
-		SampleCount:       len(intervals),
-		SmallSample:       len(intervals) < 3,
+		CentsPerKmRounded: cost,
+		SampleCount:       included,
+		SmallSample:       included < 3,
 	}
 }
 
@@ -115,10 +137,19 @@ func ComputeHourConsumption(intervals []RatioInterval) ConsumptionSummary {
 		return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonNoHourBasis}
 	}
 	var sumSec, sumQty, sumCost int64
+	var product string
+	var included int
 	for _, iv := range intervals {
 		if iv.HourSeconds <= 0 || iv.QuantityMilli <= 0 {
 			continue
 		}
+		if included == 0 {
+			product = iv.Product
+		}
+		if product == "CNG" || iv.Product != product || iv.CostCentavos < 0 || sumSec > math.MaxInt64-iv.HourSeconds || sumQty > math.MaxInt64-iv.QuantityMilli || sumCost > math.MaxInt64-iv.CostCentavos {
+			return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonMethodUnsupported}
+		}
+		included++
 		sumSec += iv.HourSeconds
 		sumQty += iv.QuantityMilli
 		sumCost += iv.CostCentavos
@@ -130,8 +161,10 @@ func ComputeHourConsumption(intervals []RatioInterval) ConsumptionSummary {
 	lphNum := new(big.Int).Mul(big.NewInt(sumQty), big.NewInt(3600))
 	lphDen := new(big.Int).Mul(big.NewInt(sumSec), big.NewInt(1000))
 	lphRat := new(big.Rat).SetFrac(lphNum, lphDen)
-	cphNum := new(big.Int).Mul(big.NewInt(sumCost), big.NewInt(3600))
-	cphDen := big.NewInt(sumSec)
+	cost, ok := costPerUnit(sumCost, 3600, sumSec)
+	if !ok {
+		return ConsumptionSummary{Status: "INSUFFICIENT_DATA", Reason: ReasonMethodUnsupported}
+	}
 	return ConsumptionSummary{
 		Status:              "COMPUTED",
 		HourSeconds:         sumSec,
@@ -139,9 +172,9 @@ func ComputeHourConsumption(intervals []RatioInterval) ConsumptionSummary {
 		CostCentavos:        sumCost,
 		LitresPerHourRat:    lphRat.RatString(),
 		LitresPerHour2DP:    formatRatDecimal(lphRat, 2),
-		CentsPerHourRounded: roundHalfUpBig(cphNum, cphDen),
-		SampleCount:         len(intervals),
-		SmallSample:         len(intervals) < 3,
+		CentsPerHourRounded: cost,
+		SampleCount:         included,
+		SmallSample:         included < 3,
 	}
 }
 

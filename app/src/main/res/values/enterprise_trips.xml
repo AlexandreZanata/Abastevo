@@ -56,7 +56,15 @@
     <string name="enterprise_trips_review_awaiting">Review: awaiting approval</string>
     <string name="enterprise_trips_review_needs">Review: the submission needs review</string>
     <string name="enterprise_trips_review_refused">Review: the submission was not accepted</string>
-    <string name="enterprise_trips_review_not_received">The company\'s decision is not received on this device yet.</string>
+    <string name="enterprise_trips_review_not_received">Check online for the company decision.</string>
+    <string name="enterprise_trips_review_approved">Trip approved</string>
+    <string name="enterprise_trips_review_returned">Returned for correction</string>
+    <string name="enterprise_trips_review_rejected">Trip rejected</string>
+    <string name="enterprise_trips_review_checking">Under review</string>
+    <string name="enterprise_trips_review_recorded">Revision %1$d · %2$s</string>
+    <string name="enterprise_trips_review_unavailable">Could not confirm the decision. Check your connection and company access.</string>
+    <string name="enterprise_trips_review_resubmit">Resubmit for review</string>
+    <string name="enterprise_trips_review_refresh">Check company decision</string>
     <string name="enterprise_trips_waiting_start_review">The other records of this trip wait for the company\'s review of its start.</string>
     <string name="enterprise_trips_start_refused_notice">The company did not accept this start. Its other records stay on this device.</string>
     <string name="enterprise_trips_send_now">Send now</string>
@@ -76,4 +84,20 @@
     <string name="enterprise_trips_driver_unknown">Confirm the company again before starting a trip.</string>
     <string name="enterprise_trips_record_status">Sync: %1$s</string>
     <string name="enterprise_trips_reason">Reason: %1$s</string>
+    <string name="enterprise_incident_new">Report a problem</string>
+    <string name="enterprise_incident_damage">Damage</string>
+    <string name="enterprise_incident_breakdown">Breakdown</string>
+    <string name="enterprise_incident_accident">Accident</string>
+    <string name="enterprise_incident_theft">Theft</string>
+    <string name="enterprise_incident_fine">Fine notice</string>
+    <string name="enterprise_incident_other">Other incident</string>
+    <string name="enterprise_incident_privacy">Describe the vehicle only. Leave out names, documents and health information.</string>
+    <string name="enterprise_incident_description">What happened?</string>
+    <string name="enterprise_incident_position">Part of the vehicle (optional)</string>
+    <string name="enterprise_incident_question">Can the vehicle remain in use?</string>
+    <string name="enterprise_incident_yes">Yes</string>
+    <string name="enterprise_incident_no">No</string>
+    <string name="enterprise_incident_save">Save report</string>
+    <string name="enterprise_incident_photo">Add a photo of the problem</string>
+    <string name="enterprise_incident_unavailable">Reports are unavailable. The timeline may be incomplete.</string>
 </resources>

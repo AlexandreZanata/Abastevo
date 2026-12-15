@@ -55,7 +55,7 @@ export function mountDataPanel(doc: Document, browser: Window, api: DataApi, ses
       if (usage.rate) add(usageNode, 'p', `Limite por chave e suas substitutas: ${number.format(BigInt(usage.rate.calls))} chamadas a cada ${number.format(usage.rate.seconds)} s.`);
       if (!usage.enabled) add(usageNode, 'p', 'O acesso à API está suspenso.');
       else if (!usage.rate) add(usageNode, 'p', 'O limite de requisições da API aguarda configuração.');
-    } else if (usage) add(usageNode, 'p', 'Nenhuma franquia de API vigente.');
+    } else if (usage) add(usageNode, 'p', 'Esta empresa ainda não tem acesso à API de dados. Quando o acesso for ativado, as séries e as chaves aparecem aqui.');
     docs.hidden = !usage?.datasets.length;
     datasetList.replaceChildren();
     for (const dataset of usage?.datasets ?? []) {
