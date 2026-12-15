@@ -208,7 +208,9 @@ class CompanyAccessClient(
             awaitCompanyResponse(call).use { response ->
                 // The account-context surface deliberately uses generic denial. It must clear cached
                 // membership hints even if a proxy/server supplies no readable private error body.
-                if (path in CONTEXT_PATHS && response.code in setOf(403, 404)) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+                if (response.code in setOf(403, 404) && (path in CONTEXT_PATHS || path.contains("/expenses/") &&
+                        (path.endsWith("/mine/read") || path.endsWith("/mine/resubmit"))))
+                    return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
                 val content = response.body ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
                 if (content.contentType()?.let { it.type == "application" && it.subtype == "json" } != true ||
                     !response.headers.values("Cache-Control").any { it.split(',').any { directive -> directive.trim().equals("no-store", true) } }

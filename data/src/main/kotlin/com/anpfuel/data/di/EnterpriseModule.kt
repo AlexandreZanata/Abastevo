@@ -36,6 +36,7 @@ import com.anpfuel.application.enterprise.expense.EnterpriseExpenseProducer
 import com.anpfuel.application.enterprise.expense.EnterpriseExpenseService
 import com.anpfuel.application.enterprise.expense.EnterpriseExpenseStore
 import com.anpfuel.application.enterprise.expense.ExpenseFlow
+import com.anpfuel.application.enterprise.expense.ExpenseAuthorReviewGateway
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingProducer
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingService
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingStore
@@ -350,8 +351,8 @@ object EnterpriseModule {
     /** Each visible expense owner is independent, like the fueling owner; its receipts go through EMP-DOC-004. */
     @Provides
     fun expenseFlow(source: EnterpriseQueueSource, service: EnterpriseExpenseService, fence: EnterpriseSessionFence,
-        delivery: EnterpriseQueueService, receipts: EnterpriseReceipts): ExpenseFlow =
-        ExpenseFlow(source, service, fence, receipts) { account, partition -> delivery.dispatch(account, partition) }
+        delivery: EnterpriseQueueService, receipts: EnterpriseReceipts, reviews: ExpenseAuthorReviewGateway): ExpenseFlow =
+        ExpenseFlow(source, service, fence, receipts, reviews) { account, partition -> delivery.dispatch(account, partition) }
 
     /** The sealed tracking book, its trip book and the entries they name, never a plaintext table (EDR-322). */
     @Provides

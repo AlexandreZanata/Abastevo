@@ -383,8 +383,16 @@ Acceptance of that resubmission advances to revision 2 and sequence 4. An approv
 is shown only after a fresh lookup. A lost connection after saving leaves the operation available for normal retry.
 The sealed trip index preserves each submission and receipt reference across process death.
 
-The current trip action resubmits an existing record. The wider target below still covers editing fields,
-offline review lookup, other record types, notifications and the home list of returned items.
+**Direct expenses.** An accepted expense opens with its first submitted amounts and receipt status. The
+author can check the current company decision while online. A return shows the reason, category, payer,
+paid amount and company share from that revision. “Reenviar para revisão” rechecks the latest decision
+before sending the edited values. It keeps the original expense, asset and receipt, and the server adds
+the next revision. The device never treats a correction as approval. A retry in the same open detail
+uses the same command identifier for unchanged input after a lost reply. A newer decision replaces the
+form and asks the author to check it. The view and any unsent edits are withdrawn on a context change.
+
+The trip action resubmits an existing record. The wider target below still covers editing trip fields,
+offline lookup and correction of expenses, other record types, notifications and the home list of returned items.
 
 Screens: [expenses-finance](modules/expenses-finance.md) (my submissions), plus the record's module. Offline (BR-REV-005).
 **Steps.** 1) A notification, or "Returned to me" on the home, opens the record with the reviewer's reason at the top. 2) The author edits the fields or adds the missing receipt. 3) "Reenviar" saves a new version on the device; the review state stays `RETURNED` until the server accepts it. 4) If the record changed meanwhile, it shows "Precisa de revisão" and both versions are kept.

@@ -65,7 +65,11 @@ class EnterpriseExpensePresentationDeviceTest {
         val cache = ReferenceCache.apply(null, request, ReferenceFeedResponse.parse(raw.toByteArray(), request, null), EnterpriseDeviceClock("boot-1", 1_000, System.currentTimeMillis()))
         MyAssetsViewState(generation = 9, epoch = 0, context = context, loaded = true, snapshot = MyAssets.present(cache, EnterpriseDeviceClock("boot-1", 2_000, System.currentTimeMillis())))
     }
-    private class Calls { val saved = mutableListOf<Pair<ExpenseForm, ReceiptDraft?>>(); var sends = 0 }
+    private class Calls {
+        val saved = mutableListOf<Pair<ExpenseForm, ReceiptDraft?>>()
+        val reviews = mutableListOf<Pair<String, ExpenseForm?>>()
+        var sends = 0
+    }
 
     private fun render(initial: ExpenseViewState, connected: Boolean = true): Pair<Calls, (ExpenseViewState) -> Unit> {
         val calls = Calls()
@@ -77,7 +81,8 @@ class EnterpriseExpensePresentationDeviceTest {
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
                 MaterialTheme {
                     ExpensePanel(current, connected, assets, {}, {}, {}, {}, { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
-                        { _, form, draft -> calls.saved += form to draft }, { calls.sends++ })
+                        { _, form, draft -> calls.saved += form to draft }, { calls.sends++ },
+                        onReview = { id, form -> calls.reviews += id to form })
                 }
             }
         }
@@ -107,6 +112,32 @@ class EnterpriseExpensePresentationDeviceTest {
         update(state(ack = ack("REJECTED", "FORBIDDEN")))
         compose.onNodeWithTag("enterprise-expense-review").assertTextEquals("Revisão: não aceita")
         compose.onAllNodesWithText("Aceito pela empresa", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun aReturnShowsTheReasonPrefillsTheCorrectionAndAnApprovalHidesIt() {
+        val accepted = state(ack())
+        val (calls, update) = render(accepted)
+        compose.onNodeWithTag("enterprise-expense-review-refresh").performScrollTo().performClick()
+        assertEquals(id(110), calls.reviews.single().first)
+        assertNull(calls.reviews.single().second)
+        val returned = ExpenseAuthorReview(id(110), id(20), 3, 1, ExpenseReviewState.RETURNED,
+            ExpenseReviewValues("TOLL", "EMPLOYEE", 1250, 1000), "Conferir o valor do pedágio")
+        update(accepted.copy(authorReview = returned))
+        compose.onNodeWithTag("enterprise-expense-review").performScrollTo().assertTextEquals("Devolvida para correção")
+        compose.onNodeWithTag("enterprise-expense-review-reason").assertTextContains(returned.reason, substring = true)
+        compose.onNodeWithTag("enterprise-expense-paid").performScrollTo().assertTextContains("12,50")
+        compose.onNodeWithTag("enterprise-expense-company").performScrollTo().assertTextContains("10,00").performTextReplacement("8,90")
+        compose.onNodeWithTag("enterprise-expense-resubmit").performScrollTo().assertIsEnabled().performClick()
+        val corrected = requireNotNull(calls.reviews.last().second)
+        assertEquals(listOf("TOLL", "12,50", "8,90"), listOf(corrected.category, corrected.paidTotal, corrected.companyAmount))
+        assertEquals(ExpensePayer.EMPLOYEE, corrected.payer)
+        assertTrue(calls.saved.isEmpty() && calls.sends == 0)
+        val acceptedCorrection = returned.afterCorrection(returned.amounts.copy(company = 890))
+        update(accepted.copy(authorReview = acceptedCorrection.copy(sequence = 6, state = ExpenseReviewState.APPROVED)))
+        compose.onNodeWithTag("enterprise-expense-review").performScrollTo().assertTextEquals("Despesa aprovada")
+        compose.onNodeWithTag("enterprise-expense-detail-company").assertTextEquals("Valor para a empresa: R$ 8,90")
+        compose.onNodeWithTag("enterprise-expense-resubmit").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-expense-review-reason").assertDoesNotExist()
     }
 
     @Test fun theFormNeedsEveryFieldSavesExactEntriesAndRefusalsSaveNothing() {

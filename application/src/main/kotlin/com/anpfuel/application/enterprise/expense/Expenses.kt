@@ -15,6 +15,11 @@ import com.anpfuel.domain.enterprise.attachment.AttachmentLocalFailure
 import com.anpfuel.domain.enterprise.attachment.AttachmentTarget
 import com.anpfuel.domain.enterprise.attachment.AttachmentView
 import com.anpfuel.domain.enterprise.document.DocumentTargetKind
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
+import com.anpfuel.domain.enterprise.expense.ExpenseAuthorReview
+import com.anpfuel.domain.enterprise.expense.ExpenseCorrection
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewLine
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewState
 import com.anpfuel.domain.enterprise.expense.ExpenseEnvelope
 import com.anpfuel.domain.enterprise.expense.ExpenseOperationException
 import com.anpfuel.domain.enterprise.expense.ExpenseOperations
@@ -125,6 +130,11 @@ class EnterpriseExpenseService(
     override fun toString(): String = "EnterpriseExpenseService(redacted)"
 }
 
+interface ExpenseAuthorReviewGateway {
+    suspend fun read(context: EnterpriseContextSummary, expenseId: String): EnterpriseAccessResult<ExpenseAuthorReview>
+    suspend fun resubmit(context: EnterpriseContextSummary, request: ExpenseCorrection): EnterpriseAccessResult<Unit>
+}
+
 data class ExpenseViewState(
     val generation: Long = 0,
     val epoch: Long? = null,
@@ -134,6 +144,8 @@ data class ExpenseViewState(
     val loaded: Boolean = false,
     val expenses: List<ExpenseView> = emptyList(),
     val openExpenseId: String? = null,
+    val authorReview: ExpenseAuthorReview? = null,
+    val reviewFailed: EnterpriseAccessError? = null,
     val captureInvalid: Boolean = false,
     /** The latest write failed; nothing was saved (BR-OFFL-002). */
     val saveFailed: Boolean = false,
@@ -163,6 +175,7 @@ class ExpenseFlow(
     private val service: EnterpriseExpenseService,
     private val fence: EnterpriseSessionFence,
     private val receipts: EnterpriseReceipts? = null,
+    private val reviews: ExpenseAuthorReviewGateway? = null,
     private val deliver: suspend (EnterpriseQueueAccountLease, EnterprisePartition) -> Unit,
 ) {
     private val mutable = MutableStateFlow(ExpenseViewState())
@@ -173,6 +186,7 @@ class ExpenseFlow(
     private class Owner(val token: Long, val context: EnterpriseContextSummary, val epoch: Long, val background: Long,
         var account: EnterpriseQueueAccountLease? = null)
     private var owner: Owner? = null
+    private var pendingCorrection: ExpenseCorrection? = null
 
     private fun next(): Long = Math.addExact(serial, 1).also { serial = it }
     private fun viewCurrent(request: Owner): Boolean = synchronized(monitor) {
@@ -186,6 +200,7 @@ class ExpenseFlow(
     }
     private fun clearLocked(error: EnterpriseAccessError? = null) {
         owner = null
+        pendingCorrection = null
         mutable.value = ExpenseViewState(generation = next(), error = error)
     }
     fun withdraw() = synchronized(monitor) { clearLocked() }
@@ -204,7 +219,7 @@ class ExpenseFlow(
             val request = Owner(next(), before.context, before.epoch, before.background, before.account)
             owner = request
             mutable.value = mutable.value.copy(generation = request.token, busy = true, captureInvalid = false, saveFailed = false,
-                lastSaved = null, sendFailed = false, attachmentRefusal = null, receiptNotSaved = false, lastAttached = null)
+                lastSaved = null, sendFailed = false, reviewFailed = null, attachmentRefusal = null, receiptNotSaved = false, lastAttached = null)
             request
         }
     }
@@ -232,6 +247,7 @@ class ExpenseFlow(
             if (owner !== request || !viewCurrent(request)) return
             val open = mutable.value.openExpenseId?.takeIf { id -> expenses.any { it.fact.expenseId == id } }
             mutable.value = mutable.value.copy(busy = false, loaded = true, expenses = expenses, openExpenseId = open, lastSaved = saved,
+                authorReview = mutable.value.authorReview?.takeIf { it.expenseId == open },
                 sendFailed = sendFailed, error = null, unlockRequired = false, unrecoverable = false, attachments = photos ?: emptyMap(),
                 attachmentsUnavailable = receipts?.enabled == true && photos == null, lastAttached = attached, receiptNotSaved = receiptNotSaved,
                 attachmentRefusal = receiptRefusal)
@@ -248,10 +264,10 @@ class ExpenseFlow(
                 failure is ExpenseCaptureInvalid -> current.copy(busy = false, captureInvalid = true)
                 failure is ReceiptSaveRefused -> current.copy(busy = false, attachmentRefusal = failure.failure)
                 failure is EnterpriseUnlockRequired || failure is EnterpriseVaultUnrecoverable -> current.copy(busy = false, loaded = false,
-                    expenses = emptyList(), openExpenseId = null, error = EnterpriseAccessError.UNAVAILABLE,
+                    expenses = emptyList(), openExpenseId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE,
                     unlockRequired = failure is EnterpriseUnlockRequired, unrecoverable = failure is EnterpriseVaultUnrecoverable)
                 write -> current.copy(busy = false, saveFailed = true)
-                else -> current.copy(busy = false, loaded = false, expenses = emptyList(), openExpenseId = null, error = EnterpriseAccessError.UNAVAILABLE)
+                else -> current.copy(busy = false, loaded = false, expenses = emptyList(), openExpenseId = null, authorReview = null, error = EnterpriseAccessError.UNAVAILABLE)
             }
         }
     }
@@ -269,6 +285,7 @@ class ExpenseFlow(
             if (closed || fence.epoch != renderedEpoch) return
             val created = Owner(next(), context, renderedEpoch, fence.backgroundEpoch)
             owner = created
+            pendingCorrection = null
             mutable.value = ExpenseViewState(generation = created.token, epoch = created.epoch, context = context, busy = true)
             created
         }
@@ -332,13 +349,74 @@ class ExpenseFlow(
         }
     }
 
+    /** A correction names the current history sequence and can never create a second expense.
+     * Re-read before a write. A missing reply leaves its identifier available for an identical retry. */
+    suspend fun review(expenseId: String, correction: ExpenseForm?, renderedEpoch: Long, generation: Long) {
+        val gateway = reviews ?: return
+        val screen = mutable.value
+        val open = screen.openExpense?.takeIf { it.fact.expenseId == expenseId && it.review == ExpenseReviewLine.AWAITING_APPROVAL } ?: return
+        val previous = screen.authorReview?.takeIf { it.expenseId == expenseId }
+        if (correction != null && (previous?.state != ExpenseReviewState.RETURNED || screen.context?.offersNewWork != true)) return
+        val request = begin(renderedEpoch, generation) ?: return
+        fun finish(review: ExpenseAuthorReview?, error: EnterpriseAccessError? = null, invalid: Boolean = false) {
+            if (!retained(request)) { invalidateIfStale(); return }
+            synchronized(monitor) {
+                if (!viewCurrent(request)) return
+                val visible = mutable.value.openExpenseId == expenseId
+                if (!visible || review != previous) pendingCorrection = null
+                mutable.value = mutable.value.copy(busy = false, authorReview = review?.takeIf { visible },
+                    reviewFailed = error?.takeIf { visible }, captureInvalid = visible && invalid)
+            }
+        }
+        perform(request, write = false) {
+            account(request)
+            val amounts = if (correction == null) null else try {
+                ExpenseReviewValues(correction.category, correction.payer.name,
+                    requireNotNull(FuelingEntry.money(correction.paidTotal)).toLong(),
+                    requireNotNull(FuelingEntry.money(correction.companyAmount)).toLong())
+            } catch (_: IllegalArgumentException) { finish(previous, invalid = true); return@perform }
+            val answer = try { gateway.read(request.context, expenseId) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) }
+            val original = with(open.fact) { ExpenseReviewValues(category, payer, paidCentavos, companyCentavos) }
+            val current = (answer as? EnterpriseAccessResult.Ok)?.value?.takeIf {
+                it.expenseId == expenseId && it.assetId == open.fact.assetId && (it.revision != 1L || it.amounts == original) &&
+                    (previous == null || it == previous || it.sequence > previous.sequence && it.revision >= previous.revision)
+            }
+            if (current == null) {
+                val error = (answer as? EnterpriseAccessResult.Err)?.error ?: EnterpriseAccessError.UNAVAILABLE
+                finish(previous?.takeIf { error == EnterpriseAccessError.UNAVAILABLE && answer is EnterpriseAccessResult.Err }, error)
+                return@perform
+            }
+            if (amounts == null || current != previous) {
+                finish(current, if (amounts != null) EnterpriseAccessError.CONFLICT else null)
+                return@perform
+            }
+            if (!retained(request)) { invalidateIfStale(); return@perform }
+            val command = synchronized(monitor) {
+                if (!viewCurrent(request) || mutable.value.openExpenseId != expenseId) return@synchronized null
+                pendingCorrection?.takeIf { it.returned == current && it.amounts == amounts }
+                    ?: ExpenseCorrection(java.util.UUID.randomUUID().toString(), current, amounts).also { pendingCorrection = it }
+            }
+            if (command == null) { finish(null); return@perform }
+            val sent = try { gateway.resubmit(request.context, command) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) }
+            when (sent) {
+                is EnterpriseAccessResult.Ok -> finish(current.afterCorrection(amounts))
+                is EnterpriseAccessResult.Err -> finish(current.takeIf { sent.error == EnterpriseAccessError.UNAVAILABLE }, sent.error)
+            }
+        }
+    }
+
     fun openExpense(expenseId: String?, renderedEpoch: Long, generation: Long) {
         invalidateIfStale()
         synchronized(monitor) {
             val current = owner ?: return
             if (closed || current.epoch != renderedEpoch || current.token != generation || fence.epoch != renderedEpoch) return
             if (expenseId != null && mutable.value.expenses.none { it.fact.expenseId == expenseId }) return
-            mutable.value = mutable.value.copy(openExpenseId = expenseId)
+            pendingCorrection = null
+            mutable.value = mutable.value.copy(openExpenseId = expenseId, authorReview = null, reviewFailed = null)
         }
     }
 }

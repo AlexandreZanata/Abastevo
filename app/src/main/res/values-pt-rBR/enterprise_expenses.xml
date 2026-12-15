@@ -53,4 +53,10 @@
     <string name="enterprise_expenses_paid_value">Valor pago: R$ %1$s</string>
     <string name="enterprise_expenses_company_value">Valor para a empresa: R$ %1$s</string>
     <string name="enterprise_expenses_decided_by_company">Só a empresa aprova ou devolve uma despesa; este aparelho nunca faz isso.</string>
+    <string name="enterprise_expenses_review_approved">Despesa aprovada</string>
+    <string name="enterprise_expenses_review_rejected">Despesa rejeitada</string>
+    <string name="enterprise_expenses_review_version">Revisão %1$d</string>
+    <string name="enterprise_expenses_review_correct">Corrigir a despesa</string>
+    <string name="enterprise_expenses_review_original">Estes valores são do primeiro envio. Consulte a decisão da empresa para ver a versão atual.</string>
+    <string name="enterprise_expenses_review_conflict">A despesa mudou. Confira a decisão atual antes de reenviar.</string>
 </resources>

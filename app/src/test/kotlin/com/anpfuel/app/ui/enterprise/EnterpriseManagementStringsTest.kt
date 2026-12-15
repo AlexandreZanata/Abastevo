@@ -31,6 +31,10 @@ class EnterpriseManagementStringsTest {
     fun `all trip decisions and resubmission actions keep their fields in all eight locales`() =
         verify("enterprise_trips.xml")
 
+    @Test
+    fun `all direct expense decisions and correction actions keep their fields in all eight locales`() =
+        verify("enterprise_expenses.xml")
+
     private fun verify(file: String) {
         val base = strings("values", file)
         assertTrue(base.isNotEmpty())

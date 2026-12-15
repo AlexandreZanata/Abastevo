@@ -43,6 +43,14 @@ The browser creates the template and checks the documents through the audited
 content routes. Expect ten accepted operations and no records in the second
 organization for this field day.
 
+For the expense correction case use `EMP_TRIP021_BROWSER=correction` and
+add `-e enterpriseExpenseReview 1` to the Android review stages. The manager
+returns the original toll. The driver keeps the amount paid at BRL 12.50
+and corrects the company share to BRL 10.00. The fixture checks the
+unchanged original, the sequence of five appended review entries, the
+approval of revision two and BRL 334.50 of approved operating costs on
+both the organization and vehicle dashboards.
+
 ## Layout
 
 | Path | Contents |

@@ -105,7 +105,8 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 		return created.MissionID
 	}
 	var first, reassigned string
-	field := os.Getenv("EMP_TRIP021_BROWSER") == "field"
+	correction := os.Getenv("EMP_TRIP021_BROWSER") == "correction"
+	field := correction || os.Getenv("EMP_TRIP021_BROWSER") == "field"
 	review := field || os.Getenv("EMP_TRIP021_BROWSER") == "review"
 	web := review || os.Getenv("EMP_TRIP021_BROWSER") == "1"
 	if !web {
@@ -211,7 +212,7 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 	port := server.Listener.Addr().(*net.TCPAddr).Port
 	var panel func(string)
 	if web {
-		first, reassigned, panel = planInBrowser(t, x, port, der, field)
+		first, reassigned, panel = planInBrowser(t, x, port, der, field, correction)
 	}
 	write := func(name string, value []byte) {
 		t.Helper()
@@ -351,7 +352,7 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 			if field {
 				want.operations += 3
 				want.acks += 3
-				verifyMissionCosts(t, x, orgB)
+				verifyMissionCosts(t, x, orgB, correction)
 			}
 			if c != want {
 				t.Fatalf("native mission effects differ: %+v", c)

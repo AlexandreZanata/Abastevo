@@ -46,7 +46,24 @@ def plan(page, data, title, destination, reason, start):
     expect(page.locator("#mission-fields")).to_contain_text("aguardando resposta")
 
 
-def verify_field(page):
+TOLL_REASON = "Conferir o valor do pedágio"
+
+
+def return_expense(page):
+    page.locator("#expenses-load").click()
+    expect(page.locator("#expenses-list button")).to_have_count(1)
+    page.locator("#expenses-list button").click()
+    expect(page.locator("#expenses-fields")).to_contain_text("12,50")
+    page.locator("#expenses-begin").click()
+    page.locator("#expenses-action").select_option("RETURN")
+    page.locator("#expenses-reason").fill(TOLL_REASON)
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#expenses-decision button").click()
+    expect(page.locator("#expenses-history")).to_contain_text(TOLL_REASON)
+    print("PASS web returned the first expense revision", flush=True)
+
+
+def verify_field(page, correction):
     page.locator("#checks-load").click()
     expect(page.locator("#checks-runs button")).to_have_count(1)
     page.locator("#checks-runs button").click()
@@ -58,6 +75,10 @@ def verify_field(page):
         expect(page.locator(prefix + "list button")).to_have_count(1)
         page.locator(prefix + "list button").click()
         expect(page.locator(prefix + "fields")).to_contain_text(amount)
+        if area == "expenses" and correction:
+            expect(page.locator("#expenses-fields")).to_contain_text("10,00")
+            expect(page.locator("#expenses-history")).to_contain_text(TOLL_REASON)
+            print("PASS web received the corrected company share for the same toll", flush=True)
         print("Web opened", area, flush=True)
         with page.expect_download() as downloaded:
             page.locator(prefix + "attachments button").click()
@@ -130,7 +151,9 @@ def main():
         if data["phase"] in ("return", "approve"):
             review(page, data["phase"])
             if data["field"] and data["phase"] == "approve":
-                verify_field(page)
+                verify_field(page, data["correction"])
+            if data["correction"] and data["phase"] == "return":
+                return_expense(page)
         elif data["phase"] == "plan":
             expect(page.locator("#mission-create")).to_be_visible()
             if data["field"]:
@@ -159,13 +182,14 @@ def main():
                 # separate operation outside the dashboard's sync allowlist.
                 expect(activation).to_contain_text("Envios aceitos9")
                 print("PASS web verified server-confirmed activation metrics", flush=True)
+                approved = "334,50" if data["correction"] else "337,00"
                 totals = page.locator("#intel-kpi-list li")
                 expect(totals.filter(has_text="Gasto com combustível")).to_contain_text("324,50")
-                expect(totals.filter(has_text="Custo operacional total")).to_contain_text("337,00")
+                expect(totals.filter(has_text="Custo operacional total")).to_contain_text(approved)
                 page.locator("#intel-dimension").select_option("ASSET")
                 expect(activation).to_be_hidden()
                 page.locator("#intel-target").select_option(data["asset"])
-                expect(totals.filter(has_text="Custo operacional total")).to_contain_text("337,00")
+                expect(totals.filter(has_text="Custo operacional total")).to_contain_text(approved)
                 print("PASS web verified approved fuel and toll totals for the assigned vehicle", flush=True)
         page.locator("#logout-button").click()
         expect(page.locator("#login-view")).to_be_visible()

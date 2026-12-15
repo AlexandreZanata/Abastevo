@@ -38,7 +38,10 @@ import com.anpfuel.data.enterprise.attachment.EnterpriseAttachmentHttpClient
 import com.anpfuel.data.enterprise.attachment.ProtectedAttachmentStore
 import com.anpfuel.data.enterprise.checklist.EnterpriseChecklistHttpGateway
 import com.anpfuel.data.enterprise.checklist.ProtectedChecklistStore
+import com.anpfuel.data.enterprise.expense.EnterpriseExpenseHttpGateway
 import com.anpfuel.data.enterprise.expense.ProtectedExpenseStore
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewState
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
 import com.anpfuel.data.enterprise.fleet.EnterpriseReferenceHttpClient
 import com.anpfuel.data.enterprise.fleet.ProtectedReferenceCacheStore
 import com.anpfuel.data.enterprise.fueling.ProtectedFuelingStore
@@ -120,6 +123,7 @@ import org.junit.runner.RunWith
  * stage 6 reads the driver's own reason and resubmits. A subsequent web approval is checked in stage 7.
  * Optional enterpriseField=1 adds a cached departure checklist and a second offline interval (4b) for two
  * vehicle costs, each with a different synthetic JPEG. Both are reopened and delivered during stage 5.
+ * Optional enterpriseExpenseReview=1 also checks the returned toll and its correction during stages 6 and 7.
  */
 @RunWith(AndroidJUnit4::class)
 class EnterpriseMissionNativeDeviceTest {
@@ -273,6 +277,7 @@ class EnterpriseMissionNativeDeviceTest {
         } finally { graph.close() }
     }
 
+    private val withExpenseReview: Boolean get() = InstrumentationRegistry.getArguments().getString("enterpriseExpenseReview") == "1"
     private val withWebReview: Boolean get() = InstrumentationRegistry.getArguments().getString("enterpriseReview") == "1"
 
     @Test
@@ -316,6 +321,10 @@ class EnterpriseMissionNativeDeviceTest {
         try {
             graph.requireStage(5)
             val a = fixture.organizations.first()
+            if (withExpenseReview) {
+                check(withField)
+                graph.verifyExpense(a, correct = true)
+            }
             val original = graph.trip(a).trip
             val flow = graph.openReview(a, original.tripId)
             try {
@@ -349,6 +358,10 @@ class EnterpriseMissionNativeDeviceTest {
             val a = fixture.organizations.first()
             val trip = graph.trip(a).trip
             if (withField) graph.checkCosts(a, fixture.organizations.last(), stored = true)
+            if (withExpenseReview) {
+                check(withField)
+                graph.verifyExpense(a, correct = false)
+            }
             assertEquals(1, trip.resubmissions.size)
             val flow = graph.openReview(a, trip.tripId)
             try {
@@ -538,6 +551,40 @@ class EnterpriseMissionNativeDeviceTest {
                 Thread.sleep(2_000)
             }
             throw AssertionError("The two synthetic receipts were not stored")
+        }
+
+        suspend fun verifyExpense(a: Organization, correct: Boolean) {
+            val flow = ExpenseFlow(source, expense, fence, receipts, EnterpriseExpenseHttpGateway(company)) { account, partition ->
+                delivery.dispatch(account, partition)
+            }
+            try {
+                flow.open(a.context(fixture), fence.epoch)
+                val original = flow.state.value.expenses.single().fact
+                assertEquals(1250L, original.companyCentavos)
+                flow.openExpense(original.expenseId, fence.epoch, flow.state.value.generation)
+                flow.review(original.expenseId, null, fence.epoch, flow.state.value.generation)
+                assertNull("The author must be able to read the expense", flow.state.value.reviewFailed)
+                val review = requireNotNull(flow.state.value.authorReview)
+                val corrected = ExpenseReviewValues("TOLL", "EMPLOYEE", 1250, 1000)
+                if (correct) {
+                    assertEquals(ExpenseReviewState.RETURNED, review.state)
+                    assertEquals(1L, review.revision)
+                    assertEquals(3L, review.sequence)
+                    assertTrue("The expense return must reach its author", review.reason == "Conferir o valor do pedágio")
+                    assertEquals(corrected.copy(company = 1250), review.amounts)
+                    val generation = flow.state.value.generation
+                    val form = ExpenseForm("TOLL", "12,50", "10,00", ExpensePayer.EMPLOYEE)
+                    repeat(2) { flow.review(original.expenseId, form, fence.epoch, generation) }
+                    assertNull("The correction must be acknowledged", flow.state.value.reviewFailed)
+                    assertEquals(review.afterCorrection(corrected), flow.state.value.authorReview)
+                } else {
+                    assertEquals(ExpenseReviewState.APPROVED, review.state)
+                    assertEquals(2L, review.revision)
+                    assertEquals(6L, review.sequence)
+                    assertEquals(corrected, review.amounts)
+                }
+                assertEquals(1250L, flow.state.value.expenses.single().fact.companyCentavos)
+            } finally { flow.close() }
         }
 
         suspend fun openReview(organization: Organization, tripId: String): TripFlow {

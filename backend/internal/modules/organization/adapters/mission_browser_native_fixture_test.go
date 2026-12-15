@@ -23,7 +23,7 @@ import (
 // planInBrowser connects the signed native test to the actual company panel.
 // The synthetic manager's credentials never reach the device or the command
 // line. Only the fixture server's certificate is trusted on loopback.
-func planInBrowser(t *testing.T, x tripState, port int, der []byte, field bool) (string, string, func(string)) {
+func planInBrowser(t *testing.T, x tripState, port int, der []byte, field, correction bool) (string, string, func(string)) {
 	t.Helper()
 	cert, err := x509.ParseCertificate(der)
 	if err != nil {
@@ -43,7 +43,7 @@ func planInBrowser(t *testing.T, x tripState, port int, der []byte, field bool) 
 	org := x.scope.OrgID().String()
 	run := func(phase string) {
 		t.Helper()
-		in, err := json.Marshal(map[string]any{"phase": phase, "field": field, "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
+		in, err := json.Marshal(map[string]any{"phase": phase, "field": field, "correction": correction, "port": port, "pin": base64.StdEncoding.EncodeToString(hash[:]),
 			"org": org, "asset": x.vehicle.AssetID, "employee": x.person.employee, "key": key.Key})
 		if err != nil {
 			t.Fatal("could not prepare synthetic manager")
@@ -101,8 +101,22 @@ func missionDocuments(t *testing.T, enabled bool) *mediapg.StorageConfig {
 		Credentials: storage.Credentials{AccessKeyID: required("ACCESS_KEY_ID"), SecretAccessKey: required("SECRET_ACCESS_KEY")}}
 }
 
-func verifyMissionCosts(t *testing.T, x tripState, other string) {
+func verifyMissionCosts(t *testing.T, x tripState, other string, correction bool) {
 	t.Helper()
+	company, rev := 1250, 1
+	if correction {
+		company, rev = 1000, 2
+		var history string
+		err := x.f.Admin.QueryRow(t.Context(), `SELECT COALESCE(string_agg(
+			e.kind || ':' || e.revision || ':' || e.company_centavos, ',' ORDER BY e.sequence), '')
+			FROM org_expenses c JOIN org_expense_review_entries e ON (e.org_id,e.expense_id)=(c.org_id,c.id)
+			WHERE c.org_id=$1 AND c.author_membership_id=$2 AND c.origin_kind='DIRECT'
+			 AND c.asset_id=$3 AND c.paid_centavos=1250 AND c.company_centavos=1250 AND e.paid_centavos=1250`,
+			x.scope.OrgID().String(), x.person.member, x.vehicle.AssetID).Scan(&history)
+		if err != nil || history != "OPEN:1:1250,RETURN:1:1250,RESUBMIT:2:1000,OPEN:2:1000,APPROVE:2:1000" {
+			t.Fatal("incorrect toll revision, amount, or number of entries")
+		}
+	}
 	var run, fuel, expense, stored, linked, foreign int
 	err := x.f.Admin.QueryRow(t.Context(), `SELECT
 	  (SELECT COUNT(*) FROM org_checklist_runs r JOIN org_trip_checklist_links l ON (r.org_id,r.id)=(l.org_id,l.run_id)
@@ -110,12 +124,12 @@ func verifyMissionCosts(t *testing.T, x tripState, other string) {
 	  (SELECT COUNT(*) FROM org_fuelings f JOIN org_fueling_review_entries e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
 	   WHERE f.org_id=$1 AND f.author_membership_id=$2 AND f.asset_id=$3 AND f.product='DIESEL_S10' AND f.paid_centavos=32450 AND f.quantity=50000 AND e.state='APPROVED'),
 	  (SELECT COUNT(*) FROM org_expenses c JOIN org_expense_review_entries e ON (e.org_id,e.expense_id)=(c.org_id,c.id)
-	   WHERE c.org_id=$1 AND c.author_membership_id=$2 AND c.asset_id=$3 AND c.origin_kind='DIRECT' AND e.category='TOLL' AND e.company_centavos=1250 AND e.state='APPROVED'),
+	   WHERE c.org_id=$1 AND c.author_membership_id=$2 AND c.asset_id=$3 AND c.origin_kind='DIRECT' AND e.category='TOLL' AND e.paid_centavos=1250 AND e.company_centavos=$5 AND e.revision=$6 AND e.state='APPROVED'),
 	  (SELECT COUNT(*) FROM org_documents WHERE org_id=$1 AND created_by=$2 AND storage_state='STORED' AND storage_revision=3),
 	  (SELECT COUNT(DISTINCT target_kind) FROM org_document_links WHERE org_id=$1 AND target_kind IN ('FUELING','EXPENSE')),
 	  (SELECT COUNT(*) FROM org_documents WHERE org_id=$4) + (SELECT COUNT(*) FROM org_expenses WHERE org_id=$4)
 	  + (SELECT COUNT(*) FROM org_fuelings WHERE org_id=$4) + (SELECT COUNT(*) FROM org_checklist_runs WHERE org_id=$4)`,
-		x.scope.OrgID().String(), x.person.member, x.vehicle.AssetID, other).Scan(&run, &fuel, &expense, &stored, &linked, &foreign)
+		x.scope.OrgID().String(), x.person.member, x.vehicle.AssetID, other, company, rev).Scan(&run, &fuel, &expense, &stored, &linked, &foreign)
 	if err != nil {
 		t.Fatal(err)
 	}

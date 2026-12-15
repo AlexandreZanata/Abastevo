@@ -5,6 +5,9 @@ import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.expense.ExpenseCorrection
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
+import com.anpfuel.data.enterprise.expense.EnterpriseExpenseHttpGateway
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.every
 import io.mockk.mockk
@@ -74,6 +77,58 @@ class EnterpriseContextHttpGatewayTest {
             .apply { if (cookie) addHeader("Set-Cookie", this@EnterpriseContextHttpGatewayTest.cookie) }.build()
     private fun body(request: Request): JSONObject = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
     private fun error(value: EnterpriseAccessError, result: EnterpriseAccessResult<*>) = assertEquals(EnterpriseAccessResult.Err(value), result)
+
+    @Test fun `author expense correction uses the exact signed sequence and refuses foreign or inconsistent history`() = runBlocking {
+        fun amounts() = JSONObject().put("category", "TOLL").put("payer", "EMPLOYEE")
+            .put("paid_centavos", "1250").put("company_centavos", "1250")
+        fun entry(sequence: Int, kind: String, state: String, reason: String = "") =
+            amounts().put("revision", 1).put("sequence", sequence).put("state", state).put("kind", kind)
+                .put("recorded_at", "2026-11-15T16:00:00Z").put("reason", reason)
+        fun review() = amounts().put("expense_id", c).put("asset_id", b).put("reporting_day", "2026-11-15")
+            .put("revision", 1).put("sequence", 3).put("state", "RETURNED").put("attachments", JSONArray())
+            .put("history", JSONArray().put(entry(1, "SUBMIT", "SUBMITTED")).put(entry(2, "OPEN", "IN_REVIEW"))
+                .put(entry(3, "RETURN", "RETURNED", "Conferir o valor")))
+        var reply = review()
+        var status = 200
+        val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true)
+            else response(request, reply.toString(), status) }
+        val gateway = EnterpriseExpenseHttpGateway(fixture.client)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(account = b), c))
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), "../review"))
+        assertTrue(fixture.requests.isEmpty())
+        val expense = (gateway.read(summary(), c) as EnterpriseAccessResult.Ok).value
+        assertEquals("/v1/orgs/$a/expenses/$c/mine/read", fixture.requests.last().url.encodedPath)
+        assertEquals("Conferir o valor", expense.reason)
+        assertFalse(expense.toString().contains(expense.reason))
+        for (bad in listOf(review().put("state", "APPROVED"), review().put("revision", 3), review().put("company_centavos", "1300"),
+            review().put("company_centavos", 1250), review().put("sequence", "3"), review().put("extra", a),
+            review().also { it.getJSONArray("history").getJSONObject(2).put("reason", "") },
+            review().also { it.getJSONArray("history").getJSONObject(1).put("paid_centavos", "2000") },
+            review().also { it.getJSONArray("history").getJSONObject(1).put("state", "APPROVED") })) {
+            reply = bad
+            error(EnterpriseAccessError.UNAVAILABLE, gateway.read(summary(), c))
+        }
+        reply = review().put("expense_id", b)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+        val correction = ExpenseCorrection(a, expense, ExpenseReviewValues("PARKING", "EMPLOYEE", 980, 800))
+        reply = JSONObject().put("sequence", 4).put("revision", 2).put("state", "SUBMITTED").put("replayed", true)
+        assertTrue(gateway.resubmit(summary(), correction) is EnterpriseAccessResult.Ok)
+        val request = fixture.requests.last()
+        assertEquals("/v1/orgs/$a/expenses/$c/mine/resubmit", request.url.encodedPath)
+        assertNotNull(request.header("X-CSRF"))
+        assertNotNull(request.header("Cookie"))
+        assertNull(request.header("Authorization"))
+        val command = body(request)
+        assertEquals(a, command.getString("operation_id"))
+        assertEquals(3, command.getInt("revision"))
+        assertEquals("980", command.get("paid_centavos"))
+        assertEquals("800", command.get("company_centavos"))
+        assertFalse(command.has("asset_id"))
+        reply.put("state", "APPROVED")
+        error(EnterpriseAccessError.UNAVAILABLE, gateway.resubmit(summary(), correction))
+        status = 404
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
+    }
 
     @Test fun `the driver reads only the signed own review and never the manager route`() = runBlocking {
         fun review() = JSONObject().put("trip_id", c).put("review_state", "RETURNED").put("revision", 1).put("sequence", 3)
