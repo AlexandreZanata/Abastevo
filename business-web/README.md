@@ -95,6 +95,8 @@ python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playw
 (cd business-web && npm run build && python3 tests/meters.py)
 (cd business-web && npm run build && python3 tests/templates.py)
 (cd business-web && npm run build && python3 tests/exports.py)
+(cd business-web && npm run build && python3 tests/notices.py)
+(cd business-web && npm run build && python3 tests/connections.py)
 (cd business-web && npm run build && python3 tests/expensereviews.py)
 (cd business-web && npm run build && python3 tests/tripreviews.py)
 (cd business-web && npm run build && python3 tests/missionboard.py)   # synthetic routes
@@ -104,6 +106,12 @@ python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playw
 `browser.py` migrates only the explicit disposable database, runs the API as a
 generated NOSUPERUSER/NOBYPASSRLS login with explicit grants, and removes it
 afterwards.
+The real inbox flow requests and cancels a closure on the empty synthetic
+organization. It checks mandatory delivery, read state and versioned
+preferences, then restores the organization for the next test. The card
+flow uses an approved source account scoped to the disposable database.
+It verifies two confirmations retain one line and create no new expense,
+including a check that the disabled integration refuses further previews.
 The default run checks the export queue, exact audit filters and refusals
 for a driver, a different organization and a file still being prepared.
 To exercise the real worker and private downloads too, set
@@ -152,6 +160,14 @@ sensitive audit events. Dispose of the validation bucket with its stack.
 - The audit search takes exact actor, action, target and category filters.
   Local date and time bounds are sent as UTC instants, inclusive at the
   start and exclusive at the end. The server returns at most 100 events.
+- The personal inbox uses the active account's own membership. Only the
+  registered in-app notifications are rendered. Mandatory alerts cannot
+  be muted. The application never follows a link supplied by a notice.
+- Connections accept the ID and revision of an existing approval. No
+  provider credential input is collected. Fuel card imports require
+  both import and fueling review rights. The exact mapped CSV is kept
+  in memory until the preview is confirmed, discarded or invalidated.
+  A lost acknowledgement is retried with the same operation ID.
 
 See [enterprise](../docs/enterprise/README.md) and
 [security and privacy](../docs/security/security-privacy.md).

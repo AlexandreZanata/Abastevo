@@ -301,6 +301,67 @@ def capture_panel_login(page, trigger):
     return capture_panel_response(page, "/v1/org-access/session/login", trigger)["csrf_token"]
 
 
+def connector_checks(page, context, origin, headers, dsn, org, foreign):
+    """An operator-reviewed synthetic card account exists only in this test DB."""
+    approval, source = str(uuid.uuid4()), str(uuid.uuid4())
+    root = origin + "/v1/orgs/" + org + "/integrations/connections/"
+    fixture = dict(schema_version=1, operation_id=str(uuid.uuid4()), approval_id=approval, approval_revision=1, label="Cartão de teste")
+    denied = context.request.post(root + "configure", headers=headers, data=fixture)
+    assert denied.status == 403 and denied.json()["error"]["code"] == "ENTITLEMENT_REQUIRED"
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        db.execute("INSERT INTO org_capabilities(org_id,capability,enabled) VALUES (%s,'integrations',true)", (org,))
+        db.execute("""
+            INSERT INTO org_connector_approvals
+                (org_id,id,revision,kind,provider_code,resource_id,maximum_bytes,maximum_items,decision,decision_ref,ready_at)
+            VALUES (%s,%s,1,'FUEL_CARD_STATEMENT','synthetic-card',%s,4096,3,'APPROVED','synthetic-statement-v1',clock_timestamp())
+        """, (org, approval, source))
+    page.locator("#connections-new summary").click()
+    page.locator("#connections-label").fill(fixture["label"])
+    page.locator("#connections-approval").fill(approval)
+    page.locator("#connections-revision").fill("1")
+    configured = capture_panel_response(page, "/connections/configure", lambda: page.locator("#connections-configure").click())
+    connection = str(uuid.UUID(configured["connection"]["id"]))
+    assert configured["connection"]["state"] == "CONFIGURED" and approval not in json.dumps(configured)
+    panel = page.locator("#connections-panel")
+    page.locator("#connections-load").click()
+    panel.get_by_role("button", name="Ativar Cartão de teste", exact=True).click()
+    expect(page.locator("#connections-list")).to_contain_text("Ativa")
+    path = connection + "/fuel-card/"
+    data = "transaction_id,fueling_id,occurred_at,currency,paid_centavos\n" + str(uuid.uuid4()) + ",,2026-11-15T10:30:00Z,BRL,9750\n"
+    payload = dict(schema_version=1, operation_id=str(uuid.uuid4()), source_account_id=str(uuid.uuid4()), csv=data)
+    assert context.request.post(root + path + "preview", headers=headers, data=payload).status == 404
+    payload["source_account_id"] = source
+    elsewhere = origin + "/v1/orgs/" + foreign + "/integrations/connections/"
+    assert context.request.post(elsewhere + path + "preview", headers=headers, data=payload).status in (403, 404)
+
+    def check_rows(count):
+        with psycopg.connect(dsn) as db:
+            db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+            assert db.execute("SELECT count(*) FROM org_card_statement_lines WHERE org_id=%s", (org,)).fetchone() == (count,)
+            assert db.execute("SELECT count(*) FROM org_expenses WHERE org_id=%s", (org,)).fetchone() == (0,)
+            assert db.execute("SELECT count(*) FROM org_fuelings WHERE org_id=%s", (org,)).fetchone() == (0,)
+
+    for previous in (0, 1):
+        page.locator("#connections-choice").select_option(connection)
+        page.locator("#connections-source").fill(source)
+        page.locator("#connections-file").set_input_files({"name": "extrato.csv", "mimeType": "text/csv", "buffer": data.encode()})
+        preview = capture_panel_response(page, path + "preview", lambda: page.locator("#connections-preview").click())
+        expect(page.locator("#connections-rows")).to_contain_text("Requer revisão")
+        assert preview["preview_token"] not in page.content() and source not in panel.inner_text()
+        assert not page.locator("#connections-file").input_value()
+        check_rows(previous)
+        page.locator("#connections-confirm").click()
+        expect(page.locator("#connections-result-title")).to_have_text("Extrato confirmado")
+        check_rows(1)
+        page.locator("#connections-discard").click()
+    panel.get_by_role("button", name="Desativar Cartão de teste", exact=True).click()
+    expect(page.locator("#connections-list")).to_contain_text("Desativada")
+    expect(page.locator("#connections-upload")).to_be_hidden()
+    assert context.request.post(root + path + "preview", headers=headers, data=payload).status == 404
+    print("PASS: disabled integration gate, reviewed connector activation, card preview and reconfirmation without duplicate cost, disabled and foreign sources denied")
+
+
 def inbox_checks(page, context, origin, headers, org, member, other_member):
     """The empty second fixture company can request and cancel a closure."""
     root = origin + "/v1/orgs/" + org
@@ -1293,9 +1354,9 @@ def employee_checks(browser, origin, dsn):
             inbox = "/memberships/" + other.json()["membership_id"] + "/notifications/self/list"
             foreign = recipient.request.post(origin + "/v1/orgs/" + other_org + inbox, headers=recipient_headers, data={})
             assert foreign.status == 404 and "notices" not in foreign.json()
-            for tail in ("/reports/exports/list", "/audit/events/list"):
+            for tail in ("/reports/exports/list", "/audit/events/list", "/integrations/connections/list"):
                 denied = recipient.request.post(origin + "/v1/orgs/" + other_org + tail, headers=recipient_headers, data={"limit": 10})
-                assert denied.status == 403 and not ({"items", "events"} & denied.json().keys()), "Driver gained report or audit access"
+                assert denied.status == 403 and not ({"items", "events", "connections"} & denied.json().keys()), "Driver gained manager access"
         recipient.close()
 
     def open_employee(name):
@@ -1326,6 +1387,7 @@ def employee_checks(browser, origin, dsn):
     page.locator("#organization-open").click()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
     inbox_checks(page, context, origin, headers, other_org, other.json()["membership_id"], organization.json()["membership_id"])
+    connector_checks(page, context, origin, headers, dsn, other_org, org_id)
     driver = add_employee("driver")
     invite = issue("DRIVER:SELF")
     close_delivery()
@@ -1449,6 +1511,8 @@ def employee_checks(browser, origin, dsn):
     expect(target).not_to_contain_text("SYN-01")
     expect(page.locator("#overview-summary")).to_be_empty()
     expect(page.locator("#fleet-name")).to_have_value("")
+    expect(page.locator("#connections-list")).to_be_empty()
+    expect(page.locator("#connections-rows")).to_be_empty()
     expect(page.locator("#notices-list")).to_be_empty()
     expect(page.locator("#notices-options")).to_be_empty()
     expect(page.locator("#exports-detail")).to_be_hidden()
