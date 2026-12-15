@@ -1,7 +1,8 @@
 #if DEBUG && targetEnvironment(simulator)
 import Foundation
 
-/// Invented survey, stations and prices for the interface tests, so every screen can be reviewed with content.
+/// Invented survey, stations, prices, vehicle and forum for the interface tests, so every screen can be reviewed
+/// with content.
 /// Only a debug build on a simulator contains it, and only the launch argument writes it. The origin is the
 /// offline one, so nothing here is sent or mixed with real data.
 public enum InterfaceTestData {
@@ -20,6 +21,9 @@ public enum InterfaceTestData {
         var preferences = AnpPreferences()
         preferences.autoDownloadLatest = false
         snapshot.anpPreferences = preferences
+        snapshot.vehicles = [
+            VehicleRecord(name: "Carro exemplo", propulsion: .flex, primaryFuel: .gasolineRegular, tankCapacityMilliLiters: 50_000)
+        ]
         store.save(snapshot)
         installWeeks(now: now)
         installPlaces(now: now)
@@ -119,6 +123,81 @@ public enum InterfaceTestData {
                 origin: origin, municipalityCode: city, fuel: .gasolineRegular, sort: sort, items: items, now: now
             )
         }
+    }
+
+    // MARK: - Forum
+
+    public static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(argument) }
+
+    /// The invented answer to a public read; every other route stays unavailable.
+    static func reply(to url: URL) throws -> Data {
+        let path = url.path
+        let body: [String: Any]
+        if path.hasSuffix("/v1/forum/categories") {
+            body = ["items": [
+                ["code": "prices", "name": "Preços"], ["code": "maintenance", "name": "Manutenção"],
+                ["code": "electric", "name": "Veículos elétricos"],
+            ]]
+        } else if path.hasSuffix("/v1/forum/posts") {
+            body = ["items": posts(), "snapshot": "example", "fetched_at": time(0)]
+        } else if path.contains("/v1/forum/posts/"), path.hasSuffix("/comments") {
+            body = ["items": comments()]
+        } else if let post = posts().first(where: { path.hasSuffix($0["id"] as? String ?? "-") }) {
+            body = ["post": post.merging([
+                "body_text": """
+                Como economizar no dia a dia
+
+                Este é um texto inventado para conferir a leitura de uma publicação no aplicativo.
+
+                - Compare os preços antes de sair
+                - Calibre os pneus a cada quinze dias
+                - Evite acelerações bruscas
+                """,
+                "like_count": 12, "dislike_count": 1,
+            ]) { old, _ in old }]
+        } else {
+            throw HttpClientError.unavailable
+        }
+        return try JSONSerialization.data(withJSONObject: body)
+    }
+
+    private static func posts() -> [[String: Any]] {
+        [
+            ["id": "00000000-0000-4000-8000-000000000201", "kind": "EDITORIAL", "category": "maintenance",
+             "title": "Cinco hábitos que reduzem o consumo",
+             "excerpt": "Pequenas mudanças na direção e na manutenção ajudam a gastar menos combustível.",
+             "first_published_at": time(2), "comments_enabled": true,
+             "source": ["name": "Fonte de exemplo", "url": "https://example.com/"]],
+            ["id": "00000000-0000-4000-8000-000000000202", "kind": "TOPIC", "category": "prices",
+             "title": "Qual app vocês usam para anotar os gastos?", "public_alias": "Motorista Exemplo",
+             "excerpt": "Quero organizar os abastecimentos do mês e comparar com o mês passado.",
+             "first_published_at": time(30), "comments_enabled": true],
+            ["id": "00000000-0000-4000-8000-000000000203", "kind": "NEWS", "category": "electric",
+             "title": "Novos pontos de recarga na região", "excerpt": "Notícia inventada para conferir a lista.",
+             "first_published_at": time(24 * 12), "comments_enabled": true],
+        ]
+    }
+
+    private static func comments() -> [[String: Any]] {
+        let post = "00000000-0000-4000-8000-000000000201"
+        let first = "00000000-0000-4000-8000-000000000301"
+        var main = comment(first, post: post, alias: "Ana Exemplo", text: "A dica dos pneus funcionou para mim.", hours: 1)
+        main["reply_count"] = 1
+        main["like_count"] = 3
+        var reply = comment("00000000-0000-4000-8000-000000000302", post: post, alias: "Beto Exemplo", text: "Aqui também.", hours: 0)
+        reply["parent_id"] = first
+        reply["depth"] = 1
+        main["top_reply"] = reply
+        return [main, comment("00000000-0000-4000-8000-000000000303", post: post, alias: "Caio Exemplo", text: "Vou testar nesta semana.", hours: 5)]
+    }
+
+    private static func comment(_ id: String, post: String, alias: String, text: String, hours: Int) -> [String: Any] {
+        ["id": id, "post_id": post, "public_alias": alias, "body_text": text, "created_at": time(hours),
+         "depth": 0, "revision": 1, "reply_count": 0, "like_count": 0, "dislike_count": 0]
+    }
+
+    private static func time(_ hoursAgo: Int) -> String {
+        ISO8601DateFormatter().string(from: Date(timeIntervalSinceNow: Double(-3_600 * hoursAgo)))
     }
 }
 #endif

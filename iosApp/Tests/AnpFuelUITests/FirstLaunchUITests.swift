@@ -65,6 +65,14 @@ final class FirstLaunchUITests: XCTestCase {
         app.swipeDown()
         app.swipeDown()
         visit("android.community_action_contribute", name: "capture", in: app)
+        visit("android.forum_card_title", name: "forum", in: app) {
+            let post = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Cinco hábitos")).firstMatch
+            XCTAssertTrue(post.waitForExistence(timeout: 20))
+            post.tap()
+            XCTAssertTrue(app.buttons[text("android.forum_like")].firstMatch.waitForExistence(timeout: 20))
+            captureWithScroll(app, "forum-post", parts: 3)
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
         tabButton("map", in: app).tap()
         dismissSystemAlert()
         capture(app, "map")
@@ -76,6 +84,18 @@ final class FirstLaunchUITests: XCTestCase {
         }
         tabButton("profile", in: app).tap()
         captureWithScroll(app, "profile", parts: 3)
+        app.swipeDown()
+        app.swipeDown()
+        app.swipeDown()
+        visit("android.driver_hub_title", name: "driver", in: app, parts: 2) {
+            let shift = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text("android.driver_hub_open_work"))).firstMatch
+            reach(shift, in: app)
+            shift.tap()
+            capture(app, "driver-shift")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        visit("android.premium_entry_title", name: "premium", in: app)
+        visit("android.profile_tool_help_title", name: "help", in: app)
         XCTAssertEqual(app.state, .runningForeground)
     }
 

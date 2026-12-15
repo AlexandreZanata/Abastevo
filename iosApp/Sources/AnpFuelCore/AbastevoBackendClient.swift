@@ -636,6 +636,9 @@ public final class AbastevoHttpClient: AuthAccountApi {
     }
 
     private func performGet(url: URL, maxBytes: Int, preserveHttpErrors: Bool) async throws -> Data {
+#if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive { return try InterfaceTestData.reply(to: url) }
+#endif
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")

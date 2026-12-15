@@ -1208,6 +1208,9 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     func socialReadClient() throws -> AbastevoHttpClient {
+#if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive { return httpClient }
+#endif
         guard !isOfflineSimulation else { throw HttpClientError.unavailable }
         return httpClient
     }
