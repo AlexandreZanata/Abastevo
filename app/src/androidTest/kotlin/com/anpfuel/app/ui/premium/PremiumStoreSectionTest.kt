@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -40,7 +41,7 @@ class PremiumStoreSectionTest {
     private fun eligibleStatus(): PremiumStatus {
         val offer = StoreOffer(
             provider = StoreProvider.PLAY,
-            products = listOf(StoreProduct("abastevo_premium", listOf("monthly"))),
+            products = listOf(StoreProduct("abastevo_premium", listOf("monthly", "yearly"))),
             accountBinding = "a".repeat(64),
             managementUrl = "https://play.google.com/store/account/subscriptions?package=com.abastevo",
         )
@@ -76,6 +77,7 @@ class PremiumStoreSectionTest {
         compose.onNodeWithText(resources.getString(R.string.premium_store_plans_retry_hint)).assertIsDisplayed()
         compose.onNodeWithText(resources.getString(R.string.premium_store_billing_note)).assertDoesNotExist()
         compose.onNodeWithText(resources.getString(R.string.premium_vehicle_benefit)).assertDoesNotExist()
+        compose.onNodeWithText(resources.getString(R.string.premium_trial_title)).assertDoesNotExist()
         compose.onNode(hasText(resources.getString(R.string.premium_store_subscribe)) and hasClickAction())
             .assertDoesNotExist()
         compose.onNodeWithText(resources.getString(R.string.action_retry)).performClick()
@@ -106,23 +108,36 @@ class PremiumStoreSectionTest {
         }
         fun label(id: Int) = compose.onNodeWithText(resources.getString(id))
         val price = resources.getString(R.string.premium_plan_price_month, plan.formattedPrice)
-        val trial = resources.getString(R.string.premium_store_trial_then, price)
+        val renewal = resources.getString(R.string.premium_trial_renewal, price)
         label(R.string.premium_no_capabilities).assertDoesNotExist()
         label(R.string.premium_capabilities_title).assertDoesNotExist()
         label(R.string.premium_vehicle_benefit).performScrollTo().assertIsDisplayed()
-        val terms = compose.onNodeWithText(trial)
+        val heading = label(R.string.premium_trial_title)
+        val terms = label(R.string.premium_trial_terms)
+        val renewalPrice = compose.onNodeWithText(renewal)
+        val startTrial = compose.onNode(hasText(resources.getString(R.string.premium_trial_start)) and hasClickAction())
         val subscribe = compose.onNode(hasText(resources.getString(R.string.premium_store_subscribe)) and hasClickAction())
+        subscribe.assertDoesNotExist()
+        heading.performScrollTo().assertIsDisplayed()
+        renewalPrice.performScrollTo().assertIsDisplayed()
         terms.performScrollTo().assertIsDisplayed()
-        assertTrue(terms.getUnclippedBoundsInRoot().bottom <= subscribe.getUnclippedBoundsInRoot().top)
-        subscribe.performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(heading.getUnclippedBoundsInRoot().bottom <= renewalPrice.getUnclippedBoundsInRoot().top)
+        assertTrue(renewalPrice.getUnclippedBoundsInRoot().bottom <= terms.getUnclippedBoundsInRoot().top)
+        assertTrue(terms.getUnclippedBoundsInRoot().bottom <= startTrial.getUnclippedBoundsInRoot().top)
+        startTrial.performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals(plan, selected)
             state.value = initial.copy(plans = listOf(plan.copy(hasOneMonthFreeTrial = false)))
         }
+        startTrial.assertDoesNotExist()
+        heading.assertDoesNotExist()
         terms.assertDoesNotExist()
         compose.onNodeWithText(price).performScrollTo().assertIsDisplayed()
+        subscribe.performScrollTo().assertIsDisplayed()
         compose.runOnIdle { state.value = initial.copy(storePending = true) }
         subscribe.assertDoesNotExist()
+        startTrial.assertDoesNotExist()
+        heading.assertDoesNotExist()
         label(R.string.premium_vehicle_benefit).assertDoesNotExist()
         label(R.string.premium_purchase_pending).performScrollTo().assertIsDisplayed()
         compose.runOnIdle {
@@ -132,6 +147,48 @@ class PremiumStoreSectionTest {
         }
         label(R.string.premium_vehicle_benefit).assertDoesNotExist()
         subscribe.assertDoesNotExist()
+        startTrial.assertDoesNotExist()
+        heading.assertDoesNotExist()
         label(R.string.premium_capability_vehicles).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun onlyEligiblePlanShowsTrialAndBusyOrMissingOfferCannotStartIt() {
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val monthly = StorePlan("abastevo_premium", "monthly", "trial", "R$ 12,49", StoreBillingPeriod.parse("P1M"), true)
+        val yearly = StorePlan("abastevo_premium", "yearly", "base", "R$ 98,90", StoreBillingPeriod.parse("P1Y"))
+        val initial = PremiumUiState(signedOut = false, status = eligibleStatus(), plans = listOf(monthly, yearly))
+        val state = mutableStateOf(initial)
+        var selected: StorePlan? = null
+        compose.setContent {
+            AnpFuelTheme(darkTheme = true, dynamicColor = false) {
+                PremiumContent(
+                    state = state.value, onBack = {}, onSignIn = {}, onManageSubscription = {}, onRefresh = {},
+                    onRestoreUnavailable = {}, onClearNotice = {}, onSubscribe = { selected = it },
+                )
+            }
+        }
+        fun action(id: Int) = compose.onNode(hasText(resources.getString(id)) and hasClickAction())
+        val trial = action(R.string.premium_trial_start)
+        val base = action(R.string.premium_store_subscribe)
+        val monthlyPrice = resources.getString(R.string.premium_plan_price_month, monthly.formattedPrice)
+        compose.onNodeWithText(resources.getString(R.string.premium_trial_renewal, monthlyPrice)).performScrollTo().assertIsDisplayed()
+        trial.performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(monthly, selected) }
+        compose.onNodeWithText(resources.getString(R.string.premium_plan_price_year, yearly.formattedPrice))
+            .performScrollTo().assertIsDisplayed()
+        base.performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(yearly, selected)
+            state.value = initial.copy(purchasePhase = PremiumPurchasePhase.LAUNCHING)
+        }
+        trial.assertIsNotEnabled()
+        base.assertIsNotEnabled()
+        compose.runOnIdle { state.value = initial.copy(plansLoading = true) }
+        trial.assertDoesNotExist()
+        base.assertDoesNotExist()
+        compose.runOnIdle { state.value = initial.copy(status = eligibleStatus().copy(storeOffers = emptyList())) }
+        trial.assertDoesNotExist()
+        base.assertDoesNotExist()
     }
 }

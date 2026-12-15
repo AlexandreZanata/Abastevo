@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="premium_trial_title">1 месяц бесплатно</string>
+    <string name="premium_trial_renewal">Затем %1$s</string>
+    <string name="premium_trial_terms">Подписка продлевается автоматически. Чтобы избежать списания, отмените её в Google Play до конца пробного периода.</string>
+    <string name="premium_trial_start">Попробовать бесплатно</string>
+</resources>

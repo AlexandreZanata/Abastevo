@@ -3,6 +3,7 @@ package com.anpfuel.app.ui.premium
 import com.anpfuel.app.R
 import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.StoreBillingPeriod
+import com.anpfuel.domain.premium.StorePlan
 import java.time.ZoneId
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -12,6 +13,19 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PremiumPresentationTest {
+
+    @Test
+    fun `trial terms never apply to neighboring paid plans and catalog order stays intact`() {
+        val monthly = StorePlan("abastevo_premium", "monthly", "test-m", "R$ 10,00", StoreBillingPeriod.parse("P1M"))
+        val yearly = StorePlan("abastevo_premium", "yearly", "test-y", "R$ 100,00", StoreBillingPeriod.parse("P1Y"))
+        val trial = monthly.copy(hasOneMonthFreeTrial = true)
+        val annualTrial = yearly.copy(hasOneMonthFreeTrial = true)
+        assertEquals(emptyList<List<StorePlan>>(), premiumOfferGroups(emptyList()))
+        assertEquals(listOf(listOf(monthly, yearly)), premiumOfferGroups(listOf(monthly, yearly)))
+        assertEquals(listOf(listOf(trial, annualTrial)), premiumOfferGroups(listOf(trial, annualTrial)))
+        assertEquals(listOf(listOf(trial), listOf(yearly)), premiumOfferGroups(listOf(trial, yearly)))
+        assertEquals(listOf(listOf(yearly), listOf(trial)), premiumOfferGroups(listOf(yearly, trial)))
+    }
 
     @Test
     fun `every verified state has its own label`() {

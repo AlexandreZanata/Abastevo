@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="premium_trial_title">免费试用 1 个月</string>
+    <string name="premium_trial_renewal">之后%1$s</string>
+    <string name="premium_trial_terms">订阅会自动续订。如需避免扣款，请在试用期结束前通过 Google Play 取消订阅。</string>
+    <string name="premium_trial_start">开始免费试用</string>
+</resources>

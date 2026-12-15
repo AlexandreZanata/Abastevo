@@ -122,7 +122,11 @@ BUC-STORE-01/02/04). Code: `PremiumViewModel` (app), the store use cases in
    from active account capabilities. The localized renewal terms from Play
    sit above a full-width subscribe button, including on narrow screens.
    The free month appears only for an eligible `mes-gratis` offer validated
-   by `selectStorePlans`. Other introductory and prepaid offers stay hidden.
+   by `selectStorePlans`. Its inline card groups only adjacent eligible plans,
+   keeps regular plans separate and shows each localized renewal price,
+   automatic renewal and when to cancel through Google Play before the
+   trial action. No store sheet opens without an explicit tap. Other
+   introductory and prepaid offers stay hidden.
 3. Subscribe opens the Play sheet with the offer's `account_binding` as
    `obfuscatedAccountId`. A purchased result is sent to
    `/v1/premium/purchases/verify`, signed by the device key bound to the

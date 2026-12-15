@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="premium_trial_title">1 mes gratis</string>
+    <string name="premium_trial_renewal">Después, %1$s</string>
+    <string name="premium_trial_terms">Renovación automática. Cancela en Google Play antes de que termine la prueba para evitar el cobro.</string>
+    <string name="premium_trial_start">Iniciar prueba gratis</string>
+</resources>

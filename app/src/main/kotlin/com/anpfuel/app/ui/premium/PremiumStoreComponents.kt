@@ -50,8 +50,10 @@ internal fun PremiumStoreSection(
             }
         }
         state.eligibility == PurchaseEligibility.AVAILABLE -> {
-            PremiumSectionTitle(stringResource(R.string.premium_store_section_title))
-            PremiumPlansCard(state = state, onSubscribe = onSubscribe, onRetryPlans = onRetryPlans)
+            if (state.plansLoading || state.plans.firstOrNull()?.hasOneMonthFreeTrial != true) {
+                PremiumSectionTitle(stringResource(R.string.premium_store_section_title))
+            }
+            PremiumPlans(state = state, onSubscribe = onSubscribe, onRetryPlans = onRetryPlans)
         }
         else -> Unit
     }
@@ -89,13 +91,24 @@ private fun PremiumMessageCard(message: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PremiumPlansCard(
+private fun PremiumPlans(
     state: PremiumUiState,
     onSubscribe: (StorePlan) -> Unit,
     onRetryPlans: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!state.plansLoading && state.plans.isEmpty()) {
+    if (state.plansLoading) {
+        PremiumPlansCard {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(
+                text = stringResource(R.string.premium_store_plans_loading),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    if (state.plans.isEmpty()) {
         EmptyState(
             message = stringResource(R.string.premium_store_plans_unavailable),
             hint = stringResource(R.string.premium_store_plans_retry_hint),
@@ -107,31 +120,20 @@ private fun PremiumPlansCard(
         return
     }
 
-    val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = AnpContainerDefaults.containerShape(),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = AnpContainerDefaults.borderStroke(containerColor),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.plansLoading) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(
-                    text = stringResource(R.string.premium_store_plans_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                PremiumVehicleBenefit()
-                HorizontalDivider()
-                state.plans.forEachIndexed { index, plan ->
+    val groups = premiumOfferGroups(state.plans)
+    val enabled = !state.purchaseBusy && !state.loading
+    groups.forEach { plans ->
+        if (plans.first().hasOneMonthFreeTrial) {
+            PremiumTrialCard(plans = plans, enabled = enabled, onSubscribe = onSubscribe)
+        } else {
+            PremiumPlansCard {
+                if (groups.size == 1) {
+                    PremiumVehicleBenefit()
+                    HorizontalDivider()
+                }
+                plans.forEachIndexed { index, plan ->
                     if (index > 0) HorizontalDivider()
-                    PremiumPlanOption(
-                        plan = plan,
-                        enabled = !state.purchaseBusy && !state.loading,
-                        onSubscribe = { onSubscribe(plan) },
-                    )
+                    PremiumPlanOption(plan, enabled, onSubscribe = { onSubscribe(plan) })
                 }
                 Text(
                     text = stringResource(R.string.premium_store_billing_note),
@@ -139,6 +141,21 @@ private fun PremiumPlansCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun PremiumPlansCard(content: @Composable () -> Unit) {
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = AnpContainerDefaults.containerShape(),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = AnpContainerDefaults.borderStroke(containerColor),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            content()
         }
     }
 }
@@ -160,26 +177,31 @@ internal fun PremiumVehicleBenefit() {
 }
 
 @Composable
-private fun PremiumPlanOption(plan: StorePlan, enabled: Boolean, onSubscribe: () -> Unit) {
+internal fun planName(plan: StorePlan): String {
     val title = premiumPlanTitle(plan.billingPeriod)
+    return if (title.count == null) stringResource(title.res) else stringResource(title.res, title.count)
+}
+
+@Composable
+internal fun planPrice(plan: StorePlan): String {
     val price = premiumPlanPrice(plan.billingPeriod)
-    val renewalPrice = if (price.count == null) {
+    return if (price.count == null) {
         stringResource(price.res, plan.formattedPrice)
     } else {
         stringResource(price.res, plan.formattedPrice, price.count)
     }
+}
+
+@Composable
+private fun PremiumPlanOption(plan: StorePlan, enabled: Boolean, onSubscribe: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = if (title.count == null) stringResource(title.res) else stringResource(title.res, title.count),
+            text = planName(plan),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            text = if (plan.hasOneMonthFreeTrial) {
-                stringResource(R.string.premium_store_trial_then, renewalPrice)
-            } else {
-                renewalPrice
-            },
+            text = planPrice(plan),
             style = MaterialTheme.typography.bodyLarge,
         )
         Button(onClick = onSubscribe, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
