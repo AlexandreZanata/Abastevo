@@ -150,6 +150,23 @@ def main():
             page.locator("#overview-load").click()
             expect(page.locator("#overview-summary")).to_contain_text("Missões concluídas1")
             print("PASS web manager confirmed one completed mission and one reassignment", flush=True)
+            if data["field"]:
+                activation = page.locator("#intel-activation")
+                expect(activation).to_be_visible()
+                expect(activation).to_contain_text("Missões concluídas1 de 2 criadas")
+                expect(activation).to_contain_text("Da criação da empresa à primeira missão concluída")
+                # Only the nine eligible receipts count. The inspection is a
+                # separate operation outside the dashboard's sync allowlist.
+                expect(activation).to_contain_text("Envios aceitos9")
+                print("PASS web verified server-confirmed activation metrics", flush=True)
+                totals = page.locator("#intel-kpi-list li")
+                expect(totals.filter(has_text="Gasto com combustível")).to_contain_text("324,50")
+                expect(totals.filter(has_text="Custo operacional total")).to_contain_text("337,00")
+                page.locator("#intel-dimension").select_option("ASSET")
+                expect(activation).to_be_hidden()
+                page.locator("#intel-target").select_option(data["asset"])
+                expect(totals.filter(has_text="Custo operacional total")).to_contain_text("337,00")
+                print("PASS web verified approved fuel and toll totals for the assigned vehicle", flush=True)
         page.locator("#logout-button").click()
         expect(page.locator("#login-view")).to_be_visible()
         browser.close()
