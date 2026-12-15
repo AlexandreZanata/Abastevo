@@ -53,6 +53,69 @@ func (q *Queries) InsertTripHandover(ctx context.Context, arg InsertTripHandover
 	return err
 }
 
+const listTripHandoverCandidates = `-- name: ListTripHandoverCandidates :many
+SELECT m.id::text AS membership_id,m.account_id::text AS account_id,e.id::text AS employee_id,
+ COALESCE(p.display_name,'')::text AS display_name,COALESCE(p.registration_number,'')::text AS registration_number
+FROM org_employee_identities e
+JOIN org_memberships m ON m.org_id=e.org_id AND m.employee_id=e.id AND m.state='ACTIVE' AND m.account_id IS NOT NULL
+LEFT JOIN org_employee_profiles p ON p.org_id=e.org_id AND p.employee_id=e.id
+WHERE e.org_id=CAST($1::text AS uuid) AND e.state='ACTIVE' AND e.merged_into IS NULL
+ AND EXISTS(SELECT 1 FROM org_asset_assignments a WHERE a.org_id=e.org_id AND a.asset_id=CAST($2::text AS uuid) AND a.employee_id=e.id
+  AND a.valid_from<=$3::timestamptz AND(a.valid_to IS NULL OR $3::timestamptz<a.valid_to))
+ AND($4::text='' OR e.id>CAST(NULLIF($4::text,'') AS uuid))
+ORDER BY e.id LIMIT $5::integer
+`
+
+type ListTripHandoverCandidatesParams struct {
+	OrgID    string             `json:"org_id"`
+	AssetID  string             `json:"asset_id"`
+	At       pgtype.Timestamptz `json:"at"`
+	AfterID  string             `json:"after_id"`
+	RowLimit int32              `json:"row_limit"`
+}
+
+type ListTripHandoverCandidatesRow struct {
+	MembershipID       string `json:"membership_id"`
+	AccountID          string `json:"account_id"`
+	EmployeeID         string `json:"employee_id"`
+	DisplayName        string `json:"display_name"`
+	RegistrationNumber string `json:"registration_number"`
+}
+
+// People assigned to the trip's vehicle at the instant, in employee order.
+// The store keeps only the ones EligibleReceiverTx accepts.
+func (q *Queries) ListTripHandoverCandidates(ctx context.Context, arg ListTripHandoverCandidatesParams) ([]ListTripHandoverCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, listTripHandoverCandidates,
+		arg.OrgID,
+		arg.AssetID,
+		arg.At,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTripHandoverCandidatesRow
+	for rows.Next() {
+		var i ListTripHandoverCandidatesRow
+		if err := rows.Scan(
+			&i.MembershipID,
+			&i.AccountID,
+			&i.EmployeeID,
+			&i.DisplayName,
+			&i.RegistrationNumber,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTripHandovers = `-- name: ListTripHandovers :many
 
 SELECT h.revision,h.operation_id::text AS operation_id,h.request_hash,h.from_membership_id::text AS from_membership_id,h.from_employee_id::text AS from_employee_id,

@@ -41,8 +41,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.enterprise.CostTripPicker
+import com.anpfuel.app.ui.enterprise.rememberStepListState
+import com.anpfuel.application.enterprise.trip.TripCostOption
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
+import com.anpfuel.app.ui.enterprise.attachment.canSendRecord
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
 import com.anpfuel.app.ui.enterprise.attachment.localFailureText
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
@@ -51,6 +56,7 @@ import com.anpfuel.app.ui.enterprise.statusText
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.fleet.MyAssetsViewState
+import com.anpfuel.application.enterprise.fueling.FuelingAuthorForm
 import com.anpfuel.application.enterprise.fueling.FuelingForm
 import com.anpfuel.application.enterprise.fueling.FuelingViewState
 import com.anpfuel.application.enterprise.fueling.FuelingWarnings
@@ -62,8 +68,13 @@ import com.anpfuel.domain.enterprise.fueling.FillLevel
 import com.anpfuel.domain.enterprise.fueling.FuelProduct
 import com.anpfuel.domain.enterprise.fueling.FuelProducts
 import com.anpfuel.domain.enterprise.fueling.FuelUnit
+import com.anpfuel.domain.enterprise.fueling.FuelingAuthorChange
+import com.anpfuel.domain.enterprise.fueling.FuelingAuthorReview
+import com.anpfuel.domain.enterprise.fueling.FuelingChangeView
 import com.anpfuel.domain.enterprise.fueling.FuelingEvidence
 import com.anpfuel.domain.enterprise.fueling.FuelingReviewLine
+import com.anpfuel.domain.enterprise.fueling.FuelingReviewState
+import com.anpfuel.domain.enterprise.fueling.FuelingRevisionValues
 import com.anpfuel.domain.enterprise.fueling.FuelingView
 import com.anpfuel.domain.enterprise.fueling.Payer
 import com.anpfuel.domain.enterprise.fueling.PaymentMethod
@@ -88,8 +99,33 @@ internal class FuelingTarget(val choice: EnterpriseAssetChoice, val label: Strin
 private sealed interface FuelingMode {
     data object Home : FuelingMode
     data object Picker : FuelingMode
-    class Form(val target: FuelingTarget) : FuelingMode
-    class Receipt(val fuelingId: String) : FuelingMode
+    class Form(val target: FuelingTarget) : FuelingMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.FUELING
+        val product = mutableStateOf(target.products.first())
+        val quantity = mutableStateOf("")
+        val paid = mutableStateOf("")
+        val discount = mutableStateOf("")
+        val price = mutableStateOf("")
+        val fill = mutableStateOf(FillLevel.FULL)
+        val payer = mutableStateOf(Payer.COMPANY)
+        val payment = mutableStateOf(PaymentMethod.FUEL_CARD)
+        val meter = mutableIntStateOf(if (target.meters.isEmpty()) -1 else 0)
+        val reading = mutableStateOf("")
+        val reason = mutableStateOf("")
+        val place = mutableStateOf("")
+        var linkedTripId by mutableStateOf<String?>(null)
+    }
+    class Receipt(val fuelingId: String) : FuelingMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.FUELING
+    }
+    /** UC-FUEL-03: starts from the company's current values, never from an older local copy. */
+    class Correction(val decision: FuelingAuthorReview, values: FuelingRevisionValues) : FuelingMode {
+        val unit = values.product.unit
+        var quantity by mutableStateOf(decimal(values.quantity, 3))
+        var paid by mutableStateOf(decimal(values.paid, 2))
+        var fill by mutableStateOf(values.fill)
+    }
+    class Cancellation : FuelingMode { var reason by mutableStateOf("") }
 }
 
 /** The payment methods offered offline (EDR-296): an agreement voucher is online-only and internal stock belongs to F6. */
@@ -116,12 +152,19 @@ internal fun FuelingPanel(
     modifier: Modifier = Modifier,
     capture: ReceiptCaptureUi? = null,
     onAttach: (String, ReceiptDraft) -> Unit = { _, _ -> },
+    onReview: ((String) -> Unit)? = null,
+    onChange: ((String, FuelingAuthorForm) -> Unit)? = null,
 ) {
     var mode by remember { mutableStateOf<FuelingMode>(FuelingMode.Home) }
     // A durable save closes the form and drops the unsaved photo; a refusal or failure keeps both.
     LaunchedEffect(state.lastSaved) { if (state.lastSaved != null && mode is FuelingMode.Form) { capture?.reset?.invoke(); mode = FuelingMode.Home } }
     LaunchedEffect(state.lastAttached) { if (state.lastAttached != null && mode is FuelingMode.Receipt) { capture?.reset?.invoke(); mode = FuelingMode.Home } }
-    LaunchedEffect(state.context?.partition, state.epoch) { capture?.reset?.invoke(); mode = FuelingMode.Home }
+    LaunchedEffect(state.lastChange) { if (state.lastChange != null && (mode is FuelingMode.Correction || mode is FuelingMode.Cancellation)) mode = FuelingMode.Home }
+    LaunchedEffect(state.context?.partition, state.epoch) {
+        val restored = capture?.returning as? FuelingMode
+        if (restored == null) capture?.reset?.invoke()
+        mode = restored ?: FuelingMode.Home
+    }
     when (val current = mode) {
         FuelingMode.Picker -> EnterpriseAssetPicker(
             state = assets, connected = connected,
@@ -138,7 +181,9 @@ internal fun FuelingPanel(
             modifier = modifier.testTag("enterprise-fueling-picker"),
             accepts = { it.kind != AssetKind.IMPLEMENT },
         )
-        else -> LazyColumn(modifier.testTag("enterprise-fueling-panel").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        else -> LazyColumn(modifier.testTag("enterprise-fueling-panel").padding(16.dp),
+            state = rememberStepListState(current::class, state.openFueling?.fact?.fuelingId, state.lastSaved, state.lastChange, state.lastAttached),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val open = state.openFueling
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -154,7 +199,7 @@ internal fun FuelingPanel(
                         Text(stringResource(if (open == null && current is FuelingMode.Home) R.string.enterprise_fuelings_back_home else R.string.enterprise_fuelings_back_list))
                     }
                     Text(stringResource(R.string.enterprise_fuelings_synthetic_notice), style = MaterialTheme.typography.bodySmall)
-                    Feedback(state, connected)
+                    if (current is FuelingMode.Home || current is FuelingMode.Receipt) Feedback(state, connected)
                 }
             }
             if (state.error != null || state.unlockRequired || state.unrecoverable) item {
@@ -171,19 +216,29 @@ internal fun FuelingPanel(
                 }
             } else when (current) {
                 is FuelingMode.Form -> item {
-                    FuelingFormCard(current.target, state.busy, capture, warnings,
+                    FuelingFormCard(current, state.tripOptions, state.busy, capture, feedback = { Feedback(state, connected) }, warnings = warnings,
                         onChange = { onPick(); mode = FuelingMode.Picker },
                         onCancel = { capture?.reset?.invoke(); mode = FuelingMode.Home }) { form, draft -> onSave(current.target.choice, form, draft) }
                 }
                 is FuelingMode.Receipt -> if (capture != null) item {
                     ReceiptCaptureCard(stringResource(R.string.enterprise_fuelings_receipt_title), capture, state.busy,
-                        onSave = { onAttach(current.fuelingId, it) }, onCancel = { capture.reset(); mode = FuelingMode.Home })
+                        onSave = { onAttach(current.fuelingId, it) }, onCancel = { capture.reset(); mode = FuelingMode.Home }, editor = current)
+                }
+                is FuelingMode.Correction -> if (open != null) item {
+                    CorrectionCard(current, !state.busy && onChange != null && open.canCorrect(state.authorReview), { Feedback(state, connected) },
+                        onBack = { mode = FuelingMode.Home }) { onChange?.invoke(open.fact.fuelingId, it) }
+                }
+                is FuelingMode.Cancellation -> if (open != null) item {
+                    CancellationCard(current, !state.busy && onChange != null && open.canCancel(state.authorReview), { Feedback(state, connected) },
+                        onBack = { mode = FuelingMode.Home }) { onChange?.invoke(open.fact.fuelingId, it) }
                 }
                 else -> if (open != null) item {
-                    Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state.busy, capture != null,
+                    Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state, capture != null, onReview,
+                        onCorrect = if (onChange == null) null else { decision, values -> mode = FuelingMode.Correction(decision, values) },
+                        onCancel = if (onChange == null) null else { { mode = FuelingMode.Cancellation() } },
                         onReceipt = { capture?.reset?.invoke(); mode = FuelingMode.Receipt(open.fact.fuelingId) }, onSend = onSend)
                 } else {
-                    item {
+                    if (state.context?.offersNewWork == true) item {
                         Button(onClick = { onPick(); mode = FuelingMode.Picker }, enabled = !state.busy,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-fueling-new")) {
                             Text(stringResource(R.string.enterprise_fuelings_new))
@@ -206,7 +261,8 @@ private fun Feedback(state: FuelingViewState, connected: Boolean) {
     if (state.busy) CircularProgressIndicator()
     val refusal = state.attachmentRefusal
     val message = when {
-        state.saveFailed -> R.string.enterprise_fuelings_save_failed
+        state.changeUnavailable -> R.string.enterprise_fuelings_change_unavailable
+        state.saveFailed || state.tripUnavailable -> R.string.enterprise_fuelings_save_failed
         state.captureInvalid -> R.string.enterprise_fuelings_capture_invalid
         state.responsibleUnknown -> R.string.enterprise_fuelings_responsible_unknown
         state.sendFailed -> R.string.enterprise_fuelings_send_failed
@@ -214,6 +270,7 @@ private fun Feedback(state: FuelingViewState, connected: Boolean) {
         refusal != null -> localFailureText(refusal)
         state.lastSaved != null && state.lastAttached != null -> R.string.enterprise_fuelings_saved_with_receipt
         state.lastSaved != null -> R.string.enterprise_fuelings_saved
+        state.lastChange != null -> R.string.enterprise_fuelings_change_saved
         state.lastAttached != null -> R.string.enterprise_receipts_saved
         else -> null
     }
@@ -266,6 +323,7 @@ private fun reviewText(line: FuelingReviewLine): Int = when (line) {
     FuelingReviewLine.AWAITING_APPROVAL -> R.string.enterprise_fuelings_review_awaiting
     FuelingReviewLine.NEEDS_REVIEW -> R.string.enterprise_fuelings_review_needs
     FuelingReviewLine.REFUSED -> R.string.enterprise_fuelings_review_refused
+    FuelingReviewLine.CANCELLED -> R.string.enterprise_fuelings_review_cancelled
 }
 
 private fun decimal(units: Long, scale: Int): String = BigDecimal.valueOf(units, scale).stripTrailingZeros().toPlainString().replace('.', ',')
@@ -276,9 +334,14 @@ private fun Row(view: FuelingView, receipts: List<com.anpfuel.domain.enterprise.
     FuelingCard(Modifier.testTag("enterprise-fueling-row-${fact.fuelingId}")) {
         Text(stringResource(productText(fact.quantity.product)), style = MaterialTheme.typography.titleMedium)
         Text(formatted(fact.declared.occurredAt))
-        Text(stringResource(R.string.enterprise_fuelings_quantity_paid, decimal(fact.quantity.amount, 3), stringResource(unitText(fact.quantity.unit)),
-            decimal(fact.amounts.paid, 2)))
-        StatusChip(view, "enterprise-fueling-row-sync-${fact.fuelingId}")
+        Text(stringResource(R.string.enterprise_fuelings_quantity_paid, decimal(view.corrected?.quantity ?: fact.quantity.amount, 3), stringResource(unitText(fact.quantity.unit)),
+            decimal(view.corrected?.paid ?: fact.amounts.paid, 2)))
+        StatusChip(view.sync, view.code, "enterprise-fueling-row-sync-${fact.fuelingId}")
+        if (view.review == FuelingReviewLine.CANCELLED) Text(stringResource(R.string.enterprise_fuelings_review_cancelled))
+        else view.changes.firstOrNull()?.takeIf { !it.accepted }?.let { own ->
+            Text(stringResource(changeTitle(own)), style = MaterialTheme.typography.titleSmall)
+            StatusChip(own.sync, own.code, "enterprise-fueling-row-change-${fact.fuelingId}")
+        }
         AttachmentRows(receipts, "enterprise-fueling-row-receipt-${fact.fuelingId}", null)
         OutlinedButton(onClick = onOpen, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .testTag("enterprise-fueling-open-${fact.fuelingId}")) { Text(stringResource(R.string.enterprise_fuelings_open)) }
@@ -286,9 +349,9 @@ private fun Row(view: FuelingView, receipts: List<com.anpfuel.domain.enterprise.
 }
 
 @Composable
-private fun StatusChip(view: FuelingView, tag: String) {
-    val status = stringResource(statusText(view.sync))
-    val reason = view.code?.takeIf { view.sync == EnterpriseSyncStatus.NEEDS_REVIEW || view.sync == EnterpriseSyncStatus.REJECTED }
+private fun StatusChip(sync: EnterpriseSyncStatus, code: String?, tag: String) {
+    val status = stringResource(statusText(sync))
+    val reason = code?.takeIf { sync == EnterpriseSyncStatus.NEEDS_REVIEW || sync == EnterpriseSyncStatus.REJECTED }
         ?.let { stringResource(reasonText(it)) }
     Column(Modifier.testTag(tag).semantics(mergeDescendants = true) { stateDescription = listOfNotNull(status, reason).joinToString(". ") }) {
         Text(stringResource(R.string.enterprise_fuelings_record_status, status), style = MaterialTheme.typography.labelLarge)
@@ -296,13 +359,83 @@ private fun StatusChip(view: FuelingView, tag: String) {
     }
 }
 
+private fun changeTitle(own: FuelingChangeView): Int =
+    if (own.change is FuelingAuthorChange.Cancellation) R.string.enterprise_fuelings_change_cancellation_label else R.string.enterprise_fuelings_change_correction_label
+
+private fun changeState(own: FuelingChangeView): Int {
+    val cancellation = own.change is FuelingAuthorChange.Cancellation
+    return when {
+        own.waiting -> if (cancellation) R.string.enterprise_fuelings_change_cancellation_waiting else R.string.enterprise_fuelings_change_correction_waiting
+        own.accepted -> if (cancellation) R.string.enterprise_fuelings_change_cancellation_accepted else R.string.enterprise_fuelings_change_correction_accepted
+        own.sync == EnterpriseSyncStatus.NEEDS_REVIEW -> R.string.enterprise_fuelings_change_held
+        else -> R.string.enterprise_fuelings_change_refused
+    }
+}
+
+/** The author's latest change, with its own delivery state. A delivery is never shown as a company decision. */
 @Composable
-private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterprise.attachment.AttachmentView>, connected: Boolean, busy: Boolean,
-    captureEnabled: Boolean, onReceipt: () -> Unit, onSend: () -> Unit) {
+private fun OwnChange(own: FuelingChangeView, unit: FuelUnit) {
+    Column(Modifier.testTag("enterprise-fueling-change"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(changeTitle(own)), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        when (val change = own.change) {
+            is FuelingAuthorChange.Correction -> Text(stringResource(R.string.enterprise_fuelings_quantity_paid, decimal(change.quantity, 3),
+                stringResource(unitText(unit)), decimal(change.paid, 2)) + " · " + stringResource(fillText(change.fill)))
+            is FuelingAuthorChange.Cancellation -> if (change.reason.isNotEmpty()) Text(stringResource(R.string.enterprise_fuelings_reason, change.reason))
+        }
+        StatusChip(own.sync, own.code, "enterprise-fueling-change-sync")
+        Notice(stringResource(changeState(own)), Modifier.testTag("enterprise-fueling-change-state"))
+    }
+}
+
+@Composable
+private fun CorrectionCard(editor: FuelingMode.Correction, enabled: Boolean, feedback: @Composable () -> Unit, onBack: () -> Unit, onSign: (FuelingAuthorForm) -> Unit) {
+    FuelingCard(Modifier.testTag("enterprise-fueling-correction")) {
+        Text(stringResource(R.string.enterprise_fuelings_change_correction_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.enterprise_fuelings_reason, editor.decision.reason), modifier = Modifier.testTag("enterprise-fueling-correction-reason"))
+        Text(stringResource(R.string.enterprise_fuelings_change_correction_copy))
+        OutlinedTextField(value = editor.quantity, onValueChange = { editor.quantity = it },
+            label = { Text(stringResource(R.string.enterprise_fuelings_quantity, stringResource(unitText(editor.unit)))) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-correction-quantity"))
+        OutlinedTextField(value = editor.paid, onValueChange = { editor.paid = it }, label = { Text(stringResource(R.string.enterprise_fuelings_paid)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-correction-paid"))
+        Text(stringResource(R.string.enterprise_fuelings_fill), style = MaterialTheme.typography.titleSmall)
+        FillLevel.entries.forEach { f -> Choice(stringResource(fillText(f)), editor.fill == f, "enterprise-fueling-correction-fill-${f.name}") { editor.fill = f } }
+        feedback()
+        Button(onClick = { onSign(FuelingAuthorForm.Correction(editor.quantity, editor.paid, editor.fill)) },
+            enabled = enabled && editor.quantity.isNotBlank() && editor.paid.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-fueling-correction-sign")) { Text(stringResource(R.string.enterprise_fuelings_change_sign_correction)) }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-change-back")) {
+            Text(stringResource(R.string.enterprise_fuelings_change_back))
+        }
+    }
+}
+
+@Composable
+private fun CancellationCard(editor: FuelingMode.Cancellation, enabled: Boolean, feedback: @Composable () -> Unit, onBack: () -> Unit, onSign: (FuelingAuthorForm) -> Unit) {
+    FuelingCard(Modifier.testTag("enterprise-fueling-cancellation")) {
+        Text(stringResource(R.string.enterprise_fuelings_change_cancellation_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.enterprise_fuelings_change_cancellation_copy))
+        OutlinedTextField(value = editor.reason, onValueChange = { editor.reason = it }, label = { Text(stringResource(R.string.enterprise_fuelings_change_cancellation_reason)) },
+            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-cancellation-reason"))
+        feedback()
+        Button(onClick = { onSign(FuelingAuthorForm.Cancellation(editor.reason)) }, enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-fueling-cancellation-sign")) { Text(stringResource(R.string.enterprise_fuelings_change_sign_cancellation)) }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-change-back")) {
+            Text(stringResource(R.string.enterprise_fuelings_change_back))
+        }
+    }
+}
+
+@Composable
+private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterprise.attachment.AttachmentView>, connected: Boolean, state: FuelingViewState,
+    captureEnabled: Boolean, onReview: ((String) -> Unit)?, onCorrect: ((FuelingAuthorReview, FuelingRevisionValues) -> Unit)?, onCancel: (() -> Unit)?,
+    onReceipt: () -> Unit, onSend: () -> Unit) {
     val fact = view.fact
+    val busy = state.busy
     FuelingCard(Modifier.testTag("enterprise-fueling-detail")) {
         Text(stringResource(productText(fact.quantity.product)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(formatted(fact.declared.occurredAt))
+        if (fact.linkedTripId != null && view.code != "ORPHAN_REFERENCE") Text(stringResource(R.string.enterprise_cost_trip_requested))
         Text(stringResource(R.string.enterprise_fuelings_quantity_value, decimal(fact.quantity.amount, 3), stringResource(unitText(fact.quantity.unit))))
         Text(stringResource(R.string.enterprise_fuelings_paid_value, decimal(fact.amounts.paid, 2)), modifier = Modifier.testTag("enterprise-fueling-detail-paid"))
         fact.amounts.discount?.let { Text(stringResource(R.string.enterprise_fuelings_discount_value, decimal(it, 2))) }
@@ -317,14 +450,53 @@ private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterpri
                     java.math.RoundingMode.DOWN).stripTrailingZeros().toPlainString().replace('.', ',')))
         }
         fact.placeName?.let { Text(stringResource(R.string.enterprise_fuelings_place_value, it)) }
-        StatusChip(view, "enterprise-fueling-sync")
-        Text(stringResource(reviewText(view.review)), modifier = Modifier.testTag("enterprise-fueling-review"))
+        StatusChip(view.sync, view.code, "enterprise-fueling-sync")
+        val accepted = view.review == FuelingReviewLine.AWAITING_APPROVAL
+        val decision = view.current(state.authorReview)
+        val status = when (decision?.state) {
+            null -> reviewText(view.review)
+            FuelingReviewState.SUBMITTED -> R.string.enterprise_fuelings_review_awaiting
+            FuelingReviewState.IN_REVIEW -> R.string.enterprise_trips_review_checking
+            FuelingReviewState.APPROVED -> R.string.enterprise_fuelings_review_approved
+            FuelingReviewState.RETURNED -> R.string.enterprise_fuelings_review_returned
+            FuelingReviewState.REJECTED -> R.string.enterprise_fuelings_review_rejected
+            FuelingReviewState.CANCELLED -> R.string.enterprise_fuelings_review_cancelled
+            FuelingReviewState.DRAFT -> error("Unsupported fueling review")
+        }
+        Notice(stringResource(status), Modifier.testTag("enterprise-fueling-review"))
+        if (decision != null) {
+            Text(stringResource(R.string.enterprise_trips_review_recorded, decision.revision, formatted(decision.recordedAt)),
+                modifier = Modifier.testTag("enterprise-fueling-review-version"))
+            if (decision.reason.isNotEmpty()) Notice(stringResource(R.string.enterprise_fuelings_reason, decision.reason),
+                Modifier.testTag("enterprise-fueling-review-reason"))
+            decision.values?.takeIf { decision.revision > 1 }?.let { values ->
+                Text(stringResource(R.string.enterprise_fuelings_change_company_values, decision.revision,
+                    stringResource(R.string.enterprise_fuelings_quantity_paid, decimal(values.quantity, 3), stringResource(unitText(values.product.unit)), decimal(values.paid, 2)) +
+                        " · " + stringResource(fillText(values.fill))), modifier = Modifier.testTag("enterprise-fueling-review-values"))
+            }
+        }
+        view.changes.firstOrNull()?.let { OwnChange(it, fact.quantity.unit) }
+        if (decision != null) {
+            val values = decision.values
+            if (onCorrect != null && values != null && view.canCorrect(decision)) Button(onClick = { onCorrect(decision, values) }, enabled = !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-fueling-correct")) { Text(stringResource(R.string.enterprise_fuelings_change_correct)) }
+            if (onCancel != null && view.canCancel(decision)) OutlinedButton(onClick = onCancel, enabled = !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-author-cancel")) { Text(stringResource(R.string.enterprise_fuelings_change_cancel)) }
+        }
+        if (accepted && onReview != null) {
+            if (state.reviewFailed != null) Notice(stringResource(R.string.enterprise_trips_review_unavailable))
+            val refresh = { onReview(fact.fuelingId) }
+            val modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-review-refresh")
+            // The correction is the main action while one is open.
+            if (decision?.state == FuelingReviewState.RETURNED) OutlinedButton(onClick = refresh, enabled = connected && !busy, modifier = modifier) { Text(stringResource(R.string.enterprise_trips_review_refresh)) }
+            else Button(onClick = refresh, enabled = connected && !busy, modifier = modifier) { Text(stringResource(R.string.enterprise_trips_review_refresh)) }
+        }
         AttachmentRows(receipts, "enterprise-fueling-receipt", if (captureEnabled) onReceipt else null)
         if (captureEnabled) OutlinedButton(onClick = onReceipt, enabled = !busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-add-receipt")) {
             Text(stringResource(R.string.enterprise_fuelings_add_receipt))
         }
-        OutlinedButton(onClick = onSend, enabled = connected && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-send")) {
+        if (view.code != "ORPHAN_REFERENCE" && (canSendRecord(view.sync, receipts) || view.changes.any { it.waiting })) OutlinedButton(onClick = onSend, enabled = connected && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-send")) {
             Text(stringResource(R.string.enterprise_fuelings_send_now))
         }
     }
@@ -340,33 +512,39 @@ private fun Choice(text: String, selected: Boolean, tag: String, onSelect: () ->
 }
 
 @Composable
-private fun FuelingFormCard(target: FuelingTarget, busy: Boolean, capture: ReceiptCaptureUi?, warnings: (FuelingForm) -> FuelingWarnings, onChange: () -> Unit,
+private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCostOption>, busy: Boolean, capture: ReceiptCaptureUi?,
+    feedback: @Composable () -> Unit, warnings: (FuelingForm) -> FuelingWarnings, onChange: () -> Unit,
     onCancel: () -> Unit, onSave: (FuelingForm, ReceiptDraft?) -> Unit) {
-    var product by remember(target) { mutableStateOf(target.products.first()) }
-    var quantity by remember(target) { mutableStateOf("") }
-    var paid by remember(target) { mutableStateOf("") }
-    var discount by remember(target) { mutableStateOf("") }
-    var price by remember(target) { mutableStateOf("") }
-    var fill by remember(target) { mutableStateOf(FillLevel.FULL) }
-    var payer by remember(target) { mutableStateOf(Payer.COMPANY) }
-    var payment by remember(target) { mutableStateOf(PaymentMethod.FUEL_CARD) }
-    var meter by remember(target) { mutableIntStateOf(if (target.meters.isEmpty()) -1 else 0) }
-    var reading by remember(target) { mutableStateOf("") }
-    var reason by remember(target) { mutableStateOf("") }
-    var place by remember(target) { mutableStateOf("") }
+    val target = editor.target
+    val trips = tripOptions.filter { it.assetId == target.choice.assetId }
+    val selection = editor.linkedTripId
+    val available = selection == null || trips.any { it.tripId == selection }
+    var product by editor.product
+    var quantity by editor.quantity
+    var paid by editor.paid
+    var discount by editor.discount
+    var price by editor.price
+    var fill by editor.fill
+    var payer by editor.payer
+    var payment by editor.payment
+    var meter by editor.meter
+    var reading by editor.reading
+    var reason by editor.reason
+    var place by editor.place
     val capture1 = if (meter < 0) reason.takeIf { it.isNotBlank() }?.let { TripCapture.Absent(it) }
         else reading.trim().takeIf { it.isNotEmpty() }?.let { raw ->
             val m = target.meters[meter]
             TripCapture.Reading(m, if (m.kind == MeterKind.ODOMETER) MeterEntryForm.KM else MeterEntryForm.HOURS, raw.replace(',', '.'))
         }
-    val form = capture1?.takeIf { quantity.isNotBlank() && paid.isNotBlank() }?.let {
+    val form = capture1?.takeIf { available && quantity.isNotBlank() && paid.isNotBlank() }?.let {
         FuelingForm(product, quantity, paid, discount.takeIf { d -> d.isNotBlank() }, price.takeIf { p -> p.isNotBlank() }, fill, payer, payment, it,
-            place.takeIf { p -> p.isNotBlank() })
+            place.takeIf { p -> p.isNotBlank() }, linkedTripId = selection)
     }
     FuelingCard(Modifier.testTag("enterprise-fueling-form")) {
         Text(stringResource(R.string.enterprise_fuelings_form_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.enterprise_fuelings_asset_chosen, target.label), modifier = Modifier.testTag("enterprise-fueling-chosen"))
         TextButton(onClick = onChange, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_fuelings_change_asset)) }
+        CostTripPicker(trips, selection, !busy, { formatted(it) }) { editor.linkedTripId = it }
         Text(stringResource(R.string.enterprise_fuelings_product), style = MaterialTheme.typography.titleSmall)
         target.products.forEach { p -> Choice(stringResource(productText(p)), product == p, "enterprise-fueling-product-${p.name}") { product = p } }
         val unit = stringResource(unitText(product.unit))
@@ -403,7 +581,9 @@ private fun FuelingFormCard(target: FuelingTarget, busy: Boolean, capture: Recei
         if (flags != null && ReadingFlag.READING_BELOW_PREVIOUS in flags.reading) Notice(stringResource(R.string.enterprise_fuelings_warning_below), Modifier.testTag("enterprise-fueling-warning-reading"))
         else if (flags != null && ReadingFlag.IMPLAUSIBLE_RATE in flags.reading) Notice(stringResource(R.string.enterprise_fuelings_warning_rate), Modifier.testTag("enterprise-fueling-warning-reading"))
         if (capture != null) ReceiptCaptureCard(stringResource(R.string.enterprise_fuelings_receipt_optional), capture, busy,
-            onSave = null, onCancel = null, onUsePaid = { paid = it }, onUseDiscount = { discount = it })
+            onSave = null, onCancel = null, editor = editor, onUsePaid = { paid = it }, onUseDiscount = { discount = it })
+        // Keep rejection and save progress next to the action, even when the list header is off screen.
+        feedback()
         Button(onClick = { form?.let { onSave(it, capture?.state?.draft) } }, enabled = !busy && form != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-fueling-save")) { Text(stringResource(R.string.enterprise_fuelings_save)) }
         TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-fueling-cancel")) {

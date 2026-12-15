@@ -60,6 +60,7 @@ import com.anpfuel.domain.enterprise.attachment.AttachmentLabel
 import com.anpfuel.domain.enterprise.attachment.AttachmentLocalFailure
 import com.anpfuel.domain.enterprise.attachment.AttachmentRefusal
 import com.anpfuel.domain.enterprise.attachment.AttachmentView
+import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
 import com.anpfuel.domain.enterprise.attachment.LegibilityIssue
 import com.anpfuel.domain.enterprise.attachment.ReceiptMoneyReading
 import com.anpfuel.domain.enterprise.attachment.ReceiptMoneySuggestion
@@ -110,6 +111,7 @@ class ReceiptCaptureViewModel(
 
 /** How a sheet asks the platform for a photo; the device test substitutes a synthetic source. */
 interface ReceiptPickers {
+    val pending: Boolean get() = false
     fun camera()
     fun library()
 }
@@ -120,7 +122,10 @@ class ReceiptCaptureUi(
     val pickers: ReceiptPickers,
     val reset: () -> Unit,
     val readMoney: (suspend (ReceiptDraft) -> ReceiptMoneyReading?)? = null,
-)
+) {
+    internal var returning: ReceiptEditor? = null
+    internal var beforePick: (ReceiptEditor) -> Unit = {}
+}
 
 /** The system camera (after the CAMERA permission) and the photo picker (no storage permission), EDR-291. */
 @Composable
@@ -170,6 +175,7 @@ fun rememberSystemReceiptPickers(model: ReceiptCaptureViewModel): ReceiptPickers
     }
     return remember(model) {
         object : ReceiptPickers {
+            override val pending: Boolean get() = cameraRequest != null || libraryRequest != null
             override fun camera() {
                 if (cameraRequest != null || libraryRequest != null) return
                 val request = model.beginSelection()
@@ -235,17 +241,23 @@ private fun attachmentRefusalText(refusal: AttachmentRefusal): Int = when (refus
 
 /** SCR-DOC-01: the original, its hint, keep or retake, and "Salvar no aparelho" only for an accepted original. */
 @Composable
-fun ReceiptCaptureCard(title: String, capture: ReceiptCaptureUi, busy: Boolean, onSave: ((ReceiptDraft) -> Unit)?, onCancel: (() -> Unit)?,
-    modifier: Modifier = Modifier, onUsePaid: ((String) -> Unit)? = null, onUseDiscount: ((String) -> Unit)? = null) {
+internal fun ReceiptCaptureCard(title: String, capture: ReceiptCaptureUi, busy: Boolean, onSave: ((ReceiptDraft) -> Unit)?, onCancel: (() -> Unit)?,
+    modifier: Modifier = Modifier, onUsePaid: ((String) -> Unit)? = null, onUseDiscount: ((String) -> Unit)? = null,
+    editor: ReceiptEditor? = null) {
+    fun pick(action: () -> Unit) {
+        if (capture.pickers.pending) return
+        editor?.let(capture.beforePick)
+        action()
+    }
     val state = capture.state
     ReceiptContainer(modifier.testTag("enterprise-receipt-capture")) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.enterprise_receipts_synthetic_notice), style = MaterialTheme.typography.bodySmall)
-        Button(onClick = capture.pickers::camera, enabled = !busy && !state.reading,
+        Button(onClick = { pick(capture.pickers::camera) }, enabled = !busy && !state.reading,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-receipt-camera")) {
             Text(stringResource(R.string.enterprise_receipts_camera))
         }
-        OutlinedButton(onClick = capture.pickers::library, enabled = !busy && !state.reading,
+        OutlinedButton(onClick = { pick(capture.pickers::library) }, enabled = !busy && !state.reading,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-receipt-import")) {
             Text(stringResource(R.string.enterprise_receipts_import))
         }
@@ -360,6 +372,13 @@ private fun previewOf(draft: ReceiptDraft): ImageBitmap? {
         while (maxOf(bounds.outWidth, bounds.outHeight) / (scale * 2) >= PREVIEW_SIDE) scale *= 2
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = scale })?.asImageBitmap()
     } catch (_: Exception) { null } finally { bytes.fill(0) }
+}
+
+/** A final record has nothing to resend. Its independent receipt bytes may still need delivery. */
+internal fun canSendRecord(status: EnterpriseSyncStatus, receipts: List<AttachmentView>): Boolean = when (status) {
+    EnterpriseSyncStatus.SAVED_ON_DEVICE, EnterpriseSyncStatus.SENDING, EnterpriseSyncStatus.SENT -> true
+    EnterpriseSyncStatus.ACCEPTED, EnterpriseSyncStatus.NEEDS_REVIEW -> receipts.any { !it.attachment.settled }
+    EnterpriseSyncStatus.REJECTED -> false
 }
 
 /** Each attachment of one record with its own label, never the record's (B-BR-EMP-454). */

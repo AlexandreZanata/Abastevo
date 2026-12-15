@@ -72,3 +72,35 @@ func (q *Queries) ListAccountContextRefs(ctx context.Context, arg ListAccountCon
 	}
 	return items, nil
 }
+
+const listSuspendedAccountOrgs = `-- name: ListSuspendedAccountOrgs :many
+SELECT org_id::text
+FROM org_memberships
+WHERE account_id=CAST($1::text AS uuid) AND state='SUSPENDED' AND access_model='EXISTING_ACCOUNT'
+ORDER BY org_id LIMIT $2::int
+`
+
+type ListSuspendedAccountOrgsParams struct {
+	AccountID string `json:"account_id"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+func (q *Queries) ListSuspendedAccountOrgs(ctx context.Context, arg ListSuspendedAccountOrgsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listSuspendedAccountOrgs, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var org_id string
+		if err := rows.Scan(&org_id); err != nil {
+			return nil, err
+		}
+		items = append(items, org_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

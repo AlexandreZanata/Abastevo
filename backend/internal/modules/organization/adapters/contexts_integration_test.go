@@ -237,6 +237,20 @@ func TestAccountContextSelectionLosesAuthorityOnActualMembershipReduction(t *tes
 	if e != nil || len(page.Organizations) != 0 {
 		t.Fatal("suspended membership discovered", e)
 	}
+	// B-BR-EMP-644: only the suspended account learns which company it was.
+	var name string
+	if e := fx.f.Admin.QueryRow(t.Context(), `SELECT display_name FROM organizations WHERE org_id=$1`, fx.scope.OrgID().String()).Scan(&name); e != nil {
+		t.Fatal(e)
+	}
+	if len(page.SuspendedNames) != 1 || page.SuspendedNames[0] != name {
+		t.Fatal("suspended membership notice", page.SuspendedNames)
+	}
+	if other, e := source.ListAccountContexts(t.Context(), fx.actor, 100, ""); e != nil || len(other.Organizations) != 1 || len(other.SuspendedNames) != 0 {
+		t.Fatal("another account read the suspension", e)
+	}
+	if next, e := source.ListAccountContexts(t.Context(), actor, 100, onboardingID(t)); e != nil || len(next.SuspendedNames) != 0 {
+		t.Fatal("a later page repeated the notice", e)
+	}
 	if _, e := source.ReadAccountContext(t.Context(), fx.actor, fx.scope, fx.member); e != nil {
 		t.Fatal("unrelated current manager lost access", e)
 	}
@@ -245,5 +259,8 @@ func TestAccountContextSelectionLosesAuthorityOnActualMembershipReduction(t *tes
 	}
 	if _, e := source.ReadAccountContext(t.Context(), actor, fx.scope, member); e != nil {
 		t.Fatal("current explicit return not revalidated", e)
+	}
+	if page, e := source.ListAccountContexts(t.Context(), actor, 100, ""); e != nil || len(page.Organizations) != 1 || len(page.SuspendedNames) != 0 {
+		t.Fatal("returned membership kept its notice", e)
 	}
 }

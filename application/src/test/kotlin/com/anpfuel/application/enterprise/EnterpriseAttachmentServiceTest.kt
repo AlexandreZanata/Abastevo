@@ -2,6 +2,7 @@ package com.anpfuel.application.enterprise
 
 import com.anpfuel.application.enterprise.attachment.*
 import com.anpfuel.application.enterprise.queue.*
+import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
 import com.anpfuel.domain.enterprise.*
 import com.anpfuel.domain.enterprise.attachment.*
 import com.anpfuel.domain.enterprise.document.DocumentTargetKind
@@ -96,9 +97,11 @@ internal class AttachmentFixture(val enabled: Boolean = true) {
             return server.transfer(documentId, bytes)
         }
     }
+    var requests = 0
+    val activity = EnterpriseDeliveryActivity { requests++ }
     private var ids = 100
     val service = EnterpriseAttachmentService(source, store, transport, { EnterpriseDeviceClock("boot-1", elapsed, 1_763_208_000_000L + elapsed) },
-        { Instant.parse("2026-11-15T12:00:00Z") }, entropy = { 0L }, newId = { aid(ids++) }, enabled = enabled)
+        { Instant.parse("2026-11-15T12:00:00Z") }, entropy = { 0L }, newId = { aid(ids++) }, enabled = enabled, activity = activity)
 
     fun owner(p: EnterprisePartition = a, n: Int = 900): EnterpriseOperation {
         val operation = EnterpriseOperation.seal(("""{"schema_version":1,"operation_id":"${aid(n)}","owner_account_id":"${p.ownerAccount}","api_origin":"${p.origin}","org_id":"${p.organizationId}","membership_id":"$member","enrollment_id":"$enrollment","type":"validation.record","operation_schema":1,"entity":{"type":"record","id":"${aid(n + 1)}","expected_revision":null},"occurred_at":"2026-11-15T12:00:00Z","entry_zone":"UTC","device_offset_seconds":0,"depends_on":[],"soft_references":[],"attachments":[],"payload":{"value":"SYNTHETIC"}}""").toByteArray(),
@@ -106,10 +109,10 @@ internal class AttachmentFixture(val enabled: Boolean = true) {
         disk.of(p).owners[operation.operationId] = EnterpriseQueueEntry(operation)
         return operation
     }
-    fun receipt(operation: EnterpriseOperation, result: String, p: EnterprisePartition = a) {
+    fun receipt(operation: EnterpriseOperation, result: String, p: EnterprisePartition = a, code: String = "STALE_REVISION") {
         val fields = when (result) {
             "ACCEPTED" -> """"code":null,"entity_revision":1,"received_at":"2026-11-15T12:00:01Z","review_item_id":null"""
-            "ACCEPTED_FOR_REVIEW" -> """"code":"STALE_REVISION","entity_revision":null,"received_at":"2026-11-15T12:00:01Z","review_item_id":"${aid(950)}""""
+            "ACCEPTED_FOR_REVIEW" -> """"code":"$code","entity_revision":null,"received_at":"2026-11-15T12:00:01Z","review_item_id":"${aid(950)}""""
             else -> """"code":"MALFORMED","entity_revision":null,"received_at":"2026-11-15T12:00:01Z","review_item_id":null"""
         }
         val ack = OperationAcknowledgement.parse(("""{"schema_version":1,"operation_id":"${operation.operationId}","payload_digest":"${operation.payloadDigest}","result":"$result",$fields,"warnings":[]}""").toByteArray(), operation)
@@ -126,6 +129,23 @@ internal class AttachmentFixture(val enabled: Boolean = true) {
 
 class EnterpriseAttachmentServiceTest {
     private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+
+    @Test fun `saving a receipt requests delivery once and its final state refreshes without rescheduling`() = runTest {
+        val f = AttachmentFixture()
+        val owner = f.owner()
+        val captured = f.service.capture(f.a, owner.operationId, f.target(), f.jpeg())
+        assertEquals(1, f.requests)
+        assertTrue(f.server.opened.isEmpty())
+        val before = f.activity.changes.value
+        f.receipt(owner, "ACCEPTED")
+        f.server.session = { f.server.response(it, AttachmentStorage.STORED, 1, f.member, f.enrollment) }
+        f.deliver()
+        assertEquals(AttachmentState.STORED, f.item(captured.documentId).state)
+        assertTrue(f.activity.changes.value > before)
+        assertEquals(1, f.requests)
+        assertTrue(runCatching { f.service.capture(f.b, owner.operationId, f.target(), f.jpeg()) }.isFailure)
+        assertEquals(1, f.requests)
+    }
 
     @Test fun `capture seals a JPEG for a queued operation with fixed identifiers and refuses everything else`() = runTest {
         val f = AttachmentFixture()
@@ -150,6 +170,23 @@ class EnterpriseAttachmentServiceTest {
             kotlinx.coroutines.runBlocking { disabled.service.capture(disabled.a, queued.operationId, disabled.target(), disabled.jpeg()) } }.failure)
         assertEquals(0, disabled.deliver().attempted)
         assertNull(disabled.disk.of(disabled.a).book)
+    }
+
+    @Test fun `an orphan cost keeps receipt bytes private until the record exists`() = runTest {
+        for (kind in listOf(DocumentTargetKind.EXPENSE, DocumentTargetKind.FUELING)) {
+            val f = AttachmentFixture()
+            val owner = f.owner()
+            val target = AttachmentTarget(kind, aid(901))
+            val item = f.service.capture(f.a, owner.operationId, target, f.jpeg())
+            f.receipt(owner, "ACCEPTED_FOR_REVIEW", code = "ORPHAN_REFERENCE")
+            repeat(2) {
+                val result = f.deliver()
+                assertEquals(0, result.attempted)
+                assertEquals(1, result.pending)
+                assertTrue(f.server.opened.isEmpty() && f.server.uploads.isEmpty())
+                assertEquals(AttachmentLabel.SAVED_ON_DEVICE, f.label(item.documentId))
+            }
+        }
     }
 
     @Test fun `nothing is declared before the owning operation has a final receipt`() = runTest {

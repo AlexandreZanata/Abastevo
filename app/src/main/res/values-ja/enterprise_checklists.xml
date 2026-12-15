@@ -29,7 +29,7 @@
     <string name="enterprise_checklists_answer_not_ok">不良</string>
     <string name="enterprise_checklists_answer_na">該当なし</string>
     <string name="enterprise_checklists_unanswered">未回答</string>
-    <string name="enterprise_checklists_note">メモ (任意、140 文字まで)</string>
+    <string name="enterprise_checklists_note">メモ (任意)</string>
     <string name="enterprise_checklists_save_note">メモを保存</string>
     <string name="enterprise_checklists_photo_required">この項目は不良の場合に写真が必要です。このアプリではまだチェックリストの写真を使えないため、ここでは不良として完了できません。</string>
     <string name="enterprise_checklists_complete">チェックリストを完了</string>

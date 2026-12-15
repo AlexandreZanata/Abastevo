@@ -17,11 +17,11 @@ import org.junit.jupiter.api.Test
 /** EMP-TRIP-020 (B-BR-EMP-522..526, EDR-339..341): the device-local closing conference of one trip. */
 class EnterpriseTripClosingTest {
     private val f = TripLocalFixture
-    private fun fueling(op: Int, fuelingId: Int, at: String, asset: Int = 20, paid: String = "97000"): EnterpriseOperation = FuelingOperations.submit(
-        FuelingEnvelope(f.binding, f.member, f.enrollment, f.id(op), TimeDeclaration(f.at(at), "UTC", 0)), f.id(fuelingId),
+    private fun fueling(op: Int, fuelingId: Int, at: String, asset: Int = 20, paid: String = "97000", trip: String? = null): EnterpriseOperation = FuelingOperations.submit(
+        FuelingEnvelope(f.binding, f.member, f.enrollment, f.id(op), TimeDeclaration(f.at(at), "UTC", 0), trip), f.id(fuelingId),
         FuelingSubmitInput(f.id(asset), f.id(30), "DIESEL_S10", "L", "150000", paid, null, null, null, "FULL", "COMPANY", "FUEL_CARD", null, "Painel apagado"))
-    private fun expense(op: Int, expenseId: Int, at: String, asset: Int = 20, paid: String = "1250"): EnterpriseOperation = ExpenseOperations.submit(
-        ExpenseEnvelope(f.binding, f.member, f.enrollment, f.id(op), TimeDeclaration(f.at(at), "UTC", 0)), f.id(expenseId), f.id(asset), "TOLL",
+    private fun expense(op: Int, expenseId: Int, at: String, asset: Int = 20, paid: String = "1250", trip: String? = null): EnterpriseOperation = ExpenseOperations.submit(
+        ExpenseEnvelope(f.binding, f.member, f.enrollment, f.id(op), TimeDeclaration(f.at(at), "UTC", 0), trip), f.id(expenseId), f.id(asset), "TOLL",
         paid, paid, "EMPLOYEE", null)
     private fun fv(op: EnterpriseOperation, accepted: Boolean = false): FuelingView =
         FuelingPresentation.view(EnterpriseQueueEntry(op, acknowledgement = if (accepted) f.ack(op) else null))
@@ -39,6 +39,16 @@ class EnterpriseTripClosingTest {
             finish.operationId, f.at("2026-11-15T15:00:00Z"), if (submitted) f.id(400) else null) }
         val entries = f.saved(start, finish) + if (submitted) f.saved(f.submit()) else emptyMap()
         return TripPresentation.view(local, entries)
+    }
+
+    @Test fun `a record that names a trip is listed only there, even after the trip ended`() {
+        val own = finished().trip.tripId
+        val late = expense(602, 612, "2026-11-16T09:00:00Z", trip = own)
+        val lateFuel = fueling(505, 515, "2026-11-16T09:30:00Z", trip = own)
+        val elsewhere = expense(603, 613, "2026-11-15T13:00:00Z", trip = f.id(999))
+        val foreign = expense(604, 614, "2026-11-15T13:00:00Z", asset = 21, trip = own)
+        val closing = TripClosings.of(finished(), emptyMap(), listOf(fv(lateFuel)), listOf(ev(late), ev(elsewhere), ev(foreign)))
+        assertEquals(listOf(f.id(612), f.id(515)), closing.items.filter { it.paidCentavos != null }.map { it.recordId })
     }
 
     @Test fun `the conference lists the trip's own readings and this vehicle's records during the trip with their own states`() {

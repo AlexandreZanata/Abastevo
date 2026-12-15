@@ -67,6 +67,8 @@ class ExpenseViewModel @Inject constructor(
         action(renderedEpoch, generation) { flow.attach(expenseId, draft, renderedEpoch, generation) }
     /** "Enviar agora" exists only with a connection (12-ux-app §6). */
     fun sendNow(renderedEpoch: Long, generation: Long) = action(renderedEpoch, generation, online = true) { flow.sendNow(renderedEpoch, generation) }
+    fun review(expenseId: String, correction: ExpenseForm?, renderedEpoch: Long, generation: Long) =
+        action(renderedEpoch, generation, online = true) { flow.review(expenseId, correction, renderedEpoch, generation) }
     fun openExpense(expenseId: String?, renderedEpoch: Long, generation: Long) {
         if (isCurrent(renderedEpoch, generation)) flow.openExpense(expenseId, renderedEpoch, generation)
     }

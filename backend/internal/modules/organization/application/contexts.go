@@ -18,6 +18,9 @@ type AccountContextPage struct {
 	privateOnboarding
 	Organizations  []AccountContext
 	NextAfterOrgID string
+	// SuspendedNames are the companies that suspended this account's
+	// membership; the first page carries them and nothing else about them.
+	SuspendedNames []string
 }
 type AccountContextView struct {
 	privateOnboarding

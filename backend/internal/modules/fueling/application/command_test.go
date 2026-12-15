@@ -210,3 +210,28 @@ func TestCommandDiagnosticsRedactPrivateFacts(t *testing.T) {
 		}
 	}
 }
+
+func TestExplicitTripCostReference(t *testing.T) {
+	trip := map[string]any{"type": "trip", "id": id(57)}
+	other := map[string]any{"type": "mission", "id": id(59)}
+	for _, tc := range []struct {
+		name string
+		refs []any
+		ok   bool
+	}{
+		{"explicit", []any{trip}, true}, {"none", []any{}, true}, {"wrong owner", []any{other}, false},
+		{"ambiguous", []any{trip, other}, false}, {"two trips", []any{trip, map[string]any{"type": "trip", "id": id(58)}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			op := operation(t, func(e, _ map[string]any) { e["soft_references"] = tc.refs })
+			_, err := app.ParseOperationWithTrip(op)
+			if (tc.ok && err != nil) || (!tc.ok && !errors.Is(err, app.ErrUnsupported)) {
+				t.Fatalf("trip reference: %v", err)
+			}
+		})
+	}
+	op := operation(t, func(e, p map[string]any) { e["soft_references"] = []any{trip}; p["trip_id"] = id(57) })
+	if _, err := app.ParseOperationWithTrip(op); !errors.Is(err, app.ErrUnsupported) {
+		t.Fatalf("payload trip_id must stay reserved: %v", err)
+	}
+}

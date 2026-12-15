@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
 import com.anpfuel.app.ui.enterprise.reasonText
+import com.anpfuel.app.ui.enterprise.rememberStepListState
 import com.anpfuel.app.ui.enterprise.statusText
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.application.enterprise.checklist.ChecklistViewState
@@ -119,7 +120,8 @@ internal fun ChecklistRunPanel(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(modifier.testTag("enterprise-checklist-panel").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.testTag("enterprise-checklist-panel").padding(16.dp),
+        state = rememberStepListState(state.open?.run?.runId, state.completed, state.saveFailed, state.refusal, state.sendFailed), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "header") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val moment = state.checklistContext ?: ChecklistContext.DEPARTURE
@@ -175,10 +177,10 @@ private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boole
         }
     }
     if (open != null) {
-        openRun(open, state.busy, actions)
+        openRun(open, state.busy || state.context?.offersFinish != true, actions, state.context?.offersNewWork == true)
     } else {
         state.latest?.let { latest -> item(key = "outcome-" + latest.run.runId) { Outcome(latest, connected, state.busy, actions.onSend) } }
-        if (applicable?.required == true) item(key = "start") {
+        if (state.context?.offersNewWork == true && applicable?.required == true) item(key = "start") {
             Button(onClick = actions.onStart, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-checklist-start")) {
                 Text(stringResource(R.string.enterprise_checklists_start))
             }
@@ -186,7 +188,7 @@ private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boole
     }
 }
 
-private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions: ChecklistActions) {
+private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions: ChecklistActions, offersNewWork: Boolean) {
     val run = view.run
     item(key = "progress-" + run.runId) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,7 +196,7 @@ private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions
                 modifier = Modifier.testTag("enterprise-checklist-progress").semantics { liveRegion = LiveRegionMode.Polite })
             if (view.expired) ChecklistCard(Modifier.testTag("enterprise-checklist-expired")) {
                 Notice(stringResource(R.string.enterprise_checklists_expired))
-                Button(onClick = actions.onStart, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-checklist-start-again")) {
+                if (offersNewWork) Button(onClick = actions.onStart, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-checklist-start-again")) {
                     Text(stringResource(R.string.enterprise_checklists_start_again))
                 }
             }
@@ -232,6 +234,7 @@ private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions
                 if (chosen != null) {
                     OutlinedTextField(value = note, onValueChange = { if (it.codePointCount(0, it.length) <= ChecklistDefinition.MAX_NOTE) note = it },
                         label = { Text(stringResource(R.string.enterprise_checklists_note)) },
+                        supportingText = { Text("${note.codePointCount(0, note.length)}/${ChecklistDefinition.MAX_NOTE}") },
                         modifier = Modifier.fillMaxWidth().testTag("enterprise-checklist-note-$position"))
                     if (note != saved.note.orEmpty()) TextButton(onClick = { actions.onAnswer(run.runId, position, chosen, note.takeIf { it.isNotBlank() }) },
                         enabled = !busy && !view.expired, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-checklist-save-note-$position")) {

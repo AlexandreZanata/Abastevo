@@ -185,7 +185,7 @@ export function mountCheckPanel(doc: Document, browser: Window, source: CheckSou
   return {
     clear,
     select(authority?: Authority): void {
-      if (!authority) { clear(); return; }
+      if (!authority?.permissions?.includes('check.incident.manage')) { clear(); return; }
       const next = JSON.stringify(authority);
       if (identity === next) return;
       clear(); identity = next; controller.open(authority);

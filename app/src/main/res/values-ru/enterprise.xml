@@ -59,6 +59,7 @@
     <string name="enterprise_context_empty">В этом запросе нет доступных компаний.</string>
     <string name="enterprise_context_unconfirmed">Информация не подтверждена. Подключитесь к интернету и подтвердите доступ, прежде чем продолжить.</string>
     <string name="enterprise_context_confirmed">Доступ подтверждён в этом запросе.</string>
+    <string name="enterprise_context_reconnect">Нет подключения. Восстановите соединение и выберите компанию. Чтобы продолжить сохранённую работу, выберите ту же компанию, что и раньше.</string>
     <string name="enterprise_context_offline">Нет подключения. Для выбора компании требуется подтверждение онлайн.</string>
     <string name="enterprise_context_sign_in">Войдите в аккаунт, чтобы просмотреть свои компании.</string>
     <string name="enterprise_context_busy">Загрузка ваших компаний…</string>
@@ -66,10 +67,26 @@
     <string name="enterprise_context_denied">Этот доступ недоступен. Обновите свои компании.</string>
     <string name="enterprise_context_home">Режим компании</string>
     <string name="enterprise_context_current">Вы в компании %1$s</string>
-    <string name="enterprise_context_empty_home">Действия этой компании появятся здесь, когда станут доступны.</string>
+    <string name="enterprise_context_suspended">Работа компании приостановлена</string>
+    <string name="enterprise_context_access_suspended">Ваш доступ к этой компании приостановлен. Обратитесь в компанию.</string>
+    <string name="enterprise_context_archived">Компания в архиве</string>
+    <string name="enterprise_context_setup">Настройка не завершена</string>
+    <string name="enterprise_context_reason_billing">Причина приостановки: оплата</string>
+    <string name="enterprise_context_reason_security">Причина приостановки: безопасность</string>
+    <string name="enterprise_context_reason_terms">Причина приостановки: условия использования</string>
+    <string name="enterprise_context_reason_legal">Причина приостановки: требование закона</string>
+    <string name="enterprise_context_reason_owner">Приостановлено по просьбе владельца</string>
+    <string name="enterprise_context_finish">Можно завершить поездку, начатую до приостановки.</string>
+    <string name="enterprise_context_pending_help">Новые операции недоступны. Проверьте ожидающие записи в разделе «Синхронизация» или обратитесь к руководителю.</string>
+    <string name="enterprise_context_checked">Последняя проверка на устройстве: %1$s</string>
     <string name="enterprise_context_ownership">При смене пространства записи остаются в той компании, где они были созданы.</string>
     <string name="enterprise_context_invitation">Принять приглашение</string>
     <string name="enterprise_context_my_companies">Мои компании</string>
     <string name="enterprise_context_close">Закрыть выбор</string>
     <string name="enterprise_context_reconfirm">Подтвердить доступ</string>
+    <string name="enterprise_cost_trip_choice">Связать с поездкой, начатой %1$s</string>
+    <string name="enterprise_cost_trip_changed">Поездка недоступна. Снимите флажок, чтобы сохранить без привязки.</string>
+    <string name="enterprise_cost_trip_finished">Связать с поездкой с %1$s по %2$s</string>
+    <string name="enterprise_cost_trip_earlier">Выбрать завершённую поездку</string>
+    <string name="enterprise_cost_trip_requested">Запрошена привязка к поездке</string>
 </resources>

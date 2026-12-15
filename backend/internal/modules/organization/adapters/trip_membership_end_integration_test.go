@@ -213,6 +213,13 @@ func TestTripLateIntakeAfterTheMembershipEnds(t *testing.T) {
 	if c := x.closureFacts(t, trip); c.state != "IN_PROGRESS" || c.finishes != 0 {
 		t.Fatalf("a late finish completed the trip: %+v", c)
 	}
+	// B-BR-EMP-407: one late finish stays readable and never hides the queue.
+	queue := conflictState{tripReviewState: x.tripReviewState, conflicts: conflictStoreOf(t, x.tripReviewState)}
+	admin := queue.admin()
+	page, err := queue.conflicts.ListTripConflicts(t.Context(), x.scope, admin.actor, admin.member, tripapp.ConflictFilter{Limit: 10})
+	if err != nil || len(page.Items) != 1 || page.Items[0].Code != syncapp.LateHeldCode || page.Items[0].ReviewItemID != ack.Snapshot().ReviewItemID {
+		t.Fatal("the late finish is not in the review queue", err, len(page.Items))
+	}
 	for range 2 {
 		again, err := late(before)
 		if err != nil || string(again.CanonicalBytes()) != string(ack.CanonicalBytes()) {

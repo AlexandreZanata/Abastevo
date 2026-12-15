@@ -7,6 +7,7 @@ loopback PostgreSQL; all API configuration is cleared before composition.
 """
 import contextlib
 from copy import deepcopy
+import hashlib
 import http.client
 import itertools
 import json
@@ -22,15 +23,19 @@ import tempfile
 import threading
 import time
 import uuid
+import zipfile
 from urllib.parse import parse_qsl, urlparse, quote
 import psycopg
 from psycopg import sql
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import Error as PlaywrightError, sync_playwright, expect
+from panels import walk
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "business-web/dist"
+ADMIN_DIST = ROOT / "admin-web/dist"
 CONTROL_DSN = os.environ.get("ANPFUEL_TEST_DATABASE_URL", "")
+EXPORT_STORAGE = os.environ.get('EMP_EXPORT_BROWSER') == '1'
 _SYNTHETIC_CLIENTS = itertools.count(1)
 
 
@@ -78,17 +83,12 @@ def ordinary_runtime(dsn):
     connection = psycopg.connect(dsn, autocommit=True)
     try:
         connection.execute(sql.SQL("CREATE ROLE {} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD {}").format(sql.Identifier(role), sql.Literal(password)))
-        grants = [
-            "GRANT USAGE ON SCHEMA public TO {}",
-            "GRANT SELECT,INSERT,UPDATE ON accounts,account_session_families,identity_rate_windows,organizations,org_units,org_employee_identities,org_employee_profiles,org_memberships,org_role_assignments,org_capabilities,org_settings_heads,org_invitations,org_invitation_acceptances,org_data_api_keys TO {}",
-            "GRANT SELECT,INSERT ON account_key_credentials,org_onboarding_commands,org_audit_events,org_employee_commands,org_settings_commands,org_settings_versions,org_settings_designations,org_settings_notices,org_invitation_commands,org_invitation_notices,org_invitation_locators,org_invitation_person_commands,org_invitation_acceptance_notices,org_role_commands TO {}",
-            "GRANT SELECT,UPDATE ON org_teams,org_team_links,org_ownership_transfers,org_device_enrollments TO {}",
-            "GRANT SELECT ON schema_migrations,payment_billing_exits,account_contributor_bindings,org_establishments,org_legal_entities,org_documents,org_assets,enterprise_plan_catalog,enterprise_billing_offers,org_billing_subscription_events,org_billing_charge_bindings,org_billing_settlement_receipts,enterprise_data_rate_policies,org_data_usage_terms,enterprise_data_plan_datasets,enterprise_regional_datasets,enterprise_regional_series,enterprise_data_source_reviews TO {}",
-            "GRANT SELECT,INSERT,UPDATE,DELETE ON account_key_admission_events,company_web_sessions TO {}",
-            "GRANT USAGE ON SEQUENCE account_key_admission_events_id_seq TO {}",
-        ]
-        for statement in grants:
-            connection.execute(sql.SQL(statement).format(sql.Identifier(role)))
+        # Apply the same schema gate and least-privilege inventory as the deploy runbook.
+        # Resolve the two psql variables with psycopg quoting, never a DSN argument.
+        grants = (ROOT / "infra/db/runtime-role.sql").read_text()
+        grants = grants.replace(":'runtime_role'", sql.Literal(role).as_string(connection))
+        grants = grants.replace(':"runtime_role"', sql.Identifier(role).as_string(connection))
+        connection.execute(grants)
         runtime = parsed._replace(netloc=quote(role) + ":" + quote(password) + "@" + parsed.hostname + ":" + str(parsed.port or 5432)).geturl()
         with psycopg.connect(runtime) as ordinary:
             properties = ordinary.execute("SELECT current_user,rolsuper,rolbypassrls,rolcanlogin FROM pg_roles WHERE rolname=current_user").fetchone()
@@ -106,16 +106,77 @@ def enable_test_operator_capability(dsn, org_id):
         connection.execute("INSERT INTO org_capabilities(org_id,capability,enabled) VALUES (%s,'organizations',true) ON CONFLICT(org_id,capability) DO UPDATE SET enabled=true,revision=org_capabilities.revision+1", (org_id,))
 
 
-def run(dsn):
+def storage_fixture():
+    if not EXPORT_STORAGE:
+        return None
+    endpoint = urlparse(os.environ.get("ANPFUEL_TEST_STORAGE_ENDPOINT", ""))
+    if endpoint.scheme != "http" or endpoint.hostname != "127.0.0.1" or not endpoint.port or endpoint.username is not None or \
+            endpoint.path or endpoint.query or endpoint.fragment or endpoint.params:
+        raise AssertionError("An explicit disposable MinIO loopback endpoint is required")
+    return endpoint
+
+
+@contextlib.contextmanager
+def export_worker(temp, env):
+    if not EXPORT_STORAGE:
+        yield
+        return
+    # Keep the production HTTPS-only export adapter. The local TLS proxy
+    # forwards the original signed Host to MinIO for signature validation.
+    subprocess.run(["go", "build", "-o", str(temp / "worker"), "./cmd/worker"], cwd=ROOT / "backend", check=True)
+    with (temp / "worker.log").open("w") as log:
+        worker = subprocess.Popen([str(temp / "worker")], env=env, stdout=log, stderr=log)
+        try:
+            yield
+        finally:
+            early = worker.poll() is not None
+            if not early:
+                worker.terminate()
+            try:
+                status = worker.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                worker.kill()
+                worker.wait()
+                raise AssertionError("Disposable worker shutdown timed out") from None
+            if early or status != 0:
+                raise AssertionError("Local export worker failed to run cleanly")
+
+
+def run(dsn, checks=None, admin_hash=""):
+    """With an admin key digest, the same proxy also answers as the admin host."""
     if not urlparse(dsn).path.removeprefix("/").startswith("emp_web_browser_"):
         raise AssertionError("Browser acceptance requires its newly created owned database")
     api_port = free_port()
+    storage = storage_fixture()
+    bucket = os.environ.get("ANPFUEL_TEST_STORAGE_BUCKET", "")
+    object_path = re.compile("/" + re.escape(bucket) + r"/org/[a-f0-9-]{36}/export/[a-f0-9-]{36}/[a-f0-9]{64}")
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
             pass  # Credentials, bodies and query strings never enter test logs.
 
         def serve(self):
-            if self.path.startswith("/v1/"):
+            if storage and self.command in ("PUT", "GET") and object_path.fullmatch(self.path.split("?", 1)[0]):
+                # Proxy only the private test bucket's exact export path.
+                # No redirect following or signed request logging.
+                connection = http.client.HTTPConnection(storage.hostname, storage.port, timeout=15)
+                try:
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if not 0 <= size <= 16 << 20:
+                        self.send_error(413)
+                        return
+                    body = self.rfile.read(size) if size else None
+                    headers = {k: v for k, v in self.headers.items() if k.lower() not in ("connection", "content-length")}
+                    connection.request(self.command, self.path, body=body, headers=headers)
+                    result = connection.getresponse()
+                    raw = result.read((16 << 20) + 1)
+                    self.send_response(result.status)
+                    self.send_header("Cache-Control", "no-store")
+                finally:
+                    connection.close()
+            elif self.command == "PUT":
+                self.send_error(404)
+                return
+            elif self.path.startswith("/v1/"):
                 connection = http.client.HTTPConnection("127.0.0.1", api_port, timeout=15)
                 try:
                     body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
@@ -132,14 +193,18 @@ def run(dsn):
             else:
                 path = self.path.split("?", 1)[0]
                 local = path.removeprefix("/empresas/")
-                if self.path.startswith("/empresas/") and ".." not in local and "%" not in local:
-                    if path == "/empresas/criar/" or re.fullmatch(r"/empresas/organizacoes/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/(?:configuracao/)?", path):
-                        target = DIST / "index.html"
+                administration = bool(admin_hash) and self.headers.get("Host", "").startswith("admin.localhost:")
+                if administration:
+                    local = path.removeprefix("/admin/")
+                root = ADMIN_DIST if administration else DIST
+                if self.path.startswith("/admin/" if administration else "/empresas/") and ".." not in local and "%" not in local:
+                    if not administration and path == "/empresas/criar/" or re.fullmatch(r"/empresas/organizacoes/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/(?:configuracao/)?", path):
+                        target = root / "index.html"
                     else:
-                        target = DIST / (local + "index.html" if local.endswith("/") or local == "" else local)
+                        target = root / (local + "index.html" if local.endswith("/") or local == "" else local)
                 else:
-                    target = DIST / "__absent__"
-                raw = target.read_bytes() if target.is_file() else (DIST / "404.html").read_bytes()
+                    target = root / "__absent__"
+                raw = target.read_bytes() if target.is_file() else (root / "404.html").read_bytes()
                 self.send_response(200 if target.is_file() else 404)
                 self.send_header("Content-Type", mimetypes.guess_type(str(target))[0] or "text/html")
                 self.send_header("Cache-Control", "no-store")
@@ -156,6 +221,7 @@ def run(dsn):
 
         do_GET = serve
         do_POST = serve
+        do_PUT = serve
 
     with tempfile.TemporaryDirectory(prefix="empresas-browser-") as directory:
         temp = Path(directory)
@@ -180,11 +246,19 @@ def run(dsn):
                    # creation names its own client so the per-client creation
                    # allowance (5/hour) bills distinct clients, as behind Caddy.
                    ANPFUEL_TRUSTED_PROXIES="127.0.0.1/32")
+        if admin_hash:
+            env.update(ANPFUEL_ADMIN_KEY_SHA256=admin_hash, ANPFUEL_ADMIN_ORIGIN=origin.replace("//localhost", "//admin.localhost"))
         subprocess.run(["go", "run", "./cmd/migrate"], cwd=ROOT / "backend", env=env,
                        check=True, stdout=subprocess.DEVNULL)
         subprocess.run(["go", "build", "-o", str(temp / "api"), "./cmd/api"], cwd=ROOT / "backend", env=env, check=True)
         with ordinary_runtime(dsn) as runtime_dsn, (temp / "api.log").open("w") as log:
             env["ANPFUEL_DATABASE_URL"] = runtime_dsn
+            if storage:
+                env.update(ANPFUEL_R2_ENDPOINT=origin, ANPFUEL_R2_BUCKET=bucket,
+                           ANPFUEL_R2_REGION=os.environ.get("ANPFUEL_TEST_STORAGE_REGION", "us-east-1"),
+                           ANPFUEL_R2_ACCESS_KEY_ID=os.environ["ANPFUEL_TEST_STORAGE_ACCESS_KEY_ID"],
+                           ANPFUEL_R2_SECRET_ACCESS_KEY=os.environ["ANPFUEL_TEST_STORAGE_SECRET_ACCESS_KEY"],
+                           SSL_CERT_FILE=str(temp / "cert.pem"))
             api = subprocess.Popen([str(temp / "api")], env=env, stdout=log, stderr=log)
             try:
                 deadline = time.monotonic() + 30
@@ -201,7 +275,8 @@ def run(dsn):
                         details = re.findall(r"permission denied for (?:table|sequence) [a-z0-9_]+", (temp / "api.log").read_text())
                         raise AssertionError("Local disposable API did not become ready" + (": " + ", ".join(sorted(set(details))) if details else ""))
                     time.sleep(.1)
-                browser_checks(origin, dsn)
+                with export_worker(temp, env):
+                    (checks or browser_checks)(origin, dsn)
             finally:
                 api.terminate()
                 if api.wait(timeout=15) != 0:
@@ -233,6 +308,222 @@ def capture_panel_response(page, suffix, trigger, expected=200):
 
 def capture_panel_login(page, trigger):
     return capture_panel_response(page, "/v1/org-access/session/login", trigger)["csrf_token"]
+
+
+def connector_checks(page, context, origin, headers, dsn, org, foreign):
+    """An operator-reviewed synthetic card account exists only in this test DB."""
+    approval, source = str(uuid.uuid4()), str(uuid.uuid4())
+    root = origin + "/v1/orgs/" + org + "/integrations/connections/"
+    fixture = dict(schema_version=1, operation_id=str(uuid.uuid4()), approval_id=approval, approval_revision=1, label="Cartão de teste")
+    denied = context.request.post(root + "configure", headers=headers, data=fixture)
+    assert denied.status == 403 and denied.json()["error"]["code"] == "ENTITLEMENT_REQUIRED"
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        db.execute("INSERT INTO org_capabilities(org_id,capability,enabled) VALUES (%s,'integrations',true)", (org,))
+        db.execute("""
+            INSERT INTO org_connector_approvals
+                (org_id,id,revision,kind,provider_code,resource_id,maximum_bytes,maximum_items,decision,decision_ref,ready_at)
+            VALUES (%s,%s,1,'FUEL_CARD_STATEMENT','synthetic-card',%s,4096,3,'APPROVED','synthetic-statement-v1',clock_timestamp())
+        """, (org, approval, source))
+    page.locator("#connections-new summary").click()
+    page.locator("#connections-label").fill(fixture["label"])
+    page.locator("#connections-approval").fill(approval)
+    page.locator("#connections-revision").fill("1")
+    configured = capture_panel_response(page, "/connections/configure", lambda: page.locator("#connections-configure").click())
+    connection = str(uuid.UUID(configured["connection"]["id"]))
+    assert configured["connection"]["state"] == "CONFIGURED" and approval not in json.dumps(configured)
+    panel = page.locator("#connections-panel")
+    page.locator("#connections-load").click()
+    panel.get_by_role("button", name="Ativar Cartão de teste", exact=True).click()
+    expect(page.locator("#connections-list")).to_contain_text("Ativa")
+    path = connection + "/fuel-card/"
+    data = "transaction_id,fueling_id,occurred_at,currency,paid_centavos\n" + str(uuid.uuid4()) + ",,2026-11-15T10:30:00Z,BRL,9750\n"
+    payload = dict(schema_version=1, operation_id=str(uuid.uuid4()), source_account_id=str(uuid.uuid4()), csv=data)
+    assert context.request.post(root + path + "preview", headers=headers, data=payload).status == 404
+    payload["source_account_id"] = source
+    elsewhere = origin + "/v1/orgs/" + foreign + "/integrations/connections/"
+    assert context.request.post(elsewhere + path + "preview", headers=headers, data=payload).status in (403, 404)
+
+    def check_rows(count):
+        with psycopg.connect(dsn) as db:
+            db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+            assert db.execute("SELECT count(*) FROM org_card_statement_lines WHERE org_id=%s", (org,)).fetchone() == (count,)
+            assert db.execute("SELECT count(*) FROM org_expenses WHERE org_id=%s", (org,)).fetchone() == (0,)
+            assert db.execute("SELECT count(*) FROM org_fuelings WHERE org_id=%s", (org,)).fetchone() == (0,)
+
+    for previous in (0, 1):
+        page.locator("#connections-choice").select_option(connection)
+        page.locator("#connections-source").fill(source)
+        page.locator("#connections-file").set_input_files({"name": "extrato.csv", "mimeType": "text/csv", "buffer": data.encode()})
+        preview = capture_panel_response(page, path + "preview", lambda: page.locator("#connections-preview").click())
+        expect(page.locator("#connections-rows")).to_contain_text("Requer revisão")
+        assert preview["preview_token"] not in page.content() and source not in panel.inner_text()
+        assert not page.locator("#connections-file").input_value()
+        check_rows(previous)
+        page.locator("#connections-confirm").click()
+        expect(page.locator("#connections-result-title")).to_have_text("Extrato confirmado")
+        check_rows(1)
+        page.locator("#connections-discard").click()
+    panel.get_by_role("button", name="Desativar Cartão de teste", exact=True).click()
+    expect(page.locator("#connections-list")).to_contain_text("Desativada")
+    expect(page.locator("#connections-upload")).to_be_hidden()
+    assert context.request.post(root + path + "preview", headers=headers, data=payload).status == 404
+    print("PASS: disabled integration gate, reviewed connector activation, card preview and reconfirmation without duplicate cost, disabled and foreign sources denied")
+
+
+def period_checks(page, context, origin, headers, dsn, org, foreign):
+    """A calendar lock is company-wide, sequential, auditable and reversible."""
+    month = "2026-10"
+    root = "/finance/periods/" + month + "/"
+    reason = "  Correção autorizada no mês contábil de teste  "
+    page.locator("#periods-month").fill(month)
+    page.locator("#periods-read").click()
+    expect(page.locator("#periods-summary")).to_have_text("10/2026 · Aberto · Revisão 1")
+    for n, (kind, state) in enumerate((("close", "Fechado"), ("reopen", "Reaberto"), ("close", "Fechado")), 2):
+        if kind == "reopen":
+            page.locator("#periods-reason").fill(reason)
+        ack = capture_panel_response(page, root + kind, lambda: page.locator("#periods-change").click())
+        assert ack["revision"] == n and not ack["replayed"]
+        expect(page.locator("#periods-summary")).to_have_text(f"10/2026 · {state} · Revisão {n}")
+        expect(page.locator("#periods-history li")).to_have_count(n - 1)
+    page.locator("#periods-filter").select_option("LOCKED")
+    page.locator("#periods-load").click()
+    page.locator("#periods-list button").filter(has_text="10/2026 · Fechado").click()
+    expect(page.locator("#periods-summary")).to_have_text("10/2026 · Fechado · Revisão 4")
+    assert page.locator("#periods-history li").nth(1).locator("> p").text_content() == reason
+    page.locator("#periods-month").fill("2026-09")
+    expect(page.locator("#periods-detail")).to_be_hidden()
+    url = origin + "/v1/orgs/"
+    stale = context.request.post(url + org + root + "close", headers=headers,
+                                 data=dict(schema_version=1, operation_id=str(uuid.uuid4()), revision=1))
+    assert stale.status == 409
+    other = context.request.post(url + foreign + root + "read", headers=headers, data={})
+    assert other.status == 200 and other.json()["history"] == [] and other.json()["state"] == "OPEN"
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        rows = db.execute("SELECT action FROM org_audit_events WHERE org_id=%s AND action LIKE 'fin.period.%%'", (org,)).fetchall()
+        assert sorted(r[0] for r in rows) == ["fin.period.locked", "fin.period.relocked", "fin.period.reopened"]
+
+
+def inbox_checks(page, context, origin, headers, org, member, other_member):
+    """The empty second fixture company can request and cancel a closure."""
+    root = origin + "/v1/orgs/" + org
+
+    def change(action, revision, **extra):
+        response = context.request.post(root + "/lifecycle/change", headers=headers, data=dict(
+            schema_version=1, operation_id=str(uuid.uuid4()), action=action, revision=revision, **extra))
+        assert response.status == 200, f"Synthetic lifecycle command {action} failed ({response.status})"
+        return response.json()
+
+    preview = context.request.post(root + "/lifecycle/open-items", headers=headers, data={})
+    assert preview.status == 200
+    name = page.locator("#selected-company").text_content()
+    pending = change("REQUEST_CLOSURE", preview.json()["revision"], confirmation=name, closure_days=7)
+    assert pending["state"] == "ARCHIVED"
+    try:
+        page.locator("#notices-unread").click()
+        messages = page.locator("#notices-list")
+        expect(messages.locator("li")).to_have_count(1)
+        expect(messages).to_contain_text("Encerramento da empresa")
+        messages.locator("button").click()
+        expect(page.locator("#notices-status")).to_have_text("Notificação marcada como lida.")
+        expect(messages.locator("li")).to_have_count(0)
+        page.locator("#notices-all").click()
+        expect(messages).to_contain_text("Lida em")
+        expect(messages.locator("button")).to_have_count(0)
+        page.locator("#notices-preferences").click()
+        choices = page.locator("#notices-options")
+        expect(choices).to_contain_text("Obrigatório")
+        expect(choices.locator("button")).to_have_count(1)
+        choices.locator("button").click()
+        expect(choices).to_contain_text("Silenciado")
+        page.locator("#notices-preferences").click()
+        expect(choices).to_contain_text("Voltar a receber")
+        choices.locator("button").click()
+        expect(choices.locator("button")).to_have_text("Silenciar")
+        for suffix in ("/notifications/self/list", "/notification-preferences/self/read"):
+            denied = context.request.post(root + "/memberships/" + other_member + suffix, headers=headers, data={})
+            assert denied.status == 404 and not ({"notices", "preferences"} & denied.json().keys())
+        missing = context.request.post(root + "/memberships/" + member + "/notifications/self/list", headers={"Origin": origin}, data={})
+        assert missing.status in (401, 403)
+    finally:
+        cancelled = change("CANCEL_CLOSURE", pending["revision"])
+        assert cancelled["closes_at"] is None
+        assert change("RESTORE", cancelled["revision"])["state"] == "ACTIVE"
+    print("PASS: own inbox and revisioned mute, mandatory closure reminder, missing CSRF and foreign membership refused")
+
+
+def export_and_audit_checks(page, context, origin, headers, org, foreign, asset):
+    """Run with the same manager session and mission as the operational panels."""
+    page.locator("#exports-kind").select_option("fleet.asset_list.csv")
+    page.locator("#exports-kind-filter").select_option("VEHICLE")
+    page.locator("#exports-state").select_option("ACTIVE")
+    view = capture_panel_response(page, "/reports/exports/request", lambda: page.locator("#exports-request").click(), 202)
+    job = view["export"]
+    assert job["state"] == "QUEUED" and not view["replayed"]
+    report = str(uuid.UUID(job["export_id"]))
+    filters = {"kind": "VEHICLE", "state": "ACTIVE"}
+    assert job["parameters"] == filters
+    expect(page.locator("#exports-detail")).to_contain_text("Na fila")
+    expect(page.locator("#exports-download")).to_be_hidden()
+    page.locator("#exports-load").click()
+    page.locator("#exports-list button").click()
+    expect(page.locator("#exports-detail")).to_contain_text(report)
+    route = "/reports/exports/" + report
+    foreign_file = origin + "/v1/orgs/" + foreign + route
+    for suffix in ("/read", "/access"):
+        denied = context.request.post(foreign_file + suffix, headers=headers, data={})
+        assert denied.status == 404 and "capability" not in denied.json() and "export_id" not in denied.json()
+    page.locator("#audit-action").fill("rpt.export.requested")
+    page.locator("#audit-category").select_option("AUDIT")
+    page.locator("#audit-target_id").fill(report)
+    page.locator("#audit-load").click()
+    log = page.locator("#audit-list")
+    expect(log.locator("li")).to_have_count(1)
+    expect(log).to_contain_text("Exportação solicitada")
+    page.locator("#audit-target_id").fill(asset)
+    page.locator("#audit-load").click()
+    expect(page.locator("#audit-status")).to_contain_text("Nenhum evento encontrado")
+    expect(log.locator("li")).to_have_count(0)
+    print("PASS: requester export queue, cross-company refusal and exact audit filters")
+    if not EXPORT_STORAGE:
+        expect(page.locator("#exports-download")).to_be_hidden()
+        refused = context.request.post(origin + "/v1/orgs/" + org + route + "/access", headers=headers, data={})
+        assert refused.status == 409 and refused.json()["error"]["code"] == "EXPORT_NOT_READY"
+        return
+
+    deadline = time.monotonic() + 30
+    while True:
+        current = capture_panel_response(page, route + "/read", lambda: page.locator("#exports-refresh").click())
+        if current["state"] == "READY":
+            break
+        assert current["state"] in ("QUEUED", "RUNNING") and time.monotonic() < deadline, "Local export did not become ready"
+        page.wait_for_timeout(250)
+    expect(page.locator("#exports-download")).to_be_visible()
+    with page.expect_download() as saved:
+        grant = capture_panel_response(page, route + "/access", lambda: page.locator("#exports-download").click())
+    assert saved.value.suggested_filename.endswith("-frota.zip")
+    private_file = Path(saved.value.path())
+    assert private_file.stat().st_size == current["byte_count"]
+    assert hashlib.sha256(private_file.read_bytes()).hexdigest() == current["sha256"]
+    with zipfile.ZipFile(private_file) as archive:
+        assert set(archive.namelist()) == {"assets.csv", "manifest.json"}
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["organization_id"] == org and manifest["export_id"] == report
+        assert manifest["filters"] == filters and manifest["row_count"] == 1
+        assert asset.encode() in archive.read("assets.csv")
+    assert grant["capability"] not in page.content()
+    denied = context.request.post(foreign_file + "/content", headers=headers, data={"capability": grant["capability"]})
+    assert denied.status == 404 and "content_base64" not in denied.json()
+    page.locator("#audit-category").select_option("SENSITIVE_ACCESS")
+    page.locator("#audit-action").fill("")
+    page.locator("#audit-target_id").fill(report)
+    page.locator("#audit-load").click()
+    expect(log.locator("li")).to_have_count(2)
+    expect(log).to_contain_text("Acesso à exportação autorizado")
+    expect(log).to_contain_text("Arquivo de exportação entregue")
+    assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+    print("PASS: worker, private ZIP with one active vehicle, wrong-tenant grant refused and both sensitive access records")
 
 
 def browser_checks(origin, dsn):
@@ -565,9 +856,8 @@ def setup_checks(browser, origin, dsn):
     page.locator("#setup-members-load").click()
     expect(page.locator("#setup-billing-primary option[value='" + auditor_member + "']")).to_have_count(1)
     expected_values = deepcopy(read(org_a)["values"])
-    expected_values.update(time_zone="America/Sao_Paulo", consumption_display="L_PER_100KM", approval_levels_default=3, closure_period_days=45)
-    expected_values["review_required"] = {"trips": False, "fuelings": False, "expenses": False}
-    expected_values["policies"].update(intake_window_days=7, clock_skew_limit_seconds="0", delegation_maximum_days=120, invitation_validity_days=14, activation_validity_hours=72, require_invitation_confirmation=True)
+    expected_values.update(time_zone="America/Sao_Paulo")
+    expected_values["policies"].update(intake_window_days=7, invitation_validity_days=14, require_invitation_confirmation=True)
     for responsibility in ["review_fallback", "platform_notices", "data_protection", "billing"]:
         expected_values["responsibilities"][responsibility] = {"primary": auditor_member, "substitute": driver_member}
         page.locator("#setup-" + responsibility + "-primary").select_option(auditor_member)
@@ -578,11 +868,8 @@ def setup_checks(browser, origin, dsn):
     assert page.evaluate("document.activeElement.id") == "setup-billing-primary", "Named choice stole keyboard focus"
     assert page.url.endswith("/empresas/organizacoes/" + org_a + "/configuracao/"), "Named choice changed organization"
     page.locator("#setup-billing-primary").select_option(auditor_member)
-    for field, value in {"setup-settings-time-zone": "America/Sao_Paulo", "setup-approval-levels": "3", "setup-closure-days": "45", "setup-intake-days": "7", "setup-clock-skew": "0", "setup-delegation-days": "120", "setup-invitation-days": "14", "setup-activation-hours": "72"}.items():
+    for field, value in {"setup-settings-time-zone": "America/Sao_Paulo", "setup-intake-days": "7", "setup-invitation-days": "14"}.items():
         page.locator("#" + field).fill(value)
-    page.locator("#setup-consumption-display").select_option("L_PER_100KM")
-    for field in ["setup-review-trips", "setup-review-fuelings", "setup-review-expenses"]:
-        page.locator("#" + field).uncheck()
     page.locator("#setup-invitation-confirmation").check()
     page.locator("#setup-reason").fill("Alteração sintética completa de configuração")
     settings_requests, settings_responses = [], []
@@ -618,20 +905,20 @@ def setup_checks(browser, origin, dsn):
     assert read(org_a)["organization"]["state"] == "ACTIVE"
 
     # Another valid writer advances the server revision before this draft saves.
-    page.locator("#setup-closure-days").fill("46")
+    page.locator("#setup-intake-days").fill("8")
     page.locator("#setup-reason").fill("Rascunho sintético em conflito")
     concurrent = read(org_a)
     changed = deepcopy(concurrent["values"])
-    changed["closure_period_days"] = 47
+    changed["policies"]["intake_window_days"] = 9
     post("/v1/orgs/" + org_a + "/settings/change", {"schema_version": 1, "operation_id": str(uuid.uuid4()), "revision": concurrent["revision"], "values": changed, "reason": "Alteração concorrente sintética"})
     with page.expect_response(lambda response: response.url.endswith("/settings/change")) as conflicted:
         page.locator("#setup-save").click()
     assert conflicted.value.status == 409, "Stale settings draft did not conflict"
     expect(page.locator("#setup-panel")).to_have_attribute("aria-busy", "false")
     expect(page.locator("#setup-status")).not_to_have_text("")
-    assert read(org_a)["values"]["closure_period_days"] == 47, "Stale draft overwrote current settings"
+    assert read(org_a)["values"]["policies"]["intake_window_days"] == 9, "Stale draft overwrote current settings"
     page.locator("#setup-refresh").click()
-    expect(page.locator("#setup-closure-days")).to_have_value("47")
+    expect(page.locator("#setup-intake-days")).to_have_value("9")
     no_private_storage()
     page.screenshot(path="/tmp/enterprise-org014-settings-desktop.png", full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})
@@ -642,12 +929,12 @@ def setup_checks(browser, origin, dsn):
     page.screenshot(path="/tmp/enterprise-org014-settings-mobile.png", full_page=True)
     page.evaluate("path => {history.pushState({},'',path); dispatchEvent(new PopStateEvent('popstate'));}", "/empresas/organizacoes/" + org_b + "/configuracao/")
     expect(page.locator("#setup-detail")).to_be_visible()
-    expect(page.locator("#setup-consumption-display")).to_have_value("KM_PER_L")
+    expect(page.locator("#setup-intake-days")).to_have_value("15")
     expect(page.locator("#setup-reason")).to_have_value("")
     assert page.locator("#setup-billing-primary option[value='" + auditor_member + "']").count() == 0, "Organization A's named choices reached B"
     page.evaluate("path => {history.pushState({},'',path); dispatchEvent(new PopStateEvent('popstate'));}", "/empresas/organizacoes/" + org_a + "/configuracao/")
     expect(page.locator("#setup-organization-name")).to_have_text(name_a)
-    expect(page.locator("#setup-consumption-display")).to_have_value("L_PER_100KM")
+    expect(page.locator("#setup-intake-days")).to_have_value("9")
 
     # The UI was authorized before the server proof became stale; the real write
     # refusal must clear every private draft instead of leaving a reusable form.
@@ -729,7 +1016,7 @@ def setup_checks(browser, origin, dsn):
     probe.locator("#login-button").click()
     expect(probe.locator("#setup-detail")).to_be_visible()
     expect(probe.locator("#setup-save")).to_be_enabled()
-    probe.locator("#setup-closure-days").fill("48")
+    probe.locator("#setup-intake-days").fill("10")
     probe.locator("#setup-reason").fill("Rascunho privado antes de revogação")
     change_fixture("UPDATE org_role_assignments SET ended_at=clock_timestamp(),revision=revision+1 WHERE org_id=%s AND membership_id=%s AND ended_at IS NULL", (org_a, editor_member), org_a)
     with probe.expect_response(lambda response: response.url.endswith("/settings/read")) as rechecked:
@@ -743,6 +1030,217 @@ def setup_checks(browser, origin, dsn):
     assert not errors, "Setup browser JavaScript errors occurred"
     context.close()
     print("PASS: actual TLS/ordinary PostGIS setup creation/retry/reload recovery, default-off capability, persisted incomplete checklist, activation replay, all settings/pickers/history/conflict, read-only/foreign/session/dirty-revocation/late-response isolation, keyboard and mobile")
+
+def budget_checks(page, context, origin, headers, dsn, org, foreign, asset):
+    """Only server-listed active targets are offered; decimal text stays exact."""
+    root = origin + "/v1/orgs/"
+    endpoint = "/budgets/lines/"
+    page.locator("#budgets-load").click()
+    expect(page.locator("#budgets-status")).to_have_text("Ainda não há limites cadastrados.")
+    page.locator("#budgets-new summary").click()
+    dimension = page.locator("#budgets-dimension")
+    target = page.locator("#budgets-target")
+    dimension.select_option("UNIT")
+    expect(target).to_contain_text("Unidade de teste")
+    dimension.select_option("EMPLOYEE")
+    expect(target).to_contain_text("Pessoa sintética")
+    dimension.select_option("COST_CENTRE")
+    expect(target).not_to_contain_text("Pessoa sintética")
+    dimension.select_option("ASSET")
+    target.select_option(asset)
+    expect(target.locator("option:checked")).to_contain_text("SYN-01")
+    page.locator("#budgets-start").fill("2026-08-01")
+    page.locator("#budgets-end").fill("2026-09-01")
+    page.locator("#budgets-limit").fill("1200,35")
+    page.locator("#budgets-category").select_option("FUEL")
+    created = capture_panel_response(page, endpoint + "create", lambda: page.locator("#budgets-save").click())
+    assert not created["replayed"]
+    expect(page.locator("#budgets-status")).to_contain_text("Limite cadastrado")
+    listing = page.locator("#budgets-list")
+    expect(listing).to_contain_text("1.200,35")
+    expect(listing).to_contain_text("SYN-01")
+    assert asset not in listing.inner_text()
+    fields = dict(operation_id=created["line_id"], schema_version=1, dimension="ASSET", target_id=asset,
+                  period_start="2026-08-01", period_end="2026-09-01", limit_centavos="120035", category="FUEL")
+    replay = context.request.post(root + org + endpoint + "create", headers=headers, data=fields)
+    assert replay.status == 200 and replay.json()["replayed"]
+    fields["operation_id"] = str(uuid.uuid4())
+    assert context.request.post(root + foreign + endpoint + "create", headers=headers, data=fields).status == 404
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("""SELECT limit_centavos, category, asset_id::text, period_end::text
+             FROM org_budget_lines WHERE org_id=%s""", (org,)).fetchall() == [(120035, "FUEL", asset, "2026-09-01")]
+    print("PASS: authorized budget choices, exact decimal limit, exclusive boundary, one replay and foreign-asset denial")
+
+
+def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver):
+    """Use ordinary sessions for a requester and a different, admitted reviewer."""
+    def field(key, current=page):
+        return current.locator("#maintenance-" + key)
+
+    def select(current, tab, state):
+        field(tab, current).click()
+        row = field("list", current).locator("button").filter(has_text=state)
+        expect(row).to_have_count(1)
+        row.click()
+
+    field("load").click()
+    field("asset").select_option(asset)
+    expect(field("asset").locator("option:checked")).to_contain_text("Caminhão sintético")
+    field("new-plan").locator("summary").click()
+    for key, text in {"name": "Inspeção da frota", "baseline": "2026-09-10", "date": "2026-09-20",
+                      "baseKm": "11000", "km": "11950", "distance": "1000", "leadKm": "100"}.items():
+        field(key).fill(text)
+    capture_panel_response(page, "/maintenance/plans/save", lambda: field("save").click())
+    expect(field("list")).to_contain_text("Vencendo")
+    field("list").locator("button").click()
+    field("evaluation").fill("2026-09-21")
+    field("odometer").fill("11980")
+    field("window-day").fill("2026-09-20")
+    field("window-km").fill("11950")
+    capture_panel_response(page, "/maintenance/plans/save", lambda: field("run").click())
+    expect(field("detail")).to_be_hidden()
+    field("list").locator("button").click()
+    expect(field("detail")).to_contain_text("Projeção de vencimento em 22/09/2026")
+    field("new-order").locator("summary").click()
+    field("description").fill("Troca de pastilhas")
+    created = capture_panel_response(page, "/maintenance/work-orders/save", lambda: field("create").click())
+    work_order = created["result"]["work_order_id"]
+    expect(field("list")).to_contain_text("Solicitada")
+
+    def apply(current, action, state, **values):
+        field("action", current).select_option(action)
+        for key, text in values.items():
+            field(key, current).fill(text)
+        suffix = "review/decide" if current == approver else "save"
+        result = capture_panel_response(current, "/maintenance/work-orders/" + suffix, lambda: field("apply", current).click())
+        expect(field("detail", current)).to_be_hidden()
+        if action == "APPROVE":
+            expect(field("list", current)).to_be_empty()
+            expect(field("status", current)).to_contain_text("Aprovação registrada")
+            assert result["work_order"]["state"] == "APPROVED" and result["work_order"]["approved_cents"] == 48000
+        else:
+            expect(field("list", current)).to_contain_text(state)
+        return result
+
+    field("list").locator("button").click()
+    apply(page, "QUOTE", "Orçada", quote="500,00")
+    base = origin + "/v1/orgs/" + org
+    denied = context.request.post(base + "/maintenance/work-orders/review/decide", headers=headers, data=dict(
+        schema_version=1, operation_id=str(uuid.uuid4()), work_order_id=work_order, revision=2, decision="APPROVE", approved_cents=50000))
+    assert denied.status == 409 and denied.json()["error"]["code"] == "SELF_APPROVAL"
+    select(page, "review", "Orçada")
+    expect(field("action")).to_have_count(0)
+    select(approver, "review", "Orçada")
+    reason = "Conferir o valor orçado"
+    apply(approver, "RETURN", "Orçada", reason=reason)
+    select(page, "orders", "Orçada")
+    expect(field("detail")).to_contain_text(reason)
+    apply(page, "QUOTE", "Orçada", quote="480,00")
+    select(approver, "review", "Orçada")
+    expect(field("apply", approver)).to_contain_text("480,00")
+    apply(approver, "APPROVE", "Aprovada")
+    select(page, "orders", "Aprovada")
+    apply(page, "SCHEDULE", "Agendada")
+    field("list").locator("button").click()
+    apply(page, "START", "Em execução")
+    available = base + "/fleet/assets/" + asset + "/availability/read"
+    assert context.request.post(available, headers=headers, data={}).json()["availability"] == "IN_MAINTENANCE"
+    field("list").locator("button").click()
+    apply(page, "COMPLETE", "Concluída", **{"line-1-quantity": "1", "line-1-price": "480,00", "paid": "480,00"})
+    field("list").locator("button").click()
+    expect(field("action").locator("option[value='CLOSE']")).to_have_count(0)
+    apply(page, "RELEASE_HOLD", "Concluída")
+    assert context.request.post(available, headers=headers, data={}).json()["availability"] != "IN_MAINTENANCE"
+    field("list").locator("button").click()
+    result = apply(page, "CLOSE", "Fechada")
+    assert result["result"]["recognized_expense_cents"] == 48000
+    field("list").locator("button").click()
+    expect(field("action")).to_have_count(0)
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("""SELECT company_centavos, review_state FROM org_operating_cost_entries
+            WHERE org_id=%s AND asset_id=%s AND work_order_id=%s AND origin_kind='WORK_ORDER'""",
+                          (org, asset, work_order)).fetchall() == [(48000, "APPROVED")]
+    print("PASS: maintenance schedule, due projection, independent quote return and approval, hold, release and one recognized cost")
+
+
+def stock_checks(page, dsn, org, asset):
+    page.locator("#intel-tank-create summary").click()
+    tanks = page.locator("#intel-stock-list")
+    for name in ["Base de teste", "Reserva de teste"]:
+        page.locator("#intel-tank-name").fill(name)
+        page.locator("#intel-tank-form button").click()
+        expect(tanks).to_contain_text(name)
+    page.locator("#stock-entry summary").click()
+    source = page.locator("#stock-tank")
+    source.select_option(value=source.locator("option", has_text="Base de teste").get_attribute("value"))
+    lines = page.locator("#stock-ledger li")
+    status = page.locator("#stock-status")
+
+    def submit(volume, message="Movimentação confirmada"):
+        page.locator("#stock-volume").fill(volume)
+        page.locator("#stock-save").click()
+        expect(status).to_contain_text(message)
+        expect(page.locator("#stock-history")).to_be_enabled()
+
+    calls = []
+
+    def lose_receipt(route):
+        response = route.fetch(max_redirects=0)
+        assert response.status in [200, 201]
+        calls.append((route.request.post_data_json, response.json()["replayed"]))
+        if len(calls) == 1:
+            route.abort()
+        else:
+            route.fulfill(response=response)
+
+    path = "**/v1/orgs/" + org + "/stock/movements/record"
+    page.route(path, lose_receipt)
+    page.locator("#stock-amount").fill("600,00")
+    submit("100,000", "Resultado não confirmado")
+    expect(page.locator("#stock-save")).to_be_disabled()
+    page.locator("#stock-retry").click()
+    expect(status).to_contain_text("Movimentação confirmada")
+    expect(tanks).to_contain_text("600,00")
+    assert len(calls) == 2 and calls == [(calls[0][0], False), (calls[0][0], True)]
+    page.unroute(path, lose_receipt)
+
+    kind = page.locator("#stock-kind")
+    kind.select_option("DISPENSE")
+    page.locator("#stock-asset").select_option(asset)
+    page.locator("#stock-fill").select_option("FULL")
+    submit("200", "Saldo insuficiente")
+    submit("40")
+    expect(tanks).to_contain_text("360,00")
+    expect(page.locator("#intel-kpi-list li").filter(has_text="Gasto com combustível")).to_contain_text("240,00")
+    page.locator("#stock-history").click()
+    expect(lines).to_have_count(2)
+    kind.select_option("TRANSFER")
+    page.locator("#stock-destination").select_option(index=1)
+    submit("10")
+    kind.select_option("RECONCILE")
+    page.locator("#stock-apply").check()
+    page.locator("#stock-reason").fill("Conferência sintética")
+    submit("49")
+    kind.select_option("ADJUST")
+    page.locator("#stock-reason").fill("Diferença sintética")
+    submit("1")
+    page.locator("#stock-history").click()
+    expect(lines).to_have_count(6)
+    expect(page.locator("#stock-ledger")).to_contain_text("Ajustada")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT quantity_milli FROM org_fuel_tanks WHERE org_id=%s ORDER BY 1",
+                          (org,)).fetchall() == [(10000,), (50000,)]
+        assert db.execute("SELECT count(*) FROM org_fuel_tank_movements WHERE org_id=%s", (org,)).fetchone() == (6,)
+        assert db.execute("SELECT quantity_milli FROM org_internal_fuelings WHERE org_id=%s AND asset_id=%s",
+                          (org, asset)).fetchall() == [(40000,)]
+        assert db.execute("""SELECT company_centavos, review_state FROM org_operating_cost_entries
+            WHERE org_id=%s AND asset_id=%s AND origin_kind='INTERNAL_STOCK_DISPENSE'""",
+                          (org, asset)).fetchall() == [(24000, "APPROVED")]
+    print("PASS: lost receipt reply, shortage, one recognized dispense cost, transfer, measurement and reasoned adjustment")
+
 
 def employee_checks(browser, origin, dsn):
     import json
@@ -773,8 +1271,9 @@ def employee_checks(browser, origin, dsn):
     activated = context.request.post(origin + "/v1/orgs/" + org_id + "/organization/activate", headers=headers,
         data={"schema_version": 1, "operation_id": str(uuid.uuid4()), "revision": organization.json()["revision"]})
     assert activated.status == 200, "Synthetic organization activation failed"
+    second_name = "Empresa B sintética IDN016 " + secrets.token_hex(3)
     other = context.request.post(origin + "/v1/org-access/organizations/create", headers=headers, data={
-        "schema_version": 1, "operation_id": str(uuid.uuid4()), "name": "Empresa B sintética IDN016 " + secrets.token_hex(3),
+        "schema_version": 1, "operation_id": str(uuid.uuid4()), "name": second_name,
         "time_zone": "America/Cuiaba", "kinds": ["OTHER"], "unit_name": "Unidade B sintética",
         "terms": {"version": terms_version, "digest": terms_digest, "accepted": True}})
     assert other.status == 201, "Second synthetic organization setup failed"
@@ -1068,12 +1567,15 @@ def employee_checks(browser, origin, dsn):
     assert first_name not in page.locator("#workspace").inner_text(), "Prior organization employee survived the switch"
     expect(page.locator("#subscription-status")).to_have_text("Nenhum plano empresarial registrado.")
     expect(page.locator("#subscription-list")).not_to_contain_text("Plano sintético do navegador")
-    expect(page.locator("#data-usage")).to_contain_text("Nenhuma franquia de API vigente.")
+    expect(page.locator("#data-usage")).to_contain_text("Esta empresa ainda não tem acesso à API de dados.")
     expect(page.locator("#data-keys")).not_to_contain_text("Chave sintética")
     expect(page.locator("#data-secret")).to_have_value("")
     page.locator("#organization-select").select_option(org_id)
     page.locator("#organization-open").click()
+    expect(page.locator("#organization-select")).to_have_value(org_id)
+    expect(page.locator("#employee-access")).to_be_visible()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    expect(page.locator("#employee-list")).to_contain_text(first_name)
     page.get_by_role("button", name="Abrir " + first_name, exact=True).click()
     expect(page.locator("#employee-detail-name")).to_have_text(first_name)
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
@@ -1084,7 +1586,7 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#employee-fields")).to_contain_text("Sem acesso")
     assert first_code not in page.locator("body").inner_text() and second_code not in page.locator("body").inner_text()
 
-    def redeem(value):
+    def redeem(value, expected_state="INVITED"):
         recipient = browser.new_context(ignore_https_errors=True)
         created = recipient.request.post(origin + "/v1/accounts/keys", data={"username": "rec" + secrets.token_hex(6)}, headers=synthetic_client())
         assert created.status == 201, "Synthetic recipient creation failed"
@@ -1098,8 +1600,17 @@ def employee_checks(browser, origin, dsn):
         preview = recipient.request.post(origin + "/v1/org-access/invitations/preview", headers=recipient_headers, data={"code": code})
         assert preview.status == 200
         accepted = recipient.request.post(origin + "/v1/org-access/invitations/accept", headers=recipient_headers, data={"schema_version": 1, "operation_id": str(uuid.uuid4()), "code": code, "consent": True, "consent_digest": preview.json()["consent_digest"]})
-        assert accepted.status == 200 and accepted.json()["membership_state"] == "INVITED", "Privileged invitation skipped manager confirmation"
+        assert accepted.status == 200 and accepted.json()["membership_state"] == expected_state, "Unexpected invitation admission state"
+        if expected_state == "ACTIVE":
+            inbox = "/memberships/" + other.json()["membership_id"] + "/notifications/self/list"
+            foreign = recipient.request.post(origin + "/v1/orgs/" + other_org + inbox, headers=recipient_headers, data={})
+            assert foreign.status == 404 and "notices" not in foreign.json()
+            for tail in ("/reports/exports/list", "/audit/events/list", "/integrations/connections/list", "/finance/periods/list", "/budgets/lines/list"):
+                denied = recipient.request.post(origin + "/v1/orgs/" + other_org + tail, headers=recipient_headers, data={"limit": 10})
+                assert denied.status == 403 and not ({"items", "events", "connections", "lines"} & denied.json().keys()), "Driver gained manager access"
+        key = created.json()["account_key"]
         recipient.close()
+        return key
 
     def open_employee(name):
         page.locator("#employees-refresh").click()
@@ -1122,6 +1633,188 @@ def employee_checks(browser, origin, dsn):
         assert managed.value.status == 200, "Manager admission action failed"
         expect(page.locator("#employee-status")).to_have_text(result)
         expect(page.locator("#employee-fields")).to_contain_text("Sem acesso" if action == "reject" else "Ativo")
+
+    # JRN-01: the owner receives a real retry result after losing a committed
+    # response. The other organization has no subscription or roster fixture.
+    page.locator("#organization-select").select_option(other_org)
+    page.locator("#organization-open").click()
+    expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    # The previous panel can still be idle during context validation.
+    # Wait for the verified target before sending a name-confirmed request.
+    expect(page.locator("#selected-company")).to_have_text(second_name)
+    expect(page.locator("#workspace")).to_have_attribute("aria-busy", "false")
+    inbox_checks(page, context, origin, headers, other_org, other.json()["membership_id"], organization.json()["membership_id"])
+    connector_checks(page, context, origin, headers, dsn, other_org, org_id)
+    period_checks(page, context, origin, headers, dsn, other_org, org_id)
+    driver = add_employee("driver")
+    invite = issue("DRIVER:SELF")
+    close_delivery()
+    redeem(invite, "ACTIVE")
+    open_employee(driver)
+    expect(page.locator("#employee-fields")).to_contain_text("Ativo")
+    page.locator("#overview-load").click()
+    expect(page.locator("#overview-summary")).to_contain_text("Convites aceitos1")
+    expect(page.locator("#overview-next")).to_have_text("Preparar um veículo da frota")
+    page.locator("#overview-next").press("Enter")
+    expect(page.locator("#fleet-title")).to_be_focused()
+    page.locator("#fleet-load").press("Enter")
+    expect(page.locator("#fleet-new")).to_be_visible()
+    page.locator("#fleet-unit-add").click()
+    page.locator("#fleet-unit-name").fill("Unidade de teste")
+    page.locator("#fleet-unit-code").fill("SYN2")
+    page.locator("#fleet-unit-form button").click()
+    expect(page.locator("#fleet-status")).to_have_text("Unidade cadastrada.")
+    page.locator("#fleet-new").click()
+    page.locator("#fleet-name").fill("Caminhão sintético")
+    page.locator("#fleet-category").fill("Transporte")
+    page.locator("#fleet-unit").select_option(label="Unidade de teste · SYN2")
+    page.locator("#fleet-product").select_option("DIESEL_S10")
+    page.locator("#fleet-capacity").fill("180,5")
+    page.locator("#fleet-save").click()
+    expect(page.locator("#fleet-number")).to_have_attribute("aria-invalid", "true")
+    page.locator("#fleet-number").fill("SYN-01")
+    created = []
+
+    def lose_first_reply(route):
+        response = route.fetch(max_redirects=0)
+        assert response.status == 201
+        created.append(response.json())
+        if len(created) == 1:
+            route.abort()
+        else:
+            route.fulfill(response=response)
+
+    create_path = "**/v1/orgs/" + other_org + "/fleet/assets/create"
+    page.route(create_path, lose_first_reply)
+    page.locator("#fleet-save").click()
+    expect(page.locator("#fleet-retry")).to_be_visible()
+    expect(page.locator("#fleet-save")).to_be_disabled()
+    page.locator("#fleet-retry").click()
+    expect(page.locator("#fleet-heading")).to_have_text("Caminhão sintético")
+    page.unroute(create_path, lose_first_reply)
+    asset = created[0]["asset_id"]
+    assert len(created) == 2 and not created[0]["replayed"] and created[1]["replayed"]
+    assert asset == created[1]["asset_id"]
+    foreign = context.request.post(origin + "/v1/orgs/" + org_id + "/fleet/assets/" + asset + "/read", data={}, headers=headers)
+    assert foreign.status == 404 and "Caminhão" not in foreign.text()
+    page.locator("#fleet-meter").fill("12345,678")
+    page.locator("#fleet-meter-form button").click()
+    expect(page.locator("#fleet-status")).to_have_text("Leitura inicial registrada.")
+    page.locator("#fleet-activate").click()
+    expect(page.locator("#fleet-status")).to_have_text("Veículo ativado.")
+    page.locator("#fleet-driver").select_option(created_employees[-1])
+    page.locator("#fleet-assign-submit").click()
+    expect(page.locator("#fleet-assigned")).to_contain_text(driver)
+    page.locator("#fleet-mission").click()
+    expect(page.locator("#mission-vehicle")).to_have_value(asset)
+    expect(page.locator("#mission-title")).to_be_focused()
+    page.locator("#mission-title").fill("Entrega sintética")
+    for name, hours in [("start", 1), ("end", 3)]:
+        local = page.evaluate("""h => {
+            const d = new Date(Date.now()+h*3600000);
+            return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
+        }""", hours)
+        page.locator("#mission-" + name).fill(local)
+    page.locator("#mission-create-submit").click()
+    expect(page.locator("#mission-detail-title")).to_have_text("Entrega sintética")
+    page.locator("#plan-destination").fill("Depósito sintético")
+    page.locator("#plan-reason").fill("Retirada")
+    page.locator("#mission-plan-submit").click()
+    expect(page.locator("#mission-fields")).to_contain_text("Planejada")
+    page.locator("#assign-employee").select_option(created_employees[-1])
+    page.locator("#mission-assign-submit").click()
+    expect(page.locator("#mission-fields")).to_contain_text("aguardando resposta")
+    page.locator("#overview-load").click()
+    expect(page.locator("#overview-next")).to_have_text("Acompanhar missões em aberto")
+    expect(page.locator("#overview-summary")).to_contain_text("Missões concluídas0")
+    # Each dimension must be backed by a server-confirmed target. No company
+    # totals may survive while switching from one dimension to another.
+    dimension = page.locator("#intel-dimension")
+    target = page.locator("#intel-target")
+    readings = page.locator("#intel-kpi-list")
+    expect(readings).to_contain_text("Gasto com combustível")
+    for scope, choice in [("UNIT", {"label": "Unidade de teste · SYN2"}), ("ASSET", {"value": asset})]:
+        dimension.select_option(scope)
+        expect(readings).to_contain_text("Selecione uma opção")
+        expect(readings).not_to_contain_text("Gasto com combustível")
+        target.select_option(**choice)
+        expect(readings).to_contain_text("Gasto com combustível")
+        expect(readings).to_contain_text("método de cálculo não disponível para este recorte")
+        expect(readings.locator("li")).to_have_count(20)
+    page.locator("#intel-include-pending").check()
+    expect(readings).to_contain_text("0 pendentes")
+    stock_checks(page, dsn, other_org, asset)
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (other_org,))
+        assert db.execute("SELECT count(*) FROM org_assets WHERE org_id=%s", (other_org,)).fetchone() == (1,)
+        assert db.execute("""SELECT r.value FROM org_meter_readings r JOIN org_meters m ON
+            (r.org_id,r.meter_id)=(m.org_id,m.id) WHERE m.org_id=%s AND m.asset_id=%s""",
+            (other_org, asset)).fetchall() == [(12345678,)]
+        assert db.execute("""SELECT m.state FROM org_trip_missions m JOIN org_asset_assignments a ON
+            (m.org_id,m.asset_id,m.assignee_employee_id)=(a.org_id,a.asset_id,a.employee_id)
+            WHERE m.org_id=%s AND a.asset_id=%s AND a.employee_id=%s""",
+            (other_org, asset, created_employees[-1])).fetchall() == [("ASSIGNED",)]
+    export_and_audit_checks(page, context, origin, headers, other_org, org_id, asset)
+    approver_name = add_employee("approver")
+    approver_invite = issue("APPROVER:ORG")
+    close_delivery()
+    approver_key = redeem(approver_invite)
+    open_employee(approver_name)
+    page.get_by_role("button", name="Consultar aceite", exact=True).click()
+    page.locator("#admission-confirm").click()
+    expect(page.locator("#employee-fields")).to_contain_text("Ativo")
+    reviewer = browser.new_context(ignore_https_errors=True)
+    try:
+        approver = reviewer.new_page()
+        approver.on("dialog", lambda dialog: dialog.accept())
+        approver.on("pageerror", lambda error: errors.append(str(error)))
+        approver.goto(origin + "/empresas/")
+        approver.locator("#account-key").fill(approver_key)
+        capture_panel_login(approver, lambda: approver.locator("#login-button").click())
+        approver.locator("#organization-select").select_option(other_org)
+        approver.locator("#organization-open").click()
+        expect(approver.locator("#maintenance-review")).to_be_visible()
+        expect(approver.locator("#budgets-panel")).to_be_hidden()
+        maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver)
+        budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
+    finally:
+        reviewer.close()
+    for width, height, theme in [(360, 800, "dark"), (768, 1024, "light"), (1440, 1000, "light")]:
+        page.set_viewport_size({"width":width,"height":height})
+        page.emulate_media(color_scheme=theme)
+        page.locator("html").evaluate("e => e.style.fontSize = '200%'")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Fleet panel overflow at large text"
+        page.locator("html").evaluate("e => e.style.removeProperty('font-size')")
+    page.locator("#organization-select").select_option(org_id)
+    page.locator("#organization-open").click()
+    expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    expect(page.locator("#fleet-detail")).to_be_hidden()
+    expect(page.locator("#fleet-heading")).to_be_empty()
+    expect(target).to_be_hidden()
+    expect(target).not_to_contain_text("SYN-01")
+    expect(page.locator("#stock-tank")).to_be_empty()
+    expect(page.locator("#stock-ledger")).to_be_empty()
+    expect(page.locator("#budgets-list")).to_be_empty()
+    expect(page.locator("#budgets-target")).not_to_contain_text("SYN-01")
+    expect(page.locator("#budgets-limit")).to_have_value("")
+    expect(page.locator("#maintenance-list")).to_be_empty()
+    expect(page.locator("#maintenance-description")).to_have_value("")
+    expect(page.locator("#maintenance-asset")).not_to_contain_text("SYN-01")
+    expect(page.locator("#periods-history")).to_be_empty()
+    expect(page.locator("#stock-reason")).to_have_value("")
+    expect(page.locator("#overview-summary")).to_be_empty()
+    expect(page.locator("#fleet-name")).to_have_value("")
+    expect(page.locator("#connections-list")).to_be_empty()
+    expect(page.locator("#connections-rows")).to_be_empty()
+    expect(page.locator("#notices-list")).to_be_empty()
+    expect(page.locator("#notices-options")).to_be_empty()
+    expect(page.locator("#exports-detail")).to_be_hidden()
+    expect(page.locator("#exports-data")).to_be_empty()
+    expect(page.locator("#audit-target_id")).to_have_value("")
+    expect(page.locator("#audit-list")).to_be_empty()
+    expect(page.locator("#mission-list")).to_be_empty()
+    assert driver not in page.locator("#workspace").inner_text()
+    print("PASS: two organizations, accepted driver, unit, vehicle replay, exact meter, activation, assignment and planned mission persisted once")
 
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Employee panel mobile overflow"
@@ -1150,6 +1843,10 @@ def employee_checks(browser, origin, dsn):
     page.locator("#organization-open").click()
     expect(page.locator("#employee-access")).to_be_visible()
     expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    captures = os.environ.get("EMP_PANEL_SCREENSHOTS")
+    panels, problems = walk(page, Path(captures) if captures else None)
+    assert not problems, "\n".join(sorted(set(problems)))
+    print("PASS: " + str(len(panels)) + " company panels with names, labels, contrast, target size and reflow at three widths, both themes and 200% text")
     add_employee("fresh-refusal")
     issue("DRIVER:SELF")
     page.route("**/v1/orgs/" + org_id + "/employees/list", lambda route: route.fulfill(status=401, content_type="application/json", headers={"Cache-Control": "no-store"}, body='{"error":{"code":"FRESH_AUTH_REQUIRED"}}'))

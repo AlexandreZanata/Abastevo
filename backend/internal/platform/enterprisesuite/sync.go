@@ -10,6 +10,7 @@ import (
 	fleetpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/adapters"
 	fuelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/adapters"
 	fuelapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
+	heldpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/adapters"
 	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	maintpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/adapters"
 	maintapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
@@ -93,22 +94,32 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 	expenses := &expensepg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
 	fuelingAuthority := (*orgpg.FuelingAuthority)(meterAuthority)
 	fuelingStore := &fuelpg.Store{Allocations: assets}
+	tripStore := &trippg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
+	links := trippg.CostLinks{Store: tripStore}
 	var fuelingHandler app.Handler
 	if o.BillingEnabled {
-		fuelingHandler, err = fuelpg.NewPlanAwareIntakeHandler(fuelingAuthority, meters, fuelingStore, expenses, jobs.NewUUIDv4)
+		fuelingHandler, err = fuelpg.NewPlanAwareIntakeHandler(fuelingAuthority, meters, fuelingStore, expenses, jobs.NewUUIDv4, links)
 	} else {
-		fuelingHandler, err = fuelpg.NewIntakeHandler(fuelingAuthority, meters, fuelingStore, expenses)
+		fuelingHandler, err = fuelpg.NewIntakeHandler(fuelingAuthority, meters, fuelingStore, expenses, links)
 	}
 	if err != nil {
 		return err
 	}
-	expenseHandler, err := expensepg.NewIntakeHandler((*orgpg.ExpenseAuthority)(meterAuthority), meters, expenses)
+	expenseHandler, err := expensepg.NewIntakeHandler((*orgpg.ExpenseAuthority)(meterAuthority), meters, expenses, links)
 	if err != nil {
+		return err
+	}
+	// B-BR-EMP-637: late work, changed rights and a disposed asset keep the
+	// signed cost for one company decision.
+	costKeeper := heldpg.Keeper{NewID: jobs.NewUUIDv4}
+	if fuelingHandler, err = fuelpg.WithHeldCosts(fuelingHandler, costKeeper); err != nil {
+		return err
+	}
+	if expenseHandler, err = expensepg.WithHeldCosts(expenseHandler, costKeeper); err != nil {
 		return err
 	}
 	// EMP-TRIP-002: the trip owners share the same authority sources, fleet
 	// readings and allocation port; held facts use the OFFL-008 review items.
-	tripStore := &trippg.Store{Allocations: assets, NewID: jobs.NewUUIDv4}
 	// EMP-TRIP-019: the checklist gate reads the CHECK-001/002 tables.
 	checklistGate := maintpg.TripChecklistGate{}
 	tripStart, err := trippg.NewStartHandler((*orgpg.TripAuthority)(meterAuthority), meters, assets, checklistGate, tripStore)
@@ -150,6 +161,13 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 		return err
 	}
 	handlers := []app.Handler{meterHandler, fuelingHandler, expenseHandler, tripStart, tripFinish, tripEvent, tripSubmit, missionResponse, report, run}
+	for _, kind := range []string{fuelapp.CorrectOperation, fuelapp.CancelOperation} {
+		change, err := fuelpg.NewAuthorHandler(kind, fuelingAuthority, jobs.NewUUIDv4)
+		if err != nil {
+			return err
+		}
+		handlers = append(handlers, change)
+	}
 	// EMP-TRIP-011 (EDR-253): pause, resume and cancellation of the member's
 	// own trip at the expected revision; held commands use the same OFFL-008
 	// review items.
@@ -209,15 +227,20 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 		return app.ErrUnavailable
 	}
 	noAsync[fuelingKey] = map[string]app.FollowupMode{protocol.Accepted: app.NoAsyncFollowup, protocol.Rejected: app.NoAsyncFollowup}
-	if o.BillingEnabled {
-		noAsync[fuelingKey][protocol.AcceptedForReview] = app.AtomicReview
+	noAsync[fuelingKey][protocol.AcceptedForReview] = app.AtomicReview
+	for _, kind := range []string{fuelapp.CorrectOperation, fuelapp.CancelOperation} {
+		key := app.OperationKey{Type: kind, Schema: 1}
+		if _, exists := noAsync[key]; exists {
+			return app.ErrUnavailable
+		}
+		noAsync[key] = map[string]app.FollowupMode{protocol.Accepted: app.NoAsyncFollowup, protocol.Rejected: app.NoAsyncFollowup, protocol.AcceptedForReview: app.AtomicReview}
 	}
-	// EMP-EXP-002 (EDR-289): a direct expense has no consumer and no held path.
+	// EDR-396: direct and fueling costs hold orphan trip references atomically.
 	expenseKey := app.OperationKey{Type: expenseapp.OperationType, Schema: 1}
 	if _, exists := noAsync[expenseKey]; exists {
 		return app.ErrUnavailable
 	}
-	noAsync[expenseKey] = map[string]app.FollowupMode{protocol.Accepted: app.NoAsyncFollowup, protocol.Rejected: app.NoAsyncFollowup}
+	noAsync[expenseKey] = map[string]app.FollowupMode{protocol.Accepted: app.NoAsyncFollowup, protocol.Rejected: app.NoAsyncFollowup, protocol.AcceptedForReview: app.AtomicReview}
 	// EMP-TRIP-002/003/011 (B-BR-EMP-319, EDR-209, EDR-253): no trip consumer
 	// exists yet; held facts are same-transaction review items.
 	for _, kind := range append([]string{tripapp.StartOperationType, tripapp.FinishOperationType, tripapp.EventOperationType}, tripapp.LifecycleOperationTypes...) {

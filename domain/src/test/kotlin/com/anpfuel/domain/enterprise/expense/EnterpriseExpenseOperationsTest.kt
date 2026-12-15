@@ -8,6 +8,7 @@ import com.anpfuel.domain.enterprise.sync.SyncBinding
 import com.anpfuel.domain.enterprise.sync.SyncJson
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 /** Decoder refusals the builder cannot produce: envelope shape, exact keys and recognised later forms (B-BR-EMP-447). */
@@ -53,6 +54,17 @@ class EnterpriseExpenseOperationsTest {
             operation(body = payload { it["category"] = text("FUEL"); it["trip_id"] = text(id(9731)) }),
         )
         for (op in malformed) assertEquals(ExpenseOperationFailure.MALFORMED, refusal(op))
+    }
+
+    @Test fun `the chosen trip can only be one soft reference and the payload remains unchanged`() {
+        fun reference(type: String, id: String) = SyncJson.Object(mapOf("type" to text(type), "id" to text(id)))
+        val trip = reference("trip", id(9731))
+        assertEquals(id(9731), ExpenseOperations.read(operation(soft = listOf(trip))).linkedTripId)
+        assertNull(ExpenseOperations.read(operation()).linkedTripId)
+        val other = reference("mission", id(9732))
+        for (refs in listOf(listOf(other), listOf(trip, other), listOf(trip, reference("trip", id(9733))))) {
+            assertEquals(ExpenseOperationFailure.UNSUPPORTED, refusal(operation(soft = refs)))
+        }
     }
 
     @Test fun `recognised later forms are unsupported`() {

@@ -66,6 +66,21 @@ class CompanyModeEntryRuleTest {
     }
 
     @Test
+    fun `a driver can recheck a pending invitation without granting a membership or replaying the code`() {
+        val waiting = EnterpriseInvitationAcknowledgement(other, other, other, "ACCEPTED", "INVITED", false)
+        val result = EnterpriseInvitationState(stage = EnterpriseInvitationStage.RESULT, signedIn = true, acknowledgement = waiting)
+        assertTrue(CompanyModeEntryRule.canCheckCompanies(result))
+        assertFalse(CompanyModeEntryRule.linkedBy(result))
+        val entry = EnterpriseInvitationState(signedIn = true)
+        assertTrue(CompanyModeEntryRule.canCheckCompanies(entry))
+        assertTrue(CompanyModeEntryRule.canCheckCompanies(entry.copy(error = EnterpriseAccessError.ALREADY_MEMBER)))
+        assertFalse(CompanyModeEntryRule.canCheckCompanies(entry.copy(error = EnterpriseAccessError.FRESH_AUTH_REQUIRED)))
+        assertFalse(CompanyModeEntryRule.canCheckCompanies(entry.copy(stage = EnterpriseInvitationStage.PREVIEW)))
+        assertFalse(CompanyModeEntryRule.canCheckCompanies(entry.copy(signedIn = false)))
+        assertFalse(CompanyModeEntryRule.canCheckCompanies(entry.copy(busy = true)))
+    }
+
+    @Test
     fun `the remembered link is probed only when unknown and nothing is selected`() {
         assertTrue(CompanyModeEntryRule.shouldProbe(binding, hint = null, state = EnterpriseContextState()))
         assertFalse(CompanyModeEntryRule.shouldProbe(binding, hint = false, state = EnterpriseContextState()))

@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compile, uuid, deferred } from './support.mjs';
+const {load,cleanup}=compile();process.on('exit',cleanup);
+const {ApiError}=await load('api');
+const {Maintenance, planCommand, amounts}=await load('maintenance');
+const org=uuid(1), asset=uuid(2), requester=uuid(3), id=uuid(4), op=uuid(5);
+const plan='maint.plan.manage', manage='maint.workorder.manage', review='maint.workorder.review', fleet='fleet.asset.read';
+const auth={accountId:uuid(11),organization:{id:org,name:'Empresa A',membershipId:requester},permissions:[plan,manage,review,fleet]};
+const finance={...auth,organization:{...auth.organization,membershipId:uuid(6)},permissions:[review]};
+const vehicle={id:asset,name:'Ativo',state:'ACTIVE',kind:'VEHICLE',revision:1,usage_basis:'DISTANCE',category:{id:uuid(10),label:'Leve'},
+  plate:'',fleet_number:'F',serial_number:'',unit_id:uuid(7),expected_consumption:[],tanks:[],data_mode:'SYNTHETIC'};
+const row={id,number:5,asset_id:asset,description:'Freios',state:'REQUESTED',revision:1,kind:'CORRECTIVE',requester_membership_id:requester,tolerance_percent:10,
+  arithmetic_mismatch:false,parts_cents:0,service_cents:0,discount_cents:0,hold_open:false};
+const mode={data_mode:'SYNTHETIC'}, order=v=>({...mode,work_orders:[v]});
+const quoted={...row,state:'QUOTED',revision:2,selected_quote_cents:1001,selector_membership_id:requester};
+const quotedAck={...mode,replayed:false,result:{work_order_id:id,revision:2,state:'QUOTED'}};
+function fixture(handler,who=auth){
+ const calls=[],lost=[];
+ const c=new Maintenance({privatePost(p,b,s){calls.push([p,b,s]);return handler(p,b,s);}},()=>{},message=>lost.push(message));
+ c.select(who);return {c,calls,lost};
+}
+const planInput={name:'Troca de óleo',baseline:'2026-02-28',date:'2026-03-10',distance:'10000',leadKm:'1000',baseKm:'10000',km:'19500,345',
+  hours:'100',leadHours:'5',baseHours:'0',hoursNow:'2,5',months:'6',leadDays:'3',rebase:'ACTUAL',blocking:'yes'};
+test('BUC-EMP-296 preventive plan triggers use calendar days, exact metres and seconds',()=>{
+ const v=planCommand(planInput);
+ assert.deepEqual(v,{name:'Troca de óleo',baseline_day:'2026-02-28',eval_day:'2026-03-10',distance_interval_m:10000000,distance_lead_m:1000000,
+   baseline_odometer_m:10000000,current_odometer_m:19500345,hour_interval_s:360000,hour_lead_s:18000,baseline_hour_s:0,current_hour_s:9000,
+   time_interval_months:6,time_lead_days:3,rebase_rule:'ACTUAL',blocking:true});
+ for(const bad of [{baseline:'2026-02-29'},{distance:''},{leadKm:'10001'},{km:'12,00001'},{rebase:'BAD'},{months:'121'},{leadDays:''},{hoursNow:'-1'}])
+   assert.throws(()=>planCommand({...planInput,...bad}),{kind:'invalid'});
+});
+test('only the current authorized fleet selection can create an order, with a server-confirmed revision',async()=>{
+ const {c,calls}=fixture(p=>{
+  if(p.endsWith('assets/list'))return {items:[vehicle],next_cursor:''};
+  if(p.endsWith('/save'))return {...mode,replayed:false,result:{work_order_id:id,number:5,state:'REQUESTED',revision:1}};
+  return order(row);
+ });
+ const fields={kind:'CORRECTIVE',description:' Freios ',tolerance:'10'};
+ await c.create(asset,fields,op);assert.equal(calls.length,0);
+ await c.vehicles();await c.create(uuid(888),fields,op);assert.equal(calls.length,1);
+ await c.create(asset,fields,op);
+ assert.deepEqual(calls[1].slice(0,2),['/v1/orgs/'+org+'/maintenance/work-orders/save',{schema_version:1,operation_id:op,action:'CREATE',
+   asset_id:asset,kind:'CORRECTIVE',description:'Freios',tolerance_percent:10}]);
+ assert.equal(c.state.orders[0].id,id);
+ c.select(finance);await c.vehicles();await c.list('orders');await c.list('plans');await c.create(asset,fields,op);
+ assert.equal(calls.length,3);assert.equal(c.state.vehicles.length,0);
+});
+test('a missing meter refuses the plan; recompute sends the reading window only for the exact selected occurrence',async()=>{
+ const occ=uuid(31);
+ const v={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:occ,occurrence_state:'DUE',due_odometer_m:20000000,blocking:true,revision:1,rebase_rule:'ACTUAL'};
+ const {c,calls}=fixture((p,b)=>{
+  if(p.endsWith('assets/list'))return {items:[vehicle],next_cursor:''};
+  if(b.action==='SAVE')throw new ApiError('invalid','METER_REQUIRED');
+  if(b.action==='RECOMPUTE')return {...mode,replayed:false,result:{occurrence_id:occ,state:'DUE'}};
+  return {...mode,plans:[v]};
+ });
+ await c.vehicles();await c.addPlan(asset,planInput,op);assert.match(c.state.message,/medidor/);
+ await c.list('plans');const selected=c.state.plans[0];
+ const fields={date:'2026-03-10',km:'19500',windowDay:'2026-03-01',windowKm:'19000'};
+ await c.occurrence({...selected},'RECOMPUTE',fields,op);assert.equal(calls.length,3);
+ await c.occurrence(selected,'RECOMPUTE',fields,op);assert.equal(calls[3][1].window_start_odom,19000000);
+ assert.equal(calls[3][1].current_odometer_m,19500000);assert.equal(calls[3][1].plan_id,id);
+});
+test('BUC-EMP-297 separate reviewer, mandatory reason and revision, no forged fields or self approval',async()=>{
+ const {c,calls}=fixture(()=>order(quoted));
+ await c.list('review');await c.change(c.state.orders[0],'APPROVE',{approved:'10,01'},op);assert.equal(calls.length,1);
+ const f=fixture((p,b)=>p.endsWith('/list')?order(quoted):{...mode,replayed:false,work_order:{...quoted,revision:3,quote_required:true,reason:b.reason}},finance);
+ await f.c.list('review');const selected=f.c.state.orders[0];
+ for(const action of ['APPROVE_DIRECT','RETURN','REJECT','COMPLETE','START','QUOTE'])
+  await f.c.change(selected,action,{reason:' '},op);
+ assert.equal(f.calls.length,1);
+ await f.c.change(selected,'RETURN',{reason:'Rever orçamento',paid:'32',asset_id:uuid(910)},op);
+ assert.deepEqual(f.calls[1].slice(0,2),['/v1/orgs/'+org+'/maintenance/work-orders/review/decide',{schema_version:1,operation_id:op,
+    decision:'RETURN',work_order_id:id,revision:2,reason:'Rever orçamento'}]);
+ assert.equal(f.calls[2][0],'/v1/orgs/'+org+'/maintenance/work-orders/review/list');
+ for(const state of ['IN_EXECUTION','COMPLETED','CLOSED','APPROVED','CANCELLED']){
+  const f=fixture(()=>order({...quoted,state}),finance);await f.c.list('review');await f.c.change(f.c.state.orders[0],'REJECT',{reason:'Recusa'},op);
+  assert.equal(f.calls.length,1);
+ }
+});
+test('only a different reviewer can approve the exact quote and a return requires reselection',async()=>{
+ for(const v of [row,{...quoted,selector_membership_id:undefined},{...quoted,quote_required:true},{...quoted,selector_membership_id:finance.organization.membershipId}]){
+  const f=fixture(()=>order(v),finance);await f.c.list('review');await f.c.change(f.c.state.orders[0],'APPROVE',{approved:'30'},op);
+  assert.equal(f.calls.length,1);
+ }
+ const approved={...quoted,state:'APPROVED',approved_cents:1001,revision:3};
+ let writes=0;
+ const {c,calls}=fixture(p=>p.endsWith('list')?writes++?{...mode,work_orders:[]}:order(quoted):{...mode,replayed:false,work_order:approved},finance);
+ await c.list('review');await c.change(c.state.orders[0],'APPROVE',{approved:'9999'},op);
+ assert.equal(calls[1][1].approved_cents,1001);assert.equal(c.state.orders.length,0);assert.match(c.state.message,/aprovação/i);
+});
+test('execute lines in exact milli, discount and cents; an open hold prevents closing',async()=>{
+ const lines=[{kind:'PART',quantity:'1,5',price:'10,01'},{kind:'SERVICE',quantity:'1',price:'2.00'}];
+ const body=amounts({lines,discount:'0,02',paid:'17,00'});
+ assert.deepEqual(body,{lines:[{kind:'PART',quantity_milli:1500,unit_price_milli:10010},{kind:'SERVICE',quantity_milli:1000,unit_price_milli:2000}],discount_cents:2,paid_cents:1700});
+ for(const bad of [{paid:'1.001'},{discount:'-1'},{lines:[]},{lines:[{kind:'PART',quantity:'0',price:'10'}]}])
+  assert.throws(()=>amounts({lines,paid:'17,01',...bad}),{kind:'invalid'});
+ const held={...quoted,state:'COMPLETED',hold_open:true,revision:6,paid_cents:1700};
+ const {c,calls}=fixture(p=>p.endsWith('/list')?order(held):{...mode,replayed:false,result:{work_order_id:id,hold_open:false,revision:7}});
+ await c.list('orders');const selected=c.state.orders[0];await c.change(selected,'CLOSE',{},op);assert.equal(calls.length,1);
+ await c.change(selected,'RELEASE_HOLD',{},op);
+ assert.equal(calls[1][1].revision,6);assert.equal(calls[1][1].action,'RELEASE_HOLD');
+ assert.equal(c.state.orders.length,0,'stale refresh is not a confirmation');
+});
+test('lost acknowledgement keeps the exact quote payload; a late response cannot cross organizations',async()=>{
+ let writes=0;
+ const {c,calls}=fixture(p=>{if(p.endsWith('list'))return order(writes?quoted:row);if(!writes++)throw new ApiError('unavailable');return quotedAck});
+ await c.list('orders');await c.change(c.state.orders[0],'QUOTE',{quote:'10,01',until:'2026-11-30'},op);
+ assert.ok(c.retryable);await c.retry();assert.deepEqual(calls[1][1],calls[2][1]);assert.equal(calls[1][1].selected_quote_cents,1001);
+ assert.equal(c.state.orders[0].revision,2);
+ const wait=deferred(),f=fixture(()=>wait.promise);
+ const pending=f.c.list('orders');f.c.select(finance);wait.resolve(order(quoted));await pending;
+ assert.equal(f.c.state.orders.length,0);assert.ok(f.calls[0][2].aborted);
+});

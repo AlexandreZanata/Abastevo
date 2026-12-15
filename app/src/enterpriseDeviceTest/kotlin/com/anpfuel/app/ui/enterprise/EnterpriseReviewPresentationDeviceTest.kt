@@ -1,7 +1,6 @@
 package com.anpfuel.app.ui.enterprise
 
 import android.content.res.Configuration
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +25,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EnterpriseReviewPresentationDeviceTest {
     @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 1) val review = EnterpriseScreenReview(compose)
     private val context = EnterpriseContextSummary(EnterprisePartition.of(
         "10000000-0000-4000-8000-000000000001", "https://example.invalid", "10000000-0000-4000-8000-000000000002"),
         "10000000-0000-4000-8000-000000000003", "Synthetic company A")
@@ -51,7 +51,7 @@ class EnterpriseReviewPresentationDeviceTest {
         val localized = application.createConfigurationContext(configuration)
         compose.setContent {
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration) {
-                MaterialTheme { EnterpriseSyncPanel(state, true, {}, {}, {}, {}, {}, {}, onDismiss) }
+                ReviewTheme { EnterpriseSyncPanel(state, true, {}, {}, {}, {}, {}, {}, onDismiss) }
             }
         }
     }

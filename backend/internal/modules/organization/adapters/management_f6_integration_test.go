@@ -39,7 +39,7 @@ func grantF6Tables(t *testing.T, f *orgtest.Fixture) {
 		org_report_schedules, org_recurring_and_fine_costs, org_payable_statements,
 		org_retention_and_holds, org_consolidation_grants, org_custom_roles, org_voluntary_price_publications
 	TO ` + role + `; GRANT USAGE ON SEQUENCE org_work_orders_number_seq TO ` + role + `;
-	GRANT SELECT ON org_expenses, org_fueling_review_entries, org_fuelings, org_trips, org_documents, org_sync_review_items, org_sync_review_resolutions, org_meters, org_meter_readings, org_finance_periods, org_asset_unit_periods, org_asset_cost_centre_periods, org_assets, org_units, org_cost_centres TO ` + role
+	GRANT SELECT ON org_expenses, org_expense_review_entries, org_fueling_review_entries, org_trip_review_entries, org_meter_reading_states, org_meter_segments, org_asset_tanks, org_fueling_warnings, org_fuelings, org_trips, org_documents, org_sync_review_items, org_sync_review_resolutions, org_meters, org_meter_readings, org_finance_periods, org_asset_unit_periods, org_asset_cost_centre_periods, org_assets, org_units, org_cost_centres TO ` + role
 	if _, err := f.Admin.Exec(t.Context(), stmt); err != nil {
 		t.Fatal("grant f6 tables:", err)
 	}
@@ -292,6 +292,18 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 		capRes := matrixCall(t, fx, router, owner, base+"/reports/exports/"+expID+"/access", map[string]any{}, 200, "", "", nil)
 		capTok := capRes["capability"].(string)
 		content := matrixCall(t, fx, router, owner, base+"/reports/exports/"+expID+"/content", map[string]any{"capability": capTok}, 200, "", "", nil)
+		// BR-RPT-013. Sensitive events extend the original audit row.
+		// Neither a capability nor its internal access reference is public.
+		traces := matrixCall(t, fx, router, owner, base+"/audit/events/list", map[string]any{"category": "SENSITIVE_ACCESS", "target_id": expID}, 200, "", "", nil)["events"].([]any)
+		if len(traces) != 2 {
+			t.Fatal("expected one issuance and one delivery", len(traces))
+		}
+		for _, trace := range traces {
+			row := trace.(map[string]any)
+			if row["category"] != "SENSITIVE_ACCESS" || row["target_id"] != expID || row["access_id"] != nil || row["capability"] != nil {
+				t.Fatal("sensitive audit event scope or fields")
+			}
+		}
 		rawBytes, err := base64.StdEncoding.DecodeString(content["content_base64"].(string))
 		if err != nil || len(rawBytes) == 0 {
 			t.Fatalf("empty export bytes for %s: %v", kind, err)

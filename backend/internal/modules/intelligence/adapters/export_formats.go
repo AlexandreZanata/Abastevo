@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	intelligence "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters/lists"
 	exportapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/application"
@@ -192,7 +193,7 @@ func (f f6ExportFormat) Produce(ctx context.Context, in exportapp.ProduceInput, 
 		case FuelingStatementPDFKind:
 			return produceFuelingStatementPDF(ctx, tx, sink, org, orgName, orgTZ, in.ExportID, in.AsOf)
 		case PeriodSummaryPDFKind:
-			return producePeriodSummaryPDF(ctx, tx, sink, org, orgName, orgTZ, in.ExportID, in.AsOf)
+			return producePeriodSummaryPDF(ctx, tx, sink, org, orgName, orgTZ, in.ExportID, in.AsOf, params)
 		case FullOrganizationZIPKind:
 			return produceFullZIP(ctx, tx, sink, org, orgName, in.ExportID, in.Requester.MembershipID, in.AsOf, generatedAt)
 		default:
@@ -230,21 +231,11 @@ func produceAccountingCSV(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org
 	var query string
 	args := []any{org, start, end, asOf}
 	if basis == "COMPETENCE" {
-		query = `
-			SELECT id::text, origin_kind, category, COALESCE(asset_id::text,''), reporting_day::text, occurred_at, paid_centavos, company_centavos, review_state
-			FROM (
-			  SELECT e.id, e.origin_kind, e.category, e.asset_id, e.reporting_day, e.occurred_at, e.paid_centavos, e.company_centavos, 'APPROVED' AS review_state
-			  FROM org_expenses e WHERE e.org_id=$1::uuid AND e.received_at<=$4
-			    AND COALESCE((SELECT r.state FROM org_fueling_review_entries r
-			                 WHERE (r.org_id,r.fueling_id,r.revision)=(e.org_id,e.fueling_id,e.source_revision) AND r.recorded_at<=$4
-			                 ORDER BY r.sequence DESC LIMIT 1),e.review_state)='APPROVED'
-			  UNION ALL
-			  SELECT id, origin_kind, category, asset_id, reporting_day, occurred_at, paid_centavos, company_centavos, review_state
-			  FROM org_operating_cost_entries WHERE org_id=$1::uuid AND operating_cost AND review_state='APPROVED' AND created_at<=$4
-			) u
-			WHERE occurred_at<=$4 AND (NULLIF($2,'')::date IS NULL OR reporting_day>=NULLIF($2,'')::date)
-			  AND (NULLIF($3,'')::date IS NULL OR reporting_day<=NULLIF($3,'')::date)
-			ORDER BY reporting_day ASC, occurred_at ASC, id ASC`
+		// Stream the same reviewed costs used by the KPI and summary queries.
+		args = []any{org, asOf, start, end}
+		query = `SELECT id,origin_kind,category,asset_id,reporting_day,occurred_at,paid_centavos,company_centavos,review_state
+ FROM (` + intelligence.ReviewedCosts + `) costs WHERE review_state='APPROVED'
+ ORDER BY reporting_day,occurred_at,id`
 	} else {
 		query = `
 			SELECT id::text, origin_kind, kind, ''::text, reporting_day::text, paid_at, settled_centavos, settled_centavos, state
@@ -383,10 +374,15 @@ func produceFuelingStatementPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sin
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, asset_id::text, product, unit, quantity, paid_centavos, occurred_at, source_kind
 		FROM (
-		  SELECT id, asset_id, product, unit, quantity, paid_centavos, occurred_at, 'EXTERNAL' AS source_kind FROM org_fuelings WHERE org_id=$1::uuid
+		  SELECT f.id,f.asset_id,f.product,f.unit,COALESCE(h.corrected_quantity,f.quantity) AS quantity,
+		         COALESCE(h.corrected_paid_centavos,f.paid_centavos) AS paid_centavos,f.occurred_at,'EXTERNAL' AS source_kind
+		  FROM org_fuelings f JOIN LATERAL (
+		    SELECT r.state,r.corrected_quantity,r.corrected_paid_centavos FROM org_fueling_review_entries r
+		    WHERE (r.org_id,r.fueling_id)=(f.org_id,f.id) AND r.recorded_at<=$2 ORDER BY r.sequence DESC LIMIT 1
+		  ) h ON true WHERE f.org_id=$1::uuid AND f.occurred_at<=$2 AND h.state='APPROVED'
 		  UNION ALL
-		  SELECT id, asset_id, product, unit, quantity_milli AS quantity, cost_centavos AS paid_centavos, occurred_at, 'INTERNAL_TANK' AS source_kind FROM org_internal_fuelings WHERE org_id=$1::uuid AND review_state='APPROVED'
-		) s ORDER BY occurred_at DESC, id LIMIT 200`, org)
+		  SELECT id, asset_id, product, unit, quantity_milli AS quantity, cost_centavos AS paid_centavos, occurred_at, 'INTERNAL_TANK' AS source_kind FROM org_internal_fuelings WHERE org_id=$1::uuid AND occurred_at<=$2 AND review_state='APPROVED'
+		) s ORDER BY occurred_at DESC, id LIMIT 200`, org, asOf)
 	if err != nil {
 		return err
 	}
@@ -406,16 +402,14 @@ func produceFuelingStatementPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sin
 	return writePDFLines(sink, lines)
 }
 
-func producePeriodSummaryPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID string, asOf time.Time) error {
-	var opCents, woCount, openFindings int64
-	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(SUM(company_centavos),0) FROM (
-		  SELECT company_centavos FROM org_expenses WHERE org_id=$1::uuid AND review_state IN('APPROVED','SUBMITTED')
-		  UNION ALL
-		  SELECT company_centavos FROM org_operating_cost_entries WHERE org_id=$1::uuid AND operating_cost AND review_state='APPROVED'
-		) x`, org).Scan(&opCents); err != nil {
+func producePeriodSummaryPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID string, asOf time.Time, params map[string]any) error {
+	start, _ := params["period_start"].(string)
+	end, _ := params["period_end"].(string)
+	totals, err := costTotals(ctx, tx, org, &asOf, costWindow{start: start, end: end}, false, observedUsage{})
+	if err != nil {
 		return err
 	}
+	var woCount, openFindings int64
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_work_orders WHERE org_id=$1::uuid`, org).Scan(&woCount); err != nil {
 		return err
 	}
@@ -426,9 +420,12 @@ func producePeriodSummaryPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, 
 		"ABASTEVO EMPRESAS - PERIOD SUMMARY REPORT",
 		fmt.Sprintf("Org: %s (%s) TZ: %s", orgName, org, orgTZ),
 		fmt.Sprintf("Export: %s AsOf: %s Method: kpi-v1", exportID, asOf.UTC().Format(time.RFC3339)),
-		fmt.Sprintf("Operating Cost Approved+Pending (centavos): %d", opCents),
+		fmt.Sprintf("Approved operating cost: %d centavos", totals["ALL"].amount),
 		fmt.Sprintf("Work Orders Count: %d", woCount),
 		fmt.Sprintf("Open Findings Count: %d", openFindings),
+	}
+	if include, _ := params["include_pending"].(bool); include {
+		lines = append(lines, fmt.Sprintf("Pending operating cost: %d centavos", totals["ALL"].pending))
 	}
 	return writePDFLines(sink, lines)
 }

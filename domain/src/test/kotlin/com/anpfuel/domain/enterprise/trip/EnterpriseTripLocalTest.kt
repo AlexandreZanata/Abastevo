@@ -51,6 +51,27 @@ class EnterpriseTripLocalTest {
     private fun refused(failure: TripLocalFailure, block: () -> Unit) =
         assertEquals(failure, assertThrows(TripLocalException::class.java) { block() }.failure)
 
+    @Test fun `a return appends a new submit at its exact revision while retaining earlier receipts and preventing a duplicate`() {
+        val id = f.id(10)
+        val first = book().withStart(f.local()).withFinish(id, f.id(300), f.at("2026-11-15T15:00:00Z"))
+            .withSubmission(id, f.id(400))
+        val next = TripBook.decode(first.canonicalBytes).withResubmission(id, f.id(401), 1)
+        val restored = TripBook.decode(next.canonicalBytes)
+        assertArrayEquals(next.canonicalBytes, restored.canonicalBytes)
+        assertEquals(listOf(f.id(100), f.id(300), f.id(400), f.id(401)), restored.trip(id)!!.operationIds)
+        refused(TripLocalFailure.ALREADY_SUBMITTED) { restored.withResubmission(id, f.id(402), 1) }
+        refused(TripLocalFailure.ALREADY_SUBMITTED) { restored.withResubmission(id, f.id(402), 3) }
+        refused(TripLocalFailure.DUPLICATE) { restored.withResubmission(id, f.id(401), 5) }
+        val submit = TripOperations.submit(f.envelope(401, "2026-11-15T17:00:00Z"), id, 1, null)
+        val entries = f.saved(f.start(), f.finish(), f.submit(), submit)
+        val view = TripPresentation.views(restored, entries).single()
+        assertEquals(f.id(401), view.submission!!.fact.operationId)
+        assertThrows(IllegalArgumentException::class.java) { TripPresentation.views(restored, entries - f.id(400)) }
+        assertThrows(IllegalArgumentException::class.java) {
+            TripPresentation.views(restored, entries + f.saved(f.submit(401)))
+        }
+    }
+
     @Test fun `B-BR-EMP-377 one unfinished local trip per asset, freed by its finish or a refused start`() {
         val started = book().withStart(f.local())
         assertEquals(TripLocalState.IN_PROGRESS, started.trip(f.id(10))!!.state)

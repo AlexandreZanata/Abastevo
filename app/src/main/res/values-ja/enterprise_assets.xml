@@ -48,10 +48,18 @@
     <string name="enterprise_assets_meter_odometer">オドメーター設置日 %1$s</string>
     <string name="enterprise_assets_meter_hour">アワーメーター設置日 %1$s</string>
     <string name="enterprise_assets_meters_none">使用中のメーターはありません</string>
-    <string name="enterprise_assets_offline_limits">メーターの読み取り値とタンク容量はこのオフライン一覧に含まれません。</string>
+    <string name="enterprise_assets_offline_limits">会社の最新の読み取り値とタンク容量はこのオフライン一覧に含まれません。</string>
     <string name="enterprise_assets_pick_title">資産を選択</string>
     <string name="enterprise_assets_pick_cancel">キャンセル</string>
     <string name="enterprise_assets_warning_title">この選択は会社が確認します</string>
     <string name="enterprise_assets_warning_copy">この資産は利用できないか、データが確認されていません。選択はできますが、記録が届いた時点で会社が判断します。</string>
     <string name="enterprise_assets_warning_confirm">このまま選択</string>
+    <string name="enterprise_readings_title">メーターを記録</string>
+    <string name="enterprise_readings_copy">今パネルに表示されている値を入力してください。読み取り値にはこの時刻が残り、終了した運行は変更されません。</string>
+    <string name="enterprise_readings_save">読み取り値を保存</string>
+    <string name="enterprise_readings_saved">読み取り値をこの端末に保存しました。</string>
+    <string name="enterprise_readings_invalid">値を確認してください。数字のみで、km は小数第3位まで、時間は小数第2位までです。何も保存されていません。</string>
+    <string name="enterprise_readings_recent">この端末での読み取り値</string>
+    <string name="enterprise_readings_below">この端末での前回の読み取り値より小さい値です。このまま保存できます。</string>
+    <string name="enterprise_readings_unavailable">読み取り値を開けませんでした。戻ってもう一度お試しください。</string>
 </resources>

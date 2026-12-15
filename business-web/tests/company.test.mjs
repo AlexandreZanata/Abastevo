@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compile,uuid} from './support.mjs';
 const {load,cleanup}=compile();process.on('exit',cleanup);
-const {CurrentMemberships}=await load('company');
+const {CurrentMemberships,suspendedNotice}=await load('company');
 const account=uuid(1),org={id:uuid(2),membership_id:uuid(3),name:'Synthetic company'};
 const signal=()=>new AbortController().signal;
 test('real membership adapter binds every page and selected membership to the session account',async()=>{
@@ -16,4 +16,11 @@ test('directory scans tolerate an empty eligible page and refuse account replace
 });
 test('directory rejects noncanonical ordering and duplicated membership identities',async()=>{
  for(const items of [[{...org,id:uuid(8)},org],[org,{...org,id:uuid(8)}]]){const source=new CurrentMemberships({async privatePost(){return {account_id:account,organizations:items,next_after_org_id:''};}});await assert.rejects(source.list(account,signal()),e=>e.kind==='denied');}
+});
+test('a suspended access is named once from the first page and is never selectable',async()=>{
+ let page=0;const source=new CurrentMemberships({async privatePost(){page++;return page===1?{account_id:account,organizations:[],next_after_org_id:uuid(1),suspended_memberships:[{name:'Empresa B sintética'}]}:{account_id:account,organizations:[org],next_after_org_id:'',suspended_memberships:[]};}});
+ const list=await source.list(account,signal());assert.deepEqual([list.organizations.length,list.suspended],[1,['Empresa B sintética']]);
+ const older=new CurrentMemberships({async privatePost(){return {account_id:account,organizations:[org],next_after_org_id:''};}});assert.deepEqual((await older.list(account,signal())).suspended,[]);
+ for(const bad of ['x',[{name:''}],[{name:7}],Array(21).fill({name:'a'})]){const source=new CurrentMemberships({async privatePost(){return {account_id:account,organizations:[],next_after_org_id:'',suspended_memberships:bad};}});await assert.rejects(source.list(account,signal()));}
+ assert.equal(suspendedNotice([]),'');assert.match(suspendedNotice(['A']),/acesso a A está suspenso/);assert.match(suspendedNotice(['A','B']),/A, B/);
 });

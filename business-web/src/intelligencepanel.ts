@@ -1,10 +1,12 @@
+import { mountStock, scaledStock } from './stock.js';
 import { type Authority } from './model.js';
-import { IntelligenceController, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState } from './intelligence.js';
-import { dateTime, kpiValue, money, product, quantity, toMilli } from './format.js';
+import { type Activation, IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
+import { count, duration, dateTime, kpiValue, money, product, quantity } from './format.js';
 
 // Fixed pt-BR copy over the server's vocabulary; unknown codes are never echoed.
 export const INSUFFICIENCY: Record<string, string> = {
   NO_CLOSED_INTERVAL: 'ainda não há intervalo fechado entre abastecimentos', METHOD_UNSUPPORTED: 'método de cálculo não disponível para este recorte',
+  METER_GAP: 'faltam leituras na troca de medidor',
   NO_DISTANCE_BASIS: 'faltam leituras de hodômetro válidas', NO_HOUR_BASIS: 'faltam leituras de horímetro válidas', ZERO_DENOMINATOR: 'a base do cálculo é zero',
   NO_AVAILABILITY_HISTORY: 'sem histórico de disponibilidade', MIXED_DRIVERS: 'intervalos com motoristas diferentes', ZERO_BASELINE: 'o período de comparação é zero',
   METHOD_MISMATCH: 'métodos de cálculo diferentes entre períodos', NO_REFERENCE: 'sem preço de referência', PLACE_UNKNOWN: 'local do abastecimento não identificado',
@@ -28,6 +30,8 @@ const AUDIT_AREAS: Record<string, string> = {
   mission: 'Missões', trip: 'Viagens', fleet: 'Frota', asset: 'Frota', vehicle: 'Frota', data: 'Abastevo Data', check: 'Checklists e ocorrências', checklist: 'Checklists e ocorrências',
   incident: 'Checklists e ocorrências', member: 'Pessoas e acessos', membership: 'Pessoas e acessos', employee: 'Pessoas e acessos', invitation: 'Pessoas e acessos',
   role: 'Pessoas e acessos', organization: 'Cadastro da empresa', onboarding: 'Cadastro da empresa', unit: 'Cadastro da empresa', expense: 'Despesas', fueling: 'Abastecimentos',
+  support: 'Acesso do suporte', budg: 'Orçamento', integ: 'Integrações', location: 'Localização e trajetos', rpt: 'Exportações', budget: 'Orçamento', meter: 'Medidores', notice: 'Notificações', preference: 'Notificações', export: 'Exportações', integration: 'Integrações',
+  card: 'Integrações', period: 'Períodos financeiros', fin: 'Períodos financeiros', exp: 'Despesas', fuel: 'Abastecimentos', device: 'Aparelhos',
   tank: 'Estoque interno', workorder: 'Manutenção', finding: 'Achados',
 };
 // Audit actions and reason codes are dotted server codes: only the area is
@@ -38,10 +42,39 @@ export const auditLine = (e: { action: string; reason: string; occurredAt: strin
 const UNAVAILABLE = 'Não foi possível consultar esta seção agora.';
 const WAITING = 'Aguardando a consulta ao servidor.';
 
-export function kpiLine(k: { namePt: string; status: string; displayValue: string; unit: string; sampleSmall: boolean; insufficiencyReason: string }): string {
+// A missing field means no authority or no result. Only the API can supply zero.
+export function activationRows(a?: Activation): [string, string][] {
+  if (!a) return [];
+  const rows: [string, string][] = [];
+  if (a.invitations_accepted !== undefined) {
+    rows.push(['Convites aceitos', count(a.invitations_accepted) + ' de ' + count(a.invitations_issued) + (a.invitations_issued === 1 ? ' emitido' : ' emitidos')]);
+  }
+  if (a.missions_completed !== undefined) {
+    rows.push(['Missões concluídas', count(a.missions_completed) + ' de ' + count(a.missions_created) + (a.missions_created === 1 ? ' criada' : ' criadas')]);
+  }
+  if (a.seconds_to_first_completed_mission !== undefined) {
+    rows.push(['Da criação da empresa à primeira missão concluída', duration(a.seconds_to_first_completed_mission)]);
+  }
+  if (a.sync_accepted !== undefined) rows.push(['Envios aceitos', count(a.sync_accepted)]);
+  if (a.sync_rejected !== undefined) rows.push(['Envios recusados', count(a.sync_rejected)]);
+  if (a.sync_sent_to_review !== undefined) rows.push(['Encaminhados para revisão', count(a.sync_sent_to_review)]);
+  if (a.sync_pending_review !== undefined) rows.push(['Aguardando revisão', count(a.sync_pending_review)]);
+  return rows;
+}
+
+export function kpiLine(k: KpiValueItem): string {
   const name = k.namePt || 'Indicador';
-  if (k.status === 'COMPUTED') return `${name}: ${kpiValue(k.displayValue, k.unit)}${k.sampleSmall ? ' (amostra reduzida)' : ''}`;
-  return `${name}: sem dados suficientes — ${INSUFFICIENCY[k.insufficiencyReason] ?? 'dados insuficientes no período'}`;
+  const parts = [k.status === 'COMPUTED'
+    ? `${name}: ${kpiValue(k.displayValue, k.unit)}${k.sampleSmall ? ' (amostra reduzida)' : ''}`
+    : `${name}: sem dados suficientes — ${INSUFFICIENCY[k.insufficiencyReason] ?? 'dados insuficientes no período'}`];
+  if (k.pendingCentavos !== undefined) {
+    parts.push(k.approvedCount + (k.approvedCount === 1 ? ' aprovado' : ' aprovados'));
+    parts.push(k.pendingCount + (k.pendingCount === 1 ? ' pendente ' : ' pendentes ') + '(' + money(k.pendingCentavos) + ')');
+  } else if (['IND-003', 'IND-004', 'IND-005', 'IND-006', 'IND-007'].includes(k.indicatorId) && k.approvedCount > 0) {
+    parts.push(k.approvedCount + (k.approvedCount === 1 ? ' intervalo fechado' : ' intervalos fechados'));
+  }
+  if (k.excludedCount > 0) parts.push(k.excludedCount + (k.excludedCount === 1 ? ' excluído' : ' excluídos'));
+  return parts.join(' · ');
 }
 
 export function mountIntelligencePanel(doc: Document, browser: Window, source: IntelligenceSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void } {
@@ -50,8 +83,30 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     if (!node) throw new Error('Intelligence panel is incomplete');
     return node as T;
   };
+  const activation = doc.createElement('section');
+  activation.hidden = true;
+  activation.id = 'intel-activation';
+  const title = doc.createElement('h4');
+  title.textContent = 'Ativação e envios da empresa';
+  const numbers = doc.createElement('dl');
+  const note = doc.createElement('p');
+  note.className = 'field-help';
+  note.textContent = 'Os envios incluem apenas operações recebidas pelo servidor que você pode acompanhar. Um envio aceito ainda pode precisar de aprovação.';
+  activation.append(title, numbers, note);
+  el('intel-filters').after(activation);
+  const dimension = el<HTMLSelectElement>('intel-dimension');
+  const choice = doc.createElement('select');
+  choice.id = 'intel-target';
+  const label = doc.createElement('label');
+  label.htmlFor = choice.id;
+  const more = doc.createElement('button');
+  more.type = 'button';
+  more.className = 'button-quiet';
+  more.textContent = 'Mais opções';
+  dimension.after(label, choice, more);
   let identity = '';
   const controller = new IntelligenceController(source, render, sessionLost);
+  const stock = mountStock(doc,browser,source, message => controller.refresh(message),sessionLost);
   const txt = (tag: 'li' | 'p', value: string): HTMLElement => {
     const n = doc.createElement(tag);
     n.textContent = value;
@@ -74,9 +129,26 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     root.hidden = state.phase === 'closed' && state.message === '';
     el('intel-status').textContent = state.message;
     const open = state.phase !== 'closed';
+    const rows = activationRows(open ? state.activation : undefined);
+    numbers.replaceChildren();
+    for (const [name, value] of rows) {
+      const group = doc.createElement('div'), term = doc.createElement('dt'), detail = doc.createElement('dd');
+      term.textContent = name;
+      detail.textContent = value;
+      group.append(term, detail);
+      numbers.append(group);
+    }
+    activation.hidden = rows.length === 0;
+    note.hidden = state.activation?.sync_accepted === undefined;
     el('intel-body').hidden = !open;
     el('intel-load').hidden = !open;
-    if (!open) return;
+    if (!open) {
+      stock.clear();
+      for (const list of root.querySelectorAll('ul,ol')) list.replaceChildren();
+      choice.replaceChildren();
+      root.removeAttribute('aria-busy');
+      return;
+    }
     root.setAttribute('aria-busy', String(state.phase === 'loading'));
     const access = intelligenceAccess(state.authority);
     const has = (key: IntelligenceSection): boolean => access.sections.includes(key);
@@ -85,14 +157,32 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     el('intel-findings-section').hidden = !has('findings');
     el('intel-detect-btn').hidden = !access.detect;
     el('intel-maint-section').hidden = !has('plans') && !has('workOrders');
-    el('intel-wo-create').hidden = !access.workOrders;
     el('intel-stock-section').hidden = !has('tanks');
     el('intel-tank-create').hidden = !access.tanks;
     el('intel-audit-section').hidden = !has('audit');
-    el<HTMLSelectElement>('intel-dimension').value = state.dimension;
+    for (const option of dimension.options) option.disabled = !allowedDimension(state.authority, option.value);
+    dimension.value = state.dimension;
+    label.textContent = state.dimension === 'ASSET' ? 'Veículo ou máquina' : 'Unidade';
+    label.hidden = choice.hidden = state.dimension === 'ORG';
+    more.hidden = !state.nextCursor;
+    const placeholder = doc.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Selecione';
+    choice.replaceChildren(placeholder);
+    for (const target of state.targets) {
+      const option = doc.createElement('option');
+      option.value = target.id;
+      option.textContent = target.name;
+      choice.append(option);
+    }
+    choice.value = state.dimensionId;
     el<HTMLInputElement>('intel-include-pending').checked = state.includePending;
 
-    section(state, ['kpis'], 'intel-kpi-list', 'Nenhum indicador disponível neste recorte.', state.kpis.map(kpiLine));
+    if (state.dimension !== 'ORG' && !state.dimensionId) {
+      const message = state.phase === 'loading' ? WAITING : state.phase === 'failed' ? UNAVAILABLE :
+        state.targets.length ? 'Selecione uma opção para consultar os indicadores.' : 'Nenhuma opção disponível neste recorte.';
+      el('intel-kpi-list').replaceChildren(txt('li', message));
+    } else section(state, ['kpis'], 'intel-kpi-list', 'Nenhum indicador disponível neste recorte.', state.kpis.map(kpiLine));
     section(state, ['findings'], 'intel-finding-list', 'Nenhum achado registrado.', state.findings.map(f =>
       `${FINDING_TYPES[f.findingType] ?? 'Achado para conferência'} · ${SEVERITY[f.severity] ?? 'Prioridade não informada'} · ${FINDING_STATES[f.state] ?? 'Situação não confirmada'}${f.title ? ` · ${f.title}` : ''}${f.nonProofNote ? ` (${f.nonProofNote})` : ''}`));
     const maintenance = [
@@ -100,38 +190,37 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
       ...state.workOrders.map(w => `OS nº ${w.number}: ${WO_KINDS[w.kind] ?? 'Manutenção'} · ${WO_STATES[w.state] ?? 'Situação não confirmada'}${w.description ? ` · ${w.description}` : ''}${w.holdOpen ? ' · veículo indisponível' : ''}`),
     ];
     section(state, (['plans', 'workOrders'] as IntelligenceSection[]).filter(has), 'intel-maint-list', 'Nenhum plano preventivo ou ordem de serviço ativa.', maintenance);
-    section(state, ['tanks'], 'intel-stock-list', 'Nenhum tanque interno cadastrado.', state.tanks.map(t => `${t.name || 'Tanque'} · ${product(t.product)} · saldo ${quantity(t.quantityMilli, t.unit)} · valor em estoque ${money(t.valueCentavos)}`));
+    section(state, ['tanks'], 'intel-stock-list', 'Nenhum tanque interno cadastrado.', state.tanks.map(t => `${t.name || 'Tanque'}${t.state === 'ARCHIVED' ? ' (arquivado)' : ''} · ${product(t.product)} · saldo ${quantity(t.quantityMilli, t.unit)} · valor em estoque ${money(t.valueCentavos)}`));
     section(state, ['audit'], 'intel-audit-list', 'Nenhum evento de auditoria recente.', state.auditEvents.map(auditLine));
-    for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) control.disabled = state.phase === 'loading';
+    for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) {
+      if (control.closest('#stock-entry')) continue;
+      control.disabled = state.phase === 'loading' || (control === choice && !state.targets.length);
+    }
+    stock.render(state);
   }
 
   el('intel-load').addEventListener('click', () => { void controller.refresh(); });
   el('intel-detect-btn').addEventListener('click', () => {
     void controller.detectFindings(browser.crypto.randomUUID());
   });
-  const filters = (): void => controller.setFilters(el<HTMLSelectElement>('intel-dimension').value, el<HTMLInputElement>('intel-include-pending').checked);
-  el('intel-dimension').addEventListener('change', filters);
+  const filters = (): void => controller.setFilters(dimension.value, el<HTMLInputElement>('intel-include-pending').checked, choice.value);
+  dimension.addEventListener('change', () => { choice.value = ''; filters(); });
+  choice.addEventListener('change', filters);
+  more.addEventListener('click', () => { void controller.moreTargets(); });
   el('intel-include-pending').addEventListener('change', filters);
   el('intel-tank-form').addEventListener('submit', ev => {
     ev.preventDefault();
-    const capacity = toMilli(el<HTMLInputElement>('intel-tank-cap').value);
+    let capacity = 0;
+    try { capacity = scaledStock(el<HTMLInputElement>('intel-tank-cap').value,3); }
+    catch { el('intel-status').textContent = 'Informe a capacidade em litros com até três casas decimais.'; }
     if (!Number.isSafeInteger(capacity) || capacity <= 0) { el<HTMLInputElement>('intel-tank-cap').focus(); return; }
     void controller.createTank(browser.crypto.randomUUID(), el<HTMLInputElement>('intel-tank-name').value.trim(), el<HTMLSelectElement>('intel-tank-product').value, 'L', capacity);
-  });
-  el('intel-wo-form').addEventListener('submit', ev => {
-    ev.preventDefault();
-    void controller.createWorkOrder(
-      browser.crypto.randomUUID(),
-      el<HTMLInputElement>('intel-wo-asset').value.trim(),
-      el<HTMLSelectElement>('intel-wo-kind').value,
-      el<HTMLInputElement>('intel-wo-desc').value.trim(),
-    );
   });
 
   function clear(): void {
     identity = '';
     controller.clear();
-    for (const id of ['intel-tank-form', 'intel-wo-form']) el<HTMLFormElement>(id).reset();
+    el<HTMLFormElement>('intel-tank-form').reset();
   }
   return {
     select(authority?: Authority): void {

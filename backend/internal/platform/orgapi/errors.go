@@ -31,6 +31,7 @@ const (
 	ValidationFailed         Code = "VALIDATION_FAILED"
 	SelfApproval             Code = "SELF_APPROVAL"
 	PeriodLocked             Code = "PERIOD_LOCKED"
+	BudgetExceeded           Code = "BUDGET_EXCEEDED"
 	LastOwner                Code = "LAST_OWNER"
 	MergeConflict            Code = "MERGE_CONFLICT"
 	DeviceRevoked            Code = "DEVICE_REVOKED"
@@ -83,7 +84,7 @@ var statuses = map[Code]int{
 	Forbidden: 403, MembershipSuspended: 403, MembershipEnded: 403, OrgSuspended: 403, OrgArchived: 403,
 	FreshAuthRequired: 401, EntitlementRequired: 403, LimitReached: 403,
 	DeviceRevoked: 403,
-	Conflict:      409, OrgHasOpenOperations: 409, OperationReused: 409, SelfApproval: 409, PeriodLocked: 409, LastOwner: 409, MergeConflict: 409, OpenResponsibilities: 409,
+	Conflict:      409, OrgHasOpenOperations: 409, OperationReused: 409, SelfApproval: 409, PeriodLocked: 409, BudgetExceeded: 409, LastOwner: 409, MergeConflict: 409, OpenResponsibilities: 409,
 	ValidationFailed: 422, RateLimited: 429, Unavailable: 503,
 	LastUnit: 409, StructureInUse: 409, AssetIdentifierTaken: 409, AssetHasOpenOperations: 409, AssignmentOverlap: 409, ReservationConflict: 409, MeterAlreadyInService: 409, DuplicateReviewRequired: 409,
 	OrgSetupIncomplete:    409,

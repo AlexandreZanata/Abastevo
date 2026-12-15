@@ -83,7 +83,7 @@ func (s *Store) PrepareFuelingTx(ctx context.Context, db syncapp.DBTX, scope ker
 	if err != nil {
 		return app.Prepared{}, storeError(err)
 	}
-	prepared := app.Prepared{AuthorEmployeeID: employee, AssetState: facts.AssetState, ExistingOperation: facts.ExistingOperation, ResponsibleActive: facts.ResponsibleActive, ProductAccepted: facts.ProductAccepted}
+	prepared := app.Prepared{AuthorEmployeeID: employee, AssetState: facts.AssetState, ExistingOperation: facts.ExistingOperation, ResponsibleActive: facts.ResponsibleActive, ResponsibleKnown: facts.ResponsibleKnown, ProductAccepted: facts.ProductAccepted}
 	// BR-AUTH-005 (B-BR-EMP-263): the allocation at the declared instant.
 	snapshot, err := s.Allocations.UnitAndCostCentreAtDBTX(ctx, db, scope, v.AssetID, v.Declared.OccurredAt)
 	switch {

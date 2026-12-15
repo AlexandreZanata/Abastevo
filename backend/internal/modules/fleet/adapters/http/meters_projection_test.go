@@ -33,7 +33,7 @@ func TestMeterProjectionPreservesExactObservationAndRealWebProvenance(t *testing
 	if e != nil {
 		t.Fatal(e)
 	}
-	v := app.MeterView{Reference: m, Label: "Private observed display", InstalledAt: at, Segment: seg, Latest: &reading}
+	v := app.MeterView{Reference: m, Label: "Private observed display", InstalledAt: at, Segment: seg, OpeningReadingID: ref.ID(), Segments: 1, Latest: &reading}
 	out, e := projectMeter(scope, v)
 	if e != nil {
 		t.Fatal("real web observation refused", e)
@@ -47,6 +47,9 @@ func TestMeterProjectionPreservesExactObservationAndRealWebProvenance(t *testing
 		t.Fatal("private projection")
 	}
 	latest := wire["latest"].(map[string]any)
+	if wire["segments"] != float64(1) || wire["opening_reading_id"] != ref.ID() {
+		t.Fatal("missing server segment revision or opening reading")
+	}
 	if wire["modulus"] != "1000000000001" || latest["value"] != "1000000000000" || latest["occurred_at"] != "2026-11-14T00:00:00.123456789Z" || latest["capture"].(map[string]any)["kind"] != "WEB_SESSION" {
 		t.Fatal("observed evidence rounded/retagged")
 	}
@@ -54,7 +57,10 @@ func TestMeterProjectionPreservesExactObservationAndRealWebProvenance(t *testing
 	if _, e := projectMeter(foreign, v); !errors.Is(e, orgapi.Unavailable) {
 		t.Fatal("foreign evidence published")
 	}
-	for name, edit := range map[string]func(*app.MeterView){"empty-label": func(v *app.MeterView) { v.Label = "" }, "foreign-segment": func(v *app.MeterView) { v.Segment = meter.SegmentRef{} }, "backwards-service": func(v *app.MeterView) { v.RemovedAt = &at }, "other-reading": func(v *app.MeterView) { n := meter.Reading{}; v.Latest = &n }} {
+	for name, edit := range map[string]func(*app.MeterView){
+		"missing-revision": func(v *app.MeterView) { v.Segments = 0 },
+		"missing-opening":  func(v *app.MeterView) { v.OpeningReadingID = "" },
+		"empty-label":      func(v *app.MeterView) { v.Label = "" }, "foreign-segment": func(v *app.MeterView) { v.Segment = meter.SegmentRef{} }, "backwards-service": func(v *app.MeterView) { v.RemovedAt = &at }, "other-reading": func(v *app.MeterView) { n := meter.Reading{}; v.Latest = &n }} {
 		t.Run(name, func(t *testing.T) {
 			copy := v.Clone()
 			edit(&copy)

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	qintel "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
@@ -457,6 +458,38 @@ func (s *Store) SaveAssetDocument(ctx context.Context, scope kernel.OrgScope, ac
 	return out, replayed, err
 }
 
+func workOrderSelectors(ctx context.Context, tx pgx.Tx, org string, ids []string) (map[string]string, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := qintel.New(tx).WorkOrderSelectors(ctx, qintel.WorkOrderSelectorsParams{OrgID: org, OrderIds: ids})
+	if err != nil {
+		return nil, err
+	}
+	selectors := make(map[string]string, len(rows))
+	for _, row := range rows {
+		if !validUUID(row.Selector) || selectors[row.WorkOrderID] != "" {
+			return nil, app.ErrUnavailable
+		}
+		selectors[row.WorkOrderID] = row.Selector
+	}
+	return selectors, nil
+}
+
+func lockWorkOrderInvoice(ctx context.Context, tx pgx.Tx, org, member, attached, requested string) error {
+	if requested == "" {
+		requested = attached
+	}
+	if requested == "" {
+		return nil
+	}
+	if !validUUID(requested) {
+		return app.ErrInvalid
+	}
+	_, err := qintel.New(tx).LockWorkOrderEvidence(ctx, qintel.LockWorkOrderEvidenceParams{OrgID: org, DocumentID: requested, MemberID: member, AlreadyAttached: requested == attached})
+	return mapPGErr(err)
+}
+
 func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, forReview, mineOnly bool) ([]app.WorkOrderView, error) {
 	org := scope.OrgID().String()
 	policy := app.WorkOrderPolicy(false)
@@ -474,15 +507,16 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 			SELECT id::text,number,asset_id::text,kind,origin_kind,COALESCE(origin_id::text,''),description,state,
 			       requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,quote_valid_until,
 			       approved_cents,tolerance_percent,parts_cents,service_cents,discount_cents,paid_cents,arithmetic_mismatch,
-			       COALESCE(expense_id::text,''),hold_open,after_the_fact,revision,lines_json
+			       COALESCE(expense_id::text,''),hold_open,after_the_fact,revision,lines_json,reason,invoice_required,COALESCE(invoice_document_id::text,'')
 			FROM org_work_orders
-			WHERE org_id=$1::uuid AND ($2::bool=false OR requester_membership_id=$3::uuid)
-			ORDER BY created_at DESC, id LIMIT 200`, org, mineOnly, member)
+			WHERE org_id=$1::uuid AND ($2::bool=false OR requester_membership_id=$3::uuid) AND (NOT $4::boolean OR state IN ('REQUESTED','QUOTED'))
+			ORDER BY created_at DESC, id LIMIT 200`, org, mineOnly, member, forReview)
 		if err != nil {
 			return nil, err
 		}
 		defer rows.Close()
 		out := []app.WorkOrderView{}
+		var quoted []string
 		for rows.Next() {
 			var w app.WorkOrderView
 			var validUntil pgtype.Date
@@ -490,16 +524,39 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 			if err := rows.Scan(&w.ID, &w.Number, &w.AssetID, &w.Kind, &w.OriginKind, &w.OriginID, &w.Description, &w.State,
 				&w.RequesterID, &w.ReviewerID, &w.SelectedQuoteCents, &validUntil, &w.ApprovedCents, &w.TolerancePercent,
 				&w.PartsCents, &w.ServiceCents, &w.DiscountCents, &w.PaidCents, &w.ArithmeticMismatch, &w.ExpenseID,
-				&w.HoldOpen, &w.AfterTheFact, &w.Revision, &linesRaw); err != nil {
+				&w.HoldOpen, &w.AfterTheFact, &w.Revision, &linesRaw, &w.Reason, &w.InvoiceRequired, &w.InvoiceDocumentID); err != nil {
 				return nil, err
 			}
 			if validUntil.Valid {
 				w.QuoteValidUntil = validUntil.Time.Format("2006-01-02")
 			}
-			_ = json.Unmarshal(linesRaw, &w.Lines)
+			if err := json.Unmarshal(linesRaw, &w.Lines); err != nil {
+				return nil, app.ErrUnavailable
+			}
+			if mineOnly {
+				w.InvoiceDocumentID = ""
+			}
+			if w.State == "QUOTED" {
+				quoted = append(quoted, w.ID)
+			}
 			out = append(out, w)
 		}
-		return out, rows.Err()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		selectors, err := workOrderSelectors(ctx, tx, org, quoted)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out {
+			w := &out[i]
+			w.SelectorID = selectors[w.ID]
+			w.QuoteRequired = w.State == "REQUESTED" || w.State == "QUOTED" && w.SelectorID == ""
+			if mineOnly {
+				w.SelectorID = ""
+			}
+		}
+		return out, nil
 	})
 }
 
@@ -508,7 +565,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 		return nil, false, app.ErrUnavailable
 	}
 	org := scope.OrgID().String()
-	reqHash, err := app.HashRequest(in)
+	reqHash, err := app.HashRequest([]any{member, in})
 	if err != nil {
 		return nil, false, err
 	}
@@ -576,6 +633,9 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			tol := 10
 			if in.TolerancePercent != nil {
 				tol = *in.TolerancePercent
+				if tol < 0 || tol > 30 {
+					return app.ErrInvalid
+				}
 			}
 			id, _ := s.NewID()
 			var num int64
@@ -618,6 +678,9 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if in.SelectedQuoteCents == nil {
 					return ErrQuoteRequired
 				}
+				if *in.SelectedQuoteCents < 0 || *in.SelectedQuoteCents > 1000000000000 {
+					return app.ErrInvalid
+				}
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateQuoted) {
 					return app.ErrConflict
 				}
@@ -629,19 +692,13 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 					}
 					validDay = d
 				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='QUOTED', selected_quote_cents=$3, quote_valid_until=$4, supplier_id=COALESCE($5::uuid,supplier_id), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
+				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='QUOTED', reviewer_membership_id=NULL, reason='', selected_quote_cents=$3, quote_valid_until=$4, supplier_id=COALESCE($5::uuid,supplier_id), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
 					org, in.WorkOrderID, *in.SelectedQuoteCents, validDay, optText(in.SupplierID))
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "QUOTED", "revision": rev + 1}
 			case "APPROVE_DIRECT":
-				if in.SelectedQuoteCents == nil {
-					return ErrQuoteRequired
-				}
-				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateApproved) || (in.DirectLimitCents != nil && *in.SelectedQuoteCents > *in.DirectLimitCents) {
-					return app.ErrConflict
-				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='APPROVED', selected_quote_cents=$3, approved_cents=$3, revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID, *in.SelectedQuoteCents)
-				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "APPROVED", "revision": rev + 1}
+				// BR-MAINT-023 defaults to zero (disabled). A client never
+				// supplies an organization's approval ceiling.
+				return ErrControlDisabled
 			case "SCHEDULE":
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateScheduled) {
 					return app.ErrConflict
@@ -659,6 +716,12 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			case "COMPLETE":
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateCompleted) {
 					return app.ErrConflict
+				}
+				if err := lockWorkOrderInvoice(ctx, tx, org, member, invDoc.String, in.InvoiceDocumentID); err != nil {
+					return err
+				}
+				if len(in.Lines) == 0 || in.PaidCents == nil {
+					return app.ErrInvalid
 				}
 				var lines []plan.WorkOrderLine
 				for _, l := range in.Lines {
@@ -692,6 +755,9 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				}
 				if holdOpen {
 					return app.ErrHoldOpen
+				}
+				if err := lockWorkOrderInvoice(ctx, tx, org, member, invDoc.String, in.InvoiceDocumentID); err != nil {
+					return err
 				}
 				if invReq && invDoc.String == "" && in.InvoiceDocumentID == "" {
 					return app.ErrInvoiceRequired
@@ -727,8 +793,8 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 					return orgapi.PeriodLocked
 				}
 				expID, _ := s.NewID()
-				if _, err := tx.Exec(ctx, `UPDATE org_work_orders SET state='CLOSED', expense_id=$3::uuid, closed_at=clock_timestamp(), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID, expID); err != nil {
+				if _, err := tx.Exec(ctx, `UPDATE org_work_orders SET state='CLOSED', expense_id=$3::uuid, invoice_document_id=COALESCE($4::uuid,invoice_document_id), closed_at=clock_timestamp(), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
+					org, in.WorkOrderID, expID, optText(in.InvoiceDocumentID)); err != nil {
 					return mapPGErr(err)
 				}
 				if _, err := tx.Exec(ctx, `
@@ -752,10 +818,17 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				return mapPGErr(err)
 			}
 		}
-		if err := commandSave(ctx, tx, org, "maint.wo.save", in.OperationID, org, reqHash, out); err != nil {
+		target := org
+		if id, ok := out["work_order_id"].(string); ok {
+			target = id
+		}
+		if in.Action == "QUOTE" {
+			out["selector_membership_id"] = member
+		}
+		if err := commandSave(ctx, tx, org, "maint.wo.save", in.OperationID, target, reqHash, out); err != nil {
 			return err
 		}
-		return s.appendAudit(ctx, tx, scope, actor, member, "maint.workorder.updated", "workorder", org, in.Action)
+		return s.appendAudit(ctx, tx, scope, actor, member, "maint.workorder.updated", "workorder", target, in.Action)
 	})
 	return out, replayed, err
 }
@@ -765,7 +838,7 @@ func (s *Store) ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, acto
 		return app.WorkOrderView{}, false, app.ErrUnavailable
 	}
 	org := scope.OrgID().String()
-	reqHash, err := app.HashRequest(in)
+	reqHash, err := app.HashRequest([]any{member, in})
 	if err != nil {
 		return app.WorkOrderView{}, false, err
 	}
@@ -800,44 +873,50 @@ func (s *Store) ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, acto
 			t := validUntil.Time
 			validPtr = &t
 		}
-		if err := plan.ValidateReview(reqMember, member, validPtr, time.Now().UTC()); err != nil {
+		selectors, err := workOrderSelectors(ctx, tx, org, []string{in.WorkOrderID})
+		if err != nil {
 			return err
 		}
-		var nextState string
-		var approved *int64
-		switch in.Decision {
-		case "APPROVE":
-			if state != "QUOTED" && state != "REQUESTED" {
-				return app.ErrConflict
-			}
-			nextState = "APPROVED"
-			approved = quoteCents
-			if in.ApprovedCents != nil {
-				approved = in.ApprovedCents
-			}
-		case "RETURN":
-			if state != "QUOTED" || strings.TrimSpace(in.Reason) == "" {
-				return app.ErrConflict
-			}
-			nextState = "QUOTED"
-		case "REJECT":
-			if strings.TrimSpace(in.Reason) == "" {
-				return app.ErrInvalid
-			}
-			nextState = "REJECTED"
-		default:
+		selector := selectors[in.WorkOrderID]
+		// A second membership or a merged employee cannot evade the
+		// separation between the requester, quote selector and reviewer.
+		samePerson, err := qintel.New(tx).ReviewerIsWorkOrderOriginator(ctx, qintel.ReviewerIsWorkOrderOriginatorParams{
+			OrgID: org, Reviewer: member, Originators: []string{reqMember, selector},
+		})
+		if err != nil {
+			return err
+		}
+		if samePerson {
+			return plan.ErrSelfApproval
+		}
+		decision := plan.QuoteReview{State: plan.WorkOrderState(state), Requester: reqMember, Selector: selector, Reviewer: member,
+			Selected: quoteCents, Approved: in.ApprovedCents, ValidUntil: validPtr, Decision: in.Decision, Reason: in.Reason}
+		nextState, err := decision.Decide(time.Now().UTC())
+		switch {
+		case errors.Is(err, plan.ErrInvalidInput):
 			return app.ErrInvalid
+		case errors.Is(err, plan.ErrStateTransition):
+			return app.ErrConflict
+		case errors.Is(err, plan.ErrQuoteRequired):
+			return ErrQuoteRequired
+		case err != nil:
+			return err
+		}
+		var approved *int64
+		if nextState == plan.WOStateApproved {
+			approved = quoteCents
 		}
 		if err := tx.QueryRow(ctx, `
 			UPDATE org_work_orders SET state=$3, reviewer_membership_id=$4::uuid, approved_cents=COALESCE($5,approved_cents), reason=$6, revision=revision+1
 			WHERE org_id=$1::uuid AND id=$2::uuid
 			RETURNING id::text,number,asset_id::text,kind,origin_kind,COALESCE(origin_id::text,''),description,state,
-			          requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,approved_cents,tolerance_percent,revision`,
+			          requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,approved_cents,tolerance_percent,revision,reason,invoice_required`,
 			org, in.WorkOrderID, nextState, member, approved, in.Reason).
 			Scan(&out.ID, &out.Number, &out.AssetID, &out.Kind, &out.OriginKind, &out.OriginID, &out.Description, &out.State,
-				&out.RequesterID, &out.ReviewerID, &out.SelectedQuoteCents, &out.ApprovedCents, &out.TolerancePercent, &out.Revision); err != nil {
+				&out.RequesterID, &out.ReviewerID, &out.SelectedQuoteCents, &out.ApprovedCents, &out.TolerancePercent, &out.Revision, &out.Reason, &out.InvoiceRequired); err != nil {
 			return mapPGErr(err)
 		}
+		out.QuoteRequired = nextState == plan.WOStateQuoted
 		if err := commandSave(ctx, tx, org, "maint.wo.review", in.OperationID, in.WorkOrderID, reqHash, out); err != nil {
 			return err
 		}

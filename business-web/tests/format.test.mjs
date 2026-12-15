@@ -23,6 +23,9 @@ test('money, prices, volumes, sizes and durations are human pt-BR units', () => 
   assert.equal(f.money(300000), `R$${nbsp}3.000,00`);
   assert.equal(f.money('29995'), `R$${nbsp}299,95`);
   assert.equal(f.money('x'), '—');
+  assert.equal(f.money(-1), `-R$${nbsp}0,01`);
+  assert.equal(f.money('9223372036854775807'), `R$${nbsp}92.233.720.368.547.758,07`);
+  assert.equal(f.money(9007199254740992), '—');
   assert.equal(f.pricePerUnit(5999), `R$${nbsp}5,999/L`);
   assert.equal(f.quantity(200000), '200 L');
   assert.equal(f.quantity(1500, 'M3'), '1,5 m³');

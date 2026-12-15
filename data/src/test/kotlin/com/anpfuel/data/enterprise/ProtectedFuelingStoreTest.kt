@@ -1,5 +1,6 @@
 package com.anpfuel.data.enterprise
 
+import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingAuthorProducer
 import com.anpfuel.application.enterprise.fueling.EnterpriseFuelingProducer
 import com.anpfuel.data.enterprise.ProtectedQueueFixture.attempt
 import com.anpfuel.data.enterprise.ProtectedQueueFixture.id
@@ -11,6 +12,9 @@ import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseQueue
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.EnterpriseTime
 import com.anpfuel.domain.enterprise.TimeDeclaration
+import com.anpfuel.domain.enterprise.fueling.FillLevel
+import com.anpfuel.domain.enterprise.fueling.FuelingAuthorChange
+import com.anpfuel.domain.enterprise.fueling.FuelingAuthorOperations
 import com.anpfuel.domain.enterprise.fueling.FuelingEnvelope
 import com.anpfuel.domain.enterprise.fueling.FuelingOperations
 import com.anpfuel.domain.enterprise.fueling.FuelingPresentation
@@ -51,9 +55,17 @@ class ProtectedFuelingStoreTest {
         assertEquals(setOf(id(700), id(701)), entries.map { it.operation.operationId }.toSet())
         assertArrayEquals(first.canonicalBytes, entries.first { it.operation.operationId == id(700) }.operation.canonicalBytes)
         assertEquals(listOf(97000L, 50000L).sorted(), FuelingPresentation.views(entries).map { it.fact.amounts.paid }.sorted())
+        // The author's signed correction is another sealed entry beside the original, never a rewrite of it.
+        val change = FuelingAuthorOperations.correct(FuelingEnvelope(SyncBinding.of(partition().ownerAccount, partition().origin, partition().organizationId), B, C, id(702),
+            TimeDeclaration(EnterpriseTime.parseInstant("2026-11-15T13:00:00Z"), "America/Cuiaba", -14_400)), id(710), 1, "148000", "96052", FillLevel.PARTIAL)
+        val author = EnterpriseFuelingAuthorProducer.all().single { it.descriptor().type == change.type }
+        assertTrue(queue.save(at, change) { tx -> author.save(tx, at, change) })
+        val corrected = FuelingPresentation.views(store.read(attempt(f))).single { it.fact.fuelingId == id(710) }
+        assertEquals(97000L, corrected.fact.amounts.paid)
+        assertEquals(96052L, (corrected.changes.single().change as FuelingAuthorChange.Correction).paid)
         assertTrue(store.read(attempt(f, partition(org = B))).isEmpty(), "another organization of the same account reads nothing")
         // No fueling fact, identifier or place name is readable outside encryption.
-        val secrets = listOf(id(710), id(720), "Posto privado sintético", "DIESEL_S10", "fueling.submit", "97000")
+        val secrets = listOf(id(710), id(720), "Posto privado sintético", "DIESEL_S10", "fueling.submit", "97000", "fueling.correct", "96052")
         Files.walk(root).use { paths ->
             paths.filter { Files.isRegularFile(it) }.forEach { file ->
                 val text = String(Files.readAllBytes(file), Charsets.ISO_8859_1)

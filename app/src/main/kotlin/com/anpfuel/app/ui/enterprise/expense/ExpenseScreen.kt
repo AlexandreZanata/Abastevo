@@ -39,21 +39,30 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.enterprise.CostTripPicker
+import com.anpfuel.app.ui.enterprise.rememberStepListState
+import com.anpfuel.application.enterprise.trip.TripCostOption
 import com.anpfuel.app.ui.enterprise.attachment.AttachmentRows
+import com.anpfuel.app.ui.enterprise.attachment.canSendRecord
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
 import com.anpfuel.app.ui.enterprise.attachment.localFailureText
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
 import com.anpfuel.app.ui.enterprise.reasonText
 import com.anpfuel.app.ui.enterprise.statusText
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.expense.ExpenseForm
 import com.anpfuel.application.enterprise.expense.ExpensePayer
 import com.anpfuel.application.enterprise.expense.ExpenseViewState
 import com.anpfuel.application.enterprise.fleet.MyAssetsViewState
 import com.anpfuel.domain.enterprise.attachment.AttachmentView
+import com.anpfuel.domain.enterprise.expense.ExpenseAuthorReview
 import com.anpfuel.domain.enterprise.expense.ExpenseOperations
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewState
+import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
 import com.anpfuel.domain.enterprise.expense.ExpenseReviewLine
 import com.anpfuel.domain.enterprise.expense.ExpenseView
 import com.anpfuel.domain.enterprise.fleet.AssetKind
@@ -68,17 +77,35 @@ import java.time.format.FormatStyle
 /*
  * SCR-EXP-01 (EMP-EXP-004, B-BR-EMP-517..521): an expense is saved on the device first; its sync state comes only from
  * its own receipt and its receipt photo shows its own progress. No identifier, code or protocol word is shown, and no
- * approval or decision is ever made or implied here.
+ * approval is inferred from delivery. Only the signed company decision can disclose a new revision.
  */
 
 /** A chosen asset from the protected FLEET-013 cache. */
 internal class ExpenseTarget(val choice: EnterpriseAssetChoice, val label: String)
 
+/** The same fields represent a new expense and a correction. Only a server revision can prefill them. */
+private class ExpenseFields(values: ExpenseReviewValues? = null) {
+    var category by mutableStateOf(values?.category)
+    var paid by mutableStateOf(values?.let { reais(it.paid) }.orEmpty())
+    var company by mutableStateOf(values?.let { reais(it.company) }.orEmpty())
+    var payer by mutableStateOf(values?.let { ExpensePayer.valueOf(it.payer) })
+
+    fun form(linkedTripId: String? = null): ExpenseForm? = category?.let { c ->
+        payer?.takeIf { paid.isNotBlank() && company.isNotBlank() }?.let { p -> ExpenseForm(c, paid, company, p, linkedTripId) }
+    }
+}
+
 private sealed interface ExpenseMode {
     data object Home : ExpenseMode
     data object Picker : ExpenseMode
-    class Form(val target: ExpenseTarget) : ExpenseMode
-    class Receipt(val expenseId: String) : ExpenseMode
+    class Form(val target: ExpenseTarget) : ExpenseMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.EXPENSE
+        val fields = ExpenseFields()
+        var linkedTripId by mutableStateOf<String?>(null)
+    }
+    class Receipt(val expenseId: String) : ExpenseMode, ReceiptEditor {
+        override val area = ReceiptEditor.Area.EXPENSE
+    }
 }
 
 @Composable
@@ -96,12 +123,17 @@ internal fun ExpensePanel(
     modifier: Modifier = Modifier,
     capture: ReceiptCaptureUi? = null,
     onAttach: (String, ReceiptDraft) -> Unit = { _, _ -> },
+    onReview: ((String, ExpenseForm?) -> Unit)? = null,
 ) {
     var mode by remember { mutableStateOf<ExpenseMode>(ExpenseMode.Home) }
     // A durable save closes the form and drops the unsaved photo; a refusal or failure keeps both.
     LaunchedEffect(state.lastSaved) { if (state.lastSaved != null && mode is ExpenseMode.Form) { capture?.reset?.invoke(); mode = ExpenseMode.Home } }
     LaunchedEffect(state.lastAttached) { if (state.lastAttached != null && mode is ExpenseMode.Receipt) { capture?.reset?.invoke(); mode = ExpenseMode.Home } }
-    LaunchedEffect(state.context?.partition, state.epoch) { capture?.reset?.invoke(); mode = ExpenseMode.Home }
+    LaunchedEffect(state.context?.partition, state.epoch) {
+        val restored = capture?.returning as? ExpenseMode
+        if (restored == null) capture?.reset?.invoke()
+        mode = restored ?: ExpenseMode.Home
+    }
     when (val current = mode) {
         ExpenseMode.Picker -> EnterpriseAssetPicker(
             state = assets, connected = connected,
@@ -117,7 +149,9 @@ internal fun ExpensePanel(
             modifier = modifier.testTag("enterprise-expense-picker"),
             accepts = { it.kind != AssetKind.IMPLEMENT },
         )
-        else -> LazyColumn(modifier.testTag("enterprise-expense-panel").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        else -> LazyColumn(modifier.testTag("enterprise-expense-panel").padding(16.dp),
+            state = rememberStepListState(current::class, state.openExpense?.fact?.expenseId, state.lastSaved, state.lastAttached),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val open = state.openExpense
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -133,7 +167,7 @@ internal fun ExpensePanel(
                         Text(stringResource(if (open == null && current is ExpenseMode.Home) R.string.enterprise_expenses_back_home else R.string.enterprise_expenses_back_list))
                     }
                     Text(stringResource(R.string.enterprise_expenses_synthetic_notice), style = MaterialTheme.typography.bodySmall)
-                    Feedback(state, connected)
+                    if (current !is ExpenseMode.Form && (current !is ExpenseMode.Home || open == null)) Feedback(state, connected)
                 }
             }
             if (state.error != null || state.unlockRequired || state.unrecoverable) item {
@@ -150,19 +184,19 @@ internal fun ExpensePanel(
                 }
             } else when (current) {
                 is ExpenseMode.Form -> item {
-                    ExpenseFormCard(current.target, state.busy, capture,
+                    ExpenseFormCard(current, state.tripOptions, state.busy, capture, feedback = { Feedback(state, connected) },
                         onChange = { onPick(); mode = ExpenseMode.Picker },
                         onCancel = { capture?.reset?.invoke(); mode = ExpenseMode.Home }) { form, draft -> onSave(current.target.choice, form, draft) }
                 }
                 is ExpenseMode.Receipt -> if (capture != null) item {
                     ReceiptCaptureCard(stringResource(R.string.enterprise_expenses_receipt_title), capture, state.busy,
-                        onSave = { onAttach(current.expenseId, it) }, onCancel = { capture.reset(); mode = ExpenseMode.Home })
+                        onSave = { onAttach(current.expenseId, it) }, onCancel = { capture.reset(); mode = ExpenseMode.Home }, editor = current)
                 }
                 else -> if (open != null) item {
-                    Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state.busy, capture != null,
+                    Detail(open, state.attachments[open.fact.operationId].orEmpty(), connected, state, capture != null, onReview,
                         onReceipt = { capture?.reset?.invoke(); mode = ExpenseMode.Receipt(open.fact.expenseId) }, onSend = onSend)
                 } else {
-                    item {
+                    if (state.context?.offersNewWork == true) item {
                         Button(onClick = { onPick(); mode = ExpenseMode.Picker }, enabled = !state.busy,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-expense-new")) {
                             Text(stringResource(R.string.enterprise_expenses_new))
@@ -185,7 +219,9 @@ private fun Feedback(state: ExpenseViewState, connected: Boolean) {
     if (state.busy) CircularProgressIndicator()
     val refusal = state.attachmentRefusal
     val message = when {
-        state.saveFailed -> R.string.enterprise_expenses_save_failed
+        state.reviewFailed == EnterpriseAccessError.CONFLICT -> R.string.enterprise_expenses_review_conflict
+        state.reviewFailed != null -> R.string.enterprise_trips_review_unavailable
+        state.saveFailed || state.tripUnavailable -> R.string.enterprise_expenses_save_failed
         state.captureInvalid -> R.string.enterprise_expenses_capture_invalid
         state.sendFailed -> R.string.enterprise_expenses_send_failed
         state.lastSaved != null && state.receiptNotSaved -> R.string.enterprise_expenses_saved_receipt_not_saved
@@ -254,27 +290,72 @@ private fun StatusChip(view: ExpenseView, tag: String) {
 }
 
 @Composable
-private fun Detail(view: ExpenseView, receipts: List<AttachmentView>, connected: Boolean, busy: Boolean, captureEnabled: Boolean,
-    onReceipt: () -> Unit, onSend: () -> Unit) {
+private fun Detail(view: ExpenseView, receipts: List<AttachmentView>, connected: Boolean, state: ExpenseViewState, captureEnabled: Boolean,
+    onReview: ((String, ExpenseForm?) -> Unit)?, onReceipt: () -> Unit, onSend: () -> Unit) {
     val fact = view.fact
+    val busy = state.busy
+    val accepted = view.review == ExpenseReviewLine.AWAITING_APPROVAL
+    val review = state.authorReview?.takeIf { accepted && it.expenseId == fact.expenseId && it.assetId == fact.assetId }
+    val correction = review?.takeIf { it.state == ExpenseReviewState.RETURNED && state.context?.offersNewWork == true && onReview != null }
+    val latest = review?.amounts
     ExpenseCard(Modifier.testTag("enterprise-expense-detail")) {
-        Text(stringResource(categoryText(fact.category)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(stringResource(categoryText(latest?.category ?: fact.category)), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() })
         Text(formatted(fact.declared.occurredAt))
-        Text(stringResource(R.string.enterprise_expenses_paid_value, reais(fact.paidCentavos)), modifier = Modifier.testTag("enterprise-expense-detail-paid"))
-        Text(stringResource(R.string.enterprise_expenses_company_value, reais(fact.companyCentavos)), modifier = Modifier.testTag("enterprise-expense-detail-company"))
-        Text(stringResource(payerText(fact.payer)))
+        if (fact.linkedTripId != null && view.code != "ORPHAN_REFERENCE") Text(stringResource(R.string.enterprise_cost_trip_requested))
         StatusChip(view, "enterprise-expense-sync")
-        Text(stringResource(reviewText(view.review)), modifier = Modifier.testTag("enterprise-expense-review"))
+        Notice(stringResource(review?.let { authorDecision(it) } ?: reviewText(view.review)), Modifier.testTag("enterprise-expense-review"))
+        if (review != null) {
+            Text(stringResource(R.string.enterprise_expenses_review_version, review.revision))
+            if (review.reason.isNotEmpty()) Notice(stringResource(R.string.enterprise_expenses_reason, review.reason),
+                Modifier.testTag("enterprise-expense-review-reason"))
+        } else if (accepted) {
+            Text(stringResource(R.string.enterprise_expenses_review_original), style = MaterialTheme.typography.bodySmall)
+        }
+        Text(stringResource(R.string.enterprise_expenses_paid_value, reais(latest?.paid ?: fact.paidCentavos)),
+            modifier = Modifier.testTag("enterprise-expense-detail-paid"))
+        Text(stringResource(R.string.enterprise_expenses_company_value, reais(latest?.company ?: fact.companyCentavos)),
+            modifier = Modifier.testTag("enterprise-expense-detail-company"))
+        Text(stringResource(payerText(latest?.payer ?: fact.payer)))
         Text(stringResource(R.string.enterprise_expenses_decided_by_company), style = MaterialTheme.typography.bodySmall)
+        if (correction == null) Feedback(state, connected)
+        if (accepted && onReview != null) {
+            val refresh = { onReview(fact.expenseId, null) }
+            val modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-review-refresh")
+            val label = stringResource(R.string.enterprise_trips_review_refresh)
+            if (correction == null) Button(onClick = refresh, enabled = connected && !busy, modifier = modifier) { Text(label) }
+            else OutlinedButton(onClick = refresh, enabled = connected && !busy, modifier = modifier) { Text(label) }
+        }
         AttachmentRows(receipts, "enterprise-expense-receipt", if (captureEnabled) onReceipt else null)
         if (captureEnabled) OutlinedButton(onClick = onReceipt, enabled = !busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-add-receipt")) {
             Text(stringResource(R.string.enterprise_expenses_add_receipt))
         }
-        OutlinedButton(onClick = onSend, enabled = connected && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-send")) {
+        if (correction != null && onReview != null) {
+            val fields = remember(correction.expenseId, correction.sequence) { ExpenseFields(correction.amounts) }
+            Text(stringResource(R.string.enterprise_expenses_review_correct), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() })
+            ExpenseInputs(fields)
+            Feedback(state, connected)
+            val form = fields.form()
+            Button(onClick = { form?.let { onReview(fact.expenseId, it) } }, enabled = connected && !busy && form != null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-expense-resubmit")) {
+                Text(stringResource(R.string.enterprise_trips_review_resubmit))
+            }
+        } else if (view.code != "ORPHAN_REFERENCE" && canSendRecord(view.sync, receipts)) OutlinedButton(onClick = onSend, enabled = connected && !busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-send")) {
             Text(stringResource(R.string.enterprise_expenses_send_now))
         }
     }
+}
+
+private fun authorDecision(review: ExpenseAuthorReview): Int = when (review.state) {
+    ExpenseReviewState.SUBMITTED -> R.string.enterprise_expenses_review_awaiting
+    ExpenseReviewState.IN_REVIEW -> R.string.enterprise_trips_review_checking
+    ExpenseReviewState.RETURNED -> R.string.enterprise_trips_review_returned
+    ExpenseReviewState.REJECTED -> R.string.enterprise_expenses_review_rejected
+    ExpenseReviewState.APPROVED -> R.string.enterprise_expenses_review_approved
+    ExpenseReviewState.CANCELLED, ExpenseReviewState.DRAFT -> error("Unsupported expense review")
 }
 
 @Composable
@@ -287,18 +368,8 @@ private fun Choice(text: String, selected: Boolean, tag: String, onSelect: () ->
 }
 
 @Composable
-private fun ExpenseFormCard(target: ExpenseTarget, busy: Boolean, capture: ReceiptCaptureUi?, onChange: () -> Unit, onCancel: () -> Unit,
-    onSave: (ExpenseForm, ReceiptDraft?) -> Unit) {
-    var category by remember(target) { mutableStateOf<String?>(null) }
-    var paid by remember(target) { mutableStateOf("") }
-    var company by remember(target) { mutableStateOf("") }
-    var payer by remember(target) { mutableStateOf<ExpensePayer?>(null) }
-    // Every field is explicit (B-BR-EMP-519): no category, payer or company share is ever assumed.
-    val form = category?.let { c -> payer?.takeIf { paid.isNotBlank() && company.isNotBlank() }?.let { p -> ExpenseForm(c, paid, company, p) } }
-    ExpenseCard(Modifier.testTag("enterprise-expense-form")) {
-        Text(stringResource(R.string.enterprise_expenses_form_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.enterprise_expenses_asset_chosen, target.label), modifier = Modifier.testTag("enterprise-expense-chosen"))
-        TextButton(onClick = onChange, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_expenses_change_asset)) }
+private fun ExpenseInputs(fields: ExpenseFields) {
+    with(fields) {
         Text(stringResource(R.string.enterprise_expenses_category), style = MaterialTheme.typography.titleSmall)
         OFFERED_CATEGORIES.forEach { c -> Choice(stringResource(categoryText(c)), category == c, "enterprise-expense-category-$c") { category = c } }
         OutlinedTextField(value = paid, onValueChange = { paid = it }, label = { Text(stringResource(R.string.enterprise_expenses_paid)) },
@@ -308,8 +379,28 @@ private fun ExpenseFormCard(target: ExpenseTarget, busy: Boolean, capture: Recei
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("enterprise-expense-company"))
         Text(stringResource(R.string.enterprise_expenses_payer), style = MaterialTheme.typography.titleSmall)
         ExpensePayer.entries.forEach { p -> Choice(stringResource(payerText(p.name)), payer == p, "enterprise-expense-payer-${p.name}") { payer = p } }
+    }
+}
+
+@Composable
+private fun ExpenseFormCard(editor: ExpenseMode.Form, tripOptions: List<TripCostOption>, busy: Boolean, capture: ReceiptCaptureUi?,
+    feedback: @Composable () -> Unit, onChange: () -> Unit, onCancel: () -> Unit,
+    onSave: (ExpenseForm, ReceiptDraft?) -> Unit) {
+    val target = editor.target
+    val trips = tripOptions.filter { it.assetId == target.choice.assetId }
+    val selection = editor.linkedTripId
+    val available = selection == null || trips.any { it.tripId == selection }
+    val form = if (available) editor.fields.form(selection) else null
+    ExpenseCard(Modifier.testTag("enterprise-expense-form")) {
+        Text(stringResource(R.string.enterprise_expenses_form_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.enterprise_expenses_asset_chosen, target.label), modifier = Modifier.testTag("enterprise-expense-chosen"))
+        TextButton(onClick = onChange, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_expenses_change_asset)) }
+        CostTripPicker(trips, selection, !busy, { formatted(it) }) { editor.linkedTripId = it }
+        ExpenseInputs(editor.fields)
         if (capture != null) ReceiptCaptureCard(stringResource(R.string.enterprise_expenses_receipt_optional), capture, busy,
-            onSave = null, onCancel = null, onUsePaid = { paid = it })
+            onSave = null, onCancel = null, editor = editor, onUsePaid = { editor.fields.paid = it })
+        // Keep rejection and save progress next to the action, even when the list header is off screen.
+        feedback()
         Button(onClick = { form?.let { onSave(it, capture?.state?.draft) } }, enabled = !busy && form != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-expense-save")) { Text(stringResource(R.string.enterprise_expenses_save)) }
         TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-expense-cancel")) {

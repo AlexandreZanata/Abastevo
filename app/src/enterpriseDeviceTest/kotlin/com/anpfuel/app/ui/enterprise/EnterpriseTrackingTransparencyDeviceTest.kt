@@ -1,7 +1,6 @@
 package com.anpfuel.app.ui.enterprise
 
 import android.content.res.Configuration
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +46,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EnterpriseTrackingTransparencyDeviceTest {
     @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 1) val review = EnterpriseScreenReview(compose)
     private fun id(n: Int) = "7b0e2a54-0000-4000-8000-" + n.toString().padStart(12, '0')
     private val partition = EnterprisePartition.of(id(1), "https://example.invalid", id(2))
     private val context = EnterpriseContextSummary(partition, id(3), "Transportes Sintéticos", id(5))
@@ -57,7 +57,7 @@ class EnterpriseTrackingTransparencyDeviceTest {
         val configuration = Configuration(application.resources.configuration).apply { setLocale(Locale.forLanguageTag("pt-BR")) }
         val context = application.createConfigurationContext(configuration)
         compose.setContent {
-            CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides configuration) { MaterialTheme { content() } }
+            CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides configuration) { ReviewTheme { content() } }
         }
     }
 
