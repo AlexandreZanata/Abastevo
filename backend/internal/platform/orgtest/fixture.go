@@ -486,6 +486,18 @@ func (f *Fixture) GrantFleetUsage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The unit and centre guard count open budgets. Asset usage sees
+	// only the identity of a vehicle with a retained orphan operation.
+	if err := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version='000313')`).Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed {
+		role := pgx.Identifier{f.RuntimeRole}.Sanitize()
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,unit_id,cost_centre_id,period_end) ON org_budget_lines TO "+role+
+			";GRANT SELECT(org_id,asset_id) ON org_trip_orphan_costs TO "+role); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // GrantAssignmentReductions provisions only the columns the installed

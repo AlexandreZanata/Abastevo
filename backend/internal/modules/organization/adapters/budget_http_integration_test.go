@@ -17,21 +17,29 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// VAL-14. Two independent reviews compete for a single remaining amount.
-// Both the accepted cost and the rejected attempt use the actual company
-// gateway, audit ledger and scoped runtime login.
-func TestBudgetPostingSerializesApprovalsThroughCompanyHTTP(t *testing.T) {
+func budgetHTTP(t *testing.T) (expenseState, chi.Router, matrixPerson) {
+	t.Helper()
 	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	x := expenseFixture(t)
 	fx := x.deviceFixtureState
+	pool := fx.f.RuntimePool(t, 4)
 	accounts := *fx.accounts
-	accounts.Store = accountpg.NewPGStore(fx.f.Runtime)
+	accounts.Store = accountpg.NewPGStore(pool)
 	router := chi.NewRouter()
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{77}, 32), Pool: fx.f.Runtime, Accounts: &accounts}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{77}, 32), Pool: pool, Accounts: &accounts}); err != nil {
 		t.Fatal(err)
 	}
 	owner := matrixNewPerson(t, fx, router)
 	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	return x, router, owner
+}
+
+// VAL-14. Two independent reviews compete for a single remaining amount.
+// Both the accepted cost and the rejected attempt use the actual company
+// gateway, audit ledger and scoped runtime login.
+func TestBudgetPostingSerializesApprovalsThroughCompanyHTTP(t *testing.T) {
+	x, router, owner := budgetHTTP(t)
+	fx := x.deviceFixtureState
 	finance := matrixNewPerson(t, fx, router)
 	matrixAssign(t, fx, finance, "FINANCE", "ORG", "ACTIVE")
 	auditor := matrixNewPerson(t, fx, router)
@@ -217,4 +225,84 @@ func TestBudgetPostingSerializesApprovalsThroughCompanyHTTP(t *testing.T) {
 	}
 	call(lines, map[string]any{}, 401, "UNAUTHENTICATED")
 	call(create, body, 401, "UNAUTHENTICATED")
+}
+
+// B-BR-EMP-60 and 62. A new line and an archive serialize at the root.
+// The business request and structural change use independent DB sessions.
+func TestBudgetUsageAndArchiveAdmissionThroughCompanyHTTP(t *testing.T) {
+	x, router, owner := budgetHTTP(t)
+	fx := x.deviceFixtureState
+	org := fx.scope.OrgID().String()
+	base := "/v1/orgs/" + org + "/budgets/lines/create"
+	const archiveUnit = "UPDATE org_units SET state='ARCHIVED',revision=revision+1 WHERE org_id=$1 AND id=$2"
+	const archiveCentre = "UPDATE org_cost_centres SET state='ARCHIVED',revision=revision+1 WHERE org_id=$1 AND id=$2"
+	input := func(kind, id, start, end string) map[string]any {
+		return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "dimension": kind, "target_id": id, "period_start": start, "period_end": end, "limit_centavos": "0"}
+	}
+	create := func(kind, id, start, end string, status int, code string) {
+		t.Helper()
+		matrixCall(t, fx, router, owner, base, input(kind, id, start, end), status, code, "", nil)
+	}
+	for _, tc := range []struct {
+		kind, archive, refusal, usage string
+		target                        func(*testing.T, legalFixtureState, string) string
+	}{
+		{"UNIT", archiveUnit, "P7703", `SELECT (org_unit_current_usage($1,$2)->>'budgets')::bigint`, allocationUnit},
+		{"COST_CENTRE", archiveCentre, "P7803", `SELECT (org_cost_centre_current_usage($1,$2)->>'budgets')::bigint`, allocationCentre},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			newID := func(code string) string { t.Helper(); return tc.target(t, fx.legalFixtureState, code) }
+			count := func(id string, want int) {
+				t.Helper()
+				var got int
+				if err := database.WithOrgTx(t.Context(), x.f.Runtime, fx.scope, func(tx pgx.Tx) error {
+					return tx.QueryRow(t.Context(), tc.usage, org, id).Scan(&got)
+				}); err != nil || got != want {
+					t.Fatalf("open budget usage got %d want %d: %v", got, want, err)
+				}
+			}
+			const past = "2000-01-01"
+			const future = "2099-01-01"
+			const end = "2100-01-01"
+			current := newID("BOPEN")
+			create(tc.kind, current, past, future, 200, "")
+			create(tc.kind, current, future, end, 200, "")
+			count(current, 2)
+			allocationWant(t, "usage", allocationExec(t, fx.legalFixtureState, tc.archive, org, current), tc.refusal)
+			history := newID("BPAST")
+			create(tc.kind, history, past, "2001-01-01", 200, "")
+			count(history, 0)
+			if err := allocationExec(t, fx.legalFixtureState, tc.archive, org, history); err != nil {
+				t.Fatal(err)
+			}
+			create(tc.kind, history, future, end, 404, "NOT_FOUND")
+			count(history, 0)
+
+			id := newID("BRACE")
+			body := input(tc.kind, id, future, end)
+			raw, err := json.Marshal(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodPost, deviceTestOrigin+base, bytes.NewReader(raw))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Origin", deviceTestOrigin)
+			req.AddCookie(owner.cookie)
+			req.Header.Set("X-CSRF", owner.csrf)
+			start := make(chan struct{})
+			result := make(chan error, 1)
+			go func() { <-start; result <- allocationExec(t, fx.legalFixtureState, tc.archive, org, id) }()
+			w := httptest.NewRecorder()
+			close(start)
+			router.ServeHTTP(w, req)
+			archiveErr := <-result
+			if archiveErr == nil && w.Code == 404 {
+				count(id, 0)
+			} else if code, _ := allocationCode(archiveErr); code == tc.refusal && w.Code == 200 {
+				count(id, 1)
+			} else {
+				t.Fatalf("budget and archive disagreed: status=%d err=%v", w.Code, archiveErr)
+			}
+		})
+	}
 }

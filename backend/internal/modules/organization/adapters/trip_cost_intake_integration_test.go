@@ -13,6 +13,7 @@ import (
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	trippg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -39,6 +40,7 @@ func TestExplicitTripCostLinksAndOrphanReceipts(t *testing.T) {
 		t.Fatal(err)
 	}
 	config := expenseIntakeConfig(d)
+	config.Pool = x.f.RuntimePool(t, 2)
 	for _, kind := range []string{"expense.submit", "fueling.submit"} {
 		config.NoAsyncPlans[syncapp.OperationKey{Type: kind, Schema: 1}][protocol.AcceptedForReview] = syncapp.AtomicReview
 	}
@@ -56,6 +58,17 @@ func TestExplicitTripCostLinksAndOrphanReceipts(t *testing.T) {
 			}
 		}
 	}
+	operations := func(asset string) int {
+		t.Helper()
+		var count int
+		if err := database.WithOrgTx(ctx, x.f.Runtime, x.scope, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT (org_asset_current_usage($1,$2)->>'operations')::bigint`, x.scope.OrgID().String(), asset).Scan(&count)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	before, otherBefore := operations(x.vehicle.AssetID), operations(otherVehicle.AssetID)
 	for _, kind := range []string{"fueling", "expense"} {
 		makeCost, apply := x.op, x.process
 		if kind == "expense" {
@@ -106,6 +119,12 @@ func TestExplicitTripCostLinksAndOrphanReceipts(t *testing.T) {
 	}
 	if c := x.directCount(t, wrong); c.expenses != 0 || c.receipts != 1 || c.audits != 1 {
 		t.Fatal("orphan cost changed financial facts")
+	}
+	// One applied fueling and two retained costs, despite duplicate sends.
+	// A linked expense remains a historical association. The unrelated
+	// vehicle has only its own single held operation.
+	if operations(trips.vehicle.AssetID) != before+3 || operations(otherVehicle.AssetID) != otherBefore+1 {
+		t.Fatal("inconsistent asset usage after retained trip costs")
 	}
 	var visible int
 	if err := x.f.Runtime.QueryRow(ctx, `SELECT (SELECT count(*) FROM org_trip_cost_links)+(SELECT count(*) FROM org_trip_orphan_costs)`).Scan(&visible); err != nil || visible != 0 {
