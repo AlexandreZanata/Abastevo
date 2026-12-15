@@ -76,6 +76,7 @@ const localizedTemplates = `
     </section>{{end}}
     {{range .Notes}}<section class="{{if $.Insights}}qa-card{{else}}doc-section{{end}}"{{if .ID}} id="{{.ID}}"{{end}}>
       <h2>{{.Title}}</h2><p>{{.Body}}</p>
+      {{with .Calculator}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
       {{if or .Detail .SourceHref $.Insights}}<p class="qa-meta">{{if .Detail}}{{.Detail}}{{else if $.Insights}}{{msg $locale "insights.caveat"}}{{end}}{{if .SourceHref}} <a href="{{.SourceHref}}">{{msg $locale "source.link"}}</a>{{end}}</p>{{end}}
     </section>{{end}}
     {{end}}{{template "modules" .}}

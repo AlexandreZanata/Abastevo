@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_delete_shift_title">Vor dem Löschen die Schicht beenden</string>
+    <string name="vehicle_delete_shift_body">Das Fahrzeug und der Verlauf bleiben erhalten. Beende die Schicht mit demselben Konto, mit dem du sie begonnen hast. Hast du als Gast begonnen, wechsle zurück in den Gastmodus.</string>
+</resources>

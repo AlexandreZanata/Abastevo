@@ -4,6 +4,30 @@
     "reviewedBy": "AI review (Codex)",
     "reviewedAt": "2026-12-14"
   },
+  "share": {
+    "guide": "Share guide",
+    "tool": "Share calculator",
+    "whatsapp": "Send via WhatsApp",
+    "copy": "Copy link",
+    "copied": "Link copied.",
+    "manual": "Copy the selected link below.",
+    "unavailable": "Choose another way to send the link.",
+    "privacy": "The link opens the calculator without your entries."
+  },
+  "appInvite": {
+    "guide": {
+      "title": "Compare prices before you fill up",
+      "body": "Check the ANP weekly survey for prices at surveyed stations in your city. No account needed."
+    },
+    "calculator": {
+      "title": "How much does a full tank cost?",
+      "body": "Add one vehicle for free in Abastevo and estimate the cost using your tank capacity and local prices."
+    },
+    "tutorial": {
+      "title": "Try it in Abastevo",
+      "body": "Open the Android app and choose an ANP survey week and a city. You can check prices without an account."
+    }
+  },
   "home": {
     "title": "Fuel prices in Brazil by state and city",
     "description": "Check gasoline, ethanol and diesel prices in Brazil by state and city with visible source and collection date: weekly ANP survey and calculators.",
@@ -14,7 +38,7 @@
       "artLabel": "Illustration: the abastevo mark among routes, map markers and price cards",
       "status": {
         "prelaunch": "In development · Not yet on Google Play.",
-        "published": "Choose “Continue with Google” in the app to create your free account and join the forum."
+        "published": "Check prices without an account. To join the forum, create a free account in Profile. Use “Continue with Google” if available."
       }
     },
     "search": {
@@ -88,7 +112,7 @@
       "tutorial": "See the step-by-step app guide",
       "android": {
         "prelaunch": "Follow the Android test releases on GitHub. The app is not yet available on Google Play.",
-        "published": "In the app, open Profile and tap “Sign in or create free account”. Choose “Continue with Google” if available or tap “Create account”."
+        "published": "Add your first vehicle for free and estimate the cost of a full tank. Premium lets you track fuel costs for up to 3 vehicles on this device. Explore Premium in Profile."
       },
       "play": {
         "prelaunchTitle": "Coming soon to Google Play",
@@ -248,6 +272,8 @@
     "toolFallback": "The interactive calculator needs JavaScript. Without it, the math is still simple: follow the formula and the worked example below.",
     "calculate": "Calculate",
     "toolPrivacy": "The math runs in your browser. Nothing you type is sent or stored.",
+    "samplePrices": "Average prices from the link for the week ending",
+    "sampleEdit": "Check the prices at the pump and edit the values if needed.",
     "toolPrices": "Reference prices for the math",
     "toolPricesBody": "Use the price you saw at the pump or check the {prices}, with the collection date. A reference price is a sample from the surveyed week, not a guarantee of today's price at the station.",
     "otherTools": "Other tools",

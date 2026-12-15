@@ -22,12 +22,27 @@ contract does not need any push SDK.
 - One list, newest first: account notifications (signed accounts only) and
   local alerts. Each row has an icon per kind, a title, one or two lines of
   body, the relative time and an unread dot.
-- "Mark all as read" marks every listed item read; opening an item marks it
-  read and opens its target (forum topic, My contributions, Explorar).
+- "Mark all as read" marks every listed item read. Opening an item marks it
+  read. Replies open the topic, contributions open My contributions and
+  vehicle price alerts open Explore.
+- A city drop opens the saved comparison in the inbox, including every fuel
+  that fell and both survey periods when recorded. Keep older notices readable
+  without guessing dates from the delivery time. A new-week item shows local
+  ANP averages for that exact survey and the city selected when opened.
+  Explain a missing selection, a removed week or absent coverage separately.
+  Offer retry after a read failure. Neither detail changes the active week
+  or city, starts a download, requests location or requires an account.
 - Signed out, the screen shows local alerts and a sign-in hint for account
   notifications. Offline, it shows local alerts and the last account page it
   read, marked as not refreshed. Empty: an empty state with a link to
   notification settings.
+- Anyone can enable weekly ANP notices from the inbox, without signing in,
+  adding a vehicle, granting location access or buying Premium. Explain that
+  Android's notification permission also covers account updates. Only request
+  it after an explicit tap, never on entry or resume. After a refusal, offer
+  Android settings instead of requesting again. A muted price channel has a
+  direct channel settings action. Recheck access on return and keep imported
+  city and week notices readable regardless of delivery permission.
 
 ## B-BR-NOTIF-02 Account notification inbox (backend)
 
@@ -83,13 +98,24 @@ contract does not need any push SDK.
   only:
   - `local.city_average_drop`: a fuel's weekly average in the selected city
     fell from the previous imported week (one alert per city and week, listing
-    the fuels that fell, largest drop first);
+    the fuels that fell, largest drop first). Use the two most recent
+    imported periods only when they do not overlap. Both averages must
+    match the city, state, municipal scope and respective survey dates.
+    The periods need not be consecutive calendar weeks;
   - `local.vehicle_price_drop`: the existing per-vehicle alert (UC-014);
   - `local.new_week`: an ANP survey week newer than the newest one seen
     before was imported (the first import only records that baseline, and
     downloading an older week announces nothing).
-- The evaluation runs after a background sync and after a week is
-  downloaded or selected in the survey week list.
+- Schedule local evaluation after a complete or partial weekly import,
+  including imports initiated by Home or startup. Station-only downloads
+  and failed weekly summaries do not trigger it. Recheck after activating
+  a previously imported week or explicitly checking for updates. A cached
+  week can become active after the earlier evaluation used a different
+  week for the vehicle.
+- Queue evaluations in order. Finish an active delivery before starting
+  the next one. A failed vehicle check must still allow the weekly check.
+  Allow up to three attempts for a failed evaluation before moving on.
+  A scheduler error must not invalidate an import or prevent navigation.
 - Every local alert is kept in a device inbox (last 100, 30 days) and listed on
   the Notifications screen. An Android notification is posted only with the OS
   permission, in the existing price-alert channel.

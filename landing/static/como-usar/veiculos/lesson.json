@@ -8,21 +8,21 @@
     {
       "stepId": "tu26-s1",
       "image": "/assets/app/vehicles-01-no-vehicles-720w.webp",
-      "imageSha256": "b2eee0721a13d459e212a826c2f6a4705c51c5956b7d768664a61c9d57d38b42",
+      "imageSha256": "f9f596d0381d80fed52aa5d58947aa45cdac309f2382e1bb9ae7a8ea7d9bbd7f",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de veículos vazia",
       "prerequisite": "App aberto com cidade escolhida.",
-      "instructionPtBr": "Abra \"Veículos\" pelo atalho no fim da tela inicial ou em \"Perfil\", na entrada \"Meus veículos\". Toque no botão \"+\" para adicionar.",
+      "instructionPtBr": "Abra \"Veículos\" pelo atalho no fim da tela inicial ou em \"Perfil\", na entrada \"Meus veículos\". Toque em \"Adicionar veículo\".",
       "controlLabelPtBr": "Adicionar veículo",
       "expectedPtBr": "A tela \"Adicionar veículo\" abre. O primeiro veículo é grátis. Com o Premium, você pode cadastrar até 3 veículos neste aparelho.",
       "recoveryPtBr": "Para adicionar o segundo ou o terceiro veículo, toque em \"Ver Premium\". Se já assinou, entre na mesma conta e use \"Restaurar compra\".",
-      "altPtBr": "Tela “Veículos” vazia com o aviso “Nenhum veículo cadastrado”, a dica de adicionar até 3 veículos e o botão de adicionar no canto inferior.",
+      "altPtBr": "O cartão “Seu primeiro veículo” explica o cadastro gratuito e o limite do Premium acima do botão “Adicionar veículo”.",
       "target": {
-        "x": 880,
-        "y": 1472,
-        "width": 170,
-        "height": 170
+        "x": 301,
+        "y": 987,
+        "width": 478,
+        "height": 154
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -99,7 +99,7 @@
       "prerequisite": "Formulário salvo.",
       "instructionPtBr": "Salve o formulário. O veículo aparece na lista com o combustível, o tamanho do tanque e a referência de preço.",
       "controlLabelPtBr": "Veículo salvo",
-      "expectedPtBr": "No exemplo: Meu carro, \"Gasolina comum (50 L)\" e \"Posto mais barato\". O ícone de lista abre os \"Lançamentos\" do veículo.",
+      "expectedPtBr": "No exemplo, Meu carro usa \"Gasolina comum (50 L)\" e \"Posto mais barato\". O ícone de lista abre os \"Lançamentos\" do veículo. Se tiver mais de um, abra a \"Central do motorista\" e escolha o veículo antes de registrar uma despesa ou iniciar um turno.",
       "recoveryPtBr": "O ícone de lixeira remove o veículo, depois de uma confirmação.",
       "altPtBr": "Tela “Veículos” com o veículo Meu carro, gasolina comum, tanque de 50 L e referência “Posto mais barato”, com os ícones de lançamentos e de excluir.",
       "target": {

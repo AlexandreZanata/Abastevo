@@ -9,7 +9,11 @@ import com.anpfuel.data.local.entity.DriverEarningRevisionEntity
 import com.anpfuel.data.local.entity.DriverLocalCommandEntity
 import com.anpfuel.data.local.entity.DriverShiftEntity
 import com.anpfuel.data.local.entity.DriverShiftGapEntity
+import com.anpfuel.data.local.entity.VehicleEntity
 import com.anpfuel.data.repository.DriverLocalStore
+import com.anpfuel.data.repository.VehicleRepositoryImpl
+import com.anpfuel.domain.repository.VehicleInUseByShift
+import com.anpfuel.domain.valueobject.DomainId
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -27,6 +31,103 @@ class DriverLocalStoreTest {
     private fun open(name: String): AnpFuelDatabase =
         Room.databaseBuilder(context, AnpFuelDatabase::class.java, name).build()
 
+    private fun vehicle(id: String) = VehicleEntity(
+        id = id, displayName = "Test car", tankCapacityLiters = 45.0,
+        fuelProduct = "GASOLINE_REGULAR", priceSourceMode = "CHEAPEST_STATION",
+        specificStationCnpj = null, priceDropAlertEnabled = false, sortOrder = 0,
+    )
+
+    private fun running(id: String, origin: String = "android") = DriverShiftEntity(
+        ownerAccount = "owner-a", origin = origin, shiftId = id, vehicleId = "v-$id", timezone = "UTC",
+        state = "RUNNING", version = 1, lastBootId = "boot", lastElapsedMillis = 10, lastUtcMillis = 10,
+        activeMillis = 0, manuallyReviewedMillis = 0, createdAtMillis = 10, updatedAtMillis = 10,
+    )
+
+    @Test fun everyOpenShiftProtectsTheSharedVehicleUntilAllOwnersCloseTheirShifts() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AnpFuelDatabase::class.java).build()
+        try {
+            val store = DriverLocalStore(db.driverLocalDao())
+            val vehicles = VehicleRepositoryImpl(db.vehicleDao())
+            val first = running("one")
+            val guest = running("two", "other").copy(ownerAccount = "local", vehicleId = first.vehicleId)
+            val car = vehicle(first.vehicleId)
+            val id = DomainId.from(car.id)
+            db.vehicleDao().upsert(car)
+            db.vehicleDao().upsert(vehicle("unrelated"))
+            store.startShift(first)
+            store.startShift(guest)
+            vehicles.delete(DomainId.from("unrelated"))
+            assertNull(db.vehicleDao().findById("unrelated"))
+
+            suspend fun assertProtected() {
+                val error = runCatching { vehicles.delete(id) }.exceptionOrNull()
+                assertTrue(error is VehicleInUseByShift)
+                assertEquals(car, db.vehicleDao().findById(car.id))
+            }
+            assertProtected()
+            store.updateShift(first.copy(state = "CLOSED", version = 2), emptyList(), 1)
+            store.updateShift(guest.copy(state = "RECOVERY_REQUIRED", version = 2), emptyList(), 1)
+            assertProtected()
+            store.updateShift(guest.copy(state = "PAUSED", version = 3), emptyList(), 2)
+            assertProtected()
+            val closed = guest.copy(state = "CLOSED", version = 4, activeMillis = 45_000)
+            store.updateShift(closed, emptyList(), 3)
+            vehicles.delete(id)
+            vehicles.delete(id)
+            assertNull(db.vehicleDao().findById(car.id))
+            assertEquals(closed, store.findShift(guest.ownerAccount, guest.origin, guest.shiftId))
+            assertEquals("CLOSED", store.findShift(first.ownerAccount, first.origin, first.shiftId)?.state)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun aDeletedVehicleCannotStartAShiftFromAStaleScreen() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AnpFuelDatabase::class.java).build()
+        try {
+            val store = DriverLocalStore(db.driverLocalDao())
+            val row = running("deleted")
+            db.vehicleDao().upsert(vehicle(row.vehicleId))
+            db.vehicleDao().deleteById(row.vehicleId)
+            assertTrue(runCatching { store.startShift(row) }.exceptionOrNull() is IllegalStateException)
+            assertNull(store.currentShiftChecked(row.ownerAccount, row.origin))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun concurrentVehicleDeletionAndShiftStartCannotLeaveAnOrphanAcrossConnections() = runBlocking {
+        val name = "driver-shift-vehicle-race"
+        context.deleteDatabase(name)
+        val db = open(name)
+        val other = open(name)
+        try {
+            val row = running("race")
+            val car = vehicle(row.vehicleId)
+            db.vehicleDao().upsert(car)
+            val store = DriverLocalStore(other.driverLocalDao())
+            assertNull(store.currentShiftChecked(row.ownerAccount, row.origin))
+            val start = async(Dispatchers.IO) { runCatching { store.startShift(row) } }
+            val delete = async(Dispatchers.IO) { runCatching { db.vehicleDao().deleteById(car.id) } }
+            val started = start.await()
+            val deleted = delete.await()
+            assertTrue(started.isSuccess xor deleted.isSuccess)
+            if (started.isSuccess) {
+                assertTrue(deleted.exceptionOrNull() is VehicleInUseByShift)
+                assertEquals(car, db.vehicleDao().findById(car.id))
+                assertEquals(row, store.currentShiftChecked(row.ownerAccount, row.origin))
+            } else {
+                assertTrue(started.exceptionOrNull() is IllegalStateException)
+                assertNull(db.vehicleDao().findById(car.id))
+                assertNull(store.currentShiftChecked(row.ownerAccount, row.origin))
+            }
+        } finally {
+            other.close()
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun concurrentShiftStartsAndStaleUpdatesAreRejectedAcrossOrigins() = runBlocking {
         val name = "driver-shift-authority"
         context.deleteDatabase(name)
@@ -34,12 +135,8 @@ class DriverLocalStoreTest {
         val other = open(name)
         try {
             val stores = listOf(DriverLocalStore(db.driverLocalDao()), DriverLocalStore(other.driverLocalDao()))
-            fun shift(id: String, origin: String) = DriverShiftEntity(
-                ownerAccount = "owner-a", origin = origin, shiftId = id, vehicleId = "v-$id", timezone = "UTC",
-                state = "RUNNING", version = 1, lastBootId = "boot", lastElapsedMillis = 10, lastUtcMillis = 10,
-                activeMillis = 0, manuallyReviewedMillis = 0, createdAtMillis = 10, updatedAtMillis = 10,
-            )
-            val candidates = listOf(shift("one", "app"), shift("two", "other"))
+            listOf("one", "two", "third", "next").forEach { db.vehicleDao().upsert(vehicle("v-$it")) }
+            val candidates = listOf(running("one", "app"), running("two", "other"))
             val outcomes = candidates.mapIndexed { index, candidate ->
                 async(Dispatchers.IO) { runCatching { stores[index].startShift(candidate) } }
             }.awaitAll()
@@ -51,7 +148,7 @@ class DriverLocalStoreTest {
             assertEquals(winner, store.currentShiftChecked("owner-a", winner.origin))
             assertTrue(runCatching { store.currentShiftChecked("owner-a", "foreign-origin") }.isFailure)
             assertNull(store.currentShiftChecked("unknown-owner", winner.origin))
-            store.startShift(shift("third", "app").copy(ownerAccount = "owner-b"))
+            store.startShift(running("third", "app").copy(ownerAccount = "owner-b"))
 
             val paused = winner.copy(state = "PAUSED", version = 2, activeMillis = 100, updatedAtMillis = 20)
             store.updateShift(paused, emptyList(), 1)
@@ -73,7 +170,7 @@ class DriverLocalStoreTest {
             assertEquals(paused, store.findShift(winner.ownerAccount, winner.origin, winner.shiftId))
             assertTrue(store.listShiftGaps(winner.ownerAccount, winner.origin, winner.shiftId).isEmpty())
             store.updateShift(paused.copy(state = "CLOSED", version = 3), emptyList(), 2)
-            store.startShift(shift("next", "new-origin"))
+            store.startShift(running("next", "new-origin"))
         } finally {
             other.close()
             db.close()
@@ -93,6 +190,7 @@ class DriverLocalStoreTest {
                 activeMillis = 0, manuallyReviewedMillis = 0, createdAtMillis = 1, updatedAtMillis = 1,
             )
             val one = shift("one", "app")
+            db.vehicleDao().upsert(vehicle("three"))
             store.saveShift(one, emptyList())
             store.saveShift(shift("two", "other"), emptyList())
             assertTrue(runCatching { store.currentShiftChecked("owner-a", "app") }.isFailure)

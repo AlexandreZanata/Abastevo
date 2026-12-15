@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_hub_pending_shift">未完了のシフト</string>
+    <string name="driver_hub_review_shift">シフトを確認して終了</string>
+    <string name="driver_hub_review_shift_body">車両は削除されました。次のシフトを開始するには、このシフトを終了してください。</string>
+</resources>

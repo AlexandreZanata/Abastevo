@@ -16,13 +16,16 @@ import com.anpfuel.application.usecase.premium.RestoreStorePurchasesUseCase
 import com.anpfuel.application.usecase.premium.StoreFlowResult
 import com.anpfuel.application.usecase.premium.StoreRecoveryResult
 import com.anpfuel.application.usecase.premium.StoreRestoreResult
+import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.PremiumStatus
 import com.anpfuel.domain.premium.PremiumStatusException
 import com.anpfuel.domain.premium.PremiumStatusSnapshot
 import com.anpfuel.domain.premium.PurchaseEligibility
 import com.anpfuel.domain.premium.StoreOffer
 import com.anpfuel.domain.premium.StorePlan
+import com.anpfuel.domain.premium.StorePurchase
 import com.anpfuel.domain.premium.StorePurchaseOutcome
+import com.anpfuel.domain.premium.StorePurchaseState
 import com.anpfuel.domain.premium.StoreVerification
 import com.anpfuel.domain.premium.purchaseEligibility
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -65,7 +68,7 @@ data class PremiumUiState(
     val plansLoading: Boolean = false,
     val plansUnavailable: Boolean = false,
     val purchasePhase: PremiumPurchasePhase = PremiumPurchasePhase.IDLE,
-    /** Google Play reported a pending payment in this session; it grants nothing. */
+    /** Play or the server reported an unresolved payment. It grants nothing. */
     val storePending: Boolean = false,
 ) {
     /** Server-derived; NO_OFFER keeps the page to status only (B-BR-STORE-10). */
@@ -125,8 +128,12 @@ class PremiumViewModel @Inject constructor(
     private var plansOffer: StoreOffer? = null
     private var purchaseGeneration = 0L
     private var launch: LaunchContext? = null
+    private var pending: PendingPayment? = null
 
     private class LaunchContext(val owner: String, val offer: StoreOffer, val attempt: Long)
+
+    /** Each pending update supersedes earlier ownership reads. Never keep the purchase token. */
+    private class PendingPayment(val offer: StoreOffer?)
 
     init {
         viewModelScope.launch {
@@ -143,14 +150,16 @@ class PremiumViewModel @Inject constructor(
             state.value = PremiumUiState(signedOut = true)
             return
         }
-        if (!force) {
+        val payment = pending.takeIf { statusOwner == owner }
+        val attempt = purchaseGeneration
+        if (!force && payment == null) {
             val cached = cache.get(owner, System.currentTimeMillis())
             if (cached != null) {
                 showStatus(owner, cached)
                 return
             }
         }
-        val keepVisibleStatus = force && statusOwner == owner && state.value.status != null
+        val keepVisibleStatus = (force || payment != null) && statusOwner == owner && state.value.status != null
         state.value = when {
             keepVisibleStatus -> state.value.copy(signedOut = false, loading = true, notice = keptNotice())
             // Same owner (e.g. back from the Play sheet): keep the purchase in progress.
@@ -165,14 +174,21 @@ class PremiumViewModel @Inject constructor(
             try {
                 val snapshot = status.invoke()
                 if (request != generation) return@launch
+                val abandoned = payment != null && payment === pending && !state.value.purchaseBusy &&
+                    snapshot.accountId == owner && sessions.load()?.accountId == owner &&
+                    paymentAbandoned(payment, snapshot.status)
+                if (request != generation) return@launch
                 if (sessions.load()?.accountId != owner || snapshot.accountId != owner) {
                     cache.clear()
                     forgetOwner()
                     state.value = PremiumUiState(signedOut = true)
                     return@launch
                 }
-                cache.put(snapshot, System.currentTimeMillis())
-                showStatus(owner, snapshot.status)
+                if (abandoned && payment === pending && attempt == purchaseGeneration && !state.value.purchaseBusy) {
+                    launch = null
+                    pending = null
+                }
+                acceptSnapshot(snapshot)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -194,6 +210,50 @@ class PremiumViewModel @Inject constructor(
                 plansOffer = null
             }
         }
+    }
+
+    /** A receipt confirms the request, not necessarily payment. Only the status route lists offers. */
+    private fun acceptSnapshot(snapshot: PremiumStatusSnapshot, receiptNotice: PremiumNotice? = null) {
+        val verified = snapshot.status
+        val payment = pending
+        if (verified.state == PremiumState.PENDING) {
+            pending = PendingPayment(payment?.offer ?: launch?.offer ?: verified.playOffer ?: state.value.status?.playOffer)
+            cache.clear()
+        } else {
+            // A verification retry after an offline read may have started without a visible catalog.
+            if (payment != null && payment.offer == null && verified.playOffer != null) {
+                pending = PendingPayment(verified.playOffer)
+            }
+            cache.put(snapshot, System.currentTimeMillis())
+        }
+        if (receiptNotice != null) launch = null
+        showStatus(snapshot.accountId, verified, receiptNotice)
+    }
+
+    /** A free server status cannot distinguish an abandoned payment from one still held by Play. */
+    private suspend fun paymentAbandoned(payment: PendingPayment, verified: PremiumStatus): Boolean =
+        verified.purchaseEligibility() == PurchaseEligibility.AVAILABLE &&
+            (payment.offer == null || payment.offer.sameCatalog(verified.playOffer)) &&
+            ownedSubscriptions()?.isEmpty() == true
+
+    /** Play ownership is per product. Plan ordering and the management link can change independently. */
+    private fun StoreOffer.sameCatalog(other: StoreOffer?): Boolean =
+        other != null && provider == other.provider && accountBinding == other.accountBinding &&
+            products.map { it.productId }.toSet() == other.products.map { it.productId }.toSet()
+
+    private fun PremiumStatus.hasSubscription(): Boolean =
+        canUsePaidCapabilities || purchaseEligibility() == PurchaseEligibility.MANAGED_IN_STORE
+
+    /** Preserve even unfamiliar products: a filtered list cannot prove that Play is empty. */
+    private suspend fun ownedSubscriptions(): List<StorePurchase>? {
+        val result = try {
+            store.ownedSubscriptions()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return null
+        }
+        return if (result is StoreQueryResult.Ok) result.value else null
     }
 
     fun forceRefresh() {
@@ -228,14 +288,35 @@ class PremiumViewModel @Inject constructor(
         val current = state.value
         val verified = current.status ?: return
         val offer = verified.playOffer ?: return
-        if (current.purchaseBusy || current.storePending || current.eligibility != PurchaseEligibility.AVAILABLE) return
-        if (plan !in current.plans) return
-        val owner = sessions.load()?.accountId ?: return
-        if (owner != statusOwner) return
+        if (current.purchaseBusy || !current.offers(offer, plan)) return
+        val owner = sessions.load()?.accountId
+        if (owner == null || owner != statusOwner) {
+            refresh(force = true)
+            return
+        }
         val attempt = ++purchaseGeneration
-        launch = LaunchContext(owner, offer, attempt)
         state.value = current.copy(purchasePhase = PremiumPurchasePhase.LAUNCHING, notice = null)
         viewModelScope.launch {
+            // Reopening Premium loses the in-memory pending flag. Check Play before opening a second sheet.
+            val owned = ownedSubscriptions()
+            if (!currentAttempt(owner, attempt)) return@launch
+            if (!state.value.offers(offer, plan)) {
+                finishPurchase(null)
+                return@launch
+            }
+            if (owned == null || owned.isNotEmpty()) {
+                val catalog = owned.orEmpty().filter(offer::sells)
+                val mine = catalog.filter { it.boundTo(offer.accountBinding) }
+                when {
+                    catalog.isEmpty() -> finishPurchase(PremiumNotice.PURCHASE_STORE_ERROR)
+                    mine.isEmpty() -> finishPurchase(PremiumNotice.RESTORE_OTHER_ACCOUNT)
+                    mine.any { it.state == StorePurchaseState.PENDING } -> markPending(offer)
+                    mine.any { it.state == StorePurchaseState.PURCHASED } -> finishPurchase(PremiumNotice.PURCHASE_ALREADY_OWNED)
+                    else -> finishPurchase(PremiumNotice.PURCHASE_STORE_ERROR)
+                }
+                return@launch
+            }
+            launch = LaunchContext(owner, offer, attempt)
             val result = try {
                 store.launchPurchase(host, plan, offer.accountBinding)
             } catch (cancelled: CancellationException) {
@@ -243,10 +324,10 @@ class PremiumViewModel @Inject constructor(
             } catch (_: Exception) {
                 StoreLaunchResult.FAILED
             }
-            if (attempt != purchaseGeneration) return@launch
+            if (!currentAttempt(owner, attempt) || launch == null) return@launch
             when (result) {
                 StoreLaunchResult.LAUNCHED -> Unit
-                StoreLaunchResult.CANCELLED -> finishPurchase(PremiumNotice.PURCHASE_CANCELLED)
+                StoreLaunchResult.CANCELLED -> reconcileIfPending(PremiumNotice.PURCHASE_CANCELLED)
                 StoreLaunchResult.ALREADY_OWNED -> finishPurchase(PremiumNotice.PURCHASE_ALREADY_OWNED)
                 StoreLaunchResult.UNAVAILABLE,
                 StoreLaunchResult.FAILED,
@@ -254,6 +335,10 @@ class PremiumViewModel @Inject constructor(
             }
         }
     }
+
+    private fun PremiumUiState.offers(offer: StoreOffer, plan: StorePlan): Boolean =
+        !loading && !storePending && eligibility == PurchaseEligibility.AVAILABLE &&
+            status?.playOffer == offer && plan in plans
 
     /** BUC-STORE-02: sends this account's owned Play subscriptions to the signed restore route. */
     fun restore() {
@@ -280,16 +365,16 @@ class PremiumViewModel @Inject constructor(
             } catch (_: Exception) {
                 StoreRestoreResult.NotRestored(StoreVerification.Unavailable)
             }
-            if (attempt != purchaseGeneration) return@launch
+            if (!currentAttempt(owner, attempt)) return@launch
             when (result) {
                 is StoreRestoreResult.Restored -> applyOutcome(
                     owner,
                     StoreVerification.Verified(result.status, replayed = false),
                     PremiumNotice.RESTORE_DONE,
                 )
-                StoreRestoreResult.NothingToRestore -> finishPurchase(PremiumNotice.RESTORE_NONE)
+                StoreRestoreResult.NothingToRestore -> reconcileIfPending(PremiumNotice.RESTORE_NONE)
                 StoreRestoreResult.OtherAccount -> finishPurchase(PremiumNotice.RESTORE_OTHER_ACCOUNT)
-                StoreRestoreResult.Pending -> applyOutcome(owner, StorePurchaseOutcome.Pending)
+                StoreRestoreResult.Pending -> markPending(offer)
                 StoreRestoreResult.InProgress -> applyOutcome(owner, StorePurchaseOutcome.InProgress)
                 StoreRestoreResult.StoreUnavailable -> finishPurchase(PremiumNotice.PURCHASE_STORE_ERROR)
                 is StoreRestoreResult.NotRestored -> applyOutcome(owner, result.verification)
@@ -316,7 +401,7 @@ class PremiumViewModel @Inject constructor(
             } catch (_: Exception) {
                 StoreRecoveryResult.ServerUnavailable
             }
-            if (attempt != purchaseGeneration) return@launch
+            if (!currentAttempt(owner, attempt)) return@launch
             when (result) {
                 StoreRecoveryResult.SignedOut,
                 StoreRecoveryResult.OwnerChanged,
@@ -334,28 +419,52 @@ class PremiumViewModel @Inject constructor(
         }
     }
 
-    private fun onStoreUpdate(update: StorePurchaseUpdate) {
-        val context = launch ?: return
-        if (context.attempt != purchaseGeneration) return
+    /** Without a launched sheet, only a completed, explicitly bound purchase can resume a known payment. */
+    private fun recoveredContext(): LaunchContext? {
+        val offer = pending?.offer ?: return null
+        val owner = statusOwner ?: return null
+        if (state.value.purchaseBusy || !offer.sameCatalog(state.value.status?.playOffer)) return null
+        return LaunchContext(owner, offer, purchaseGeneration)
+    }
+
+    /** Process callbacks in order so a duplicate cannot terminate an in-flight verification. */
+    private suspend fun onStoreUpdate(event: StorePurchaseUpdate) {
+        val sheet = launch
+        val context = sheet ?: recoveredContext() ?: return
+        if (!currentAttempt(context.owner, context.attempt)) return
+        val update = if (sheet != null) event else {
+            if (event !is StorePurchaseUpdate.Purchases) return
+            val matching = event.purchases.filter {
+                it.state == StorePurchaseState.PURCHASED && it.accountBinding == context.offer.accountBinding &&
+                    context.offer.sells(it) && StorePurchase.isValidToken(it.purchaseToken)
+            }
+            if (matching.isEmpty()) return
+            StorePurchaseUpdate.Purchases(matching)
+        }
         if (update is StorePurchaseUpdate.Purchases) {
             state.value = state.value.copy(purchasePhase = PremiumPurchasePhase.VERIFYING)
         }
-        viewModelScope.launch {
-            val result = try {
-                handleUpdate(context.owner, context.offer, update)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                StoreFlowResult.Handled(StoreVerification.Unavailable)
-            }
-            if (context.attempt != purchaseGeneration) return@launch
-            when (result) {
-                StoreFlowResult.Cancelled -> finishPurchase(PremiumNotice.PURCHASE_CANCELLED)
-                StoreFlowResult.AlreadyOwned -> finishPurchase(PremiumNotice.PURCHASE_ALREADY_OWNED)
-                StoreFlowResult.StoreFailed -> finishPurchase(PremiumNotice.PURCHASE_STORE_ERROR)
-                is StoreFlowResult.Handled -> applyOutcome(context.owner, result.outcome)
-            }
+        val result = try {
+            handleUpdate(context.owner, context.offer, update)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            StoreFlowResult.Handled(StoreVerification.Unavailable)
         }
+        if (sheet !== launch || !currentAttempt(context.owner, context.attempt)) return
+        when (result) {
+            StoreFlowResult.Cancelled -> reconcileIfPending(PremiumNotice.PURCHASE_CANCELLED)
+            StoreFlowResult.AlreadyOwned -> finishPurchase(PremiumNotice.PURCHASE_ALREADY_OWNED)
+            StoreFlowResult.StoreFailed -> finishPurchase(PremiumNotice.PURCHASE_STORE_ERROR)
+            is StoreFlowResult.Handled -> applyOutcome(context.owner, result.outcome)
+        }
+    }
+
+    private fun currentAttempt(owner: String, attempt: Long): Boolean {
+        if (attempt != purchaseGeneration) return false
+        if (sessions.load()?.accountId == owner && statusOwner == owner) return true
+        ownerChanged()
+        return false
     }
 
     private fun applyOutcome(
@@ -363,33 +472,13 @@ class PremiumViewModel @Inject constructor(
         outcome: StorePurchaseOutcome,
         verifiedNotice: PremiumNotice = PremiumNotice.PURCHASE_VERIFIED,
     ) {
-        if (sessions.load()?.accountId != owner || statusOwner != owner) {
-            ownerChanged()
-            return
-        }
         when (outcome) {
             is StoreVerification.Verified -> {
                 // The receipt is the newest server view: fence in-flight status reads.
                 generation++
-                launch = null
-                cache.put(PremiumStatusSnapshot(owner, outcome.status), System.currentTimeMillis())
-                state.value = state.value.copy(
-                    signedOut = false,
-                    loading = false,
-                    status = outcome.status,
-                    purchasePhase = PremiumPurchasePhase.IDLE,
-                    storePending = false,
-                    notice = verifiedNotice,
-                )
-                loadPlansFor(owner, outcome.status)
+                acceptSnapshot(PremiumStatusSnapshot(owner, outcome.status), verifiedNotice)
             }
-            StorePurchaseOutcome.Pending -> {
-                state.value = state.value.copy(
-                    purchasePhase = PremiumPurchasePhase.IDLE,
-                    storePending = true,
-                    notice = PremiumNotice.PURCHASE_PENDING,
-                )
-            }
+            StorePurchaseOutcome.Pending -> markPending(launch?.offer ?: state.value.status?.playOffer)
             StoreVerification.OwnerChanged -> ownerChanged()
             StoreVerification.SignInRequired -> finishPurchase(PremiumNotice.DENIED)
             StoreVerification.Denied -> finishPurchase(PremiumNotice.PURCHASE_DENIED)
@@ -400,6 +489,24 @@ class PremiumViewModel @Inject constructor(
             is StoreVerification.RetryLater,
             -> finishPurchase(PremiumNotice.PURCHASE_RETRY)
         }
+    }
+
+    private fun markPending(offer: StoreOffer?) {
+        // A restore or store callback can arrive after a newer server activation.
+        if (state.value.status?.hasSubscription() == true) return finishPurchase(null)
+        cache.clear()
+        pending = PendingPayment(offer)
+        state.value = state.value.copy(
+            purchasePhase = PremiumPurchasePhase.IDLE,
+            storePending = true,
+            notice = PremiumNotice.PURCHASE_PENDING,
+        )
+    }
+
+    private fun reconcileIfPending(notice: PremiumNotice) {
+        if (pending == null) return finishPurchase(notice)
+        finishPurchase(null)
+        refresh(force = true)
     }
 
     private fun finishPurchase(notice: PremiumNotice?) {
@@ -417,7 +524,7 @@ class PremiumViewModel @Inject constructor(
         }
     }
 
-    private fun showStatus(owner: String, verified: PremiumStatus) {
+    private fun showStatus(owner: String, verified: PremiumStatus, receiptNotice: PremiumNotice? = null) {
         val base = if (statusOwner == owner) {
             state.value.copy(notice = keptNotice())
         } else {
@@ -425,7 +532,25 @@ class PremiumViewModel @Inject constructor(
             PremiumUiState()
         }
         statusOwner = owner
-        state.value = base.copy(signedOut = false, loading = false, status = verified)
+        if (verified.hasSubscription()) {
+            pending = null
+            // A receipt verification already in flight must still deliver its signed verdict.
+            if (!base.purchaseBusy) launch = null
+        }
+        state.value = base.copy(
+            signedOut = false,
+            loading = false,
+            status = verified,
+            purchasePhase = if (receiptNotice == null) base.purchasePhase else PremiumPurchasePhase.IDLE,
+            storePending = pending != null,
+            notice = when {
+                verified.state == PremiumState.PENDING -> PremiumNotice.PURCHASE_PENDING
+                receiptNotice != null && pending != null -> PremiumNotice.PURCHASE_PENDING
+                receiptNotice != null -> receiptNotice
+                pending == null && base.notice == PremiumNotice.PURCHASE_PENDING -> null
+                else -> base.notice
+            },
+        )
         loadPlansFor(owner, verified)
     }
 
@@ -473,6 +598,7 @@ class PremiumViewModel @Inject constructor(
         plansGeneration++
         purchaseGeneration++
         launch = null
+        pending = null
     }
 
     private fun noticeFor(error: Exception): PremiumNotice = when (error) {

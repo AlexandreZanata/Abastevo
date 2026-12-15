@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_hub_pending_shift">Незакрытая смена</string>
+    <string name="driver_hub_review_shift">Проверить и закрыть смену</string>
+    <string name="driver_hub_review_shift_body">Автомобиль удалён. Закройте эту смену, чтобы начать новую.</string>
+</resources>

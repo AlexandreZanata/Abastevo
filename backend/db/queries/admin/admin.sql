@@ -101,16 +101,15 @@ ORDER BY a.alias, a.id
 LIMIT 20;
 
 -- name: AccountPaidSummary :one
-SELECT count(*) FILTER (
-        WHERE state IN ('ACTIVE', 'CANCELED', 'GRACE')
-          AND (valid_until IS NULL OR valid_until > clock_timestamp())
-    )::int AS paid_active,
-    (max(valid_until) FILTER (
-        WHERE state IN ('ACTIVE', 'CANCELED', 'GRACE')
-          AND (valid_until IS NULL OR valid_until > clock_timestamp())
-    ))::timestamptz AS paid_until
-FROM subscription_purchases
-WHERE account_id = sqlc.arg('account_id')::uuid AND NOT retired;
+SELECT count(*)::int AS paid_active, max(p.valid_until)::timestamptz AS paid_until
+FROM subscription_purchases p
+JOIN accounts a ON a.id = p.account_id AND a.status = 'active'
+WHERE p.account_id = sqlc.arg('account_id')::uuid
+  AND NOT p.retired AND NOT p.refresh_required
+  AND p.state IN ('ACTIVE', 'CANCELED', 'GRACE')
+  AND isfinite(p.valid_until) AND p.valid_until > statement_timestamp()
+  AND p.verified_at <= statement_timestamp()
+  AND p.verified_at > statement_timestamp() - interval '15 minutes';
 
 -- name: ListAuditEvents :many
 SELECT id, at, session_id, action, target_type, target_id, reason, before, after,

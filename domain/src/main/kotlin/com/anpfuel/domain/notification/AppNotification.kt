@@ -1,6 +1,7 @@
 package com.anpfuel.domain.notification
 
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.valueobject.SurveyWeek
 
 /** Where an item of the Notifications screen came from (B-BR-NOTIF-01). */
 enum class AppNotificationSource { ACCOUNT, LOCAL }
@@ -22,7 +23,17 @@ sealed interface AppNotificationContent {
         val municipality: String,
         val stateAbbreviation: String,
         val drops: List<FuelDrop>,
-    ) : AppNotificationContent
+        // Older inbox entries have no survey dates. Never infer them from the delivery time.
+        val previousWeek: SurveyWeek? = null,
+        val currentWeek: SurveyWeek? = null,
+    ) : AppNotificationContent {
+        init {
+            require(
+                (previousWeek == null && currentWeek == null) ||
+                    (previousWeek != null && currentWeek != null && previousWeek.endDate.isBefore(currentWeek.startDate)),
+            ) { "a city drop requires two ordered, non-overlapping survey periods or neither" }
+        }
+    }
 
     /** `local.vehicle_price_drop`: the UC-014 per-vehicle alert. */
     data class VehiclePriceDrop(val vehicleName: String, val priceFormatted: String) : AppNotificationContent

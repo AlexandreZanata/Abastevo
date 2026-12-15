@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="driver_hub_choose_vehicle">Escolha um veículo</string>
     <string name="ledger_review_required">Confirme a unidade desta leitura antiga antes de salvar.</string>
     <string name="ledger_review_saved">Número salvo (unidade não confirmada): %1$d</string>
     <string name="ledger_review_metres">Confirmar %1$s km (o número salvo era em metros)</string>

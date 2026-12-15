@@ -1,0 +1,188 @@
+package com.anpfuel.app.ui.driver.work
+
+import androidx.lifecycle.viewModelScope
+import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.data.local.entity.DriverPayoutEntity
+import com.anpfuel.data.local.entity.DriverShiftEntity
+import com.anpfuel.data.repository.DriverLocalStore
+import com.anpfuel.domain.portable.PortableAuth
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DriverWorkViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val store = mockk<DriverLocalStore>()
+    private val sessions = mockk<AuthSessionStore>()
+    private val session = PortableAuth.Session("family", "owner-a", "synthetic", "synthetic", 0, 0)
+    private val payout = DriverPayoutEntity(
+        ownerAccount = "owner-a", origin = "android", payoutId = "first", vehicleId = "car-a",
+        occurredAtMillis = 1, amountCentavos = 10_000, kind = "PAYOUT", source = "manual",
+        note = null, createdAtMillis = 1,
+    )
+    private lateinit var vm: DriverWorkViewModel
+    private val removedShift = DriverShiftEntity(
+        ownerAccount = "owner-a", origin = "android", shiftId = "old", vehicleId = "removed",
+        timezone = "America/Cuiaba", state = "PAUSED", version = 2, lastBootId = "boot",
+        lastElapsedMillis = 100, lastUtcMillis = 100, activeMillis = 100, manuallyReviewedMillis = 0,
+        startOdometerMetres = 100_000, createdAtMillis = 0, updatedAtMillis = 100,
+    )
+
+    @BeforeEach fun setup() {
+        Dispatchers.setMain(dispatcher)
+        every { sessions.load() } returns session
+        coEvery { store.vehicleExists(any()) } returns true
+        coEvery { store.vehicleExists("removed") } returns false
+        coEvery { store.listShiftGaps(any(), any(), any()) } returns emptyList()
+        coEvery { store.currentShiftChecked(any(), any()) } returns null
+        coEvery { store.listEarnings(any(), any(), any()) } returns emptyList()
+        coEvery { store.listPayouts(any(), any()) } returns emptyList()
+        coEvery { store.listDistances(any(), any(), any()) } returns emptyList()
+        coEvery { store.findCostSetting(any(), any(), any()) } returns null
+        coEvery { store.listReconciliations(any(), any(), any()) } returns emptyList()
+        coEvery { store.listGoals(any(), any(), any()) } returns emptyList()
+        coEvery { store.listMaintenance(any(), any(), any()) } returns emptyList()
+        coEvery { store.savePayout(any()) } returns Unit
+        vm = DriverWorkViewModel(store, sessions, mockk())
+    }
+
+    @AfterEach fun teardown() {
+        vm.viewModelScope.cancel()
+        Dispatchers.resetMain()
+    }
+
+    // The running ViewModel schedules a checkpoint every 30 seconds. Advance only the immediate work.
+    private fun load(vehicleId: String) {
+        vm.load(vehicleId)
+        dispatcher.scheduler.runCurrent()
+    }
+
+    @Test fun `removed vehicle with one paused shift retains only the shift and its review data`() {
+        coEvery { store.currentShiftChecked("owner-a", "android") } returns removedShift
+        load("removed")
+        assertEquals(removedShift, vm.uiState.value.shift)
+        assertTrue(vm.uiState.value.vehicleRemoved)
+        coVerify(exactly = 0) { store.listEarnings(any(), any(), any()) }
+        coVerify(exactly = 0) { store.listPayouts(any(), any()) }
+        vm.savePayout("removed", "1,23", "PAYOUT")
+        vm.saveEarning("removed", "TEST", "10", "", "")
+        vm.saveGoal("removed", "DAILY", "RESULT", "10")
+        vm.saveCost("removed", "OWNED", "100", "10")
+        vm.saveMaintenance("removed", "OIL", "10", "", "")
+        vm.saveReconciliation("removed", "ODOMETER", "100", "", "10", "")
+        vm.start("removed", "100")
+        vm.resume("removed")
+        vm.startGps()
+        dispatcher.scheduler.runCurrent()
+        coVerify(exactly = 0) { store.startShift(any()) }
+        coVerify(exactly = 0) { store.updateShift(any(), any(), any()) }
+        coVerify(exactly = 0) { store.savePayout(any()) }
+        coVerify(exactly = 0) { store.saveEarning(any(), any(), any()) }
+        coVerify(exactly = 0) { store.saveGoal(any()) }
+        coVerify(exactly = 0) { store.saveCostSetting(any()) }
+        coVerify(exactly = 0) { store.saveMaintenance(any()) }
+        coVerify(exactly = 0) { store.saveReconciliation(any()) }
+    }
+
+    @Test fun `a missing vehicle without a matching shift never opens a new work session`() {
+        load("removed")
+        assertTrue(vm.uiState.value.shiftBlocked)
+        assertNull(vm.uiState.value.shift)
+        coVerify(exactly = 0) { store.listPayouts(any(), any()) }
+    }
+
+    @Test fun `foreign or ambiguous shifts never expose removed vehicle details`() {
+        for (row in listOf(removedShift.copy(ownerAccount = "other"), removedShift.copy(origin = "other"))) {
+            coEvery { store.currentShiftChecked("owner-a", "android") } returns row
+            load("removed")
+            assertTrue(vm.uiState.value.shiftBlocked)
+            assertNull(vm.uiState.value.shift)
+        }
+        coEvery { store.currentShiftChecked("owner-a", "android") } throws IllegalStateException("duplicate")
+        load("removed")
+        assertTrue(vm.uiState.value.shiftBlocked)
+        assertNull(vm.uiState.value.shift)
+        coVerify(exactly = 0) { store.listShiftGaps(any(), any(), any()) }
+    }
+
+    @Test fun `a late result cannot replace the new account with a removed vehicle shift`() {
+        val result = CompletableDeferred<DriverShiftEntity?>()
+        coEvery { store.currentShiftChecked("owner-a", "android") } coAnswers { result.await() }
+        load("removed")
+        every { sessions.load() } returns session.copy(accountId = "owner-b")
+        coEvery { store.listPayouts("owner-b", "android") } returns listOf(payout.copy(ownerAccount = "owner-b"))
+        load("car-a")
+        result.complete(removedShift)
+        dispatcher.scheduler.runCurrent()
+        assertEquals("owner-b", vm.uiState.value.payouts.single().ownerAccount)
+        assertNull(vm.uiState.value.shift)
+    }
+
+    @Test fun `the summary includes only payouts for this vehicle and never adds them to earnings`() {
+        val other = payout.copy(payoutId = "second", vehicleId = "car-b", amountCentavos = 4_000)
+        val unassigned = payout.copy(payoutId = "legacy", vehicleId = "")
+        coEvery { store.listPayouts("owner-a", "android") } returns listOf(other, unassigned, payout)
+        load("car-a")
+        assertEquals(listOf(payout), vm.uiState.value.payouts)
+        assertEquals(0L, vm.recordedResult())
+        load("car-b")
+        assertEquals(listOf(other), vm.uiState.value.payouts)
+    }
+
+    @Test fun `a missing vehicle id cannot claim unassigned payouts`() {
+        coEvery { store.listPayouts("owner-a", "android") } returns listOf(payout.copy(vehicleId = ""))
+        load("")
+        assertTrue(vm.uiState.value.payouts.isEmpty())
+    }
+
+    @Test fun `the same vehicle id does not carry payouts across accounts or into guest mode`() {
+        val other = payout.copy(ownerAccount = "owner-b", amountCentavos = 4_000)
+        coEvery { store.listPayouts("owner-a", "android") } returns listOf(payout)
+        coEvery { store.listPayouts("owner-b", "android") } returns listOf(other)
+        load("car-a")
+        assertEquals(listOf(payout), vm.uiState.value.payouts)
+        every { sessions.load() } returns session.copy(accountId = "owner-b")
+        load("car-a")
+        assertEquals(listOf(other), vm.uiState.value.payouts)
+        every { sessions.load() } returns null
+        load("car-a")
+        assertTrue(vm.uiState.value.payouts.isEmpty())
+    }
+
+    @Test fun `a queued payout cannot follow a session switch into another account`() {
+        load("car-a")
+        vm.savePayout("car-a", "100,00", "PAYOUT")
+        every { sessions.load() } returns session.copy(accountId = "owner-b")
+        dispatcher.scheduler.runCurrent()
+        coVerify(exactly = 0) { store.savePayout(any()) }
+    }
+
+    @Test fun `saving a payout refreshes only the matching vehicle and preserves exact centavos`() {
+        load("car-a")
+        coEvery { store.savePayout(any()) } coAnswers {
+            val saved = firstArg<DriverPayoutEntity>()
+            coEvery { store.listPayouts("owner-a", "android") } returns listOf(saved, payout.copy(vehicleId = "car-b"))
+        }
+        vm.savePayout("car-a", "12,34", "PAYOUT")
+        dispatcher.scheduler.runCurrent()
+        val saved = vm.uiState.value.payouts.single()
+        assertEquals(1_234L, saved.amountCentavos)
+        assertEquals("owner-a", saved.ownerAccount)
+        assertEquals("car-a", saved.vehicleId)
+    }
+}

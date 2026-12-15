@@ -1,6 +1,7 @@
 {
   "lastmod": "2026-12-14",
   "common": {
+    "translationNote": "Traducción y revisión con IA. Prevalece el original en portugués.",
     "metaLabel": "Tutorial",
     "available": "Disponible",
     "planned": "Planificado",
@@ -519,10 +520,10 @@
         },
         "tu13-s3": {
           "title": "Iniciar sesión o crear cuenta gratuita",
-          "instruction": "La consulta de precios funciona sin cuenta. En “Perfil”, el “Modo invitado” ofrece “Entrar o crear una cuenta gratuita” para calificar, comentar y votar.",
+          "instruction": "Puedes consultar precios sin cuenta. En “Perfil”, toca “Entrar o crear una cuenta gratuita” para calificar, comentar y votar. También puedes abrir “Plan y beneficios Premium” para ver el límite de vehículos antes de iniciar sesión.",
           "expected": "El botón abre “Cuenta gratuita”.",
           "recovery": "Si ya tienes una cuenta, usa el mismo método de acceso que antes. Si vinculaste Google, toca “Continuar con Google” y elige la misma cuenta.",
-          "visual": "Perfil de invitado con botón de cuenta, panel del conductor, relatos privados y tema oscuro desactivado."
+          "visual": "Perfil en modo invitado con el botón “Entrar o crear una cuenta gratuita”. Debajo, la tarjeta “Plan y beneficios Premium” muestra el límite de tres vehículos en este dispositivo."
         },
         "tu13-s4": {
           "title": "Crear cuenta",
@@ -757,10 +758,10 @@
       "steps": {
         "tu26-s1": {
           "title": "Agregar vehículo",
-          "instruction": "Abre “Vehículos” desde el acceso al final del inicio o “Mis vehículos” en “Perfil”. Toca “+” para agregar uno.",
+          "instruction": "Abre “Vehículos” al final de Inicio o “Mis vehículos” en Perfil. Toca “Agregar vehículo” para registrar el primero.",
           "expected": "Se abre “Agregar vehículo”. El primer vehículo es gratis. Con Premium puedes registrar hasta 3 vehículos en este dispositivo.",
           "recovery": "Para agregar un segundo o tercer vehículo, toca “Ver Premium”. Si ya tienes una suscripción, entra con la misma cuenta y usa “Restaurar compra”.",
-          "visual": "Pantalla de Vehículos vacía con la indicación de hasta 3 vehículos y el botón para agregar."
+          "visual": "La tarjeta “Tu primer vehículo” explica el registro gratuito y el límite de Premium sobre el botón “Agregar vehículo”."
         },
         "tu26-s2": {
           "title": "Capacidad del tanque (litros)",
@@ -779,7 +780,7 @@
         "tu26-s4": {
           "title": "Vehículo guardado",
           "instruction": "Guarda el formulario. La lista muestra vehículo, combustible, capacidad y referencia de precio.",
-          "expected": "El ejemplo es Mi auto, gasolina regular (50 L) y “Estación más barata”. El icono de lista abre sus “Registros”.",
+          "expected": "El ejemplo es Mi auto, gasolina regular (50 L) y “Estación más barata”. El icono de lista abre sus “Registros”. Si tienes más de un vehículo, abre el “Centro del conductor” y elige el vehículo antes de registrar un gasto o iniciar un turno.",
           "recovery": "El icono de papelera elimina el vehículo tras una confirmación.",
           "visual": "Mi auto en Vehículos con gasolina regular, tanque de 50 L, referencia de estación más barata e iconos de registros y eliminación."
         },

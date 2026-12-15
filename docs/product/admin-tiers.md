@@ -231,7 +231,7 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 | `DELETE /v1/admin/session` | Logout |
 | `POST /v1/admin/sessions/revoke-all` | Revoke all admin sessions |
 | `GET /v1/admin/accounts?q=` | Search (max 20) |
-| `GET /v1/admin/accounts/{id}` | Detail: alias, status, created_at, grants, paid summary (state only), roles, contributor link/profile/claims |
+| `GET /v1/admin/accounts/{id}` | Account details, grants and store subscription summary (`paid.state`, `paid.valid_until`) |
 | `POST /v1/admin/accounts/{id}/grants` | `{tier, end_at?, reason, replace?}` |
 | `GET /v1/admin/grants?tier=&state=&cursor=` | List grants |
 | `POST /v1/admin/grants/{id}/revoke` | `{reason}` |
@@ -245,6 +245,16 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 | `POST /v1/admin/accounts/{id}/roles` | `{role, end_at?, reason}` |
 | `POST /v1/admin/role-assignments/{id}/revoke` | `{reason}` |
 | `GET /v1/admin/audit?action=&target_id=&cursor=` | Audit read |
+
+The account detail reports `paid.state = ACTIVE` when the account is active
+and at least one store purchase qualifies under the subscription policy.
+The purchase must be `ACTIVE`, `CANCELED` or `GRACE`, have a finite future
+expiry and have been verified less than 15 minutes ago. Future proofs,
+retired purchases and purchases awaiting revalidation are excluded.
+`paid.valid_until` is the latest qualifying expiry. With no eligible purchase
+the response is `NONE` with a null expiry. Admin grants and web payments
+are evaluated separately. Test purchases can qualify, so this summary
+cannot establish that a customer paid or that funds were received.
 
 User (same proof pattern as `/v1/premium/status`: `family_id` +
 `access_token` body and signed owner):

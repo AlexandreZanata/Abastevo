@@ -1,0 +1,90 @@
+package portalgen
+
+import (
+	"html"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func TestPlayInviteRequiresPublicPriceOrStationOnSharedSite(t *testing.T) {
+	const site = "https://abastevo.com.br"
+	snapshot := writeSEOFixture(t)
+	writeOfficialFixture(t, snapshot)
+	retargetOfficialFixture(t, snapshot)
+	for _, tc := range []struct {
+		name, site, landing string
+		indexable, enabled  bool
+	}{
+		{"public", site, site, true, true},
+		{"preview", site, site, false, false},
+		{"standalone", site, "", true, false},
+		{"other landing", site, seoSite, true, false},
+		{"other domain", seoSite, seoSite, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "portal")
+			if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out, Indexable: tc.indexable, SiteURL: tc.site, LandingURL: tc.landing}); err != nil {
+				t.Fatal(err)
+			}
+			checkPlayInvites(t, portalPages(t, out), tc.enabled)
+			if tc.enabled {
+				if _, err := Verify(out, VerifyOptions{SiteURL: site}); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := VerifyLinkGraph(out, LinkGraphOptions{SiteURL: site}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func checkPlayInvites(t *testing.T, pages map[string]string, enabled bool) {
+	t.Helper()
+	links := regexp.MustCompile(`<a [^>]*href="(https://play\.google\.com/[^"]+)"[^>]*>([^<]+)</a>`)
+	type market struct{ prices, stations, action string }
+	markets := []market{
+		{"precos/", "postos/", "Ver no Google Play"},
+		{"en/fuel-prices/", "en/stations/", "View on Google Play"},
+		{"es/precios/", "es/estaciones/", "Ver en Google Play"},
+	}
+	seen := map[string]int{}
+	for path, body := range pages {
+		family, action := "", ""
+		if enabled && strings.Contains(body, `content="`+robotsIndexable+`"`) {
+			for _, locale := range markets {
+				switch {
+				case strings.HasPrefix(path, locale.prices):
+					family, action = "prices", locale.action
+				case strings.HasPrefix(path, locale.stations):
+					family, action = "station", locale.action
+				}
+			}
+		}
+		if family == "" {
+			if strings.Contains(body, "play.google.com") || strings.Contains(body, `class="app-invite"`) {
+				t.Fatalf("unexpected Play promotion on %s", path)
+			}
+			continue
+		}
+		seen[family+action]++
+		matches := links.FindAllStringSubmatch(body, -1)
+		if len(matches) != 1 || strings.Count(body, `class="app-invite"`) != 1 {
+			t.Fatalf("expected a single Play invitation on %s, got %d", path, len(matches))
+		}
+		tag, href, label := matches[0][0], html.UnescapeString(matches[0][1]), matches[0][2]
+		want := "https://play.google.com/store/apps/details?id=com.abastevo&referrer=utm_source%3Dabastevo_site%26utm_medium%3Dweb%26utm_campaign%3D" + family
+		if href != want || label != action || !strings.Contains(tag, `referrerpolicy="no-referrer"`) || !strings.Contains(tag, `rel="noopener noreferrer"`) {
+			t.Fatalf("%s must not leak the page, station, city or fuel: %s", path, tag)
+		}
+		at := strings.Index(body, tag)
+		if at < strings.Index(body, "<h1") || at > strings.Index(body, "</main>") {
+			t.Fatalf("expected the link after the page title and inside main on %s", path)
+		}
+	}
+	if enabled && len(seen) != len(markets)*2 {
+		t.Fatalf("missing station or price coverage in the fixture: %v", seen)
+	}
+}

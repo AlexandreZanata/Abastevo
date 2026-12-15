@@ -4,6 +4,30 @@
     "reviewedBy": "AI review (Codex)",
     "reviewedAt": "2026-12-14"
   },
+  "share": {
+    "guide": "Compartir guía",
+    "tool": "Compartir calculadora",
+    "whatsapp": "Enviar por WhatsApp",
+    "copy": "Copiar enlace",
+    "copied": "Enlace copiado.",
+    "manual": "Copia el enlace seleccionado abajo.",
+    "unavailable": "Elige otra forma de enviar el enlace.",
+    "privacy": "El enlace abre la calculadora sin los valores ingresados."
+  },
+  "appInvite": {
+    "guide": {
+      "title": "Compara precios antes de cargar combustible",
+      "body": "Consulta la encuesta semanal de la ANP y los precios de las estaciones de servicio encuestadas en tu ciudad sin crear una cuenta."
+    },
+    "calculator": {
+      "title": "¿Cuánto cuesta llenar el tanque?",
+      "body": "Añade un vehículo gratis en Abastevo y estima el costo según la capacidad del tanque y los precios de tu ciudad."
+    },
+    "tutorial": {
+      "title": "Pruébalo en Abastevo",
+      "body": "Abre la app en Android y elige la semana de la encuesta de la ANP y la ciudad. Puedes consultar precios sin registrarte."
+    }
+  },
   "home": {
     "title": "Precios de combustibles en Brasil por estado y ciudad",
     "description": "Consulta precios de gasolina (nafta), etanol y diésel (gasoil) en Brasil por estado y ciudad, con fuente y fecha: encuesta semanal de la ANP y calculadoras.",
@@ -14,7 +38,7 @@
       "artLabel": "Ilustración: el símbolo de abastevo entre rutas, marcadores de mapa y tarjetas de precios",
       "status": {
         "prelaunch": "En desarrollo · Aún no disponible en Google Play.",
-        "published": "En la aplicación, elige «Continuar con Google» para crear tu cuenta gratuita y participar en el foro."
+        "published": "Consulta precios sin cuenta. Para participar en el foro, crea una cuenta gratuita en Perfil. Usa «Continuar con Google» si aparece esa opción."
       }
     },
     "search": {
@@ -88,7 +112,7 @@
       "tutorial": "Consulta la guía paso a paso de la aplicación",
       "android": {
         "prelaunch": "Sigue las versiones de prueba de Android en GitHub. La aplicación aún no está disponible en Google Play.",
-        "published": "En la aplicación, abre Perfil y toca «Entrar o crear una cuenta gratuita». Elige «Continuar con Google» si está disponible o toca «Crear cuenta»."
+        "published": "Registra tu primer vehículo gratis y calcula cuánto cuesta llenar el tanque. Con Premium puedes seguir los gastos de combustible de hasta 3 vehículos en este dispositivo. Conoce Premium en Perfil."
       },
       "play": {
         "prelaunchTitle": "Próximamente en Google Play",
@@ -248,6 +272,8 @@
     "toolFallback": "La calculadora interactiva necesita JavaScript. Sin él, la cuenta sigue siendo simple: sigue la fórmula y el ejemplo resuelto de abajo.",
     "calculate": "Calcular",
     "toolPrivacy": "La cuenta se hace en tu navegador. Nada de lo que escribes se envía ni se guarda.",
+    "samplePrices": "Precios medios del enlace para la semana que terminó el",
+    "sampleEdit": "Comprueba los precios de la estación y ajusta los valores si hace falta.",
     "toolPrices": "Precios de referencia para la cuenta",
     "toolPricesBody": "Usa el precio que viste en el surtidor o consulta los {prices}, con la fecha de recolección. Un precio de referencia es una muestra de la semana encuestada, no una garantía del valor en la estación hoy.",
     "otherTools": "Otras herramientas",

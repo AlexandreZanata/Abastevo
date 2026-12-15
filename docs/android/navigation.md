@@ -19,6 +19,27 @@ Base: `8a4503c`; isolated worktree because maintained dev contains another agent
 - The onboarding destination survives a rotation while saving a skip or a
   manual city choice. The recreated screen consumes that destination once.
 
+## Driver hub vehicle selection
+
+Home tank-cost cards open the vehicle list. Profile and Vehicles open the
+[driver hub](../product/driver-suite/mobile-hub.md). These entry points do
+not preselect a vehicle from the Home carousel.
+
+- An empty garage offers registration. A single vehicle is ready to use.
+  With several vehicles, choose one in the hub before opening quick refuel,
+  charging, shifts and earnings, entry history or monthly indicators and export.
+  Vehicle management remains available before choosing. The picker shows
+  tank or battery capacity and distinguishes identical names by garage
+  position. Position is only a visual hint, never a navigation identifier.
+- The hub keeps the choice by vehicle ID while its navigation entry and
+  session survive. Rotation, returning from another screen, renaming or
+  reordering vehicles and refreshing Premium status preserve a valid choice.
+  The choice grants no access and does not change local retention rules.
+- Returning from the garage reloads the list. If the chosen vehicle was
+  removed, choose again even when only one vehicle remains. An account
+  switch, sign-out or a new sign-in session clears the previous choice.
+  A stale tap must never open a different vehicle in its place.
+
 ## Scope and validation
 
 Presentation navigation only: no domain/auth/storage/backend/dependency change. Reuse the existing Navigation Compose controller and bottom bar. Stop saving/restoring child back stacks for bottom-bar actions; keep single-top navigation and the existing graph start anchor.

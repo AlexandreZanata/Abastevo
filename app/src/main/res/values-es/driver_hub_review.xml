@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_hub_pending_shift">Turno pendiente</string>
+    <string name="driver_hub_review_shift">Revisar y cerrar turno</string>
+    <string name="driver_hub_review_shift_body">Se eliminó el vehículo. Cierra este turno para iniciar otro.</string>
+</resources>

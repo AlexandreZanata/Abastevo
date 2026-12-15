@@ -11,6 +11,7 @@ import com.anpfuel.application.usecase.vehicle.VehicleAdmissionStatus
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.premium.AdmissionOutcome
 import com.anpfuel.domain.premium.VehicleAdmissionRefused
+import com.anpfuel.domain.repository.VehicleInUseByShift
 import com.anpfuel.domain.rule.MaxRegisteredVehiclesRule
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.FuelProduct
@@ -21,14 +22,20 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import java.io.IOException
 import java.util.Locale
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -147,6 +154,112 @@ class VehicleViewModelTest {
         coVerify(exactly = 0) { saveVehicleUseCase.invoke(any()) }
     }
 
+    private fun TestScope.openPremiumFromGarage() {
+        coEvery { listVehiclesUseCase() } returns listOf(sampleVehicle("Gol"))
+        coEvery { admissionStatusUseCase() } returns VehicleAdmissionStatus(1, AdmissionOutcome.PREMIUM_REQUIRED)
+        viewModel.load()
+        advanceUntilIdle()
+        viewModel.startAddVehicle()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showPremiumRequired)
+        viewModel.openPremiumForVehicle()
+    }
+
+    @Test
+    fun recreatingTheGarageDuringAdmissionResumesOnlyAfterTheReplacementCheck() = runTest(dispatcher) {
+        openPremiumFromGarage()
+        val first = CompletableDeferred<VehicleAdmissionStatus>()
+        val replacement = CompletableDeferred<VehicleAdmissionStatus>()
+        var checks = 0
+        coEvery { admissionStatusUseCase() } coAnswers {
+            if (++checks == 1) withContext(NonCancellable) { first.await() } else replacement.await()
+        }
+        viewModel.load()
+        runCurrent()
+        viewModel.load()
+        runCurrent()
+        first.complete(VehicleAdmissionStatus(1, AdmissionOutcome.ACCEPT))
+        runCurrent()
+        assertFalse(viewModel.uiState.value.showForm)
+        assertTrue(viewModel.uiState.value.isLoading)
+        replacement.complete(VehicleAdmissionStatus(1, AdmissionOutcome.ACCEPT))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showForm)
+        assertFalse(viewModel.uiState.value.isLoading)
+        viewModel.dismissForm()
+        viewModel.load()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.showForm)
+        assertEquals(2, checks)
+        coVerify(exactly = 0) { saveVehicleUseCase(any()) }
+    }
+
+    @Test
+    fun retryAfterATemporaryAdmissionErrorCanResumeWithoutSubmitting() = runTest(dispatcher) {
+        openPremiumFromGarage()
+        coEvery { admissionStatusUseCase() } throws IOException("offline") andThen
+            VehicleAdmissionStatus(1, AdmissionOutcome.ACCEPT)
+        viewModel.load()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.error != null)
+        assertFalse(viewModel.uiState.value.showForm)
+        viewModel.load()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showForm)
+        assertEquals(null, viewModel.uiState.value.error)
+        coVerify(exactly = 0) { saveVehicleUseCase(any()) }
+    }
+
+    @Test
+    fun aRefusedReturnCannotOpenAFormOnALaterRefresh() = runTest(dispatcher) {
+        openPremiumFromGarage()
+        viewModel.load()
+        advanceUntilIdle()
+        coEvery { admissionStatusUseCase() } returns VehicleAdmissionStatus(1, AdmissionOutcome.ACCEPT)
+        viewModel.load()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.showForm)
+        assertFalse(viewModel.uiState.value.showPremiumRequired)
+        coVerify(exactly = 2) { admissionStatusUseCase() }
+    }
+
+    @Test
+    fun aFullGarageClearsTheReturnRequestEvenIfAPlaceLaterOpens() = runTest(dispatcher) {
+        openPremiumFromGarage()
+        val full = List(MaxRegisteredVehiclesRule.MAX_VEHICLES) { sampleVehicle("Vehicle $it") }
+        coEvery { listVehiclesUseCase() } returnsMany listOf(full, full.take(1))
+        viewModel.load()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.canAddVehicle)
+        viewModel.load()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.canAddVehicle)
+        assertFalse(viewModel.uiState.value.showForm)
+        coVerify(exactly = 1) { admissionStatusUseCase() }
+    }
+
+    @Test
+    fun closingAHeldDraftDuringTheReturnCheckCannotReopenAnEmptyForm() = runTest(dispatcher) {
+        coEvery { listVehiclesUseCase() } returns listOf(sampleVehicle("Gol"))
+        viewModel.load()
+        advanceUntilIdle()
+        viewModel.startAddVehicle()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showForm)
+        viewModel.onDisplayNameChanged("Civic")
+        val delayed = CompletableDeferred<VehicleAdmissionStatus>()
+        coEvery { admissionStatusUseCase() } coAnswers { delayed.await() }
+        viewModel.openPremiumForVehicle()
+        viewModel.load()
+        runCurrent()
+        viewModel.dismissForm()
+        delayed.complete(VehicleAdmissionStatus(1, AdmissionOutcome.ACCEPT))
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.showForm)
+        assertFalse(viewModel.uiState.value.isLoading)
+        coVerify(exactly = 0) { saveVehicleUseCase(any()) }
+    }
+
     @Test
     fun purchaseReturnResumesHeldDraftWithoutSubmittingOrClearingIt() = runTest(dispatcher) {
         coEvery { listVehiclesUseCase.invoke() } returns listOf(sampleVehicle("Gol"))
@@ -202,6 +315,33 @@ class VehicleViewModelTest {
         coVerify(exactly = 2) { listVehiclesUseCase.invoke() }
         assertFalse(viewModel.uiState.value.showForm)
         assertEquals(1, viewModel.uiState.value.vehicles.size)
+    }
+
+    @Test
+    fun deletingVehicleWithOpenShiftKeepsListAndPhotoAndExplainsHowToFinish() = runTest(dispatcher) {
+        val vehicle = sampleVehicle("Gol").withPhotoPath("photo.jpg")
+        coEvery { listVehiclesUseCase.invoke() } returns listOf(vehicle)
+        coEvery { deleteVehicleUseCase.invoke(vehicle.id) } throws VehicleInUseByShift()
+        viewModel.load()
+        advanceUntilIdle()
+        viewModel.requestDeleteVehicle(vehicle.id)
+        viewModel.confirmDeleteVehicle()
+        viewModel.confirmDeleteVehicle()
+        advanceUntilIdle()
+
+        val blocked = viewModel.uiState.value
+        assertTrue(blocked.deleteBlockedByShift)
+        assertFalse(blocked.showDeleteConfirm)
+        assertEquals(null, blocked.vehicleToDelete)
+        assertEquals(null, blocked.error)
+        assertEquals(null, blocked.errorMessage)
+        assertEquals(listOf(vehicle), blocked.vehicles)
+        coVerify(exactly = 0) { vehiclePhotoStore.deletePhoto(any()) }
+        viewModel.dismissDeleteConfirm()
+        assertFalse(viewModel.uiState.value.deleteBlockedByShift)
+        viewModel.confirmDeleteVehicle()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { deleteVehicleUseCase.invoke(vehicle.id) }
     }
 
     @Test

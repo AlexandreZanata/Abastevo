@@ -169,8 +169,8 @@
     <string name="vehicle_change_photo">Trocar foto</string>
     <string name="vehicle_remove_photo">Remover foto</string>
     <string name="vehicle_photo_content">Foto do veículo</string>
-    <string name="vehicle_empty_message">Nenhum veículo cadastrado</string>
-    <string name="vehicle_empty_hint">Adicione até 3 veículos para acompanhar o custo do tanque.</string>
+    <string name="vehicle_empty_message">Seu primeiro veículo</string>
+    <string name="vehicle_empty_hint">Cadastre um veículo grátis para calcular quanto custa encher o tanque. Com o Premium, acompanhe até 3.</string>
     <string name="vehicle_max_reached">Limite de 3 veículos atingido</string>
     <string name="vehicle_select_station">Selecionar posto</string>
     <string name="vehicle_station_option_format">%1$s — %2$s</string>
@@ -1313,9 +1313,9 @@
     <string name="driver_hub_status_offline_title">Sem conexão para verificar</string>
     <string name="driver_hub_status_offline_body">Seus dados locais continuam disponíveis para leitura, correção e exportação. Tente novamente quando houver rede.</string>
     <string name="driver_hub_status_lapsed_title">Assinatura não ativa</string>
-    <string name="driver_hub_status_lapsed_body">Leitura, exportação e correção dos dados mantidos continuam disponíveis. Nenhum checkout é criado aqui.</string>
+    <string name="driver_hub_status_lapsed_body">O primeiro veículo é grátis. Com o Premium, acompanhe os gastos de até 3 veículos neste aparelho.</string>
     <string name="driver_hub_status_signed_out_title">Entre para abrir a central</string>
-    <string name="driver_hub_status_signed_out_body">A central usa o dono da sessão. Dados de outra conta nunca são exibidos.</string>
+    <string name="driver_hub_status_signed_out_body">Entre para conferir sua assinatura e acessar os registros da sua conta.</string>
     <string name="driver_hub_status_unavailable_title">Verificação indisponível</string>
     <string name="driver_hub_status_unavailable_body">Não foi possível confirmar o acesso agora. Seus dados locais continuam preservados; tente novamente.</string>
     <string name="driver_hub_retry">Tentar novamente</string>

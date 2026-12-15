@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weekly_alert_title">价格提醒</string>
+    <string name="weekly_alert_intro">ANP 数据更新后，如果你所在城市的某种燃油均价下降，你会收到提醒。此权限也适用于账号通知。</string>
+    <string name="weekly_alert_allow">开启通知</string>
+    <string name="weekly_alert_app_blocked">你仍可在这里查看提醒。如需在手机上接收提醒，请在 Android 设置中允许 Abastevo 发送通知。</string>
+    <string name="weekly_alert_channel_blocked">Android 已关闭价格提醒。你仍可在这里查看提醒。</string>
+    <string name="weekly_alert_settings">打开 Android 设置</string>
+    <string name="weekly_alert_settings_missing">在 Android 中打开 Abastevo 的应用设置，然后点按“通知”。</string>
+    <string name="weekly_alert_ready">价格提醒已开启。</string>
+    <string name="notifications_just_now">刚刚</string>
+</resources>

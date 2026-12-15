@@ -187,7 +187,7 @@ Landing pages: `/como-usar/veiculos/`, `/ferramentas/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`vehicles/01-no-vehicles.png`](vehicles/01-no-vehicles.png) | "Veículos" starts empty; the + button adds a vehicle. _(sorriso-mt)_ |
+| 01 | [`vehicles/01-no-vehicles.png`](vehicles/01-no-vehicles.png) | The empty garage explains the free vehicle and Premium limit. Tap "Adicionar veículo" to start. _(sorriso-mt)_ |
 | 02 | [`vehicles/02-name-and-tank.png`](vehicles/02-name-and-tank.png) | Give the vehicle a name, choose the propulsion and type the tank capacity in litres. _(sorriso-mt)_ |
 | 03 | [`vehicles/03-fuel-and-price-alert.png`](vehicles/03-fuel-and-price-alert.png) | Choose the fuel and the price reference, and switch on "Avisar quando o preço cair" for a local price-drop alert. _(sorriso-mt)_ |
 | 04 | [`vehicles/04-vehicle-saved.png`](vehicles/04-vehicle-saved.png) | The saved vehicle lists its fuel, tank size and price reference. _(sorriso-mt)_ |
@@ -217,8 +217,8 @@ Landing pages: `/como-usar/conta-e-privacidade/`, `/contribuidores/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`profile-and-tools/01-tools-list.png`](profile-and-tools/01-tools-list.png) | "Ferramentas e referências": games, company mode, vehicles, settings and contributions. _(sorriso-mt)_ |
-| 02 | [`profile-and-tools/02-more-tools.png`](profile-and-tools/02-more-tools.png) | More tools: ANP history, surveyed stations, survey week, help and privacy. _(sorriso-mt)_ |
+| 01 | [`profile-and-tools/01-tools-list.png`](profile-and-tools/01-tools-list.png) | "Ferramentas e referências": settings, vehicles, contributions, ANP history, surveyed stations and survey week. _(sorriso-mt)_ |
+| 02 | [`profile-and-tools/02-more-tools.png`](profile-and-tools/02-more-tools.png) | More tools: games, company access and invitations, help, privacy and project contributors. _(sorriso-mt)_ |
 | 03 | [`profile-and-tools/03-premium-status.png`](profile-and-tools/03-premium-status.png) | Premium shows the status and subscription actions for an account without an active plan. Payment never affects trust. _(sorriso-mt; emulator test scene; signed in)_ |
 | 04 | [`profile-and-tools/04-project-contributors.png`](profile-and-tools/04-project-contributors.png) | "Contribuidores do projeto" lists approved contributor profiles. _(sorriso-mt; signed in)_ |
 
@@ -243,9 +243,9 @@ Landing pages: `/como-usar/conta-e-privacidade/`, `/excluir-conta/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`account/01-guest-profile.png`](account/01-guest-profile.png) | As a guest, Profile offers "Entrar ou criar conta gratuita"; browsing never needs an account. _(sorriso-mt)_ |
-| 02 | [`account/02-signed-in-profile.png`](account/02-signed-in-profile.png) | After creating the account (public name and verified email, no password) Profile shows "Conectado". _(sorriso-mt; signed in)_ |
-| 03 | [`account/03-after-account-deletion.png`](account/03-after-account-deletion.png) | After "Gerenciar conta → Excluir minha conta → Sim, excluir" the app returns to guest mode. _(sorriso-mt)_ |
+| 01 | [`account/01-guest-profile.png`](account/01-guest-profile.png) | As a guest, read fuel prices without signing in. Profile offers "Entrar ou criar conta gratuita" and an optional Premium preview. _(sorriso-mt)_ |
+| 02 | [`account/02-signed-in-profile.png`](account/02-signed-in-profile.png) | A signed-in Profile shows "Conectado" above the account’s Premium entry. _(sorriso-mt; signed in)_ |
+| 03 | [`account/03-after-account-deletion.png`](account/03-after-account-deletion.png) | After account deletion, Profile shows the guest controls again. The Premium entry does not imply a subscription. _(sorriso-mt)_ |
 
 > Not captured (after step 01): If "Continuar com o Google" is available, choose a Google Account and confirm the public name. Existing key users should select "Entrar com a chave" first and then "Vincular Google" from Profile. To use email, tap "Criar conta por e-mail", fill in "Nome público" and "E-mail", tap "Enviar código", then enter the emailed "Código de 6 dígitos" and tap "Verificar código". Choose "Perdi minha chave" to use the recovery email. Verifying the recovery code replaces the key and signs out other devices. FLAG_SECURE protects account screens.
 

@@ -79,6 +79,55 @@ function setupCopyHelper(): void {
   }
 }
 
+function setupPageShare(): void {
+  const group = document.querySelector<HTMLElement>('[data-page-share]');
+  if (!group) return;
+  const native = group.querySelector<HTMLButtonElement>('[data-share-native]');
+  const copy = group.querySelector<HTMLButtonElement>('[data-share-copy]');
+  const fallback = group.querySelector<HTMLAnchorElement>('[data-share-fallback]');
+  const field = group.querySelector<HTMLInputElement>('[data-share-url]');
+  const status = group.querySelector<HTMLElement>('[data-share-status]');
+  if (!native || !copy || !fallback || !field || !status) return;
+
+  // Only the build-time canonical URL can leave the page. The browser URL
+  // can include a price comparison, form inputs and search terms.
+  const url = field.value;
+  const canMoveFocus = (trigger: HTMLElement) =>
+    document.activeElement === trigger || document.activeElement === document.body;
+  if (typeof navigator.share === 'function') {
+    native.hidden = false;
+    fallback.hidden = true;
+    native.addEventListener('click', async () => {
+      status.textContent = '';
+      try {
+        await navigator.share({ title: document.title, url });
+      } catch (error) {
+        if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') return;
+        const restoreFocus = canMoveFocus(native);
+        native.hidden = true;
+        fallback.hidden = false;
+        status.textContent = group.dataset.unavailable ?? '';
+        if (restoreFocus) fallback.focus();
+      }
+    });
+  }
+  copy.hidden = false;
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      status.textContent = group.dataset.copied ?? '';
+      field.hidden = true;
+    } catch {
+      field.hidden = false;
+      status.textContent = group.dataset.manual ?? '';
+      if (canMoveFocus(copy)) {
+        field.focus();
+        field.select();
+      }
+    }
+  });
+}
+
 function setupBackToTop(): void {
   const backToTopBtn = document.querySelector<HTMLButtonElement>('[data-back-to-top]');
   if (!backToTopBtn) return;
@@ -333,6 +382,7 @@ function init(): void {
       setupMobileNav();
       setupNavigationHighlight();
       setupCopyHelper();
+      setupPageShare();
       setupBackToTop();
       setupCaptureZoom();
       setupStatePicker();
@@ -341,6 +391,7 @@ function init(): void {
     setupMobileNav();
     setupNavigationHighlight();
     setupCopyHelper();
+    setupPageShare();
     setupBackToTop();
     setupCaptureZoom();
     setupStatePicker();

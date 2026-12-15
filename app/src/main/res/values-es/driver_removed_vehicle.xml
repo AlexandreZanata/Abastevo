@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_removed_heading">Finalizar el turno anterior</string>
+    <string name="driver_removed_body">Se eliminó este vehículo. Revisa las interrupciones e indica la lectura final del odómetro para cerrar el turno.</string>
+    <string name="driver_removed_closed">Turno finalizado</string>
+    <string name="driver_removed_unavailable">No hay ningún turno abierto para este vehículo eliminado.</string>
+    <string name="driver_removed_return">Volver al centro del conductor</string>
+</resources>

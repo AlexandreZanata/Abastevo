@@ -25,9 +25,7 @@ class VehicleAdmissionDaoTest {
             rows[vehicle.id] = vehicle
         }
 
-        override suspend fun deleteById(id: String) {
-            rows.remove(id)
-        }
+        override suspend fun deleteIfUnused(id: String): Int = if (rows.remove(id) == null) 0 else 1
 
         override suspend fun count(): Int = rows.size
     }

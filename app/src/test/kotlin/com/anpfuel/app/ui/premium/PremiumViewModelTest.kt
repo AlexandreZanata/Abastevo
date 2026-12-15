@@ -87,6 +87,10 @@ class PremiumViewModelTest {
         storeOffers = listOf(offer),
         tiers = listOf(PremiumTier("PRO", PremiumSource.PLAY, "2026-11-30T23:59:59Z")),
     )
+    // Only /status adds the store catalog. The signed purchase receipt contains the core status.
+    private val pendingReceipt = buyable.copy(
+        state = PremiumState.PENDING, reason = "access-expired", paymentsConfigured = true, storeOffers = emptyList(),
+    )
     private val store = FakeStore()
     private val gateway = FakeGateway()
     private val submit = SubmitStorePurchaseUseCase(gateway, sessions, StoreOperationIds())
@@ -109,6 +113,18 @@ class PremiumViewModelTest {
         val vm = model()
         vm.refresh()
         advanceUntilIdle()
+        return vm
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.pendingModel(): PremiumViewModel {
+        val vm = buyableModel()
+        vm.subscribe(host, vm.uiState.value.plans.first())
+        advanceUntilIdle()
+        val pending = purchase(StorePurchaseState.PENDING)
+        store.owned = StoreQueryResult.Ok(listOf(pending))
+        store.updates.emit(StorePurchaseUpdate.Purchases(listOf(pending)))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.storePending)
         return vm
     }
 
@@ -348,6 +364,389 @@ class PremiumViewModelTest {
         assertFalse(vm.uiState.value.storePending)
     }
 
+    @Test fun `resume after server activation clears pending despite the cached free status and late callbacks`() = runTest(dispatcher) {
+        val vm = pendingModel()
+        coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", purchased)
+        vm.refresh()
+        advanceUntilIdle()
+        store.updates.emit(StorePurchaseUpdate.Purchases(listOf(purchase(StorePurchaseState.PENDING))))
+        advanceUntilIdle()
+        val state = vm.uiState.value
+        assertEquals(PremiumState.ACTIVE, state.status?.state)
+        assertFalse(state.storePending)
+        assertFalse(state.notice == PremiumNotice.PURCHASE_PENDING)
+        assertTrue(state.plans.isEmpty())
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    private fun assertServerPending(vm: PremiumViewModel) {
+        val state = vm.uiState.value
+        assertEquals(PremiumState.PENDING, state.status?.state)
+        assertEquals(PremiumNotice.PURCHASE_PENDING, state.notice)
+        assertFalse(state.status!!.canUsePaidCapabilities)
+        assertFalse(state.purchaseBusy)
+        assertFalse(state.canRestore)
+        assertTrue(state.plans.isEmpty())
+        assertNull(cache.get("acct", System.currentTimeMillis()))
+    }
+
+    @Test fun `a successful verify response can still be pending until the server grants access without an offer`() =
+        runTest(dispatcher) {
+            val vm = buyableModel()
+            vm.subscribe(host, vm.uiState.value.plans.first())
+            advanceUntilIdle()
+            gateway.answer = { StoreVerification.Verified(pendingReceipt, replayed = false) }
+            store.updates.emit(StorePurchaseUpdate.Purchases(listOf(purchase())))
+            advanceUntilIdle()
+            assertServerPending(vm)
+            assertEquals(StorePurchaseKind.VERIFY, gateway.calls.single().kind)
+
+            coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", purchased.copy(storeOffers = emptyList()))
+            vm.refresh()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.status!!.canUsePaidCapabilities)
+            assertFalse(vm.uiState.value.storePending)
+            assertFalse(vm.uiState.value.notice == PremiumNotice.PURCHASE_PENDING)
+            assertTrue(vm.uiState.value.plans.isEmpty())
+        }
+
+    @Test fun `a pending restore receipt stays blocked until both an eligible status and empty Play return`() = runTest(dispatcher) {
+        val vm = buyableModel()
+        store.owned = StoreQueryResult.Ok(listOf(purchase(acknowledged = true)))
+        gateway.answer = { StoreVerification.Verified(pendingReceipt, replayed = false) }
+        vm.restore()
+        advanceUntilIdle()
+        assertServerPending(vm)
+        assertEquals(StorePurchaseKind.RESTORE, gateway.calls.single().kind)
+        vm.refresh()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.storePending)
+        store.owned = StoreQueryResult.Ok(emptyList())
+        vm.refresh()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.storePending)
+        assertEquals(PurchaseEligibility.AVAILABLE, vm.uiState.value.eligibility)
+        assertTrue(vm.uiState.value.plans.isNotEmpty())
+    }
+
+    @Test fun `a pending status without an offer replaces an old success and does not pin the display cache`() = runTest(dispatcher) {
+        val vm = buyableModel()
+        vm.subscribe(host, vm.uiState.value.plans.first())
+        advanceUntilIdle()
+        gateway.answer = { StoreVerification.Verified(purchased, replayed = false) }
+        store.updates.emit(StorePurchaseUpdate.Purchases(listOf(purchase())))
+        advanceUntilIdle()
+        assertEquals(PremiumNotice.PURCHASE_VERIFIED, vm.uiState.value.notice)
+        coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", pendingReceipt)
+        vm.forceRefresh()
+        advanceUntilIdle()
+        assertServerPending(vm)
+        coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", buyable)
+        vm.refresh()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.storePending)
+        assertEquals(PurchaseEligibility.AVAILABLE, vm.uiState.value.eligibility)
+        assertFalse(vm.uiState.value.notice == PremiumNotice.PURCHASE_PENDING)
+    }
+
+    @Test fun `pending verification after offline status can recover even without a previous catalog`() = runTest(dispatcher) {
+        every { sessions.load() } returns session
+        coEvery { useCase.invoke() } throws PremiumStatusException.Unavailable("offline")
+        val vm = model()
+        vm.refresh()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.status)
+        coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", buyable)
+        store.owned = StoreQueryResult.Ok(listOf(purchase()))
+        gateway.answer = { StoreVerification.Verified(pendingReceipt, replayed = true) }
+        vm.retryVerification()
+        advanceUntilIdle()
+        assertServerPending(vm)
+        store.owned = StoreQueryResult.Unavailable
+        vm.refresh()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.storePending)
+        store.owned = StoreQueryResult.Ok(emptyList())
+        vm.refresh()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.storePending)
+        assertTrue(vm.uiState.value.plans.isNotEmpty())
+        assertFalse(vm.uiState.value.status!!.canUsePaidCapabilities)
+    }
+
+    @Test fun `empty restore unlocks a cancelled pending payment only after fresh server confirmation`() = runTest(dispatcher) {
+        val vm = pendingModel()
+        val plan = vm.uiState.value.plans.first()
+        val statusGate = CompletableDeferred<Unit>()
+        coEvery { useCase.invoke() } coAnswers {
+            statusGate.await()
+            PremiumStatusSnapshot("acct", buyable)
+        }
+        store.owned = StoreQueryResult.Ok(emptyList())
+        vm.restore()
+        advanceUntilIdle()
+        vm.subscribe(host, plan)
+        advanceUntilIdle()
+        assertEquals(1, store.launches.size)
+        assertTrue(vm.uiState.value.storePending)
+        statusGate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.storePending)
+        assertFalse(vm.uiState.value.status!!.canUsePaidCapabilities)
+        vm.subscribe(host, vm.uiState.value.plans.first())
+        advanceUntilIdle()
+        assertEquals(2, store.launches.size)
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test fun `a fresh free status alone never unlocks a pending or ambiguous store purchase`() = runTest(dispatcher) {
+        val vm = pendingModel()
+        val plan = vm.uiState.value.plans.first()
+        for (owned in listOf(
+            StoreQueryResult.Ok(listOf(purchase(StorePurchaseState.PENDING))),
+            StoreQueryResult.Ok(listOf(purchase(StorePurchaseState.UNSPECIFIED))),
+            StoreQueryResult.Ok(listOf(purchase(acknowledged = true))),
+            StoreQueryResult.Ok(listOf(purchase().copy(accountBinding = "b".repeat(64)))),
+            StoreQueryResult.Unavailable,
+        )) {
+            store.owned = owned
+            vm.forceRefresh()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.storePending)
+            vm.subscribe(host, plan)
+            advanceUntilIdle()
+        }
+        assertEquals(1, store.launches.size)
+        assertTrue(gateway.calls.isEmpty())
+        store.owned = StoreQueryResult.Ok(emptyList())
+        vm.forceRefresh()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.storePending)
+        assertFalse(vm.uiState.value.status!!.canUsePaidCapabilities)
+    }
+
+    @Test fun `failed status or unknown server state cannot clear pending even when Play returns nothing`() = runTest(dispatcher) {
+        val vm = pendingModel()
+        val plan = vm.uiState.value.plans.first()
+        store.owned = StoreQueryResult.Ok(emptyList())
+        coEvery { useCase.invoke() } throws PremiumStatusException.Unavailable("offline")
+        vm.restore()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.storePending)
+        assertNull(vm.uiState.value.status)
+        for (serverState in listOf(PremiumState.UNKNOWN, PremiumState.PENDING)) {
+            coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", buyable.copy(state = serverState))
+            vm.forceRefresh()
+            advanceUntilIdle()
+            vm.subscribe(host, plan)
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.status!!.canUsePaidCapabilities)
+        }
+        assertEquals(1, store.launches.size)
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test fun `late empty Play query cannot undo a newer verified purchase`() = runTest(dispatcher) {
+        val vm = pendingModel()
+        val gate = CompletableDeferred<Unit>()
+        store.owned = StoreQueryResult.Ok(emptyList())
+        store.beforeOwned = { gate.await() }
+        val queries = store.ownedQueries
+        vm.forceRefresh()
+        advanceUntilIdle()
+        assertTrue(store.ownedQueries > queries)
+        gateway.answer = { StoreVerification.Verified(purchased, replayed = false) }
+        store.updates.emit(StorePurchaseUpdate.Purchases(listOf(purchase())))
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(PremiumState.ACTIVE, vm.uiState.value.status?.state)
+        assertEquals(PremiumNotice.PURCHASE_VERIFIED, vm.uiState.value.notice)
+        assertFalse(vm.uiState.value.storePending)
+        assertTrue(vm.uiState.value.plans.isEmpty())
+    }
+
+    @Test fun `restoring an empty store during an account switch cannot publish the old result`() = runTest(dispatcher) {
+        val vm = pendingModel()
+        val gate = CompletableDeferred<Unit>()
+        store.owned = StoreQueryResult.Ok(emptyList())
+        store.beforeOwned = { gate.await() }
+        vm.restore()
+        advanceUntilIdle()
+        every { sessions.load() } returns null
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.signedOut)
+        assertNull(vm.uiState.value.status)
+        assertNull(vm.uiState.value.notice)
+        assertTrue(vm.uiState.value.plans.isEmpty())
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test fun `recreated screen checks Play before checkout and never buys over a pending subscription`() = runTest(dispatcher) {
+        pendingModel()
+        val reopened = model()
+        reopened.refresh()
+        advanceUntilIdle()
+        reopened.subscribe(host, store.launches.first().first)
+        advanceUntilIdle()
+        assertTrue(reopened.uiState.value.storePending)
+        assertFalse(reopened.uiState.value.status!!.canUsePaidCapabilities)
+        assertEquals(1, store.launches.size)
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test fun `pending found before checkout can finish without reopening Premium`() = runTest(dispatcher) {
+        verifyRecoveredPayment(restore = false)
+    }
+
+    @Test fun `pending found during restore can finish without reopening Premium`() = runTest(dispatcher) {
+        verifyRecoveredPayment(restore = true)
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.verifyRecoveredPayment(restore: Boolean) {
+        val vm = buyableModel()
+        store.owned = StoreQueryResult.Ok(listOf(purchase(StorePurchaseState.PENDING)))
+        if (restore) vm.restore() else vm.subscribe(host, vm.uiState.value.plans.first())
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.storePending)
+        assertTrue(store.launches.isEmpty())
+        gateway.answer = { StoreVerification.Verified(purchased, replayed = false) }
+        val unrelated = listOf(
+            purchase().copy(accountBinding = null),
+            purchase().copy(accountBinding = "b".repeat(64)),
+            purchase().copy(productIds = listOf("other_product")),
+        )
+        store.updates.emit(StorePurchaseUpdate.Purchases(unrelated))
+        advanceUntilIdle()
+        assertTrue(gateway.calls.isEmpty())
+        assertTrue(vm.uiState.value.storePending)
+        store.owned = StoreQueryResult.Ok(listOf(purchase()))
+        store.updates.emit(StorePurchaseUpdate.Purchases(listOf(purchase())))
+        advanceUntilIdle()
+        assertEquals(PremiumNotice.PURCHASE_VERIFIED, vm.uiState.value.notice)
+        assertEquals(PremiumState.ACTIVE, vm.uiState.value.status?.state)
+        assertFalse(vm.uiState.value.storePending)
+        assertEquals(StorePurchaseKind.VERIFY, gateway.calls.single().kind)
+    }
+
+    @Test fun `recovered pending callback never follows an account switch`() = runTest(dispatcher) {
+        val vm = buyableModel()
+        store.owned = StoreQueryResult.Ok(listOf(purchase(StorePurchaseState.PENDING)))
+        vm.restore()
+        advanceUntilIdle()
+        every { sessions.load() } returns null
+        store.updates.emit(StorePurchaseUpdate.Purchases(listOf(purchase())))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.signedOut)
+        assertFalse(vm.uiState.value.storePending)
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test fun `plan order and management link changes cannot strand a cancelled payment`() = runTest(dispatcher) {
+        val vm = pendingModel()
+        store.owned = StoreQueryResult.Ok(emptyList())
+        val product = offer.products.single()
+        val reordered = offer.copy(
+            products = listOf(product.copy(planIds = product.planIds.reversed())),
+            managementUrl = "https://play.google.com/store/account/subscriptions",
+        )
+        for (changed in listOf(
+            offer.copy(accountBinding = "b".repeat(64)),
+            offer.copy(products = listOf(product.copy(productId = "other_product"))),
+        )) {
+            coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", buyable.copy(storeOffers = listOf(changed)))
+            vm.forceRefresh()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.storePending)
+        }
+        coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", buyable.copy(storeOffers = listOf(reordered)))
+        vm.forceRefresh()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.storePending)
+        assertEquals(listOf("yearly", "monthly"), vm.uiState.value.plans.map { it.basePlanId })
+    }
+
+    @Test fun `a purchase outside the current catalog cannot count as an empty Play account`() = runTest(dispatcher) {
+        val vm = pendingModel()
+        store.owned = StoreQueryResult.Ok(listOf(purchase().copy(productIds = listOf("other_product"))))
+        vm.forceRefresh()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.storePending)
+        val reopened = model()
+        reopened.refresh()
+        advanceUntilIdle()
+        reopened.subscribe(host, reopened.uiState.value.plans.first())
+        advanceUntilIdle()
+        assertEquals(1, store.launches.size)
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test fun `a delayed pending restore cannot revive payment after a confirmed activation`() = runTest(dispatcher) {
+        val vm = buyableModel()
+        val gate = CompletableDeferred<Unit>()
+        store.owned = StoreQueryResult.Ok(listOf(purchase(StorePurchaseState.PENDING)))
+        store.beforeOwned = { gate.await() }
+        vm.restore()
+        advanceUntilIdle()
+        assertEquals(PremiumPurchasePhase.RESTORING, vm.uiState.value.purchasePhase)
+        coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", purchased)
+        vm.forceRefresh()
+        advanceUntilIdle()
+        assertEquals(PremiumState.ACTIVE, vm.uiState.value.status?.state)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.purchaseBusy)
+        assertFalse(vm.uiState.value.storePending)
+        assertFalse(vm.uiState.value.notice == PremiumNotice.PURCHASE_PENDING)
+        assertEquals(PremiumState.ACTIVE, vm.uiState.value.status?.state)
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test fun `server activation clears pending without discarding an in-flight verification`() = runTest(dispatcher) {
+        val vm = pendingModel()
+        val gate = CompletableDeferred<Unit>()
+        gateway.answer = {
+            gate.await()
+            StoreVerification.Verified(purchased, replayed = false)
+        }
+        store.updates.emit(StorePurchaseUpdate.Purchases(listOf(purchase())))
+        advanceUntilIdle()
+        coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", purchased)
+        vm.forceRefresh()
+        advanceUntilIdle()
+        val duringVerification = vm.uiState.value
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(PremiumPurchasePhase.VERIFYING, duringVerification.purchasePhase)
+        assertEquals(PremiumState.ACTIVE, duringVerification.status?.state)
+        assertFalse(duringVerification.storePending)
+        assertFalse(duringVerification.notice == PremiumNotice.PURCHASE_PENDING)
+        assertEquals(PremiumNotice.PURCHASE_VERIFIED, vm.uiState.value.notice)
+        assertFalse(vm.uiState.value.purchaseBusy)
+        assertEquals(1, gateway.calls.size)
+    }
+
+    @Test fun `checkout cannot launch if ownership cannot be read or the account switches during the query`() = runTest(dispatcher) {
+        val vm = buyableModel()
+        val plan = vm.uiState.value.plans.first()
+        store.beforeOwned = { throw java.io.IOException("offline") }
+        vm.subscribe(host, plan)
+        advanceUntilIdle()
+        assertTrue(store.launches.isEmpty())
+        assertFalse(vm.uiState.value.purchaseBusy)
+        val gate = CompletableDeferred<Unit>()
+        store.beforeOwned = { gate.await() }
+        vm.subscribe(host, plan)
+        advanceUntilIdle()
+        every { sessions.load() } returns null
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(store.launches.isEmpty())
+        assertTrue(vm.uiState.value.signedOut)
+        assertTrue(gateway.calls.isEmpty())
+    }
+
     @Test fun `user cancel and store errors are recoverable without a grant`() = runTest(dispatcher) {
         val vm = buyableModel()
         vm.subscribe(host, vm.uiState.value.plans.first())
@@ -508,7 +907,7 @@ class PremiumViewModelTest {
 
     private class FakeGateway : StorePurchaseGateway {
         val calls = mutableListOf<Call>()
-        var answer: () -> StoreVerification = { StoreVerification.Unavailable }
+        var answer: suspend () -> StoreVerification = { StoreVerification.Unavailable }
 
         override suspend fun submit(
             kind: StorePurchaseKind,
@@ -526,6 +925,7 @@ class PremiumViewModelTest {
         val updates = MutableSharedFlow<StorePurchaseUpdate>(extraBufferCapacity = 8)
         var details: StoreQueryResult<List<StoreProductDetails>> = CATALOG
         var owned: StoreQueryResult<List<StorePurchase>> = StoreQueryResult.Ok(emptyList())
+        var beforeOwned: suspend () -> Unit = {}
         var launchResult = StoreLaunchResult.LAUNCHED
         val launches = mutableListOf<Pair<StorePlan, String>>()
         var detailQueries = 0
@@ -545,6 +945,7 @@ class PremiumViewModelTest {
 
         override suspend fun ownedSubscriptions(): StoreQueryResult<List<StorePurchase>> {
             ownedQueries++
+            beforeOwned()
             return owned
         }
 

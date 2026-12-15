@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_delete_shift_title">请先结束班次再删除车辆</string>
+    <string name="vehicle_delete_shift_body">车辆和历史记录均已保留。请使用开始班次时的账号结束班次。如果当时使用的是访客模式，请切换回访客模式。</string>
+</resources>

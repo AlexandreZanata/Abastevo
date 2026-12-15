@@ -5,7 +5,7 @@ description: O abastevo é um projeto independente de transparência de preços 
 slug: sobre
 schemaType: AboutPage
 datePublished: 2026-11-14
-dateModified: 2026-11-21
+dateModified: 2026-12-14
 ---
 
 ## O que é o abastevo
@@ -14,7 +14,7 @@ O abastevo é um projeto para dar visibilidade aos preços de combustíveis no B
 
 - **Dados públicos no navegador:** páginas de [preços de referência por estado e cidade](/precos/), [consulta de postos](/consultar/) e [fiscalização](/fiscalizacao/), geradas a partir de dados oficiais publicados pela ANP.
 - **Guias e ferramentas:** [guias sobre combustíveis](/guias/) e [calculadoras gratuitas](/ferramentas/) que explicam como o preço se forma, como escolher o combustível e quais são os seus direitos no posto.
-- **Aplicativo Android em desenvolvimento:** um app para consultar a referência da ANP e, em um bloco separado, observações enviadas pela comunidade. O app ainda não está publicado na Google Play; veja [como usar o aplicativo](/como-usar/).
+- **No aplicativo Android**, consulte os preços de referência da ANP e, em uma seção separada, os preços informados pela comunidade. Veja [como usar o aplicativo](/como-usar/).
 
 ## Independência
 

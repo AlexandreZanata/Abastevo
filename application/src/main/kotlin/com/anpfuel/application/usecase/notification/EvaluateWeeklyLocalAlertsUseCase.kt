@@ -9,6 +9,7 @@ import com.anpfuel.domain.notification.SystemNotificationPoster
 import com.anpfuel.domain.repository.AveragePriceRepository
 import com.anpfuel.domain.repository.PriceTableRepository
 import com.anpfuel.domain.repository.UserPreferencesRepository
+import com.anpfuel.domain.rule.MunicipalitySearchTextNormalizer
 import com.anpfuel.domain.rule.PreviousSurveyWeekRule
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.FuelProduct
@@ -54,6 +55,7 @@ class EvaluateWeeklyLocalAlertsUseCase(
         val state = prefs.preferredState ?: return created
         val municipality = prefs.preferredMunicipality?.trim()?.takeIf { it.isNotEmpty() } ?: return created
         val previous = PreviousSurveyWeekRule.resolvePreviousWeek(newest, imported) ?: return created
+        if (!previous.endDate.isBefore(newest.startDate)) return created
         val dropId = "local.city_average_drop:${state.abbreviation}:${municipality.uppercase()}:${newest.endDate}"
         if (dropId in known) return created
         val drops = NotificationFeedRule.cityAverageDrops(
@@ -61,7 +63,12 @@ class EvaluateWeeklyLocalAlertsUseCase(
             current = cityAverages(state, municipality, newest),
         )
         if (drops.isNotEmpty()) {
-            record(dropId, AppNotificationContent.CityAverageDrop(municipality, state.abbreviation, drops))
+            record(
+                dropId,
+                AppNotificationContent.CityAverageDrop(
+                    municipality, state.abbreviation, drops, previousWeek = previous, currentWeek = newest,
+                ),
+            )
             created++
         }
         return created
@@ -73,12 +80,17 @@ class EvaluateWeeklyLocalAlertsUseCase(
         if (poster.canPost()) poster.postLocal(notification)
     }
 
-    private suspend fun cityAverages(state: BrazilianState, municipality: String, week: SurveyWeek): Map<FuelProduct, Long> =
-        averagePrices.getPricesByMunicipality(state = state, municipality = municipality, surveyWeek = week)
-            .sortedBy { if (it.geographicScope == GeographicScope.MUNICIPALITY) 0 else 1 }
+    private suspend fun cityAverages(state: BrazilianState, municipality: String, week: SurveyWeek): Map<FuelProduct, Long> {
+        val city = MunicipalitySearchTextNormalizer.normalize(municipality)
+        return averagePrices.getPricesByMunicipality(state = state, municipality = municipality, surveyWeek = week)
+            .filter {
+                it.geographicScope == GeographicScope.MUNICIPALITY && it.surveyWeek == week && it.state == state &&
+                    MunicipalitySearchTextNormalizer.normalize(it.municipality) == city
+            }
             .mapNotNull { price -> price.average?.let { price.fuelProduct to it.value.toMilli() } }
             .distinctBy { it.first }
             .toMap()
+    }
 
     private fun BigDecimal.toMilli(): Long = multiply(BigDecimal(1000)).setScale(0, RoundingMode.HALF_UP).toLong()
 }
