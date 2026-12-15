@@ -89,6 +89,11 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
         self.qualityOccurrences = qualityOccurrences
         self.games = games
     }
+
+    /// The vehicle is shared on this device, so a shift of any account, guest or origin keeps it (Android `VehicleDao.deleteIfUnused`).
+    public func hasOpenShift(vehicleId: String) -> Bool {
+        driverShifts.contains { $0.isActive && $0.vehicleId == vehicleId }
+    }
 }
 
 public final class IosLocalStore {

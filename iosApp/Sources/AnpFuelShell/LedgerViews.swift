@@ -130,6 +130,7 @@ struct LedgerHomeView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var page: Page?
     @State private var pendingVehicle: VehicleRecord?
+    @State private var shiftBlocksDeletion = false
     @State private var showPremium = false
     @State private var premiumContext: VehicleEditorContext?
 
@@ -155,7 +156,14 @@ struct LedgerHomeView: View {
                             VehicleCard(
                                 viewModel: viewModel, vehicle: vehicle,
                                 edit: { page = .edit(vehicle.id) }, openRecords: { page = .records(vehicle.id) },
-                                openCharging: { viewModel.activeSheet = .evExplore }, delete: { pendingVehicle = vehicle }
+                                openCharging: { viewModel.activeSheet = .evExplore },
+                                delete: {
+                                    if viewModel.snapshot.hasOpenShift(vehicleId: vehicle.id) {
+                                        shiftBlocksDeletion = true
+                                    } else {
+                                        pendingVehicle = vehicle
+                                    }
+                                }
                             )
                         }
                         if admission != .accept { addingBlocked(admission) }
@@ -214,6 +222,12 @@ struct LedgerHomeView: View {
                 Button(String(localized: "android.action_cancel"), role: .cancel) {}
             } message: { _ in
                 Text(String(localized: "ledger.vehicle_delete_retention"))
+            }
+            .alert(String(localized: "android.vehicle_delete_shift_title"), isPresented: $shiftBlocksDeletion) {
+                Button(String(localized: "android.driver_hub_title")) { viewModel.activeSheet = .driverHub }
+                Button(String(localized: "android.action_back"), role: .cancel) {}
+            } message: {
+                Text(String(localized: "android.vehicle_delete_shift_body"))
             }
         }
     }

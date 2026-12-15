@@ -1334,7 +1334,7 @@ public final class AppStateViewModel: ObservableObject {
 
     public func removeVehicles(_ vehicleIds: Set<String>) {
         var next = snapshot
-        for id in vehicleIds {
+        for id in vehicleIds where !snapshot.hasOpenShift(vehicleId: id) {
             do {
                 try ledger.removeEstimatedEfficiency(for: [id])
                 try vehicleDetails.remove(id: id)
