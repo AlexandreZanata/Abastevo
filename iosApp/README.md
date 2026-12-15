@@ -33,6 +33,8 @@ xcodebuild test -project AnpFuel.xcodeproj -scheme AnpFuel \
 
 The [iOS workflow](../.github/workflows/ios.yml) runs these checks for ready pull requests targeting `main` and pushes to `main` that affect iOS inputs. The project takes the Android municipality catalog and shared fixtures from their repository paths.
 
+`AnpFuelUITests` opens the app in Portuguese and in English with accessibility text and the dark theme, then visits the first run, the four tabs and a few inner screens. CI keeps those screens for seven days in the `ios-screens` artifact of the iOS run. Look at them when a change affects a view.
+
 ## Running on a simulator or device
 
 1. In Xcode, choose the `AnpFuel` scheme and an iPhone or iPad simulator, then press Run. A fresh install uses `https://abastevo.com.br`. The app reopens the last selected environment. Change it in Settings while signed out with no retained account key.

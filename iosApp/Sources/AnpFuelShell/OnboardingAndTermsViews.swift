@@ -27,6 +27,7 @@ public struct TermsGateView: View {
                 .padding(20)
             }
             .navigationTitle(String(localized: "onboarding.terms_navigation"))
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 

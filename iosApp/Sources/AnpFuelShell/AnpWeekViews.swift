@@ -7,15 +7,18 @@ struct AnpCityAverageCard: View {
     @ObservedObject var anp: AnpSurveyModel
     let metric: ExplorePriceMetric
     @State private var stationProduct: FuelProduct?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var alertMessage: String?
 
     var body: some View {
+        let heading = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         EnergiaCard {
-            HStack(alignment: .firstTextBaseline) {
+            heading {
                 SourceTrustBadge(isOfficial: true, label: "ANP")
                 Text(String(localized: "anp.week.official_title"))
                     .font(.subheadline.bold())
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Button {
                     app.activeSheet = .weekPicker
                 } label: {
