@@ -130,7 +130,8 @@ fun CaptureScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val target by viewModel.target.collectAsStateWithLifecycle()
     val targetInvalid by viewModel.targetInvalid.collectAsStateWithLifecycle()
-    val pickedStationId by viewModel.pickedStationId.collectAsStateWithLifecycle()
+    val selectedStation by viewModel.selectedNominalStation.collectAsStateWithLifecycle()
+    val stationCity by viewModel.stationCity.collectAsStateWithLifecycle()
     val photoId by viewModel.photoId.collectAsStateWithLifecycle()
     val photoRefused by viewModel.photoRefused.collectAsStateWithLifecycle()
     val fuelAmounts by viewModel.fuelAmounts.collectAsStateWithLifecycle()
@@ -248,7 +249,7 @@ fun CaptureScreen(
                     .verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                target?.let {
+                target?.takeIf { selectedStation == null }?.let {
                     Text(
                         text = stringResource(
                             R.string.capture_target_label,
@@ -295,6 +296,27 @@ fun CaptureScreen(
                             NominalStationPicker(viewModel, requestCamera, onChooseCity, useMyLocation)
 
                         } else {
+                            selectedStation?.let { station ->
+                                Text(station.displayName, style = MaterialTheme.typography.titleMedium)
+                                stationCity?.takeIf { it.code == station.municipalityCode &&
+                                    it.state.abbreviation.equals(station.state, ignoreCase = true)
+                                }?.let { Text("${it.name} · ${it.state.abbreviation}") }
+                                Text(station.choiceAddress(), style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (submit !is CaptureOcrViewModel.SubmitState.Queued &&
+                                submit !is CaptureOcrViewModel.SubmitState.Sent &&
+                                submit !is CaptureOcrViewModel.SubmitState.Partial
+                            ) {
+                                OutlinedButton(
+                                    enabled = !processing && !gateBusy && submit !is CaptureOcrViewModel.SubmitState.Submitting,
+                                    onClick = {
+                                        if (viewModel.discardReviewForStationChange()) {
+                                            scope.launch { withContext(Dispatchers.IO) { files.delete(photoUri) } }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text(stringResource(R.string.capture_discard_change_station)) }
+                            }
                             PhotoReviewContent(
                                 photoUri = photoUri,
                                 fuelAmounts = fuelAmounts,
@@ -795,7 +817,7 @@ private fun NominalStationPicker(
             if (suggestion != null) NearYouLabel(suggestion.distanceMeters)
             StationOptionCard(
                 name = current.displayName,
-                address = current.addressLine.ifBlank { current.cnpjNormalized.orEmpty() },
+                address = current.choiceAddress(),
                 selected = true,
                 enabled = !busy,
                 onClick = viewModel::changeNominalStation,
@@ -832,9 +854,12 @@ private fun NominalStationPicker(
                 Text(stringResource(R.string.capture_search_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             stations.forEach { station ->
+                (assist as? StationLocationAssist.Choices)?.nearby
+                    ?.firstOrNull { it.station.stationId == station.stationId }
+                    ?.let { NearYouLabel(it.distanceMeters) }
                 StationOptionCard(
                     name = station.displayName,
-                    address = station.addressLine.ifBlank { station.cnpjNormalized.orEmpty() },
+                    address = station.choiceAddress(),
                     selected = false,
                     enabled = !busy,
                     onClick = { viewModel.selectStation(station.stationId) },
@@ -844,6 +869,9 @@ private fun NominalStationPicker(
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
+
+private fun com.anpfuel.domain.discovery.ServerStation.choiceAddress(): String =
+    listOfNotNull(addressLine.ifBlank { null }, secondaryLegalName, cnpjNormalized).joinToString(" · ")
 
 /** "Near you · 40 m" above a station pre-selected from the device fix. */
 @Composable
@@ -895,6 +923,11 @@ private fun LocationAssistNotice(assist: StationLocationAssist, enabled: Boolean
             action = stringResource(R.string.action_retry),
             enabled = enabled,
             onAction = onUseMyLocation,
+        )
+        is StationLocationAssist.Choices -> Text(
+            text = stringResource(R.string.capture_verify_station_city),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.liveRegionSemantics(),
         )
         StationLocationAssist.NoneNearby -> Text(
             text = stringResource(R.string.capture_no_station_nearby),
@@ -997,8 +1030,6 @@ private fun StationOptionCard(
                         address,
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

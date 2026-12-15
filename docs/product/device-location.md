@@ -12,10 +12,19 @@ selection always stays available and wins.
   granted. Denial keeps the manual flow and offers "Use my location" to ask
   again. A target passed by a station page is never replaced.
 - With a fix, the app makes one anonymous `GET /v1/stations/nearby` read
-  (15 km radius, 10 stations). The nearest station with a real map pin
-  (`reviewed`, `osm-mapped`, `anp-reported` or `address-point`; never
-  `unknown` or `city-centroid`) no farther than 250 m is pre-selected and
-  labelled with its distance.
+  (15 km radius, 10 stations). For a photo, suggest one pinned station only
+  if its distance plus reported horizontal uncertainty fits within 250 m,
+  it is the sole plausible UUID, and the catalog municipality and UF agree.
+  Another pin whose uncertainty interval reaches the radius counts as an
+  alternative. At a border or with a conflicting manual choice, keep the
+  manual city. List matching candidates for explicit selection. Choose
+  another city to see its stations. Accent-insensitive names aid search but
+  never merge branches or override UUIDs. No text is inferred from a photo
+  to establish station identity.
+- BUC-LOC-PHOTO: Before sending, review the station and address alongside
+  the editable prices. Switching stations discards the unsubmitted photo
+  and starts a new capture authorization. A photo cannot be reassigned to
+  another UUID. Submission always needs the driver’s explicit action.
 - Below it, "Not this station? Choose manually" clears the suggestion and
   returns to the manual list; the picker does not suggest again during that
   visit. A station the contributor already picked is never overridden.
@@ -41,8 +50,8 @@ the explicit "use my location" action in onboarding and the city picker.
 - A snackbar names the new city with Undo. Undo restores the previous city and
   stops following until the app process ends. Picking a municipality by hand in
   the city picker also stops following until the app process ends; the
-  contribution picker then still lists the stations where the device is, but
-  leaves the preferred city alone.
+  contribution picker leaves the preferred city alone and asks for a
+  manual choice when a nearby pin conflicts with it.
 - The contribution picker applies the same follow, so its station list and
   Explorar switch to the same city together.
 - Selecting a city still needs imported ANP data (BR-006). Any failure (no

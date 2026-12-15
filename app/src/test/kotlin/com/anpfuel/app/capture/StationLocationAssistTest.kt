@@ -47,6 +47,9 @@ class StationLocationAssistTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val fix = DeviceLocation.of(-12.55, -55.72)
+    private val captureFix = com.anpfuel.application.port.CaptureFix(
+        fix.latitude, fix.longitude, 10.0, 1L, true, true, false,
+    )
     private val home = FeedCity("5103403", BrazilianState.MATO_GROSSO, "CUIABA")
     private val there = FeedCity("5107925", BrazilianState.MATO_GROSSO, "SORRISO")
     private val follow = mockk<FollowDeviceCityUseCase>()
@@ -58,7 +61,7 @@ class StationLocationAssistTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         every { locations.hasLocationPermission() } returns true
-        coEvery { locations.getCurrentLocation(any()) } returns fix
+        coEvery { locations.getFreshCaptureFix() } returns captureFix
         coEvery { gateway.search(any(), any(), any()) } returns ServerStationPage(listOf(station(9, "Listed")), null)
         coEvery { follow.follow(any()) } returns CityFollowOutcome.AlreadyThere
         coEvery { gateway.detail(any()) } answers { station(5) }
@@ -212,14 +215,14 @@ class StationLocationAssistTest {
 
     @Test
     fun `no fix or a failed lookup is reported as unavailable`() = runTest(dispatcher) {
-        coEvery { locations.getCurrentLocation(any()) } returns null
+        coEvery { locations.getFreshCaptureFix() } returns null
         val vm = viewModel()
         vm.loadStationSearch()
         idle()
         vm.beginLocationAssist()
         awaitAssist(vm) { it == StationLocationAssist.Unavailable }
 
-        coEvery { locations.getCurrentLocation(any()) } returns fix
+        coEvery { locations.getFreshCaptureFix() } returns captureFix
         coEvery { follow.surroundings(fix) } returns null
         vm.locateNearestStation()
         awaitAssist(vm) { it == StationLocationAssist.Unavailable }
@@ -251,7 +254,7 @@ class StationLocationAssistTest {
         vm.loadStationSearch()
 
         assertEquals(LocationAssistStart.SKIPPED, vm.beginLocationAssist())
-        coVerify(exactly = 0) { locations.getCurrentLocation(any()) }
+        coVerify(exactly = 0) { locations.getFreshCaptureFix() }
     }
 
     @Test
@@ -283,6 +286,43 @@ class StationLocationAssistTest {
         awaitAssist(vm) { it == StationLocationAssist.NoneNearby }
 
         assertEquals(there, vm.stationCity.value)
+        coVerify(exactly = 0) { follow.follow(any()) }
+    }
+
+    @Test
+    fun `multiple nearby branches wait for a manual choice and cannot be swapped during review`() = runTest(dispatcher) {
+        val stations = listOf(station(1, "Posto São João"), station(2, "Posto Sao Joao II"))
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(
+            stations.map { NearbyServerStation(it, 30.0) }, home,
+        )
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Choices }
+        assertNull(vm.pickedStationId.value)
+        vm.selectStation(stations.last().stationId)
+        vm.rememberReviewUri("private-test")
+        vm.selectStation(stations.first().stationId)
+        assertEquals(stations.last().stationId, vm.pickedStationId.value)
+        assertEquals(true, vm.discardReviewForStationChange())
+        assertNull(vm.pickedStationId.value)
+        assertNull(vm.reviewUri.value)
+    }
+
+    @Test
+    fun `a conflicting manually chosen city blocks automatic station selection`() = runTest(dispatcher) {
+        gate.suppressForSession()
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(
+            listOf(NearbyServerStation(station(2, code = there.code), 10.0)), there,
+        )
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Choices }
+        assertNull(vm.pickedStationId.value)
+        assertEquals(home, vm.stationCity.value)
         coVerify(exactly = 0) { follow.follow(any()) }
     }
 }
