@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -351,7 +352,7 @@ private fun AccessCard(
         DriverHubAccess.VERIFIED -> Triple(R.string.driver_hub_status_verified_title, R.string.driver_hub_status_verified_body, Icons.Default.CheckCircle)
         DriverHubAccess.OFFLINE -> Triple(R.string.driver_hub_status_offline_title, R.string.driver_hub_status_offline_body, Icons.Default.CloudOff)
         DriverHubAccess.LAPSED -> Triple(R.string.driver_hub_status_lapsed_title, R.string.driver_hub_status_lapsed_body, Icons.Default.Lock)
-        DriverHubAccess.SIGNED_OUT -> Triple(R.string.driver_hub_status_signed_out_title, R.string.driver_hub_status_signed_out_body, Icons.Default.Lock)
+        DriverHubAccess.SIGNED_OUT -> Triple(R.string.driver_hub_status_signed_out_title, R.string.driver_hub_status_signed_out_body, Icons.Default.Person)
         DriverHubAccess.UNAVAILABLE -> Triple(R.string.driver_hub_status_unavailable_title, R.string.driver_hub_status_unavailable_body, Icons.Default.ErrorOutline)
     }
     val surface = if (state.access == DriverHubAccess.VERIFIED) {

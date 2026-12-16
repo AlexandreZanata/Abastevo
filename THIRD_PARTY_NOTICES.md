@@ -26,6 +26,10 @@ sources, dependencies, fonts and other third-party material.
   governed by the [Android Software Development Kit License](https://developer.android.com/studio/terms.html);
   its bundled `third_party_licenses.txt` covers its own dependencies. Review:
   [Premium area](docs/android/premium-area.md#dependency-review-google-play-billing-library).
+- Google Play In-App Review (`com.google.android.play:review` 2.0.2 and its
+  `core-common`) is governed by the [Play Core Software Development Kit Terms of Service](https://developer.android.com/guide/playcore/license);
+  its bundled `third_party_licenses.txt` covers its own dependencies. Review:
+  [Google Play rating card](docs/android/play-rating.md#dependency-review-play-in-app-review).
 - AndroidX Credential Manager and its Play services bridge use Apache 2.0.
   The Google ID SDK uses the Android Software Development Kit License.
   Review: [Android sign-in](docs/android/sign-in.md#dependency-review).

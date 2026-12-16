@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="monthly_missing_records">この期間に給油・充電の記録がありません</string>
+    <string name="monthly_missing_full_tank">満タン給油を2回記録してください</string>
+    <string name="monthly_missing_odometer">すべての記録に走行距離を入力してください</string>
+    <string name="monthly_missing_distance">現在の走行距離で次の給油か充電を記録してください</string>
+    <string name="monthly_missing_fill_gap">この期間に記録されていない給油があります</string>
+    <string name="monthly_missing_odometer_reset">この期間に走行距離計が交換またはリセットされました</string>
+    <string name="monthly_missing_mixed">この期間に複数の燃料またはエネルギーが含まれています</string>
+    <string name="monthly_missing_cng">CNGにはまだ対応していません</string>
+    <string name="monthly_missing_charge_energy">すべての充電に電力量を入力してください</string>
+    <string name="monthly_missing_battery_level">充電時のバッテリー残量を確認してください</string>
+    <string name="monthly_missing_earlier">今月より前のデータが不足しています</string>
+    <string name="monthly_missing_current">今月のデータが不足しています</string>
+    <string name="monthly_missing_values">記録した値を確認してください</string>
+</resources>

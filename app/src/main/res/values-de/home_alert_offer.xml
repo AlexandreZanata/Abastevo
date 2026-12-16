@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_alert_offer_title">Möchtest du wissen, wenn es in %1$s günstiger wird?</string>
+    <string name="home_alert_offer_later">Nicht jetzt</string>
+</resources>

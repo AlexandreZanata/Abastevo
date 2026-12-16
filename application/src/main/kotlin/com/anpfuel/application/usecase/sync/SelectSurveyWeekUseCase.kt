@@ -26,9 +26,7 @@ class SelectSurveyWeekUseCase(
         surveyWeek: SurveyWeek,
         selectionMode: SurveyWeekSelectionMode,
     ): SelectSurveyWeekResult {
-        val currentPreferences = userPreferencesRepository.getPreferences()
-        val updatedPreferences = currentPreferences.copy(activeSurveyWeek = surveyWeek)
-        userPreferencesRepository.savePreferences(updatedPreferences)
+        val updatedPreferences = userPreferencesRepository.selectSurveyWeek(surveyWeek)
 
         val surveyWeekSelected = SurveyWeekSelected.create(
             payload = SurveyWeekSelected.Payload(

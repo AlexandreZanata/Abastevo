@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.anpfuel.application.error.AppError
 import com.anpfuel.application.usecase.onboarding.CompleteOnboardingResult
 import com.anpfuel.application.usecase.onboarding.CompleteOnboardingUseCase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogOutcome
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogUseCase
 import com.anpfuel.application.usecase.sync.DownloadSurveyWeekResult
@@ -19,6 +20,7 @@ import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -186,6 +188,23 @@ class WeekPickerFirstSurveyTest {
             assertNull(vm.uiState.value.syncError)
             assertNull(vm.uiState.value.pendingWeekSelection)
         }
+    }
+
+    @Test
+    fun aWeekChosenHereEndsTheFirstDownloadButDownloadingAnotherWeekDoesNot() = runTest(dispatcher) {
+        coEvery { download(older) } returns DownloadSurveyWeekResult.Success(cached)
+        coEvery { complete.completeAfterSync(cached, older.surveyWeek) } returns CompleteOnboardingResult.Completed
+        val firstSurvey = mockk<FirstSurveyDownload>(relaxUnitFun = true)
+        val vm = WeekPickerViewModel(
+            discover, select, download, downloaded, completeOnboardingUseCase = complete, firstSurvey = firstSurvey,
+        )
+        advanceUntilIdle()
+        vm.downloadWeek(older)
+        advanceUntilIdle()
+        verify(exactly = 0) { firstSurvey.cancel() }
+        vm.onWeekRowTapped(older)
+        advanceUntilIdle()
+        verify(exactly = 1) { firstSurvey.cancel() }
     }
 
     @Test

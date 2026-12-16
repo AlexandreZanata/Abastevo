@@ -116,8 +116,8 @@
     <string name="monthly_estimated">Geschätzte Effizienz: %1$s km/L</string>
     <string name="monthly_comparison">vs. Vormonat: %1$s%%</string>
     <string name="monthly_comparison_unknown">Vergleich nicht verfügbar: %1$s</string>
-    <string name="monthly_window">Fenster: %1$d Einträge, %2$d Füllungen, %3$d m gemeinsame Strecke</string>
-    <string name="monthly_window_unknown">Basis nicht verfügbar: %1$s</string>
+    <string name="monthly_window">Einträge: %1$d · Tankfüllungen: %2$d · Strecke: %3$s km</string>
+    <string name="monthly_window_unknown">Verbrauch nicht verfügbar: %1$s</string>
     <string name="monthly_export">CSV exportieren</string>
     <string name="monthly_export_subject">Monatsindikatoren</string>
     <string name="monthly_export_title">Monatsindikatoren teilen</string>
@@ -286,7 +286,7 @@
     <string name="onboarding_body_anp_source">Offizielle wöchentliche Kraftstoffpreise der ANP (Nationale Agentur für Erdöl, Erdgas und Biokraftstoffe Brasiliens).</string>
     <string name="onboarding_title_offline">Funktioniert offline</string>
     <string name="onboarding_body_offline">Nach der ersten Synchronisierung können Sie Durchschnittspreise ohne Internetverbindung einsehen.</string>
-    <string name="onboarding_title_ready">Erhebungswoche wählen</string>
+    <string name="onboarding_title_ready">Bereit zum Vergleichen</string>
     <string name="onboarding_body_ready">Wählen Sie, welche ANP-Erhebungswoche heruntergeladen werden soll. Sie können überspringen und später von der Startseite synchronisieren.</string>
     <string name="onboarding_action_get_started">Loslegen</string>
     <string name="onboarding_action_sync_now">Jetzt synchronisieren</string>
@@ -410,7 +410,7 @@
     <string name="location_municipality_label">Gemeinden in %1$s</string>
     <string name="location_empty_state">Keine Gemeinden mit Preisdaten für diesen Bundesstaat. Synchronisieren Sie ANP-Tabellen oder wählen Sie einen anderen Bundesstaat.</string>
     <string name="location_current_selection">Aktuell: %1$s (%2$s)</string>
-    <string name="location_search_state_hint">Bundesstaat suchen</string>
+    <string name="location_search_state_hint">Stadt oder Bundesstaat suchen</string>
     <string name="location_search_municipality_hint">Gemeinde suchen</string>
     <string name="location_search_no_matches">Keine Treffer gefunden.</string>
     <string name="location_no_data_this_week">Keine Preisdaten für diese Woche</string>
@@ -1145,7 +1145,7 @@
     <string name="premium_manage_in_store">Im Store verwalten</string>
     <string name="premium_store_failed">Der Store konnte nicht geöffnet werden. Erneut versuchen.</string>
     <string name="premium_signed_out_title">Melden Sie sich an, um Premium zu sehen</string>
-    <string name="premium_signed_out_message">Der Premium-Status wird nur für das angemeldete Konto angezeigt.</string>
+    <string name="premium_signed_out_message">Premium gehört zu Ihrem Abastevo-Konto, das kostenlos ist. Melden Sie sich an oder erstellen Sie eines, um fortzufahren.</string>
     <string name="premium_loading">Premium-Status wird geprüft…</string>
     <string name="premium_status_none">Kein Premium-Tarif</string>
     <string name="premium_status_hold">Premium ausgesetzt</string>
@@ -1295,8 +1295,8 @@
     <string name="driver_hub_status_offline_body">Ihre lokalen Daten stehen weiterhin zum Lesen, Korrigieren und Exportieren zur Verfügung. Versuchen Sie es erneut, sobald eine Netzwerkverbindung besteht.</string>
     <string name="driver_hub_status_lapsed_title">Abonnement nicht aktiv</string>
     <string name="driver_hub_status_lapsed_body">Das erste Fahrzeug ist kostenlos. Mit Premium kannst du die Kosten für bis zu 3 Fahrzeuge auf diesem Gerät verfolgen.</string>
-    <string name="driver_hub_status_signed_out_title">Melden Sie sich an, um die Zentrale zu öffnen</string>
-    <string name="driver_hub_status_signed_out_body">Melde dich an, um dein Abo zu prüfen und die Einträge in deinem Konto zu sehen.</string>
+    <string name="driver_hub_status_signed_out_title">Die Zentrale funktioniert ohne Konto</string>
+    <string name="driver_hub_status_signed_out_body">Deine Einträge werden auf diesem Gerät gespeichert. Melde dich an, um dein Abo zu prüfen und die Einträge in deinem Konto zu sehen.</string>
     <string name="driver_hub_status_unavailable_title">Überprüfung nicht verfügbar</string>
     <string name="driver_hub_status_unavailable_body">Der Zugang konnte gerade nicht bestätigt werden. Ihre lokalen Daten bleiben erhalten; versuchen Sie es erneut.</string>
     <string name="driver_hub_retry">Erneut versuchen</string>

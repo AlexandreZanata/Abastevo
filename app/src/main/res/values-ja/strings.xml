@@ -116,8 +116,8 @@
     <string name="monthly_estimated">推定燃費: %1$s km/L</string>
     <string name="monthly_comparison">前月比: %1$s%%</string>
     <string name="monthly_comparison_unknown">比較不可: %1$s</string>
-    <string name="monthly_window">ウィンドウ: %1$d件、%2$d回給油、共有距離%3$dm</string>
-    <string name="monthly_window_unknown">基準不明: %1$s</string>
+    <string name="monthly_window">記録: %1$d件 · 給油: %2$d回 · 距離: %3$s km</string>
+    <string name="monthly_window_unknown">燃費を計算できません: %1$s</string>
     <string name="monthly_export">CSVを出力</string>
     <string name="monthly_export_subject">月次指標</string>
     <string name="monthly_export_title">月次指標を共有</string>
@@ -286,7 +286,7 @@
     <string name="onboarding_body_anp_source">ANP（ブラジル石油・天然ガス・バイオ燃料庁）の公式週次燃料価格。</string>
     <string name="onboarding_title_offline">オフラインで利用可能</string>
     <string name="onboarding_body_offline">初回同期後は、インターネット接続なしで平均価格を閲覧できます。</string>
-    <string name="onboarding_title_ready">調査週を選択</string>
+    <string name="onboarding_title_ready">比較の準備ができました</string>
     <string name="onboarding_body_ready">ダウンロードするANP調査週を選択してください。スキップして、後でホームから同期することもできます。</string>
     <string name="onboarding_action_get_started">始める</string>
     <string name="onboarding_action_sync_now">今すぐ同期</string>
@@ -410,7 +410,7 @@
     <string name="location_municipality_label">%1$sの自治体</string>
     <string name="location_empty_state">この州に価格データのある自治体はありません。ANPテーブルを同期するか、別の州を選択してください。</string>
     <string name="location_current_selection">現在：%1$s（%2$s）</string>
-    <string name="location_search_state_hint">州を検索</string>
+    <string name="location_search_state_hint">都市または州を検索</string>
     <string name="location_search_municipality_hint">自治体を検索</string>
     <string name="location_search_no_matches">一致するものが見つかりませんでした。</string>
     <string name="location_no_data_this_week">今週の価格データなし</string>
@@ -1145,7 +1145,7 @@
     <string name="premium_manage_in_store">ストアで管理</string>
     <string name="premium_store_failed">ストアを開けませんでした。もう一度お試しください。</string>
     <string name="premium_signed_out_title">Premium を表示するにはサインインしてください</string>
-    <string name="premium_signed_out_message">Premium のステータスはサインイン中のアカウントにのみ表示されます。</string>
+    <string name="premium_signed_out_message">Premium は無料の Abastevo アカウントに紐づきます。続けるには、サインインするかアカウントを作成してください。</string>
     <string name="premium_loading">Premium のステータスを確認しています…</string>
     <string name="premium_status_none">Premium プランなし</string>
     <string name="premium_status_hold">Premium 保留中</string>
@@ -1295,8 +1295,8 @@
     <string name="driver_hub_status_offline_body">ローカルデータの閲覧、修正、エクスポートは引き続き可能です。接続後にもう一度お試しください。</string>
     <string name="driver_hub_status_lapsed_title">サブスクリプションが有効ではありません</string>
     <string name="driver_hub_status_lapsed_body">1台目は無料です。Premium では、この端末で最大3台の車両の費用を管理できます。</string>
-    <string name="driver_hub_status_signed_out_title">センターを開くにはログインしてください</string>
-    <string name="driver_hub_status_signed_out_body">ログインして、定期購入の状況とアカウントの記録を確認できます。</string>
+    <string name="driver_hub_status_signed_out_title">センターはアカウントなしで使えます</string>
+    <string name="driver_hub_status_signed_out_body">記録はこの端末に保存されます。ログインすると、定期購入の状況とアカウントの記録を確認できます。</string>
     <string name="driver_hub_status_unavailable_title">確認を利用できません</string>
     <string name="driver_hub_status_unavailable_body">現在アクセスを確認できません。ローカルデータは保持されています。もう一度お試しください。</string>
     <string name="driver_hub_retry">もう一度試す</string>

@@ -9,7 +9,14 @@ import com.anpfuel.application.usecase.location.LocationSurveyWeekRequiredExcept
 import com.anpfuel.application.usecase.location.PreferredLocation
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
+import com.anpfuel.application.usecase.location.SearchMunicipalityOutcome
+import com.anpfuel.application.usecase.location.SearchMunicipalityUseCase
 import com.anpfuel.application.usecase.location.SelectLocationUseCase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
+import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyState
+import com.anpfuel.domain.model.MunicipalitySearchResult
+import com.anpfuel.domain.rule.MinimumSearchLengthRule
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DeviceLocation
 import com.anpfuel.domain.valueobject.SurveyWeek
@@ -18,6 +25,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +49,9 @@ data class LocationPickerUiState(
     val municipalities: List<CatalogMunicipalityItem> = emptyList(),
     val stateSearchQuery: String = "",
     val municipalitySearchQuery: String = "",
+    /** UC-004: cities anywhere in Brazil that match what was typed in the first field. */
+    val cityMatches: List<MunicipalitySearchResult> = emptyList(),
+    val isSearchingCities: Boolean = false,
     val preferredLocation: PreferredLocation? = null,
     val isSaving: Boolean = false,
     val isResolvingLocation: Boolean = false,
@@ -48,6 +59,10 @@ data class LocationPickerUiState(
     val errorMessage: String? = null,
     val surveyWeek: SurveyWeek? = null,
     val municipalityAwaitingWeek: String? = null,
+    /** B-BR-FIRST-01: the first survey, downloading while the driver looks for the city. */
+    val firstSurvey: FirstSurveyState = FirstSurveyState(),
+    /** A city or device position already given; it is saved as soon as that survey is ready. */
+    val isAwaitingFirstSurvey: Boolean = false,
 ) {
     val municipalitiesEmpty: Boolean
         get() = step is LocationPickerStep.MunicipalityList && municipalities.isEmpty() && !isLoading
@@ -63,6 +78,8 @@ class LocationPickerViewModel @Inject constructor(
     private val resolveDeviceLocationUseCase: ResolveDeviceLocationUseCase,
     private val locationPermissionHandler: LocationPermissionHandler,
     private val cityFollowGate: DeviceCityFollowGate? = null,
+    private val firstSurvey: FirstSurveyDownload? = null,
+    private val searchMunicipality: SearchMunicipalityUseCase? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LocationPickerUiState())
@@ -83,14 +100,96 @@ class LocationPickerViewModel @Inject constructor(
      */
     private var loadJob: Job? = null
     private var saveJob: Job? = null
+    private var searchJob: Job? = null
     private var loadGeneration = 0
+
+    private var municipalityAwaitingSurvey: String? = null
+    private var locationAwaitingSurvey: DeviceLocation? = null
 
     init {
         loadStates()
+        firstSurvey?.let { download ->
+            viewModelScope.launch { download.state.collect(::onFirstSurveyChanged) }
+        }
+    }
+
+    private fun onFirstSurveyChanged(survey: FirstSurveyState) {
+        _uiState.update { it.copy(firstSurvey = survey) }
+        if (survey.holdsCityChoice) return
+        val municipality = municipalityAwaitingSurvey
+        val location = locationAwaitingSurvey
+        stopAwaitingFirstSurvey()
+        val state = (_uiState.value.step as? LocationPickerStep.MunicipalityList)?.state
+        when {
+            location != null -> resolveDeviceLocation(location)
+            state == null -> Unit
+            municipality != null && survey.phase == FirstSurveyPhase.READY -> loadMunicipalities(state, municipality)
+            municipality != null -> awaitSurveyWeek(municipality)
+            survey.phase == FirstSurveyPhase.READY -> refreshAvailability(state, survey.selected?.surveyWeek)
+        }
+    }
+
+    /** The list on screen keeps its place; only what each city has in the new survey changes. */
+    private fun refreshAvailability(state: BrazilianState, ready: SurveyWeek?) {
+        val ticket = loadGeneration
+        val current = _uiState.value
+        if (current.isLoading || (current.surveyWeek != null && current.surveyWeek == ready)) return
+        viewModelScope.launch {
+            val result = runCatching { selectLocationUseCase.getMunicipalities(state) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull() ?: return@launch
+            if (ticket != loadGeneration || result.state != state) return@launch
+            _uiState.update { it.copy(municipalities = result.municipalities, surveyWeek = result.surveyWeek) }
+        }
+    }
+
+    fun retryFirstSurvey() {
+        firstSurvey?.retry()
+    }
+
+    /** Back from the waiting screen: the list and the search are still there. */
+    fun stopAwaitingFirstSurvey() {
+        municipalityAwaitingSurvey = null
+        locationAwaitingSurvey = null
+        _uiState.update { it.copy(isAwaitingFirstSurvey = false) }
+    }
+
+    /** Another week instead of the one that failed, for the city already chosen. */
+    fun chooseWeekInstead() {
+        val municipality = municipalityAwaitingSurvey ?: return
+        stopAwaitingFirstSurvey()
+        awaitSurveyWeek(municipality)
     }
 
     fun onStateSearchQueryChange(query: String) {
         _uiState.update { it.copy(stateSearchQuery = query) }
+        searchCities(query)
+    }
+
+    private fun searchCities(query: String) {
+        searchJob?.cancel()
+        val search = searchMunicipality
+        if (search == null || !MinimumSearchLengthRule.isSearchAllowed(query)) {
+            _uiState.update { it.copy(cityMatches = emptyList(), isSearchingCities = false) }
+            return
+        }
+        _uiState.update { it.copy(isSearchingCities = true) }
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MILLIS)
+            // The state list still answers when the city index cannot.
+            val outcome = runCatching { search.search(query) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
+            val matches = (outcome as? SearchMunicipalityOutcome.Success)?.results.orEmpty()
+            _uiState.update { it.copy(cityMatches = matches, isSearchingCities = false) }
+        }
+    }
+
+    /** Same checks as the city list, which stays underneath filtered to this city. */
+    fun onCityMatchSelected(match: MunicipalitySearchResult) {
+        if (_uiState.value.step != LocationPickerStep.StateList) return
+        _uiState.update { it.copy(municipalities = emptyList(), municipalitySearchQuery = match.municipality) }
+        loadMunicipalities(match.state, match.municipality)
     }
 
     fun onMunicipalitySearchQueryChange(query: String) {
@@ -105,6 +204,7 @@ class LocationPickerViewModel @Inject constructor(
         val ticket = ++loadGeneration
         loadJob?.cancel()
         saveJob?.cancel()
+        stopAwaitingFirstSurvey()
         _uiState.update {
             it.copy(
                 step = step,
@@ -181,7 +281,7 @@ class LocationPickerViewModel @Inject constructor(
                             surveyWeek = result.surveyWeek,
                         )
                     }
-                    if (pending != null) onMunicipalitySelected(pending)
+                    if (pending != null) chooseMunicipality(pending, confirmed = true)
                 }
             }.onFailure { error ->
                 if (error is CancellationException) {
@@ -200,14 +300,28 @@ class LocationPickerViewModel @Inject constructor(
         beginStep(LocationPickerStep.StateList, loading = false)
     }
 
-    fun onMunicipalitySelected(municipality: String) {
+    fun onMunicipalitySelected(municipality: String) = chooseMunicipality(municipality, confirmed = false)
+
+    /** [confirmed] means the list was just read again for this city, so a missing survey is real. */
+    private fun chooseMunicipality(municipality: String, confirmed: Boolean) {
         val current = _uiState.value
         val state = (current.step as? LocationPickerStep.MunicipalityList)?.state ?: return
         if (current.isLoading || current.isSaving || current.municipalityAwaitingWeek != null ||
             current.municipalities.none { it.municipality == municipality }
         ) return
+        val survey = firstSurvey?.state?.value
+        // Also when another week is already here: the driver chose the one still downloading.
+        if (survey?.holdsCityChoice == true) {
+            municipalityAwaitingSurvey = municipality
+            _uiState.update { it.copy(isAwaitingFirstSurvey = true) }
+            return
+        }
         if (current.surveyWeek == null) {
-            awaitSurveyWeek(municipality)
+            if (survey?.phase == FirstSurveyPhase.READY && !confirmed) {
+                loadMunicipalities(state, municipality)
+            } else {
+                awaitSurveyWeek(municipality)
+            }
             return
         }
 
@@ -287,6 +401,13 @@ class LocationPickerViewModel @Inject constructor(
             return
         }
 
+        // BR-006: the position is kept in memory until there is a survey to save the city against.
+        if (firstSurvey?.state?.value?.holdsCityChoice == true) {
+            locationAwaitingSurvey = location
+            _uiState.update { it.copy(isAwaitingFirstSurvey = true) }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isResolvingLocation = true, locationResolveError = null) }
 
@@ -311,5 +432,9 @@ class LocationPickerViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MILLIS = 300L
     }
 }

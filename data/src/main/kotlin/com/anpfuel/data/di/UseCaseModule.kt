@@ -53,6 +53,7 @@ import com.anpfuel.application.usecase.navigation.ResolveAppStartDestinationUseC
 import com.anpfuel.application.usecase.network.ObserveNetworkConnectivityUseCase
 import com.anpfuel.application.usecase.onboarding.CompleteLocationPromptUseCase
 import com.anpfuel.application.usecase.onboarding.CompleteOnboardingUseCase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
 import com.anpfuel.application.usecase.onboarding.OnboardingSelectWeekAndSyncUseCase
 import com.anpfuel.application.usecase.readiness.GetDataReadinessUseCase
 import com.anpfuel.application.usecase.price.GetMunicipalityPricesUseCase
@@ -106,6 +107,9 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -293,6 +297,20 @@ object UseCaseModule {
         selectSurveyWeekUseCase = selectSurveyWeekUseCase,
         syncPriceTablesUseCase = syncPriceTablesUseCase,
         completeOnboardingUseCase = completeOnboardingUseCase,
+    )
+
+    /** Process-wide: the download continues when the setup screen gives way to the city picker. */
+    @Provides
+    @Singleton
+    fun provideFirstSurveyDownload(
+        discoverSurveyWeekCatalogUseCase: DiscoverSurveyWeekCatalogUseCase,
+        onboardingSelectWeekAndSyncUseCase: OnboardingSelectWeekAndSyncUseCase,
+        userPreferencesRepository: UserPreferencesRepository,
+    ): FirstSurveyDownload = FirstSurveyDownload(
+        discoverSurveyWeekCatalogUseCase = discoverSurveyWeekCatalogUseCase,
+        onboardingSelectWeekAndSyncUseCase = onboardingSelectWeekAndSyncUseCase,
+        userPreferencesRepository = userPreferencesRepository,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     )
 
     @Provides

@@ -10,7 +10,6 @@ import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
-import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -37,27 +36,22 @@ class SelectSurveyWeekUseCaseTest {
 
     @Test
     fun persistsActiveSurveyWeekForLatestSelection() = runTest {
-        val savedPreferences = slot<UserPreferences>()
-        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(
-            preferredMunicipality = "CURITIBA",
-        )
-        coEvery { userPreferencesRepository.savePreferences(capture(savedPreferences)) } returns Unit
+        stubStored(UserPreferences(preferredMunicipality = "CURITIBA"))
 
         val result = useCase.invoke(
             surveyWeek = latestWeek,
             selectionMode = SurveyWeekSelectionMode.LATEST,
         )
 
-        assertEquals(latestWeek, savedPreferences.captured.activeSurveyWeek)
-        assertEquals("CURITIBA", savedPreferences.captured.preferredMunicipality)
+        coVerify(exactly = 1) { userPreferencesRepository.selectSurveyWeek(latestWeek) }
+        assertEquals("CURITIBA", result.preferences.preferredMunicipality)
         assertEquals(latestWeek, result.preferences.activeSurveyWeek)
         assertEquals(SurveyWeekSelectionMode.LATEST, result.surveyWeekSelected.payload.selectionMode)
     }
 
     @Test
     fun persistsActiveSurveyWeekForSpecificSelection() = runTest {
-        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences()
-        coEvery { userPreferencesRepository.savePreferences(any()) } returns Unit
+        stubStored(UserPreferences())
 
         val result = useCase.invoke(
             surveyWeek = historicalWeek,
@@ -71,8 +65,7 @@ class SelectSurveyWeekUseCaseTest {
     @Test
     fun emitsSurveyWeekSelectedAndPreferencesUpdated() = runTest {
         val publishedEvents = mutableListOf<Any>()
-        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences()
-        coEvery { userPreferencesRepository.savePreferences(any()) } returns Unit
+        stubStored(UserPreferences())
         coEvery { eventPublisher.publish(any()) } answers {
             publishedEvents.add(firstArg())
             Unit
@@ -93,5 +86,11 @@ class SelectSurveyWeekUseCaseTest {
             preferencesUpdated.payload.changedKeys,
         )
         coVerify(exactly = 2) { eventPublisher.publish(any()) }
+    }
+
+    private fun stubStored(stored: UserPreferences) {
+        coEvery { userPreferencesRepository.selectSurveyWeek(any()) } answers {
+            stored.copy(activeSurveyWeek = firstArg())
+        }
     }
 }

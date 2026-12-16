@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Appendix A2 step 1 — confirm a dated survey before choosing the city. */
+/** Appendix A2 step 1 — one city question while the newest survey downloads. */
 @RunWith(AndroidJUnit4::class)
 class AppendixA2FreshInstallTest {
 
@@ -30,7 +30,6 @@ class AppendixA2FreshInstallTest {
   private lateinit var nextLabel: String
   private lateinit var tourLabel: String
   private lateinit var getStartedLabel: String
-  private lateinit var useLatestLabel: String
   private lateinit var locationPromptTitle: String
 
   @Before
@@ -39,7 +38,6 @@ class AppendixA2FreshInstallTest {
     nextLabel = context.getString(R.string.action_next)
     tourLabel = context.getString(R.string.onboarding_take_tour)
     getStartedLabel = context.getString(R.string.onboarding_action_get_started)
-    useLatestLabel = context.getString(R.string.onboarding_setup_use_week)
     locationPromptTitle = context.getString(R.string.onboarding_setup_city)
   }
 
@@ -53,7 +51,7 @@ class AppendixA2FreshInstallTest {
   }
 
   @Test
-  fun freshInstall_confirmsLatestWeekAndRetainsManualCityOnRecreation() {
+  fun freshInstall_asksOnlyForTheCityAndRetainsItOnRecreation() {
     waitForText(tourLabel)
     composeRule.onNodeWithText(tourLabel).performClick()
     composeRule.waitForIdle()
@@ -63,11 +61,7 @@ class AppendixA2FreshInstallTest {
     }
     composeRule.onNodeWithText(getStartedLabel).performClick()
 
-    waitForText(useLatestLabel)
-    composeRule.onNodeWithText(locationPromptTitle).assertDoesNotExist()
-    composeRule.onNodeWithText(useLatestLabel).performScrollTo().assertIsDisplayed().performClick()
-    // Allow for the real ANP download and import on a cold device.
-    waitForText(locationPromptTitle, timeoutMillis = 300_000L)
+    waitForText(locationPromptTitle)
     composeRule.onNodeWithText(locationPromptTitle).assertIsDisplayed()
     val manual = composeRule.activity.getString(R.string.onboarding_setup_manual)
     composeRule.onNodeWithText(manual).performScrollTo().assertIsDisplayed().performClick()
@@ -80,7 +74,8 @@ class AppendixA2FreshInstallTest {
     composeRule.onNode(hasSetTextAction()).performTextReplacement("sorriso")
     waitForText("SORRISO", substring = true)
     composeRule.onNodeWithText("SORRISO", substring = true).performScrollTo().performClick()
-    waitForText("SORRISO, MT")
+    // The city waits for the real ANP download and import on a cold device.
+    waitForText("SORRISO, MT", timeoutMillis = 300_000L)
     composeRule.onNodeWithText("SORRISO, MT").assertIsDisplayed()
     composeRule.activityRule.scenario.recreate()
     waitForText("SORRISO, MT")

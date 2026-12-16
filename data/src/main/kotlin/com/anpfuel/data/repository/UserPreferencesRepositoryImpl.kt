@@ -22,6 +22,11 @@ class UserPreferencesRepositoryImpl @Inject constructor(
     override suspend fun completeOnboarding(expectedWeek: SurveyWeek?): Boolean =
         userPreferencesDataStore.completeOnboarding(expectedWeek)
 
+    override suspend fun selectSurveyWeek(week: SurveyWeek): UserPreferences =
+        userPreferencesDataStore.selectSurveyWeek(week)
+
+    override suspend fun completeLocationPrompt() = userPreferencesDataStore.completeLocationPrompt()
+
     override suspend fun markPublicCityCatalogSynced(expected: UserPreferences, atMillis: Long): Boolean =
         userPreferencesDataStore.markPublicCityCatalogSynced(expected, atMillis)
 

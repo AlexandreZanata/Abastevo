@@ -5,9 +5,13 @@ import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.WorkInfo
@@ -102,6 +106,25 @@ class SyncWorkerTest {
         assertEquals(2, queue.size)
         assertEquals(WorkInfo.State.ENQUEUED, queue.single { it.id == first.id }.state)
         assertEquals(WorkInfo.State.BLOCKED, queue.single { it.id != first.id }.state)
+    }
+
+    /** BR-014: a device still on the old weekly schedule moves to the daily check without losing its place. */
+    @Test
+    fun theScheduledCheckRunsDailyAndReplacesTheWeeklyOne() = runBlocking {
+        val manager = WorkManager.getInstance(context)
+        val weekly = PeriodicWorkRequestBuilder<SyncWorker>(7, TimeUnit.DAYS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
+            .setInitialDelay(1, TimeUnit.DAYS)
+            .build()
+        val name = SyncWorkScheduler.PERIODIC_SYNC_WORK_NAME
+        manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.KEEP, weekly).result.get(5, TimeUnit.SECONDS)
+
+        SyncWorkScheduler(context, FakePrefs()).schedulePeriodicSync()
+
+        val work = manager.getWorkInfosForUniqueWork(name).get(5, TimeUnit.SECONDS).single()
+        assertEquals(weekly.id, work.id)
+        assertEquals(TimeUnit.DAYS.toMillis(1), work.periodicityInfo?.repeatIntervalMillis)
+        assertEquals(NetworkType.UNMETERED, work.constraints.requiredNetworkType)
     }
 
     @Test

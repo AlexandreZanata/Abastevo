@@ -85,6 +85,7 @@ android {
         versionCode = automatedVersionCode?.toInt() ?: 4
         versionName = automatedVersionName ?: "3.1.0"
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")
+        buildConfigField("boolean", "PLAY_STORE_BUILD", (androidDistribution == "play").toString())
         buildConfigField("boolean", "QUALITY_UI_ENABLED",
             providers.gradleProperty("qualityUiEnabled").orElse("true").get().toBooleanStrict().toString())
         buildConfigField("boolean", "OCCURRENCE_UI_ENABLED",
@@ -233,6 +234,8 @@ if (enterpriseDeviceValidation) {
 }
 
 dependencies {
+    // Rating card dependency review: docs/android/play-rating.md
+    implementation(libs.play.review)
     implementation(libs.credentials.core)
     implementation(libs.credentials.play.services)
     implementation(project(":app:credential-google"))

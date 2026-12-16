@@ -143,7 +143,7 @@ PRIVACY AND ACCOUNT
 
 ## Graphics
 
-Use the [photographic phone kit](README.md#photographic-phone-kit-for-portuguese-brazil) for pt-BR. Its [source](cards/play-pt-BR.json) includes the alt text and display order. Upload it only once the released app shows the same screens. The older [exports](listing-assets/) below are the reference for the icon and tablets.
+Use the [photographic kit](README.md#photographic-kit-for-portuguese-brazil) for pt-BR. Its [source](cards/play-pt-BR.json) includes the alt text and display order. Upload it only once the released app shows the same screens. The older [exports](listing-assets/) are the reference for the icon only.
 
 | Play Console field | File(s) |
 |---|---|
@@ -153,7 +153,7 @@ Use the [photographic phone kit](README.md#photographic-phone-kit-for-portuguese
 | 7-inch tablet screenshots (6) | `tablet-7in/01…06-*.png` (1080 × 1920) |
 | 10-inch tablet screenshots (6) | `tablet-10in/01…06-*.png` (1440 × 2560) |
 
-The pt-BR alt text for the phone screenshots is in `pt-BR.json`, written by the
+The pt-BR alt text for the phone and tablet screenshots is in `pt-BR.json`, written by the
 renderer next to the images.
 
 ## Release notes template (pt-BR)

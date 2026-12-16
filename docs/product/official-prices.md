@@ -45,10 +45,11 @@ There is **no authentication** in v1. The End User is anonymous; preferences are
 ```mermaid
 flowchart LR
     A[Launch app] --> B{Active week set?}
-    B -->|No| C[Onboarding + week picker]
+    B -->|No| C[Onboarding]
     B -->|Yes| D{Data synced?}
-    C --> W[Select survey week]
-    W --> S[Sync selected week]
+    C --> W[City question]
+    C --> S[Newest survey downloads meanwhile]
+    W --> D
     S --> D
     D -->|No| C
     D -->|Yes| E[Home]
@@ -64,20 +65,45 @@ flowchart LR
 ### Journey steps (business language)
 
 1. **Launch** — App checks `activeSurveyWeek` preference and local database for imported `SurveyWeek` records (BR-018, BR-019).
-2. **Onboarding (first run)** — The first page offers a direct route to weekly ANP prices and city selection without an account. The optional tour explains station discovery on the map, offline averages, honest community contributions, the optional Premium vehicle limit and the survey week. **Skip** jumps to the final page. Both entry points show the latest dated survey and let the driver explicitly choose it or confirm an earlier week before download (UC-009). A failed download can be retried for that same week. Show the selected survey when asking for a city. Manual selection needs no permission and suppresses a second location prompt for this session. Skipping sync opens Home without recording a successful import. A completed onboarding is never reset by a tour update.
-3. **Week selection** — User picks **latest week** or a historical week from the gov.br catalog; optional operational notes shown per week block.
-4. **Sync** — Targeted download/import for the selected week only (UC-001 scoped); progress visible.
+2. **Onboarding (first run)** — The first page offers a direct route to weekly ANP prices and city selection without an account. The optional tour explains station discovery on the map, offline averages, honest community contributions, the optional Premium vehicle limit and the city question. **Skip** jumps to the final page. Both entry points lead to one setup step that asks only for the city ([first setup](#first-setup-one-question-b-br-first-01)). A completed onboarding is never reset by a tour update.
+3. **Week selection** — The newest week is already chosen on the first run (BR-020). The driver can change it there or later, from the gov.br catalog; optional operational notes shown per week block.
+4. **Sync** — Targeted download/import for the selected week only (UC-001 scoped); progress visible. On the first run it happens beside the city question.
 5. **Home** — Show selected city (or prompt to select), **active week chip** (tap to change week), prices per `FuelProduct` with vector icons, and tank fill cost cards (UC-011).
-6. **Location selection** — User picks state + municipality, **searches nationally** by name (IBGE catalog + FTS, UC-004), or **uses device location** once after onboarding (UC-012).
+6. **Location selection** — User picks state + municipality, **searches nationally** by name (IBGE catalog + FTS, UC-004), or **uses device location** once after onboarding (UC-012). The first field of the picker takes a city or a state: a city found there is chosen in one tap, without opening its state.
 7. **Fuel detail** — Tapping a fuel card on Home opens the **station list for that fuel directly** (UC-007) — one tap, no intermediate fuel selection. The min/avg/max averages view remains one tap away via **View full price details** (UC-005); from there, tapping a fuel row also opens its station list. On the station list, **Cheapest near me** (UC-015) recommends the cheapest station close to the user — within a configurable search radius (Settings) — and opens Maps on it.
 8. **Vehicles** — Register cars with tank size and fuel type; choose cheapest or specific station for cost estimates (UC-010).
 9. **Settings** — Language, sync preferences, storage management, data attribution, week picker shortcut, geocoding attribution.
+
+### First setup: one question (B-BR-FIRST-01)
+
+Someone who has just installed a price app knows their city and has no opinion
+about survey weeks. One screen asks for the city; the survey takes care of
+itself and stays visible.
+
+- The newest survey starts downloading when the step opens, with its dates on
+  screen. With automatic updates off, nothing downloads until the driver picks
+  a week on that same screen (BR-018).
+- The driver can choose an earlier week there at any time, confirming it before
+  the download (UC-009). It replaces the one in progress and becomes the active
+  week (BR-019). Going back to the introduction keeps the week and the download.
+- Both answers work at once: pick a city from the list, with no location
+  permission, or use the device location. The download continues on the city
+  list. A city chosen before the survey is ready waits for it and is then saved
+  without another tap; it is never saved against a different week.
+- A failed download says so on every screen that waits for it (setup, city list
+  and Home), names the week and offers a retry of that same week. The answer
+  already given, a tapped city or the device position held in memory, is used
+  when the retry succeeds.
+- Skipping stops a download in progress and opens Home. That download records
+  no import and the next launch asks again. A survey already finished stays.
+- Choosing the city by hand suppresses a second location prompt for the session
+  (B-BR-LOC-03).
 
 ### Week picker journey (v2 — UC-009)
 
 | Step | User action | System response |
 |------|-------------|-----------------|
-| 1 | Completes onboarding intro or taps **Survey week** chip / settings | Opens week picker (full screen or bottom sheet) |
+| 1 | Taps the **Survey week** chip, settings, or **Choose ANP week** on an empty Home | Opens week picker (full screen or bottom sheet) |
 | 2 | Taps **Use latest week** | Sets `activeSurveyWeek` to catalog newest; triggers sync (UC-001) |
 | 3 | Selects historical week (e.g. `31/05–06/06/2026`) | Confirmation for download; sync scoped to that week |
 | 4 | Sync completes | Home/prices reflect selected week; chip shows range + “Latest” badge when applicable |
@@ -266,7 +292,7 @@ Rules referenced by use cases. Full list maintained in [glossary.md](glossary.md
 | BR-017 | Intelligent search ranking tiers |
 | BR-018 | Week selection required before sync when auto-download latest is disabled |
 | BR-019 | Active survey week overrides default-latest display |
-| BR-020 | Automatic updates after the explicit first-run survey choice |
+| BR-020 | Newest survey by default, on the first run and in automatic updates |
 | BR-021 | Nominatim reverse geocode compliance (rate limit, cache, attribution) |
 | BR-022 | One `FuelProduct` per `Vehicle` |
 | BR-023 | Tank fill cost and alert price resolution (station → average fallback) |

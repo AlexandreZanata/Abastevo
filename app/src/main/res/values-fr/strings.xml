@@ -116,8 +116,8 @@
     <string name="monthly_estimated">Efficacité estimée : %1$s km/L</string>
     <string name="monthly_comparison">vs mois précédent : %1$s%%</string>
     <string name="monthly_comparison_unknown">Comparaison indisponible : %1$s</string>
-    <string name="monthly_window">Fenêtre : %1$d entrées, %2$d pleins, %3$d m de distance partagée</string>
-    <string name="monthly_window_unknown">Base indisponible : %1$s</string>
+    <string name="monthly_window">Entrées : %1$d · Pleins : %2$d · Distance : %3$s km</string>
+    <string name="monthly_window_unknown">Consommation indisponible : %1$s</string>
     <string name="monthly_export">Exporter CSV</string>
     <string name="monthly_export_subject">Indicateurs mensuels</string>
     <string name="monthly_export_title">Partager les indicateurs mensuels</string>
@@ -286,7 +286,7 @@
     <string name="onboarding_body_anp_source">Prix hebdomadaires officiels des carburants de l\'ANP (Agence nationale du pétrole, du gaz naturel et des biocarburants du Brésil).</string>
     <string name="onboarding_title_offline">Fonctionne hors ligne</string>
     <string name="onboarding_body_offline">Après la première synchronisation, consultez les prix moyens sans connexion Internet.</string>
-    <string name="onboarding_title_ready">Choisir la semaine d\'enquête</string>
+    <string name="onboarding_title_ready">Prêt à comparer</string>
     <string name="onboarding_body_ready">Sélectionnez la semaine d\'enquête ANP à télécharger. Vous pouvez ignorer et synchroniser plus tard depuis l\'accueil.</string>
     <string name="onboarding_action_get_started">Commencer</string>
     <string name="onboarding_action_sync_now">Synchroniser maintenant</string>
@@ -410,7 +410,7 @@
     <string name="location_municipality_label">Municipalités dans %1$s</string>
     <string name="location_empty_state">Aucune municipalité avec des données de prix dans cet État. Synchronisez les tableaux ANP ou choisissez un autre État.</string>
     <string name="location_current_selection">Actuel : %1$s (%2$s)</string>
-    <string name="location_search_state_hint">Rechercher un État</string>
+    <string name="location_search_state_hint">Rechercher une ville ou un État</string>
     <string name="location_search_municipality_hint">Rechercher une municipalité</string>
     <string name="location_search_no_matches">Aucune correspondance trouvée.</string>
     <string name="location_no_data_this_week">Aucune donnée de prix cette semaine</string>
@@ -1145,7 +1145,7 @@
     <string name="premium_manage_in_store">Gérer dans la boutique</string>
     <string name="premium_store_failed">Impossible d’ouvrir la boutique. Réessayez.</string>
     <string name="premium_signed_out_title">Connectez-vous pour voir Premium</string>
-    <string name="premium_signed_out_message">Le statut Premium est affiché uniquement pour le compte connecté.</string>
+    <string name="premium_signed_out_message">Premium est lié à votre compte Abastevo, qui est gratuit. Connectez-vous ou créez-en un pour continuer.</string>
     <string name="premium_loading">Vérification du statut Premium…</string>
     <string name="premium_status_none">Aucune offre Premium</string>
     <string name="premium_status_hold">Premium en attente</string>
@@ -1295,8 +1295,8 @@
     <string name="driver_hub_status_offline_body">Vos données locales restent accessibles pour consultation, correction et exportation. Réessayez lorsque vous serez connecté.</string>
     <string name="driver_hub_status_lapsed_title">Abonnement inactif</string>
     <string name="driver_hub_status_lapsed_body">Le premier véhicule est gratuit. Avec Premium, suivez les dépenses de 3 véhicules au maximum sur cet appareil.</string>
-    <string name="driver_hub_status_signed_out_title">Connectez-vous pour ouvrir cet espace</string>
-    <string name="driver_hub_status_signed_out_body">Connectez-vous pour vérifier votre abonnement et consulter les données de votre compte.</string>
+    <string name="driver_hub_status_signed_out_title">Cet espace fonctionne sans compte</string>
+    <string name="driver_hub_status_signed_out_body">Vos données sont enregistrées sur cet appareil. Connectez-vous pour vérifier votre abonnement et consulter les données de votre compte.</string>
     <string name="driver_hub_status_unavailable_title">Vérification indisponible</string>
     <string name="driver_hub_status_unavailable_body">Impossible de confirmer votre accès pour le moment. Vos données locales sont conservées ; réessayez.</string>
     <string name="driver_hub_retry">Réessayer</string>

@@ -17,6 +17,11 @@ its confirmation step is refined here.
   other screen, navigation or deep link is composed before acceptance. The
   accept action stays disabled until the box is ticked; the box is never
   pre-ticked. Declining closes the app and records nothing.
+  The box and both actions stay in view at the bottom while the text above
+  scrolls, so a ticked box never leaves the driver without a visible way on.
+  The document links come first in that text. On a window too short to show
+  them above the actions, or with large text, the whole screen scrolls instead:
+  the links are never traded for the button.
 - **B-BR-TA02 — The record.** Accepting stores the Terms of Use version, the
   Privacy Policy version and the acceptance instant (UTC epoch milliseconds) on
   the device. Nothing else is stored: no name, account, key, location or device

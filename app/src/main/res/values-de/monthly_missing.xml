@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="monthly_missing_records">keine Tankfüllung oder Ladung in diesem Zeitraum</string>
+    <string name="monthly_missing_full_tank">erfasse zwei Tankfüllungen mit vollem Tank</string>
+    <string name="monthly_missing_odometer">gib bei jedem Eintrag den Kilometerstand an</string>
+    <string name="monthly_missing_distance">erfasse eine weitere Tankfüllung oder Ladung mit dem aktuellen Kilometerstand</string>
+    <string name="monthly_missing_fill_gap">eine Tankfüllung in diesem Zeitraum wurde nicht erfasst</string>
+    <string name="monthly_missing_odometer_reset">der Kilometerzähler wurde in diesem Zeitraum getauscht oder zurückgesetzt</string>
+    <string name="monthly_missing_mixed">dieser Zeitraum enthält mehr als eine Kraftstoff- oder Energieart</string>
+    <string name="monthly_missing_cng">CNG wird noch nicht unterstützt</string>
+    <string name="monthly_missing_charge_energy">gib bei jeder Ladung die Energie an</string>
+    <string name="monthly_missing_battery_level">prüfe den Akkustand der Ladungen</string>
+    <string name="monthly_missing_earlier">es fehlen Daten aus der Zeit vor diesem Monat</string>
+    <string name="monthly_missing_current">es fehlen Daten für diesen Monat</string>
+    <string name="monthly_missing_values">prüfe die erfassten Werte</string>
+</resources>

@@ -9,8 +9,15 @@ import com.anpfuel.application.usecase.location.LocationStatesResult
 import com.anpfuel.application.usecase.location.LocationSurveyWeekRequiredException
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationOutcome
 import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
+import com.anpfuel.application.usecase.location.SearchMunicipalityOutcome
+import com.anpfuel.application.usecase.location.SearchMunicipalityUseCase
 import com.anpfuel.application.usecase.location.SelectLocationUseCase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
+import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyState
 import com.anpfuel.domain.exception.DomainException
+import com.anpfuel.domain.model.MunicipalitySearchResult
+import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
 import com.anpfuel.domain.valueobject.DeviceLocation
@@ -25,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -237,6 +245,218 @@ class LocationPickerViewModelTest {
         assertNull(viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isSaving)
         assertFalse(gate.isSuppressed)
+    }
+
+    /** B-BR-FIRST-01 — the driver reaches this list while the first survey is still downloading. */
+    private fun pickerWhileDownloading(phase: FirstSurveyPhase): Pair<MutableStateFlow<FirstSurveyState>, FirstSurveyDownload> {
+        val survey = MutableStateFlow(FirstSurveyState(phase))
+        val download = mockk<FirstSurveyDownload>(relaxUnitFun = true)
+        every { download.state } returns survey
+        viewModel = LocationPickerViewModel(
+            selectLocationUseCase, resolveDeviceLocationUseCase, locationPermissionHandler, firstSurvey = download,
+        )
+        return survey to download
+    }
+
+    private fun stubCatalogBeforeAndAfterTheSurvey() {
+        val after = municipalitiesResult(saoPaulo, "São Paulo", "Campinas")
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returnsMany listOf(after.copy(surveyWeek = null), after)
+        coEvery { selectLocationUseCase.selectLocation(saoPaulo, "São Paulo") } returns mockk()
+    }
+
+    @Test
+    fun aCityTappedBeforeTheSurveyIsReadyIsSavedWithoutAnotherTap() = runTest {
+        stubCatalogBeforeAndAfterTheSurvey()
+        val (survey, _) = pickerWhileDownloading(FirstSurveyPhase.IMPORTING)
+        viewModel.onStateSelected(saoPaulo)
+        advanceUntilIdle()
+        viewModel.onMunicipalitySelected("São Paulo")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isAwaitingFirstSurvey)
+        assertNull(viewModel.uiState.value.municipalityAwaitingWeek)
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+
+        viewModel.navigation.test {
+            survey.value = FirstSurveyState(FirstSurveyPhase.READY)
+            assertEquals(LocationPickerNavigation.ToHome, awaitItem())
+        }
+        coVerify(exactly = 1) { selectLocationUseCase.selectLocation(saoPaulo, "São Paulo") }
+    }
+
+    @Test
+    fun aFailedSurveyKeepsTheTappedCityForTheRetry() = runTest {
+        stubCatalogBeforeAndAfterTheSurvey()
+        val (survey, download) = pickerWhileDownloading(FirstSurveyPhase.IMPORTING)
+        viewModel.onStateSelected(saoPaulo)
+        advanceUntilIdle()
+        viewModel.onMunicipalitySelected("São Paulo")
+        survey.value = FirstSurveyState(FirstSurveyPhase.FAILED)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isAwaitingFirstSurvey)
+
+        viewModel.retryFirstSurvey()
+        verify(exactly = 1) { download.retry() }
+        viewModel.navigation.test {
+            survey.value = FirstSurveyState(FirstSurveyPhase.IMPORTING)
+            runCurrent()
+            survey.value = FirstSurveyState(FirstSurveyPhase.READY)
+            assertEquals(LocationPickerNavigation.ToHome, awaitItem())
+        }
+    }
+
+    /** A replaced week can leave its summary behind; it must not answer for the week the driver chose. */
+    @Test
+    fun anotherImportedWeekNeverStandsInForTheOneStillDownloading() = runTest {
+        val replaced = SurveyWeek.fromIsoDates("2026-06-14", "2026-06-20")
+        val chosen = SurveyWeekCatalogEntry.create(
+            surveyWeek = surveyWeek,
+            summaryUrl = "https://example.invalid/summary.xlsx",
+            stationUrl = "https://example.invalid/stations.xlsx",
+        )
+        val catalog = municipalitiesResult(saoPaulo, "São Paulo")
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returnsMany
+            listOf(catalog.copy(surveyWeek = replaced), catalog)
+        coEvery { selectLocationUseCase.selectLocation(saoPaulo, "São Paulo") } returns mockk()
+        val (survey, _) = pickerWhileDownloading(FirstSurveyPhase.IMPORTING)
+        viewModel.onStateSelected(saoPaulo)
+        advanceUntilIdle()
+
+        viewModel.onMunicipalitySelected("São Paulo")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isAwaitingFirstSurvey)
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+
+        viewModel.stopAwaitingFirstSurvey()
+        survey.value = FirstSurveyState(FirstSurveyPhase.READY, listOf(chosen), chosen)
+        advanceUntilIdle()
+        assertEquals(surveyWeek, viewModel.uiState.value.surveyWeek)
+    }
+
+    @Test
+    fun leavingTheWaitKeepsTheListAndForgetsTheCity() = runTest {
+        stubCatalogBeforeAndAfterTheSurvey()
+        val (survey, _) = pickerWhileDownloading(FirstSurveyPhase.IMPORTING)
+        viewModel.onStateSelected(saoPaulo)
+        advanceUntilIdle()
+        viewModel.onMunicipalitySearchQueryChange("pau")
+        viewModel.onMunicipalitySelected("São Paulo")
+        viewModel.stopAwaitingFirstSurvey()
+        survey.value = FirstSurveyState(FirstSurveyPhase.READY)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("pau", state.municipalitySearchQuery)
+        assertEquals(LocationPickerStep.MunicipalityList(saoPaulo), state.step)
+        // The list learned which cities the new survey has, without being closed or reloaded.
+        assertEquals(surveyWeek, state.surveyWeek)
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+    }
+
+    @Test
+    fun anotherWeekCanBeChosenForTheSameCityAfterAFailure() = runTest {
+        stubCatalogBeforeAndAfterTheSurvey()
+        val (survey, _) = pickerWhileDownloading(FirstSurveyPhase.FAILED)
+        viewModel.onStateSelected(saoPaulo)
+        advanceUntilIdle()
+        viewModel.onMunicipalitySelected("São Paulo")
+        assertTrue(viewModel.uiState.value.isAwaitingFirstSurvey)
+        viewModel.chooseWeekInstead()
+
+        assertFalse(viewModel.uiState.value.isAwaitingFirstSurvey)
+        assertEquals("São Paulo", viewModel.uiState.value.municipalityAwaitingWeek)
+        // The week sheet ends the failed download before it reports the new week.
+        survey.value = FirstSurveyState()
+        viewModel.onWeekSelected()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { selectLocationUseCase.selectLocation(saoPaulo, "São Paulo") }
+    }
+
+    @Test
+    fun aSurveyRemovedAfterTheFirstDownloadAsksForAWeekInsteadOfLooping() = runTest {
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns
+            municipalitiesResult(saoPaulo, "São Paulo").copy(surveyWeek = null)
+        pickerWhileDownloading(FirstSurveyPhase.READY)
+        viewModel.onStateSelected(saoPaulo)
+        advanceUntilIdle()
+        viewModel.onMunicipalitySelected("São Paulo")
+        advanceUntilIdle()
+        assertEquals("São Paulo", viewModel.uiState.value.municipalityAwaitingWeek)
+    }
+
+    @Test
+    fun theDevicePositionWaitsForTheFirstSurvey() = runTest {
+        val fix = DeviceLocation.of(-23.5505, -46.6333)
+        every { locationPermissionHandler.hasLocationPermission() } returns true
+        every { locationPermissionHandler.getLastKnownLocation() } returns fix
+        coEvery { resolveDeviceLocationUseCase(fix) } returns mockk<ResolveDeviceLocationOutcome.Success>()
+        val (survey, _) = pickerWhileDownloading(FirstSurveyPhase.IMPORTING)
+        viewModel.onUseCurrentLocationClick()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isAwaitingFirstSurvey)
+        coVerify(exactly = 0) { resolveDeviceLocationUseCase(any()) }
+
+        viewModel.navigation.test {
+            survey.value = FirstSurveyState(FirstSurveyPhase.READY)
+            assertEquals(LocationPickerNavigation.ToHome, awaitItem())
+        }
+        coVerify(exactly = 1) { resolveDeviceLocationUseCase(fix) }
+    }
+
+    private fun pickerWithCitySearch(search: SearchMunicipalityUseCase) {
+        viewModel = LocationPickerViewModel(
+            selectLocationUseCase, resolveDeviceLocationUseCase, locationPermissionHandler, searchMunicipality = search,
+        )
+    }
+
+    /** UC-004 — a driver types the city, not the state it belongs to. */
+    @Test
+    fun aCityTypedInTheFirstFieldIsChosenInOneTap() = runTest {
+        val match = MunicipalitySearchResult("Campinas", saoPaulo, DataAvailability.HAS_DATA)
+        val search = mockk<SearchMunicipalityUseCase>()
+        coEvery { search.search(any(), any()) } returns SearchMunicipalityOutcome.Success(listOf(match))
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns
+            municipalitiesResult(saoPaulo, "Campinas", "São Paulo")
+        coEvery { selectLocationUseCase.selectLocation(saoPaulo, "Campinas") } returns mockk()
+        pickerWithCitySearch(search)
+        advanceUntilIdle()
+        for (typed in listOf("c", "ca", "cam", "camp")) viewModel.onStateSearchQueryChange(typed)
+        assertTrue(viewModel.uiState.value.isSearchingCities)
+        advanceUntilIdle()
+        assertEquals(listOf(match), viewModel.uiState.value.cityMatches)
+        assertFalse(viewModel.uiState.value.isSearchingCities)
+        coVerify(exactly = 1) { search.search("camp", any()) }
+        coVerify(exactly = 1) { search.search(any(), any()) }
+
+        viewModel.navigation.test {
+            viewModel.onCityMatchSelected(match)
+            assertEquals(LocationPickerNavigation.ToHome, awaitItem())
+        }
+        coVerify(exactly = 1) { selectLocationUseCase.selectLocation(saoPaulo, "Campinas") }
+        assertEquals("Campinas", viewModel.uiState.value.municipalitySearchQuery)
+        viewModel.onBackToStates()
+        assertEquals("camp", viewModel.uiState.value.stateSearchQuery)
+    }
+
+    @Test
+    fun aClearedOrFailedCitySearchLeavesTheStateListUsable() = runTest {
+        val match = MunicipalitySearchResult("Campinas", saoPaulo, DataAvailability.HAS_DATA)
+        val search = mockk<SearchMunicipalityUseCase>()
+        coEvery { search.search("camp", any()) } returns SearchMunicipalityOutcome.Success(listOf(match))
+        coEvery { search.search("para", any()) } throws DomainException("index unavailable")
+        pickerWithCitySearch(search)
+        advanceUntilIdle()
+        viewModel.onStateSearchQueryChange("camp")
+        advanceUntilIdle()
+        viewModel.onStateSearchQueryChange("c")
+        assertEquals(emptyList<MunicipalitySearchResult>(), viewModel.uiState.value.cityMatches)
+        viewModel.onStateSearchQueryChange("para")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(emptyList<MunicipalitySearchResult>(), state.cityMatches)
+        assertFalse(state.isSearchingCities)
+        assertNull(state.errorMessage)
+        assertEquals(listOf(rio, saoPaulo), state.states)
     }
 
     @Test

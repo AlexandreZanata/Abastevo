@@ -195,5 +195,259 @@
       "alt": "Registro do veículo com abastecimento de R$ 250,00 e 40 litros, consumo estimado e resumo mensal.",
       "sha256": "54abaedd7a9af3567d67893673ac24841e2844e91a0c401ef5b39fdfe1e972b4"
     }
+  ],
+  "tablet": [
+    {
+      "name": "menor-preco",
+      "scene": "nozzle",
+      "tag": "PREÇOS DA SUA CIDADE",
+      "headline": [
+        "Abasteça onde",
+        "custa menos"
+      ],
+      "alt": "Cartão da tela inicial em São Paulo: R$ 44,00 a menos em 50 litros entre o menor preço pesquisado e a média da cidade.",
+      "sizes": {
+        "7in": {
+          "shot": "captures/tablet-7in/home-savings.png",
+          "focus": {
+            "crop": [
+              28,
+              352,
+              910,
+              182
+            ],
+            "at": [
+              36,
+              853
+            ],
+            "width": 1008
+          },
+          "sha256": "7f5bafa091cb0a8f6efaed75af0fa422de0f9e5d9e45a477dd54aaf1b1dba4d4"
+        },
+        "10in": {
+          "shot": "captures/tablet-10in/home-savings.png",
+          "focus": {
+            "crop": [
+              32,
+              424,
+              1056,
+              208
+            ],
+            "at": [
+              36,
+              806
+            ],
+            "width": 1008
+          },
+          "sha256": "1aa9826890fcd6602e86e9fc7a35659d5a75e38e0b34da79e0c4a11c8b69286c"
+        }
+      }
+    },
+    {
+      "name": "posto-a-posto",
+      "scene": "station",
+      "tag": "POSTO A POSTO",
+      "headline": [
+        "Do menor para",
+        "o maior preço"
+      ],
+      "alt": "Lista de postos de São Paulo ordenada do menor para o maior preço da gasolina, com endereço e data da coleta.",
+      "sizes": {
+        "7in": {
+          "shot": "captures/tablet-7in/stations-by-price.png",
+          "focus": {
+            "crop": [
+              28,
+              542,
+              1024,
+              261
+            ],
+            "at": [
+              20,
+              978
+            ],
+            "width": 1040
+          },
+          "sha256": "4f81213f4ee5ee254968a6ca9304c73848efe2c039a62e3e4459009433e68c02"
+        },
+        "10in": {
+          "shot": "captures/tablet-10in/stations-by-price.png",
+          "focus": {
+            "crop": [
+              32,
+              555,
+              1376,
+              255
+            ],
+            "at": [
+              20,
+              872
+            ],
+            "width": 1040
+          },
+          "sha256": "74dc3a06e2b78baf3ba3cbd97d57eeb24f1851a3521d463eefe99418a810a6da"
+        }
+      }
+    },
+    {
+      "name": "etanol-gasolina",
+      "scene": "dusk",
+      "tag": "CARRO FLEX",
+      "headline": [
+        "Etanol ou",
+        "gasolina?"
+      ],
+      "alt": "Preços médios do etanol e da gasolina em São Paulo, com a indicação de que o etanol custa 67% do preço da gasolina.",
+      "sizes": {
+        "7in": {
+          "shot": "captures/tablet-7in/home-averages.png",
+          "focus": {
+            "crop": [
+              32,
+              545,
+              648,
+              100
+            ],
+            "at": [
+              36,
+              800
+            ],
+            "width": 1008,
+            "source": "captures/tablet-7in/home-savings.png"
+          },
+          "sha256": "b9f8de5b72751301ee2d5e80bf6fd0327aa500a671da56e87bc8ecdb1eaf12c8"
+        },
+        "10in": {
+          "shot": "captures/tablet-10in/home-averages.png",
+          "focus": {
+            "crop": [
+              40,
+              641,
+              756,
+              116
+            ],
+            "at": [
+              36,
+              775
+            ],
+            "width": 1008,
+            "source": "captures/tablet-10in/home-savings.png"
+          },
+          "sha256": "81dcc1d56fc8fd9741d403e9bab36e72152cd891a8dc81612472b241f42098f1"
+        }
+      }
+    },
+    {
+      "name": "rota",
+      "scene": "skyline",
+      "tag": "ROTA NO MAPA",
+      "headline": [
+        "Do preço",
+        "até o posto"
+      ],
+      "alt": "Rota no mapa até um posto em Sorriso, com tempo de oito minutos e distância de cinco quilômetros.",
+      "sizes": {
+        "7in": {
+          "shot": "captures/tablet-7in/route-preview.png",
+          "focus": {
+            "crop": [
+              21,
+              1426,
+              1038,
+              296
+            ],
+            "at": [
+              20,
+              1632
+            ],
+            "width": 1040
+          },
+          "sha256": "267ece7850f1d807491ddf3652ac4a015e7b31539ea5f8aa95c0f4a98f402385"
+        },
+        "10in": {
+          "shot": "captures/tablet-10in/route-preview.png",
+          "focus": {
+            "crop": [
+              24,
+              1994,
+              1392,
+              340
+            ],
+            "at": [
+              20,
+              1672
+            ],
+            "width": 1040
+          },
+          "sha256": "129ce5a01a3dcdd1559d94821c04f83394d73d4863567241f3f06134875bb32a"
+        }
+      }
+    },
+    {
+      "name": "mapa-offline",
+      "scene": "road",
+      "tag": "MAPA OFFLINE",
+      "headline": [
+        "Postos no mapa",
+        "até sem sinal"
+      ],
+      "alt": "Mapa de Sorriso aberto no tablet, com postos de combustível e pontos de recarga sobre as ruas da cidade.",
+      "sizes": {
+        "7in": {
+          "shot": "captures/tablet-7in/map-offline.png",
+          "sha256": "baf0f6aec0cee051ca45138353266009ea75ca35d3eba995882aa15ba09fa7f8"
+        },
+        "10in": {
+          "shot": "captures/tablet-10in/map-offline.png",
+          "sha256": "a9de5b7323b00a68e87642511fd9053b695339e844bc6fab50ad6bf1a55a19e7"
+        }
+      }
+    },
+    {
+      "name": "aviso-de-queda",
+      "scene": "gauge",
+      "tag": "AVISO DE PREÇO",
+      "headline": [
+        "O preço caiu?",
+        "Fique sabendo"
+      ],
+      "alt": "Opção ligada para avisar quando o preço do combustível acompanhado cair na pesquisa semanal.",
+      "sizes": {
+        "7in": {
+          "shot": "captures/tablet-7in/price-alert.png",
+          "focus": {
+            "crop": [
+              28,
+              1345,
+              1024,
+              151
+            ],
+            "at": [
+              20,
+              1640
+            ],
+            "width": 1040
+          },
+          "sha256": "eab85e2454b51e84ac5d09e4828164134554f5d35f24ae2cb39dac9739db5b66"
+        },
+        "10in": {
+          "shot": "captures/tablet-10in/price-alert.png",
+          "focus": {
+            "crop": [
+              32,
+              1731,
+              1376,
+              143
+            ],
+            "at": [
+              20,
+              1600
+            ],
+            "width": 1040
+          },
+          "sha256": "60589ec765467d46ac1e99ebfc834119ac59fb151b78b73abc8a9aff9f0e4233"
+        }
+      }
+    }
   ]
 }
