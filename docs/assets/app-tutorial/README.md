@@ -85,7 +85,7 @@ Landing pages: `/como-usar/escolher-cidade/`
 | Step | Image | Caption |
 |---|---|---|
 | 01 | [`choose-city/01-state-list.png`](choose-city/01-state-list.png) | The location picker lists the states; "Usar localização atual" detects the city instead. _(sao-paulo-sp)_ |
-| 02 | [`choose-city/02-search-state.png`](choose-city/02-search-state.png) | Type part of the state name to filter the list. _(sao-paulo-sp)_ |
+| 02 | [`choose-city/02-search-state.png`](choose-city/02-search-state.png) | Type part of a city or state name; tapping a city finishes the choice. _(sao-paulo-sp)_ |
 | 03 | [`choose-city/03-municipality-list.png`](choose-city/03-municipality-list.png) | After choosing the state, the municipalities appear in alphabetical sections. _(sao-paulo-sp)_ |
 | 04 | [`choose-city/04-search-municipality.png`](choose-city/04-search-municipality.png) | Search the municipality by name and tap it. _(sao-paulo-sp)_ |
 | 05 | [`choose-city/05-home-with-city.png`](choose-city/05-home-with-city.png) | The home screen now shows the city and the active survey week at the top. _(sao-paulo-sp)_ |

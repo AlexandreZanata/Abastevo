@@ -103,8 +103,8 @@
       "master": "docs/assets/app-tutorial/first-open/06-choose-survey-week.png",
       "width": 360,
       "height": 640,
-      "bytes": 17310,
-      "sha256": "878529d735cefdc755344c7ce4425167bea0fb02351d6a9c79ffe779386820ad",
+      "bytes": 15380,
+      "sha256": "03924c00209507d87a46d9458730de3c2f9ed4b46e02591e93c3db3209993b6e",
       "date": "2026-12-14"
     },
     {
@@ -112,8 +112,8 @@
       "master": "docs/assets/app-tutorial/first-open/06-choose-survey-week.png",
       "width": 720,
       "height": 1280,
-      "bytes": 39748,
-      "sha256": "6a720d9ef8c0b43e899706f68d8034fa63290f48929a8979b1a803b78c6f3b9c",
+      "bytes": 35438,
+      "sha256": "667883c95563c86f2db28e5c6973c978874c253dc553f75430d7f53c35ca7a6e",
       "date": "2026-12-14"
     },
     {
@@ -121,8 +121,8 @@
       "master": "docs/assets/app-tutorial/first-open/06-choose-survey-week.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 62448,
-      "sha256": "d2afdcde9205e5581b507b235fa7c87eddab294b7be99471f7b075055199619b",
+      "bytes": 56018,
+      "sha256": "eb79dfc1b15d3c7bacf75a3e9f83c749ef9b0625cebdd068eb1cc0b176bf43e9",
       "date": "2026-12-14"
     },
     {
@@ -130,8 +130,8 @@
       "master": "docs/assets/app-tutorial/first-open/07-find-city.png",
       "width": 360,
       "height": 640,
-      "bytes": 17044,
-      "sha256": "9efd8867bcac724e04932c97027b1f31bf015e91cec18fb2f38c39c899dc8bbe",
+      "bytes": 19650,
+      "sha256": "d7976638587df2759ee8494882aae9788174a21716153a33765d6e359e5b759c",
       "date": "2026-12-14"
     },
     {
@@ -139,8 +139,8 @@
       "master": "docs/assets/app-tutorial/first-open/07-find-city.png",
       "width": 720,
       "height": 1280,
-      "bytes": 39134,
-      "sha256": "0d30a1d969899ad3fd4e7c3675bd1ffbe1f7410fbb94b3503eb95e6adaedbd64",
+      "bytes": 44806,
+      "sha256": "2cdd1d0e7254b4143a5fba7258c2e7901c94489f2d00142f362468e7e7b17388",
       "date": "2026-12-14"
     },
     {
@@ -148,8 +148,8 @@
       "master": "docs/assets/app-tutorial/first-open/07-find-city.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 61830,
-      "sha256": "3782a80350a950b0375d7d1affd94c1afa734b647c5ca83434931773fa66381f",
+      "bytes": 71026,
+      "sha256": "ed4e5fd2058d7a2daa513e61d3c046c03591ae1435220b96a0dd4763bf7e77b6",
       "date": "2026-12-14"
     },
     {
@@ -157,48 +157,48 @@
       "master": "docs/assets/app-tutorial/choose-city/01-state-list.png",
       "width": 360,
       "height": 640,
-      "bytes": 9000,
-      "sha256": "0d6b1eacf6305c4aa4a7dc171685dde44c9956b17c3089ab0e3bd26962770c5b"
+      "bytes": 9380,
+      "sha256": "d18776fe1c0a25dd25045fa567ba85532f59924f81fa568b75f8aab5e3231726"
     },
     {
       "file": "choose-city-01-state-list-720w.webp",
       "master": "docs/assets/app-tutorial/choose-city/01-state-list.png",
       "width": 720,
       "height": 1280,
-      "bytes": 20682,
-      "sha256": "f4c4a31ebcaedab0367854d8820323e571ee9c955eff8ea69322d0788071487d"
+      "bytes": 21474,
+      "sha256": "70bfe557bd95c176556c4dbed35bd9d4a1a87d4786504c7d225f04390874fd75"
     },
     {
       "file": "choose-city-01-state-list-1080w.webp",
       "master": "docs/assets/app-tutorial/choose-city/01-state-list.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 33884,
-      "sha256": "dd0281f3c367e023683cde592adb45fc726e6b3fedd6db3dcf5eb5a58a3ba410"
+      "bytes": 35166,
+      "sha256": "8681667437886a246fb8724f82e834dbf2cb712483eea2e7958d58b93fc0422b"
     },
     {
       "file": "choose-city-02-search-state-360w.webp",
       "master": "docs/assets/app-tutorial/choose-city/02-search-state.png",
       "width": 360,
       "height": 640,
-      "bytes": 7468,
-      "sha256": "5ab6d488df539e84d45a111855d3d15aca4cfe01a067e4c01bbd7642e5412044"
+      "bytes": 14616,
+      "sha256": "cc52be4b6d7fef8364592ff21eecc5726c1c59e7232aa5a80d494f1c8ae32733"
     },
     {
       "file": "choose-city-02-search-state-720w.webp",
       "master": "docs/assets/app-tutorial/choose-city/02-search-state.png",
       "width": 720,
       "height": 1280,
-      "bytes": 17432,
-      "sha256": "454c9fe6dfe821f800eca261f58376073fd751fb02018f59de81b2e912cc8767"
+      "bytes": 32516,
+      "sha256": "5f87767be0aee0157eaba480321902ddbfb8d6fc2f941d60c2d761051b20de97"
     },
     {
       "file": "choose-city-02-search-state-1080w.webp",
       "master": "docs/assets/app-tutorial/choose-city/02-search-state.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 28266,
-      "sha256": "0f508b602d445b2d7f45063fea0750e05d5081475a1f106ae88d97d20981d25c"
+      "bytes": 51306,
+      "sha256": "debed7ffeec810cd50dcd11d895ee8a4654b95c9382d0c9968bddefdec78be8c"
     },
     {
       "file": "choose-city-03-municipality-list-360w.webp",

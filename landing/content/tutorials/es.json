@@ -235,7 +235,7 @@
           "instruction": "En la primera pantalla, toca “Consultar precios”. La encuesta más reciente de la ANP se descarga mientras eliges tu ciudad. Para usar otra fecha, toca “Cambiar semana”, elige el período y confirma.",
           "expected": "“¿Dónde sueles repostar?” muestra las fechas de la encuesta. “Precios listos en este dispositivo” aparece al terminar la descarga.",
           "recovery": "Si falla la descarga, toca “Reintentar”. Se conserva la ciudad que ya elegiste. Para consultar más tarde, toca “Omitir por ahora”.",
-          "visual": "“¿Dónde sueles repostar?” con la encuesta más reciente de la ANP, “Mantener esta semana” y la lista de semanas anteriores."
+          "visual": "“Tu ciudad” con la encuesta más reciente de la ANP, “Mantener esta semana” y la lista de semanas anteriores."
         },
         "tu06-s2": {
           "title": "Semana de encuesta",

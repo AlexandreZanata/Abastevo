@@ -8,7 +8,7 @@
     {
       "stepId": "tu06-s1",
       "image": "/assets/app/first-open-06-choose-survey-week-720w.webp",
-      "imageSha256": "6a720d9ef8c0b43e899706f68d8034fa63290f48929a8979b1a803b78c6f3b9c",
+      "imageSha256": "667883c95563c86f2db28e5c6973c978874c253dc553f75430d7f53c35ca7a6e",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Primeiro acesso, na pergunta da cidade, com a lista de semanas anteriores aberta",
@@ -17,11 +17,11 @@
       "controlLabelPtBr": "Trocar semana",
       "expectedPtBr": "A tela \"Onde você abastece?\" mostra as datas da pesquisa. Quando o download termina, aparece \"Preços prontos neste aparelho\".",
       "recoveryPtBr": "Se o download falhar, toque em \"Tentar novamente\". A cidade que você já escolheu é mantida. Para consultar mais tarde, toque em \"Pular por enquanto\".",
-      "altPtBr": "Tela “Onde você abastece?” com a pesquisa mais recente da ANP, o botão “Manter esta semana” e a lista de semanas anteriores.",
+      "altPtBr": "Tela “Sua cidade” com a pesquisa mais recente da ANP, o botão “Manter esta semana” e a lista de semanas anteriores.",
       "target": {
-        "x": 76,
-        "y": 1082,
-        "width": 928,
+        "x": 34,
+        "y": 840,
+        "width": 1012,
         "height": 142
       },
       "availability": "Disponível",
@@ -31,7 +31,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-16",
       "privacyReviewed": true,
       "demoOnly": false
     },

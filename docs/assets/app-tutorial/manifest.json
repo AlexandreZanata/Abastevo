@@ -173,11 +173,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
           "context": {
-            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+            "notes": "Guest first run on the tutorial emulator with the ANP survey of 6–12 Dec 2026 downloaded; device location was not requested."
           },
-          "sha256": "073cf5bcf4ab471b24df7b596114146ce5c0e7af2eeaa30b3db9b1bfe545dc02",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "43a4259c921f460d95b5ab80fc4a8eb63d3594c5279bc9b389cbb3d41b8a30dc",
+          "capturedOn": "2026-12-16",
+          "appSourceCommit": "981f096f4c6ae0e23118e1111c6ccbbf5e1cc3a7"
         },
         {
           "file": "07-find-city.png",
@@ -203,11 +203,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
           ],
           "context": {
-            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+            "notes": "Guest first run on the tutorial emulator with the ANP survey of 6–12 Dec 2026 downloaded; device location was not requested."
           },
-          "sha256": "d6082b13c8866c686d5bd9c212246122c9265468a92b1f745716919ffc9824d5",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "17ceeb3676e45b9b62b6020cbd598db772c619b4ad7ca3cd052c43284a47e6d1",
+          "capturedOn": "2026-12-16",
+          "appSourceCommit": "981f096f4c6ae0e23118e1111c6ccbbf5e1cc3a7"
         }
       ]
     },
@@ -234,13 +234,13 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "e8f8d067f4082c4ef0f517e0ac27bc17e80426637860f7cf7569741ad83c8890",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "8814ca991871f5583440d6af0de1b269aff770fea3987fd18ec52861758ad6d8",
+          "capturedOn": "2026-12-16",
+          "appSourceCommit": "981f096f4c6ae0e23118e1111c6ccbbf5e1cc3a7"
         },
         {
           "file": "02-search-state.png",
-          "caption": "Type part of the state name to filter the list.",
+          "caption": "Type part of a city or state name; tapping a city finishes the choice.",
           "strings": [
             "location_search_state_hint"
           ],
@@ -251,9 +251,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "73fa9999d439c5159c0237164b0970008d60088a1888f58084cf8ad87b5e82a3",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "1b727c318d7cd8e47ab169598e6233f5dea81d919d63ffb9790cd4b767fc9ed0",
+          "capturedOn": "2026-12-16",
+          "appSourceCommit": "981f096f4c6ae0e23118e1111c6ccbbf5e1cc3a7"
         },
         {
           "file": "03-municipality-list.png",

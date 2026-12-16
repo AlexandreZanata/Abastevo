@@ -140,7 +140,6 @@ The organic growth and multilingual items follow
 - **Price and trial before sign-in.** A guest sees the vehicle benefit but no price. Show the plan before the account step, within [B-BR-STORE-10](docs/product/payments/store-billing.md).
 - **Route from the Home vehicle card.** "Ir até o posto" opened the planner with no origin and no destination on the emulator. Reproduce it after the map rework and fix it there.
 - **See the rating card once on Play.** The app asks for it under [B-BR-REVIEW-01](docs/android/play-rating.md#check-it), but only a build installed from Play can show it.
-- **Public site texts for the new first run.** `como-usar/semanas-anp`, `como-usar/escolher-cidade`, the Spanish locale and two guides still quote the old first-run labels. Update them, with the stale tutorial captures, when the release ships.
 - **Crash reporting.** Needs a dependency, a license check and a privacy review. Until then Play Console vitals are the only source.
 - **Purchase refresh capacity.** Reconciliation takes 25 purchases per minute and a proof lasts 15 minutes. Raise the batch before active purchases pass about 300.
 

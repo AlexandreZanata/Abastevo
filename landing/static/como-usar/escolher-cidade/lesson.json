@@ -8,7 +8,7 @@
     {
       "stepId": "tu02-s1",
       "image": "/assets/app/first-open-07-find-city-720w.webp",
-      "imageSha256": "0d30a1d969899ad3fd4e7c3675bd1ffbe1f7410fbb94b3503eb95e6adaedbd64",
+      "imageSha256": "2cdd1d0e7254b4143a5fba7258c2e7901c94489f2d00142f362468e7e7b17388",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Escolha da cidade com a semana da ANP visível",
@@ -20,7 +20,7 @@
       "altPtBr": "Tela “Onde você abastece?” com os botões “Escolher minha cidade” e “Usar minha localização” e as datas da pesquisa mais recente da ANP.",
       "target": {
         "x": 34,
-        "y": 1034,
+        "y": 611,
         "width": 1012,
         "height": 142
       },
@@ -31,14 +31,14 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-16",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu02-s2",
       "image": "/assets/app/choose-city-01-state-list-720w.webp",
-      "imageSha256": "f4c4a31ebcaedab0367854d8820323e571ee9c955eff8ea69322d0788071487d",
+      "imageSha256": "70bfe557bd95c176556c4dbed35bd9d4a1a87d4786504c7d225f04390874fd75",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de estados",
@@ -59,14 +59,14 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-16",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu02-s3",
       "image": "/assets/app/choose-city-02-search-state-720w.webp",
-      "imageSha256": "454c9fe6dfe821f800eca261f58376073fd751fb02018f59de81b2e912cc8767",
+      "imageSha256": "5f87767be0aee0157eaba480321902ddbfb8d6fc2f941d60c2d761051b20de97",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Busca de cidade ou estado com texto digitado",
@@ -87,7 +87,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-16",
       "privacyReviewed": true,
       "demoOnly": false
     },

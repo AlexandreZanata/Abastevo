@@ -235,7 +235,7 @@
           "instruction": "On the first screen, tap “Check local prices”. The latest ANP survey downloads while you choose your city. To use another date, tap “Choose another week”, pick the period and confirm.",
           "expected": "“Where do you fill up?” shows the survey dates. “Prices ready on this device” appears when the download finishes.",
           "recovery": "If the download fails, tap “Retry”. The city you already chose is kept. To check prices later, tap “Skip for now”.",
-          "visual": "“Where do you fill up?” with the latest ANP survey, “Keep this week” and the list of earlier weeks."
+          "visual": "“Your city” with the latest ANP survey, “Keep this week” and the list of earlier weeks."
         },
         "tu06-s2": {
           "title": "Survey week",
