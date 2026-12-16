@@ -172,8 +172,29 @@ func TestSignedDriverProfileProcess(t *testing.T) {
 	if err != nil || resp.StatusCode != 200 || !bytes.Equal(result, jpegBytes.Bytes()) {
 		t.Fatal("published image mismatch")
 	}
+	// B-BR-DRIVER-PHOTO-02: only a signed account reports, and the case it
+	// opens names the photo, never the alias or an account.
+	reporter, other := h.accountLogin("profilereporter")
+	if _, err := f.Admin.Exec(ctx, "INSERT INTO account_contributor_bindings(account_id,contributor_id,key_fingerprint) VALUES($1,$2,$3)", reporter, b.contributor, b.fp); err != nil {
+		t.Fatal(err)
+	}
+	report, _ := json.Marshal(map[string]any{"family_id": other["family_id"], "access_token": other["access_token"], "reason": "IMPERSONATION"})
+	h.call(h.req("POST", drivers+alias+"/photo/report", report), 401)
+	h.call(h.signed(a, "POST", drivers+alias+"/photo/report", report), 401)
+	for _, replayed := range []bool{false, true} {
+		receipt, _ := h.call(h.signed(b, "POST", drivers+alias+"/photo/report", report), 200)["receipt"].(map[string]any)
+		if len(receipt) != 4 || receipt["reason"] != "IMPERSONATION" || receipt["replayed"] != replayed {
+			t.Fatalf("receipt %v, want replayed=%t", receipt, replayed)
+		}
+	}
+	var opened string
+	if err := f.Admin.QueryRow(ctx, `SELECT string_agg(c.target_type||' '||c.reason||' '||c.detail||' '||p.state,',')
+		FROM moderation_cases c JOIN community_driver_photos p ON p.id::text=c.target_id`).Scan(&opened); err != nil || opened != "DRIVER_PHOTO IMPERSONATION public driver photo report active" {
+		t.Fatalf("case %q: %v", opened, err)
+	}
 	h.call(h.signed(a, "POST", me+"/photo/remove", body), 200)
 	h.call(h.req("GET", drivers+alias+"/photo", nil), 404)
+	h.call(h.signed(b, "POST", drivers+alias+"/photo/report", report), 404)
 	if _, err := f.Admin.Exec(ctx, "UPDATE account_session_families SET revoked_at=now() WHERE account_id=$1", owner); err != nil {
 		t.Fatal(err)
 	}

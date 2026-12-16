@@ -219,3 +219,52 @@ func TestBlockRequiresAtomicTrustVerdict(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-DRIVER-PHOTO-03: the removal commits with its audit record, only for
+// INVALIDATE, and leaves no job behind because nothing downstream consumes it.
+func TestDriverPhotoRemovalIsAtomicAndQueuesNothing(t *testing.T) {
+	const photo = "b0000000-0000-4000-8000-000000000009"
+	gone := errors.New("photo already replaced")
+	for _, tc := range []struct {
+		name, action, status string
+		remove               error
+		missing              bool
+		want                 error
+		removals             int
+	}{
+		{name: "invalidate", action: domain.ActionInvalidate, status: domain.StatusResolved, removals: 1},
+		{name: "dismiss keeps it", action: domain.ActionDismiss, status: domain.StatusRejected},
+		{name: "resolve keeps it", action: domain.ActionResolve, status: domain.StatusResolved},
+		{name: "replaced meanwhile", action: domain.ActionInvalidate, remove: gone, want: gone, status: domain.StatusOpen, removals: 1},
+		{name: "unwired", action: domain.ActionInvalidate, missing: true, want: domain.ErrActionForbidden, status: domain.StatusOpen},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := openTestCase(domain.StatusOpen, domain.TargetObservation, photo)
+			c.TargetType = domain.TargetDriverPhoto
+			store := newFakeActStore(c)
+			ports := actPorts(store)
+			removals, jobs := 0, 0
+			ports.RemoveDriverPhoto = func(_ context.Context, _ pgx.Tx, id string) error {
+				if id != photo {
+					t.Errorf("removed %s", id)
+				}
+				removals++
+				return tc.remove
+			}
+			if tc.missing {
+				ports.RemoveDriverPhoto = nil
+			}
+			ports.EnqueueJob = func(context.Context, pgx.Tx, string, []byte, string) error { jobs++; return nil }
+			res, err := Act(context.Background(), ports, Caller{OperatorID: "op-7"}, ActDTO{CaseID: c.ID, Action: tc.action, Reason: "reviewed"})
+			if !errors.Is(err, tc.want) || (tc.want == nil && (res.Enqueued || res.JobKind != "")) {
+				t.Fatalf("act = %+v, %v", res, err)
+			}
+			if removals != tc.removals || jobs != 0 || store.cases[c.ID].Status != tc.status {
+				t.Fatalf("removals=%d jobs=%d status=%s", removals, jobs, store.cases[c.ID].Status)
+			}
+			if tc.want != nil && len(store.actions) != 0 {
+				t.Fatal("refused removal left an audit record")
+			}
+		})
+	}
+}

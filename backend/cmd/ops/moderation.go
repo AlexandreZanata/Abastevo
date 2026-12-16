@@ -1,18 +1,23 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	communityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters"
+	driveradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/adapters"
 	forumadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	moderationadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/adapters"
@@ -72,11 +77,107 @@ func parseCaseArgs(name string, args []string) (caseArgs, error) {
 	return c, nil
 }
 
+// queueArgs carries one page request of the open-case queue.
+type queueArgs struct {
+	operator string
+	after    string
+	limit    int
+}
+
+func parseQueueArgs(args []string) (queueArgs, error) {
+	fs := flag.NewFlagSet("moderation queue", flag.ContinueOnError)
+	var q queueArgs
+	fs.StringVar(&q.operator, "operator", "", "accountable operator identity (or ANPFUEL_OPERATOR_ID)")
+	fs.StringVar(&q.after, "after", "", "last case UUID of the previous page")
+	fs.IntVar(&q.limit, "limit", 20, "cases per page, 1 to 100")
+	if err := fs.Parse(args); err != nil {
+		return queueArgs{}, err
+	}
+	if q.limit < 1 || q.limit > 100 {
+		return queueArgs{}, errors.New("moderation queue requires --limit between 1 and 100")
+	}
+	return q, nil
+}
+
+// queuedCase is one open case as the operator sees it. PublicAlias is set
+// only while a reported driver photo is still published under that alias.
+type queuedCase struct {
+	ID          string    `json:"case_id"`
+	TargetType  string    `json:"target_type"`
+	TargetID    string    `json:"target_id"`
+	Status      string    `json:"status"`
+	Priority    string    `json:"priority"`
+	Reason      string    `json:"reason"`
+	Detail      string    `json:"detail,omitempty"`
+	OpenedAt    time.Time `json:"opened_at"`
+	PublicAlias string    `json:"public_alias,omitempty"`
+}
+
+// moderationQueue lists open cases, highest priority and oldest first. It
+// reads only and prints one JSON page.
+func moderationQueue(q queueArgs, getenv func(string) string, out io.Writer) error {
+	if _, err := resolveOperatorID(q.operator, getenv); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, _, err := openPool(ctx)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return printModerationQueue(ctx, out, pool.Underlying(), q)
+}
+
+func printModerationQueue(ctx context.Context, out io.Writer, raw *pgxpool.Pool, q queueArgs) error {
+	store := moderationadapters.NewStore(raw)
+	page := moderationapp.ListDTO{Limit: int32(q.limit)}
+	if q.after != "" {
+		last, err := store.Get(ctx, q.after)
+		if err != nil {
+			return fmt.Errorf("moderation queue --after: %w", err)
+		}
+		page.HasCursor, page.Rank = true, int32(moderationdomain.PriorityRank(last.Priority))
+		page.At, page.ID = last.OpenedAt, last.ID
+	}
+	found, err := moderationapp.List(ctx, moderationapp.Ports{Store: store}, page)
+	if err != nil {
+		return err
+	}
+	items := make([]queuedCase, 0, len(found.Cases))
+	for _, c := range found.Cases {
+		item := queuedCase{
+			ID: c.ID, TargetType: c.TargetType, TargetID: c.TargetID, Status: c.Status,
+			Priority: c.Priority, Reason: c.Reason, Detail: c.Detail, OpenedAt: c.OpenedAt.UTC(),
+		}
+		if c.TargetType == moderationdomain.TargetDriverPhoto {
+			if item.PublicAlias, err = (driveradapters.Store{Pool: raw}).PublishedAlias(ctx, c.TargetID); err != nil {
+				return err
+			}
+		}
+		items = append(items, item)
+	}
+	next := ""
+	if len(items) == q.limit {
+		next = found.NextID
+	}
+	return json.NewEncoder(out).Encode(struct {
+		Items []queuedCase `json:"items"`
+		Next  string       `json:"next_after,omitempty"`
+	}{items, next})
+}
+
 func runModeration(args []string, getenv func(string) string) error {
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "queue":
+		parsed, err := parseQueueArgs(args[1:])
+		if err != nil {
+			return err
+		}
+		return moderationQueue(parsed, getenv, os.Stdout)
 	case "act":
 		parsed, err := parseActArgs(args[1:])
 		if err != nil {
@@ -128,6 +229,7 @@ func moderationAct(a actArgs, getenv func(string) string) error {
 		Store:                 store,
 		InvalidateObservation: observations.InvalidateTx,
 		InvalidateForumTarget: forumadapters.NewStore(raw).InvalidateForumTargetTx,
+		RemoveDriverPhoto:     driveradapters.Store{Pool: raw}.RemoveReportedTx,
 		BlockContributor: func(ctx context.Context, tx pgx.Tx, contributorRef, caseID, reason string, at time.Time) error {
 			id, err := newUUID()
 			if err != nil {
@@ -154,7 +256,7 @@ func moderationAct(a actArgs, getenv func(string) string) error {
 		return err
 	}
 	fmt.Fprintf(os.Stdout, "action=%s case=%s status=%s job=%s\n",
-		res.ActionID, res.CaseID, res.ToStatus, res.JobKind)
+		res.ActionID, res.CaseID, res.ToStatus, cmp.Or(res.JobKind, "none"))
 	return nil
 }
 

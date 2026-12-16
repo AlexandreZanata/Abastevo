@@ -29,7 +29,11 @@ type ActPorts struct {
 	InvalidateObservation func(ctx context.Context, tx pgx.Tx, observationID, caseID string, at time.Time) error
 	BlockContributor      func(ctx context.Context, tx pgx.Tx, contributorRef, caseID, reason string, at time.Time) error
 	InvalidateForumTarget func(ctx context.Context, tx pgx.Tx, targetType, targetID, caseID, reason string, at time.Time) error
-	EnqueueJob            func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
+	// RemoveDriverPhoto unpublishes exactly the reported photo
+	// (B-BR-DRIVER-PHOTO-03). It fails when the owner already replaced or
+	// removed it, so the action never reaches a newer photo.
+	RemoveDriverPhoto func(ctx context.Context, tx pgx.Tx, photoID string) error
+	EnqueueJob        func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
 }
 
 // Caller carries the accountable operator identity. It arrives from
@@ -111,7 +115,18 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 	if probe.Action == domain.ActionInvalidate && forumTarget && p.InvalidateForumTarget == nil {
 		return ActResult{}, domain.ErrActionForbidden
 	}
-	kind, payload := actionJob(c, probe)
+	driverPhoto := c.TargetType == domain.TargetDriverPhoto
+	removesPhoto := driverPhoto && probe.Action == domain.ActionInvalidate
+	if removesPhoto && p.RemoveDriverPhoto == nil {
+		return ActResult{}, domain.ErrActionForbidden
+	}
+	// A photo decision is complete in this transaction. Queueing it would
+	// only leave a dead job: no consumer exists for it.
+	var kind string
+	var payload []byte
+	if !driverPhoto {
+		kind, payload = actionJob(c, probe)
+	}
 	storedID, err := p.Store.RecordAction(ctx, probe, toStatus, kind, payload, "moderation:"+c.ID+":"+probe.ID,
 		func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
 			if qualityReport {
@@ -134,6 +149,14 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 					return err
 				}
 			}
+			if removesPhoto {
+				if err := p.RemoveDriverPhoto(ctx, tx, c.TargetID); err != nil {
+					return err
+				}
+			}
+			if driverPhoto {
+				return nil
+			}
 			return p.EnqueueJob(ctx, tx, kind, payload, dedupe)
 		})
 	if err != nil {
@@ -141,7 +164,7 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 	}
 	return ActResult{
 		ActionID: storedID, CaseID: c.ID, ToStatus: toStatus,
-		JobKind: kind, Enqueued: true, Occurred: now,
+		JobKind: kind, Enqueued: !driverPhoto, Occurred: now,
 	}, nil
 }
 

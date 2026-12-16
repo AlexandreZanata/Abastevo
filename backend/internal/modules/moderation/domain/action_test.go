@@ -155,3 +155,16 @@ func TestCommunityAccountTargetActions(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-DRIVER-PHOTO-03: operators remove the photo or keep it; nothing on
+// this case can block the account behind it.
+func TestDriverPhotoTargetActions(t *testing.T) {
+	for _, a := range []string{ActionReview, ActionInvalidate, ActionResolve, ActionDismiss} {
+		if !AllowedForTarget(a, TargetDriverPhoto) {
+			t.Errorf("%s on driver photo refused", a)
+		}
+	}
+	if AllowedForTarget(ActionBlock, TargetDriverPhoto) {
+		t.Error("BLOCK on driver photo allowed")
+	}
+}

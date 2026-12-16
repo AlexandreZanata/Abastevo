@@ -40,6 +40,9 @@ const (
 	// (B-BR-SAFE-04). User reports are triaged and closed only; actions
 	// on content go through that content's own case.
 	TargetCommunityAccount = "COMMUNITY_ACCOUNT"
+	// TargetDriverPhoto names one published profile photo by its private
+	// UUID (B-BR-DRIVER-PHOTO-02), never the account or the public alias.
+	TargetDriverPhoto = "DRIVER_PHOTO"
 )
 
 // Case statuses. T01 opens OPEN only; IN_REVIEW/RESOLVED/REJECTED arrive
@@ -98,6 +101,17 @@ func ValidContributionReason(reason string) bool {
 	}
 }
 
+// ValidDriverPhotoReason reports whether the reason names a frozen driver
+// photo report code (B-BR-DRIVER-PHOTO-02).
+func ValidDriverPhotoReason(reason string) bool {
+	switch reason {
+	case "SEXUAL", "VIOLENCE", "HATE", "HARASSMENT", "IMPERSONATION", "ILLEGAL", "SPAM", "OTHER":
+		return true
+	default:
+		return false
+	}
+}
+
 // CaseParams carries one case-open intent. EvidenceID is an optional
 // safe reference (object/session UUID) for privileged review; it never
 // carries bytes, GPS or URLs.
@@ -147,7 +161,7 @@ func NewCase(p CaseParams) (Case, ModerationCaseOpened, error) {
 		return Case{}, ModerationCaseOpened{}, ErrInvalidCase
 	}
 	switch p.TargetType {
-	case TargetObservation, TargetDispute, TargetContributor, TargetEvidence, TargetComment, TargetStationClaim, TargetContribution, TargetQualityReport, TargetForumPost, TargetForumComment, TargetCommunityAccount:
+	case TargetObservation, TargetDispute, TargetContributor, TargetEvidence, TargetComment, TargetStationClaim, TargetContribution, TargetQualityReport, TargetForumPost, TargetForumComment, TargetCommunityAccount, TargetDriverPhoto:
 	default:
 		return Case{}, ModerationCaseOpened{}, ErrUnknownTarget
 	}
@@ -166,6 +180,9 @@ func NewCase(p CaseParams) (Case, ModerationCaseOpened, error) {
 		return Case{}, ModerationCaseOpened{}, ErrBadReason
 	}
 	if p.TargetType == TargetContribution && !ValidContributionReason(reason) {
+		return Case{}, ModerationCaseOpened{}, ErrBadReason
+	}
+	if p.TargetType == TargetDriverPhoto && !ValidDriverPhotoReason(reason) {
 		return Case{}, ModerationCaseOpened{}, ErrBadReason
 	}
 	if len([]rune(p.Detail)) > MaxDetailChars {
