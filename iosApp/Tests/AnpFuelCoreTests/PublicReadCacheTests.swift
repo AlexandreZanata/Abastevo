@@ -53,9 +53,11 @@ final class PublicReadCacheTests: XCTestCase {
             """.utf8)
         }
         func row(_ extra: String) throws -> CommunityPriceObservation {
-            try XCTUnwrap(AbastevoHttpClient.decodeCommunityFeedItems(
+            // Decoded first: XCTUnwrap records a failure when its own expression throws, even where that is expected.
+            let items = try AbastevoHttpClient.decodeCommunityFeedItems(
                 feed(extra), state: .MT, municipalityCode: "5107925", fuel: .gasolineRegular
-            ).first).observation
+            )
+            return try XCTUnwrap(items.first).observation
         }
         let full = try row(#","ratings_avg":4.5,"ratings_count":8,"station_legal_name":"Exemplo Ltda","station_address":{"street":"Rua Modelo","number":"10","district":null,"municipio":"Sorriso","uf":"MT"}"#)
         XCTAssertEqual(full.ratingsAverage, 4.5)
