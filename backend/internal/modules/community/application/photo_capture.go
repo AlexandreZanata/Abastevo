@@ -42,6 +42,7 @@ type PhotoCaptureIntent struct {
 	StationID          string
 	Location           *LocationEvidence
 	DevelopmentPreview bool
+	SystemCamera       bool
 }
 
 // CheckPhotoCaptureLocation reuses the frozen location classification and
@@ -88,7 +89,7 @@ func AuthorizePhotoCapture(ctx context.Context, p Ports, store PhotoCaptureStore
 	if store == nil || p.Clock == nil || p.NewID == nil || p.Idempotent == nil || p.CheckQuota == nil {
 		return PhotoCapture{}, false, errors.New("community: photo capture not configured")
 	}
-	if in.ClientCaptureID == "" || len(in.ClientCaptureID) > 128 || key != in.ClientCaptureID {
+	if (in.SystemCamera && in.DevelopmentPreview) || in.ClientCaptureID == "" || len(in.ClientCaptureID) > 128 || key != in.ClientCaptureID {
 		return PhotoCapture{}, false, ErrPhotoCaptureIneligible
 	}
 	if p.CheckAccount != nil {
@@ -138,9 +139,14 @@ func AuthorizePhotoCapture(ctx context.Context, p Ports, store PhotoCaptureStore
 		if err != nil {
 			return Outcome{}, err
 		}
+		cameraWindow := 2 * time.Minute
+		if in.SystemCamera {
+			// An external camera cannot ask for admission again at shutter time.
+			cameraWindow = 10 * time.Minute
+		}
 		receipt, err := store.InsertPhotoCapture(ctx, PhotoCapture{
 			ID: id, ContributorRef: caller.Token, KeyID: caller.KeyID, ClientCaptureID: in.ClientCaptureID,
-			StationID: in.StationID, IssuedAt: now, CameraExpiresAt: now.Add(2 * time.Minute),
+			StationID: in.StationID, IssuedAt: now, CameraExpiresAt: now.Add(cameraWindow),
 			ExpiresAt: now.Add(24 * time.Hour), PolicyVersion: policy,
 		})
 		if err != nil {

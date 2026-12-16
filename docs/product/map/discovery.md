@@ -65,6 +65,22 @@ Map search requests Abastevo station results within the chosen IBGE municipality
   place/equipment/connector identities are preserved. Proximity alone never
   merges two records.
 
+### BUC-MAP-STATION — Compare a pin and start directions
+
+Select one UUID from a pin or accessible list. A shared anchor opens
+a chooser. Keep zoom and frame the selection in the visible map above
+the non-modal panel. A new selection replaces the previous one, including
+all pending prices and directions. Tapping outside clears it. Back first
+collapses expanded details and then closes the panel.
+
+The summary identifies fuel, original units, source, date, conditions and
+brand when reported. A straight-line distance requires a recent usable
+device fix. Never substitute the map query radius or distance to the camera.
+Only a calculated route supplies driving distance and duration. Expansion
+offers other reported fuels from the same source, address, profile and
+the existing price-report flow. Neither absent nor older observations are
+estimates of what the pump charges today.
+
 ### B-BR-MAP-02 — Price source
 
 - `ANP` mode shows only individual official station observations. `Comunidade`

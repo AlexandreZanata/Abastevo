@@ -193,8 +193,8 @@ private fun MapHostContent(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(darkMode) {
-        if (darkMode != null) {
+    LaunchedEffect(state.ready, darkMode) {
+        if (state.ready && darkMode != null) {
             app.organicmaps.sdk.MapAppearance.set(
                 if (darkMode) app.organicmaps.sdk.MapAppearance.Dark
                 else app.organicmaps.sdk.MapAppearance.Light,

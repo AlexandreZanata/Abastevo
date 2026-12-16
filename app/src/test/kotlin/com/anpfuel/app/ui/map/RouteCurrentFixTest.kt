@@ -126,6 +126,16 @@ class RouteCurrentFixTest {
         verify(exactly = 0) { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) }
     }
 
+    @Test fun `GPS disabled and location denied are distinguishable without reading any positions`() = runTest {
+        every { LocationManagerCompat.isLocationEnabled(manager) } returns false
+        assertNull(findCurrentRoutePoint(context, origin.label) { error("Map read with GPS disabled") })
+        assertEquals("gps-off", routeLocationError(context))
+        every { ContextCompat.checkSelfPermission(context, any()) } returns PackageManager.PERMISSION_DENIED
+        assertNull(findCurrentRoutePoint(context, origin.label) { error("Map read without permission") })
+        assertEquals("no-permission", routeLocationError(context))
+        verify(exactly = 0) { manager.getProviders(any()) }
+    }
+
     private fun fix(sampledAt: Long = now, accuracy: Float = 15f): Location = mockk {
         every { elapsedRealtimeNanos } returns sampledAt
         every { hasAccuracy() } returns true

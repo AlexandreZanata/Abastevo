@@ -10,15 +10,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.organicmaps.sdk.R
@@ -29,10 +33,29 @@ fun MapOverlayList(
     items: List<MapOverlayListItem>,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    selectedUuid: String? = null,
 ) {
-    LazyColumn(modifier = modifier) {
+    val state = rememberLazyListState(
+        initialFirstVisibleItemIndex = items.indexOfFirst { it.uuid == selectedUuid }.coerceAtLeast(0),
+    )
+    LazyColumn(modifier = modifier, state = state) {
         items(items, key = { it.uuid }) { item ->
+            val isSelected = item.uuid == selectedUuid
+            val colors = MaterialTheme.colorScheme
             ListItem(
+                colors = if (isSelected) {
+                    ListItemDefaults.colors(
+                        containerColor = colors.secondaryContainer,
+                        headlineColor = colors.onSecondaryContainer,
+                        supportingColor = colors.onSecondaryContainer,
+                        leadingIconColor = colors.onSecondaryContainer,
+                    )
+                } else {
+                    ListItemDefaults.colors()
+                },
+                trailingContent = if (isSelected) {
+                    { Text("✓", Modifier.clearAndSetSemantics {}, color = colors.onSecondaryContainer) }
+                } else null,
                 leadingContent = {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         if (item.type != MapStationType.CHARGING) {
@@ -63,6 +86,7 @@ fun MapOverlayList(
                     .heightIn(min = 48.dp)
                     .clickable { onSelect(item.uuid) }
                     .semantics(mergeDescendants = true) {
+                        selected = isSelected
                         contentDescription = item.contentDescription
                     },
             )

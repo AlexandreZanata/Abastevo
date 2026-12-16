@@ -525,6 +525,189 @@ class CaptureOcrViewModelTest {
         assertFalse(saved.keys().any { it.contains("latitude") || it.contains("longitude") })
     }
 
+    @Test
+    fun `renew before a shot after five minutes and keep its time across a delayed callback`() = runTest(dispatcher) {
+        val gate = mockk<PhotoCaptureGate>()
+        val original = validReceipt()
+        var now = original.issuedAtMillis + 1_000
+        val fresh = original.copy(
+            captureId = "589a13ba-1f78-41dc-a4ab-d63a511c73db",
+            issuedAtMillis = now + 300_000, cameraExpiresAtMillis = now + 420_000,
+        )
+        io.mockk.coEvery { gate.authorizeCommunity(any(), any()) } returnsMany listOf(original, fresh)
+        every { gate.isCurrent(any()) } returns true
+        val saved = SavedStateHandle()
+        val vm = viewModel(true, true, gate = gate, saved = saved)
+        vm.captureClock = { now }
+        vm.pickStation(stationId)
+        vm.authorizeCamera { assertTrue(vm.beginCamera()) }
+        advanceUntilIdle()
+        vm.rememberPendingUri("pending")
+        now += 301_000
+        assertTrue(vm.prepareShutter())
+        val shot = now
+        now += 300_000
+        val recovered = viewModel(true, true, gate = gate, saved = saved)
+        recovered.captureClock = { now }
+        recovered.bindEntryTarget(null, null)
+        assertTrue(recovered.acceptCameraPhoto(byteArrayOf(1), "image/jpeg", "private"))
+        assertEquals(shot, recovered.originalCapturedAtMillis)
+        assertEquals(stationId, recovered.pickedStationId.value)
+        assertEquals(fresh.captureId, saved.get<ArrayList<String>>("receipt")?.first())
+        io.mockk.coVerify(exactly = 2) { gate.authorizeCommunity(stationId, any()) }
+        recovered.processing.first { !it }
+    }
+
+    @Test
+    fun `failed renewal keeps the preview retryable but refuses an owner switch`() = runTest(dispatcher) {
+        val gate = mockk<PhotoCaptureGate>()
+        val original = validReceipt()
+        var now = original.issuedAtMillis + 1_000
+        var attempt = 0
+        io.mockk.coEvery { gate.authorizeCommunity(any(), any()) } coAnswers {
+            when (++attempt) {
+                1 -> original
+                2 -> throw java.io.IOException()
+                else -> original.copy(captureId = "other", ownerScope = "changed", issuedAtMillis = now,
+                    cameraExpiresAtMillis = now + 120_000)
+            }
+        }
+        every { gate.isCurrent(any()) } returns true
+        val vm = viewModel(true, true, gate = gate)
+        vm.captureClock = { now }
+        vm.bindTarget(stationId, "ETHANOL")
+        vm.authorizeCamera { assertTrue(vm.beginCamera()) }
+        advanceUntilIdle()
+        vm.rememberPendingUri("pending")
+        assertTrue(vm.prepareShutter())
+        now += 301_000
+        assertFalse(vm.prepareShutter())
+        assertEquals("pending", vm.pendingUri())
+        assertFalse(vm.prepareShutter())
+        assertFalse(vm.acceptCameraPhoto(byteArrayOf(1), "image/jpeg", "private"))
+        assertNull(vm.reviewUri.value)
+    }
+
+    @Test
+    fun `manual replacement B survives recreation of entry A without retargeting the draft`() {
+        val saved = reviewedState()
+        val original = "123e4567-e89b-12d3-a456-426614174000"
+        saved["entryStation"] = original
+        saved["manualStation"] = stationId
+        saved["reviewUri"] = "private"
+        val vm = viewModel(true, true, saved = saved)
+        vm.bindEntryTarget(original, "ETHANOL")
+        assertNull(vm.target.value)
+        assertEquals(stationId, vm.pickedStationId.value)
+        assertEquals(stationId, saved.get<ArrayList<String>>("receipt")?.get(1))
+    }
+
+    @Test
+    fun `a failed replacement never attaches a previous photo to an edited price`() = runTest(dispatcher) {
+        val saved = reviewedState()
+        val vm = viewModel(true, true, photo = PhotoFlow.PhotoResult.Refused("photo.invalid"), saved = saved)
+        vm.replacePhoto(byteArrayOf(1), "image/jpeg")
+        assertNull(vm.photoId.value)
+        assertNull(saved.get<String>("photoId"))
+        vm.processing.first { !it }
+        assertNull(vm.photoId.value)
+        assertEquals("photo.invalid", vm.photoRefused.value)
+    }
+
+    @Test
+    fun `revoking camera permission during a retake leaves the original evidence and edits together`() = runTest(dispatcher) {
+        val saved = reviewedState()
+        saved["reviewUri"] = "original"
+        val gate = mockk<PhotoCaptureGate>()
+        io.mockk.coEvery { gate.authorizeCommunity(any(), any()) } returns validReceipt().copy(captureId = "retake")
+        every { gate.isCurrent(any()) } returns true
+        val vm = viewModel(true, true, gate = gate, saved = saved)
+        vm.bindTarget(stationId, "ETHANOL")
+        vm.setFuelAmount(FuelProduct.ETHANOL, "4,999")
+        vm.startCameraSession()
+        advanceUntilIdle()
+        vm.cameraOpened("new")
+        vm.photoWritten()
+        val recovered = viewModel(true, false, gate = gate, saved = saved)
+        recovered.bindEntryTarget(stationId, "ETHANOL")
+        assertFalse(recovered.acceptCameraPhoto(byteArrayOf(1), "image/jpeg", "new"))
+        recovered.cameraCancelled()
+        assertEquals("original", recovered.reviewUri.value)
+        assertEquals("photo-1", recovered.photoId.value)
+        assertEquals("4,999", recovered.fuelAmounts.value[FuelProduct.ETHANOL])
+        assertEquals(validReceipt().captureId, saved.get<ArrayList<String>>("receipt")?.first())
+    }
+
+    @Test
+    fun `system camera accepts a five minute shot on late return after recreation`() = runTest(dispatcher) {
+        val gate = mockk<PhotoCaptureGate>()
+        val initial = validReceipt()
+        val extended = initial.copy(captureId = "external", cameraExpiresAtMillis = initial.issuedAtMillis + 600_000)
+        io.mockk.coEvery { gate.authorizeCommunity(any(), any()) } returns initial
+        io.mockk.coEvery { gate.authorizeSystemCamera(stationId, any()) } returns extended
+        every { gate.isCurrent(any()) } returns true
+        val saved = SavedStateHandle()
+        val vm = viewModel(true, true, gate = gate, saved = saved)
+        vm.bindTarget(stationId, "ETHANOL")
+        vm.startCameraSession()
+        advanceUntilIdle()
+        assertEquals(CameraPhase.OPENING, vm.cameraPhase.value)
+        vm.cameraOpened("private")
+        vm.fallbackRequested()
+        assertTrue(vm.prepareSystemCamera())
+        vm.externalLaunched()
+        val result = viewModel(true, true, gate = gate, saved = saved)
+        result.bindEntryTarget(stationId, "ETHANOL")
+        assertEquals(CameraPhase.EXTERNAL, result.cameraPhase.value)
+        result.photoWritten()
+        val recovered = viewModel(true, true, gate = gate, saved = saved)
+        recovered.bindEntryTarget(stationId, "ETHANOL")
+        assertEquals(CameraPhase.READING, recovered.cameraPhase.value)
+        recovered.captureClock = { initial.issuedAtMillis + 700_000 }
+        val written = initial.issuedAtMillis + 301_000
+        assertTrue(recovered.acceptCameraPhoto(byteArrayOf(1), "image/jpeg", "private", written))
+        assertEquals(CameraPhase.IDLE, recovered.cameraPhase.value)
+        assertEquals(written, recovered.originalCapturedAtMillis)
+        recovered.processing.first { !it }
+    }
+
+    @Test
+    fun `retake on a slow network blocks sending and reprocessing the previous draft`() = runTest(dispatcher) {
+        val auth = CompletableDeferred<PhotoCapturePermission>()
+        val gate = mockk<PhotoCaptureGate>()
+        every { gate.isCurrent(any()) } returns true
+        io.mockk.coEvery { gate.authorizeCommunity(any(), any()) } coAnswers { auth.await() }
+        val vm = viewModel(true, true, gate = gate, saved = reviewedState())
+        vm.bindTarget(stationId, "ETHANOL")
+        vm.setFuelAmount(FuelProduct.ETHANOL, "4,999")
+        vm.startCameraSession()
+        runCurrent()
+        vm.submitContributions()
+        vm.reanalyzeOriginal(byteArrayOf(1), "image/jpeg")
+        assertFalse(vm.processing.value)
+        auth.complete(validReceipt())
+        advanceUntilIdle()
+        assertFalse(vm.gateBusy.value)
+        vm.submitContributions()
+        io.mockk.coVerify(exactly = 0) { enqueue.invokeReview(any()) }
+        vm.cameraCancelled()
+        assertEquals("4,999", vm.fuelAmounts.value[FuelProduct.ETHANOL])
+    }
+
+    @Test
+    fun `assigning an orphan to a removed fuel restores a visible row and requires new confirmation`() {
+        val saved = SavedStateHandle(mapOf("unassigned" to arrayListOf("4,799"), "conditional" to true))
+        val vm = viewModel(true, true, saved = saved)
+        vm.removeFuel(FuelProduct.ETHANOL)
+        vm.confirmDefaultPrice(true)
+        vm.assignUnassigned(0, FuelProduct.ETHANOL)
+        assertTrue(vm.unassignedAmounts.value.isEmpty())
+        assertFalse(vm.defaultPriceConfirmed.value)
+        val restored = viewModel(true, true, saved = saved)
+        assertFalse(FuelProduct.ETHANOL in restored.removedFuels.value)
+        assertEquals("4,799", restored.fuelAmounts.value[FuelProduct.ETHANOL])
+    }
+
     @Test fun `a photo arriving after the receipt camera window closed is refused whatever camera took it`() = runTest(dispatcher) {
         val gate = mockk<PhotoCaptureGate>()
         var cameraExpiresAt = 0L

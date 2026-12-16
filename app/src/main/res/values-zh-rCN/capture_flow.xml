@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_station_ready">已选加油站</string>
+    <string name="capture_around">附近</string>
+    <string name="capture_by_name">按名称搜索</string>
+    <string name="capture_search_hint">输入加油站名称</string>
+    <string name="capture_all_stations">查看所有加油站</string>
+    <string name="capture_photo_tip">请将燃料名称和价格放入画面内。发送前可以核对每个价格。</string>
+    <string name="capture_review_prices">核对价格</string>
+    <string name="capture_discard_title">更换加油站？</string>
+    <string name="capture_discard_body">照片和已编辑的价格将丢失。需要在新加油站重新拍照。</string>
+    <string name="capture_single_price">发送1个价格</string>
+    <string name="capture_read_again">重新识别</string>
+    <string name="capture_station_details">加油站详情</string>
+    <string name="capture_gps_live">选择时会更新位置。</string>
+    <string name="capture_choose_title">选择加油站</string>
+    <string name="capture_search_short">请输入至少2个字符。</string>
+    <string name="capture_retry_shot">请检查连接并重新拍摄。</string>
+    <string name="capture_station_none">附近没有加油站。请按名称搜索或从城市列表中选择。</string>
+</resources>

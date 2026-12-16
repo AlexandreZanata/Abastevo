@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drivers_ranking">Classement des contributeurs</string>
+    <string name="drivers_mine">Mon profil public</string>
+    <string name="drivers_public">Profil public</string>
+    <string name="drivers_city">Ville</string>
+    <string name="drivers_state">État</string>
+    <string name="drivers_brazil">Brésil</string>
+    <string name="drivers_rules">Les 20 meilleurs contributeurs. Chaque prix validé compte une fois, selon la localisation de la station.</string>
+    <string name="drivers_count">Prix validés · %1$s</string>
+    <string name="drivers_total">Prix validés dans tout le Brésil</string>
+    <string name="drivers_empty">Aucune contribution validée ici pour le moment.</string>
+    <string name="drivers_pick">Choisir une photo de profil</string>
+    <string name="drivers_remove">Supprimer la photo</string>
+    <string name="drivers_remove_confirm">Supprimer cette photo de votre profil public et des classements ?</string>
+    <string name="drivers_preview">Aperçu de la photo</string>
+    <string name="drivers_notice">Tout le monde pourra voir la photo entière avec votre pseudo et votre nombre de contributions. Évitez les données personnelles. Vous pouvez retirer la photo de votre profil public à tout moment.</string>
+    <string name="drivers_publish">Publier la photo</string>
+    <string name="drivers_photo_error">Impossible d’optimiser cette photo en toute sécurité. Choisissez une autre image de 16 Mo maximum.</string>
+    <string name="drivers_error">Mise à jour impossible. Vérifiez votre connexion et réessayez.</string>
+</resources>

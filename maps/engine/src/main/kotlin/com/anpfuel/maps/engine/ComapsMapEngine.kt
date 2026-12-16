@@ -62,16 +62,17 @@ class ComapsMapEngine(
     private var initialized = false
     @Volatile private var renderingReady = false
     private var appContext: Context? = null
+    private var stationFrame: StationViewport? = null
+    private var backgroundTap: (() -> Unit)? = null
     private var overlayListener: ((MapOverlaySelection) -> Unit)? = null
     private var placePageListener: PlacePageActivationListener? = null
     private var searchListener: SearchListener? = null
     private val routePlanner = ComapsRoutePlanner { initialized }
     private var overlayCategory = -1L
     private var overlayClusters: List<MapOverlayCluster> = emptyList()
-    private var overlayMarkers: List<MapOverlayMarker> = emptyList()
     private var overlayLoadingListener: BookmarkManager.BookmarksLoadingListener? = null
     private var overlayCategoriesListener: DataChangedListener? = null
-    private var overlayGeneration = 0L
+    private var overlayGeneration = System.currentTimeMillis()
     // Seeded per process: highlight categories persist in the bookmark store,
     // so a category left by an earlier process can never match the current one.
     private var highlightGeneration = System.currentTimeMillis()
@@ -159,7 +160,10 @@ class ComapsMapEngine(
                     Framework.nativeSetSearchViewport(vp.latitude, vp.longitude, vp.zoom)
                 }
             }
-        }, { renderingReady = true })
+        }, {
+            renderingReady = true
+            stationFrame?.let(::applyStationFrame)
+        })
     }
 
     override fun isRenderingReady(): Boolean = renderingReady
@@ -173,6 +177,32 @@ class ComapsMapEngine(
             Framework.nativeZoomToPoint(latitude, longitude, clampedZoom, false)
             Framework.nativeSetViewportCenter(latitude, longitude, clampedZoom)
             Framework.nativeSetSearchViewport(latitude, longitude, clampedZoom)
+        }
+    }
+
+    override fun focusStation(latitude: Double, longitude: Double) {
+        if (!initialized || guiding || latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
+        Framework.nativeStopLocationFollow()
+        Framework.nativeZoomToPoint(latitude, longitude, KEEP_STATION_ZOOM, false)
+    }
+
+    override fun setStationViewport(marker: MapOverlayMarker?, visible: IntRect, surface: IntSize) {
+        if (guiding) return
+        val frame = stationViewport(marker, visible, surface) ?: return
+        if (stationFrame == null && frame.center == null) return
+        stationFrame = frame.takeIf { it.center != null }
+        if (initialized && renderingReady) applyStationFrame(frame)
+    }
+
+    private fun applyStationFrame(frame: StationViewport) {
+        if (guiding) return
+        val rect = frame.bounds
+        Framework.nativeSetVisibleRect(rect.left, rect.top, rect.right, rect.bottom)
+        // CoMaps matches the requested point to the visible rectangle's
+        // center, including when the surface is rotated. Never fit the pins.
+        frame.center?.let {
+            Framework.nativeStopLocationFollow()
+            Framework.nativeZoomToPoint(it.latitude, it.longitude, frame.zoom, false)
         }
     }
 
@@ -261,6 +291,11 @@ class ComapsMapEngine(
                 firstFixListener = listener
                 helper.addListener(listener)
                 if (!helper.isActive) helper.start()
+            } catch (_: SecurityException) {
+                // Permission may have been revoked after the recenter control checked it.
+                // Do not let a future fix move the map for an abandoned request.
+                firstFixListener?.let(helper::removeListener)
+                firstFixListener = null
             } catch (error: Exception) {
                 Log.e("ComapsMapEngine", "my-location start failed", error)
             }
@@ -654,19 +689,25 @@ class ComapsMapEngine(
         }
 
     override fun setOverlayMarkers(markers: List<MapOverlayMarker>): Boolean {
-        if (!initialized || markers.isEmpty()) return false
+        if (!initialized) return false
         val context = appContext ?: return false
         val manager = BookmarkManager.INSTANCE
         return try {
             clearOverlayListeners()
             val generation = ++overlayGeneration
+            installHighlightListener()
+            if (markers.isEmpty()) {
+                overlayClusters = emptyList()
+                overlayCategory = -1L
+                discardSupersededOverlays()
+                return true
+            }
             val preparation = prepareOverlay(markers, generation = generation)
             if (preparation.clusters.isEmpty()) {
                 Log.w("ComapsMapEngine", "overlay rejected=${preparation.rejected} duplicates=${preparation.duplicates}")
                 return false
             }
             val categories = manager.getCategories()
-            val oldCategories = categories.filter { isOwnedOverlayCategory(it.name) }.map { it.id }
             val oldIds = categories.map { it.id }.toSet()
             val file = File(context.cacheDir, "abastevo-overlay-$generation.kml")
             file.writeText(buildOverlayKml(preparation.clusters, overlayCategoryName(generation)))
@@ -687,12 +728,10 @@ class ComapsMapEngine(
                         // pan/zoom once the next overlay generation commits.
                         // setVisibility keeps the new pins visible in place.
                         manager.setVisibility(category.id, true)
-                        oldCategories.filter { it != category.id }.forEach(manager::deleteCategory)
-                        // Drops highlights persisted by an earlier process or selection.
-                        settleHighlightCategories(highlightGeneration)
                         overlayCategory = category.id
                         overlayClusters = preparation.clusters
-                        overlayMarkers = markers
+                        discardSupersededOverlays()
+                        settleHighlightCategories(highlightGeneration)
                         Log.i(
                             "ComapsMapEngine",
                             "overlay committed generation=$generation category=${category.id} markers=${markers.size} " +
@@ -744,6 +783,17 @@ class ComapsMapEngine(
         }
     }
 
+    // An older KML import may complete after the next request. Keep the
+    // on-screen category until its replacement commits, plus the pending
+    // generation. In particular an empty refresh must clear stale pins.
+    private fun discardSupersededOverlays() {
+        val manager = BookmarkManager.INSTANCE
+        manager.getCategories().filter {
+            isOwnedOverlayCategory(it.name) && it.id != overlayCategory &&
+                !isOverlayCategoryGeneration(it.name, overlayGeneration)
+        }.forEach { manager.deleteCategory(it.id) }
+    }
+
     override fun overlayClusters(): List<MapOverlayCluster> = overlayClusters
 
     override fun setOverlayLabelsVisible(visible: Boolean) {
@@ -753,6 +803,10 @@ class ComapsMapEngine(
 
     override fun setOnOverlaySelected(listener: (MapOverlaySelection) -> Unit) {
         overlayListener = listener
+    }
+
+    override fun setOnMapBackgroundTap(listener: () -> Unit) {
+        backgroundTap = listener
     }
 
     override fun setHighlightedMarker(marker: MapOverlayMarker?) {
@@ -800,6 +854,7 @@ class ComapsMapEngine(
             handler.postDelayed({
                 if (!initialized || highlightGeneration != generation) return@postDelayed
                 try {
+                    discardSupersededOverlays()
                     settleHighlightCategories(generation)
                 } catch (error: Exception) {
                     Log.e("ComapsMapEngine", "highlight settle failed", error)
@@ -839,9 +894,10 @@ class ComapsMapEngine(
         highlightListener = null
         placePageListener?.let { Framework.nativeRemovePlacePageActivationListener(it) }
         placePageListener = null
+        backgroundTap = null
+        stationFrame = null
         overlayListener = null
         overlayClusters = emptyList()
-        overlayMarkers = emptyList()
     }
 
     private fun clearOverlayListeners() {
@@ -855,24 +911,23 @@ class ComapsMapEngine(
         if (placePageListener != null) return
         val listener = object : PlacePageActivationListener {
             override fun onPlacePageActivated(data: PlacePageData) {
-                val objectData = data as? MapObject ?: return
-                Log.i("ComapsMapEngine", "place page activated title=${objectData.title}")
-                overlaySelectionFor(
-                    objectData.lat,
-                    objectData.lon,
-                    overlayMarkers,
-                    overlayClusters,
-                    highlightedMarker,
-                )?.let { selection ->
-                    // Abastevo pins show their own enlarged art (setHighlightedMarker),
-                    // never the SDK's translucent selection circle.
-                    Framework.nativeDeactivateMapSelectionCircle(false)
-                    overlayListener?.invoke(selection)
+                val selection = (data as? MapObject)?.let {
+                    overlaySelectionFor(it.lat, it.lon, overlayClusters, highlightedMarker)
                 }
+                // Abastevo draws its own selection and no place page for
+                // unrelated features. Never leave a second SDK circle behind.
+                Framework.nativeDeactivateMapSelectionCircle(false)
+                if (selection != null) overlayListener?.invoke(selection) else backgroundTap?.invoke()
             }
 
-            override fun onPlacePageDeactivated() = Unit
-            override fun onSwitchFullScreenMode() = Unit
+            override fun onPlacePageDeactivated() {
+                if (!guiding) backgroundTap?.invoke()
+            }
+
+            override fun onSwitchFullScreenMode() {
+                // Empty space when there is no SDK place page to deactivate.
+                if (!guiding) backgroundTap?.invoke()
+            }
         }
         placePageListener = listener
         Framework.nativePlacePageActivationListener(listener)
@@ -887,23 +942,21 @@ class ComapsMapEngine(
 internal fun overlaySelectionFor(
     latitude: Double,
     longitude: Double,
-    markers: List<MapOverlayMarker>,
     clusters: List<MapOverlayCluster>,
     highlightedMarker: MapOverlayMarker? = null,
 ): MapOverlaySelection? {
     fun matches(lat: Double, lon: Double): Boolean =
         kotlin.math.abs(lat - latitude) < 1e-6 && kotlin.math.abs(lon - longitude) < 1e-6
 
-    highlightedMarker?.takeIf { matches(it.latitude, it.longitude) }
-        ?.let { return MapOverlaySelection.Station(it.uuid) }
-    val cluster = clusters.firstOrNull { matches(it.latitude, it.longitude) }
-    if (cluster != null) {
-        return if (cluster.markers.size == 1) {
-            MapOverlaySelection.Station(cluster.markers.single().uuid)
-        } else {
-            MapOverlaySelection.Cluster(cluster.markers)
-        }
+    // A cluster's members have no independently rendered points. Only its
+    // anchor and an explicit highlight can receive a tap. Where they overlap
+    // keep every identity reachable through the chooser.
+    val anchor = clusters.firstOrNull { matches(it.latitude, it.longitude) }
+    val focus = highlightedMarker?.takeIf { matches(it.latitude, it.longitude) }
+    val choices = (anchor?.markers.orEmpty() + listOfNotNull(focus)).distinctBy { it.uuid }
+    return when (choices.size) {
+        0 -> null
+        1 -> MapOverlaySelection.Station(choices.single().uuid)
+        else -> MapOverlaySelection.Cluster(choices)
     }
-    return markers.firstOrNull { matches(it.latitude, it.longitude) }
-        ?.let { MapOverlaySelection.Station(it.uuid) }
 }

@@ -1,6 +1,7 @@
 # Price OCR: live board framing and zoom
 
-This is the step left open by p37-ocr-auto-framing ("No framing or zoom before the photo"); the post-photo framing, readings and reconciliation there are unchanged.
+The live camera uses the same board geometry as [photo recognition](ocr-image.md).
+Only the contributor can take a photo or submit a reviewed price.
 
 No preview frame, token or label is stored, logged or committed (B-BR-OM08).
 
@@ -47,8 +48,10 @@ No preview frame, token or label is stored, logged or committed (B-BR-OM08).
    photo file.
 2. **Live analysis finds the board.** Preview frames (about 1280 x 960) are
    read on device by the same ML Kit recognizer and `FuelBoardFraming.locate`
-   rule as the post-photo path. Only the latest frame is analysed; a slow
-   reading drops frames instead of queueing them. A frame is held in memory
+   rule as the post-photo path. Only the latest frame is analysed. During
+   a zoom transition or a shutter check, new frames are released before
+   recognition. The detector runs off the UI thread. Its upright board
+   rectangle is mapped into the rotated CameraX crop. A frame is held in memory
    only while it is read; nothing from the analysis is uploaded, stored,
    logged or persisted in saved state.
 3. **Zoom decision (`LiveBoardZoom`, pure).** With the board's rectangle as
@@ -61,10 +64,10 @@ No preview frame, token or label is stored, logged or committed (B-BR-OM08).
    - the ratio is bounded by the device's zoom range and by `MAX_RATIO` (5x,
      the review screen's zoom limit), and never goes below the wide ratio
      (1x, or the device minimum when that is higher);
-   - **hysteresis:** the ratio changes only after the board was found in two
-     analyses in a row and only when the new ratio differs from the current
-     one by more than 15% (a board that already fills 70% to 94% of the frame
-     keeps the zoom still), or when it reaches a bound of the range;
+   - **Stability.** Two consecutive overlapping boards at the same lens setting
+     are required. The zoom must fit both, so losing a column for one frame
+     cannot immediately cut it out. The ratio changes when it differs by over
+     15%, reaches a bound or needs to restore the edge margin.
    - **no board:** the zoom is held for six analyses without a board, then
      returns to the wide ratio so the contributor can find the board again;
    - a frame read while the zoom was still changing is not used.
@@ -76,15 +79,17 @@ No preview frame, token or label is stored, logged or committed (B-BR-OM08).
    neutral pill asks to point at the board. The current zoom is shown as, for
    example, `2.4x`.
 6. **Never captures by itself.** Only the shutter button takes the photo.
-   The capture receipt window (`beginCamera` / `acceptCameraPhoto`) is
-   checked exactly as before: a photo taken after the receipt's camera window
-   closed is refused and its file deleted. Closing the camera (close button or
+   The shutter checks admission before opening the private file and stays
+   disabled during that check. A failed check keeps the camera open with
+   accessible feedback and allows retry. Pausing or resuming invalidates
+   old readings and pending shutter actions. Camera startup timeouts only
+   run in the foreground. The receipt is checked again on photo acceptance. Closing the camera (close button or
    back) deletes the pending file and behaves as a cancelled system camera.
-7. **Unchanged.** The 24-hour private file handling, the review screen, the
-   post-photo framing and OCR, the 15-second recognition timeout, human review
-   before sending and the evidence photo (never cropped automatically).
+7. **Privacy.** The original evidence photo is never cropped automatically.
+   Private file handling stays bounded to 24 hours. Photo OCR suggestions
+   remain editable before the contributor explicitly submits them.
 
-## Validation
+## Historical validation
 
 - Unit: `LiveBoardZoomTest` (9 cases: target ratio, device and product
   bounds, wide floor, centre limit, hysteresis, bound reach, confirmation,

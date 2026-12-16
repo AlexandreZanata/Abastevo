@@ -1,0 +1,10 @@
+<resources>
+    <string name="map_route_external">Open in another maps app</string>
+    <string name="map_route_browser">Open Google Maps in a browser</string>
+    <string name="map_route_no_handler">No maps app or browser is available.</string>
+    <string name="map_route_checking_entrance">Checking the station entrance…</string>
+    <string name="map_route_approximate">Approximate destination. Check road access to the station.</string>
+    <string name="map_route_denied">Location permission denied. Edit the route to choose a starting point.</string>
+    <string name="map_route_invalid">Choose a valid origin and a different destination.</string>
+    <string name="map_route_missing">This route needs more offline maps. Connect to download them.</string>
+</resources>

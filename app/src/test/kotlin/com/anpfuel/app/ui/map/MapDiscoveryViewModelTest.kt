@@ -552,6 +552,21 @@ class MapDiscoveryViewModelTest {
         assertEquals(pins, engine.markers)
     }
 
+    @Test fun `closing a selection also removes its search highlight and stale callbacks cannot select absent pins`() = runTest {
+        val station = station("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name = "Posto Azul")
+        val engine = FakeEngine()
+        val discovery = MapDiscoveryViewModel(FakeGateway(stations = listOf(station)), ChargingMarkersSource { emptyList() }, engine)
+        discovery.onSearch("4106902", "Azul")
+        dispatcher.scheduler.advanceUntilIdle()
+        discovery.onSearchResultSelected(station.stationId)
+        discovery.clearSelection()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(null, engine.highlights.last())
+        assertEquals(null, discovery.ui.value.searchFocus)
+        discovery.onSelection("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+        assertEquals(null, discovery.ui.value.selectedUuid)
+    }
+
     @Test fun `offline search finds cached station by its legal name`() = runTest {
         val matched = station(
             "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",

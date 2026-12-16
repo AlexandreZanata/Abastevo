@@ -110,4 +110,26 @@ class FuelBoardFramingTest {
         assertEquals(0.5, FuelBoardFraming.zoomFor(large, digitHeight = FuelBoardFraming.COMPACT_PRICE_HEIGHT), 0.001)
         assertEquals(FuelBoardFraming.MIN_ZOOM, FuelBoardFraming.zoomFor(large.copy(priceHeight = 400), digitHeight = FuelBoardFraming.COMPACT_PRICE_HEIGHT), 0.001)
     }
+
+    @Test fun `a single labeled OCR line can guide the camera without child elements`() {
+        val board = FuelBoardFraming.locate(listOf(t("Gasolina comum 5,99", 100, 120, 480, 155)), 600, 800)
+        assertNotNull(board)
+        assertTrue(board!!.labeled)
+        assertNull(FuelBoardFraming.locate(listOf(t("Etanol 0,00", 100, 120, 480, 155)), 600, 800))
+    }
+
+    @Test fun `a single unlabeled amount repeated as line and word cannot trigger automatic zoom`() {
+        assertNull(FuelBoardFraming.locate(listOf(
+            t("R$ 5,99", 220, 80, 380, 140),
+            t("5,99", 274, 82, 380, 140),
+        ), 600, 800))
+    }
+
+    @Test fun `reserve space for corners before straightening a wide board`() {
+        val frame = FuelBoardFraming.Frame(0, 0, 950, 480, 28, 22.0, true)
+        val scale = FuelBoardFraming.zoomFor(frame, maxSide = 1000)
+        val radians = Math.toRadians(frame.angleDegrees)
+        val rotatedWidth = frame.width * kotlin.math.cos(radians) + frame.height * kotlin.math.sin(radians)
+        assertTrue(scale * rotatedWidth <= 1000.001)
+    }
 }

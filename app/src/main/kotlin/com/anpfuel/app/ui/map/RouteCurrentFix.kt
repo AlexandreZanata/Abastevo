@@ -111,3 +111,12 @@ internal fun Location.toRouteOrigin(label: String, nowNanos: Long): RoutePoint? 
     if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return null
     return RoutePoint(latitude, longitude, label)
 }
+
+/** Explain a failed fix using current permissions and provider state, without requesting another location. */
+internal fun routeLocationError(context: Context): String {
+    val granted = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+    if (!granted) return "no-permission"
+    val manager = context.getSystemService(LocationManager::class.java) ?: return "no-fix"
+    return if (LocationManagerCompat.isLocationEnabled(manager)) "no-fix" else "gps-off"
+}

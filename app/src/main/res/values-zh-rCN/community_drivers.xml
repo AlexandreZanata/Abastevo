@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drivers_ranking">贡献者排名</string>
+    <string name="drivers_mine">我的公开资料</string>
+    <string name="drivers_public">公开资料</string>
+    <string name="drivers_city">城市</string>
+    <string name="drivers_state">州</string>
+    <string name="drivers_brazil">巴西</string>
+    <string name="drivers_rules">贡献量排名前 20 的用户。每条已验证的价格按加油站所在地计入一次。</string>
+    <string name="drivers_count">已验证价格 · %1$s</string>
+    <string name="drivers_total">巴西全国已验证价格</string>
+    <string name="drivers_empty">此处暂无已验证的贡献。</string>
+    <string name="drivers_pick">选择头像</string>
+    <string name="drivers_remove">移除照片</string>
+    <string name="drivers_remove_confirm">要从公开资料与排行榜中移除此照片吗？</string>
+    <string name="drivers_preview">照片预览</string>
+    <string name="drivers_notice">所有人都可看到这张完整照片、您的昵称和贡献次数。请避免透露个人信息。您可以随时从公开资料中移除照片。</string>
+    <string name="drivers_publish">公开照片</string>
+    <string name="drivers_photo_error">无法安全优化此照片。请另选一张不超过 16 MB 的图片。</string>
+    <string name="drivers_error">无法更新信息。请检查网络连接并重试。</string>
+</resources>

@@ -1,8 +1,11 @@
 package com.anpfuel.maps.engine
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -38,16 +41,20 @@ class MapOverlayListInstrumentedTest {
                 contentDescription = "Posto Sem Local, Fuel, Location unknown",
             ),
         )
-        var selected: String? = null
+        val selected = mutableStateOf<String?>(null)
         compose.setContent {
-            MapOverlayList(items = items, onSelect = { selected = it })
+            MapOverlayList(items = items, onSelect = { selected.value = it }, selectedUuid = selected.value)
         }
 
         compose.onNodeWithContentDescription(items[0].contentDescription)
             .assertIsDisplayed()
             .assertHeightIsAtLeast(48.dp)
             .performClick()
-        assertEquals(items[0].uuid, selected)
+        assertEquals(items[0].uuid, selected.value)
+        compose.onNodeWithContentDescription(items[0].contentDescription).assertIsSelected()
+        compose.onNodeWithContentDescription(items[1].contentDescription).assertIsNotSelected().performClick()
+        compose.onNodeWithContentDescription(items[0].contentDescription).assertIsNotSelected()
+        compose.onNodeWithContentDescription(items[1].contentDescription).assertIsSelected()
 
         compose.onAllNodesWithTag("station-icon-combustion", useUnmergedTree = true).assertCountEquals(2)
         compose.onAllNodesWithTag("station-icon-electric", useUnmergedTree = true).assertCountEquals(1)

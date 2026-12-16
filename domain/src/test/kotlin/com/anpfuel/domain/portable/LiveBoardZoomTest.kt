@@ -70,4 +70,37 @@ class LiveBoardZoomTest {
         assertThrows(IllegalArgumentException::class.java) { Board(0.6, 0.1, 0.4, 0.5) }
         assertThrows(IllegalArgumentException::class.java) { Board(-0.1, 0.1, 0.4, 1.2) }
     }
+
+    @Test fun `two unrelated detections cannot start zoom`() {
+        val first = Board(0.05, 0.05, 0.20, 0.20)
+        val second = run(run(State(1.0), first, 1), centred, 1)
+        assertEquals(1.0, second.ratio)
+        assertEquals(4.0, run(second, centred, 1).ratio, 1e-9)
+    }
+
+    @Test fun `a missed outer price column cannot drive the camera past that column`() {
+        val whole = Board(0.25, 0.35, 0.75, 0.65)
+        val partial = Board(0.35, 0.35, 0.56, 0.65)
+        val zoomed = run(run(State(1.0), whole, 1), partial, 1)
+        assertEquals(1.6, zoomed.ratio, 1e-9)
+        // The next frame is the first one at the new lens setting.
+        assertEquals(zoomed.ratio, run(zoomed, centred, 1).ratio)
+    }
+
+    @Test fun `restore the edge margin even for movements inside the deadband`() {
+        val touching = Board(0.55, 0.4, 1.0, 0.6)
+        assertEquals(2.0 * LiveBoardZoom.EDGE_LIMIT, run(State(2.0), touching, 2).ratio, 1e-9)
+    }
+
+    @Test fun `an upright preview follows the rotated sensor crop and ignores offscreen detections`() {
+        val sensor = Board(0.125, 0.0, 0.875, 0.75)
+        val upright = sensor.rotated(90)
+        assertEquals(Board(0.25, 0.125, 1.0, 0.875), upright)
+        assertEquals(sensor, upright.rotated(270))
+        assertEquals(Board(0.125, 0.25, 0.875, 1.0), sensor.rotated(180))
+        assertEquals(sensor, sensor.rotated(0))
+        val visible = Board(0.125, 0.3125, 0.625, 0.6875)
+        assertEquals(Board(0.0, 0.25, 0.5, 0.75), visible.inViewport(upright))
+        assertEquals(null, Board(0.01, 0.2, 0.22, 0.5).inViewport(upright))
+    }
 }

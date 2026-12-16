@@ -1,5 +1,7 @@
 package com.anpfuel.domain.discovery
 
+import com.anpfuel.domain.community.FeedCity
+import com.anpfuel.domain.rule.MunicipalitySearchTextNormalizer
 import com.anpfuel.domain.valueobject.BrazilianState
 
 /** Municipality named by a canonical station: IBGE code and UF. */
@@ -33,6 +35,41 @@ object DeviceProximityRule {
         stations
             .filter { it.station.hasPin && it.distanceMeters.isFinite() && it.distanceMeters in 0.0..PRESELECT_MAX_METERS }
             .minByOrNull { it.distanceMeters }
+
+    const val PHOTO_RADIUS_METERS = 100.0
+    const val PHOTO_ACCURACY_METERS = 50.0
+
+    /** A photo needs a unique station, not just the first result in distance order. */
+    data class PhotoChoices(
+        val plausible: List<NearbyServerStation>,
+        val suggestion: NearbyServerStation?,
+    )
+
+    fun photoChoices(stations: List<NearbyServerStation>, accuracyMeters: Double, city: FeedCity?): PhotoChoices {
+        val accuracy = accuracyMeters.takeIf { it.isFinite() && it > 0.0 }
+        val nearby = stations.filter {
+            it.station.hasPin && it.distanceMeters in 0.0..(PRESELECT_MAX_METERS + (accuracy ?: 0.0))
+        }.sortedBy { it.distanceMeters }.distinctBy { it.station.stationId }
+        val suggestion = accuracy?.takeIf { it <= PHOTO_ACCURACY_METERS }?.let { margin ->
+            nearby.singleOrNull { it.distanceMeters <= PHOTO_RADIUS_METERS + margin }?.takeIf {
+                city != null && belongsTo(it.station, city) && it.distanceMeters + margin <= PHOTO_RADIUS_METERS
+            }
+        }
+        return PhotoChoices(nearby, suggestion)
+    }
+
+    fun belongsTo(station: ServerStation, city: FeedCity): Boolean =
+        station.municipalityCode == city.code && city.state.abbreviation.equals(station.state, ignoreCase = true)
+
+    /** Never collapse branches with equivalent names. Preserve proximity ordering within each group. */
+    fun photoSearch(nearby: List<NearbyServerStation>, city: FeedCity, query: String): List<ServerStation> {
+        val term = MunicipalitySearchTextNormalizer.normalize(query)
+        return nearby.map { it.station }.filter { station ->
+            belongsTo(station, city) && (term.isBlank() || listOfNotNull(station.displayName, station.legalName).any {
+                MunicipalitySearchTextNormalizer.normalize(it).contains(term)
+            })
+        }
+    }
 
     fun municipalityOf(stations: List<NearbyServerStation>): StationMunicipality? =
         stations

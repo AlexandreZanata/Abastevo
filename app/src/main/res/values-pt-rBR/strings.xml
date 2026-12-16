@@ -1186,7 +1186,7 @@
     <string name="map_sheet_anp_no_tariff">A ANP não fornece tarifas elétricas.</string>
     <string name="map_sheet_show_community">Ver Comunidade</string>
     <string name="map_sheet_price_load_failed">Falha ao consultar o preço.</string>
-    <string name="map_sheet_no_price">Sem preço para esta estação.</string>
+    <string name="map_sheet_no_price">Preço não informado nesta fonte.</string>
     <string name="map_sheet_route_unavailable">Rota indisponível: estação sem coordenadas revisadas.</string>
     <string name="map_sheet_profile">Ver perfil</string>
     <string name="map_sheet_report">Informar preço</string>

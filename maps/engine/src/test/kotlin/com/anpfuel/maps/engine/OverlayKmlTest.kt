@@ -350,19 +350,18 @@ class OverlayKmlTest {
             "cccccccc-cccc-4ccc-8ccc-cccccccccccc", latitude = -25.4201, longitude = -49.2701,
         )))
         val clusters = listOf(single, cluster)
-        val markers = clusters.flatMap { it.markers }
 
-        val station = overlaySelectionFor(-25.41, -49.26, markers, clusters)
+        val station = overlaySelectionFor(-25.41, -49.26, clusters)
         assertTrue(station is MapOverlaySelection.Station)
         assertEquals("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", (station as MapOverlaySelection.Station).uuid)
 
-        val clusterSelection = overlaySelectionFor(-25.42, -49.27, markers, clusters)
+        val clusterSelection = overlaySelectionFor(-25.42, -49.27, clusters)
         assertTrue(clusterSelection is MapOverlaySelection.Cluster)
         assertEquals(2, (clusterSelection as MapOverlaySelection.Cluster).members.size)
 
-        assertNull(overlaySelectionFor(-25.5, -49.5, markers, clusters))
+        assertNull(overlaySelectionFor(-25.5, -49.5, clusters))
         val focus = marker("dddddddd-dddd-4ddd-8ddd-dddddddddddd", latitude = -25.5, longitude = -49.5)
-        assertEquals(MapOverlaySelection.Station(focus.uuid), overlaySelectionFor(-25.5, -49.5, markers, clusters, focus))
+        assertEquals(MapOverlaySelection.Station(focus.uuid), overlaySelectionFor(-25.5, -49.5, clusters, focus))
     }
 
     private fun marker(

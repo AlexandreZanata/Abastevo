@@ -12,6 +12,10 @@ emulator for the public tutorials (`/como-usar/`, guides and tools pages on
 | [`FABLE_LANDING_POLISH_PROMPT.md`](FABLE_LANDING_POLISH_PROMPT.md) | Self-contained prompt for the landing update that uses these captures |
 | `<feature>/NN-*.png` | Lossless captures, opaque RGB, 1080 × 1920 |
 
+For the redesigned station panel, see the [illustrated Android guide](../../android/station-panel/README.md).
+The map captions follow the new controls. The public PNG masters below still
+show the earlier panel from the November survey.
+
 ## Capture conditions (summary)
 
 Debug builds use the commit in `manifest.json` for each step, defaulting
@@ -145,9 +149,9 @@ Landing pages: `/como-usar/postos/`, `/como-usar/offline-e-recuperacao/`
 |---|---|---|
 | 01 | [`map/01-stations-on-map.png`](map/01-stations-on-map.png) | The map shows fuel stations (orange) and EV chargers (teal) of the chosen city. _(sorriso-mt)_ |
 | 02 | [`map/02-map-filters.png`](map/02-map-filters.png) | "Filtros" chooses the city, the price source (ANP or community), the service (fuel or charging) and the product. _(sorriso-mt)_ |
-| 03 | [`map/03-station-sheet.png`](map/03-station-sheet.png) | Tap a station to see its price with source, survey week and collection date. _(sorriso-mt)_ |
-| 04 | [`map/04-save-favorite.png`](map/04-save-favorite.png) | "Salvar nos favoritos" keeps the station on this device. _(sorriso-mt)_ |
-| 05 | [`map/05-route-preview.png`](map/05-route-preview.png) | "Rota e ir" draws the route from the current position with time and distance. _(sorriso-mt)_ |
+| 03 | [`map/03-station-sheet.png`](map/03-station-sheet.png) | Tap one pin, or choose a station from a cluster. Check the fuel, price, date and source. “Detalhes” shows the address, payment conditions, other prices and “Informar preço”. _(sorriso-mt)_ |
+| 04 | [`map/04-save-favorite.png`](map/04-save-favorite.png) | Use the bookmark beside the station name to save it on this device. Tap it again to remove it. _(sorriso-mt)_ |
+| 05 | [`map/05-route-preview.png`](map/05-route-preview.png) | “Como chegar” opens directions. The map shows driving distance and time after calculation. Use the external navigation button to open just the station destination in another app. _(sorriso-mt)_ |
 | 06 | [`map/06-route-maneuvers.png`](map/06-route-maneuvers.png) | "Manobras" lists every turn before you leave. _(sorriso-mt)_ |
 | 07 | [`map/07-turn-by-turn-navigation.png`](map/07-turn-by-turn-navigation.png) | "Iniciar navegação" starts offline turn-by-turn guidance with voice, zoom and recentre controls. _(sorriso-mt)_ |
 | 08 | [`map/08-ev-charger-sheet.png`](map/08-ev-charger-sheet.png) | EV chargers come from open sources; the sheet says ANP has no electricity tariffs. _(sorriso-mt)_ |
@@ -264,13 +268,13 @@ Landing pages: `/como-usar/veiculos/`
 
 ### Community tab
 
-Entry point for contributing prices, the forum and the community price feed.
+Contribute prices, browse the city feed, open the forum and compare validated contribution totals by city, state or Brazil.
 
 Landing pages: `/como-usar/comunidade/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`community/01-community-tab.png`](community/01-community-tab.png) | "Comunidade" opens the price contribution, the Abastevo forum and the community price feed. _(sorriso-mt)_ |
+| 01 | [`community/01-community-tab.png`](community/01-community-tab.png) | Open "Comunidade" to contribute a price. The current app also offers "Ranking de contribuições", with a public alias, validated totals and an optional profile photo. _(sorriso-mt)_ |
 | 02 | [`community/02-community-prices-empty.png`](community/02-community-prices-empty.png) | The feed filters by order and fuel; with no recent community price it invites a contribution. _(sorriso-mt; signed in)_ |
 
 ### Forum: read, comment, post and block
@@ -294,19 +298,19 @@ Landing pages: `/como-usar/comunidade/`, `/como-usar/denunciar-abuso/`
 
 ### Contribute a price with a photo
 
-Choose the station, photograph the price board, review the reading or type the price, and send it to the community queue.
+Confirm a nearby suggestion or search by name, photograph the board, check the readings and send the reviewed prices.
 
 Landing pages: `/como-usar/fotografar-preco/`, `/como-usar/minhas-contribuicoes/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`contribute-price/01-choose-station.png`](contribute-price/01-choose-station.png) | "Colaborar com preço" first asks which station the price belongs to. _(sorriso-mt; signed in)_ |
-| 02 | [`contribute-price/02-search-station.png`](contribute-price/02-search-station.png) | Search the station by name. _(sorriso-mt; signed in)_ |
-| 03 | [`contribute-price/03-station-selected.png`](contribute-price/03-station-selected.png) | With the station selected, tap "Fotografar preço". _(sorriso-mt; signed in)_ |
+| 01 | [`contribute-price/01-choose-station.png`](contribute-price/01-choose-station.png) | Tap "Colaborar com preço". With location enabled a close and unambiguous station can appear automatically. Check the address or compare "Por perto" choices. _(sorriso-mt; signed in)_ |
+| 02 | [`contribute-price/02-search-station.png`](contribute-price/02-search-station.png) | Use "Buscar por nome", check the city and type at least two characters. Select the right branch by its address. _(sorriso-mt; signed in)_ |
+| 03 | [`contribute-price/03-station-selected.png`](contribute-price/03-station-selected.png) | Confirm the selected station or use "Trocar posto". Tap "Fotografar preço" when the address matches. _(sorriso-mt; signed in)_ |
 | 04 | [`contribute-price/04-allow-camera.png`](contribute-price/04-allow-camera.png) | Android asks for camera permission the first time. _(sorriso-mt; Android system screen; signed in)_ |
-| 05 | [`contribute-price/05-phone-camera.png`](contribute-price/05-phone-camera.png) | The phone camera opens; photograph only the price board. (Emulator test scene — not a price board.) _(sorriso-mt; Android system screen; emulator test scene; signed in)_ |
-| 06 | [`contribute-price/06-photo-attached.png`](contribute-price/06-photo-attached.png) | The photo is attached; crop to the frame or read it again. With no readable board the app asks you to type the prices. _(sorriso-mt; emulator test scene; signed in)_ |
-| 07 | [`contribute-price/07-type-price-and-send.png`](contribute-price/07-type-price-and-send.png) | Add the fuel, type the price (R$ 6,25) and tap "Enviar"; blank fuels are not sent. _(sorriso-mt; draft, not submitted; signed in)_ **Known issue:** Send button reads "Enviar 1 preços" (plural not handled). |
+| 05 | [`contribute-price/05-phone-camera.png`](contribute-price/05-phone-camera.png) | Keep fuel names and prices in view. The in-app camera checks authorization again at the shutter. This frozen capture shows the emulator test scene. _(sorriso-mt; Android system screen; emulator test scene; signed in)_ |
+| 06 | [`contribute-price/06-photo-attached.png`](contribute-price/06-photo-attached.png) | Check the fuel and amount. Crop the original, use "Ler de novo" to retry recognition or choose another photo. Changing the station requires discarding the draft. _(sorriso-mt; emulator test scene; signed in)_ |
+| 07 | [`contribute-price/07-type-price-and-send.png`](contribute-price/07-type-price-and-send.png) | Use "Escolher combustível" for an unlabelled price or "Adicionar combustível" for a missing one. Check the decimal digits and standard price, then explicitly send the reviewed rows. Blank fields are omitted. _(sorriso-mt; draft, not submitted; signed in)_ **Known issue:** Send button reads "Enviar 1 preços" (plural not handled). |
 | 08 | [`contribute-price/08-my-contributions.png`](contribute-price/08-my-contributions.png) | "Minhas contribuições" tracks sends, queue and cancellations on this device only. _(sorriso-mt; signed in)_ |
 
 ### Offline games

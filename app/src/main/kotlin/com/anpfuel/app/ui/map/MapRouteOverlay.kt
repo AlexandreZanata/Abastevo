@@ -58,8 +58,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
@@ -69,6 +73,7 @@ import com.anpfuel.app.R
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.domain.map.MapRegionCatalog
 import com.anpfuel.domain.routing.NativeRoutePreview
 import com.anpfuel.domain.routing.RouteManeuver
 import com.anpfuel.maps.engine.GuidanceCameraAction
@@ -112,7 +117,7 @@ internal fun MapRouteOverlay(
     }
     val preview = route.preview
     val progress = guidance.progress
-    val waiting = route.findingOrigin || route.building || guidance.starting
+    val waiting = route.findingOrigin || route.checkingEntrance || route.building || guidance.starting
     var showSteps by remember(preview) { mutableStateOf(false) }
     var guidanceSteps by remember(guidance.active) { mutableStateOf<List<RouteManeuver>?>(null) }
     val destination = guidance.destinationLabel.ifBlank {
@@ -231,6 +236,7 @@ internal fun MapRouteOverlay(
                     Text(stringResource(when {
                         guidance.recalculating -> R.string.map23_recalculating
                         route.findingOrigin -> R.string.map_route_locating
+                        route.checkingEntrance -> R.string.map_route_checking_entrance
                         route.building -> R.string.map_route_calculating
                         else -> R.string.map23_start
                     }))
@@ -244,18 +250,22 @@ internal fun MapRouteOverlay(
                         val failure = guidance.error ?: route.error
                         failure?.let {
                             Text(
-                                stringResource(when (it) {
-                                    "no-fix", "no-permission" -> if (guidance.error != null)
-                                        R.string.map23_no_permission else R.string.map22_fix_error
-                                    "gps-off" -> R.string.map23_gps_off
-                                    "notification-blocked" -> R.string.map23_notification_blocked
-                                    else -> R.string.map22_error
-                                }),
+                                stringResource(routeErrorMessage(it, route.missingMaps.isNotEmpty(), guidance.error != null)),
                                 color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.testTag("map-route-error"),
+                                modifier = Modifier.testTag("map-route-error")
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
                             )
                         }
-                        if (route.missingMaps.isNotEmpty()) Text(route.missingMaps.joinToString("\n"))
+                        if (route.missingMaps.isNotEmpty()) {
+                            Text(route.missingMaps.joinToString("\n", transform = MapRegionCatalog::displayName))
+                        }
+                        if (route.stationSelected && !route.checkingEntrance && route.destination?.approximateEntrance == true) {
+                            Text(
+                                stringResource(R.string.map_route_approximate),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag("map-route-approximate"),
+                            )
+                        }
                         if (preview?.warnings == true) Text(stringResource(R.string.map22_warnings))
                         if (preview != null && !guidance.starting && !route.tripPreview) {
                             Button(onClick = onStart, modifier = Modifier.fillMaxWidth().testTag("guidance-start")) {
@@ -263,7 +273,11 @@ internal fun MapRouteOverlay(
                             }
                         }
                         if (!guidance.starting) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ExternalStationAction(route)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 if (!route.tripPreview) {
                                     OutlinedButton(onClick = onEdit, modifier = Modifier.testTag("map-route-edit")) {
                                         Text(stringResource(R.string.map_route_edit))
@@ -274,7 +288,7 @@ internal fun MapRouteOverlay(
                                         Text(stringResource(R.string.map22_current))
                                     }
                                 }
-                                if (route.error != null && route.error !in setOf("no-fix", "no-permission")) {
+                                if (route.offerDownloads) {
                                     TextButton(onClick = onDownloads) { Text(stringResource(R.string.map_downloads)) }
                                 }
                                 if (!preview?.maneuvers.isNullOrEmpty()) {
@@ -313,6 +327,49 @@ internal fun MapRouteOverlay(
     }
 }
 
+internal val NativeRouteUi.offerDownloads: Boolean
+    get() = missingMaps.isNotEmpty() || error == "not-ready" || error?.startsWith("native-") == true
+
+internal fun routeErrorMessage(error: String, missingMaps: Boolean, guidance: Boolean = false): Int = when (error) {
+    "no-fix" -> R.string.map22_fix_error
+    "no-permission" -> if (guidance) R.string.map23_no_permission else R.string.map_route_denied
+    "gps-off" -> R.string.map23_gps_off
+    "notification-blocked" -> R.string.map23_notification_blocked
+    "invalid" -> R.string.map_route_invalid
+    else -> if (missingMaps) R.string.map_route_missing else R.string.map22_error
+}
+
+@Composable
+private fun ExternalStationAction(route: NativeRouteUi) {
+    val handler = LocalUriHandler.current
+    var browser by remember(route.destination) { mutableStateOf(false) }
+    var unavailable by remember(route.destination) { mutableStateOf(false) }
+    val uri = route.externalStationUri(browser) ?: return
+    if (unavailable) {
+        Text(
+            stringResource(R.string.map_route_no_handler),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    } else {
+        OutlinedButton(
+            onClick = {
+                try {
+                    handler.openUri(uri)
+                } catch (_: IllegalArgumentException) {
+                    // AndroidUriHandler wraps ActivityNotFoundException. Offer the web option explicitly.
+                    if (browser) unavailable = true else browser = true
+                } catch (_: SecurityException) {
+                    if (browser) unavailable = true else browser = true
+                }
+            },
+            modifier = Modifier.fillMaxWidth().testTag("map-route-external"),
+        ) {
+            Text(stringResource(if (browser) R.string.map_route_browser else R.string.map_route_external))
+        }
+    }
+}
+
 @Composable
 private fun ActiveGuidancePanel(
     guidance: GuidanceUiState,
@@ -327,9 +384,10 @@ private fun ActiveGuidancePanel(
                 modifier = Modifier.weight(1f).heightIn(max = 90.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val seconds = guidance.progress?.seconds ?: preview?.seconds
-                val meters = guidance.progress?.remainingMeters ?: preview?.distanceMeters
-                if (seconds != null && meters != null) {
+                val progress = guidance.progress
+                val seconds = if (progress == null) preview?.seconds else progress.seconds
+                val meters = if (progress == null) preview?.distanceMeters else progress.remainingMeters
+                if (seconds != null && seconds >= 0 && meters != null && meters.isFinite() && meters >= 0.0) {
                     Text(
                         stringResource(R.string.map_route_estimate, timeLabel(seconds), distanceLabel(meters)),
                         style = MaterialTheme.typography.titleLarge,

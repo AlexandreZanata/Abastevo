@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_station_ready">Station choisie</string>
+    <string name="capture_around">À proximité</string>
+    <string name="capture_by_name">Par nom</string>
+    <string name="capture_search_hint">Nom de la station</string>
+    <string name="capture_all_stations">Toutes les stations</string>
+    <string name="capture_photo_tip">Cadrez les carburants et les prix. Vous pourrez vérifier chaque prix avant l’envoi.</string>
+    <string name="capture_review_prices">Vérifier les prix</string>
+    <string name="capture_discard_title">Changer de station ?</string>
+    <string name="capture_discard_body">La photo et les prix modifiés seront supprimés. Il faudra prendre une nouvelle photo.</string>
+    <string name="capture_single_price">Envoyer 1 prix</string>
+    <string name="capture_read_again">Relire</string>
+    <string name="capture_station_details">Détails de la station</string>
+    <string name="capture_gps_live">La position est actualisée pendant la sélection.</string>
+    <string name="capture_choose_title">Choisir la station</string>
+    <string name="capture_search_short">Saisissez au moins 2 caractères.</string>
+    <string name="capture_retry_shot">Vérifiez la connexion et reprenez la photo.</string>
+    <string name="capture_station_none">Aucune station à proximité. Recherchez par nom ou dans la liste de la ville.</string>
+</resources>

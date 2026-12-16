@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drivers_ranking">Рейтинг участников</string>
+    <string name="drivers_mine">Мой открытый профиль</string>
+    <string name="drivers_public">Открытый профиль</string>
+    <string name="drivers_city">Город</string>
+    <string name="drivers_state">Штат</string>
+    <string name="drivers_brazil">Бразилия</string>
+    <string name="drivers_rules">20 самых активных участников. Каждая проверенная цена учитывается один раз по месту расположения АЗС.</string>
+    <string name="drivers_count">Проверенные цены · %1$s</string>
+    <string name="drivers_total">Проверенные цены по всей Бразилии</string>
+    <string name="drivers_empty">Здесь пока нет проверенных данных.</string>
+    <string name="drivers_pick">Выбрать фото профиля</string>
+    <string name="drivers_remove">Удалить фото</string>
+    <string name="drivers_remove_confirm">Удалить это фото из открытого профиля и рейтингов?</string>
+    <string name="drivers_preview">Просмотр фото</string>
+    <string name="drivers_notice">Все увидят фото целиком вместе с вашим псевдонимом и количеством публикаций. Избегайте личных данных. Вы можете в любой момент удалить фото из открытого профиля.</string>
+    <string name="drivers_publish">Опубликовать фото</string>
+    <string name="drivers_photo_error">Не удалось безопасно оптимизировать фото. Выберите другое изображение размером до 16 МБ.</string>
+    <string name="drivers_error">Не удалось обновить данные. Проверьте соединение и повторите попытку.</string>
+</resources>
