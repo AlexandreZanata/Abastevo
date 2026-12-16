@@ -18,4 +18,14 @@
     <string name="drivers_publish">写真を公開</string>
     <string name="drivers_photo_error">写真を安全に最適化できませんでした。16 MB以下の別の画像を選択してください。</string>
     <string name="drivers_error">データを更新できませんでした。接続を確認してもう一度お試しください。</string>
+    <string name="drivers_report">写真を報告</string>
+    <string name="drivers_report_prompt">この写真を報告する理由を選んでください。報告は非公開で、モデレーターが確認します。確認が終わるまで写真は表示されたままです。</string>
+    <string name="drivers_reason_sexual">ヌードまたは性的な内容</string>
+    <string name="drivers_reason_violence">暴力的または不快な内容</string>
+    <string name="drivers_report_received">報告を受け付けました。モデレーターがこの写真を確認します。</string>
+    <string name="drivers_report_repeated">この写真はすでに報告済みです。</string>
+    <string name="drivers_report_own">これは自分の写真です。「自分の公開プロフィール」から削除できます。</string>
+    <string name="drivers_report_gone">この写真は現在利用できません。</string>
+    <string name="drivers_report_limit">24時間以内の報告件数が上限の10件に達しました。しばらくしてからもう一度お試しください。</string>
+    <string name="drivers_photo_removed">この画像はモデレーターによりプロフィールから削除されたため、再公開できません。別の写真を選択してください。</string>
 </resources>

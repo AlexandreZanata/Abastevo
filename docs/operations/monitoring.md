@@ -189,6 +189,9 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
   append-only) records the job, its lease token, kind, reason, operator and
   time; the job row stays dead and replayable. The lease token pins one
   death: a replayed job that dies again counts and pages again.
+- Always acknowledge a dead `moderation-applied` job. The kind has no handler
+  and is no longer enqueued; the decision it names is already complete in
+  `moderation_actions`.
 - Re-running `ack-dead` on an acknowledged death is a no-op (`already
   acknowledged`); a job that is not dead is reported and fails the command.
 

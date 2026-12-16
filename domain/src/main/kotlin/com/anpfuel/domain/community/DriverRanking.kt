@@ -26,6 +26,15 @@ interface DriverOwner {
 
 class DriverSessionRequired : Exception()
 
+/** Moderation already removed this image from the account. Another image is accepted. */
+class DriverPhotoRemoved : Exception()
+
+/** Frozen reasons. A report carries no free text. */
+enum class DriverPhotoReason { SEXUAL, VIOLENCE, HATE, HARASSMENT, IMPERSONATION, ILLEGAL, SPAM, OTHER }
+
+/** A final answer. Retrying the same report changes none of them, except [LIMIT] after a day. */
+enum class DriverPhotoReport { RECEIVED, REPEATED, OWN, GONE, LIMIT }
+
 interface DriverDirectory {
     suspend fun ranking(query: DriverRanking): List<DriverProfile>
     suspend fun profile(driver: DriverProfile): DriverProfile
@@ -33,4 +42,5 @@ interface DriverDirectory {
     suspend fun mine(): DriverOwner
     suspend fun publish(owner: DriverOwner, photo: DriverPhoto): DriverOwner
     suspend fun remove(owner: DriverOwner): DriverOwner
+    suspend fun report(driver: DriverProfile, reason: DriverPhotoReason): DriverPhotoReport
 }

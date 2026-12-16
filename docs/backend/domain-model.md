@@ -39,7 +39,7 @@ planned v1. Existing Android BR-001…028 retain their meanings. New backend rul
 - **B-BR-009 Payment isolation:** GIVEN identical facts/trust, WHEN entitlement changes, THEN confidence and ordering are unchanged.
 - **B-BR-010 Evidence ownership:** GIVEN an evidence ID, WHEN attaching, THEN owner, ready/pending state and binding must match; a hash is not proof of ownership or location.
 - **B-BR-011 Privacy:** GIVEN a public response/log, WHEN serializing, THEN no contributor identity, exact contributor GPS, IP, EXIF, private object key or signed URL is emitted.
-- **B-BR-012 Moderation:** GIVEN a review action, WHEN changing eligibility, THEN append actor/reason/policy/event and enqueue recalculation atomically; do not edit raw price history.
+- **B-BR-012 Moderation:** GIVEN a review action, WHEN changing eligibility, THEN append actor/reason/policy/event and enqueue recalculation atomically; do not edit raw price history. A decision with no downstream work (triage, closure) is complete with its audit row and enqueues no job: a job kind is only enqueued when a worker handler consumes it.
 - **B-BR-013 ANP revisions:** GIVEN identical source bytes, WHEN reimporting, THEN no duplicate revision; changed bytes create a new revision and preserve published history.
 - **B-BR-014 Unknown location:** GIVEN an unverified station coordinate, WHEN validating proximity, THEN record UNKNOWN, never use a city centroid as a precise station position.
 - **B-BR-015 Quotas:** GIVEN exhausted write/media quota, WHEN submitting, THEN reject before granting expensive work; no accepted command may be silently dropped.

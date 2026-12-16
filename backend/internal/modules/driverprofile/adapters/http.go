@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -31,6 +32,7 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/v1/community/drivers/ranking", h.ranking)
 	r.Get("/v1/community/drivers/{public_alias}", h.profile)
 	r.Get("/v1/community/drivers/{public_alias}/photo", h.photo)
+	r.Post("/v1/community/drivers/{public_alias}/photo/report", h.report)
 	r.Post("/v1/community/drivers/me", h.owner(false, false))
 	r.Post("/v1/community/drivers/me/photo", h.owner(true, false))
 	r.Post("/v1/community/drivers/me/photo/remove", h.owner(false, true))
@@ -135,13 +137,31 @@ type upload struct {
 	Publish bool   `json:"publish"`
 }
 
+// signed decodes one bounded command, restores the exact signed bytes and
+// resolves the account from its session and key.
+func (h Handler) signed(r *http.Request, maxBytes int64, dst any, proof *credentials) (Owner, error) {
+	mimeType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mimeType != "application/json" || r.URL.RawQuery != "" {
+		return Owner{}, errInvalid
+	}
+	raw, err := httpapi.ReadBody(r, maxBytes)
+	if err != nil {
+		return Owner{}, err
+	}
+	if httpapi.DecodeJSON(raw, dst) != nil {
+		return Owner{}, errInvalid
+	}
+	var family pgtype.UUID
+	if h.Authenticate == nil || family.Scan(proof.Family) != nil || proof.Token == "" || len(proof.Token) > 512 {
+		return Owner{}, ErrUnauthorized
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	r.ContentLength = int64(len(raw))
+	return h.Authenticate(r, proof.Family, proof.Token)
+}
+
 func (h Handler) owner(publish, remove bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		mimeType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if err != nil || mimeType != "application/json" || r.URL.RawQuery != "" {
-			failure(w, r, errInvalid)
-			return
-		}
 		var input upload
 		var dst any = &input.credentials
 		maxBytes := int64(2048)
@@ -149,23 +169,7 @@ func (h Handler) owner(publish, remove bool) http.HandlerFunc {
 			dst = &input
 			maxBytes = 720 << 10
 		}
-		raw, err := httpapi.ReadBody(r, maxBytes)
-		if err != nil {
-			failure(w, r, err)
-			return
-		}
-		if httpapi.DecodeJSON(raw, dst) != nil {
-			failure(w, r, errInvalid)
-			return
-		}
-		var family pgtype.UUID
-		if h.Authenticate == nil || family.Scan(input.Family) != nil || input.Token == "" || len(input.Token) > 512 {
-			failure(w, r, ErrUnauthorized)
-			return
-		}
-		r.Body = io.NopCloser(bytes.NewReader(raw))
-		r.ContentLength = int64(len(raw))
-		owner, err := h.Authenticate(r, input.Family, input.Token)
+		owner, err := h.signed(r, maxBytes, dst, &input.credentials)
 		if err != nil {
 			failure(w, r, err)
 			return
@@ -193,6 +197,36 @@ func (h Handler) owner(publish, remove bool) http.HandlerFunc {
 	}
 }
 
+type receipt struct {
+	ID        string    `json:"report_id"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+	Replayed  bool      `json:"replayed"`
+}
+
+// report accepts one frozen reason about the photo the alias shows now.
+func (h Handler) report(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		credentials
+		Reason string `json:"reason"`
+	}
+	reporter, err := h.signed(r, 2048, &input, &input.credentials)
+	if err != nil {
+		failure(w, r, err)
+		return
+	}
+	if !domain.ValidReportReason(input.Reason) {
+		failure(w, r, errInvalid)
+		return
+	}
+	filed, err := h.Store.Report(r.Context(), reporter, chi.URLParam(r, "public_alias"), input.Reason)
+	if err != nil {
+		failure(w, r, err)
+		return
+	}
+	respond(w, r, map[string]receipt{"receipt": {filed.ID, filed.Reason, filed.CreatedAt.UTC(), filed.Replayed}})
+}
+
 func respond(w http.ResponseWriter, r *http.Request, value any) {
 	body, err := json.Marshal(value)
 	if err != nil {
@@ -204,7 +238,15 @@ func respond(w http.ResponseWriter, r *http.Request, value any) {
 
 func failure(w http.ResponseWriter, r *http.Request, err error) {
 	status, code := http.StatusServiceUnavailable, "unavailable"
+	var quota *QuotaError
 	switch {
+	case errors.As(err, &quota):
+		w.Header().Set("Retry-After", strconv.Itoa(quota.RetryAfterSeconds))
+		status, code = http.StatusTooManyRequests, "rate-limited"
+	case errors.Is(err, ErrOwnPhoto):
+		status, code = http.StatusBadRequest, "own-photo"
+	case errors.Is(err, ErrRemovedByModeration):
+		status, code = http.StatusConflict, "photo-removed"
 	case errors.Is(err, errInvalid), errors.Is(err, application.ErrPhoto):
 		status, code = http.StatusBadRequest, "invalid"
 	case errors.Is(err, httpapi.ErrBodyTooLarge):

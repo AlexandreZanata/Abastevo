@@ -1,8 +1,8 @@
 # Feedback moderation runbook
 
-Scope: station/fuel ratings, comments, replies and votes. Reports,
-triage, visibility moves, abuse limits plus account-footprint
-export/erasure (P14-T05B). Device evidence stays deferred to release.
+Scope: station/fuel ratings, comments, replies and votes, user reports and
+public driver photos. Reports, triage, visibility moves, abuse limits plus
+account-footprint export/erasure (P14-T05B). Device evidence stays deferred to release.
 
 ## Report → triage → action
 
@@ -12,6 +12,9 @@ export/erasure (P14-T05B). Device evidence stays deferred to release.
    COMMENT case instead of flooding the queue; the comment flags
    once. Report volume is quota bounded (429 + `Retry-After`).
 2. Triage in the moderation queue (OPEN, P2 default for COMMENT).
+   `ops moderation queue --operator <id>` prints the open cases of every
+   kind as JSON, highest priority and oldest first. Read the next page
+   with `--after <next_after>`.
    Cases carry identifiers and the reason only — never reporter
    identity, media, GPS or URLs.
 3. Decide with `ops moderation act --case <id> --action
@@ -43,6 +46,32 @@ export/erasure (P14-T05B). Device evidence stays deferred to release.
 3. Blocks (`/v1/community/blocks…`) are private per-account preferences.
    They never open cases, never hide content for other readers and are not
    a moderation signal.
+
+## Driver photo reports (B-BR-DRIVER-PHOTO-02…04)
+
+Production runs `ops` inside the API container:
+`kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- /ops …`.
+
+1. Find the case: `ops moderation queue --operator <id>`. A `DRIVER_PHOTO`
+   row carries the first reason and, while the photo is still published, the
+   `public_alias` that shows it. Without an alias the owner already replaced
+   or removed the photo: close the case with `--action RESOLVE`.
+2. Look at the photo at
+   `https://abastevo.com.br/v1/community/drivers/<public_alias>/photo`. Do not
+   copy it into tickets, chats or Git.
+3. Decide:
+   - Remove it: `ops moderation act --case <id> --action INVALIDATE --reason
+     <text> --operator <id>`. The photo leaves the profile and the rankings in
+     the same transaction and the same account cannot publish that image
+     again. The account, alias and contributions stay. A refusal saying that
+     the photo is no longer published changed nothing: use RESOLVE.
+   - Keep it: the same command with `--action DISMISS`.
+4. Confirm with `GET …/photo`, which answers 404 after a removal. Responses
+   use `no-store`, so no edge or app keeps a copy to purge. The private object
+   is deleted by the next cleanup passes.
+
+Write the reason about the content only, never about who reported or who owns
+the photo. BLOCK refuses this target: nothing here suspends the account.
 
 ## Visibility semantics
 
@@ -95,6 +124,8 @@ comments stay; replies by others on erased comments stay readable.
 - `cd backend && go test -tags=integration ./internal/modules/feedback/...`
   (flag-on-report, hidden-leak, reporter-deletion plus export/erase
   and G14-exit suites).
+- `cd backend && go test -tags=integration ./internal/modules/driverprofile/... ./cmd/ops -run 'Photo|Removal|Report|Deletion|Decisions'`
+  (reports, removal, re-upload refusal, erasure and the operator commands).
 - `ops feedback hide --comment <id> --case <id>` receipt prints
   `feedback <id> visibility=hidden case=<id>`.
 - `ops feedback export --account <id>` prints `feedback-export-v1`

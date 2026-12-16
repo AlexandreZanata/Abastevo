@@ -115,10 +115,28 @@ class CommunityDriversScreenTest {
         }
     }
 
+    @Test
+    fun reportAnotherDriversPhotoAfterChoosingAReason() {
+        render()
+        compose.onNodeWithText(directory.first.alias).performClick()
+        click(R.string.drivers_report)
+        capture("report")
+        compose.onNode(label(R.string.safety_report_send)).performScrollTo().assertIsNotEnabled()
+        click(R.string.drivers_reason_sexual)
+        click(R.string.safety_report_send)
+        compose.onNode(label(R.string.drivers_report_received)).assertIsDisplayed()
+        assertEquals(listOf(DriverPhotoReason.SEXUAL), directory.reports)
+        capture("report-received")
+        compose.onNode(label(R.string.action_back) and hasClickAction() and !hasContentDescription(context.getString(R.string.action_back)))
+            .performClick()
+        compose.onNodeWithText("82").assertIsDisplayed()
+    }
+
     private class Fixture : DriverDirectory {
         val first = DriverProfile("ac32-pgbr-9h6v", 82, true)
         var mineProfile = DriverProfile("rph3-qv4s-7ckw", 23, false)
         var writes = 0
+        val reports = mutableListOf<DriverPhotoReason>()
         val syntheticLandscape = ByteArrayOutputStream().use { output ->
             val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
             Canvas(bitmap).apply {
@@ -164,6 +182,11 @@ class CommunityDriversScreenTest {
             writes++
             mineProfile = owner.profile.copy(hasPhoto = false)
             return mine()
+        }
+
+        override suspend fun report(driver: DriverProfile, reason: DriverPhotoReason): DriverPhotoReport {
+            reports += reason
+            return DriverPhotoReport.RECEIVED
         }
     }
 }

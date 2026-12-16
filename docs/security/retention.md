@@ -80,6 +80,10 @@ counts, timestamps and failure flags without account or address identifiers.
 - Moderation closed cases: only `RESOLVED`/`REJECTED` older than 12
   months; audit rows delete before their cases each batch; open and
   triaged cases are never touched.
+- Driver photo reports leave with their closed case at the same 12 months.
+  The digest of an image moderation removed stays until its account is
+  deleted, so the same account cannot publish it again. Account deletion
+  erases both the digests and the reports the account filed.
 - Export bytes: only `READY` rows past the 24 h window; receipts stay
   for audit.
 - Ledger: only rows older than 35 days (no existing backup needs

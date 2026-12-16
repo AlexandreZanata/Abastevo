@@ -20,7 +20,7 @@ type ActStore interface {
 
 // ActPorts wires operator actions through server clock and IDs plus the
 // atomic store and the recompute enqueue threaded into the same
-// transaction.
+// transaction. EnqueueJob runs only for decisions with a job consumer.
 type ActPorts struct {
 	ApplyQualityReport    func(context.Context, pgx.Tx, string, string, string, string, time.Time) error
 	Clock                 func() time.Time
@@ -29,7 +29,11 @@ type ActPorts struct {
 	InvalidateObservation func(ctx context.Context, tx pgx.Tx, observationID, caseID string, at time.Time) error
 	BlockContributor      func(ctx context.Context, tx pgx.Tx, contributorRef, caseID, reason string, at time.Time) error
 	InvalidateForumTarget func(ctx context.Context, tx pgx.Tx, targetType, targetID, caseID, reason string, at time.Time) error
-	EnqueueJob            func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
+	// RemoveDriverPhoto unpublishes exactly the reported photo
+	// (B-BR-DRIVER-PHOTO-03). It fails when the owner already replaced or
+	// removed it, so the action never reaches a newer photo.
+	RemoveDriverPhoto func(ctx context.Context, tx pgx.Tx, photoID string) error
+	EnqueueJob        func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
 }
 
 // Caller carries the accountable operator identity. It arrives from
@@ -48,7 +52,8 @@ type ActDTO struct {
 }
 
 // ActResult is the safe acknowledgment: the audit identity plus the
-// case's new status.
+// case's new status. JobKind is empty and Enqueued false when the decision
+// has no downstream work.
 type ActResult struct {
 	ActionID string
 	CaseID   string
@@ -59,7 +64,7 @@ type ActResult struct {
 }
 
 // Act records one audited operator action with its case status move and
-// downstream recomputation, atomically. It authenticates the operator
+// any downstream recomputation, atomically. It authenticates the operator
 // only by presence of the restricted-access identity: anonymous callers
 // are denied, and there is no public admin path (BUC-006).
 func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult, error) {
@@ -111,6 +116,10 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 	if probe.Action == domain.ActionInvalidate && forumTarget && p.InvalidateForumTarget == nil {
 		return ActResult{}, domain.ErrActionForbidden
 	}
+	removesPhoto := c.TargetType == domain.TargetDriverPhoto && probe.Action == domain.ActionInvalidate
+	if removesPhoto && p.RemoveDriverPhoto == nil {
+		return ActResult{}, domain.ErrActionForbidden
+	}
 	kind, payload := actionJob(c, probe)
 	storedID, err := p.Store.RecordAction(ctx, probe, toStatus, kind, payload, "moderation:"+c.ID+":"+probe.ID,
 		func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
@@ -134,6 +143,14 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 					return err
 				}
 			}
+			if removesPhoto {
+				if err := p.RemoveDriverPhoto(ctx, tx, c.TargetID); err != nil {
+					return err
+				}
+			}
+			if kind == "" {
+				return nil
+			}
 			return p.EnqueueJob(ctx, tx, kind, payload, dedupe)
 		})
 	if err != nil {
@@ -141,15 +158,16 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 	}
 	return ActResult{
 		ActionID: storedID, CaseID: c.ID, ToStatus: toStatus,
-		JobKind: kind, Enqueued: true, Occurred: now,
+		JobKind: kind, Enqueued: kind != "", Occurred: now,
 	}, nil
 }
 
-// actionJob maps an action onto its downstream recompute intent.
-// Observation invalidation replays through the community consensus
-// consumer; contributor blocks replay through the trust consumer (which
-// parks like every trust verdict until its reader needs it); triage and
-// closure record a moderation-applied intent for the audit trail.
+// actionJob maps an action onto its downstream job, and only onto kinds the
+// worker handles. Observation invalidation replays through the community
+// consensus consumer, contributor blocks through the trust consumer; quality
+// and forum decisions settle their report receipts. Every other decision
+// returns no kind: its moderation_actions row is the whole record, and a job
+// without a handler would only end dead (B-BR-012).
 func actionJob(c domain.Case, a domain.Action) (string, []byte) {
 	switch {
 	case c.TargetType == domain.TargetQualityReport:
@@ -172,10 +190,6 @@ func actionJob(c domain.Case, a domain.Action) (string, []byte) {
 		raw, _ := json.Marshal(map[string]any{"version": 1, "contributor_ref": c.TargetID})
 		return "trust-affected-recompute", raw
 	default:
-		raw, _ := json.Marshal(map[string]any{
-			"version": 1, "case_id": c.ID, "action": a.Action,
-			"target_type": c.TargetType, "target_id": c.TargetID,
-		})
-		return "moderation-applied", raw
+		return "", nil
 	}
 }

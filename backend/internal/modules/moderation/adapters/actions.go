@@ -12,12 +12,13 @@ import (
 )
 
 // RecordAction appends one audit record, moves the case to its derived
-// status and enqueues downstream recomputation in a single transaction
-// (B-BR-012): the audit, the eligibility change and the downstream
-// intent commit together or not at all, and raw history is never
-// edited. Closed cases refuse through the guarded transition. The job
-// kind/payload/dedupe arrive from the application caller so this package
-// stays decoupled from downstream consumers.
+// status and runs the caller's downstream effects in a single transaction
+// (B-BR-012): the audit, the eligibility change and any downstream job
+// commit together or not at all, and raw history is never edited. Closed
+// cases refuse through the guarded transition. The job kind/payload/dedupe
+// arrive from the application caller so this package stays decoupled from
+// downstream consumers; an empty kind means the decision has no job, and
+// the callback still applies its other effects.
 func (s *Store) RecordAction(ctx context.Context, a domain.Action, toStatus, kind string, payload []byte, dedupe string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (string, error) {
 	uid, err := mustUUID(a.ID)
 	if err != nil {

@@ -12,13 +12,21 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/cmd/internal/driverphotos"
 	drivers "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/adapters"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
+	moderationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
 	safetyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/safety/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 )
 
 func registerDriverProfiles(r chi.Router, d safetyDeps, cfg *config.R2Config) {
+	open := moderationCaseOpener(d.Moderation)
 	drivers.Handler{
-		Store: drivers.Store{Pool: d.Pool, Photos: driverphotos.Storage{Config: cfg}},
+		Store: drivers.Store{
+			Pool: d.Pool, Photos: driverphotos.Storage{Config: cfg},
+			OpenCase: func(ctx context.Context, tx pgx.Tx, photo, reason string) (string, error) {
+				id, _, err := open(ctx, tx, moderationdomain.TargetDriverPhoto, photo, reason, "public driver photo report")
+				return id, err
+			},
+		},
 		Authenticate: func(r *http.Request, family, access string) (drivers.Owner, error) {
 			owner, err := d.Accounts.ValidateAccess(r.Context(), family, access)
 			if err != nil {

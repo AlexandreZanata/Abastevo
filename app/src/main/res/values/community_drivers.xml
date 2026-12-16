@@ -18,4 +18,14 @@
     <string name="drivers_publish">Publish photo</string>
     <string name="drivers_photo_error">This photo could not be optimized safely. Try another image up to 16 MB.</string>
     <string name="drivers_error">Could not update this information. Check your connection and try again.</string>
+    <string name="drivers_report">Report photo</string>
+    <string name="drivers_report_prompt">Why are you reporting this photo? Reports are private and reviewed by moderation. The photo stays visible until review.</string>
+    <string name="drivers_reason_sexual">Nudity or sexual content</string>
+    <string name="drivers_reason_violence">Violence or disturbing content</string>
+    <string name="drivers_report_received">Report received. The moderation team will review this photo.</string>
+    <string name="drivers_report_repeated">You already reported this photo.</string>
+    <string name="drivers_report_own">This is your own photo. You can remove it in My public profile.</string>
+    <string name="drivers_report_gone">This photo is no longer available.</string>
+    <string name="drivers_report_limit">You reached the limit of 10 reports in 24 hours. Try again later.</string>
+    <string name="drivers_photo_removed">Moderation removed this image from your profile, so it cannot be published again. Choose another photo.</string>
 </resources>

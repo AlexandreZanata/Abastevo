@@ -236,3 +236,24 @@ func TestNewCaseCommunityAccountTarget(t *testing.T) {
 		t.Fatalf("non-UUID community account = %v, want ErrInvalidCase", err)
 	}
 }
+
+// B-BR-DRIVER-PHOTO-02: a photo report names the exact photo by UUID and
+// binds the frozen reason set.
+func TestNewCaseDriverPhotoTarget(t *testing.T) {
+	for _, reason := range []string{"SEXUAL", "VIOLENCE", "HATE", "HARASSMENT", "IMPERSONATION", "ILLEGAL", "SPAM", "OTHER"} {
+		p := validParams()
+		p.TargetType, p.Reason = TargetDriverPhoto, reason
+		if _, _, err := NewCase(p); err != nil {
+			t.Errorf("reason %s refused: %v", reason, err)
+		}
+	}
+	p := validParams()
+	p.TargetType, p.Reason = TargetDriverPhoto, "anything goes"
+	if _, _, err := NewCase(p); !errors.Is(err, ErrBadReason) {
+		t.Errorf("free-text reason = %v, want ErrBadReason", err)
+	}
+	p.Reason, p.TargetID = "SEXUAL", "aaaa-2222-aaaa"
+	if _, _, err := NewCase(p); !errors.Is(err, ErrInvalidCase) {
+		t.Errorf("public alias as target = %v, want ErrInvalidCase", err)
+	}
+}
