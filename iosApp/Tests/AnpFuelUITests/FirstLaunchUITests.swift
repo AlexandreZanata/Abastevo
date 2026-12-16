@@ -139,7 +139,7 @@ final class FirstLaunchUITests: XCTestCase {
         page("training-consent", tab: "explore", ["android.nav_settings", "privacy.ocr_consent"], in: app)
         page("drivers", tab: "community", ["android.drivers_ranking"], in: app)
         page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
-        page("bulletin", tab: "community", ["android.forum_card_title", "Boletim de exemplo: gasolina comum"], in: app, parts: 2)
+        page("bulletin", tab: "community", ["android.forum_card_title", "*Boletim de exemplo: gasolina comum"], in: app, parts: 2)
         page("saved-places", tab: "map", ["android.map_filters", "map.saved"], in: app, parts: 2)
         page("saved-route", tab: "map", ["android.map_filters", "map.saved", "Abrir · Rota exemplo"], in: app, parts: 2)
         page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app, parts: 2)
@@ -278,9 +278,11 @@ final class FirstLaunchUITests: XCTestCase {
         _ = app.navigationBars.firstMatch.waitForNonExistence(timeout: 3)
         dismissSystemAlert()
         for key in path {
-            // A path step is a copy key, or the name of something invented.
-            let title = key.contains(".") ? text(key) : key
-            let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            // A path step is a copy key, or the name of something invented. "*" finds it inside a longer label,
+            // as in a forum card, which starts with the author.
+            let inside = key.hasPrefix("*")
+            let title = inside ? String(key.dropFirst()) : key.contains(".") ? text(key) : key
+            let button = app.buttons.matching(NSPredicate(format: inside ? "label CONTAINS %@" : "label BEGINSWITH %@", title)).firstMatch
             _ = button.waitForExistence(timeout: 5)
             for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeUp() }
             guard button.exists, button.isHittable else {
