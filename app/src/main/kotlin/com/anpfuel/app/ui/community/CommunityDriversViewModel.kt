@@ -9,6 +9,9 @@ import com.anpfuel.data.local.media.DriverPhotoCodec
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverOwner
 import com.anpfuel.domain.community.DriverPhoto
+import com.anpfuel.domain.community.DriverPhotoReason
+import com.anpfuel.domain.community.DriverPhotoRemoved
+import com.anpfuel.domain.community.DriverPhotoReport
 import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.DriverRanking
 import com.anpfuel.domain.community.DriverSessionRequired
@@ -22,8 +25,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-internal enum class DriverPage { RANKING, PROFILE, MINE, PREVIEW, REMOVE }
-internal enum class DriverIssue { NETWORK, SIGN_IN, IMAGE }
+internal enum class DriverPage { RANKING, PROFILE, MINE, PREVIEW, REMOVE, REPORT }
+internal enum class DriverIssue { NETWORK, SIGN_IN, IMAGE, REMOVED }
 
 internal data class DriversState(
     val area: DriverArea = DriverArea.BRAZIL,
@@ -35,8 +38,11 @@ internal data class DriversState(
     val busy: Boolean = false,
     val issue: DriverIssue? = null,
     val selected: DriverProfile? = null,
+    val reason: DriverPhotoReason? = null,
+    val report: DriverPhotoReport? = null,
 ) {
     val confirming get() = page == DriverPage.PREVIEW || page == DriverPage.REMOVE
+    val sending get() = busy && (confirming || page == DriverPage.REPORT)
 }
 
 @HiltViewModel
@@ -81,7 +87,11 @@ class CommunityDriversViewModel @Inject constructor(
 
     internal fun retry() {
         val current = state.value
-        if (current.page == DriverPage.RANKING) ranking(current.area) else profile(current.selected)
+        when (current.page) {
+            DriverPage.RANKING -> ranking(current.area)
+            DriverPage.REPORT -> report()
+            else -> profile(current.selected)
+        }
     }
 
     internal fun beginPick() {
@@ -109,6 +119,28 @@ class CommunityDriversViewModel @Inject constructor(
         }
     }
 
+    internal fun askReport() {
+        val before = state.value
+        if (!before.busy && before.page == DriverPage.PROFILE && before.profile?.hasPhoto == true) {
+            mutable.value = before.copy(page = DriverPage.REPORT, issue = null)
+        }
+    }
+
+    internal fun reason(value: DriverPhotoReason) {
+        val before = state.value
+        if (!before.busy && before.page == DriverPage.REPORT && before.report == null) {
+            mutable.value = before.copy(reason = value)
+        }
+    }
+
+    internal fun report() {
+        val current = state.value
+        val driver = current.profile ?: return
+        val reason = current.reason ?: return
+        if (current.page != DriverPage.REPORT || current.busy || current.report != null) return
+        load(current) { it.copy(report = drivers.report(driver, reason)) }
+    }
+
     internal fun confirm() {
         val current = state.value
         val owner = current.owner ?: return
@@ -127,9 +159,12 @@ class CommunityDriversViewModel @Inject constructor(
     internal fun back(): Boolean {
         val current = state.value
         when {
-            current.confirming && !current.busy ->
+            current.sending -> Unit
+            current.confirming ->
                 mutable.value = current.copy(page = DriverPage.MINE, preview = null, issue = null)
-            current.confirming -> Unit
+            current.report == DriverPhotoReport.GONE -> profile(current.selected)
+            current.page == DriverPage.REPORT ->
+                mutable.value = current.copy(page = DriverPage.PROFILE, reason = null, report = null, issue = null)
             current.page != DriverPage.RANKING -> ranking(current.area)
             else -> {
                 close()
@@ -167,9 +202,14 @@ class CommunityDriversViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 val issue = if (error is DriverSessionRequired) DriverIssue.SIGN_IN else failure
-                // A failed command can already have reached the service. Re-read before another edit.
-                if (start.confirming) DriversState(area = start.area, page = DriverPage.MINE, issue = issue)
-                else start.copy(issue = issue)
+                when {
+                    // A definite refusal. The owner can pick another image right away.
+                    error is DriverPhotoRemoved ->
+                        start.copy(page = DriverPage.MINE, preview = null, issue = DriverIssue.REMOVED)
+                    // A failed command can already have reached the service. Re-read before another edit.
+                    start.confirming -> DriversState(area = start.area, page = DriverPage.MINE, issue = issue)
+                    else -> start.copy(issue = issue)
+                }
             }
             ensureActive()
             mutable.value = result.copy(busy = false)

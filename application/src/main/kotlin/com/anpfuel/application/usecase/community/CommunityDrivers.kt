@@ -3,6 +3,8 @@ package com.anpfuel.application.usecase.community
 import com.anpfuel.domain.community.DriverDirectory
 import com.anpfuel.domain.community.DriverOwner
 import com.anpfuel.domain.community.DriverPhoto
+import com.anpfuel.domain.community.DriverPhotoReason
+import com.anpfuel.domain.community.DriverPhotoReport
 import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.DriverRanking
 
@@ -37,5 +39,10 @@ class CommunityDrivers(private val directory: DriverDirectory) {
         return directory.remove(owner).also {
             check(it.profile.alias == owner.profile.alias && !it.profile.hasPhoto)
         }
+    }
+
+    suspend fun report(driver: DriverProfile, reason: DriverPhotoReason): DriverPhotoReport {
+        require(driver.hasPhoto)
+        return directory.report(driver, reason)
     }
 }

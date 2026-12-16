@@ -5,6 +5,9 @@ import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.usecase.community.CommunityDrivers
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverPhoto
+import com.anpfuel.domain.community.DriverPhotoReason
+import com.anpfuel.domain.community.DriverPhotoRemoved
+import com.anpfuel.domain.community.DriverPhotoReport
 import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.DriverRanking
 import com.anpfuel.domain.community.DriverSessionRequired
@@ -114,5 +117,55 @@ class DriverDirectoryHttpClientTest {
         assertEquals("/9j/2Q==", commands[1].getString("jpeg_base64"))
         assertFalse(commands[2].has("jpeg_base64"))
         assertFalse(commands[2].has("publish"))
+    }
+
+    @Test
+    fun aSignedReportSendsOnlyTheReasonAndReadsEveryDocumentedOutcome() = runTest {
+        val api = directory()
+        val shown = driver.copy(hasPhoto = true)
+        every { auth.refreshSession() } returns AuthApiResult.Ok(null)
+        assertTrue(runCatching { api.report(shown, DriverPhotoReason.HATE) }.exceptionOrNull() is DriverSessionRequired)
+        every { auth.refreshSession() } returns AuthApiResult.Ok(session)
+        coEvery { proof.localScope() } returns "account:owner:key"
+        val path = "/v1/community/drivers/abcd-efgh-jkmn/photo/report"
+        val commands = mutableListOf<JSONObject>()
+        fun receipt(reason: String, replayed: Boolean) =
+            JSONObject("""{"receipt":{"report_id":"r","reason":"$reason","created_at":"2026-12-16T12:00:00Z","replayed":$replayed}}""")
+        coEvery { proof.post(path, any(), capture(commands), "account:owner:key") } returnsMany
+            listOf(receipt("HATE", false), receipt("SPAM", true))
+        assertEquals(DriverPhotoReport.RECEIVED, api.report(shown, DriverPhotoReason.HATE))
+        assertEquals(DriverPhotoReport.REPEATED, api.report(shown, DriverPhotoReason.HATE))
+        assertEquals(setOf("family_id", "access_token", "reason"), commands.first().keys().asSequence().toSet())
+        assertEquals("HATE", commands.first().getString("reason"))
+
+        for ((refused, expected) in listOf(
+            PhotoOperationRefused(400, "driver-profile.own-photo") to DriverPhotoReport.OWN,
+            PhotoOperationRefused(404, "driver-profile.not-found") to DriverPhotoReport.GONE,
+            PhotoOperationRefused(429, "driver-profile.rate-limited", 60) to DriverPhotoReport.LIMIT,
+        )) {
+            coEvery { proof.post(path, any(), any(), any()) } throws refused
+            assertEquals(expected, api.report(shown, DriverPhotoReason.HATE))
+        }
+        // An unknown answer is a failure, never a false confirmation.
+        for (refused in listOf(PhotoOperationRefused(400, "driver-profile.invalid"), PhotoOperationRefused(404), PhotoOperationRefused(503))) {
+            coEvery { proof.post(path, any(), any(), any()) } throws refused
+            assertTrue(runCatching { api.report(shown, DriverPhotoReason.HATE) }.exceptionOrNull() is IOException)
+        }
+        coEvery { proof.post(path, any(), any(), any()) } returns JSONObject("{}")
+        assertTrue(runCatching { api.report(shown, DriverPhotoReason.HATE) }.isFailure)
+    }
+
+    @Test
+    fun anImageRemovedByModerationIsNotANetworkFailure() = runTest {
+        val api = directory()
+        every { auth.refreshSession() } returns AuthApiResult.Ok(session)
+        coEvery { proof.localScope() } returns "account:owner:key"
+        coEvery { proof.post("/v1/community/drivers/me", any(), any(), any()) } returns JSONObject(profile)
+        val owner = api.mine()
+        coEvery { proof.post("/v1/community/drivers/me/photo", any(), any(), any()) } throws
+            PhotoOperationRefused(409, "driver-profile.photo-removed") andThenThrows
+            PhotoOperationRefused(409, "driver-profile.superseded")
+        assertTrue(runCatching { api.publish(owner, jpeg, true) }.exceptionOrNull() is DriverPhotoRemoved)
+        assertTrue(runCatching { api.publish(owner, jpeg, true) }.exceptionOrNull() is PhotoOperationRefused)
     }
 }

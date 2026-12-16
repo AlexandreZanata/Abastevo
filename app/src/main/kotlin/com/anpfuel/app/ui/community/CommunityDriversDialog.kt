@@ -9,11 +9,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,7 +26,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,6 +44,8 @@ import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverPhoto
+import com.anpfuel.domain.community.DriverPhotoReason
+import com.anpfuel.domain.community.DriverPhotoReport
 import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.FeedCity
 import java.text.NumberFormat
@@ -75,6 +83,7 @@ internal fun CommunityDriversDialog(
             DriverPage.MINE -> R.string.drivers_mine
             DriverPage.PREVIEW -> R.string.drivers_preview
             DriverPage.REMOVE -> R.string.drivers_remove
+            DriverPage.REPORT -> R.string.drivers_report
         }
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -83,7 +92,7 @@ internal fun CommunityDriversDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    IconButton(onClick = back, enabled = !state.confirming || !state.busy) {
+                    IconButton(onClick = back, enabled = !state.sending) {
                         Icon(
                             if (list) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack,
                             stringResource(if (list) R.string.feed_close else R.string.action_back),
@@ -135,10 +144,14 @@ internal fun CommunityDriversDialog(
                                 RankedDriver(index + 1, driver, viewModel)
                             }
                             state.confirming -> item { ConfirmPhoto(state.preview, viewModel) }
+                            state.page == DriverPage.REPORT -> item { ReportPhoto(state, viewModel) }
                             else -> state.profile?.let { driver ->
                                 item { PublicDriver(driver, viewModel) }
                                 if (state.owner != null) {
                                     if (state.issue == DriverIssue.IMAGE) item { PhotoFailure() }
+                                    if (state.issue == DriverIssue.REMOVED) item {
+                                        PhotoFailure(R.string.drivers_photo_removed)
+                                    }
                                     item {
                                         Button(onClick = pick, modifier = Modifier.fillMaxWidth()) {
                                             Text(stringResource(R.string.drivers_pick))
@@ -148,6 +161,12 @@ internal fun CommunityDriversDialog(
                                         OutlinedButton(onClick = viewModel::askRemoval, modifier = Modifier.fillMaxWidth()) {
                                             Text(stringResource(R.string.drivers_remove))
                                         }
+                                    }
+                                } else if (driver.hasPhoto) item {
+                                    OutlinedButton(onClick = viewModel::askReport, modifier = Modifier.fillMaxWidth()) {
+                                        Icon(Icons.Default.Flag, null, Modifier.size(20.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.drivers_report))
                                     }
                                 }
                             }
@@ -311,7 +330,66 @@ private fun ConfirmPhoto(photo: DriverPhoto?, viewModel: CommunityDriversViewMod
     }
 }
 
+/** B-BR-DRIVER-PHOTO-02: one reason and no text. The result stays on this page. */
 @Composable
-private fun PhotoFailure() {
-    Text(stringResource(R.string.drivers_photo_error), color = MaterialTheme.colorScheme.error)
+private fun ReportPhoto(state: DriversState, viewModel: CommunityDriversViewModel) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        state.report?.let { result ->
+            Text(
+                stringResource(
+                    when (result) {
+                        DriverPhotoReport.RECEIVED -> R.string.drivers_report_received
+                        DriverPhotoReport.REPEATED -> R.string.drivers_report_repeated
+                        DriverPhotoReport.OWN -> R.string.drivers_report_own
+                        DriverPhotoReport.GONE -> R.string.drivers_report_gone
+                        DriverPhotoReport.LIMIT -> R.string.drivers_report_limit
+                    },
+                ),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Button(onClick = { viewModel.back() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.action_back))
+            }
+            return@Column
+        }
+        Text(stringResource(R.string.drivers_report_prompt))
+        Column(Modifier.selectableGroup()) {
+            for (reason in DriverPhotoReason.entries) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                        selected = state.reason == reason,
+                        role = Role.RadioButton,
+                        onClick = { viewModel.reason(reason) },
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = state.reason == reason, onClick = null)
+                    Text(stringResource(reasonLabel(reason)))
+                }
+            }
+        }
+        Button(onClick = viewModel::report, enabled = state.reason != null, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.safety_report_send))
+        }
+        OutlinedButton(onClick = { viewModel.back() }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.action_cancel))
+        }
+    }
+}
+
+private fun reasonLabel(reason: DriverPhotoReason): Int = when (reason) {
+    DriverPhotoReason.SEXUAL -> R.string.drivers_reason_sexual
+    DriverPhotoReason.VIOLENCE -> R.string.drivers_reason_violence
+    DriverPhotoReason.HATE -> R.string.safety_reason_hate
+    DriverPhotoReason.HARASSMENT -> R.string.safety_reason_harassment
+    DriverPhotoReason.IMPERSONATION -> R.string.safety_reason_impersonation
+    DriverPhotoReason.ILLEGAL -> R.string.safety_reason_illegal
+    DriverPhotoReason.SPAM -> R.string.safety_reason_spam
+    DriverPhotoReason.OTHER -> R.string.safety_reason_other
+}
+
+@Composable
+private fun PhotoFailure(message: Int = R.string.drivers_photo_error) {
+    Text(stringResource(message), color = MaterialTheme.colorScheme.error)
 }

@@ -18,4 +18,14 @@
     <string name="drivers_publish">Опубликовать фото</string>
     <string name="drivers_photo_error">Не удалось безопасно оптимизировать фото. Выберите другое изображение размером до 16 МБ.</string>
     <string name="drivers_error">Не удалось обновить данные. Проверьте соединение и повторите попытку.</string>
+    <string name="drivers_report">Пожаловаться на фото</string>
+    <string name="drivers_report_prompt">Почему вы жалуетесь на это фото? Жалобы конфиденциальны и проверяются модерацией. До проверки фото остаётся видимым.</string>
+    <string name="drivers_reason_sexual">Нагота или сексуальный контент</string>
+    <string name="drivers_reason_violence">Насилие или шокирующий контент</string>
+    <string name="drivers_report_received">Жалоба получена. Команда модерации проверит это фото.</string>
+    <string name="drivers_report_repeated">Вы уже пожаловались на это фото.</string>
+    <string name="drivers_report_own">Это ваше фото. Его можно удалить в разделе «Мой открытый профиль».</string>
+    <string name="drivers_report_gone">Это фото больше недоступно.</string>
+    <string name="drivers_report_limit">Достигнут лимит: 10 жалоб за 24 часа. Повторите попытку позже.</string>
+    <string name="drivers_photo_removed">Модерация удалила это изображение из вашего профиля, поэтому его нельзя опубликовать снова. Выберите другое фото.</string>
 </resources>

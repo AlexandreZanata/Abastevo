@@ -7,6 +7,9 @@ import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverDirectory
 import com.anpfuel.domain.community.DriverOwner
 import com.anpfuel.domain.community.DriverPhoto
+import com.anpfuel.domain.community.DriverPhotoReason
+import com.anpfuel.domain.community.DriverPhotoRemoved
+import com.anpfuel.domain.community.DriverPhotoReport
 import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.DriverSessionRequired
 import com.anpfuel.domain.community.FeedCity
@@ -145,5 +148,92 @@ class CommunityDriversViewModelTest {
         runCurrent()
         assertEquals(DriverIssue.SIGN_IN, vm.state.value.issue)
         coVerify(exactly = 1) { directory.publish(owner, image) }
+    }
+
+    @Test
+    fun aReportNeedsAReasonAndADoubleTapSendsOne() = runTest(main) {
+        val other = person.copy(hasPhoto = true)
+        coEvery { directory.profile(other) } returns other
+        coEvery { directory.report(other, DriverPhotoReason.SEXUAL) } returns DriverPhotoReport.RECEIVED
+        vm.profile(other)
+        runCurrent()
+        vm.askReport()
+        assertEquals(DriverPage.REPORT, vm.state.value.page)
+        vm.report()
+        runCurrent()
+        coVerify(exactly = 0) { directory.report(any(), any()) }
+        vm.reason(DriverPhotoReason.SEXUAL)
+        vm.report()
+        vm.report()
+        assertTrue(vm.back())
+        runCurrent()
+        assertEquals(DriverPhotoReport.RECEIVED, vm.state.value.report)
+        vm.report()
+        runCurrent()
+        coVerify(exactly = 1) { directory.report(other, DriverPhotoReason.SEXUAL) }
+        assertTrue(vm.back())
+        assertEquals(DriverPage.PROFILE, vm.state.value.page)
+        assertEquals(other, vm.state.value.profile)
+        assertNull(vm.state.value.report)
+        assertNull(vm.state.value.reason)
+    }
+
+    @Test
+    fun onlyAnotherDriversVisiblePhotoCanBeReported() = runTest(main) {
+        coEvery { directory.profile(person) } returns person
+        coEvery { directory.mine() } returns updated
+        vm.askReport()
+        assertEquals(DriverPage.RANKING, vm.state.value.page)
+        vm.profile(person)
+        runCurrent()
+        vm.askReport()
+        assertEquals(DriverPage.PROFILE, vm.state.value.page)
+        vm.profile(null)
+        runCurrent()
+        vm.askReport()
+        assertEquals(DriverPage.MINE, vm.state.value.page)
+    }
+
+    @Test
+    fun aFailedReportKeepsTheReasonAndAGonePhotoReloadsTheProfile() = runTest(main) {
+        val other = person.copy(hasPhoto = true)
+        coEvery { directory.profile(other) } returns other andThen person
+        coEvery { directory.report(other, DriverPhotoReason.SPAM) } throws IOException() andThenThrows
+            DriverSessionRequired() andThen DriverPhotoReport.GONE
+        vm.profile(other)
+        runCurrent()
+        vm.askReport()
+        vm.reason(DriverPhotoReason.SPAM)
+        vm.report()
+        runCurrent()
+        assertEquals(DriverIssue.NETWORK, vm.state.value.issue)
+        assertEquals(DriverPage.REPORT, vm.state.value.page)
+        assertEquals(DriverPhotoReason.SPAM, vm.state.value.reason)
+        vm.retry()
+        runCurrent()
+        assertEquals(DriverIssue.SIGN_IN, vm.state.value.issue)
+        vm.retry()
+        runCurrent()
+        assertEquals(DriverPhotoReport.GONE, vm.state.value.report)
+        vm.back()
+        runCurrent()
+        assertEquals(person, vm.state.value.profile)
+        coVerify(exactly = 2) { directory.profile(any()) }
+    }
+
+    @Test
+    fun anImageRemovedByModerationKeepsTheOwnerOnTheProfile() = runTest(main) {
+        coEvery { directory.publish(owner, image) } throws DriverPhotoRemoved()
+        vm.profile(null)
+        runCurrent()
+        vm.beginPick()
+        vm.picked(uri)
+        runCurrent()
+        vm.confirm()
+        runCurrent()
+        assertEquals(DriverIssue.REMOVED, vm.state.value.issue)
+        assertEquals(DriverPage.MINE, vm.state.value.page)
+        assertSame(owner, vm.state.value.owner)
+        assertNull(vm.state.value.preview)
     }
 }
