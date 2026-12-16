@@ -92,12 +92,12 @@ La cuenta cambia si ya ibas a pasar por esa ciudad por otro motivo. Para trayect
 
 La app Android de Abastevo está en desarrollo. Las capturas reales del 17 de noviembre de 2026, disponibles en la guía en portugués, muestran la referencia de la ANP para la semana indicada. Consulta la estación para saber el precio actual en el surtidor.
 
-1. Toca el nombre de la ciudad en la parte superior de la pantalla de inicio para abrir **Seleccionar ubicación** y elige el estado.
-2. Usa **Buscar municipio** para encontrar la ciudad vecina y selecciónala.
+1. Toca el nombre de la ciudad en la parte superior de la pantalla de inicio para abrir **Seleccionar ubicación**.
+2. Escribe el nombre de la ciudad vecina en **Buscar ciudad o estado** y selecciónala. También puedes abrir el estado y usar **Buscar municipio**.
 3. En la pantalla de inicio queda la referencia de la ANP para esa ciudad. Compara siempre la misma semana, indicada junto al nombre de la ciudad.
 4. Abre **Historial de precios** para ver cómo cambió el promedio municipal en las semanas descargadas.
 
-Las capturas muestran **Usar ubicación actual**, **Buscar estado** y la lista de estados, luego **Buscar municipio** con São Paulo entre los resultados. La pantalla de inicio muestra **Precios en tu ciudad** para São Paulo, SP, del 8 al 14 de noviembre de 2026. La última captura muestra un gráfico de barras con cuatro semanas de promedios de gasolina regular en **Historial de precios** para Sorriso, MT.
+Las capturas muestran **Usar ubicación actual**, **Buscar ciudad o estado** y la lista de estados, luego **Buscar municipio** con São Paulo entre los resultados. La pantalla de inicio muestra **Precios en tu ciudad** para São Paulo, SP, del 8 al 14 de noviembre de 2026. La última captura muestra un gráfico de barras con cuatro semanas de promedios de gasolina regular en **Historial de precios** para Sorriso, MT.
 
 Consulta las [capturas en la guía original en portugués](/guias/precos-diferentes-entre-cidades/#como-fazer-no-aplicativo) y los tutoriales para [elegir una ciudad](/es/como-usar/elegir-ciudad/) y [leer el historial de precios](/es/como-usar/leer-el-historial/).
 
