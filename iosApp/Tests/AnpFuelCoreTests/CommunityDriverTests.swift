@@ -176,4 +176,61 @@ final class CommunityDriverTests: XCTestCase {
         } catch {}
         XCTAssertEqual(exchange.requests.filter { $0.url?.lastPathComponent == "remove" }.count, 1)
     }
+
+    func testPhotoReportSignsOnlyTheReasonAndReadsEveryOutcome() async throws {
+        let shown = try CommunityDriverDirectory.decodeProfile(Data(Self.two.utf8), expected: nil)
+        func refusal(_ code: String) -> String { #"{"error":{"code":"\#(code)","message":"m","trace_id":"t"}}"# }
+        func receipt(_ replayed: Bool) -> String {
+            #"{"receipt":{"report_id":"r","reason":"HATE","created_at":"2026-12-16T12:00:00Z","replayed":\#(replayed)}}"#
+        }
+        let answers: [(Int, String, DriverPhotoReportOutcome)] = [
+            (200, receipt(false), .received), (200, receipt(true), .repeated),
+            (400, refusal("driver-profile.own-photo"), .own), (404, refusal("driver-profile.not-found"), .gone),
+            (429, refusal("driver-profile.rate-limited"), .limit),
+        ]
+        for (status, body, expected) in answers {
+            let (client, exchange, scope) = try self.client(sessions: StaticSessions(session: Self.session())) { _ in .init(status, body) }
+            let outcome = try await client.reportDriverPhoto(shown, reason: .hate, scope: scope)
+            XCTAssertEqual(outcome, expected)
+            let request = try XCTUnwrap(exchange.requests.last)
+            XCTAssertEqual(request.url?.path, "/v1/community/drivers/zzzz-1111-2222/photo/report")
+            XCTAssertNotNil(request.value(forHTTPHeaderField: "Signature"))
+            let sent = FakeIdentityBackend.json(request)
+            XCTAssertEqual(Set(sent.keys), ["family_id", "access_token", "reason"])
+            XCTAssertEqual(sent["reason"] as? String, "HATE")
+        }
+        // An unknown answer is a failure, never a false confirmation.
+        for (status, body) in [(400, refusal("driver-profile.invalid")), (503, "{}"), (200, "{}"), (401, "{}")] {
+            let (client, _, scope) = try self.client(sessions: StaticSessions(session: Self.session())) { _ in .init(status, body) }
+            do {
+                _ = try await client.reportDriverPhoto(shown, reason: .spam, scope: scope)
+                XCTFail("status \(status) must not look like a received report")
+            } catch {
+                XCTAssertEqual((error as? CommunityWriteError) == .signInRequired, status == 401)
+            }
+        }
+        let accepted = receipt(false)
+        let hidden = try CommunityDriverDirectory.decodeProfile(Data(Self.one.utf8), expected: nil)
+        let (client, exchange, scope) = try self.client(sessions: StaticSessions(session: Self.session())) { _ in .init(200, accepted) }
+        do {
+            _ = try await client.reportDriverPhoto(hidden, reason: .spam, scope: scope)
+            XCTFail("A profile without a photo has nothing to report")
+        } catch {}
+        XCTAssertTrue(exchange.requests.isEmpty)
+    }
+
+    func testImageRemovedByModerationIsADistinctRefusal() async throws {
+        let refused = #"{"error":{"code":"driver-profile.photo-removed","message":"m","trace_id":"t"}}"#
+        let (client, _, scope) = try self.client(sessions: StaticSessions(session: Self.session())) { request in
+            request.url?.lastPathComponent == "me" ? .init(200, Self.one) : .init(409, refused)
+        }
+        let owner = try await client.ownPublicDriver(scope: scope)
+        let avatar = try optimizedFixture()
+        do {
+            _ = try await client.changeDriverPhoto(owner: owner, change: .publish(avatar), confirmed: true)
+            XCTFail("The removed image must be refused")
+        } catch {
+            XCTAssertTrue(error is DriverPhotoRemoved)
+        }
+    }
 }

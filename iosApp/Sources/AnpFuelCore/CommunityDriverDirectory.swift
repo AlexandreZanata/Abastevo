@@ -157,7 +157,59 @@ public enum DriverPhotoChange: Sendable {
     case remove
 }
 
+/// B-BR-DRIVER-PHOTO-02. Frozen reasons. A report carries no free text.
+public enum DriverPhotoReportReason: String, CaseIterable, Hashable, Sendable {
+    case sexual = "SEXUAL"
+    case violence = "VIOLENCE"
+    case hate = "HATE"
+    case harassment = "HARASSMENT"
+    case impersonation = "IMPERSONATION"
+    case illegal = "ILLEGAL"
+    case spam = "SPAM"
+    case other = "OTHER"
+}
+
+/// A final answer from the server. Anything else throws.
+public enum DriverPhotoReportOutcome: Equatable, Sendable {
+    case received, repeated, own, gone, limit
+}
+
+/// Moderation already removed this image from the account. Another image is accepted.
+public struct DriverPhotoRemoved: Error, Sendable {}
+
 extension CommunityWriteClient {
+    public func reportDriverPhoto(
+        _ driver: CommunityDriver, reason: DriverPhotoReportReason, scope: AccountDataExportScope
+    ) async throws -> DriverPhotoReportOutcome {
+        guard driver.hasPhoto else { throw HttpClientError.invalidRequest }
+        guard scope.origin == transport.origin else { throw CommunityWriteError.signInRequired }
+        let session = try await ownerSession(expectedScope: scope.ownerScope, expectedFamilyId: scope.sessionFamilyId)
+        let fields = ["family_id": session.familyId, "access_token": session.accessToken, "reason": reason.rawValue]
+        let body = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes])
+        do {
+            let response = try await transport.signedRequest(
+                method: "POST", path: DriverDirectoryRequest.root + "/\(driver.alias)/photo/report", body: body,
+                idempotencyKey: UUID().uuidString.lowercased(),
+                expectedOwnerScope: scope.ownerScope, expectedSessionFamilyId: scope.sessionFamilyId
+            )
+            guard response.status == 200 else { throw HttpClientError.unavailable }
+            struct Envelope: Decodable {
+                struct Receipt: Decodable { let replayed: Bool }
+                let receipt: Receipt
+            }
+            return try JSONDecoder().decode(Envelope.self, from: response.body).receipt.replayed ? .repeated : .received
+        } catch SignedTransportError.refused(let status, _, _) where status == 401 {
+            throw CommunityWriteError.signInRequired
+        } catch SignedTransportError.refused(_, let code, _) {
+            switch code ?? "" {
+            case "driver-profile.own-photo": return .own
+            case "driver-profile.not-found": return .gone
+            case "driver-profile.rate-limited": return .limit
+            default: throw HttpClientError.unavailable
+            }
+        }
+    }
+
     public func ownPublicDriver(scope: AccountDataExportScope) async throws -> OwnedCommunityDriver {
         try await ownerDriver(scope: scope, expected: nil, change: nil)
     }
@@ -205,6 +257,9 @@ extension CommunityWriteClient {
             return OwnedCommunityDriver(driver: profile, scope: scope)
         } catch SignedTransportError.refused(let status, _, _) where status == 401 {
             throw CommunityWriteError.signInRequired
+        } catch SignedTransportError.refused(let status, let code, _)
+            where status == 409 && code == "driver-profile.photo-removed" {
+            throw DriverPhotoRemoved()
         }
     }
 }
