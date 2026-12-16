@@ -1,79 +1,15 @@
 import SwiftUI
 import AnpFuelCore
 
-/// Explore card with the selected city's official ANP averages for the active week.
-struct AnpCityAverageCard: View {
-    @ObservedObject var app: AppStateViewModel
-    @ObservedObject var anp: AnpSurveyModel
-    @State private var alertMessage: String?
-
-    var body: some View {
-        EnergiaCard {
-            HStack(alignment: .firstTextBaseline) {
-                SourceTrustBadge(isOfficial: true, label: "ANP")
-                Text(String(localized: "anp.week.official_title"))
-                    .font(.subheadline.bold())
-                Spacer()
-                Button {
-                    app.activeSheet = .weekPicker
-                } label: {
-                    Label(anp.displayWeek.map(AnpWeekText.compact) ?? String(localized: "anp.week.weeks"), systemImage: "calendar")
-                        .font(.caption.bold())
-                }
-                .buttonStyle(.bordered)
-            }
-            AnpSyncStatusView(anp: anp)
-            content
-            HStack {
-                Button {
-                    app.activeSheet = .priceHistory
-                } label: {
-                    Label(String(localized: "android.nav_history"), systemImage: "chart.bar.xaxis")
-                        .font(.caption.bold())
-                }
-                .disabled(anp.manifests.isEmpty)
-                Spacer()
-                if let url = URL(string: OfficialAnpAverage.anpOfficialSourceUrl) {
-                    Link(String(localized: "anp.week.source"), destination: url)
-                        .font(.caption.bold())
-                }
-            }
-        }
+extension AnpSurveyModel {
+    /// Only news: progress, a notice, an error or data that still has to be checked.
+    var hasHomeStatus: Bool {
+        if progress != nil || isCheckingLatest || notice != nil || syncError != nil { return true }
+        return displayWeek != nil && !isStaleVerified && isDisplayingLatest && (isStale || latestIsStale)
     }
 
-    @ViewBuilder
-    private var content: some View {
-        if anp.manifests.isEmpty {
-            Text(String(localized: "anp.week.no_downloads_full"))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Button {
-                Task { await anp.manualSync() }
-            } label: {
-                Label(String(localized: "anp.week.download_latest"), systemImage: "arrow.down.circle")
-            }
-            .disabled(anp.isSyncing || app.isOfflineSimulation)
-        } else if app.selectedMunicipality == nil {
-            Button(String(localized: "android.feed_choose_city")) { app.activeSheet = .locationPicker }
-        } else if anp.cityAverages.isEmpty {
-            Text(availabilityText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        } else {
-            ForEach(anp.cityAverages, id: \.product) { average in
-                AnpAverageRow(average: average, highlighted: average.product == app.snapshot.selectedFuel)
-            }
-            if let note = anp.displayManifest?.operationalNote {
-                Text(String(localized: "android.week_picker_operational_note", defaultValue: "Note: \(note)"))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            alertToggle
-        }
-    }
-
-    private var availabilityText: String {
-        switch anp.cityAvailability {
+    var availabilityText: String {
+        switch cityAvailability {
         case .noDataThisWeek:
             return String(localized: "android.prices_empty_no_data_this_week")
         case .neverInAnp:
@@ -82,66 +18,40 @@ struct AnpCityAverageCard: View {
             return String(localized: "anp.week.average_unavailable")
         }
     }
-
-    private var alertToggle: some View {
-        let fuel = app.snapshot.selectedFuel
-        return VStack(alignment: .leading, spacing: 4) {
-            Toggle(isOn: Binding(
-                get: { anp.isAlertEnabled(fuel) },
-                set: { enabled in
-                    Task {
-                        let allowed = await anp.setAlert(fuel, enabled: enabled)
-                        alertMessage = enabled && !allowed
-                            ? String(localized: "anp.alert.settings_permission")
-                            : nil
-                    }
-                }
-            )) {
-                Text(String(localized: "anp.alert.toggle", defaultValue: "Notify me when the ANP price for \(fuel.localizedName) falls"))
-                    .font(.caption)
-            }
-            if let alertMessage {
-                Text(alertMessage)
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-            }
-        }
-    }
 }
 
-struct AnpAverageRow: View {
+/// Official weekly average of one fuel in the chosen city.
+struct AnpReferencePriceCard: View {
     let average: AnpMunicipalityAverage
-    let highlighted: Bool
+    let metric: ExplorePriceMetric
+    let action: () -> Void
+
+    private var featured: Int64? {
+        metric.featured(average: average.averageMilli, minimum: average.minimumMilli, maximum: average.maximumMilli)
+    }
+
+    private var displaysAverage: Bool {
+        (metric == .minimum && average.minimumMilli == nil) || (metric == .maximum && average.maximumMilli == nil)
+    }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(average.product.localizedName)
-                    .font(highlighted ? .subheadline.bold() : .subheadline)
-                if let minimum = average.minimumMilli, let maximum = average.maximumMilli {
-                    Text(String(localized: "anp.week.price_range", defaultValue: "Min. \(AnpPriceRounding.formatBrl(milli: minimum, locale: .current)) · Max. \(AnpPriceRounding.formatBrl(milli: maximum, locale: .current))"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(average.averageMilli.map { AnpPriceRounding.formatBrl(milli: $0, locale: .current) } ?? "—")
-                    .font(highlighted ? .headline : .subheadline)
-                if let count = average.stationCount {
-                    Text(String(localized: "anp.week.station_count", defaultValue: "Stations: \(count.formatted())"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
+        ReferencePriceCard(
+            product: average.product,
+            price: featured.map { AnpPriceRounding.formatBrl(milli: $0, locale: .current) } ?? "—",
+            source: String(localized: "android.home_source_anp"),
+            note: displaysAverage && featured != nil ? String(localized: "android.home_filter_default") : nil,
+            stations: average.stationCount.map { Int($0) },
+            action: action
+        )
+        .accessibilityHint(String(localized: "android.nav_stations"))
     }
 }
 
-/// Download progress, readiness, verification and messages shared by the card and the picker.
+/// Download progress, readiness, verification and messages shared by Explore and the pickers.
 struct AnpSyncStatusView: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var anp: AnpSurveyModel
+    var showVerification = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -153,46 +63,62 @@ struct AnpSyncStatusView: View {
                         ProgressView()
                     }
                     Button(String(localized: "android.map_cancel")) { anp.cancelSync() }
-                        .font(.caption)
+                        .buttonStyle(.abastevoText)
                 }
                 Text(progressText(progress))
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             } else if anp.isCheckingLatest {
                 HStack {
                     ProgressView()
-                    Text(String(localized: "anp.week.checking")).font(.caption)
+                    Text(String(localized: "anp.week.checking")).font(.bodySmall)
                 }
             }
             if let week = anp.displayWeek {
                 if anp.isStaleVerified, let verification = anp.verification {
-                    Text(String(localized: "anp.week.verified_no_update", defaultValue: "Checked \(AnpWeekText.age(since: Date(timeIntervalSince1970: TimeInterval(verification.verifiedAtEpochSeconds)))). ANP has not published a newer week."))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                } else if anp.isStale {
+                    if showVerification && anp.notice == nil && anp.syncError == nil && !anp.isSyncing {
+                        Text(checkedLabel(week, epoch: verification.verifiedAtEpochSeconds))
+                            .font(.bodySmall)
+                            .foregroundStyle(.secondary)
+                        Button(String(localized: "android.action_verify_again")) {
+                            Task { await anp.manualSync() }
+                        }
+                        .buttonStyle(.abastevoOutlined)
+                        .disabled(anp.isLoadingCatalog)
+                    }
+                } else if anp.isDisplayingLatest && (anp.isStale || anp.latestIsStale) && anp.syncError == nil && !anp.isSyncing {
                     Text(String(localized: "anp.week.stale", defaultValue: "Data for \(AnpWeekText.range(week)) is out of date. Pull to refresh."))
-                        .font(.caption2)
+                        .font(.bodySmall)
                         .foregroundStyle(.orange)
-                } else if anp.readiness == .partial {
+                    Button(String(localized: "android.onboarding_action_sync_now")) { Task { await anp.manualSync() } }
+                        .buttonStyle(.abastevoOutlined)
+                        .disabled(anp.isLoadingCatalog)
+                }
+                if anp.readiness == .partial {
                     Text(String(localized: "anp.week.partial_state"))
-                        .font(.caption2)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
                 if !anp.isDisplayingLatest {
                     Text(String(localized: "anp.week.older_selected"))
-                        .font(.caption2)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
             }
             if let notice = anp.notice {
                 Text(noticeText(notice))
-                    .font(.caption)
-                    .foregroundStyle(AbastevoTheme.accentLight)
+                    .font(.bodySmall)
+                    .foregroundStyle(AbastevoTheme.accent(scheme))
             }
-            if let error = anp.syncError {
+            if let error = anp.syncError, !anp.isSyncing {
                 Text(error)
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.orange)
+                if anp.manualSyncNeedsRetry && anp.displayWeek != nil {
+                    Button(String(localized: "android.action_retry")) { Task { await anp.manualSync() } }
+                        .buttonStyle(.abastevoOutlined)
+                        .disabled(anp.isLoadingCatalog)
+                }
             }
         }
     }
@@ -210,196 +136,289 @@ struct AnpSyncStatusView: View {
         }
     }
 
+    private func checkedLabel(_ week: AnpSurveyWeekRef, epoch: Int64) -> String {
+        let local = Date(timeIntervalSince1970: TimeInterval(epoch)).formatted(date: .abbreviated, time: .shortened)
+        return String(format: String(localized: "android.home_stale_verified"), local, AnpWeekText.range(week))
+    }
+
     private func noticeText(_ notice: AnpSurveyModel.Notice) -> String {
         switch notice {
         case .updated(let week): return String(localized: "anp.week.downloaded", defaultValue: "Week \(week) downloaded and verified.")
         case .partial(let week): return String(localized: "anp.week.partial_retry", defaultValue: "Week \(week) downloaded without station prices. Try again later.")
-        case .verifiedNoNewWeek(let week): return String(localized: "anp.week.verified_latest", defaultValue: "Confirmed: \(week) is the latest ANP week.")
+        case .completed: return String(localized: "android.sync_completed")
+        case .verifiedNoNewWeek(let week, let epoch):
+            if anp.displayWeek == week && anp.isLatestAvailable { return checkedLabel(week, epoch: epoch) }
+            return String(localized: "anp.week.verified_latest", defaultValue: "Confirmed: \(AnpWeekText.compact(week)) is the latest ANP week.")
         case .alreadyDownloaded(let week): return String(localized: "anp.week.already_local", defaultValue: "Week \(week) is already on this device.")
         }
     }
 }
 
+/// Survey weeks, as a sheet over a tab or as a page inside another one.
 public struct WeekPickerSheetView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
+    var inSheet = false
 
     public var body: some View {
-        NavigationStack {
-            AnpWeekPickerContent(app: viewModel, anp: viewModel.anpSurvey)
-                .navigationTitle(String(localized: "anp.week.picker"))
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.feed_close")) { dismiss() }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            viewModel.anpSurvey.loadCatalog()
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                        .accessibilityLabel(String(localized: "anp.week.refresh_list"))
-                    }
+        if inSheet {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(String(localized: "android.week_picker_title"))
+                        .font(.titleLarge)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    refresh.foregroundStyle(AbastevoTheme.primary(scheme))
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 24)
+                AnpWeekPickerContent(app: viewModel, anp: viewModel.anpSurvey)
+            }
+            .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(28)
+        } else {
+            NavigationStack {
+                AnpWeekPickerContent(app: viewModel, anp: viewModel.anpSurvey)
+                    .rootPageTitle(String(localized: "android.week_picker_title"))
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+                        ToolbarItem(placement: .primaryAction) { refresh }
+                    }
+            }
         }
+    }
+
+    private var refresh: some View {
+        Button { viewModel.anpSurvey.loadCatalog() } label: {
+            AbIcon("refresh").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(String(localized: "anp.week.refresh_list"))
+    }
+}
+
+/// The shown week on a black page bar; it opens the picker.
+struct PageWeekChip: View {
+    @ObservedObject var anp: AnpSurveyModel
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                AbIcon("calendar_month_outlined", size: 16)
+                Text(anp.weekLabel).font(.titleSmall).lineLimit(1)
+            }
+            .foregroundStyle(AbastevoTheme.ink)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 32)
+            .background(AbastevoTheme.mist, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(anp.weekAccessibilityLabel)
     }
 }
 
 struct AnpWeekPickerContent: View {
+    @State private var pending: AnpSurveyCatalogEntry?
+    @State private var downloadOnly = false
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var anp: AnpSurveyModel
 
     var body: some View {
-        List {
-            Section(String(localized: "anp.week.active")) {
-                if let week = anp.displayWeek {
-                    Text(AnpWeekText.range(week)).font(.headline)
-                    Text(anp.isDisplayingLatest ? String(localized: "anp.week.latest_downloaded") : String(localized: "anp.week.selected"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(String(localized: "anp.week.no_downloads")).foregroundStyle(.secondary)
-                }
-                AnpSyncStatusView(anp: anp)
-                if let latest = anp.catalog.first {
-                    Button(String(localized: "anp.week.use_latest", defaultValue: "Use the latest week (\(AnpWeekText.compact(latest.week)))")) { anp.select(latest) }
-                        .disabled(anp.isSyncing)
-                }
-                if let check = anp.lastCatalogCheck {
-                    Text(String(localized: "anp.week.catalog_checked", defaultValue: "ANP week list checked \(AnpWeekText.age(since: check))."))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if !anp.manifests.isEmpty {
-                Section(String(localized: "anp.week.downloads_size", defaultValue: "Downloaded on this device (\(AnpWeekText.bytes(anp.storedBytes)))")) {
-                    ForEach(anp.manifests) { manifest in
-                        downloadedRow(manifest)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                Button { if let latest = anp.catalog.first { anp.select(latest) } } label: {
+                    HStack(spacing: 8) {
+                        AbIcon("update", size: 20)
+                        Text(String(localized: "android.week_picker_latest"))
                     }
-                    .onDelete { offsets in
-                        let ids = offsets.map { anp.manifests[$0].week.id }
-                        ids.forEach { anp.delete(weekId: $0) }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.abastevoFilled)
+                .disabled(anp.catalog.isEmpty || anp.isSyncing || app.isOfflineSimulation)
+                contents
+                AnpSyncStatusView(anp: anp, showVerification: true)
+                if anp.isLoadingCatalog {
+                    ProgressView(String(localized: "anp.week.loading")).frame(maxWidth: .infinity)
+                } else if let error = anp.catalogError {
+                    EmptyStateCard(
+                        icon: "cloud_off_outlined", message: error, actionLabel: String(localized: "android.feed_retry")
+                    ) { anp.loadCatalog() }
+                }
+                ForEach(groupedWeeks, id: \.year) { group in
+                    GroupTitle(text: String(group.year)).padding(.top, 6)
+                    ForEach(group.weeks) { row in weekCard(row) }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    if let check = anp.lastCatalogCheck {
+                        Text(String(localized: "anp.week.catalog_checked", defaultValue: "ANP week list checked \(AnpWeekText.age(since: check))."))
                     }
-                }
-            }
-
-            if anp.isLoadingCatalog {
-                Section { ProgressView(String(localized: "anp.week.loading")) }
-            } else if let error = anp.catalogError {
-                Section {
-                    Text(error).foregroundStyle(.secondary)
-                    Button(String(localized: "android.feed_retry")) { anp.loadCatalog() }
-                }
-            }
-
-            ForEach(groupedCatalog, id: \.year) { group in
-                Section(String(group.year)) {
-                    ForEach(group.entries) { entry in
-                        catalogRow(entry)
+                    if !anp.manifests.isEmpty {
+                        Text(String(localized: "anp.week.downloads_size", defaultValue: "Downloaded on this device (\(AnpWeekText.bytes(anp.storedBytes)))"))
                     }
+                    Text(String(localized: "anp.week.verification"))
                 }
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+                .padding(.top, 8)
             }
-
-            Section {
-                Text(String(localized: "anp.week.verification"))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
         .onAppear {
             if anp.catalog.isEmpty { anp.loadCatalog() }
         }
+        .historicalWeekConfirmation($pending) { entry in
+            guard anp.catalog.contains(entry), !anp.isLoadingCatalog else { return }
+            if downloadOnly { anp.download(entry) } else { anp.select(entry) }
+        }
     }
 
-    private var groupedCatalog: [(year: Int, entries: [AnpSurveyCatalogEntry])] {
-        var groups: [Int: [AnpSurveyCatalogEntry]] = [:]
-        for entry in anp.catalog { groups[entry.week.endYear, default: []].append(entry) }
-        return groups.keys.sorted(by: >).map { year in (year: year, entries: groups[year] ?? []) }
+    private var contents: some View {
+        EnergiaCard {
+            Text(String(localized: "android.week_picker_contents_title")).font(.titleSmall)
+            contentsLine("bar_chart", String(localized: "android.week_picker_weekly_summary_line"))
+            contentsLine("local_gas_station", String(localized: "android.week_picker_station_detail_line"))
+        }
     }
 
-    private func downloadedRow(_ manifest: AnpWeekManifest) -> some View {
-        let active = manifest.week == anp.displayWeek
-        let stationText: String
-        if let scope = manifest.stationScope {
-            stationText = String(localized: "anp.week.station_price_count", defaultValue: "Station prices: \(manifest.stationRowCount.formatted()) (\(scope.rawValue))")
+    private func contentsLine(_ icon: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            AbIcon(icon, size: 18)
+            Text(text).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+    }
+
+    private func request(_ entry: AnpSurveyCatalogEntry, onlyDownload: Bool = false) {
+        guard !anp.isLoadingCatalog, !anp.isSyncing, pending == nil else { return }
+        if anp.manifest(for: entry) == nil, entry != anp.catalog.first {
+            downloadOnly = onlyDownload
+            pending = entry
+        } else if onlyDownload {
+            anp.download(entry)
         } else {
-            stationText = String(localized: "anp.week.no_station_prices")
+            anp.select(entry)
         }
-        let downloadedAt = Date(timeIntervalSince1970: TimeInterval(manifest.downloadedAtEpochSeconds))
-        return Button {
-            if let entry = anp.catalog.first(where: { $0.week == manifest.week }) {
-                anp.select(entry)
-            } else {
-                app.snapshot.selectedWeekId = manifest.week.id
-                app.persist()
-                anp.reloadLocal()
-            }
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(AnpWeekText.range(manifest.week)).font(.subheadline.bold())
-                    Text(String(localized: "anp.week.row_summary", defaultValue: "Averages: \(manifest.averageRowCount.formatted()) · \(stationText)"))
-                        .font(.caption)
-                    Text(String(localized: "anp.week.transfer_summary", defaultValue: "Downloaded \(AnpWeekText.age(since: downloadedAt)) · \(AnpWeekText.bytes(manifest.downloadedBytes)) transferred"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    if manifest.quarantinedRowCount > 0 {
-                        Text(String(localized: "anp.week.quarantined_rows", defaultValue: "Rows skipped due to unknown labels: \(manifest.quarantinedRowCount.formatted())"))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+    }
+
+    /// One week of the ANP list, of this device, or both.
+    private struct WeekRow: Identifiable {
+        let week: AnpSurveyWeekRef
+        let entry: AnpSurveyCatalogEntry?
+        let manifest: AnpWeekManifest?
+        var id: String { week.id }
+    }
+
+    /// Weeks kept on the device stay listed when the ANP list is unavailable or no longer has them.
+    private var groupedWeeks: [(year: Int, weeks: [WeekRow])] {
+        var rows = anp.catalog.map { WeekRow(week: $0.week, entry: $0, manifest: anp.manifest(for: $0)) }
+        let listed = Set(rows.map(\.id))
+        rows += anp.manifests.filter { !listed.contains($0.week.id) }.map { WeekRow(week: $0.week, entry: nil, manifest: $0) }
+        let groups = Dictionary(grouping: rows, by: \.week.endYear)
+        return groups.keys.sorted(by: >).map { year in
+            (year: year, weeks: (groups[year] ?? []).sorted { $0.week.startIso > $1.week.startIso })
+        }
+    }
+
+    private func weekCard(_ row: WeekRow) -> some View {
+        let kept = row.manifest != nil
+        let latest = row.entry != nil && row.entry == anp.catalog.first
+        let active = row.week == anp.displayWeek
+        return HStack(spacing: 12) {
+            Button { use(row) } label: {
+                HStack(spacing: 12) {
+                    AbIcon("calendar_month", size: 20)
+                        .foregroundStyle(kept ? AbastevoTheme.onPrimary(scheme) : AbastevoTheme.primary(scheme))
+                        .padding(9)
+                        .background(kept ? AbastevoTheme.primary(scheme) : .clear, in: Circle())
+                        .overlay { if !kept { Circle().strokeBorder(AbastevoTheme.divider(scheme)) } }
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 8) {
+                            Text(AnpWeekText.compact(row.week)).font(.titleMedium)
+                            if latest {
+                                Text(String(localized: "android.active_week_label"))
+                                    .font(.labelSmall)
+                                    .foregroundStyle(AbastevoTheme.onPrimary(scheme))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 2)
+                                    .background(AbastevoTheme.primary(scheme), in: Capsule())
+                            }
+                        }
+                        if let published = row.entry?.publishedOnIso {
+                            Text(String(localized: "android.week_picker_updated_at", defaultValue: "Updated \(AnpWeekText.day(published))"))
+                                .font(.bodySmall)
+                                .foregroundStyle(AbastevoTheme.muted(scheme))
+                        }
+                        if let note = row.entry?.operationalNote {
+                            Text(String(localized: "android.week_picker_operational_note", defaultValue: "Note: \(note)"))
+                                .font(.bodySmall)
+                                .foregroundStyle(.orange)
+                        }
+                        if let skipped = row.manifest?.quarantinedRowCount, skipped > 0 {
+                            Text(String(localized: "anp.week.quarantined_rows", defaultValue: "Rows skipped due to unknown labels: \(skipped.formatted())"))
+                                .font(.bodySmall)
+                                .foregroundStyle(AbastevoTheme.muted(scheme))
+                        }
                     }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Spacer()
-                if active {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(AbastevoTheme.accentLight)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
+            .accessibilityHint(String(localized: "anp.week.use"))
+            tag(row)
+        }
+        .padding(14)
+        .background(AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(active ? AbastevoTheme.primary(scheme) : AbastevoTheme.cardBorder(scheme))
+        .contextMenu {
+            if kept {
+                Button(role: .destructive) { anp.delete(weekId: row.week.id) } label: {
+                    Text(String(localized: "android.map_downloads_delete"))
                 }
             }
         }
-        .buttonStyle(.plain)
         .disabled(anp.isSyncing)
     }
 
-    private func catalogRow(_ entry: AnpSurveyCatalogEntry) -> some View {
-        let downloaded = anp.manifest(for: entry)
-        let syncing = anp.syncingWeekId == entry.week.id
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(AnpWeekText.range(entry.week)).font(.subheadline)
-                    if let published = entry.publishedOnIso {
-                        Text(String(localized: "android.week_picker_updated_at", defaultValue: "Updated \(AnpWeekText.day(published))"))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                if syncing {
-                    ProgressView()
-                } else if downloaded != nil {
-                    Label(String(localized: "android.week_picker_downloaded_tag"), systemImage: "checkmark.circle")
-                        .font(.caption)
-                        .foregroundStyle(AbastevoTheme.accentLight)
-                }
+    @ViewBuilder
+    private func tag(_ row: WeekRow) -> some View {
+        if anp.syncingWeekId == row.week.id {
+            ProgressView()
+        } else if row.manifest != nil {
+            HStack(spacing: 4) {
+                AbIcon("check", size: 16)
+                Text(String(localized: "android.week_picker_downloaded_tag")).font(.titleSmall)
             }
-            if let note = entry.operationalNote {
-                Text(String(localized: "android.week_picker_operational_note", defaultValue: "Note: \(note)"))
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-            }
-            HStack {
-                Button(String(localized: "anp.week.use")) { anp.select(entry) }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.accentLight)
-                if downloaded == nil {
-                    Button(String(localized: "anp.week.download_only")) { anp.download(entry) }
-                        .buttonStyle(.bordered)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 32)
+            .overlay { Capsule().strokeBorder(AbastevoTheme.primary(scheme)) }
+        } else if let entry = row.entry {
+            Button { request(entry, onlyDownload: true) } label: {
+                HStack(spacing: 4) {
+                    AbIcon("download", size: 16)
+                    Text(String(localized: "android.week_picker_download_tag")).font(.titleSmall)
                 }
+                .foregroundStyle(AbastevoTheme.onPrimary(scheme))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 32)
+                .background(AbastevoTheme.primary(scheme), in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .font(.caption)
-            .disabled(anp.isSyncing || app.isOfflineSimulation)
+            .buttonStyle(.plain)
+            .disabled(app.isOfflineSimulation)
         }
-        .padding(.vertical, 2)
+    }
+
+    private func use(_ row: WeekRow) {
+        if let entry = row.entry, !app.isOfflineSimulation { request(entry) } else if let manifest = row.manifest { anp.useStoredWeek(manifest.week) }
     }
 }
 
@@ -410,10 +429,13 @@ public struct PriceHistorySheetView: View {
     public var body: some View {
         NavigationStack {
             AnpHistoryContent(app: viewModel, anp: viewModel.anpSurvey)
-                .navigationTitle(String(localized: "android.history_title"))
+                .rootPageTitle(String(localized: "android.nav_history"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.feed_close")) { dismiss() }
+                        PageBackButton { dismiss() }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        PageWeekChip(anp: viewModel.anpSurvey) { viewModel.activeSheet = .weekPicker }
                     }
                 }
         }
@@ -423,69 +445,50 @@ public struct PriceHistorySheetView: View {
 struct AnpHistoryContent: View {
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var anp: AnpSurveyModel
+    @Environment(\.colorScheme) private var scheme
     @State private var fuel: FuelProduct = .gasolineRegular
     @State private var history: AnpCityHistory?
     @State private var isLoading = true
     @State private var selectedWeekId: String?
 
     var body: some View {
-        List {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(String(localized: "android.history_fuel_product_label"))
+                    .font(.titleSmall)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+                FuelSelectorMenu(selected: fuel) { fuel = $0 }
                 if app.isOfflineSimulation {
-                    Label(String(localized: "anp.history.offline"), systemImage: "wifi.slash")
-                        .font(.caption)
+                    Text(String(localized: "anp.history.offline")).font(.bodySmall)
                 }
-                Picker(String(localized: "android.history_fuel_product_label"), selection: $fuel) {
-                    ForEach(AnpOfficialRules.productDisplayOrder) { product in
-                        Text(product.localizedName).tag(product)
+                if let city = app.selectedMunicipality {
+                    Text(city.displayTitle.uppercased())
+                        .font(.titleLarge)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 8) {
+                        FuelIcon(fuel, size: 22)
+                        Text(fuel.localizedName).font(.bodyLarge)
                     }
-                }
-                Text(app.selectedMunicipality?.displayTitle ?? String(localized: "android.feed_choose_city"))
-                    .font(.headline)
-            }
-            if isLoading {
-                Section { ProgressView() }
-            } else if app.selectedMunicipality == nil {
-                Section {
-                    Button(String(localized: "android.feed_choose_city")) { app.activeSheet = .locationPicker }
-                }
-            } else {
-                switch history {
-                case .available(let entries):
-                    Section(String(localized: "anp.history.weekly_average")) {
-                        AnpTrendBars(entries: entries, selectedWeekId: $selectedWeekId)
-                            .frame(height: 140)
-                        if let selected = entries.first(where: { $0.week.id == selectedWeekId }) {
-                            Text("\(AnpWeekText.compact(selected.week)): \(selected.averageMilli.map { AnpPriceRounding.formatBrl(milli: $0, locale: .current) } ?? "—")")
-                                .font(.caption.bold())
+                    if let url = URL(string: OfficialAnpAverage.anpOfficialSourceUrl) {
+                        Link(destination: url) {
+                            Text(String(localized: "anp.history.source"))
+                                .font(.titleSmall)
+                                .foregroundStyle(AbastevoTheme.primary(scheme))
+                                .multilineTextAlignment(.leading)
                         }
                     }
-                    Section(String(localized: "anp.week.weeks")) {
-                        ForEach(entries) { entry in
-                            HStack {
-                                Text(AnpWeekText.compact(entry.week))
-                                Spacer()
-                                Text(entry.averageMilli.map { AnpPriceRounding.formatBrl(milli: $0, locale: .current) } ?? String(localized: "anp.history.price_unavailable"))
-                                    .font(.headline)
-                            }
-                        }
-                    }
-                case .insufficient(let weeks):
-                    Section {
-                        Text(String(localized: "anp.history.insufficient", defaultValue: "History requires at least two downloaded weeks for this fuel and city. Available: \(weeks.formatted())."))
-                            .foregroundStyle(.secondary)
-                        Button(String(localized: "anp.history.more_weeks")) { app.activeSheet = .weekPicker }
-                    }
-                case nil:
-                    Section { Text(String(localized: "anp.history.unavailable")).foregroundStyle(.secondary) }
+                    if isLoading { ProgressView().frame(maxWidth: .infinity) } else { weeks }
+                } else {
+                    EmptyStateCard(
+                        icon: "location_on_outlined",
+                        message: String(localized: "android.home_no_location_message"),
+                        hint: String(localized: "android.home_no_location_hint"),
+                        actionLabel: String(localized: "android.onboarding_setup_manual")
+                    ) { app.activeSheet = .locationPicker }
                 }
             }
-            Section {
-                if let url = URL(string: OfficialAnpAverage.anpOfficialSourceUrl) {
-                    Link(String(localized: "anp.history.source"), destination: url)
-                        .font(.caption)
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
         .onAppear { fuel = app.snapshot.selectedFuel }
         .task(id: "\(fuel.rawValue)|\(app.snapshot.selectedMunicipalityCode)|\(anp.manifests.count)") {
@@ -497,10 +500,49 @@ struct AnpHistoryContent: View {
             isLoading = false
         }
     }
+
+    @ViewBuilder
+    private var weeks: some View {
+        switch history {
+        case .available(let entries):
+            EnergiaCard {
+                AnpTrendBars(entries: entries, selectedWeekId: $selectedWeekId).frame(height: 130)
+                if let selected = entries.first(where: { $0.week.id == selectedWeekId }) {
+                    Text(AnpWeekText.compact(selected.week) + " · " + price(selected)).font(.titleSmall)
+                }
+            }
+            ForEach(entries) { entry in
+                HStack {
+                    Text(AnpWeekText.compact(entry.week)).font(.bodyLarge)
+                    Spacer()
+                    Text(price(entry)).font(.titleMedium)
+                }
+                .padding(16)
+                .background(AbastevoTheme.cardBackground(scheme))
+                .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+                .accessibilityElement(children: .combine)
+            }
+        case .insufficient:
+            EmptyStateCard(
+                icon: "history",
+                message: String(localized: "android.history_insufficient_data"),
+                hint: String(localized: "android.history_insufficient_data_hint"),
+                actionLabel: String(localized: "anp.history.more_weeks")
+            ) { app.activeSheet = .weekPicker }
+        case nil:
+            EmptyStateCard(message: String(localized: "anp.history.unavailable"))
+        }
+    }
+
+    private func price(_ entry: AnpCityHistoryEntry) -> String {
+        entry.averageMilli.map { AnpPriceRounding.formatBrl(milli: $0, locale: .current) }
+            ?? String(localized: "anp.history.price_unavailable")
+    }
 }
 
 /// Android `PriceHistoryTrendChart`: oldest to newest bars, tap to read a week.
 struct AnpTrendBars: View {
+    @Environment(\.colorScheme) private var scheme
     let entries: [AnpCityHistoryEntry]
     @Binding var selectedWeekId: String?
 
@@ -508,11 +550,11 @@ struct AnpTrendBars: View {
         let ordered = entries.filter { $0.averageMilli != nil }.sorted { $0.week.startIso < $1.week.startIso }
         let fractions = AnpOfficialRules.trendBarFractions(ordered.compactMap(\.averageMilli))
         GeometryReader { proxy in
-            HStack(alignment: .bottom, spacing: 6) {
+            HStack(alignment: .bottom, spacing: 10) {
                 ForEach(Array(ordered.enumerated()), id: \.element.id) { index, entry in
                     let fraction = index < fractions.count ? fractions[index] : 0.15
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(AbastevoTheme.accentLight.opacity(selectedWeekId == nil || selectedWeekId == entry.week.id ? 1.0 : 0.45))
+                        .fill(AbastevoTheme.primary(scheme).opacity(selectedWeekId == nil || selectedWeekId == entry.week.id ? 1.0 : 0.45))
                         .frame(height: max(4, proxy.size.height * fraction))
                         .frame(maxWidth: .infinity)
                         .onTapGesture {
@@ -539,7 +581,7 @@ struct StationOfficialHistoryCard: View {
         let fuel = viewModel.snapshot.selectedFuel
         EnergiaCard {
             Text(String(localized: "anp.station_history.title", defaultValue: "Station ANP history · \(fuel.localizedName)"))
-                .font(.headline)
+                .font(.titleMedium)
             switch state {
             case .loading:
                 ProgressView()
@@ -547,25 +589,25 @@ struct StationOfficialHistoryCard: View {
                 Text(viewModel.isOfflineSimulation
                      ? String(localized: "anp.station_history.offline")
                      : String(localized: "anp.station_history.unavailable"))
-                    .font(.subheadline)
+                    .font(.bodyMedium)
                     .foregroundStyle(.secondary)
             case .loaded:
                 if entries.isEmpty {
                     Text(String(localized: "anp.station_history.empty"))
-                        .font(.subheadline)
+                        .font(.bodyMedium)
                         .foregroundStyle(.secondary)
                 }
                 ForEach(entries) { entry in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(AnpWeekText.compact(entry.surveyWeek)).font(.subheadline)
+                            Text(AnpWeekText.compact(entry.surveyWeek)).font(.bodyMedium)
                             Text(String(localized: "anp.station_history.collected", defaultValue: "Collected on \(AnpWeekText.day(entry.collectedOn))"))
-                                .font(.caption2)
+                                .font(.bodySmall)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text(AbastevoTheme.formatBrlMilli(entry.amountMilli))
-                            .font(.subheadline.bold())
+                            .font(.titleSmall)
                     }
                 }
             }

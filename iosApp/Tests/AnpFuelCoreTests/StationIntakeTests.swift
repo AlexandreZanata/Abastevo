@@ -169,3 +169,161 @@ final class StationIntakeTests: XCTestCase {
         XCTAssertTrue(store.load().isEmpty)
     }
 }
+
+extension StationIntakeTests {
+    private var correctionID: String { "e0000000-0000-4000-8000-000000000005" }
+
+    private func correctionRow(status: String = "pending", field: String = "display_name") -> String {
+        #"{"id":"\#(correctionID)","station_id":"\#(Self.stationId)","client_submission_id":"\#(operationId)","field":"\#(field)","status":"\#(status)","created_at":"2026-11-24T12:00:00Z"}"#
+    }
+
+    private func correctionScope(_ owner: String = "account:fixture:device") throws -> AccountDataExportScope {
+        try XCTUnwrap(AccountDataExportScope(origin: origin, ownerScope: owner, sessionFamilyId: session.familyId))
+    }
+
+    func testCorrectionsScopeOneFieldAndNeverIncludeGPSOrFreeFormMetadata() throws {
+        let owner = try correctionScope()
+        func draft(_ field: StationCorrection.Field, _ input: String, _ city: String = "3550308",
+                   _ state: BrazilianState? = .SP, station: String = StationIntakeTests.stationId) -> StationCorrection.Submission? {
+            StationCorrection.Submission(stationId: station, field: field, input: input, municipalityCode: city,
+                                         state: state, operationId: operationId, scope: owner)
+        }
+        XCTAssertEqual(draft(.displayName, " Fixture ")?.value, ["value": "Fixture"])
+        XCTAssertEqual(draft(.address, " Street ")?.value, ["street": "Street", "municipality_code": "3550308", "state": "SP"])
+        XCTAssertEqual(draft(.operatingStatus, "")?.value, ["status": "permanently_closed"])
+        XCTAssertNil(draft(.address, "Street", "3550308", nil))
+        XCTAssertNil(draft(.address, "Street", "355-308"))
+        XCTAssertNil(draft(.displayName, "Name", station: "survey-cnpj"))
+        XCTAssertNil(draft(.displayName, "   "))
+        XCTAssertNil(draft(.displayName, "<tag>"))
+        XCTAssertNil(draft(.displayName, "Name\nAnother"))
+        XCTAssertNil(draft(.displayName, String(repeating: "é", count: 161)))
+        XCTAssertNotNil(draft(.displayName, String(repeating: "é", count: 160)))
+        XCTAssertNil(draft(.location, ""))
+        XCTAssertNil(draft(.brand, "Brand"))
+    }
+
+    func testCorrectionsSignEditsReplayAndRestrictTheOwnerWindow() async throws {
+        let row = correctionRow()
+        let other = row.replacingOccurrences(of: Self.stationId, with: "d0000000-0000-4000-8000-000000000006")
+            .replacingOccurrences(of: correctionID, with: "e0000000-0000-4000-8000-000000000007")
+            .replacingOccurrences(of: operationId, with: "earlier-key")
+        let sessions = StaticSessions(session: session)
+        let (client, exchange, owner) = try harness(sessions) { request in
+            FakeIdentityBackend.reply(request) { target in
+                switch target.url?.lastPathComponent {
+                case "mine": return .init(200, #"{"items":[\#(row),\#(other)]}"#)
+                case "cancel": return .init(200, #"{"status":"cancelled"}"#)
+                default: return .init(200, row)
+                }
+            }
+        }
+        let scope = try correctionScope(owner)
+        let draft = try XCTUnwrap(StationCorrection.Submission(
+            stationId: Self.stationId, field: .displayName, input: "Fixture", municipalityCode: "",
+            state: nil, operationId: operationId, scope: scope
+        ))
+        let initial = try await client.submitStationCorrection(draft)
+        let replay = try await client.submitStationCorrection(draft)
+        let history = try await client.stationCorrections(stationId: Self.stationId, scope: scope)
+        let current = try await client.stationCorrectionStatus(initial, scope: scope)
+        let cancelled = try await client.cancelStationCorrection(initial, scope: scope)
+        XCTAssertEqual(initial, replay)
+        XCTAssertEqual(history, [initial])
+        XCTAssertEqual(current, initial)
+        XCTAssertEqual(cancelled.status, .cancelled)
+        let requests = exchange.requests.filter { $0.url?.path.hasPrefix("/v1/stations/") == true }
+        XCTAssertEqual(requests.map { $0.url?.lastPathComponent }, ["corrections", "corrections", "mine", "status", "cancel"])
+        for request in requests {
+            let body = FakeIdentityBackend.json(request)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Cache-Control"), "no-store")
+            XCTAssertNil(request.url?.query)
+            XCTAssertEqual(body["family_id"] as? String, session.familyId)
+            XCTAssertNotNil(body["access_token"])
+            if request.url?.lastPathComponent == "corrections" {
+                XCTAssertNotNil(request.value(forHTTPHeaderField: "Signature"))
+                XCTAssertEqual(request.url?.path, "/v1/stations/\(Self.stationId)/corrections")
+                XCTAssertEqual(Set(body.keys), ["access_token", "family_id", "client_submission_id", "field", "proposed_value"])
+                XCTAssertEqual(body["client_submission_id"] as? String, operationId)
+                XCTAssertEqual(body["proposed_value"] as? [String: String], ["value": "Fixture"])
+            } else {
+                XCTAssertEqual(Set(body.keys), ["access_token", "family_id"])
+                if request.url?.lastPathComponent == "cancel" { XCTAssertNotNil(request.value(forHTTPHeaderField: "Signature")) }
+            }
+        }
+        let count = exchange.requests.count
+        sessions.set(nil)
+        do {
+            _ = try await client.stationCorrectionStatus(initial, scope: scope)
+            XCTFail("An earlier session must not read owner history")
+        } catch {}
+        XCTAssertEqual(exchange.requests.count, count)
+    }
+
+    func testCorrectionReceiptsRejectMismatchesAndClosedCancellation() async throws {
+        let row = correctionRow()
+        let first = correctionRow(status: "auto_verified")
+        let expected = try correctionScope()
+        for changed in [row.replacingOccurrences(of: operationId, with: "other"),
+                        row.replacingOccurrences(of: Self.stationId, with: correctionID),
+                        correctionRow(field: "brand"), row.replacingOccurrences(of: "2026-11-24T12:00:00Z", with: "bad")] {
+            XCTAssertThrowsError(try StationCorrection.decode(
+                Data(changed.utf8), scope: expected, stationId: Self.stationId, operationId: operationId, field: .displayName
+            ))
+        }
+        let (client, exchange, owner) = try harness(StaticSessions(session: session)) { _ in
+            .init(200, #"{"items":[\#(first),\#(first)]}"#)
+        }
+        let scope = try correctionScope(owner)
+        do {
+            _ = try await client.stationCorrections(stationId: Self.stationId, scope: scope)
+            XCTFail("Duplicate receipts must not create ambiguous rows")
+        } catch CommunityWriteError.invalidReceipt {}
+        let current = try StationCorrection.decode(
+            Data(first.utf8), scope: scope, stationId: Self.stationId, operationId: operationId, field: .displayName
+        )
+        XCTAssertTrue(current.status.isOpen)
+        XCTAssertFalse(current.canCancel)
+        do {
+            _ = try await client.cancelStationCorrection(current, scope: scope)
+            XCTFail("Only pending records may be cancelled")
+        } catch CommunityWriteError.invalidReceipt {}
+        do {
+            _ = try await client.stationCorrectionStatus(current, scope: expected)
+            XCTFail("A receipt from another scope must not be sent")
+        } catch CommunityWriteError.invalidReceipt {}
+        XCTAssertEqual(exchange.requests.count, 1)
+    }
+
+    func testCorrectionOwnerResponseDiscardedOnFamilyReplacementAndRefusal() async throws {
+        let replacement = PortableAuth.Session(
+            familyId: "f0000000-0000-4000-8000-000000000002", accountId: session.accountId,
+            accessToken: session.accessToken, refreshToken: session.refreshToken,
+            accessExpiresAt: session.accessExpiresAt, absoluteExpiresAt: session.absoluteExpiresAt
+        )
+        let sessions = StaticSessions(session: session)
+        let (client, _, owner) = try harness(sessions) { _ in
+            sessions.set(replacement)
+            return .init(200, #"{"items":[]}"#)
+        }
+        let scope = try correctionScope(owner)
+        do {
+            _ = try await client.stationCorrections(stationId: Self.stationId, scope: scope)
+            XCTFail("A replacement family cannot inherit the previous owner's response")
+        } catch SignedTransportError.sessionRequired {}
+        for (status, code) in [(400, "correction.invalid"), (401, "correction.session-invalid"),
+                               (403, "correction.author-forbidden"), (404, "correction.not-found"),
+                               (409, "correction.open"), (409, "correction.closed"),
+                               (409, "correction.idempotency-conflict"), (429, "correction.quota-exceeded")] {
+            let (blocked, _, active) = try harness(StaticSessions(session: session)) { _ in
+                .init(status, #"{"error":{"code":"\#(code)"}}"#)
+            }
+            do {
+                _ = try await blocked.stationCorrections(stationId: Self.stationId, scope: correctionScope(active))
+                XCTFail("A refusal is not a successful empty response")
+            } catch {
+                XCTAssertEqual(error as? SignedTransportError, .refused(status: status, code: code, retryAfterSeconds: nil))
+            }
+        }
+    }
+}

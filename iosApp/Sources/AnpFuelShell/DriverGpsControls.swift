@@ -25,7 +25,7 @@ struct DriverGpsControls: View {
                 }
                 .disabled(!viewModel.isDriverGpsAvailable(shiftId: shiftId))
                 Text(String(localized: "driver.gps_optional"))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
         }
@@ -40,14 +40,14 @@ struct DriverGpsControls: View {
             Text(String(localized: "driver.gps_waiting_permission"))
         case .recording(let metres, let weakSignal):
             Text(String(localized: "driver.gps_recording"))
-                .font(.subheadline.weight(.semibold))
+                .font(.titleSmall)
             if let metres {
                 let distance = LedgerFormat.kilometres(metres)
                 Text(String(localized: "driver.gps_distance_value", defaultValue: "GPS estimate · \(distance)"))
             }
             if weakSignal {
                 Text(String(localized: "driver.gps_weak_signal"))
-                    .font(.footnote)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
         case .interrupted:
@@ -57,7 +57,7 @@ struct DriverGpsControls: View {
                 Text(DriverGpsEstimateText.label(metres: metres, incomplete: incomplete))
                 if incomplete {
                     Text(String(localized: "driver.gps_incomplete"))
-                        .font(.footnote)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
             } else {

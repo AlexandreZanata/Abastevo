@@ -239,7 +239,7 @@ public final class UrlSessionSignedExchange: SignedHttpExchange, @unchecked Send
     }
 }
 
-private final class RedirectRefusal: NSObject, URLSessionTaskDelegate {
+final class RedirectRefusal: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -436,7 +436,20 @@ public actor SignedRequestTransport {
         path: String, body: Data, idempotencyKey: String? = nil, expectedOwnerScope: String? = nil,
         expectedSessionFamilyId: String? = nil, reportsUncertainDelivery: Bool = false
     ) async throws -> SignedHttpResponse {
-        guard SignedRequestProfile.isSignablePath(path) else { throw SignedTransportError.invalidRequest }
+        try await plainRequest(
+            method: "POST", path: path, body: body, idempotencyKey: idempotencyKey, expectedOwnerScope: expectedOwnerScope,
+            expectedSessionFamilyId: expectedSessionFamilyId, reportsUncertainDelivery: reportsUncertainDelivery
+        )
+    }
+
+    /// `plainPost` for the routes that change or remove a record with the session in the body.
+    public func plainRequest(
+        method: String, path: String, body: Data, idempotencyKey: String? = nil, expectedOwnerScope: String? = nil,
+        expectedSessionFamilyId: String? = nil, reportsUncertainDelivery: Bool = false
+    ) async throws -> SignedHttpResponse {
+        guard ["POST", "PUT", "DELETE"].contains(method), SignedRequestProfile.isSignablePath(path) else {
+            throw SignedTransportError.invalidRequest
+        }
         if let key = idempotencyKey, key.isEmpty || key.count > 128 {
             throw SignedTransportError.invalidRequest
         }
@@ -446,7 +459,7 @@ public actor SignedRequestTransport {
         let response: SignedHttpResponse
         do {
             response = try await send(
-                method: "POST", path: path, query: "", body: body, headers: headers,
+                method: method, path: path, query: "", body: body, headers: headers,
                 reportsUncertainDelivery: reportsUncertainDelivery
             )
         } catch {

@@ -78,26 +78,27 @@ struct DriverServerReportsView: View {
     }
 
     var body: some View {
-        List {
+        CardPage {
             if let scope = viewModel.accountDataExportScope, activeScope == scope {
-                Section {
-                    Picker(String(localized: "driver.server.title"), selection: $tab) {
-                        Text(String(localized: "driver.server.earnings")).tag(Pane.earnings)
-                        Text(String(localized: "ledger.server.reports")).tag(Pane.reports)
-                    }
-                    .pickerStyle(.segmented)
-                }
+                SegmentedChoice(
+                    label: String(localized: "driver.server.title"),
+                    options: [(Pane.earnings, String(localized: "driver.server.earnings")), (.reports, String(localized: "ledger.server.reports"))],
+                    selection: $tab
+                )
                 if tab == .earnings { earningSections(scope: scope) } else { reportSections(scope: scope) }
             } else if viewModel.isOfflineSimulation {
-                Text(String(localized: "driver.server.offline"))
+                EmptyStateCard(icon: "cloud_off_outlined", message: String(localized: "driver.server.offline"))
             } else if viewModel.accountDataExportScope == nil {
-                Text(String(localized: "driver.server.auth"))
+                EmptyStateCard(
+                    icon: "person_outlined", message: String(localized: "driver.server.auth"),
+                    actionLabel: String(localized: "android.profile_action_sign_in")
+                ) { viewModel.activeSheet = .auth }
             } else {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             }
         }
         .privacySensitive()
-        .navigationTitle(String(localized: "driver.server.title"))
+        .pageTitle(String(localized: "driver.server.title"))
         .task(id: viewModel.accountDataExportScope) {
             resetOwner()
             guard let scope = viewModel.accountDataExportScope else { return }
@@ -111,18 +112,18 @@ struct DriverServerReportsView: View {
 
     @ViewBuilder
     private func earningSections(scope: AccountDataExportScope) -> some View {
-        Section {
+        Group {
             Button(String(localized: "driver.server.refresh_earnings")) { Task { await readEarnings(scope: scope, after: nil) } }
                 .disabled(earningsBusy)
             if earningsBusy { ProgressView() }
             if let earningsError { Text(errorLabel(earningsError)).foregroundStyle(.secondary) }
-            if earningsLoaded && earnings.isEmpty { Text(String(localized: "driver.server.earnings_empty")) }
+            if earningsLoaded && earnings.isEmpty { EmptyStateCard(message: String(localized: "driver.server.earnings_empty")) }
             ForEach(earnings) { row in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(vehicleLabel(row.vehicleId)).font(.headline)
+                FormCard(spacing: 6) {
+                    Text(vehicleLabel(row.vehicleId)).font(.titleMedium)
                     Text(platformLabel(row.platform))
                     if let start = row.fromDate, let end = row.toDate {
-                        Text(intervalLabel(start, end, timezone: row.timezone)).font(.caption)
+                        Text(intervalLabel(start, end, timezone: row.timezone)).font(.bodySmall)
                     }
                     LabeledContent(String(localized: "driver.server.earned"), value: amount(row.money.earnedCentavos))
                     if row.needsReconciliation {
@@ -139,14 +140,12 @@ struct DriverServerReportsView: View {
 
     @ViewBuilder
     private func reportSections(scope: AccountDataExportScope) -> some View {
-        Section {
-            Picker(String(localized: "driver.vehicle"), selection: $vehicleId) {
+        PageSection {
+            CardPicker(String(localized: "driver.vehicle"), selection: $vehicleId) {
                 Text(String(localized: "driver.select_vehicle")).tag(nil as String?)
                 ForEach(vehicles, id: \.self) { id in Text(vehicleLabel(id)).tag(Optional(id)) }
             }
-            Picker(String(localized: "driver.server.period"), selection: $period) {
-                ForEach(DriverReportPeriod.allCases) { item in Text(periodLabel(item)).tag(item) }
-            }
+            ChipPicker(title: String(localized: "driver.server.period"), values: DriverReportPeriod.allCases, selection: $period, label: periodLabel)
             if period == .custom {
                 DatePicker(String(localized: "driver.server.from"), selection: $from, displayedComponents: .date)
                     .environment(\.timeZone, TimeZone(identifier: timezone) ?? .gmt)
@@ -160,14 +159,15 @@ struct DriverServerReportsView: View {
                 ForEach(Self.zones, id: \.self) { zone in Text(zone).tag(zone) }
             }
             .pickerStyle(.navigationLink)
-            Picker(String(localized: "driver.server.platform"), selection: $platform) {
+            CardPicker(String(localized: "driver.server.platform"), selection: $platform) {
                 Text(String(localized: "driver.server.all_platforms")).tag(nil as DriverPlatform?)
                 ForEach(Self.platforms, id: \.rawValue) { value in Text(platformLabel(value)).tag(Optional(value)) }
             }
-            Picker(String(localized: "driver.server.distance_basis"), selection: $basis) {
-                ForEach(DriverReportDistanceBasis.allCases) { value in Text(basisLabel(value)).tag(value) }
-            }
+            ChipPicker(
+                title: String(localized: "driver.server.distance_basis"), values: DriverReportDistanceBasis.allCases, selection: $basis, label: basisLabel
+            )
             Button(String(localized: "ledger.server.read")) { runReport(.get, scope: scope) }
+                .buttonStyle(.abastevoWideFilled)
                 .disabled(reportBusy || selectedRequest == nil)
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Button(String(localized: "ledger.server.build")) { runReport(.build, scope: scope) }
@@ -186,9 +186,9 @@ struct DriverServerReportsView: View {
 
     @ViewBuilder
     private func reportResults(_ report: DriverServerReport) -> some View {
-        Section(String(localized: "driver.server.report")) {
+        PageSection(String(localized: "driver.server.report")) {
             if let (start, end) = report.dayRange {
-                Text(intervalLabel(start, end, timezone: report.timezone)).font(.headline)
+                Text(intervalLabel(start, end, timezone: report.timezone)).font(.titleMedium)
             }
             if let generated = report.generatedDate {
                 LabeledContent(String(localized: "driver.server.generated"), value: generated.formatted(.dateTime.year().month().day().hour().minute()))
@@ -202,14 +202,14 @@ struct DriverServerReportsView: View {
             LabeledContent(String(localized: "driver.server.modeled_result"), value: amount(report.modeledResultCentavos))
             LabeledContent(String(localized: "driver.server.distance"), value: distance(report.distanceMetres))
         }
-        Section {
+        PageSection {
             LabeledContent(String(localized: "driver.server.earnings_per_km"), value: ratio(report.earningsPerKm))
             LabeledContent(String(localized: "driver.server.recorded_per_km"), value: ratio(report.recordedResultPerKm))
             LabeledContent(String(localized: "driver.server.modeled_per_km"), value: ratio(report.modeledResultPerKm))
             LabeledContent(String(localized: "driver.server.recorded_per_hour"), value: ratio(report.recordedResultPerHour))
             LabeledContent(String(localized: "driver.server.modeled_per_hour"), value: ratio(report.modeledResultPerHour))
         }
-        Section(String(localized: "driver.server.coverage")) {
+        PageSection(String(localized: "driver.server.coverage")) {
             LabeledContent(String(localized: "driver.server.earnings"), value: coverageLabel(report.coverage["earnings"]))
             LabeledContent(String(localized: "driver.server.recorded_costs"), value: coverageLabel(report.coverage["costs"]))
             LabeledContent(String(localized: "driver.server.distance"), value: coverageLabel(report.coverage["distance"]))

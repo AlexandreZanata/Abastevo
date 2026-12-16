@@ -24,7 +24,7 @@ final class SavedMapStoreTests: XCTestCase {
                 XCTAssertTrue(try restarted.inventory(in: other).places.isEmpty)
                 let id = try XCTUnwrap(inventory.places.first?.id)
                 XCTAssertTrue(try restarted.delete(.place(id), in: other).places.isEmpty)
-                XCTAssertThrowsError(try restarted.exportGPX(.everything, unnamedPlace: "Unnamed", in: other))
+                XCTAssertThrowsError(try restarted.export(.everything, as: .gpx, unnamedPlace: "Unnamed", in: other))
             }
             XCTAssertTrue(try restarted.inventory(in: owner).hasStation(stationId))
             try restarted.erase(owner)
@@ -40,7 +40,7 @@ final class SavedMapStoreTests: XCTestCase {
             let store = SavedMapStore(directory: directory)
             let content = try gpx(#"<gpx><wpt lat="1" lon="2"><name>Saved</name></wpt></gpx>"#)
             for scope in [old, other, account] {
-                _ = try store.importGPX(content, restoringDeleted: false, in: scope)
+                _ = try store.importFile(content, restoringDeleted: false, in: scope)
             }
             try store.erase(old)
             XCTAssertTrue(try store.inventory(in: old).places.isEmpty)
@@ -55,18 +55,18 @@ final class SavedMapStoreTests: XCTestCase {
             let other = try scope(accountB)
             let storage = SavedMapStore(directory: directory)
             let content = try gpx(#"<gpx><wpt lat="1" lon="2"><name>One</name></wpt><wpt lat="3" lon="4"><name>Two</name></wpt></gpx>"#)
-            let first = try storage.importGPX(content, restoringDeleted: false, in: owner)
+            let first = try storage.importFile(content, restoringDeleted: false, in: owner)
             XCTAssertEqual(first.result.importedPlaces, 2)
-            XCTAssertTrue(try storage.importGPX(content, restoringDeleted: false, in: owner).result.alreadyImported)
+            XCTAssertTrue(try storage.importFile(content, restoringDeleted: false, in: owner).result.alreadyImported)
             let id = try XCTUnwrap(first.inventory.places.first?.id)
             _ = try storage.delete(.place(id), in: owner)
-            XCTAssertThrowsError(try storage.importGPX(content, restoringDeleted: false, in: owner)) {
+            XCTAssertThrowsError(try storage.importFile(content, restoringDeleted: false, in: owner)) {
                 XCTAssertEqual($0 as? SavedMapError, .restoreConfirmationRequired)
             }
             XCTAssertEqual(try storage.inventory(in: owner).places.map(\.name), ["Two"])
-            XCTAssertEqual(try storage.importGPX(content, restoringDeleted: false, in: other).result.importedPlaces, 2)
-            XCTAssertEqual(try storage.importGPX(content, restoringDeleted: true, in: owner).result.importedPlaces, 1)
-            XCTAssertTrue(try storage.importGPX(content, restoringDeleted: false, in: owner).result.alreadyImported)
+            XCTAssertEqual(try storage.importFile(content, restoringDeleted: false, in: other).result.importedPlaces, 2)
+            XCTAssertEqual(try storage.importFile(content, restoringDeleted: true, in: owner).result.importedPlaces, 1)
+            XCTAssertTrue(try storage.importFile(content, restoringDeleted: false, in: owner).result.alreadyImported)
         }
     }
 
@@ -84,7 +84,7 @@ final class SavedMapStoreTests: XCTestCase {
             XCTAssertTrue(inventory.hasStation("old-station-id"))
             XCTAssertTrue(try storage.inventory(in: owner).legacyPlaces.isEmpty)
             XCTAssertThrowsError(try storage.migrateLegacy([place], trips: [trip], inGuestScope: owner))
-            let file = try storage.exportGPX(.everything, unnamedPlace: "Imported place", in: guest)
+            let file = try storage.export(.everything, as: .gpx, unnamedPlace: "Imported place", in: guest)
             let exported = try gpx(String(decoding: file, as: UTF8.self))
             XCTAssertEqual(exported.places.first?.name, place.title)
             XCTAssertEqual(exported.places.first?.sourceId, place.stationId)
@@ -93,7 +93,7 @@ final class SavedMapStoreTests: XCTestCase {
             let retry = try storage.migrateLegacy([place], trips: [trip], inGuestScope: guest)
             XCTAssertTrue(retry.legacyPlaces.isEmpty)
             XCTAssertEqual(retry.legacyTrips, [trip])
-            XCTAssertThrowsError(try storage.importGPX(exported, restoringDeleted: false, in: guest)) {
+            XCTAssertThrowsError(try storage.importFile(exported, restoringDeleted: false, in: guest)) {
                 XCTAssertEqual($0 as? SavedMapError, .restoreConfirmationRequired)
             }
         }
@@ -105,17 +105,109 @@ final class SavedMapStoreTests: XCTestCase {
             let storage = SavedMapStore(directory: directory)
             let full = try gpx("<gpx>" + String(repeating: #"<wpt lat="1" lon="2"/>"#, count: SavedMapBounds.places) + "</gpx>")
             let extra = try gpx(#"<gpx><wpt lat="3" lon="4"><name>Extra</name></wpt></gpx>"#)
-            let ready = try storage.importGPX(full, restoringDeleted: false, in: owner)
+            let ready = try storage.importFile(full, restoringDeleted: false, in: owner)
             XCTAssertEqual(ready.inventory.places.count, SavedMapBounds.places)
-            XCTAssertThrowsError(try storage.importGPX(extra, restoringDeleted: false, in: owner)) {
+            XCTAssertThrowsError(try storage.importFile(extra, restoringDeleted: false, in: owner)) {
                 XCTAssertEqual($0 as? SavedMapError, .placeQuota)
             }
             let saved = try storage.inventory(in: owner)
             XCTAssertEqual(saved, ready.inventory)
             let first = try XCTUnwrap(saved.places.first?.id)
             _ = try storage.delete(.place(first), in: owner)
-            XCTAssertEqual(try storage.importGPX(extra, restoringDeleted: false, in: owner).result.importedPlaces, 1)
+            XCTAssertEqual(try storage.importFile(extra, restoringDeleted: false, in: owner).result.importedPlaces, 1)
         }
+    }
+
+    func testRoutePlanKeepsOnlyItsPointsAndRoadsToAvoid() throws {
+        try withDirectory { directory in
+            let owner = try scope(accountA)
+            let storage = SavedMapStore(directory: directory)
+            let points = try [1.0, 2.0, 3.0].map { try SavedGeoPoint(latitude: $0, longitude: $0) }
+            let saved = try storage.addRoutePlan(
+                name: "  Casa → Trabalho ", points: points, avoid: ["TOLL"], nowMillis: 7, in: owner
+            )
+            let plan = try XCTUnwrap(saved.trips.first)
+            XCTAssertEqual(plan.kind, .routePlan)
+            XCTAssertEqual(plan.name, "Casa → Trabalho")
+            XCTAssertEqual(plan.points.map(\.point), points)
+            XCTAssertEqual(plan.avoid, ["TOLL"])
+            XCTAssertEqual(plan.createdAtMillis, 7)
+            for invalid in [[points[0]], [points[0], points[0]]] {
+                XCTAssertThrowsError(try storage.addRoutePlan(name: "x", points: invalid, avoid: [], nowMillis: 8, in: owner))
+            }
+            XCTAssertThrowsError(try storage.addRoutePlan(name: "x", points: points, avoid: ["SNOW"], nowMillis: 8, in: owner))
+            XCTAssertEqual(try storage.inventory(in: owner), saved)
+            XCTAssertTrue(try storage.inventory(in: scope(accountB)).trips.isEmpty)
+        }
+    }
+
+    func testRecordingSurvivesAClosedAppAndWaitsForADecision() throws {
+        try withDirectory { directory in
+            let owner = try scope(accountA)
+            let storage = SavedMapStore(directory: directory)
+            XCTAssertNil(try storage.recording(in: owner))
+            let started = try XCTUnwrap(try storage.beginRecording(name: "Viagem", nowMillis: 5, in: owner))
+            let first = try SavedMapTripPoint(point: SavedGeoPoint(latitude: 1, longitude: 2), elevationCm: -30, timeMillis: 6)
+            let second = try SavedMapTripPoint(point: SavedGeoPoint(latitude: 3, longitude: 4))
+            try storage.appendRecording(first, in: owner)
+            try storage.appendRecording(second, in: owner)
+
+            let reopened = SavedMapStore(directory: directory)
+            XCTAssertEqual(try reopened.recording(in: owner)?.points, [first, second])
+            XCTAssertNil(try reopened.recording(in: scope(accountB)))
+            XCTAssertNil(try reopened.beginRecording(name: "Outra", nowMillis: 9, in: owner))
+            let finished = try reopened.finishRecording(save: true, in: owner)
+            XCTAssertTrue(finished.saved)
+            let trip = try XCTUnwrap(finished.inventory.trips.first)
+            XCTAssertEqual(trip.id, started.id)
+            XCTAssertEqual(trip.kind, .recordedTrack)
+            XCTAssertEqual(trip.points, [first, second])
+            XCTAssertEqual(trip.createdAtMillis, 5)
+            XCTAssertNil(try reopened.recording(in: owner))
+            XCTAssertFalse(try reopened.finishRecording(save: true, in: owner).saved)
+        }
+    }
+
+    func testDiscardedEmptyOrErasedRecordingLeavesNoTrip() throws {
+        try withDirectory { directory in
+            let owner = try scope(accountA)
+            let storage = SavedMapStore(directory: directory)
+            let point = try SavedMapTripPoint(point: SavedGeoPoint(latitude: 1, longitude: 2))
+            _ = try storage.beginRecording(name: "Vazia", nowMillis: 1, in: owner)
+            XCTAssertFalse(try storage.finishRecording(save: true, in: owner).saved)
+            _ = try storage.beginRecording(name: "Descartada", nowMillis: 2, in: owner)
+            try storage.appendRecording(point, in: owner)
+            XCTAssertTrue(try storage.finishRecording(save: false, in: owner).inventory.trips.isEmpty)
+            _ = try storage.beginRecording(name: "Apagada", nowMillis: 3, in: owner)
+            try storage.erase(owner)
+            XCTAssertNil(try storage.recording(in: owner))
+            XCTAssertThrowsError(try storage.appendRecording(point, in: owner))
+        }
+    }
+
+    func testRecordingFileIgnoresALineCutShort() throws {
+        let point = try SavedMapTripPoint(point: SavedGeoPoint(latitude: -1.5, longitude: 2), elevationCm: 10, timeMillis: 20)
+        let recording = SavedTrackRecording(id: accountA, name: "Viagem\ncom linha", startedAtMillis: 5, points: [point])
+        let whole = try recording.header() + SavedTrackRecording.line(point)
+        XCTAssertEqual(try SavedTrackRecording(file: whole), recording)
+        XCTAssertEqual(try SavedTrackRecording(file: whole + Data("-1500000,200".utf8)), recording)
+        XCTAssertThrowsError(try SavedTrackRecording(file: Data()))
+    }
+
+    func testRecordingKeepsOnlyPointsTenMetresApart() throws {
+        let time = Date(timeIntervalSince1970: 1_700_000_000)
+        func fix(_ latitude: Double, accuracy: Double = 10) -> NavigationGuidanceFix? {
+            NavigationGuidanceFix(point: EvRoutePoint(latitude: latitude, longitude: 0), accuracyMeters: accuracy,
+                                  timestamp: time, receivedAt: time, receivedUptimeNanos: 1_000)
+        }
+        XCTAssertNil(fix(0, accuracy: 51))
+        let start = try XCTUnwrap(SavedTrackPolicy.point(from: XCTUnwrap(fix(0)), altitudeMeters: 12.345, previous: nil))
+        XCTAssertEqual(start.elevationCm, 1_234)
+        XCTAssertEqual(start.timeMillis, 1_700_000_000_000)
+        XCTAssertNil(SavedTrackPolicy.point(from: try XCTUnwrap(fix(0.00008)), altitudeMeters: nil, previous: start))
+        let next = SavedTrackPolicy.point(from: try XCTUnwrap(fix(0.0001)), altitudeMeters: Double.nan, previous: start)
+        XCTAssertEqual(next?.point.latitudeMicro, 100)
+        XCTAssertNil(next?.elevationCm)
     }
 
     private func withDirectory(_ body: (URL) throws -> Void) throws {
@@ -128,7 +220,7 @@ final class SavedMapStoreTests: XCTestCase {
         try XCTUnwrap(SavedMapScope(owner: user, origin: origin ?? self.origin))
     }
 
-    private func gpx(_ value: String) throws -> SavedGPXContent {
-        try SavedGPX.parse(Data(value.utf8), nowMillis: 1000, unnamedPlace: "Imported place", unnamedTrip: "Imported trip")
+    private func gpx(_ value: String) throws -> SavedMapFileContent {
+        try SavedMapFile.parse(Data(value.utf8), nowMillis: 1000, unnamedPlace: "Imported place", unnamedTrip: "Imported trip")
     }
 }

@@ -42,6 +42,9 @@ final class ForumDiscussionModel: ObservableObject {
     @Published private(set) var isWriting = false
     @Published private(set) var pending: ForumPendingCommand?
     @Published private(set) var pendingNeedsReview = false
+    /// Replies published while the person reads wait behind "new replies" (B-BR-FOR-18).
+    @Published private(set) var newReplies: [ForumPublicComment] = []
+    @Published private(set) var isLive = false
     @Published var sort: ForumReplySort = .relevant
     @Published var replyingTo: ForumPublicComment?
 
@@ -49,6 +52,8 @@ final class ForumDiscussionModel: ObservableObject {
     private var generation = UUID()
     private var commentsGeneration = UUID()
     private var visibilityGeneration = UUID()
+    private var liveRun = UUID()
+    private var liveWait = 1
     @Published private var selectedReactions: [ForumReactionTarget: ForumReaction] = [:]
     @Published private var savedCounts: [ForumReactionTarget: ForumReactionCounts] = [:]
 
@@ -81,6 +86,7 @@ final class ForumDiscussionModel: ObservableObject {
             replies = [:]
             expanded = []
             hidden = []
+            newReplies = []
             submittedCommentIds = []
             ownCommentIds = []
             ownsTopic = false
@@ -126,23 +132,27 @@ final class ForumDiscussionModel: ObservableObject {
             await refreshOwner(host, scope: scope, token: token)
         } catch {
             guard current(host, scope: scope, token: token) else { return }
-            if let read = error as? HttpClientError, case .httpStatus(404, _) = read {
-                detail = nil
-                comments = ForumThreadPage()
-                replies = [:]
-                expanded = []
-                ownCommentIds = []
-                ownsTopic = false
-                ownTopic = nil
-                ownReactionsKnown = false
-                replyingTo = nil
-                pending = nil
-                pendingNeedsReview = false
-                selectedReactions = [:]
-                savedCounts = [:]
-            }
+            if let read = error as? HttpClientError, case .httpStatus(404, _) = read { forgetPost() }
             detailIssue = ForumFeedback.describe(error)
         }
+    }
+
+    /// The post left public reads.
+    private func forgetPost() {
+        detail = nil
+        comments = ForumThreadPage()
+        replies = [:]
+        expanded = []
+        newReplies = []
+        ownCommentIds = []
+        ownsTopic = false
+        ownTopic = nil
+        ownReactionsKnown = false
+        replyingTo = nil
+        pending = nil
+        pendingNeedsReview = false
+        selectedReactions = [:]
+        savedCounts = [:]
     }
 
     func loadComments(_ host: AppStateViewModel, reset: Bool) async {
@@ -185,6 +195,7 @@ final class ForumDiscussionModel: ObservableObject {
                 try comments.content.append(page.items, after: cursor, nextCursor: page.nextCursor)
             } else {
                 try comments.content.replace(page.items, nextCursor: page.nextCursor)
+                newReplies = []
             }
         } catch {
             guard current(host, scope: scope, token: token), commentsGeneration == read else { return }
@@ -248,7 +259,7 @@ final class ForumDiscussionModel: ObservableObject {
         let visibility = UUID()
         visibilityGeneration = visibility
         let postRef = Self.postReference(post.id)
-        var refs = Set(Self.references(comments.content.items))
+        var refs = Set(Self.references(comments.content.items + newReplies))
         for replyPage in replies.values {
             refs.formUnion(Self.references(replyPage.content.items))
         }
@@ -265,6 +276,107 @@ final class ForumDiscussionModel: ObservableObject {
         if wasHidden, !hidePost {
             await loadComments(host, reset: true)
         }
+    }
+
+    // MARK: - Live conversation
+
+    /// Follows the conversation until its page closes (Android `startLive`). A broken stream returns after a growing wait.
+    func follow(_ host: AppStateViewModel) async {
+        let run = UUID()
+        liveRun = run
+        liveWait = 1
+        defer {
+            if liveRun == run { isLive = false }
+        }
+        let scope = host.forumScreenScope
+        while !Task.isCancelled, detail != nil, !hidePost {
+            do {
+                try await host.socialReadClient().followForumConversation(postId: post.id) { event in
+                    await self.apply(event, host: host, scope: scope)
+                }
+            } catch HttpClientError.httpStatus(404, _) {
+                return
+            } catch {
+                // The paginated reads keep working while the stream is away.
+            }
+            guard !Task.isCancelled, liveRun == run else { return }
+            isLive = false
+            try? await Task.sleep(for: .seconds(liveWait))
+            liveWait = min(liveWait * 2, 30)
+        }
+    }
+
+    private func apply(_ event: ForumLiveEvent, host: AppStateViewModel, scope: ForumScreenScope) async {
+        guard isFollowing(host, scope: scope) else { return }
+        liveWait = 1
+        switch event {
+        case .ready:
+            isLive = true
+        case .reconnect:
+            isLive = false
+        case .resync:
+            isLive = false
+            await loadComments(host, reset: true)
+        case .postGone:
+            forgetPost()
+            detailIssue = ForumFeedback.describe(HttpClientError.httpStatus(404, nil))
+        case .postReactions(let counts):
+            savedCounts[.post(post.id)] = counts
+        case .commentReactions(let id, let counts):
+            if isShown(id) { savedCounts[.comment(id)] = counts }
+        case .commentGone(let id, let parentId):
+            if let parentId { updateComment(parentId) { $0.removing(replyId: id) } }
+            dropFromView(id)
+        case .comment(let comment):
+            await receive(comment, host: host, scope: scope)
+        }
+    }
+
+    /// A new reply is shown only once its author is known not to be blocked (B-BR-SAFE-06).
+    private func receive(_ comment: ForumPublicComment, host: AppStateViewModel, scope: ForumScreenScope) async {
+        let reference = Self.commentReference(comment.id)
+        guard let checked = await host.communitySafety.filterHidden([reference]), isFollowing(host, scope: scope) else { return }
+        guard !checked.contains(reference) else {
+            hidden.insert(reference)
+            return
+        }
+        hidden.remove(reference)
+        savedCounts[.comment(comment.id)] = nil
+        guard let parentId = comment.parentId else {
+            if comments.content.items.contains(where: { $0.id == comment.id }) {
+                updateComment(comment.id) { comment.keepingReplies(of: $0) }
+            } else if !newReplies.contains(where: { $0.id == comment.id }) {
+                newReplies.insert(comment, at: 0)
+            }
+            return
+        }
+        let isKnown = replies[parentId]?.content.items.contains { $0.id == comment.id } ?? false
+        if isKnown {
+            replies[parentId]?.content.update(comment.id) { _ in comment }
+        } else {
+            replies[parentId]?.content.add(comment)
+            updateComment(parentId) { $0.adding(comment) }
+        }
+    }
+
+    /// Brings the waiting replies to the top of the list when the reader asks.
+    func showNewReplies() {
+        comments.content.prepend(newReplies)
+        newReplies = []
+    }
+
+    private func isFollowing(_ host: AppStateViewModel, scope: ForumScreenScope) -> Bool {
+        !Task.isCancelled && host.forumScreenScope == scope && detail != nil && !hidePost
+    }
+
+    private func updateComment(_ id: String, _ change: (ForumPublicComment) -> ForumPublicComment) {
+        comments.content.update(id, change)
+        newReplies = newReplies.map { $0.id == id ? change($0) : $0 }
+    }
+
+    private func isShown(_ id: String) -> Bool {
+        if commentValue(id: id) != nil || newReplies.contains(where: { $0.id == id }) { return true }
+        return comments.content.items.contains { $0.topReply?.id == id }
     }
 
     private func refreshOwner(_ host: AppStateViewModel, scope: ForumScreenScope, token: UUID) async {
@@ -469,6 +581,7 @@ final class ForumDiscussionModel: ObservableObject {
         selectedReactions = [:]
         savedCounts = [:]
         replyingTo = nil
+        newReplies = []
         pending = nil
         isWriting = false
     }
@@ -498,16 +611,21 @@ final class ForumDiscussionModel: ObservableObject {
 
     /// `remember` keeps a removed comment out of later pages; an edited comment may come back once published.
     private func removeFromView(id: String, remember: Bool) {
-        comments.content.remove(id)
-        replies[id] = nil
-        expanded.remove(id)
-        for parent in Array(replies.keys) {
-            replies[parent]?.content.remove(id)
-        }
+        dropFromView(id)
         if remember {
             submittedCommentIds.insert(id.lowercased())
         } else {
             submittedCommentIds.remove(id.lowercased())
+        }
+    }
+
+    private func dropFromView(_ id: String) {
+        comments.content.remove(id)
+        newReplies.removeAll { $0.id == id }
+        replies[id] = nil
+        expanded.remove(id)
+        for parent in Array(replies.keys) {
+            replies[parent]?.content.remove(id)
         }
         if replyingTo?.id == id { replyingTo = nil }
     }

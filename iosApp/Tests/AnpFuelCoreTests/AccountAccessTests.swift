@@ -377,3 +377,148 @@ final class AccountAccessTests: XCTestCase {
         XCTAssertEqual(store.load(), Self.liveSession)
     }
 }
+
+extension AccountAccessTests {
+    func testGoogleAuthorizationBindsPKCEStateAndNonceToOneCallback() throws {
+        let ios = ["1234-fixture", "apps.googleusercontent.com"].joined(separator: ".")
+        let server = ["1234-backend", "apps.googleusercontent.com"].joined(separator: ".")
+        XCTAssertNil(GoogleClientConfiguration(ios: "", server: server))
+        XCTAssertNil(GoogleClientConfiguration(ios: "$(MISSING)", server: server))
+        XCTAssertNil(GoogleClientConfiguration(ios: ios, server: ios))
+        XCTAssertNil(GoogleClientConfiguration(ios: "a/b", server: server))
+        let config = try XCTUnwrap(GoogleClientConfiguration(ios: ios, server: server))
+        let attempt = try XCTUnwrap(GoogleAuthorizationAttempt(configuration: config))
+        let url = try XCTUnwrap(attempt.authorizationURL)
+        let parts = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        let query = Dictionary(uniqueKeysWithValues: (parts.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        XCTAssertEqual(parts.host, "accounts.google.com")
+        XCTAssertEqual(query["audience"], server)
+        XCTAssertEqual(query["client_id"], ios)
+        XCTAssertEqual(query["nonce"], AppleSignInNonce.requestNonce(forRaw: attempt.rawNonce))
+        XCTAssertEqual(query["code_challenge_method"], "S256")
+        XCTAssertEqual(query["response_type"], "code")
+        XCTAssertNil(query["code_verifier"])
+        let state = try XCTUnwrap(query["state"])
+        let redirect = try XCTUnwrap(query["redirect_uri"])
+        XCTAssertFalse(url.absoluteString.contains(attempt.rawNonce))
+        for invalid in ["?code=one", "?state=other&code=one", "?state=\(state)&state=\(state)&code=one",
+                        "?state=\(state)&code=one&code=two", "?state=\(state)&code=one&error=access_denied",
+                        "/extra?state=\(state)&code=one", "?state=\(state)&code=one#fragment"] {
+            let callback = try XCTUnwrap(URL(string: redirect + invalid))
+            XCTAssertThrowsError(try attempt.exchangeRequest(callback: callback))
+        }
+        let callback = try XCTUnwrap(URL(string: redirect + "?state=\(state)&code=one%2Btwo"))
+        let request = try attempt.exchangeRequest(callback: callback)
+        XCTAssertEqual(request.url?.absoluteString, "https://oauth2.googleapis.com/token")
+        XCTAssertEqual(request.httpMethod, "POST")
+        let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
+        XCTAssertTrue(body.contains("code=one%2Btwo"))
+        XCTAssertTrue(body.contains("code_verifier="))
+        XCTAssertTrue(body.contains("audience=\(server)"))
+        XCTAssertFalse(body.contains(attempt.rawNonce))
+        XCTAssertFalse(body.contains("client_secret"))
+    }
+
+    func testGoogleLoginReadsIncompleteProfileAndRejectsWrongOwner() throws {
+        let path = "/v1/accounts/providers/login"
+        let flow = makeFlow()
+        let nonce = String(repeating: "r", count: 43)
+        exchange.reply(path, status: 200, #"{"account":{"account_id":"\#(Self.accountId)"},"session":\#(Self.sessionJson()),"created":true,"profile_complete":false}"#)
+        let login = flow.loginWithProvider(provider: "google", idToken: "test.id.token", rawNonce: nonce, authorizationCode: nil)
+        guard case .ok(let result) = login else { return XCTFail("Expected accepted Google login") }
+        XCTAssertFalse(result.profileComplete)
+        XCTAssertEqual(exchange.body(0), ["provider": "google", "id_token": "test.id.token", "nonce": nonce])
+        exchange.reply(path, status: 200, #"{"account":{"account_id":"b0000000-0000-4000-8000-000000000002"},"session":\#(Self.sessionJson(account: "b0000000-0000-4000-8000-000000000002")),"created":false,"profile_complete":true}"#)
+        let other = flow.loginWithProvider(provider: "google", idToken: "other.id.token", rawNonce: nonce + "a",
+                                           authorizationCode: nil, expectedAccountId: Self.accountId, expectedFamilyId: Self.familyId)
+        XCTAssertEqual(other, .err(AuthFlow.clientInvalid))
+        XCTAssertEqual(store.load(), result.session)
+        let stale = flow.loginWithProvider(provider: "google", idToken: "other.id.token", rawNonce: nonce + "b",
+                                           authorizationCode: nil, expectedAccountId: Self.accountId, expectedFamilyId: "changed")
+        XCTAssertEqual(stale, .err(AuthFlow.clientInvalid))
+        XCTAssertEqual(exchange.requests.count, 2)
+    }
+
+    func testGoogleLoginRequiresCompleteReceiptAndNeverReplacesAnExistingSession() throws {
+        let flow = makeFlow()
+        let nonce = String(repeating: "p", count: 43)
+        exchange.reply("/v1/accounts/providers/login", status: 200,
+                       #"{"account":{"account_id":"\#(Self.accountId)"},"session":\#(Self.sessionJson()),"created":false}"#)
+        func login() -> AuthApiResult<AuthLoginOutcome> {
+            flow.loginWithProvider(provider: "google", idToken: "test.id.token", rawNonce: nonce, authorizationCode: nil)
+        }
+        XCTAssertEqual(login(), .err(PortableAuth.unavailable))
+        XCTAssertNil(store.load())
+        XCTAssertEqual(login(), .err(PortableAuth.Verdict.codeUnknown))
+        try store.save(Self.liveSession)
+        XCTAssertEqual(login(), .err(AuthFlow.clientInvalid))
+        XCTAssertEqual(store.load(), Self.liveSession)
+        XCTAssertEqual(exchange.requests.count, 1)
+    }
+
+    func testGoogleLoginCanReplaceOnlyAFullyExpiredSessionWithoutAKey() throws {
+        let flow = makeFlow()
+        let expired = PortableAuth.Session(
+            familyId: "f0000000-0000-4000-8000-000000000002", accountId: Self.accountId,
+            accessToken: "expired", refreshToken: "expired", accessExpiresAt: 1, absoluteExpiresAt: 2
+        )
+        try store.save(expired)
+        let path = "/v1/accounts/providers/login"
+        exchange.reply(path, status: 200, #"{"account":{"account_id":"\#(Self.accountId)"},"session":\#(Self.sessionJson()),"created":false,"profile_complete":true}"#)
+        let result = flow.loginWithProvider(provider: "google", idToken: "test.id.token", rawNonce: String(repeating: "z", count: 43), authorizationCode: nil)
+        guard case .ok = result else { return XCTFail("Expired session blocked a new login") }
+        XCTAssertEqual(store.load()?.familyId, Self.familyId)
+        try store.save(expired)
+        try store.saveKey(AuthKeyBackup(username: "Sample", accountKey: Self.key))
+        XCTAssertEqual(flow.loginWithProvider(provider: "google", idToken: "test.id.token", rawNonce: String(repeating: "x", count: 43), authorizationCode: nil), .err(AuthFlow.clientInvalid))
+        XCTAssertEqual(exchange.paths, [path])
+    }
+
+    func testNativeLinkRefreshesAccessButNeverCrossesFamilies() throws {
+        let flow = makeFlow()
+        let expired = PortableAuth.Session(
+            familyId: Self.familyId, accountId: Self.accountId, accessToken: "expired", refreshToken: "renew",
+            accessExpiresAt: 1, absoluteExpiresAt: Self.liveSession.absoluteExpiresAt
+        )
+        let refresh = "/v1/accounts/sessions/refresh"
+        let link = "/v1/accounts/providers/link-native"
+        try store.save(expired)
+        exchange.reply(refresh, status: 200, #"{"session":\#(Self.sessionJson())}"#)
+        exchange.reply(link, status: 200, #"{"provider_link":{"provider":"google"}}"#)
+        func attempt(_ nonce: String) -> AuthApiResult<EmptyAuthValue> {
+            flow.linkNativeGoogle(idToken: "test.id.token", rawNonce: String(repeating: nonce, count: 43),
+                                  accountId: Self.accountId, familyId: Self.familyId)
+        }
+        XCTAssertEqual(attempt("b"), .ok(EmptyAuthValue()))
+        XCTAssertEqual(exchange.body(1)["access_token"], "access-1")
+        try store.save(expired)
+        let changed = Self.sessionJson(family: "f0000000-0000-4000-8000-000000000002")
+        exchange.reply(refresh, status: 200, #"{"session":\#(changed)}"#)
+        XCTAssertEqual(attempt("c"), .err(PortableAuth.Verdict.sessionExpired))
+        XCTAssertEqual(exchange.paths, [refresh, link, refresh])
+    }
+
+    func testNativeGoogleLinkRequiresBoundSessionAndCheckedReceipt() throws {
+        let path = "/v1/accounts/providers/link-native"
+        let flow = makeFlow()
+        let nonce = String(repeating: "n", count: 43)
+        try store.save(Self.liveSession)
+        func link(_ suffix: String, family: String = AccountAccessTests.familyId) -> AuthApiResult<EmptyAuthValue> {
+            flow.linkNativeGoogle(idToken: "test.id.token", rawNonce: nonce + suffix, accountId: Self.accountId, familyId: family)
+        }
+        XCTAssertEqual(link("a", family: "stale"), .err(PortableAuth.Verdict.sessionExpired))
+        XCTAssertTrue(exchange.requests.isEmpty)
+        exchange.reply(path, status: 200, #"{"provider_link":{"provider":"apple"}}"#)
+        XCTAssertEqual(link("b"), .err(PortableAuth.unavailable))
+        exchange.reply(path, status: 403, Self.error("account.reauthentication-required"))
+        XCTAssertEqual(link("c"), .err(PortableAuth.Verdict.reauthenticationRequired))
+        exchange.reply(path, status: 409, Self.error("account.link-cross-account-refused"))
+        XCTAssertEqual(link("d"), .err("link-cross-account-refused"))
+        exchange.reply(path, status: 200, #"{"provider_link":{"provider":"google"}}"#)
+        XCTAssertEqual(link("e"), .ok(EmptyAuthValue()))
+        XCTAssertEqual(link("e"), .err(PortableAuth.Verdict.codeUnknown))
+        XCTAssertEqual(exchange.paths, Array(repeating: path, count: 4))
+        XCTAssertEqual(exchange.body(3)["family_id"], Self.familyId)
+        XCTAssertEqual(store.load(), Self.liveSession)
+    }
+}

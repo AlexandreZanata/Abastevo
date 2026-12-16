@@ -19,7 +19,7 @@ public enum SavedMapError: Error, Equatable, Sendable {
     case xmlMalformed, xmlEncodingUnsupported, xmlPIRefused, xmlDoctypeRefused, xmlEntityRefused
     case xmlTooDeep, xmlTooLarge, coordinateMalformed, coordinateOutOfRange, invalidRecord
     case tooManyPoints, placeQuota, tripQuota, restoreConfirmationRequired, scopeChanged
-    case nothingToExport, localStorage
+    case nothingToExport, localStorage, archiveRefused
 }
 
 public struct SavedGeoPoint: Codable, Hashable, Sendable {

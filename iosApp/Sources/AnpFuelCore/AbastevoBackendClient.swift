@@ -36,6 +36,8 @@ public struct ForumPublicPost: Decodable, Identifiable, Sendable {
     public let excerpt: String?
     public let publicAlias: String?
     public let firstPublishedAt: String
+    public private(set) var source: ForumPublicDetail.Source?
+    public private(set) var commentsEnabled: Bool?
 }
 
 public struct ForumPublicDetail: Decodable, Sendable {
@@ -50,10 +52,32 @@ public struct ForumPublicDetail: Decodable, Sendable {
     public let commentsEnabled: Bool?
     public let likeCount: Int64?
     public let dislikeCount: Int64?
+    public let updatedAt: String?
+    public let bulletin: ForumBulletinProvenance?
+    /// The earlier bulletin that this one corrects.
+    public let supersedesPostId: String?
 
     public var reactionCounts: ForumReactionCounts? {
         ForumReactionCounts(likes: likeCount, dislikes: dislikeCount)
     }
+}
+
+/// The survey, sample and method behind a deterministic price bulletin.
+public struct ForumBulletinProvenance: Decodable, Equatable, Sendable {
+    public struct Revision: Decodable, Equatable, Sendable {
+        public let surveyStart: String
+        public let surveyEnd: String
+        public let observationCount: Int64
+        public let sampledStations: Int64
+        public let sourceStations: Int64
+    }
+
+    public let methodologyVersion: String
+    public let templateVersion: String
+    public let fuel: String
+    public let unit: String
+    public let current: Revision
+    public let previous: Revision
 }
 
 public struct ForumPublicComment: Decodable, Identifiable, Sendable {
@@ -116,6 +140,8 @@ public struct PublicContributor: Decodable, Sendable {
     public let displayName: String
     public let contributorSince: String
     public let roles: [String]?
+    public let githubLogin: String?
+    public let links: [ProjectContributorLink]?
 }
 
 public struct PublicStationComment: Decodable, Identifiable, Sendable {
@@ -180,6 +206,40 @@ public enum HttpClientError: Error, Equatable {
     case invalidJson
 }
 
+/// Ephemeral directory match. A nearby response is never part of a persisted station page.
+public struct NearbyStationMatch: Sendable {
+    public let stationId: String
+    public let municipalityCode: String?
+    public let state: BrazilianState?
+    public let distanceMeters: Double
+    public let station: StationRecord
+    public var hasMapPin: Bool { station.pinTier.allowsMapPin }
+}
+
+/// B-BR-LOC-01. Count plausible branches across municipal borders before
+/// filtering by city. Same-name stations with distinct identifiers stay distinct.
+public struct PhotoStationChoices: Sendable {
+    public let candidates: [NearbyStationMatch]
+    public let suggestion: NearbyStationMatch?
+
+    public init(matches: [NearbyStationMatch], accuracy: Double, city: Municipality?) {
+        let margin = accuracy.isFinite && accuracy > 0 ? accuracy : 0
+        var seen: Set<String> = []
+        let pinned = matches.filter { $0.hasMapPin && (0...(250 + margin)).contains($0.distanceMeters) }
+            .sorted { $0.distanceMeters < $1.distanceMeters }
+            .filter { seen.insert($0.stationId.lowercased()).inserted }
+        let plausible = pinned.filter { $0.distanceMeters <= 100 + margin }
+        let local = pinned.filter { city != nil && $0.state == city?.state && $0.municipalityCode == city?.ibgeCode }
+        candidates = local
+        if margin > 0, margin <= 50, plausible.count == 1, let nearest = plausible.first,
+           nearest.distanceMeters + margin <= 100, local.first?.stationId == nearest.stationId {
+            suggestion = nearest
+        } else {
+            suggestion = nil
+        }
+    }
+}
+
 public struct StationDirectoryPage: Sendable {
     public let stations: [StationRecord]
     public let nextCursor: String?
@@ -218,9 +278,13 @@ public final class AbastevoHttpClient: AuthAccountApi {
     /// Replaces URLSession for the account bridge in tests; nil sends over `session`.
     var authExchange: AuthHttpExchange?
 
-    public init(environment: ApiEnvironment = .staging) {
+    /// `wifiOnly` is for automatic traffic the person restricted; it also respects Low Data Mode.
+    public init(environment: ApiEnvironment = .staging, wifiOnly: Bool = false) {
         self.environment = environment
         let config = URLSessionConfiguration.ephemeral
+        config.allowsCellularAccess = !wifiOnly
+        config.allowsExpensiveNetworkAccess = !wifiOnly
+        config.allowsConstrainedNetworkAccess = !wifiOnly
         config.timeoutIntervalForRequest = Self.requestTimeout
         config.timeoutIntervalForResource = Self.requestTimeout
         config.httpCookieStorage = nil
@@ -387,6 +451,9 @@ public final class AbastevoHttpClient: AuthAccountApi {
         nonce: String,
         authorizationCode: String?
     ) -> AuthApiResult<AuthConsumeOk> {
+        if provider == PortableAuth.providerGoogle && environment != .staging {
+            return .err(PortableAuth.Verdict.providerUnavailable)
+        }
         let res = postAuthSync(
             path: AccountProviderLogin.path,
             body: AccountProviderLogin.body(
@@ -403,12 +470,68 @@ public final class AbastevoHttpClient: AuthAccountApi {
                   let parsed = parseSession(sessionDict) else {
                 return .err(PortableAuth.unavailable)
             }
+            if provider == PortableAuth.providerGoogle {
+                guard let account = json["account"] as? [String: Any],
+                      account["account_id"] as? String == parsed.accountId,
+                      let created = json["created"] as? Bool,
+                      let complete = json["profile_complete"] as? Bool else {
+                    return .err(PortableAuth.unavailable)
+                }
+                return .ok(AuthConsumeOk(session: parsed, created: created, profileComplete: complete))
+            }
             let created = json["created"] as? Bool ?? false
             return .ok(AuthConsumeOk(session: parsed, created: created))
         }
     }
 
     // MARK: - Public Reads & Community / Signed Writes (async)
+
+    /// B-BR-LOC-02/04. No authentication, URL cache, redirect or error containing the fix.
+    public func nearbyStations(latitude: Double, longitude: Double) async throws -> [NearbyStationMatch] {
+        guard (-90...90).contains(latitude), (-180...180).contains(longitude),
+              let origin = environment.join("/v1/stations/nearby"),
+              var components = URLComponents(url: origin, resolvingAgainstBaseURL: false) else {
+            throw HttpClientError.invalidRequest
+        }
+        components.queryItems = [
+            URLQueryItem(name: "lat", value: String(latitude)),
+            URLQueryItem(name: "lon", value: String(longitude)),
+            URLQueryItem(name: "radius_m", value: "15000"),
+            URLQueryItem(name: "limit", value: "10"),
+        ]
+        guard let url = components.url else { throw HttpClientError.invalidRequest }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            let (stream, response) = try await session.bytes(for: request, delegate: RedirectRefusal())
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw HttpClientError.unavailable }
+            var data = Data()
+            for try await byte in stream {
+                guard data.count < Self.maxResponseBytes else { throw HttpClientError.oversizedResponse }
+                data.append(byte)
+            }
+            return try Self.decodeNearby(data)
+        } catch {
+            throw HttpClientError.unavailable
+        }
+    }
+
+    static func decodeNearby(_ data: Data) throws -> [NearbyStationMatch] {
+        let page = try publicDecoder().decode(StationPageWire.self, from: data)
+        guard page.items.count <= 10 else { throw HttpClientError.invalidJson }
+        return try page.items.map { row -> NearbyStationMatch in
+            guard UUID(uuidString: row.stationId) != nil, !row.displayName.isEmpty,
+                  let distance = row.distanceM, (0...15000).contains(distance) else {
+                throw HttpClientError.invalidJson
+            }
+            return NearbyStationMatch(
+                stationId: row.stationId, municipalityCode: row.municipalityCode,
+                state: row.state.flatMap { BrazilianState(rawValue: $0) }, distanceMeters: distance,
+                station: Self.stationRecord(row, municipalityCode: row.municipalityCode ?? "")
+            )
+        }.sorted { $0.distanceMeters < $1.distanceMeters }
+    }
 
     public func fetchStations(in municipality: Municipality, after cursor: String? = nil) async throws -> StationDirectoryPage {
         var query = [
@@ -497,9 +620,7 @@ public final class AbastevoHttpClient: AuthAccountApi {
     }
 
     public func fetchContributors() async throws -> [PublicContributor] {
-        let data = try await publicRead(path: "/v1/contributors")
-        return try Self.decodePublicPage(data, as: PublicContributor.self)
-            .filter { !$0.displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        try await projectContributors(cursor: nil).items
     }
 
     public func fetchStationComments(stationId: String, fuel: FuelProduct) async throws -> [PublicStationComment] {
@@ -537,6 +658,9 @@ public final class AbastevoHttpClient: AuthAccountApi {
     }
 
     private func performGet(url: URL, maxBytes: Int, preserveHttpErrors: Bool) async throws -> Data {
+#if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive { return try InterfaceTestData.reply(to: url) }
+#endif
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -614,6 +738,10 @@ public final class AbastevoHttpClient: AuthAccountApi {
             }
             authResponse.store(AuthHttpReply(status: http.statusCode, body: data))
         }
+        // A redirect must never forward a proof or an access token to another origin.
+        let redirectPolicy = RedirectRefusal()
+        task.delegate = redirectPolicy
+        defer { withExtendedLifetime(redirectPolicy) {} }
         task.resume()
         guard semaphore.wait(timeout: .now() + Self.requestTimeout + 1.0) == .success else {
             task.cancel()
@@ -755,29 +883,33 @@ extension AbastevoHttpClient {
                   row.municipalityCode == municipality.ibgeCode, row.state == municipality.state.rawValue else {
                 throw HttpClientError.invalidJson
             }
-            let coordinates = row.coordinates.flatMap { point in
-                (-90...90).contains(point.lat) && (-180...180).contains(point.lon) ? point : nil
-            }
-            let tier = CoordinatePinTier(rawValue: row.locationQuality)
-            let pin = tier?.allowsMapPin == true ? coordinates : nil
-            let address = [row.address?.street, row.address?.number].compactMap { $0 }.joined(separator: ", ")
-            return StationRecord(
-                id: row.stationId,
-                cnpj: row.cnpjNormalized ?? "",
-                name: row.displayName,
-                brand: "",
-                address: address,
-                neighborhood: row.address?.district ?? "",
-                municipalityCode: municipality.ibgeCode,
-                latitude: pin?.lat ?? 0,
-                longitude: pin?.lon ?? 0,
-                pinTier: pin == nil ? .cityCentroid : tier ?? .cityCentroid,
-                officialPricesMilli: [:],
-                officialDateLabel: "",
-                communityObservations: []
-            )
+            return Self.stationRecord(row, municipalityCode: municipality.ibgeCode)
         }
         return StationDirectoryPage(stations: stations, nextCursor: page.nextCursor)
+    }
+
+    private static func stationRecord(_ row: StationWire, municipalityCode: String) -> StationRecord {
+        let coordinates = row.coordinates.flatMap { point in
+            (-90...90).contains(point.lat) && (-180...180).contains(point.lon) ? point : nil
+        }
+        let tier = CoordinatePinTier(rawValue: row.locationQuality)
+        let pin = tier?.allowsMapPin == true ? coordinates : nil
+        let address = [row.address?.street, row.address?.number].compactMap { $0 }.joined(separator: ", ")
+        return StationRecord(
+            id: row.stationId,
+            cnpj: row.cnpjNormalized ?? "",
+            name: row.displayName,
+            brand: "",
+            address: address,
+            neighborhood: row.address?.district ?? "",
+            municipalityCode: municipalityCode,
+            latitude: pin?.lat ?? 0,
+            longitude: pin?.lon ?? 0,
+            pinTier: pin == nil ? .cityCentroid : tier ?? .cityCentroid,
+            officialPricesMilli: [:],
+            officialDateLabel: "",
+            communityObservations: []
+        )
     }
 
     static func decodeOfficialPrices(_ data: Data, stationId: String) throws -> [OfficialStationPrice] {
@@ -862,6 +994,7 @@ private struct StationWire: Decodable {
     let state: String?
     let address: Address?
     let coordinates: Coordinates?
+    let distanceM: Double?
     let locationQuality: String
 }
 
@@ -888,4 +1021,24 @@ private struct PriceGroupWire: Decodable {
     let unit: String
     let condition: Condition
     let official: Official?
+}
+
+extension AbastevoHttpClient: NativeGoogleLinkAPI {
+    func linkNativeGoogle(session: PortableAuth.Session, idToken: String, rawNonce: String) -> AuthApiResult<EmptyAuthValue> {
+        guard environment == .staging else { return .err(PortableAuth.Verdict.providerUnavailable) }
+        var body = AccountProviderLogin.body(
+            provider: PortableAuth.providerGoogle, idToken: idToken, rawNonce: rawNonce, authorizationCode: nil
+        )
+        body["family_id"] = session.familyId
+        body["access_token"] = session.accessToken
+        switch postAuthSync(path: "/v1/accounts/providers/link-native", body: body) {
+        case .err(let verdict): return .err(verdict)
+        case .ok(let json):
+            guard let link = json["provider_link"] as? [String: Any],
+                  link["provider"] as? String == PortableAuth.providerGoogle else {
+                return .err(PortableAuth.unavailable)
+            }
+            return .ok(EmptyAuthValue())
+        }
+    }
 }

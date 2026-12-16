@@ -40,7 +40,7 @@ struct AccountExportSection: View {
     private var serverScope: AccountDataExportScope? { viewModel.accountDataExportScope }
 
     var body: some View {
-        Section(String(localized: "account.connected_identity")) {
+        PageSection(String(localized: "account.connected_identity")) {
             Text(alias)
             Button(String(localized: "account.local_export")) {
                 guard let localOwner else { return }
@@ -78,12 +78,12 @@ struct AccountExportSection: View {
     @ViewBuilder
     private func serverResult(_ export: AccountDataExport) -> some View {
         if export.isPartial {
-            Text(String(localized: "account.export.partial")).font(.subheadline.weight(.semibold))
+            Text(String(localized: "account.export.partial")).font(.titleSmall)
             ForEach(export.sections.filter { $0.status != .complete }) { section in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(section.id.exportTitle).font(.subheadline)
+                    Text(section.id.exportTitle).font(.bodyMedium)
                     ForEach(section.issues, id: \.rawValue) { issue in
-                        Text(issue.exportDescription).font(.footnote).foregroundStyle(.secondary)
+                        Text(issue.exportDescription).font(.bodySmall).foregroundStyle(.secondary)
                     }
                 }
             }

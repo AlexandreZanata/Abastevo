@@ -1,8 +1,8 @@
 import XCTest
 @testable import AnpFuelCore
 
-/// Every company command travels on the device-signed plane; the cookie plane only reads
-/// contexts, invitations and checklists and never carries device proof.
+/// Device submissions use signed operations. Company author lookups and direct expense
+/// corrections use the account session, Origin and CSRF without device proof.
 final class EnterpriseTransportTests: XCTestCase {
     private let session = PortableAuth.Session(
         familyId: "f0000000-0000-4000-8000-000000000001",
@@ -82,6 +82,44 @@ final class EnterpriseTransportTests: XCTestCase {
         XCTAssertEqual(body["access_token"] as? String, session.accessToken)
         XCTAssertEqual(body["schema_version"] as? Int, 1)
         XCTAssertEqual(exchange.requests.map { $0.url?.path ?? "" }.filter { $0.hasPrefix("/v1/accounts/bindings") }.count, 1)
+    }
+
+    func testHeldRecordsAskForTheirDecisionSignedWithoutDeliveringAgain() async throws {
+        let home = try XCTUnwrap(EnterprisePartition(accountId: session.accountId, origin: origin, organizationId: org))
+        let sealed = try operation(home)
+        let device = EnterpriseEnrollment(
+            membershipId: "7b0e2a54-0000-4000-8000-0000000000c9", enrollmentId: "7b0e2a54-0000-4000-8000-00000000012d", revision: 1
+        )
+        let review = "7b0e2a54-0000-4000-8000-0000000001f1"
+        let expected = [EnterpriseReviewExpectation(operationId: sealed.operationId, payloadDigest: sealed.payloadDigest, reviewItemId: review)]
+        let record = #""operation_id":"\#(sealed.operationId)","payload_digest":"\#(sealed.payloadDigest)""#
+        let source = #""owner_account_id":"\#(session.accountId)","api_origin":"\#(origin)","org_id":"\#(org)""#
+        let owner = #""membership_id":"\#(device.membershipId)","enrollment_id":"\#(device.enrollmentId)""#
+        let decision = #"{"schema_version":1,\#(record),"review_item_id":"\#(review)","resolution_id":"7b0e2a54-0000-4000-8000-0000000001f2","review_revision":2,"outcome":"REFUSED","reason":"Synthetic decision","resolved_at":"2026-11-15T12:30:00Z","entity_revision":null}"#
+        for (request, isBound) in [("7b0e2a54-0000-4000-8000-000000000999", true), ("7b0e2a54-0000-4000-8000-000000000998", false)] {
+            let answer = #"{"schema_version":1,"request_id":"\#(request)",\#(source),\#(owner),"results":[{\#(record),"resolution":\#(decision)}]}"#
+            let exchange = ScriptedExchange { request in
+                FakeIdentityBackend.reply(request) { _ in ScriptedExchange.Reply(200, answer) }
+            }
+            let client = try makeClient(exchange, sessions: StaticSessions(session: session))
+            do {
+                let answers = try await client.reviewResults(partition: home, enrollment: device, expected: expected)
+                XCTAssertTrue(isBound, "an answer to another question decides nothing")
+                XCTAssertEqual(answers.map { $0?.outcome }, [.refused])
+            } catch let error as EnterpriseSyncError {
+                XCTAssertFalse(isBound)
+                XCTAssertEqual(error, .invalidResponse)
+            }
+            let question = try XCTUnwrap(exchange.requests.last)
+            XCTAssertEqual(question.url?.path, "/v1/orgs/\(org)/sync/review-results")
+            XCTAssertNotNil(question.value(forHTTPHeaderField: "Signature"))
+            XCTAssertNil(question.value(forHTTPHeaderField: "Cookie"))
+            let body = FakeIdentityBackend.json(question)
+            XCTAssertEqual(body["access_token"] as? String, session.accessToken)
+            XCTAssertNil(body["operations"])
+            let selectors = try XCTUnwrap(body["selectors"] as? [[String: String]])
+            XCTAssertEqual(selectors, [["operation_id": sealed.operationId, "payload_digest": sealed.payloadDigest]])
+        }
     }
 
     func testServerRefusalsKeepTheirEnterpriseCode() async throws {
@@ -201,25 +239,44 @@ final class EnterpriseTransportTests: XCTestCase {
         let secret = String(repeating: "d", count: 64)
         let csrf = "abv_company_csrf_" + String(repeating: "e", count: 64)
         let accountId = session.accountId
+        let trip = "7b0e2a54-0000-4000-8000-000000009611"
+        let reviewPath = "/v1/orgs/\(org)/trips/mine/\(trip)/review/read"
+        let fueling = "7b0e2a54-0000-4000-8000-000000009612"
+        let fuelingReviewPath = "/v1/orgs/\(org)/fuelings/\(fueling)/mine/read"
         let cookieHeader = "__Host-empresas-session=abv_company_\(secret); Path=/; Expires=Thu, 19 Nov 2026 20:00:00 GMT; HttpOnly; Secure; SameSite=Strict"
         let exchange = ScriptedExchange { request in
             switch request.url?.path ?? "" {
             case EnterpriseCompanyWire.loginPath:
                 return ScriptedExchange.Reply(200, #"{"account_id":"\#(accountId)","csrf_token":"\#(csrf)","authenticated_at":"2026-11-15T12:00:00Z","expires_at":"2026-11-15T20:00:00Z"}"#,
                                               headers: ["Set-Cookie": cookieHeader, "Content-Type": "application/json"])
+            case reviewPath, fuelingReviewPath:
+                let asked = FakeIdentityBackend.json(request)
+                let exactBody = request.url?.path == fuelingReviewPath
+                    ? asked.count == 1 && asked["include_values"] as? Bool == true : asked.isEmpty
+                guard request.httpMethod == "POST", exactBody,
+                      request.value(forHTTPHeaderField: "X-CSRF") == csrf,
+                      request.value(forHTTPHeaderField: "Cookie") == "__Host-empresas-session=abv_company_\(secret)" else {
+                    return ScriptedExchange.Reply(403, "{}")
+                }
+                if request.url?.path == fuelingReviewPath {
+                    guard request.httpBody != nil else { return ScriptedExchange.Reply(400, "{}") }
+                    return ScriptedExchange.Reply(200, #"{"fueling_id":"\#(fueling)","state":"APPROVED","revision":1,"sequence":2,"reason":"","recorded_at":"2026-11-15T16:00:00Z","data_mode":"SYNTHETIC","values":{"product":"DIESEL_S10","unit":"L","quantity":"48000","paid_centavos":"31152","fill":"PARTIAL"}}"#)
+                }
+                return ScriptedExchange.Reply(200, #"{"trip_id":"\#(trip)","review_state":"RETURNED","revision":1,"sequence":3,"reason":"Fixture","recorded_at":"2026-11-15T16:00:00Z","data_mode":"SYNTHETIC"}"#)
             case EnterpriseCompanyWire.contextsListPath:
                 guard request.value(forHTTPHeaderField: "X-CSRF") == csrf,
                       request.value(forHTTPHeaderField: "Cookie") == "__Host-empresas-session=abv_company_\(secret)" else {
                     return ScriptedExchange.Reply(401, #"{"error":{"code":"UNAUTHENTICATED"}}"#)
                 }
-                return ScriptedExchange.Reply(200, #"{"account_id":"\#(accountId)","organizations":[{"id":"7b0e2a54-0000-4000-8000-000000000101","name":"Transportes A","membership_id":"7b0e2a54-0000-4000-8000-0000000000c9","state":"ACTIVE","suspension_reason":null}],"next_after_org_id":""}"#)
+                return ScriptedExchange.Reply(200, #"{"account_id":"\#(accountId)","organizations":[{"id":"7b0e2a54-0000-4000-8000-000000000101","name":"Transportes A","membership_id":"7b0e2a54-0000-4000-8000-0000000000c9","state":"ACTIVE","suspension_reason":null}],"next_after_org_id":"","suspended_memberships":[{"name":"Transportes B"}]}"#)
             default:
                 return ScriptedExchange.Reply(404, "{}")
             }
         }
         let client = EnterpriseCompanyClient(origin: origin, exchange: exchange, sessions: StaticSessions(session: session))
-        let contexts = try await client.listContexts()
-        XCTAssertEqual(contexts.map { $0.name }, ["Transportes A"])
+        let listed = try await client.listContexts()
+        XCTAssertEqual(listed.contexts.map { $0.name }, ["Transportes A"])
+        XCTAssertEqual(listed.suspended, ["Transportes B"])
         XCTAssertEqual(exchange.requests.count, 2)
         for request in exchange.requests {
             XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), origin)
@@ -232,6 +289,104 @@ final class EnterpriseTransportTests: XCTestCase {
 
         _ = try await client.listContexts()
         XCTAssertEqual(exchange.requests.count, 3, "an open channel is reused")
+        let partition = try XCTUnwrap(EnterprisePartition(accountId: accountId, origin: origin, organizationId: org))
+        do {
+            _ = try await client.tripAuthorReview(partition: partition, tripId: trip, familyId: "stale")
+            XCTFail("The login family changed")
+        } catch let error as EnterpriseAccessError {
+            XCTAssertEqual(error, .accessDenied)
+        }
+        XCTAssertEqual(exchange.requests.count, 3)
+        let decision = try await client.tripAuthorReview(partition: partition, tripId: trip, familyId: session.familyId)
+        XCTAssertEqual(decision.state, .returned)
+        XCTAssertEqual(decision.sequence, 3)
+        let request = try XCTUnwrap(exchange.requests.last)
+        XCTAssertEqual(request.url?.path, reviewPath)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), origin)
+        XCTAssertNil(request.value(forHTTPHeaderField: "Signature"))
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+
+        let count = exchange.requests.count
+        do {
+            _ = try await client.fuelingAuthorReview(partition: partition, fuelingId: fueling, familyId: "stale")
+            XCTFail("A stale family cannot request the author's company decision")
+        } catch let error as EnterpriseAccessError {
+            XCTAssertEqual(error, .accessDenied)
+        }
+        XCTAssertEqual(exchange.requests.count, count)
+        let review = try await client.fuelingAuthorReview(partition: partition, fuelingId: fueling, familyId: session.familyId)
+        XCTAssertEqual(review.state, .approved)
+        XCTAssertEqual(review.sequence, 2)
+        XCTAssertEqual(exchange.requests.count, count + 1)
+        let lookup = try XCTUnwrap(exchange.requests.last)
+        XCTAssertEqual(lookup.url?.path, fuelingReviewPath)
+        XCTAssertEqual(lookup.value(forHTTPHeaderField: "Origin"), origin)
+        XCTAssertNil(lookup.value(forHTTPHeaderField: "Signature"))
+        XCTAssertNil(lookup.value(forHTTPHeaderField: "Authorization"))
+    }
+
+    func testExpenseAuthorPostsOnlyTheReturnedSequenceAndExactAmounts() async throws {
+        let partition = try XCTUnwrap(EnterprisePartition(accountId: session.accountId, origin: origin, organizationId: org))
+        let original = try operation(partition)
+        let item = EnterpriseQueueItem(operation: original, kind: .expense, summary: "", createdAtMillis: 1)
+        let enrollment = EnterpriseEnrollment(membershipId: "7b0e2a54-0000-4000-8000-0000000000c9",
+                                              enrollmentId: "7b0e2a54-0000-4000-8000-00000000012d", revision: 1)
+        let fact = try XCTUnwrap(item.expenseFact(partition: partition, enrollment: enrollment))
+        let secret = String(repeating: "d", count: 64)
+        let csrf = "abv_company_csrf_" + String(repeating: "e", count: 64)
+        let base = "/v1/orgs/\(org)/expenses/\(fact.id)/mine"
+        let account = session.accountId
+        let site = origin
+        let exchange = ScriptedExchange { request in
+            guard request.httpMethod == "POST", request.value(forHTTPHeaderField: "Origin") == site,
+                  request.value(forHTTPHeaderField: "Signature") == nil, request.value(forHTTPHeaderField: "Authorization") == nil else {
+                return ScriptedExchange.Reply(403, "{}")
+            }
+            if request.url?.path == EnterpriseCompanyWire.loginPath {
+                let cookie = "__Host-empresas-session=abv_company_\(secret); Path=/; Expires=Thu, 19 Nov 2026 20:00:00 GMT; HttpOnly; Secure; SameSite=Strict"
+                return ScriptedExchange.Reply(200, #"{"account_id":"\#(account)","csrf_token":"\#(csrf)","authenticated_at":"2026-11-15T12:00:00Z","expires_at":"2026-11-15T20:00:00Z"}"#,
+                                              headers: ["Set-Cookie": cookie, "Content-Type": "application/json"])
+            }
+            guard request.value(forHTTPHeaderField: "X-CSRF") == csrf,
+                  request.value(forHTTPHeaderField: "Cookie") == "__Host-empresas-session=abv_company_\(secret)" else {
+                return ScriptedExchange.Reply(403, "{}")
+            }
+            let body = FakeIdentityBackend.json(request)
+            if request.url?.path == base + "/read", body.isEmpty {
+                let amounts = #""category":"TOLL","payer":"COMPANY","paid_centavos":"1250","company_centavos":"1250""#
+                return ScriptedExchange.Reply(200, #"""
+                {"expense_id":"\#(fact.id)","asset_id":"\#(fact.assetId)","reporting_day":"2026-11-15","sequence":3,
+                 "revision":1,"state":"RETURNED",\#(amounts),"attachments":[],"history":[
+                    {"kind":"SUBMIT","sequence":1,"revision":1,"state":"SUBMITTED","reason":"","recorded_at":"2026-11-15T12:01:00Z",\#(amounts)},
+                    {"kind":"OPEN","sequence":2,"revision":1,"state":"IN_REVIEW","reason":"","recorded_at":"2026-11-15T12:02:00Z",\#(amounts)},
+                    {"kind":"RETURN","sequence":3,"revision":1,"state":"RETURNED","reason":"Fixture","recorded_at":"2026-11-15T12:03:00Z",\#(amounts)}
+                 ]}
+                """#)
+            }
+            guard request.url?.path == base + "/resubmit", body.count == 7,
+                  EnterpriseCompanyWire.integer(body["revision"]) == 3, EnterpriseCompanyWire.integer(body["schema_version"]) == 1,
+                  body["paid_centavos"] as? String == "1250", body["company_centavos"] as? String == "1000",
+                  body["category"] as? String == "PARKING", body["payer"] as? String == "EMPLOYEE",
+                  let op = body["operation_id"] as? String, EnterpriseValues.isId(op) else {
+                return ScriptedExchange.Reply(400, "{}")
+            }
+            return ScriptedExchange.Reply(200, #"{"revision":2,"sequence":4,"state":"SUBMITTED","replayed":false}"#)
+        }
+        let client = EnterpriseCompanyClient(origin: site, exchange: exchange, sessions: StaticSessions(session: session))
+        let previous = try await client.expenseAuthorReview(partition: partition, original: fact, familyId: session.familyId)
+        let values = try XCTUnwrap(EnterpriseExpenseValues.entry(category: "PARKING", payer: .employee, paid: "12,50", company: "10"))
+        let correction = try XCTUnwrap(EnterpriseExpenseCorrection.prepare(previous, values: values, retry: nil))
+        do {
+            _ = try await client.correctExpense(partition: partition, correction: correction, familyId: "stale")
+            XCTFail("An earlier login must never post the correction")
+        } catch let error as EnterpriseAccessError {
+            XCTAssertEqual(error, .accessDenied)
+        }
+        XCTAssertEqual(exchange.requests.count, 2)
+        let result = try await client.correctExpense(partition: partition, correction: correction, familyId: session.familyId)
+        XCTAssertEqual(result.state, .submitted)
+        XCTAssertEqual(result.values, values)
+        XCTAssertEqual(exchange.requests.count, 3)
     }
 
     func testCompanyRefusalsAreShownWithoutLocalEffects() async throws {

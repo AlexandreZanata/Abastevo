@@ -11,10 +11,10 @@ public struct EvChargingExploreSheetView: View {
     public var body: some View {
         NavigationStack {
             EvExploreContent(app: viewModel, ev: viewModel.evCatalog)
-                .navigationTitle(String(localized: "ev.catalog.title"))
+                .rootPageTitle(String(localized: "ev.catalog.title"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.feed_close")) { dismiss() }
+                        PageBackButton { dismiss() }
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button {
@@ -25,7 +25,7 @@ public struct EvChargingExploreSheetView: View {
                     }
                 }
         }
-        .sheet(isPresented: $showingSuggestion) {
+        .pageCover(isPresented: $showingSuggestion) {
             SuggestStationSheetView(viewModel: viewModel, chargingSite: true)
         }
     }
@@ -39,61 +39,50 @@ struct EvExploreContent: View {
     private let powerOptions = [0, 7, 22, 50, 150]
 
     var body: some View {
-        let near = app.lastDeviceCoordinate.map { EvCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        let near = app.recentMapCoordinate(at: .now).map { EvCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
         let places = ev.filteredPlaces(city: app.selectedMunicipality, near: near)
-        List {
-            Section(String(localized: "ev.catalog.catalog")) {
+        CardPage {
+            PageSection(String(localized: "ev.catalog.catalog")) {
                 EvCatalogStatusView(ev: ev)
             }
-            Section(String(localized: "android.map_filters")) {
-                Picker(String(localized: "ev.catalog.scope"), selection: $ev.scope) {
-                    ForEach(EvCatalogScope.allCases) { scope in
-                        Text(scope.label).tag(scope)
-                    }
-                }
-                .pickerStyle(.segmented)
-                Picker(String(localized: "android.charging_explore_connector_label"), selection: $ev.filter.connector) {
-                    Text(String(localized: "android.charging_explore_all")).tag(ChargingConnector?.none)
-                    ForEach(ChargingConnector.allCases) { connector in
-                        Text(connector.label).tag(ChargingConnector?.some(connector))
-                    }
-                }
-                Picker(String(localized: "ev.catalog.current"), selection: $ev.filter.current) {
-                    Text(String(localized: "android.charging_explore_all_current")).tag(ChargingCurrent?.none)
-                    Text(String(localized: "ev.catalog.ac")).tag(ChargingCurrent?.some(.ac))
-                    Text(String(localized: "ev.catalog.dc")).tag(ChargingCurrent?.some(.dc))
-                }
-                Picker(String(localized: "ev.catalog.min_power"), selection: Binding(
+            FormField(String(localized: "ev.catalog.search"), text: $ev.filter.query)
+            SegmentedChoice(
+                label: String(localized: "ev.catalog.scope"), options: EvCatalogScope.allCases.map { ($0, $0.label) }, selection: $ev.scope
+            )
+            ChipPicker(
+                title: String(localized: "android.charging_explore_connector_label"),
+                values: [nil] + ChargingConnector.allCases.map(Optional.some), selection: $ev.filter.connector
+            ) { $0?.label ?? String(localized: "android.charging_explore_all") }
+            ChipPicker(
+                title: String(localized: "ev.catalog.current"), values: [nil, .ac, .dc] as [ChargingCurrent?], selection: $ev.filter.current
+            ) { $0.map(EvText.current) ?? String(localized: "android.charging_explore_all_current") }
+            PillButton(title: String(localized: "android.charging_explore_public_only"), selected: ev.filter.publicOnly) {
+                ev.filter.publicOnly.toggle()
+            }
+            ChipPicker(
+                title: String(localized: "ev.catalog.min_power"), values: powerOptions,
+                selection: Binding(
                     get: { ev.filter.minPowerKw ?? 0 },
                     set: { ev.filter.minPowerKw = $0 > 0 ? $0 : nil }
-                )) {
-                    ForEach(powerOptions, id: \.self) { kw in
-                        Text(kw == 0 ? String(localized: "ev.catalog.any_power") : EvText.power(Int64(kw) * 1_000)).tag(kw)
-                    }
-                }
-                Toggle(String(localized: "android.charging_explore_public_only"), isOn: $ev.filter.publicOnly)
-                TextField(String(localized: "ev.catalog.search"), text: $ev.filter.query)
+                )
+            ) { $0 == 0 ? String(localized: "ev.catalog.any_power") : EvText.power(Int64($0) * 1_000) }
+            GroupTitle(text: String(localized: "ev.catalog.site_count", defaultValue: "Charging sites (\(places.count.formatted()))"))
+            if ev.isLoading {
+                ProgressView().frame(maxWidth: .infinity)
+            } else if ev.snapshot == nil {
+                EmptyStateCard(icon: "ev_station", message: String(localized: "ev.catalog.not_downloaded"))
+            } else if places.isEmpty {
+                EmptyStateCard(icon: "ev_station", message: String(localized: "android.charging_explore_empty"))
             }
-            Section(String(localized: "ev.catalog.site_count", defaultValue: "Charging sites (\(places.count.formatted()))")) {
-                if ev.isLoading {
-                    ProgressView()
-                } else if ev.snapshot == nil {
-                    Text(String(localized: "ev.catalog.not_downloaded"))
-                        .foregroundStyle(.secondary)
-                } else if places.isEmpty {
-                    Text(String(localized: "android.charging_explore_empty"))
-                        .foregroundStyle(.secondary)
+            ForEach(places.prefix(visibleLimit)) { place in
+                LinkCard {
+                    EvPlaceDetailView(app: app, place: place, snapshot: ev.snapshot, vehicleConnector: ev.filter.connector)
+                } label: {
+                    EvPlaceRow(place: place, near: near, connector: ev.filter.connector)
                 }
-                ForEach(places.prefix(visibleLimit)) { place in
-                    NavigationLink {
-                        EvPlaceDetailView(place: place, snapshot: ev.snapshot, vehicleConnector: ev.filter.connector)
-                    } label: {
-                        EvPlaceRow(place: place, near: near, connector: ev.filter.connector)
-                    }
-                }
-                if places.count > visibleLimit {
-                    Button(String(localized: "android.charging_explore_more")) { visibleLimit += 100 }
-                }
+            }
+            if places.count > visibleLimit {
+                Button(String(localized: "android.charging_explore_more")) { visibleLimit += 100 }
             }
         }
         .onAppear { ev.loadIfNeeded() }
@@ -107,22 +96,22 @@ struct EvCatalogStatusView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let snapshot = ev.snapshot {
                 Text(snapshot.profile == EvCatalogService.nationalProfile ? String(localized: "ev.catalog.national") : String(localized: "ev.catalog.ocm"))
-                    .font(.subheadline.bold())
+                    .font(.titleSmall)
                 Text(String(localized: "ev.catalog.revision", defaultValue: "Sites: \(snapshot.places.count.formatted()) · revision \(String(snapshot.sourceRevision.prefix(12)))"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
                 if let savedAt = ev.savedAt {
                     let freshness = ev.age == .stale ? String(localized: "ev.catalog.stale") : String(localized: "ev.catalog.current_snapshot")
                     Text(String(localized: "ev.catalog.saved_status", defaultValue: "Saved \(AnpWeekText.age(since: savedAt)) · \(freshness)"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(ev.age == .stale ? Color.orange : Color.secondary)
                 }
                 Text(String(localized: "ev.catalog.license", defaultValue: "Source: \(snapshot.license). Reference data only. Live availability is unknown."))
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             } else {
                 Text(String(localized: "ev.catalog.empty"))
-                    .font(.subheadline)
+                    .font(.bodyMedium)
             }
             if let progress = ev.refreshProgress {
                 HStack {
@@ -132,21 +121,21 @@ struct EvCatalogStatusView: View {
                         ProgressView()
                     }
                     Text(String(localized: "ev.catalog.page", defaultValue: "Page \(progress.pages.formatted())"))
-                        .font(.caption)
+                        .font(.bodySmall)
                     Button(String(localized: "android.ev_cancel")) { ev.cancelRefresh() }
-                        .font(.caption)
+                        .font(.bodySmall)
                 }
             } else {
                 Button {
                     ev.refresh()
                 } label: {
-                    Label(String(localized: "android.charging_explore_refresh"), systemImage: "arrow.clockwise")
+                    Text(String(localized: "android.charging_explore_refresh"))
                 }
             }
             if let message = ev.errorMessage {
                 Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(.bodySmall)
+                    .foregroundStyle(AbastevoTheme.errorRed)
             }
         }
     }
@@ -161,11 +150,11 @@ struct EvPlaceRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(place.displayName)
-                    .font(.headline)
+                    .font(.titleMedium)
                 Spacer()
                 if let power = place.maxPowerW {
                     Text(EvText.power(power))
-                        .font(.caption.bold())
+                        .font(.labelMedium)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(AbastevoTheme.accentLight.opacity(0.16))
@@ -174,25 +163,25 @@ struct EvPlaceRow: View {
             }
             if let operatorName = place.operatorName {
                 Text(operatorName)
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             if let address = place.addressLine {
                 Text(address)
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 8) {
                 Text(place.connectors.isEmpty ? String(localized: "android.charging_explore_no_groups") : place.connectors.map(\.label).joined(separator: ", "))
-                    .font(.caption)
+                    .font(.bodySmall)
                 if let near, let coordinate = place.coordinate {
                     Text(EvText.distance(ChargingRules.distanceMeters(near, coordinate)))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
                 if place.coordinate == nil {
                     Text(String(localized: "ev.site.unverified_location"))
-                        .font(.caption2)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -211,29 +200,30 @@ struct EvCompatibilityBadge: View {
         switch verdict {
         case .compatible:
             Label(String(localized: "android.charging_explore_compatible"), systemImage: "checkmark.circle")
-                .font(.caption2)
+                .font(.bodySmall)
                 .foregroundStyle(AbastevoTheme.accentLight)
         case .unknown:
             Label(String(localized: "android.charging_explore_unknown_compat"), systemImage: "questionmark.circle")
-                .font(.caption2)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
         case .incompatible:
             Label(String(localized: "android.charging_explore_incompatible"), systemImage: "xmark.circle")
-                .font(.caption2)
-                .foregroundStyle(.orange)
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.errorRed)
         }
     }
 }
 
 struct EvPlaceDetailView: View {
+    let app: AppStateViewModel
     let place: ChargingPlace
     let snapshot: EvCatalogSnapshot?
     let vehicleConnector: ChargingConnector?
 
     var body: some View {
-        List {
-            Section {
-                Text(place.displayName).font(.title3.bold())
+        CardPage {
+            PageSection {
+                Text(place.displayName).font(.titleLarge)
                 if let operatorName = place.operatorName {
                     Text(String(localized: "android.charging_place_operator", defaultValue: "Operator · \(operatorName)"))
                 }
@@ -241,14 +231,14 @@ struct EvPlaceDetailView: View {
                     Text(address).foregroundStyle(.secondary)
                 }
                 Text(place.publicAccess == .publicAccess ? String(localized: "ev.site.public_access") : String(localized: "android.ev_access_unknown"))
-                    .font(.caption)
+                    .font(.bodySmall)
                 if place.confirmedByTwoSources {
                     Label(String(localized: "android.charging_place_two_sources"), systemImage: "checkmark.seal")
-                        .font(.caption)
+                        .font(.bodySmall)
                 }
                 if let coordinate = place.coordinate {
                     Text(String(localized: "ev.site.coordinates", defaultValue: "Verified coordinates: \(EvText.coordinate(coordinate))"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                     Button(String(localized: "map.route.open_apple_maps")) {
                         let item = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)))
@@ -257,26 +247,30 @@ struct EvPlaceDetailView: View {
                     }
                 } else {
                     Text(String(localized: "ev.site.unverified_location_details"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
             }
-            Section(String(localized: "ev.site.connector_counts", defaultValue: "Connectors (groups: \(place.groups.count.formatted()) · reported points: \(place.reportedPoints.formatted()))")) {
+            NavigationLink(String(localized: "android.charging_place_report_status")) {
+                ChargingCommunityView(app: app, place: place)
+            }
+            .buttonStyle(.abastevoWideFilled)
+            PageSection(String(localized: "ev.site.connector_counts", defaultValue: "Connectors (groups: \(place.groups.count.formatted()) · reported points: \(place.reportedPoints.formatted()))")) {
                 if place.groups.isEmpty {
                     Text(String(localized: "android.charging_explore_no_groups")).foregroundStyle(.secondary)
                 }
                 ForEach(place.groups) { group in
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(group.connector.label) · \(EvText.current(group.current))")
-                            .font(.subheadline.bold())
+                            .font(.titleSmall)
                         Text(group.powerW.map(EvText.power) ?? String(localized: "ev.site.power_unknown"))
-                            .font(.caption)
+                            .font(.bodySmall)
                         if let quantity = group.reportedQuantity {
-                            Text(String(localized: "ev.site.quantity", defaultValue: "Reported quantity: \(quantity.formatted())")).font(.caption2)
+                            Text(String(localized: "ev.site.quantity", defaultValue: "Reported quantity: \(quantity.formatted())")).font(.bodySmall)
                         }
                         if group.connector == .unknown {
                             Text(String(localized: "ev.site.source_code", defaultValue: "Source code: \(group.rawConnectorCode)"))
-                                .font(.caption2)
+                                .font(.bodySmall)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -285,40 +279,42 @@ struct EvPlaceDetailView: View {
                     EvCompatibilityBadge(verdict: ChargingRules.assess(vehicleConnector: vehicleConnector, groups: place.groups))
                 }
             }
-            Section(String(localized: "ev.site.sources")) {
+            PageSection(String(localized: "ev.site.sources")) {
                 ForEach(Array(place.sources.enumerated()), id: \.offset) { _, source in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(source.source) · \(source.externalId)").font(.caption.bold())
-                        Text(source.attribution).font(.caption2)
-                        Text(source.license).font(.caption2).foregroundStyle(.secondary)
+                        Text("\(source.source) · \(source.externalId)").font(.labelMedium)
+                        Text(source.attribution).font(.bodySmall)
+                        Text(source.license).font(.bodySmall).foregroundStyle(.secondary)
                     }
                 }
                 if let snapshot {
                     Text(String(localized: "ev.site.snapshot", defaultValue: "Catalog \(snapshot.profile), revision \(String(snapshot.sourceRevision.prefix(12))), saved \(AnpWeekText.age(since: Date(timeIntervalSince1970: TimeInterval(snapshot.savedAtEpochSeconds))))."))
-                        .font(.caption2)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
                 Text(String(localized: "android.ev_operation_unknown"))
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(String(localized: "ev.site.title"))
+        .pageTitle(String(localized: "ev.site.title"))
     }
 }
 
 /// Map pin detail sheet.
 struct EvPlaceDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
+    let app: AppStateViewModel
     let place: ChargingPlace
     let snapshot: EvCatalogSnapshot?
 
     var body: some View {
         NavigationStack {
-            EvPlaceDetailView(place: place, snapshot: snapshot, vehicleConnector: nil)
+            EvPlaceDetailView(app: app, place: place, snapshot: snapshot, vehicleConnector: nil)
+                .environment(\.isRootPage, true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.feed_close")) { dismiss() }
+                        PageBackButton { dismiss() }
                     }
                 }
         }
@@ -423,10 +419,10 @@ public struct EvTripPlannerSheetView: View {
     public var body: some View {
         NavigationStack {
             EvPlannerContent(app: viewModel, ev: viewModel.evCatalog)
-                .navigationTitle(String(localized: "ev.trip.title"))
+                .rootPageTitle(String(localized: "ev.trip.title"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.feed_close")) { dismiss() }
+                        PageBackButton { dismiss() }
                     }
                 }
         }
@@ -452,6 +448,7 @@ struct EvPlannerContent: View {
     @State private var plan: EvTripPlan?
     @State private var lastInput: EvTripInput?
     @State private var message: String?
+    @State private var savedMessage: String?
     @State private var planTask: Task<Void, Never>?
 
     private var electricVehicles: [VehicleRecord] {
@@ -463,55 +460,47 @@ struct EvPlannerContent: View {
     }
 
     var body: some View {
-        List {
-            Section(String(localized: "android.enterprise_assets_kind_vehicle")) {
+        CardPage {
+            PageSection(String(localized: "android.enterprise_assets_kind_vehicle")) {
                 if electricVehicles.isEmpty {
-                    TextField(String(localized: "ev.trip.battery_kwh"), text: $manualBatteryText)
+                    FormField(String(localized: "ev.trip.battery_kwh"), text: $manualBatteryText)
                         .decimalKeyboard()
                     Text(String(localized: "ev.trip.register_vehicle"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 } else {
-                    Picker(String(localized: "android.enterprise_assets_kind_vehicle"), selection: $vehicleId) {
+                    CardPicker(String(localized: "android.enterprise_assets_kind_vehicle"), selection: $vehicleId) {
                         ForEach(electricVehicles) { vehicle in
                             Text(vehicle.name).tag(vehicle.id)
                         }
                     }
                     if let vehicle = selectedVehicle {
                         Text(String(localized: "ev.trip.battery_value", defaultValue: "Usable battery: \(EvText.energy(vehicle.batteryCapacityWh))"))
-                            .font(.caption)
+                            .font(.bodySmall)
                         if vehicle.propulsion == .plugInHybrid {
-                            TextField(String(localized: "android.ev_phev_share"), text: $phevShareText)
+                            FormField(String(localized: "android.ev_phev_share"), text: $phevShareText)
                                 .decimalKeyboard()
                         }
                     }
                 }
-                Picker(String(localized: "ev.trip.connector"), selection: $connectorRaw) {
+                CardPicker(String(localized: "ev.trip.connector"), selection: $connectorRaw) {
                     ForEach(ChargingConnector.vehicleChoices) { connector in
                         Text(connector.label).tag(connector.rawValue)
                     }
                 }
             }
-            Section(String(localized: "ev.trip.energy")) {
-                LabeledContent(String(localized: "android.ev_soc")) {
-                    TextField("30", text: $socText).decimalKeyboard().multilineTextAlignment(.trailing)
-                }
-                LabeledContent(String(localized: "android.ev_reserve")) {
-                    TextField("10", text: $reserveText).decimalKeyboard().multilineTextAlignment(.trailing)
-                }
-                LabeledContent(String(localized: "android.ev_target")) {
-                    TextField("80", text: $targetText).decimalKeyboard().multilineTextAlignment(.trailing)
-                }
-                LabeledContent(String(localized: "android.ev_consumption")) {
-                    TextField("180", text: $consumptionText).decimalKeyboard().multilineTextAlignment(.trailing)
-                }
+            PageSection(String(localized: "ev.trip.energy")) {
+                FormField(String(localized: "android.ev_soc"), text: $socText).decimalKeyboard()
+                FormField(String(localized: "android.ev_reserve"), text: $reserveText).decimalKeyboard()
+                FormField(String(localized: "android.ev_target"), text: $targetText).decimalKeyboard()
+                FormField(String(localized: "android.ev_consumption"), text: $consumptionText).decimalKeyboard()
             }
-            Section(String(localized: "ev.trip.route")) {
+            PageSection(String(localized: "ev.trip.route")) {
                 Toggle(String(localized: "ev.trip.from_current"), isOn: $useCurrentLocation)
                 if !useCurrentLocation {
-                    TextField(String(localized: "ev.trip.origin"), text: $originText)
+                    FormField(String(localized: "ev.trip.origin"), text: $originText)
                 }
-                TextField(String(localized: "ev.trip.destination"), text: $destinationText)
+                FormField(String(localized: "ev.trip.destination"), text: $destinationText)
                 if isPlanning {
                     HStack {
                         ProgressView()
@@ -521,25 +510,24 @@ struct EvPlannerContent: View {
                     }
                 } else {
                     Button(String(localized: "android.ev_plan")) { startPlan(failures: []) }
+                        .buttonStyle(.abastevoWideFilled)
                         .disabled(destinationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 if ev.snapshot == nil {
                     Text(String(localized: "ev.trip.download_catalog"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
                 if let message {
-                    Text(message).font(.caption).foregroundStyle(.orange)
+                    Text(message).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
                 }
             }
             if let plan {
                 planSections(plan)
             }
-            Section {
-                Text(String(localized: "ev.trip.assumptions"))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+            Text(String(localized: "ev.trip.assumptions"))
+                .font(.bodySmall)
+                .foregroundStyle(.secondary)
         }
         .onAppear {
             ev.loadIfNeeded()
@@ -550,7 +538,7 @@ struct EvPlannerContent: View {
 
     @ViewBuilder
     private func planSections(_ plan: EvTripPlan) -> some View {
-        Section(String(localized: "ev.trip.result", defaultValue: "Result: \(EvText.status(plan.status))")) {
+        PageSection(String(localized: "ev.trip.result", defaultValue: "Result: \(EvText.status(plan.status))")) {
             if let distance = plan.mainRoute?.road.distanceMeters {
                 Text(String(localized: "ev.trip.distance", defaultValue: "Road distance: \(EvText.distance(Double(distance)))"))
             }
@@ -559,31 +547,33 @@ struct EvPlannerContent: View {
             }
             if let arrival = plan.arrivalSocBp?.value {
                 Text(String(localized: "ev.trip.arrival", defaultValue: "Estimated arrival charge: \(EvText.percent(arrival))"))
-                    .font(.headline)
+                    .font(.titleMedium)
             }
             Text(String(localized: "ev.trip.search_counts", defaultValue: "Stops: \(plan.stops.count.formatted()) · chargers checked: \(plan.candidateCount.formatted()) · route requests: \(plan.routeCalls.formatted())"))
-                .font(.caption)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             if plan.scope == .electricPortionOnly {
                 Text(String(localized: "ev.trip.electric_share"))
-                    .font(.caption2)
+                    .font(.bodySmall)
             }
+            Button(String(localized: "android.ev_save"), action: savePlan).buttonStyle(.abastevoWideOutlined)
+            if let savedMessage { Text(savedMessage).font(.bodySmall) }
         }
         if !plan.stops.isEmpty {
-            Section(String(localized: "ev.trip.suggested_stops")) {
+            PageSection(String(localized: "ev.trip.suggested_stops")) {
                 ForEach(Array(plan.stops.enumerated()), id: \.offset) { index, stop in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\((index + 1).formatted()). \(stop.candidate.siteName)").font(.headline)
+                        Text("\((index + 1).formatted()). \(stop.candidate.siteName)").font(.titleMedium)
                         Text("\(stop.candidate.connector.label) · \(stop.candidate.powerW.map(EvText.power) ?? String(localized: "ev.site.power_unknown"))")
-                            .font(.caption)
+                            .font(.bodySmall)
                         Text(String(localized: "ev.trip.stop_charge", defaultValue: "Arrive at \(EvText.percent(stop.arrivalSocBp)) · charge \(EvText.energy(stop.chargeEnergyWh)) to \(EvText.percent(stop.targetSocBp))"))
-                            .font(.caption)
+                            .font(.bodySmall)
                         if let seconds = stop.minimumChargeSeconds.value {
-                            Text(String(localized: "android.ev_charge_time", defaultValue: "Minimum charge time: \(EvText.duration(seconds))")).font(.caption)
+                            Text(String(localized: "android.ev_charge_time", defaultValue: "Minimum charge time: \(EvText.duration(seconds))")).font(.bodySmall)
                         }
                         if let alternative = stop.alternative {
                             Text(String(localized: "android.ev_alternative", defaultValue: "Alternative from failure: \(alternative.candidate.siteName)"))
-                                .font(.caption2)
+                                .font(.bodySmall)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -593,9 +583,9 @@ struct EvPlannerContent: View {
         }
         let codes = uniqueCodes(plan.issues)
         if !codes.isEmpty {
-            Section(String(localized: "ev.trip.warnings")) {
+            PageSection(String(localized: "ev.trip.warnings")) {
                 ForEach(codes, id: \.self) { code in
-                    Text(EvText.issue(code)).font(.caption)
+                    Text(EvText.issue(code)).font(.bodySmall)
                 }
             }
         }
@@ -641,6 +631,7 @@ struct EvPlannerContent: View {
         let destinationQuery = destinationText
         let originQuery = useCurrentLocation ? nil : originText
         message = nil
+        savedMessage = nil
         plan = nil
         isPlanning = true
         planTask?.cancel()
@@ -688,6 +679,20 @@ struct EvPlannerContent: View {
             let result = await EvTripPlanner(router: MapKitEvRouter()).plan(next, candidates: source)
             guard !Task.isCancelled else { return }
             plan = result
+        }
+    }
+
+    /// Keeps the origin and the destination with the saved plans. The charging stops are planned again at departure.
+    private func savePlan() {
+        guard let input = lastInput else { return }
+        do {
+            try app.saveRoutePlan(
+                name: String("\(input.origin.label.prefix(80)) - \(input.destination.label.prefix(40))".prefix(120)),
+                points: [input.origin, input.destination], roads: NavigationRoadChoices()
+            )
+            savedMessage = String(localized: "android.ev_saved")
+        } catch {
+            savedMessage = (error as? SavedMapError ?? .localStorage).savedMessage
         }
     }
 

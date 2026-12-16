@@ -399,6 +399,10 @@ public enum CommunityWire {
                 object["region_municipality_ibge"] = NSNumber(value: code)
             }
         }
+        if let fuel = draft.topicFuel.flatMap(ForumFuelProduct.init) { object["fuel_product"] = fuel.rawValue }
+        if let alias = draft.publicAlias?.trimmingCharacters(in: .whitespacesAndNewlines), !alias.isEmpty {
+            object["public_alias"] = alias
+        }
         return DeviceIdentityWire.encode(object)
     }
 
@@ -493,14 +497,14 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
     public let transport: SignedRequestTransport
     private let exchange: SignedHttpExchange
     private let sessions: SignedSessionSource
-    private let photoBytes: @Sendable (String) -> Data?
+    private let photoBytes: @Sendable (String) throws -> Data?
     private let nowMillis: @Sendable () -> Int64
 
     public init(
         transport: SignedRequestTransport,
         exchange: SignedHttpExchange,
         sessions: SignedSessionSource,
-        photoBytes: @escaping @Sendable (String) -> Data?,
+        photoBytes: @escaping @Sendable (String) throws -> Data?,
         nowMillis: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
     ) {
         self.transport = transport
@@ -563,7 +567,9 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
 
     // MARK: Price observations and evidence
 
-    public func authorizePhotoCapture(stationId: String, clientCaptureId: String) async throws -> PhotoCaptureGrant {
+    public func authorizePhotoCapture(
+        stationId: String, clientCaptureId: String, expectedOwnerScope: String
+    ) async throws -> PhotoCaptureGrant {
         guard let body = CommunityWire.photoCaptureBody(clientCaptureId: clientCaptureId, stationId: stationId) else {
             throw CommunityWriteError.invalid("photo.capture-invalid")
         }
@@ -571,7 +577,8 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
             method: "POST",
             path: CommunityWire.photoCapturesPath,
             body: body,
-            idempotencyKey: clientCaptureId
+            idempotencyKey: clientCaptureId,
+            expectedOwnerScope: expectedOwnerScope
         )
         guard let grant = CommunityWire.decodePhotoCaptureGrant(response.body, stationId: stationId, nowMillis: nowMillis()) else {
             throw CommunityWriteError.invalidReceipt
@@ -596,7 +603,7 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
                 return progress
             }
         }
-        guard let bytes = photoBytes(photo.photoId) else { throw CommunityWriteError.photoExpired }
+        guard let bytes = try photoBytes(photo.photoId) else { throw CommunityWriteError.photoExpired }
         guard PortablePhoto.fitsWireCap(Int64(bytes.count)) else {
             throw CommunityWriteError.invalid("contribution.photo-size")
         }

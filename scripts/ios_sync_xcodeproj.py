@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 IOS_ROOT = ROOT / "iosApp"
 PROJECT = IOS_ROOT / "AnpFuel.xcodeproj" / "project.pbxproj"
-FOLDERS = ("Sources/AnpFuelCore", "Sources/AnpFuelShell", "Tests/AnpFuelCoreTests")
+FOLDERS = ("Sources/AnpFuelCore", "Sources/AnpFuelShell", "Tests/AnpFuelCoreTests", "Tests/AnpFuelUITests")
 RESOURCE_FOLDERS = (
     ("App", "App", "AnpFuel"),
     ("Sources/AnpFuelCore", "Sources/AnpFuelCore", "AnpFuelCore"),

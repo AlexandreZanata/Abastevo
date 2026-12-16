@@ -242,13 +242,6 @@ final class DomainAndFeaturesTests: XCTestCase {
         XCTAssertFalse(ForumSafeLinks.isAllowedHttpsLink("javascript:alert(1)"))
     }
 
-    func testArcadeGameStepAdvancesAndDetectsFuelDrain() {
-        var state = ArcadeState(fuelPercent: 1.0)
-        state.step(kind: .fuelRun, tick: 1)
-        state.step(kind: .fuelRun, tick: 2)
-        XCTAssertTrue(state.isGameOver)
-    }
-
     func testLegacySampleEnterpriseDataIsDiscardedWithoutLosingUserPreferences() throws {
         let encoder = JSONEncoder()
         let original = PersistedAppSnapshot(termsAccepted: true, localeCode: "es")
@@ -289,5 +282,84 @@ final class DomainAndFeaturesTests: XCTestCase {
         )
         XCTAssertEqual(valid.distanceKm, 23)
         XCTAssertEqual(valid.netEarningsCentavos, -100)
+    }
+}
+
+extension DomainAndFeaturesTests {
+    private var termsNow: Int64 { 1_800_000_000_000 }
+
+    func testFirstUseRequiresExplicitAcceptanceOfBothPublishedDocuments() throws {
+        XCTAssertEqual(TermsAcceptance.currentTerms, "2026-11")
+        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.0")
+        #if SWIFT_PACKAGE
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        let terms = try String(contentsOf: root.appendingPathComponent("landing/static/termos/index.html"), encoding: .utf8)
+        let privacy = try String(contentsOf: root.appendingPathComponent("landing/static/privacidade/index.html"), encoding: .utf8)
+        XCTAssertTrue(terms.contains("Última atualização:</strong> Novembro de 2026."))
+        XCTAssertTrue(privacy.contains("Versão \(TermsAcceptance.currentPrivacy)</strong>"))
+        #endif
+        XCTAssertNil(TermsAcceptance.record(ticked: false, nowMillis: termsNow))
+        XCTAssertNil(TermsAcceptance.record(ticked: true, nowMillis: 0))
+        let accepted = try XCTUnwrap(TermsAcceptance.record(ticked: true, nowMillis: termsNow))
+        XCTAssertEqual(accepted.acceptedAtMillis, termsNow)
+        XCTAssertTrue(accepted.isCurrent(nowMillis: termsNow - 600_000))
+        XCTAssertFalse(accepted.isCurrent(nowMillis: termsNow - 600_001))
+        XCTAssertTrue(accepted.isCurrent(nowMillis: Int64.max))
+    }
+
+    func testTermsReadRejectsPartialForeignAndCorruptRecords() throws {
+        for invalid in [
+            "{}", "not JSON", String(repeating: "x", count: 513),
+            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":false}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":1.0}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":0}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":1,"extra":1}"#,
+            #"{"terms_version":" ","privacy_version":"1.0","accepted_at":1}"#,
+            #"{"terms_version":"2026-11","privacy_version":"","accepted_at":1}"#
+        ] {
+            XCTAssertNil(TermsAcceptance.decode(Data(invalid.utf8)))
+        }
+        for (terms, privacy) in [("2026-10", "1.0"), ("2026-11", "0.9")] {
+            let old = Data(#"{"terms_version":"\#(terms)","privacy_version":"\#(privacy)","accepted_at":100}"#.utf8)
+            let record = try XCTUnwrap(TermsAcceptance.decode(old))
+            XCTAssertFalse(record.isCurrent(nowMillis: termsNow))
+            XCTAssertTrue(record.documentsChanged)
+        }
+    }
+
+    func testLegacyFlagNeverInventsConsentAndRevocationPreservesSnapshot() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = IosLocalStore(directory: directory)
+        let previous = PersistedAppSnapshot(termsAccepted: true, localeCode: "es")
+        try store.saveChecked(previous)
+        let legacy = directory.appendingPathComponent("abastevo-state-v3.json")
+        let bytes = try Data(contentsOf: legacy)
+        XCTAssertNil(store.readTerms())
+        XCTAssertNil(store.acceptTerms(ticked: false, nowMillis: termsNow))
+        XCTAssertNil(store.readTerms())
+        let record = try XCTUnwrap(store.acceptTerms(ticked: true, nowMillis: termsNow))
+        let next = IosLocalStore(directory: directory)
+        XCTAssertEqual(next.readTerms(), record)
+        let payload = try Data(contentsOf: directory.appendingPathComponent("terms-acceptance-v1.json"))
+        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: payload) as? [String: Any])
+        XCTAssertEqual(Set(fields.keys), ["terms_version", "privacy_version", "accepted_at"])
+        XCTAssertTrue(next.revokeTerms())
+        XCTAssertNil(next.readTerms())
+        XCTAssertEqual(try Data(contentsOf: legacy), bytes)
+        XCTAssertEqual(next.load().localeCode, "es")
+    }
+
+    func testTermsStorageFailureCannotOpenTheGateOrRemoveAnUnrelatedDirectory() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = IosLocalStore(directory: directory)
+        let blocked = directory.appendingPathComponent("terms-acceptance-v1.json")
+        try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: true)
+        XCTAssertNil(store.acceptTerms(ticked: true, nowMillis: termsNow))
+        XCTAssertNil(store.readTerms())
+        XCTAssertFalse(store.revokeTerms())
+        XCTAssertTrue(FileManager.default.fileExists(atPath: blocked.path))
     }
 }

@@ -207,3 +207,189 @@ extension CommunityWriteClient {
         )
     }
 }
+
+/// Private Directory corrections (B-BR-COR-01..08). Only the three Android inputs
+/// are editable. Other recognized fields can appear in the owner's history.
+public struct StationCorrection: Equatable, Identifiable, Sendable {
+    public enum Field: String, Decodable, Sendable {
+        case displayName = "display_name"
+        case address, location, brand
+        case operatingStatus = "operating_status"
+    }
+
+    public enum Status: String, Sendable {
+        case pending, accepted, rejected, expired, cancelled, superseded, frozen, unknown
+        case autoVerified = "auto_verified"
+
+        public var isOpen: Bool { self == .pending || self == .autoVerified }
+    }
+
+    public struct Submission: Sendable {
+        public let stationId: String
+        public let operationId: String
+        public let field: Field
+        let value: [String: String]
+        let scope: AccountDataExportScope
+
+        public static func allowsAddress(_ municipalityCode: String, _ state: BrazilianState?) -> Bool {
+            state != nil && municipalityCode.utf8.count == 7 && municipalityCode.utf8.allSatisfy { (48...57).contains($0) }
+        }
+
+        public init?(
+            stationId: String, field: Field, input: String, municipalityCode: String, state: BrazilianState?,
+            operationId: String, scope: AccountDataExportScope
+        ) {
+            guard CommunityWire.isUuid(stationId), CommunityWire.isUuid(operationId) else { return nil }
+            let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+            if field != .operatingStatus {
+                guard (1...160).contains(text.unicodeScalars.count),
+                      !text.unicodeScalars.contains(where: {
+                          $0.properties.generalCategory == .control || $0 == "\u{FFFD}" || $0 == "<" || $0 == ">"
+                      }) else { return nil }
+            }
+            switch field {
+            case .displayName:
+                value = ["value": text]
+            case .address:
+                guard Self.allowsAddress(municipalityCode, state), let state else { return nil }
+                value = ["street": text, "municipality_code": municipalityCode, "state": state.rawValue]
+            case .operatingStatus:
+                value = ["status": "permanently_closed"]
+            case .location, .brand:
+                return nil
+            }
+            self.stationId = stationId.lowercased()
+            self.operationId = operationId
+            self.field = field
+            self.scope = scope
+        }
+    }
+
+    public let id: String
+    public let stationId: String
+    public let field: Field
+    public fileprivate(set) var status: Status
+    public let createdAt: Date
+    public let decidedAt: Date?
+    public var canCancel: Bool { status == .pending }
+    fileprivate let operationId: String
+    fileprivate let scope: AccountDataExportScope
+
+    fileprivate struct Row: Decodable {
+        let id: String
+        let stationId: String
+        let field: Field
+        let status: String
+        let clientSubmissionId: String
+        let createdAt: String
+        let decidedAt: String?
+    }
+
+    fileprivate init(_ row: Row, scope: AccountDataExportScope) throws {
+        let decision = row.decidedAt.flatMap(AbastevoHttpClient.readIsoDate)
+        let state = Status(rawValue: row.status) ?? .unknown
+        guard CommunityWire.isUuid(row.id), CommunityWire.isUuid(row.stationId),
+              (1...128).contains(row.clientSubmissionId.unicodeScalars.count),
+              !row.status.isEmpty, let created = AbastevoHttpClient.readIsoDate(row.createdAt),
+              row.decidedAt == nil || decision != nil,
+              decision.map({ $0 >= created && !state.isOpen }) ?? true else {
+            throw CommunityWriteError.invalidReceipt
+        }
+        self.id = row.id.lowercased()
+        self.stationId = row.stationId.lowercased()
+        self.operationId = row.clientSubmissionId
+        self.field = row.field
+        self.status = state
+        self.createdAt = created
+        self.decidedAt = decision
+        self.scope = scope
+    }
+
+    static func decode(
+        _ data: Data, scope: AccountDataExportScope, stationId: String, operationId: String, field: Field
+    ) throws -> Self {
+        let raw = try AbastevoHttpClient.publicDecoder().decode(Row.self, from: data)
+        let result = try Self(raw, scope: scope)
+        guard result.stationId == stationId, result.operationId == operationId, result.field == field else {
+            throw CommunityWriteError.invalidReceipt
+        }
+        return result
+    }
+}
+
+extension CommunityWriteClient {
+    public func submitStationCorrection(_ proposal: StationCorrection.Submission) async throws -> StationCorrection {
+        let response = try await correctionRequest(
+            path: "/v1/stations/\(proposal.stationId)/corrections", scope: proposal.scope,
+            mutationId: proposal.operationId, fields: [
+                "client_submission_id": proposal.operationId, "field": proposal.field.rawValue,
+                "proposed_value": proposal.value
+            ]
+        )
+        guard response.status == 200 || response.status == 201 else { throw CommunityWriteError.invalidReceipt }
+        let receipt = try StationCorrection.decode(
+            response.body, scope: proposal.scope, stationId: proposal.stationId, operationId: proposal.operationId, field: proposal.field
+        )
+        guard receipt.status != .unknown else { throw CommunityWriteError.invalidReceipt }
+        return receipt
+    }
+
+    public func stationCorrections(stationId: String, scope: AccountDataExportScope) async throws -> [StationCorrection] {
+        struct Page: Decodable { let items: [StationCorrection.Row] }
+        guard CommunityWire.isUuid(stationId) else { throw CommunityWriteError.invalidReceipt }
+        let response = try await correctionRequest(path: "/v1/stations/corrections/mine", scope: scope)
+        guard response.status == 200 else { throw CommunityWriteError.invalidReceipt }
+        let rows = try AbastevoHttpClient.publicDecoder().decode(Page.self, from: response.body).items
+        guard rows.count <= StationIntakeWire.maxOwnerItems else { throw CommunityWriteError.invalidReceipt }
+        let receipts = try rows.map { try StationCorrection($0, scope: scope) }
+        guard Set(receipts.map(\.id)).count == receipts.count,
+              Set(receipts.map(\.operationId)).count == receipts.count else { throw CommunityWriteError.invalidReceipt }
+        return receipts.filter { $0.stationId == stationId.lowercased() }
+    }
+
+    public func stationCorrectionStatus(_ item: StationCorrection, scope: AccountDataExportScope) async throws -> StationCorrection {
+        guard item.scope == scope else { throw CommunityWriteError.invalidReceipt }
+        let response = try await correctionRequest(path: "/v1/stations/corrections/\(item.id)/status", scope: scope)
+        let updated = try StationCorrection.decode(
+            response.body, scope: scope, stationId: item.stationId, operationId: item.operationId, field: item.field
+        )
+        guard response.status == 200, updated.id == item.id else { throw CommunityWriteError.invalidReceipt }
+        return updated
+    }
+
+    public func cancelStationCorrection(_ item: StationCorrection, scope: AccountDataExportScope) async throws -> StationCorrection {
+        struct Result: Decodable { let status: String }
+        guard item.scope == scope, item.canCancel else { throw CommunityWriteError.invalidReceipt }
+        let response = try await correctionRequest(
+            path: "/v1/stations/corrections/\(item.id)/cancel", scope: scope,
+            mutationId: "cancel:" + item.id
+        )
+        let result = try AbastevoHttpClient.publicDecoder().decode(Result.self, from: response.body)
+        guard response.status == 200, result.status == "cancelled" else { throw CommunityWriteError.invalidReceipt }
+        var updated = item
+        updated.status = .cancelled
+        return updated
+    }
+
+    private func correctionRequest(
+        path: String, scope: AccountDataExportScope, mutationId: String? = nil, fields: [String: Any] = [:]
+    ) async throws -> SignedHttpResponse {
+        guard scope.origin == transport.origin else { throw SignedTransportError.sessionRequired }
+        let session = try await ownerSession(expectedScope: scope.ownerScope, expectedFamilyId: scope.sessionFamilyId)
+        var payload = fields
+        payload["family_id"] = session.familyId
+        payload["access_token"] = session.accessToken
+        guard let body = DeviceIdentityWire.encode(payload), body.count <= 16 * 1024 else {
+            throw SignedTransportError.invalidRequest
+        }
+        if let mutationId {
+            return try await transport.signedRequest(
+                method: "POST", path: path, body: body, idempotencyKey: mutationId,
+                expectedOwnerScope: scope.ownerScope, expectedSessionFamilyId: scope.sessionFamilyId
+            )
+        }
+        return try await transport.plainPost(
+            path: path, body: body, expectedOwnerScope: scope.ownerScope, expectedSessionFamilyId: scope.sessionFamilyId
+        )
+    }
+}

@@ -3,22 +3,72 @@ import CoreLocation
 import MapKit
 import SwiftUI
 
+/// Roads the driver or the company asked to avoid. MapKit offers these two; it has no choice for ferries or unpaved roads.
+struct NavigationRoadChoices: Equatable {
+    var avoidsTolls = false
+    var avoidsMotorways = false
+
+    /// The names a saved route plan and its file use.
+    var names: Set<String> {
+        var names: Set<String> = []
+        if avoidsTolls { names.insert("TOLL") }
+        if avoidsMotorways { names.insert("MOTORWAY") }
+        return names
+    }
+}
+
 public struct NavigationDestination: Identifiable {
     public let id = UUID()
     public let title: String
     public let latitude: Double
     public let longitude: Double
     let allowsWaze: Bool
+    let approximateEntrance: Bool
+    let roads: NavigationRoadChoices
+    /// A company trip never leaves for another maps app (B-BR-EMP-535).
+    let staysInApp: Bool
+    /// A saved route brings its own start and stops; nil starts from the current position.
+    let origin: EvRoutePoint?
+    let stops: [EvRoutePoint]
+    /// The saved route also asked to avoid ferries or unpaved roads.
+    let asksForUnsupportedRoads: Bool
 
     public init(title: String, latitude: Double, longitude: Double) {
         self.init(title: title, latitude: latitude, longitude: longitude, allowsWaze: false)
     }
 
-    init(title: String, latitude: Double, longitude: Double, allowsWaze: Bool) {
+    init(
+        title: String, latitude: Double, longitude: Double, allowsWaze: Bool, approximateEntrance: Bool = false,
+        roads: NavigationRoadChoices = NavigationRoadChoices(), staysInApp: Bool = false,
+        origin: EvRoutePoint? = nil, stops: [EvRoutePoint] = [], asksForUnsupportedRoads: Bool = false
+    ) {
         self.title = title
         self.latitude = latitude
         self.longitude = longitude
         self.allowsWaze = allowsWaze
+        self.approximateEntrance = approximateEntrance
+        self.roads = roads
+        self.staysInApp = staysInApp
+        self.origin = origin
+        self.stops = stops
+        self.asksForUnsupportedRoads = asksForUnsupportedRoads
+    }
+
+    /// A saved plan opens as a new route: only its points and roads to avoid were kept.
+    init?(plan: SavedMapTrip) {
+        guard plan.kind == .routePlan, let first = plan.points.first?.point, let last = plan.points.last?.point else { return nil }
+        self.init(
+            title: plan.name, latitude: last.latitude, longitude: last.longitude, allowsWaze: false,
+            roads: NavigationRoadChoices(avoidsTolls: plan.avoid.contains("TOLL"), avoidsMotorways: plan.avoid.contains("MOTORWAY")),
+            origin: Self.labelled(first), stops: plan.points.dropFirst().dropLast().map { Self.labelled($0.point) },
+            asksForUnsupportedRoads: !plan.avoid.isDisjoint(with: ["FERRY", "UNPAVED"])
+        )
+    }
+
+    /// A point without a name shows its coordinates.
+    static func labelled(_ point: SavedGeoPoint) -> EvRoutePoint {
+        EvRoutePoint(latitude: point.latitude, longitude: point.longitude,
+                     label: String(format: "%.5f, %.5f", point.latitude, point.longitude))
     }
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
@@ -35,7 +85,10 @@ final class NavigationCoordinator: ObservableObject {
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var destination: NavigationDestination?
-    @Published private(set) var mapRoute: MKRoute?
+    @Published private(set) var roads = NavigationRoadChoices()
+    @Published private(set) var stops: [EvRoutePoint] = []
+    /// One MapKit route for each stretch between two points.
+    @Published private(set) var legs: [MKRoute] = []
     @Published private(set) var routeRevision = UUID()
     @Published private(set) var progress: NavigationGuidanceProgress?
     @Published private(set) var currentPosition: CLLocationCoordinate2D?
@@ -52,8 +105,20 @@ final class NavigationCoordinator: ObservableObject {
     private var timer: Task<Void, Never>?
     private var ownerFence = UUID()
 
+    static let maximumStops = 100
+
     init(location: ActiveNavigationLocation) {
         self.location = location
+    }
+
+    /// Where the calculated route starts, or nil before there is one.
+    var origin: EvRoutePoint? { routed?.input.origin }
+    var distance: Double { routed?.distanceMeters ?? 0 }
+    var travelTime: TimeInterval { routed?.expectedTravelTime ?? 0 }
+
+    var routeRect: MKMapRect? {
+        guard let first = legs.first else { return nil }
+        return legs.dropFirst().reduce(first.polyline.boundingMapRect) { $0.union($1.polyline.boundingMapRect) }
     }
 
     var voiceEnabled = true {
@@ -70,6 +135,18 @@ final class NavigationCoordinator: ObservableObject {
         guard self.destination?.id != destination.id else { return }
         stop()
         self.destination = destination
+        roads = destination.roads
+        stops = destination.stops
+    }
+
+    /// The next preview goes through these stops; a running route keeps the ones it started with.
+    func visit(_ stops: [EvRoutePoint]) {
+        if !hasSession { self.stops = Array(stops.prefix(Self.maximumStops)) }
+    }
+
+    /// The next preview uses the new choice; a running route keeps the one it started with.
+    func avoid(_ choice: NavigationRoadChoices) {
+        if !hasSession { roads = choice }
     }
 
     func plan(
@@ -86,7 +163,7 @@ final class NavigationCoordinator: ObservableObject {
         self.destination = destination
         phase = .planning
         routed = nil
-        mapRoute = nil
+        legs = []
         previewTask = Task { [weak self] in
             let origin: EvRoutePoint?
             if let manual {
@@ -103,9 +180,9 @@ final class NavigationCoordinator: ObservableObject {
             }
             let input = NavigationGuidanceInput(origin: origin, destination: destination.point)
             do {
-                let (route, native) = try await Self.plan(input)
+                let (route, native) = try await Self.plan(input, stops: stops, roads: roads)
                 guard ownerFence == token, !Task.isCancelled else { return }
-                install(route, native: native)
+                install(route, legs: native)
                 phase = .preview
             } catch {
                 guard ownerFence == token, !Task.isCancelled else { return }
@@ -181,8 +258,9 @@ final class NavigationCoordinator: ObservableObject {
     func stop() {
         end()
         destination = nil
+        stops = []
         routed = nil
-        mapRoute = nil
+        legs = []
         routeRevision = UUID()
         phase = .idle
     }
@@ -226,15 +304,18 @@ final class NavigationCoordinator: ObservableObject {
         cancelReroute()
         rerouteID = command.id
         let token = ownerFence
+        let roads = self.roads
+        let pending = guidance?.route.pendingStops(stops, remainingMeters: progress?.remainingMeters) ?? []
         rerouteTask = Task { [weak self] in
-            let result = try? await Self.plan(command.input)
+            let result = try? await Self.plan(command.input, stops: pending, roads: roads)
             guard let self, !Task.isCancelled, ownerFence == token, rerouteID == command.id,
                   guidance?.pendingReroute?.id == command.id else { return }
             rerouteTask = nil
             rerouteID = nil
             let update = guidance?.completeReroute(command, route: result?.0, nowNanos: DispatchTime.now().uptimeNanoseconds)
             if let result, guidance?.route == result.0 {
-                install(result.0, native: result.1)
+                stops = pending
+                install(result.0, legs: result.1)
             }
             if let update { consume(update) }
         }
@@ -246,19 +327,47 @@ final class NavigationCoordinator: ObservableObject {
         rerouteID = nil
     }
 
-    private func install(_ route: NavigationGuidanceRoute, native: MKRoute) {
+    private func install(_ route: NavigationGuidanceRoute, legs: [MKRoute]) {
         routed = route
-        mapRoute = native
+        self.legs = legs
         routeRevision = UUID()
     }
 
     private enum ProviderError: Error { case noRoute }
 
-    private static func plan(_ input: NavigationGuidanceInput) async throws -> (NavigationGuidanceRoute, MKRoute) {
+    private static func plan(
+        _ input: NavigationGuidanceInput, stops: [EvRoutePoint], roads: NavigationRoadChoices
+    ) async throws -> (NavigationGuidanceRoute, [MKRoute]) {
+        let points = [input.origin] + stops + [input.destination]
+        guard Set(points.map { [$0.latitude, $0.longitude] }).count == points.count else { throw ProviderError.noRoute }
+        var native: [MKRoute] = []
+        for (from, to) in zip(points, points.dropFirst()) {
+            native.append(try await leg(from, to, roads: roads))
+            guard native.reduce(0, { $0 + $1.polyline.pointCount }) <= 200_000 else { throw ProviderError.noRoute }
+        }
+        guard let route = NavigationGuidanceRoute(input: input, legs: native.map { guidanceLeg($0) }) else { throw ProviderError.noRoute }
+        return (route, native)
+    }
+
+    private static func guidanceLeg(_ native: MKRoute) -> NavigationGuidanceLeg {
+        var coordinates = [CLLocationCoordinate2D](repeating: .init(latitude: 0, longitude: 0), count: native.polyline.pointCount)
+        native.polyline.getCoordinates(&coordinates, range: NSRange(location: 0, length: coordinates.count))
+        return NavigationGuidanceLeg(
+            geometry: coordinates.map { EvRoutePoint(latitude: $0.latitude, longitude: $0.longitude) },
+            distanceMeters: native.distance, expectedTravelTime: native.expectedTravelTime,
+            steps: native.steps.map { NavigationGuidanceStep(instruction: $0.instructions, distanceMeters: $0.distance) }
+        )
+    }
+
+    private static func leg(
+        _ from: EvRoutePoint, _ to: EvRoutePoint, roads: NavigationRoadChoices
+    ) async throws -> MKRoute {
         let request = MKDirections.Request()
-        request.source = mapItem(input.origin)
-        request.destination = mapItem(input.destination)
+        request.source = mapItem(from)
+        request.destination = mapItem(to)
         request.transportType = .automobile
+        request.tollPreference = roads.avoidsTolls ? .avoid : .any
+        request.highwayPreference = roads.avoidsMotorways ? .avoid : .any
         let directions = MKDirections(request: request)
         // The result is checked against the session again when the provider returns.
         let response = try await directions.calculate()
@@ -266,15 +375,7 @@ final class NavigationCoordinator: ObservableObject {
         guard let native = response.routes.first, (2...200_000).contains(native.polyline.pointCount) else {
             throw ProviderError.noRoute
         }
-        var coordinates = [CLLocationCoordinate2D](repeating: .init(latitude: 0, longitude: 0), count: native.polyline.pointCount)
-        native.polyline.getCoordinates(&coordinates, range: NSRange(location: 0, length: coordinates.count))
-        let points = coordinates.map { EvRoutePoint(latitude: $0.latitude, longitude: $0.longitude) }
-        let steps = native.steps.map { NavigationGuidanceStep(instruction: $0.instructions, distanceMeters: $0.distance) }
-        guard let route = NavigationGuidanceRoute(input: input, geometry: points, distanceMeters: native.distance,
-                                                  expectedTravelTime: native.expectedTravelTime, steps: steps) else {
-            throw ProviderError.noRoute
-        }
-        return (route, native)
+        return native
     }
 
     static func mapItem(_ point: EvRoutePoint) -> MKMapItem {

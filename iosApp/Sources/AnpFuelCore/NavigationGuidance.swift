@@ -32,6 +32,23 @@ public struct NavigationGuidanceManeuver: Equatable, Identifiable, Sendable {
     public var id: Int { index }
 }
 
+/// One stretch between two points of a route with stops. MapKit plans one stretch at a time.
+public struct NavigationGuidanceLeg: Equatable, Sendable {
+    public let geometry: [EvRoutePoint]
+    public let distanceMeters: Double
+    public let expectedTravelTime: TimeInterval
+    public let steps: [NavigationGuidanceStep]
+
+    public init(
+        geometry: [EvRoutePoint], distanceMeters: Double, expectedTravelTime: TimeInterval, steps: [NavigationGuidanceStep]
+    ) {
+        self.geometry = geometry
+        self.distanceMeters = distanceMeters
+        self.expectedTravelTime = expectedTravelTime
+        self.steps = steps
+    }
+}
+
 /// A provider route. Travel distance and maneuvers come from MapKit, with the polyline used for progress.
 public struct NavigationGuidanceRoute: Equatable, Sendable {
     public let input: NavigationGuidanceInput
@@ -39,6 +56,8 @@ public struct NavigationGuidanceRoute: Equatable, Sendable {
     public let distanceMeters: Double
     public let expectedTravelTime: TimeInterval
     public let steps: [NavigationGuidanceStep]
+    /// Travel distance at which each stop is reached, in order; empty for a route without stops.
+    public let stopMeters: [Double]
     fileprivate let cumulativeMeters: [Double]
     fileprivate let instructions: [InstructionPosition]
 
@@ -49,7 +68,7 @@ public struct NavigationGuidanceRoute: Equatable, Sendable {
 
     public init?(
         input: NavigationGuidanceInput, geometry: [EvRoutePoint], distanceMeters: Double,
-        expectedTravelTime: TimeInterval, steps: [NavigationGuidanceStep]
+        expectedTravelTime: TimeInterval, steps: [NavigationGuidanceStep], stopMeters: [Double] = []
     ) {
         guard NavigationGuidancePolicy.valid(input.origin), NavigationGuidancePolicy.valid(input.destination),
               !NavigationGuidancePolicy.samePoint(input.origin, input.destination),
@@ -82,8 +101,36 @@ public struct NavigationGuidanceRoute: Equatable, Sendable {
         self.distanceMeters = distanceMeters
         self.expectedTravelTime = expectedTravelTime
         self.steps = steps
+        self.stopMeters = stopMeters
         self.cumulativeMeters = cumulative
         self.instructions = instructions
+    }
+
+    /// Joins the stretches of a route with stops into one route for one guidance run.
+    public init?(input: NavigationGuidanceInput, legs: [NavigationGuidanceLeg]) {
+        guard !legs.isEmpty, legs.allSatisfy({ $0.distanceMeters.isFinite && $0.distanceMeters >= 0 }) else { return nil }
+        var travelled = 0.0
+        var ends: [Double] = []
+        for leg in legs {
+            travelled += leg.distanceMeters
+            ends.append(travelled)
+        }
+        self.init(
+            input: input, geometry: legs.flatMap(\.geometry), distanceMeters: travelled,
+            expectedTravelTime: legs.reduce(0) { $0 + $1.expectedTravelTime }, steps: legs.flatMap(\.steps),
+            stopMeters: Array(ends.dropLast())
+        )
+    }
+
+    /// The stops a new route still has to visit after a deviation. A stop within 50 m counts as reached.
+    public func pendingStops(_ stops: [EvRoutePoint], remainingMeters: Double?) -> [EvRoutePoint] {
+        let travelled = remainingMeters.map { distanceMeters - $0 } ?? 0
+        return zip(stops, stopMeters).filter { $0.1 > travelled + 50 }.map { $0.0 }
+    }
+
+    /// The first fix belongs to the first stretch, so a way back over the same street is not taken for the way there.
+    fileprivate var firstStretch: Double? {
+        stopMeters.first.map { geometryLength * $0 / distanceMeters }
     }
 
     fileprivate var geometryLength: Double { cumulativeMeters.last ?? 0 }
@@ -261,8 +308,9 @@ public struct NavigationGuidance: Sendable {
         // Match near previous progress to avoid jumping ahead across loops or nearby parallel legs.
         let movementTime = latestProgressNanos.map { Double(fix.sampledAtNanos - $0) / 1_000_000_000 } ?? 0
         let tolerance = max(30, 2 * fix.accuracyMeters)
-        guard let projection = route.projection(of: fix.point, near: alongMeters,
-                                                forwardAllowance: max(75, 80 * movementTime + tolerance),
+        let near = alongMeters ?? route.firstStretch.map { _ in 0 }
+        let forward = alongMeters == nil ? route.firstStretch ?? 0 : max(75, 80 * movementTime + tolerance)
+        guard let projection = route.projection(of: fix.point, near: near, forwardAllowance: forward,
                                                 backwardAllowance: tolerance) else { return loseFix() }
         if projection.off > tolerance {
             arrivalFixes = 0

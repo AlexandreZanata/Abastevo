@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import AnpFuelCore
 
-final class SavedGPXTests: XCTestCase {
+final class SavedMapFileTests: XCTestCase {
     private let placeId = "11111111-1111-4111-8111-111111111111"
     private let routeId = "22222222-2222-4222-8222-222222222222"
     private let stationId = "33333333-3333-4333-8333-333333333333"
@@ -112,9 +112,9 @@ final class SavedGPXTests: XCTestCase {
         let timedPoint = try SavedMapTripPoint(point: place.point, elevationCm: -50, timeMillis: 1_700_000_000_421)
         let track = try SavedMapTrip(id: trackId, kind: .recordedTrack, name: "Ride", points: [timedPoint],
                                     createdAtMillis: 1000)
-        let data = try SavedGPX.write(places: [place], trips: [plan, track])
+        let data = try SavedMapFile.write(.gpx, places: [place], trips: [plan, track])
         let exported = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(exported.contains(SavedGPX.licenseNotice))
+        XCTAssertTrue(exported.contains(SavedMapFile.licenseNotice))
         XCTAssertTrue(exported.contains(#"lat="-25.429500""#))
         XCTAssertTrue(exported.contains("Posto &amp; Cia &lt;A&gt;"))
         let restored = try parse(data)
@@ -122,6 +122,81 @@ final class SavedGPXTests: XCTestCase {
         XCTAssertEqual(restored.trips.sorted { $0.id < $1.id }, [plan, track])
         XCTAssertEqual(restored.skippedUnsupported, 0)
         XCTAssertEqual(restored.contentSha256, try parse(Data(data)).contentSha256)
+    }
+
+    func testKMLRoundTripKeepsEverythingButTheTimes() throws {
+        let place = try SavedMapPlace(
+            id: placeId, name: "Posto & Cia <A>", point: .parse(latitude: "-25.4295", longitude: "-49.2719"),
+            stationId: stationId, source: .anp, sourceId: "ANP-123", note: "Aberto 24h", createdAtMillis: 1000
+        )
+        let stop = try SavedMapTripPoint(point: .parse(latitude: "-25.43", longitude: "-49.27"))
+        let plan = try SavedMapTrip(
+            id: routeId, kind: .routePlan, name: "Casa → Trabalho", points: [SavedMapTripPoint(point: place.point), stop],
+            avoid: ["TOLL", "FERRY"], sourceId: "plan-1", note: "nota", createdAtMillis: 1000
+        )
+        let track = try SavedMapTrip(
+            id: trackId, kind: .recordedTrack, name: "Ride",
+            points: [SavedMapTripPoint(point: place.point, elevationCm: -50, timeMillis: 1_700_000_000_421)], createdAtMillis: 1000
+        )
+        let data = try SavedMapFile.write(.kml, places: [place], trips: [plan, track])
+        let exported = String(decoding: data, as: UTF8.self)
+        XCTAssertTrue(exported.contains("<Point><coordinates>-49.271900,-25.429500</coordinates></Point>"))
+        XCTAssertTrue(exported.contains(#"<Data name="abv:avoid"><value>FERRY,TOLL</value></Data>"#))
+        let restored = try parse(data)
+        XCTAssertEqual(restored.places, [place])
+        XCTAssertEqual(restored.trips.first { $0.id == routeId }, plan)
+        let saved = try XCTUnwrap(restored.trips.first { $0.id == trackId })
+        XCTAssertEqual(saved.kind, .recordedTrack)
+        XCTAssertEqual(saved.points.map(\.elevationCm), [-50])
+        XCTAssertEqual(saved.points.map(\.timeMillis), [nil])
+    }
+
+    func testForeignKMLReadsFoldersAndSkipsShapesItCannotKeep() throws {
+        let input = """
+        <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Mapa</name><Folder>
+          <Placemark><name>A</name><description><![CDATA[<b>Boa</b>  parada]]></description>
+            <Point><coordinates> 2,1,30.5 </coordinates></Point></Placemark>
+          <Placemark><name>B</name><MultiGeometry>
+            <LineString><coordinates>2,1 3,2,10</coordinates></LineString><Polygon/></MultiGeometry></Placemark>
+          <Placemark><name>Sem forma</name></Placemark>
+        </Folder></Document></kml>
+        """
+        let content = try parse(Data(input.utf8))
+        XCTAssertEqual(content.places.map(\.name), ["A"])
+        XCTAssertEqual(content.places.first?.note, "Boa parada")
+        XCTAssertEqual(content.places.first?.point, try SavedGeoPoint(latitude: 1, longitude: 2))
+        XCTAssertEqual(content.trips.map(\.kind), [.importedTrack])
+        XCTAssertEqual(content.trips.first?.points.map(\.elevationCm), [nil, 1_000])
+        XCTAssertEqual(content.skippedUnsupported, 2)
+        for bad in ["1", "1,2,3,4", "200,1", "1;2", "1,2 3,4"] {
+            assertGPXError("<kml><Placemark><Point><coordinates>\(bad)</coordinates></Point></Placemark></kml>",
+                           bad == "200,1" ? .coordinateOutOfRange : .coordinateMalformed)
+        }
+    }
+
+    func testKMZReadsItsRootDocumentAndRefusesUnsafeArchives() throws {
+        func kml(_ name: String) -> Data {
+            Data("<kml><Placemark><name>\(name)</name><Point><coordinates>2,1</coordinates></Point></Placemark></kml>".utf8)
+        }
+        func file(_ name: String, _ content: Data = Data("x".utf8)) -> TestZip.File {
+            TestZip.File(name: name, content: content, deflate: true)
+        }
+        let archive = TestZip.make([file("outro.kml", kml("Outro")), file("imagens/a.png"), file("doc.kml", kml("Principal"))])
+        XCTAssertEqual(try parse(archive).places.map(\.name), ["Principal"])
+        XCTAssertEqual(try parse(TestZip.make([file("mapa.kml", kml("Único"))])).places.map(\.name), ["Único"])
+        for unsafe in ["../doc.kml", "/doc.kml", "a\\b.kml", "C:doc.kml", "dentro.kmz", "dentro.zip"] {
+            assertRefused(TestZip.make([file("doc.kml", kml("A")), file(unsafe)]))
+        }
+        assertRefused(TestZip.make([file("pasta/doc.kml", kml("A"))]))
+        assertRefused(TestZip.make([file("doc.kml", kml("A"))], corruptCrcOf: "doc.kml"))
+        assertRefused(TestZip.make((0..<65).map { file("\($0).txt") } + [file("doc.kml", kml("A"))]))
+        assertRefused(Data([0x50, 0x4b, 0x03, 0x04, 0x00]))
+    }
+
+    private func assertRefused(_ data: Data, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertThrowsError(try parse(data), file: file, line: line) {
+            XCTAssertEqual($0 as? SavedMapError, .archiveRefused, file: file, line: line)
+        }
     }
 
     func testForeignGPXPreservesSegmentsAndValidOptionalFieldsAndTruncatesText() throws {
@@ -157,7 +232,8 @@ final class SavedGPXTests: XCTestCase {
         }
         let identified = #"<wpt lat="1" lon="1"><extensions><abv:id>\#(placeId)</abv:id></extensions></wpt>"#
         assertGPXError("<gpx>\(identified)\(identified)</gpx>", .duplicateRecordID)
-        assertGPXError("<kml/>", .unsupportedFormat)
+        assertGPXError("<html/>", .unsupportedFormat)
+        assertGPXError("<kml/>", .noRecords)
         assertGPXError("", .fileEmpty)
         assertGPXError("<gpx/>", .noRecords)
         assertGPXError("<gpx>" + String(repeating: valid, count: 5_001) + "</gpx>", .tooManyRecords)
@@ -168,8 +244,8 @@ final class SavedGPXTests: XCTestCase {
         assertGPXError(oversized, .tooManyPoints)
     }
 
-    private func parse(_ data: Data) throws -> SavedGPXContent {
-        try SavedGPX.parse(data, nowMillis: 1000, unnamedPlace: "Imported place", unnamedTrip: "Imported trip")
+    private func parse(_ data: Data) throws -> SavedMapFileContent {
+        try SavedMapFile.parse(data, nowMillis: 1000, unnamedPlace: "Imported place", unnamedTrip: "Imported trip")
     }
 
     private func assertGPXError(_ value: String, _ error: SavedMapError, file: StaticString = #filePath, line: UInt = #line) {

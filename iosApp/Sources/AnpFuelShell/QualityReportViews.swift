@@ -16,9 +16,10 @@ struct QualityReportHistoryView: View {
     var body: some View {
         NavigationStack {
             QualityReportScreen(viewModel: viewModel, target: nil)
+                .environment(\.isRootPage, true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "android.feed_close")) { dismiss() }
+                        PageBackButton { dismiss() }
                     }
                 }
         }
@@ -61,11 +62,10 @@ struct QualityReportScreen: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                Text(String(localized: "android.quality_reports_note"))
-                    .foregroundStyle(.secondary)
-            }
+        CardPage {
+            Text(String(localized: "android.quality_reports_note"))
+                .font(.bodyMedium)
+                .foregroundStyle(.secondary)
             if input.active {
                 if let scope = input.scope {
                     if stateScope == scope {
@@ -75,17 +75,16 @@ struct QualityReportScreen: View {
                     }
                 } else {
                     Button(String(localized: "android.quality_reports_login")) { viewModel.activeSheet = .auth }
+                        .buttonStyle(.abastevoWideFilled)
                 }
             }
-            Section {
-                Button(String(localized: "android.quality_reports_anp")) { showAnp = true }
-                if browserFailed {
-                    Text(String(localized: "android.quality_reports_browser_failed"))
-                }
+            Button(String(localized: "android.quality_reports_anp")) { showAnp = true }
+            if browserFailed {
+                PageNotice(text: String(localized: "android.quality_reports_browser_failed"), isError: true)
             }
         }
         .privacySensitive()
-        .navigationTitle(target == nil ? String(localized: "quality.reports.history") : String(localized: "android.quality_reports_title"))
+        .pageTitle(target == nil ? String(localized: "quality.reports.history") : String(localized: "android.quality_reports_title"))
         .task(id: input) { await resume() }
         .confirmationDialog(String(localized: "android.quality_reports_confirm_title"), isPresented: $showConfirmation) {
             if let command = confirmation, let scope = input.scope, input.active, stateScope == scope {
@@ -108,10 +107,10 @@ struct QualityReportScreen: View {
     @ViewBuilder
     private func ownerSections(scope: QualityReportScope) -> some View {
         if busy { ProgressView() }
-        if received { Text(String(localized: "android.quality_reports_received")) }
-        if let error { Text(errorLabel(error)).foregroundStyle(.secondary) }
+        if received { PageNotice(text: String(localized: "android.quality_reports_received")) }
+        if let error { PageNotice(text: errorLabel(error), isError: true) }
         if pending {
-            Section {
+            PageSection {
                 Text(String(localized: "android.quality_reports_pending"))
                 if let retryAt {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -124,18 +123,18 @@ struct QualityReportScreen: View {
         if target != nil || selected != nil {
             formSection.disabled(busy || pending || input.offline)
         }
-        Section(String(localized: "quality.reports.history")) {
+        Group {
+            GroupTitle(text: String(localized: "quality.reports.history"))
             Button(String(localized: "android.quality_reports_refresh")) { Task { await readPage(scope: scope, after: nil) } }
                 .disabled(busy || input.offline)
             if reports.isEmpty && hasLoaded {
-                Text(String(localized: "android.quality_reports_empty"))
+                EmptyStateCard(message: String(localized: "android.quality_reports_empty"))
                 if target == nil {
                     Text(String(localized: "android.quality_reports_empty_how")).foregroundStyle(.secondary)
-                    NavigationLink {
+                    NavigationLink(String(localized: "android.quality_reports_choose_station")) {
                         QualityReportStationPicker(viewModel: viewModel)
-                    } label: {
-                        Text(String(localized: "android.quality_reports_choose_station"))
                     }
+                    .buttonStyle(.abastevoWideFilled)
                 } else {
                     Text(String(localized: "android.quality_reports_empty_here")).foregroundStyle(.secondary)
                 }
@@ -144,13 +143,14 @@ struct QualityReportScreen: View {
                 Button {
                     Task { await select(report.id, scope: scope) }
                 } label: {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(statusLabel(report.status)).font(.headline)
+                    FormCard(spacing: 5) {
+                        Text(statusLabel(report.status)).font(.titleMedium)
                         if let product = FuelProduct.fromWireCode(report.fuel) { Text(product.localizedName) }
-                        Text(QualityDisplay.date(report.occurredOn)).font(.caption)
+                        Text(QualityDisplay.date(report.occurredOn)).font(.bodySmall)
                         if !report.text.isEmpty { Text(report.text).lineLimit(3) }
                     }
                 }
+                .buttonStyle(.plain)
                 .disabled(busy || pending || input.offline)
             }
             if let cursor {
@@ -165,10 +165,10 @@ struct QualityReportScreen: View {
         let canAppeal = selected.map { Self.appealableStatuses.contains($0.status) } ?? false
         let canWithdraw = selected.map { Self.withdrawableStatuses.contains($0.status) } ?? false
         let kind: QualityReportKind? = selected?.kind ?? target.map { $0.sample == nil ? .experience : .linkReview }
-        return Section {
+        return PageSection {
             if let kind {
                 Text(kind == .experience ? String(localized: "android.quality_reports_experience") : String(localized: "android.quality_reports_link"))
-                    .font(.headline)
+                    .font(.titleMedium)
             }
             if let selected {
                 Text(statusLabel(selected.status))
@@ -176,21 +176,23 @@ struct QualityReportScreen: View {
                 if let reason = selected.reviewReason { Text(reasonLabel(reason)).foregroundStyle(.secondary) }
             }
             if editable {
-                TextField(String(localized: "android.quality_reports_day"), text: $openedDay)
+                FormField(String(localized: "android.quality_reports_day"), text: $openedDay)
                     .keyboardType(.numbersAndPunctuation)
-                Picker(String(localized: "android.quality_reports_experience"), selection: $symptom) {
-                    ForEach(QualityReportSymptom.allCases) { value in Text(symptomLabel(value)).tag(value) }
-                }
+                ChipPicker(
+                    title: String(localized: "android.quality_reports_experience"), values: QualityReportSymptom.allCases,
+                    selection: $symptom, label: symptomLabel
+                )
             }
             if editable || canAppeal {
-                TextField(String(localized: "android.quality_reports_text"), text: $reportText, axis: .vertical)
+                FormField(String(localized: "android.quality_reports_text"), text: $reportText, axis: .vertical)
                     .lineLimit(3...8)
-                Text(String(localized: "android.quality_reports_text_limit")).font(.caption).foregroundStyle(.secondary)
+                Text(String(localized: "android.quality_reports_text_limit")).font(.bodySmall).foregroundStyle(.secondary)
             }
             if editable {
                 Button(selected == nil ? String(localized: "android.quality_reports_submit") : String(localized: "android.quality_reports_edit")) {
                     request(selected == nil ? .submit : .edit)
                 }
+                .buttonStyle(.abastevoWideFilled)
             }
             if canAppeal {
                 Button(String(localized: "android.quality_reports_appeal")) { request(.appeal) }
@@ -418,10 +420,15 @@ private struct QualityReportStationPicker: View {
     @State private var selected: StationRecord?
 
     var body: some View {
-        List(viewModel.stations) { station in
-            Button(station.name) { selected = station }
+        CardPage {
+            ForEach(viewModel.stations) { station in
+                Button { selected = station } label: {
+                    SelectorCard(title: station.name) { AbIcon("local_gas_station") }
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .navigationTitle(String(localized: "android.quality_reports_choose_station"))
-        .sheet(item: $selected) { station in StationDetailSheetView(viewModel: viewModel, station: station) }
+        .pageTitle(String(localized: "android.quality_reports_choose_station"))
+        .pageCover(item: $selected) { station in StationDetailSheetView(viewModel: viewModel, station: station) }
     }
 }

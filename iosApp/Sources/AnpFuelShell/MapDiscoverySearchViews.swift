@@ -65,7 +65,7 @@ private final class MapPlaceSearchModel: ObservableObject {
         phase = .idle
     }
 
-    func load(scope: StationCatalogSearchModel.Scope, city: Municipality) async {
+    func load(scope: StationCatalogSearchModel.Scope, city: Municipality?) async {
         cancel()
         self.scope = scope
         guard !scope.offline, let query = MapSearchPolicy.appleQuery(scope.query, in: city) else {
@@ -113,6 +113,8 @@ struct MapDiscoverySearchSheet: View {
     let showCharging: Bool
     let onFocus: (MapSearchSelection?) -> Void
     let onSelect: (MapSearchSelection) -> Void
+    /// A company trip's destination, already written for the driver to confirm. Only places are searched for it.
+    var destination: String?
 
     @StateObject private var stations = StationCatalogSearchModel(pageSize: MapSearchPolicy.directoryPageSize)
     @StateObject private var apple = MapPlaceSearchModel()
@@ -131,18 +133,18 @@ struct MapDiscoverySearchSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if let scope = activeScope, let city = viewModel.selectedMunicipality, scope.municipalityCode == city.ibgeCode {
+            CardPage {
+                if let scope = activeScope, destination != nil {
+                    appleSection(scope: scope)
+                } else if let scope = activeScope, let city = viewModel.selectedMunicipality, scope.municipalityCode == city.ibgeCode {
                     if showStations { stationSection(scope: scope) }
                     if showCharging { chargingSection(scope: scope, city: city) }
                     appleSection(scope: scope)
                 } else {
-                    Text(String(localized: "android.search_min_chars_hint"))
-                        .foregroundStyle(.secondary)
+                    EmptyStateCard(icon: "search", message: String(localized: "android.search_min_chars_hint"))
                 }
             }
-            .navigationTitle(String(localized: "android.map_search"))
-            .navigationBarTitleDisplayMode(.inline)
+            .rootPageTitle(String(localized: "android.map_search"))
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: String(localized: "map.search_prompt"))
             .onSubmit(of: .search, submit)
@@ -156,14 +158,21 @@ struct MapDiscoverySearchSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(String(localized: "android.map_search"), action: submit)
                         .disabled(StationDossierCodec.normalizedSearch(text).isEmpty)
                 }
             }
+            .onAppear {
+                if text.isEmpty, let destination { text = destination }
+            }
             .task(id: Request(scope: activeScope, refreshID: refreshID)) {
+                if let scope = activeScope, destination != nil {
+                    await apple.load(scope: scope, city: nil)
+                    return
+                }
                 guard let scope = activeScope, let city = viewModel.selectedMunicipality,
                       scope.municipalityCode == city.ibgeCode else {
                     apple.cancel()
@@ -211,11 +220,11 @@ struct MapDiscoverySearchSheet: View {
     }
 
     private func stationSection(scope: StationCatalogSearchModel.Scope) -> some View {
-        Section(String(localized: "map.search_abastevo_stations")) {
+        PageSection(String(localized: "map.search_abastevo_stations")) {
             if stations.isCurrent(scope) {
                 if stations.showsLoadedFallback {
                     Text(String(localized: "android.server_station_cached"))
-                        .font(.footnote)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 } else if stations.failure != nil {
                     Button(String(localized: "android.action_retry"), action: submit)
@@ -229,9 +238,10 @@ struct MapDiscoverySearchSheet: View {
                         searchRow(
                             station.name, address: station.address,
                             warning: stationLocationWarning(station),
-                            symbol: "fuelpump"
+                            icon: "local_gas_station"
                         )
                     }
+                    .buttonStyle(.plain)
                 }
                 if stations.cursor != nil, !stations.isLoading {
                     Button(String(localized: "android.feed_load_more")) {
@@ -255,7 +265,7 @@ struct MapDiscoverySearchSheet: View {
     }
 
     private func chargingSection(scope: StationCatalogSearchModel.Scope, city: Municipality) -> some View {
-        Section(String(localized: "android.charging_explore_title")) {
+        PageSection(String(localized: "android.charging_explore_title")) {
             let matches = chargingMatches(scope: scope, city: city)
             if viewModel.evCatalog.snapshot == nil {
                 Text(String(localized: "android.charging_catalog_unavailable"))
@@ -270,16 +280,17 @@ struct MapDiscoverySearchSheet: View {
                         searchRow(
                             place.displayName, address: place.addressLine,
                             warning: place.coordinate == nil ? String(localized: "android.map_location_unknown") : nil,
-                            symbol: "bolt.car"
+                            icon: "ev_station"
                         )
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
     }
 
     private func appleSection(scope: StationCatalogSearchModel.Scope) -> some View {
-        Section(String(localized: "map.search_apple_maps")) {
+        PageSection(String(localized: "map.search_apple_maps")) {
             switch apple.phase(for: scope) {
             case .idle, .loading:
                 ProgressView().accessibilityLabel(String(localized: "android.map_search"))
@@ -295,8 +306,9 @@ struct MapDiscoverySearchSheet: View {
                         Button {
                             onSelect(.apple(title: place.title, coordinate: place.coordinate))
                         } label: {
-                            searchRow(place.title, address: place.address, warning: nil, symbol: "mappin")
+                            searchRow(place.title, address: place.address, warning: nil, icon: "location_on_outlined")
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -307,20 +319,23 @@ struct MapDiscoverySearchSheet: View {
         Text(String(localized: "android.map_no_results")).foregroundStyle(.secondary)
     }
 
-    private func searchRow(_ title: String, address: String?, warning: String?, symbol: String) -> some View {
-        Label {
+    private func searchRow(_ title: String, address: String?, warning: String?, icon: String) -> some View {
+        HStack(spacing: 12) {
+            AbIcon(icon)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
+                Text(title).font(.titleMedium)
                 if let address, !address.isEmpty, address != title {
-                    Text(address).foregroundStyle(.secondary).font(.subheadline)
+                    Text(address).foregroundStyle(.secondary).font(.bodyMedium)
                 }
                 if let warning {
-                    Text(warning).foregroundStyle(.secondary).font(.footnote)
+                    Text(warning).foregroundStyle(.secondary).font(.bodySmall)
                 }
             }
-        } icon: {
-            Image(systemName: symbol)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            AbIcon("chevron_right")
         }
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

@@ -263,10 +263,50 @@ final class AnpXlsxImportTests: XCTestCase {
         XCTAssertEqual(store.averages(weekId: entry.week.id), [average])
         XCTAssertEqual(store.stations(weekId: entry.week.id), [station])
 
+        // First-run enrichment must never replace an unrelated or deleted survey.
+        let missing = AnpSurveyCatalogEntry(
+            week: try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-02-01", endIso: "2026-02-07")),
+            summaryUrl: entry.summaryUrl, stationUrl: entry.stationUrl
+        )
+        XCTAssertThrowsError(try store.confirmManualWeek(missing.week, checkedAt: 1_800_000_003))
+        XCTAssertThrowsError(try store.confirmManualWeek(entry.week, checkedAt: 0))
+        XCTAssertNil(store.loadState().verification)
+        try store.confirmManualWeek(entry.week, checkedAt: 1_800_000_003)
+        let reopened = AnpDownloadStore(directory: directory)
+        XCTAssertEqual(reopened.loadState().verification,
+                       AnpManualVerification(weekId: entry.week.id, verifiedAtEpochSeconds: 1_800_000_003))
+        let stationSource = try XCTUnwrap(manifest.stationSource)
+        let detail = AnpStationImport(stations: [station], quarantinedRows: 0)
+        XCTAssertThrowsError(try store.addStationDetail(week: missing.week, detail: detail, source: stationSource, scope: .MT))
+        XCTAssertThrowsError(try store.addStationDetail(week: entry.week, detail: detail, source: stationSource, scope: .SP))
+        XCTAssertEqual(store.manifests(), [manifest])
+        _ = try store.save(
+            entry: entry, summary: AnpSummaryImport(week: entry.week, averages: [average], quarantinedRows: 1),
+            summarySource: manifest.summarySource, stations: nil, stationSource: nil, scope: nil
+        )
+        try store.confirmManualWeek(entry.week, checkedAt: 1_800_000_004)
+        XCTAssertEqual(reopened.loadState().verification?.verifiedAtEpochSeconds, 1_800_000_004)
+        let enriched = try store.addStationDetail(week: entry.week, detail: detail, source: stationSource, scope: .MT)
+        XCTAssertEqual(enriched.summarySource, manifest.summarySource)
+        XCTAssertEqual(store.averages(weekId: entry.week.id), [average])
+        XCTAssertEqual(store.stations(weekId: entry.week.id), [station])
+
+        let swapped = try store.addStationDetail(
+            week: entry.week, detail: AnpStationImport(stations: [], quarantinedRows: 0), source: stationSource, scope: .SP
+        )
+        XCTAssertEqual(swapped.stationScope, .SP)
+        XCTAssertEqual(store.averages(weekId: entry.week.id), [average])
+        XCTAssertEqual(store.stations(weekId: entry.week.id), [])
+        XCTAssertThrowsError(try store.addStationDetail(week: entry.week, detail: detail, source: stationSource, scope: .SP))
+        XCTAssertEqual(store.manifests(), [swapped])
+
         let averagesFile = directory.appendingPathComponent("\(entry.week.id).averages.json")
+        XCTAssertEqual(reopened.loadState().verification?.weekId, entry.week.id)
         try Data("[]".utf8).write(to: averagesFile)
+        XCTAssertThrowsError(try store.confirmManualWeek(entry.week, checkedAt: 1_800_000_005))
         XCTAssertNil(store.averages(weekId: entry.week.id), "tampered rows fail closed")
         XCTAssertTrue(store.manifests().isEmpty, "a corrupt week is dropped")
+        XCTAssertNil(reopened.loadState().verification)
 
         try Data(#"{"manifests":[]}"#.utf8).write(to: directory.appendingPathComponent("anp-state-v1.json"))
         let state = store.loadState()
@@ -290,5 +330,48 @@ final class AnpXlsxImportTests: XCTestCase {
         XCTAssertThrowsError(try AbastevoHttpClient.decodeOfficialHistory(body, fuel: .ethanol))
         let empty = Data(#"{"items":null,"next_cursor":null,"generated_at":"2026-11-23T10:00:00Z"}"#.utf8)
         XCTAssertTrue(try AbastevoHttpClient.decodeOfficialHistory(empty, fuel: .ethanol).isEmpty)
+    }
+}
+
+extension AnpXlsxImportTests {
+    func testRetentionDropsOldStationDetailAndKeepsEveryMunicipalAverage() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("anp-retention-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = AnpDownloadStore(directory: directory)
+        let average = AnpMunicipalityAverage(state: .MT, municipality: "SORRISO", product: .gasolineRegular, stationCount: 9, unit: "R$/l", averageMilli: 6_290, minimumMilli: 6_190, maximumMilli: 6_490)
+        let station = AnpStationWeekPrice(cnpj: "04218406000104", tradeName: "POSTO", legalName: nil, brand: nil, address: "AV", municipality: "SORRISO", state: .MT, product: .gasolineRegular, priceMilli: 6_190, collectedOnIso: "2026-11-10")
+        let source = AnpSourceFileDigest(url: "https://www.gov.br/anp/x.xlsx", sha256: String(repeating: "a", count: 64), bytes: 1_000)
+        let weeks = try [
+            ("2026-10-04", "2026-10-10"), ("2026-10-11", "2026-10-17"), ("2026-10-18", "2026-10-24"), ("2026-10-25", "2026-10-31"),
+        ].map { try XCTUnwrap(AnpSurveyWeekRef(startIso: $0.0, endIso: $0.1)) }
+        for (index, week) in weeks.enumerated() {
+            // The second week holds averages only and must not use a retention slot.
+            let detailed = index != 1
+            _ = try store.save(
+                entry: AnpSurveyCatalogEntry(week: week, summaryUrl: source.url, stationUrl: source.url),
+                summary: AnpSummaryImport(week: week, averages: [average], quarantinedRows: 1), summarySource: source,
+                stations: detailed ? AnpStationImport(stations: [station], quarantinedRows: 2) : nil,
+                stationSource: detailed ? source : nil, scope: detailed ? .MT : nil
+            )
+        }
+        XCTAssertEqual(try store.applyStationRetention(weeks: 3), 0)
+        XCTAssertEqual(try store.applyStationRetention(weeks: 1, displayed: weeks[2].id), 1)
+        XCTAssertNil(store.stations(weekId: weeks[0].id))
+        XCTAssertEqual(store.stations(weekId: weeks[2].id), [station])
+        XCTAssertEqual(store.stations(weekId: weeks[3].id), [station])
+        XCTAssertEqual(store.manifest(weekId: weeks[0].id)?.quarantinedRowCount, 1)
+        XCTAssertEqual(store.manifest(weekId: weeks[0].id)?.hasStationData, false)
+        XCTAssertEqual(try store.applyStationRetention(weeks: 0), 1)
+        XCTAssertEqual(store.stations(weekId: weeks[3].id), [station])
+        for week in weeks { XCTAssertEqual(store.averages(weekId: week.id), [average]) }
+
+        // A trimmed week can be requested again.
+        _ = try store.addStationDetail(week: weeks[0], detail: AnpStationImport(stations: [station], quarantinedRows: 0), source: source, scope: .MT)
+        XCTAssertEqual(store.stations(weekId: weeks[0].id), [station])
+
+        try store.deleteAllWeeks()
+        XCTAssertTrue(store.manifests().isEmpty)
+        XCTAssertNil(store.averages(weekId: weeks[3].id))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["anp-state-v1.json"])
     }
 }

@@ -111,6 +111,22 @@ final class EnterpriseOperationTests: XCTestCase {
             assetId: expense + "000000009721", category: "TOLL", paidCentavos: 1250, companyCentavos: 1250, payer: .company
         )
         XCTAssertEqual(text(toll), Vectors.toll_company_paid)
+        let linkedId = expense + "000000009712"
+        let linked = try EnterpriseOperationBuilder.submitExpense(
+            envelope: envelope(prefix: expense, operation: expense + "000000009701"), expenseId: toll.entityId,
+            assetId: expense + "000000009721", category: "TOLL", paidCentavos: 1250, companyCentavos: 1250,
+            payer: .company, linkedTripId: linkedId
+        )
+        let fields = try EnterpriseCanonicalJson.parse(linked.canonical)
+        XCTAssertEqual(fields["soft_references"], .array([.object(["type": .text("trip"), "id": .text(linkedId)])]))
+        XCTAssertEqual(fields["depends_on"], .array([]))
+        XCTAssertEqual(fields["payload"]?["trip_id"], .null)
+        XCTAssertNotEqual(toll.payloadDigest, linked.payloadDigest)
+        XCTAssertThrowsError(try EnterpriseOperationBuilder.submitExpense(
+            envelope: envelope(prefix: expense, operation: expense + "000000009701"), expenseId: toll.entityId,
+            assetId: expense + "000000009721", category: "TOLL", paidCentavos: 1250, companyCentavos: 1250,
+            payer: .company, linkedTripId: "invalid"
+        ))
         let parking = try EnterpriseOperationBuilder.submitExpense(
             envelope: envelope(prefix: expense, operation: expense + "000000009701"), expenseId: expense + "000000009711",
             assetId: expense + "000000009721", category: "PARKING", paidCentavos: 2000, companyCentavos: 2000, payer: .employee

@@ -77,6 +77,156 @@ final class CommunitySafetyClientTests: XCTestCase {
         )
     }
 
+    // MARK: CTB-03/04/08/10
+
+    func testProjectContributorPublicPageOnlyOpensCanonicalProviderLinks() throws {
+        let raw = Data("""
+        {"items":[{"display_name":"Example","github_login":"sample-dev","contributor_since":"2026-01",
+        "roles":["development"],"links":[{"platform":"github","handle":"sample-dev","url":"https://github.com/sample-dev"},
+        {"platform":"gitlab","handle":"sample","url":"https://gitlab.com.invalid/sample"}]}],"next_cursor":"opaque"}
+        """.utf8)
+        let page = try ProjectContributorWire.publicPage(raw)
+        XCTAssertEqual(page.nextCursor, "opaque")
+        let item = try XCTUnwrap(page.items.first)
+        XCTAssertEqual(item.githubLogin, "sample-dev")
+        XCTAssertEqual(item.links?.compactMap(\.safeURL).count, 1)
+        for bad in ["http://github.com/example", "https://github.com@invalid.test/example",
+                    "https://github.com/example?other", "https://github.com/different"] {
+            XCTAssertNil(ProjectContributorLink(platform: "github", handle: "example", url: bad).safeURL)
+        }
+        XCTAssertThrowsError(try ProjectContributorWire.publicPage(Data(repeating: 0, count: 262_145)))
+        let token = String(repeating: "a", count: 4097)
+        XCTAssertThrowsError(try ProjectContributorWire.publicPage(Data("{\"items\":[],\"next_cursor\":\"\(token)\"}".utf8)))
+    }
+
+    func testContributorProfileValidationAndProofBoundaries() throws {
+        var edit = ProjectProfileDraft()
+        XCTAssertFalse(edit.isPublic)
+        XCTAssertEqual(edit.issue, .name)
+        edit.displayName = "  E\u{301}xample  "
+        XCTAssertEqual(edit.normalizedName, "Éxample")
+        edit.isPublic = true
+        XCTAssertEqual(edit.issue, .consent)
+        edit.consent = true
+        edit.first = ProjectHandle(platform: "github", handle: "sample-dev")
+        edit.second = ProjectHandle(platform: "github", handle: "other")
+        XCTAssertEqual(edit.issue, .links)
+        edit.second = ProjectHandle(platform: "bluesky", handle: "example.test")
+        XCTAssertNil(edit.issue)
+        for invalid in ["-name", "end-", "two--dashes", "unsafe/name", String(repeating: "a", count: 40)] {
+            XCTAssertFalse(ProjectContributorWire.validLogin(invalid))
+        }
+        XCTAssertFalse(ProjectContributorWire.validGist("https://example.invalid/a"))
+        XCTAssertFalse(ProjectContributorWire.validGist(String(repeating: "a", count: 129)))
+        XCTAssertTrue(ProjectContributorWire.validGist("abcd1234"))
+        let claim = try ProjectContributorWire.decodeClaim(Data("""
+        {"claim_id":"\(Self.itemId)","github_login":"sample-dev","state":"WITHDRAWN","proof_status":"UNVERIFIED",
+        "created_at":"2026-01-01T10:00:00Z","expires_at":"2026-01-31T10:00:00Z"}
+        """.utf8))
+        XCTAssertFalse(claim.isPending)
+        XCTAssertThrowsError(try ProjectContributorWire.request(.withdraw(claim), session: Self.session()))
+    }
+
+    func testContributorActionsBindFamilyAndOnlySendHandlesAndOneOperation() async throws {
+        let fixture = try harness { request in
+            switch request.url?.path {
+            case "/v1/contributor/claims":
+                let issued = "abastevo-contributor-" + String(repeating: "A", count: 16)
+                return .init(201, #"{"claim_id":"\#(Self.itemId)","code":"\#(issued)"}"#)
+            case "/v1/contributor/profile":
+                return .init(200, """
+                {"profile":{"display_name":"Example","links":[{"platform":"github","handle":"sample-dev",
+                "url":"https://github.com/sample-dev"}],"visibility":"HIDDEN","public_consent":false,
+                "show_roles_publicly":false},"roles":[]}
+                """)
+            default: return .init(403, "{}")
+            }
+        }
+        let owner = try XCTUnwrap(AccountDataExportScope(
+            origin: "https://abastevo.com.br", ownerScope: fixture.scope, sessionFamilyId: Self.session().familyId
+        ))
+        let action = ProjectContributorAction.open(login: "sample-dev", operationID: Self.operationId)
+        for _ in 0..<2 {
+            let reply = try await fixture.client.projectContributors(action, owner: owner)
+            guard case .issued(let claim) = reply else { return XCTFail("Missing issued code") }
+            XCTAssertEqual(claim.claimId, Self.itemId)
+        }
+        var draft = ProjectProfileDraft()
+        draft.displayName = "Example"
+        draft.first = ProjectHandle(platform: "github", handle: "sample-dev")
+        _ = try await fixture.client.projectContributors(.save(draft), owner: owner)
+        let stale = try XCTUnwrap(AccountDataExportScope(
+            origin: owner.origin, ownerScope: fixture.scope, sessionFamilyId: Self.foreignId
+        ))
+        do {
+            _ = try await fixture.client.projectContributors(.claims, owner: stale)
+            XCTFail("A different family cannot read the previous owner's claims")
+        } catch {}
+        let requests = fixture.exchange.requests.filter { $0.url?.path.hasPrefix("/v1/contributor/") == true }
+        XCTAssertEqual(requests.count, 3)
+        for request in requests {
+            let body = FakeIdentityBackend.json(request)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Cache-Control"), "no-store")
+            XCTAssertEqual(body["family_id"] as? String, Self.session().familyId)
+            XCTAssertNil(body["account_id"])
+            XCTAssertNil(body["refresh_token"])
+            if request.url?.path == "/v1/contributor/claims" {
+                XCTAssertEqual(body["operation_id"] as? String, Self.operationId)
+            } else {
+                let links = try XCTUnwrap(body["links"] as? [[String: String]])
+                XCTAssertEqual(links, [["platform": "github", "handle": "sample-dev"]])
+            }
+        }
+    }
+
+    func testContributorRejectsForeignProofAndUnconfirmedProfileChanges() throws {
+        func receipt(id: String, status: String, gist: String) -> Data {
+            Data("""
+            {"claim_id":"\(id)","github_login":"sample-dev","state":"PENDING","proof_status":"\(status)",
+            "gist_id":"\(gist)","created_at":"2026-01-01T10:00:00Z","expires_at":"2026-01-31T10:00:00Z"}
+            """.utf8)
+        }
+        let expected = try ProjectContributorWire.decodeClaim(receipt(id: Self.itemId, status: "UNVERIFIED", gist: "old"))
+        let proof = ProjectContributorAction.proof(expected, gist: "abc123")
+        let request = try ProjectContributorWire.request(proof, session: Self.session())
+        XCTAssertEqual(request.path, "/v1/contributor/claims/\(Self.itemId)/proof")
+        for body in [
+            receipt(id: Self.foreignId, status: "VERIFIED", gist: "abc123"),
+            receipt(id: Self.itemId, status: "VERIFIED", gist: "other"),
+            receipt(id: Self.itemId, status: "UNKNOWN", gist: "abc123")
+        ] {
+            XCTAssertThrowsError(try ProjectContributorWire.reply(SignedHttpResponse(status: 200, body: body), for: proof))
+        }
+        let valid = receipt(id: Self.itemId, status: "UNVERIFIED", gist: "abc123")
+        guard case .changed(let updated) = try ProjectContributorWire.reply(
+            SignedHttpResponse(status: 200, body: valid), for: proof
+        ) else { return XCTFail("Expected proof status") }
+        XCTAssertEqual(updated.proofStatus, "UNVERIFIED")
+        XCTAssertTrue(updated.isPending)
+        var draft = ProjectProfileDraft()
+        draft.displayName = "Example"
+        let empty = SignedHttpResponse(status: 200, body: Data(#"{"profile":null,"roles":[]}"#.utf8))
+        XCTAssertThrowsError(try ProjectContributorWire.reply(empty, for: .save(draft)))
+        draft.isPublic = true
+        XCTAssertThrowsError(try ProjectContributorWire.request(.save(draft), session: Self.session()))
+    }
+
+    func testContributorQuotaAndOwnerRefusalsStayVisible() async throws {
+        for status in [401, 403, 409, 429] {
+            let fixture = try harness { _ in .init(status, "{}") }
+            let owner = try XCTUnwrap(AccountDataExportScope(
+                origin: "https://abastevo.com.br", ownerScope: fixture.scope, sessionFamilyId: Self.session().familyId
+            ))
+            do {
+                _ = try await fixture.client.projectContributors(.profile, owner: owner)
+                XCTFail("A refused read cannot open the profile editor")
+            } catch SignedTransportError.refused(let received, _, _) {
+                XCTAssertEqual(received, status)
+            }
+            XCTAssertEqual(fixture.exchange.requests.count, 1)
+        }
+    }
+
     func testReportDetailsAndReferenceBoundaries() {
         let canonical = CommunitySafetyReference(kind: .forumPost, id: "  \(Self.itemId.uppercased()) ")
         XCTAssertTrue(canonical.isWellFormed)

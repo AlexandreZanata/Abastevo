@@ -6,6 +6,7 @@ import AnpFuelCore
 /// downloads its own regional packages or claims offline availability it
 /// cannot verify; it hands a routable station to Apple Maps.
 public struct MapDownloadsSheetView: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
 
@@ -23,36 +24,43 @@ public struct MapDownloadsSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Text(String(localized: "map.offline.description"))
+            CardPage(spacing: 16) {
+                HStack(spacing: 14) {
+                    AbIcon("map")
+                        .frame(width: 52, height: 52)
+                        .background(AbastevoTheme.cardBackground(scheme), in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(viewModel.municipalityLabel).font(.titleLarge).accessibilityAddTraits(.isHeader)
+                        Text(String(localized: "map.offline.description")).font(.bodyMedium).foregroundStyle(.secondary)
+                    }
+                }
+                PageSection(String(localized: "map.offline.navigate")) {
                     Label(String(localized: "map.offline.open_city_instruction"), systemImage: "1.circle")
                     Label(String(localized: "map.offline.apple_maps"), systemImage: "2.circle")
                     Label(String(localized: "map.offline.download_area"), systemImage: "3.circle")
                     Label(String(localized: "map.offline.station_instruction"), systemImage: "4.circle")
-                    if let url = Self.appleMapsURL(for: viewModel.selectedMunicipality) {
-                        Link(destination: url) {
-                            Label(String(localized: "map.offline.open_city", defaultValue: "Open \(viewModel.municipalityLabel) in Apple Maps"), systemImage: "map")
+                }
+                if let url = Self.appleMapsURL(for: viewModel.selectedMunicipality) {
+                    Link(destination: url) {
+                        HStack(spacing: 8) {
+                            AbIcon("open_in_new", size: 20)
+                            Text(String(localized: "map.offline.open_city", defaultValue: "Open \(viewModel.municipalityLabel) in Apple Maps"))
                         }
                     }
-                } header: {
-                    Text(String(localized: "map.offline.navigate"))
+                    .buttonStyle(.abastevoWideFilled)
                 }
-
-                Section {
+                PageSection(String(localized: "map.offline.region_packages")) {
                     Text(String(localized: "map.offline.unavailable"))
-                        .font(.headline)
+                        .font(.titleMedium)
                     Text(String(localized: "map.offline.region_description"))
-                        .font(.footnote)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
-                } header: {
-                    Text(String(localized: "map.offline.region_packages"))
                 }
             }
-            .navigationTitle(String(localized: "map.offline.title"))
+            .rootPageTitle(String(localized: "map.offline.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
         }

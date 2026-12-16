@@ -177,7 +177,7 @@ final class StationCatalogSearchModel: ObservableObject {
             failure = http
             if case .httpStatus(400, "station.bad-cursor") = http { cursor = nil }
             if reset, rows.isEmpty, canUseFallback(http) {
-                let cached = host.publicReadCache.directory(origin: requested.origin, municipalityCode: city.ibgeCode)
+                let cached = host.savedDirectory(origin: requested.origin, municipalityCode: city.ibgeCode)
                 let available = host.stations.isEmpty ? (cached?.stations ?? []) : host.stations
                 rows = Array(available.lazy.filter {
                     $0.municipalityCode == city.ibgeCode && $0.name.localizedStandardContains(requested.query)

@@ -164,8 +164,8 @@ public enum LedgerSyncWire {
             }
             if let vehicleId, vehicleId != owner { return nil }
             var record: LedgerEntryRecord?
-            if JSONSerialization.isValidJSONObject(payloadObject),
-               let payloadData = try? JSONSerialization.data(withJSONObject: payloadObject),
+            let wirePayload = try? JSONSerialization.data(withJSONObject: payloadObject, options: [.sortedKeys])
+            if let payloadData = wirePayload,
                let decoded = LedgerWire.decodePayload(payloadData, dataset: dataset),
                decoded.id == id, decoded.vehicleId == owner {
                 record = decoded
@@ -178,7 +178,8 @@ public enum LedgerSyncWire {
                     occurredAtMillis: occurred,
                     revision: revision,
                     voided: voided,
-                    record: record
+                    record: record,
+                    wirePayload: wirePayload
                 )
             )
         }
@@ -235,11 +236,13 @@ public final class LedgerSyncClient: LedgerSyncGateway, @unchecked Sendable {
     }
 
     public func submit(_ command: LedgerQueuedCommand, accountId: String) async throws -> LedgerCommandReceipt {
+        try Task.checkCancellation()
         _ = try await transport.ensureIdentity()
         let live = try await session(for: accountId)
         guard let body = LedgerSyncWire.commandBody(session: live, command: command) else {
             throw LedgerSyncError.invalidCommand
         }
+        try Task.checkCancellation()
         let response = try await transport.signedRequest(method: "POST", path: LedgerSyncWire.commandsPath, body: body)
         guard let receipt = LedgerSyncWire.decodeReceipt(response.body, command: command) else {
             throw LedgerSyncError.invalidReceipt
@@ -264,6 +267,7 @@ public final class LedgerSyncClient: LedgerSyncGateway, @unchecked Sendable {
         ) else {
             throw LedgerSyncError.invalidCommand
         }
+        try Task.checkCancellation()
         let response = try await transport.plainPost(path: LedgerSyncWire.recordsPath, body: body)
         guard let page = LedgerSyncWire.decodeRecordsPage(response.body, dataset: dataset, vehicleId: vehicleId, limit: limit) else {
             throw LedgerSyncError.invalidPage
@@ -278,7 +282,8 @@ public final class LedgerSyncClient: LedgerSyncGateway, @unchecked Sendable {
             throw LedgerSyncError.invalidCommand
         }
         let response = try await transport.signedRequest(method: "POST", path: LedgerSyncWire.consentPath, body: body)
-        guard let status = LedgerSyncWire.decodeConsent(response.body) else { throw LedgerSyncError.invalidReceipt }
+        guard let status = LedgerSyncWire.decodeConsent(response.body),
+              status.confirms(datasets, enabled: enabled) else { throw LedgerSyncError.invalidReceipt }
         return status
     }
 

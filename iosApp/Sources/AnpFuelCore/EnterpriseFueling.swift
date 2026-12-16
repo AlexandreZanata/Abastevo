@@ -101,6 +101,10 @@ public struct EnterpriseFuelingInput: Sendable {
 }
 
 public struct EnterpriseFuelingFact: Equatable, Identifiable, Sendable {
+    fileprivate let membershipId: String
+    fileprivate let enrollmentId: String
+    fileprivate let responsibleEmployeeId: String
+    public let linkedTripId: String?
     public let id: String
     public let assetId: String
     public let product: EnterpriseFuelingProduct
@@ -115,6 +119,120 @@ public struct EnterpriseFuelingFact: Equatable, Identifiable, Sendable {
     public let placeName: String?
 }
 
+public extension EnterpriseQueueItem {
+    func ownsFuelingReceipt(_ receipt: EnterpriseAttachmentItem) -> Bool {
+        kind == .fueling && receipt.targetKind == "FUELING" && receipt.targetId == operation.entityId &&
+            receipt.ownerOperationId == id
+    }
+
+    func canSendFueling(attachments: [EnterpriseAttachmentItem]) -> Bool {
+        guard kind == .fueling, !holdsOrphanCost else { return false }
+        switch status {
+        case .pending, .exhausted:
+            return true
+        case .rejected:
+            return false
+        case .accepted, .inReview:
+            return attachments.contains {
+                ownsFuelingReceipt($0) && $0.status != .delivered && $0.status != .refused
+            }
+        }
+    }
+
+    func ownedFuelingId(
+        partition: EnterprisePartition, enrollment: EnterpriseEnrollment, employeeId: String
+    ) -> String? {
+        guard kind == .fueling, let fact = EnterpriseFuelingOperations.fact(operation, partition: partition),
+              fact.membershipId == enrollment.membershipId, fact.enrollmentId == enrollment.enrollmentId,
+              fact.responsibleEmployeeId == employeeId else { return nil }
+        return fact.id
+    }
+
+    /// Only the accepted command from this enrollment may open its author's online projection.
+    func acceptedFuelingId(
+        partition: EnterprisePartition, enrollment: EnterpriseEnrollment, employeeId: String
+    ) -> String? {
+        guard status == .accepted, let entityRevision, entityRevision > 0,
+              let receivedAt, EnterpriseValues.isCanonicalInstant(receivedAt) else { return nil }
+        return ownedFuelingId(partition: partition, enrollment: enrollment, employeeId: employeeId)
+    }
+}
+
+/// Ephemeral author-only response. It never enters the queue, attachments or company snapshot.
+public struct EnterpriseFuelingAuthorReview: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public enum State: String, Sendable {
+        case submitted = "SUBMITTED"
+        case inReview = "IN_REVIEW"
+        case approved = "APPROVED"
+        case returned = "RETURNED"
+        case rejected = "REJECTED"
+        case cancelled = "CANCELLED"
+    }
+
+    /// The company's current revision of the fueling in exact units.
+    public struct Values: Equatable, Sendable, CustomStringConvertible {
+        public let product: EnterpriseFuelingProduct
+        public let quantityMilli: Int64
+        public let paidCentavos: Int64
+        public let fill: EnterpriseFuelingFill
+        public var description: String { "EnterpriseFuelingAuthorReview.Values(redacted)" }
+
+        static func read(_ value: Any?) -> Self? {
+            guard let fields = value as? [String: Any],
+                  Set(fields.keys) == ["product", "unit", "quantity", "paid_centavos", "fill"],
+                  let code = fields["product"] as? String, let product = EnterpriseFuelingProduct(rawValue: code),
+                  fields["unit"] as? String == product.unit, let rawQuantity = fields["quantity"] as? String,
+                  let quantity = EnterpriseFuelingOperations.integer(rawQuantity, min: 1, max: EnterpriseFuelingOperations.maxQuantityMilli),
+                  let rawPaid = fields["paid_centavos"] as? String,
+                  let paid = EnterpriseFuelingOperations.integer(rawPaid, min: 0, max: EnterpriseValues.maxCentavos),
+                  let level = fields["fill"] as? String, let fill = EnterpriseFuelingFill(rawValue: level) else { return nil }
+            return Self(product: product, quantityMilli: quantity, paidCentavos: paid, fill: fill)
+        }
+    }
+
+    public let fuelingId: String
+    public let state: State
+    public let revision: Int64
+    public let sequence: Int64
+    public let reason: String
+    public let recordedAt: String
+    public let values: Values
+    public var description: String { "EnterpriseFuelingAuthorReview(redacted)" }
+    public var debugDescription: String { description }
+
+    static func read(_ body: [String: Any], fuelingId: String) throws -> Self {
+        func counter(_ field: String) -> Int64? {
+            guard let number = body[field] as? NSNumber, !["f", "d"].contains(String(cString: number.objCType)) else {
+                return nil
+            }
+            return EnterpriseCompanyWire.integer(number)
+        }
+        guard Set(body.keys) == ["fueling_id", "state", "revision", "sequence", "reason", "recorded_at", "data_mode", "values"] else {
+            throw EnterpriseAccessError.unavailable
+        }
+        guard EnterpriseValues.isId(fuelingId), body["fueling_id"] as? String == fuelingId,
+              body["data_mode"] as? String == "SYNTHETIC" else { throw EnterpriseAccessError.accessDenied }
+        guard let raw = body["state"] as? String, let state = State(rawValue: raw),
+              let revision = counter("revision"), revision > 0,
+              let sequence = counter("sequence"), sequence >= revision,
+              let reason = body["reason"] as? String, let time = body["recorded_at"] as? String,
+              EnterpriseValues.isCanonicalInstant(time), let values = Values.read(body["values"]) else { throw EnterpriseAccessError.unavailable }
+        if state == .returned || state == .rejected {
+            guard EnterpriseValues.isValidText(reason, maxScalars: 280) else { throw EnterpriseAccessError.unavailable }
+        } else if !reason.isEmpty {
+            throw EnterpriseAccessError.unavailable
+        }
+        return Self(fuelingId: fuelingId, state: state, revision: revision, sequence: sequence, reason: reason, recordedAt: time, values: values)
+    }
+
+    public func canReplace(_ earlier: Self?) -> Bool {
+        guard let earlier else { return true }
+        guard earlier.fuelingId == fuelingId else { return false }
+        if sequence == earlier.sequence { return self == earlier && reason.utf8.elementsEqual(earlier.reason.utf8) }
+        return sequence > earlier.sequence && revision >= earlier.revision
+    }
+}
+
 public enum EnterpriseFuelingOperations {
     public static let submit = "fueling.submit"
     public static let maxQuantityMilli: Int64 = 1_000_000_000
@@ -127,12 +245,12 @@ public enum EnterpriseFuelingOperations {
     ]
 
     public static func build(
-        envelope: EnterpriseEnvelope, fuelingId: String, input: EnterpriseFuelingInput
+        envelope: EnterpriseEnvelope, fuelingId: String, input: EnterpriseFuelingInput, linkedTripId: String? = nil
     ) throws -> EnterpriseSealedOperation {
         let payload = try validated(input).payload
         return try EnterpriseOperationBuilder.seal(
             envelope: envelope, type: submit, entityType: "fueling", entityId: fuelingId, expectedRevision: nil,
-            dependsOn: [], softReferences: [], payload: payload
+            dependsOn: [], softReferences: linkedTripId.map { [(type: "trip", id: $0)] } ?? [], payload: payload
         )
     }
 
@@ -152,7 +270,7 @@ public enum EnterpriseFuelingOperations {
               top["entity"]?["expected_revision"]?.isNull == true,
               top["attachments"]?.arrayValue?.isEmpty == true,
               top["depends_on"]?.arrayValue?.isEmpty == true,
-              top["soft_references"]?.arrayValue?.isEmpty == true,
+              let references = top["soft_references"]?.arrayValue,
               let payload = top["payload"]?.objectValue, Set(payload.keys) == keys,
               let asset = payload["asset_id"]?.textValue, let employee = payload["responsible_employee_id"]?.textValue,
               let product = payload["product"]?.textValue, let unit = payload["unit"]?.textValue,
@@ -178,6 +296,8 @@ public enum EnterpriseFuelingOperations {
             guard let place, Set(place.keys) == ["kind", "name"],
                   place["kind"]?.textValue != nil, place["name"]?.textValue != nil else { return nil }
         }
+        let linkedTripId: String?
+        do { linkedTripId = try EnterpriseSealedOperation.tripReference(references) } catch { return nil }
         let input = EnterpriseFuelingInput(
             assetId: asset, responsibleEmployeeId: employee, product: product, unit: unit, quantity: quantity, paidTotal: paid,
             discount: payload["discount"]?.textValue, unitPrice: payload["unit_price"]?.textValue,
@@ -191,10 +311,11 @@ public enum EnterpriseFuelingOperations {
             declared: EnterpriseTimeDeclaration(occurredAt: occurredAt, entryZone: zone, deviceOffsetSeconds: offset)
         )
         guard let checked = try? validated(input),
-              let restored = try? build(envelope: envelope, fuelingId: operation.entityId, input: input),
+              let restored = try? build(envelope: envelope, fuelingId: operation.entityId, input: input, linkedTripId: linkedTripId),
               restored == operation, let payer = EnterpriseExpensePayer(rawValue: input.payer),
               let payment = EnterpriseFuelingPayment(rawValue: input.payment) else { return nil }
         return EnterpriseFuelingFact(
+            membershipId: membership, enrollmentId: enrollment, responsibleEmployeeId: employee, linkedTripId: linkedTripId,
             id: operation.entityId, assetId: asset, product: checked.product,
             quantityMilli: checked.quantity, paidCentavos: checked.paid,
             discountCentavos: input.discount.flatMap { Int64($0) }, unitPriceMilli: input.unitPrice.flatMap { Int64($0) },
@@ -302,7 +423,7 @@ public enum EnterpriseFuelingOperations {
         ], product, quantity, paid, fill, evidence)
     }
 
-    private static func integer(_ raw: String, min: Int64, max: Int64) -> Int64? {
+    static func integer(_ raw: String, min: Int64, max: Int64) -> Int64? {
         guard let value = Int64(raw), (min...max).contains(value), String(value) == raw else { return nil }
         return value
     }

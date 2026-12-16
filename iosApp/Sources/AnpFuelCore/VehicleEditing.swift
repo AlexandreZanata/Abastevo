@@ -393,11 +393,6 @@ public enum VehiclePriceDropRule {
     }
 
     private static func comparisonPrice(rows: AnpWeekRows, city: Municipality, product: FuelProduct, station: String?) -> Int64? {
-        if let station, let matched = rows.stations.first(where: {
-            $0.cnpj == station && $0.matches(city) && $0.product == product
-        }) {
-            return matched.priceMilli
-        }
-        return AnpOfficialRules.comparisonPrice(rows: rows, city: city, product: product)
+        TankFillUseCase.officialUnitPrice(rows: rows, city: city, product: product, station: station)?.unitMilli
     }
 }

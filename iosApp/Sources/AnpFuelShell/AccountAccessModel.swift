@@ -42,7 +42,11 @@ public final class AccountAccessModel: ObservableObject {
     @Published public private(set) var profileError: AccountAccessError?
     @Published public private(set) var isLoadingProfile = false
     @Published public private(set) var freshProofAccepted = false
+    @Published private(set) var googleLinkNeedsProof = false
+    @Published private(set) var pendingGoogleName = ""
 
+    /// Which key the device owner unlocked, as a digest. Memory only.
+    private var unlockedKey: String?
     private weak var host: AppStateViewModel?
     private var resendTask: Task<Void, Never>?
     private var owner: String?
@@ -289,6 +293,7 @@ public final class AccountAccessModel: ObservableObject {
         switch result {
         case .ok:
             freshProofAccepted = true
+            googleLinkNeedsProof = false
             error = nil
         case .err(let verdict):
             error = AccountAccessError(verdict: verdict)
@@ -354,10 +359,23 @@ public final class AccountAccessModel: ObservableObject {
     func ownerChanged(to accountId: String?) {
         guard accountId != owner else { return }
         owner = accountId
+        googleLinkNeedsProof = false
+        pendingGoogleName = ""
         profile = nil
         profileError = nil
         freshProofAccepted = false
         keyEntry = ""
+        lockKey()
+    }
+
+    func isKeyUnlocked(_ backup: AuthKeyBackup) -> Bool { unlockedKey == Self.digest(backup) }
+
+    func unlockKey(_ backup: AuthKeyBackup) { unlockedKey = Self.digest(backup) }
+
+    func lockKey() { unlockedKey = nil }
+
+    private static func digest(_ backup: AuthKeyBackup) -> String {
+        IosDeviceProofSigner.sha256Hex(Data((backup.username + ":" + backup.accountKey).utf8))
     }
 
     /// The confirmed public name for the header, when the loaded profile belongs to the account.
@@ -367,8 +385,10 @@ public final class AccountAccessModel: ObservableObject {
     }
 
     private func apply(_ profile: PortableAuth.Profile, host: AppStateViewModel) {
+        host.rehydrateAuth()
         guard profile.accountId == host.currentAccountIdOrNil else { return }
         self.profile = profile
+        if profile.profileComplete { pendingGoogleName = "" }
         profileError = nil
         host.signedInAlias = profile.publicName
     }
@@ -403,5 +423,116 @@ public final class AccountAccessModel: ObservableObject {
     /// The app's resolved language selects the e-mail copy (English or Brazilian Portuguese).
     private static var codeLocale: String {
         Bundle.main.preferredLocalizations.first ?? "pt-BR"
+    }
+}
+
+enum GoogleLoginMode: Equatable, Sendable {
+    case login, registration, reauthenticate, link
+}
+
+/// Bound before opening the browser. Nothing in this context can authorize a request on its own.
+struct GoogleLoginContext: Equatable, Sendable {
+    let mode: GoogleLoginMode
+    let environment: ApiEnvironment
+    let accountId: String?
+    let familyId: String?
+}
+
+extension AccountAccessModel {
+    func googleContext(for mode: GoogleLoginMode) -> GoogleLoginContext? {
+        guard let host, !host.isAuthWorking, !host.isOfflineSimulation,
+              host.snapshot.apiEnvironment == .staging, issuedKey == nil else { return nil }
+        let environment = host.snapshot.apiEnvironment
+        switch (mode, host.authFlowState) {
+        case (.login, .loggedOut), (.registration, .loggedOut):
+            return GoogleLoginContext(mode: mode, environment: environment, accountId: nil, familyId: nil)
+        case (.link, .active(let session)), (.reauthenticate, .active(let session)),
+             (.reauthenticate, .needsRefresh(let session)):
+            guard let profile, profile.accountId == session.accountId,
+                  profile.providers.contains(PortableAuth.providerGoogle) == (mode == .reauthenticate) else { return nil }
+            return GoogleLoginContext(mode: mode, environment: environment,
+                                      accountId: session.accountId, familyId: session.familyId)
+        default:
+            return nil
+        }
+    }
+
+    func submitGoogle(
+        _ context: GoogleLoginContext, idToken: String, rawNonce: String, refusal: @escaping (String) -> Void
+    ) {
+        guard let host, googleContext(for: context.mode) == context else {
+            refusal(AccountAccessCopy.message(for: .sessionExpired))
+            return
+        }
+        let flow = host.authFlow
+        if context.mode == .link {
+            guard let accountId = context.accountId, let familyId = context.familyId else { return }
+            host.runAuth({
+                flow.linkNativeGoogle(idToken: idToken, rawNonce: rawNonce, accountId: accountId, familyId: familyId)
+            }) { [weak self] host, result in
+                host.rehydrateAuth()
+                guard let self, self.googleContext(for: .link) == context else {
+                    refusal(AccountAccessCopy.message(for: .sessionExpired))
+                    return
+                }
+                switch result {
+                case .ok:
+                    self.googleLinkNeedsProof = false
+                    self.profile = nil
+                    self.loadProfile()
+                case .err(let verdict):
+                    if verdict == PortableAuth.Verdict.reauthenticationRequired {
+                        self.freshProofAccepted = false
+                        self.keyEntry = ""
+                        self.googleLinkNeedsProof = true
+                    }
+                    refusal(Self.googleMessage(verdict))
+                }
+            }
+            return
+        }
+        let name = context.mode == .registration ? form.name : ""
+        host.runAuth({
+            flow.loginWithProvider(
+                provider: PortableAuth.providerGoogle, idToken: idToken, rawNonce: rawNonce, authorizationCode: nil,
+                expectedAccountId: context.accountId, expectedFamilyId: context.familyId
+            )
+        }) { [weak self] host, result in
+            guard let self, host.snapshot.apiEnvironment == context.environment else { return }
+            switch result {
+            case .ok(let outcome):
+                if context.mode == .reauthenticate {
+                    self.acceptFreshProof(result, host: host)
+                    return
+                }
+                self.stopResend()
+                self.form = CodeForm()
+                self.error = nil
+                host.authStatusMessage = nil
+                host.completeSignIn()
+                guard host.currentAccountIdOrNil == outcome.session.accountId else { return }
+                if !outcome.profileComplete {
+                    self.pendingGoogleName = name
+                    host.activeSheet = .accountManagement
+                } else if host.activeSheet == .auth {
+                    host.activeSheet = nil
+                }
+            case .err(let verdict):
+                refusal(Self.googleMessage(verdict))
+            }
+        }
+    }
+
+    private static func googleMessage(_ verdict: String) -> String {
+        switch verdict {
+        case "link-cross-account-refused", PortableAuth.Verdict.providerEmailInUse:
+            return String(localized: "auth.google.already_bound")
+        case PortableAuth.Verdict.providerUnavailable, "oidc-unavailable":
+            return String(localized: "auth.google.unavailable")
+        case AuthFlow.clientInvalid, PortableAuth.Verdict.codeUnknown, "oidc-nonce-reused":
+            return AccountAccessCopy.message(for: .providerDenied)
+        default:
+            return AccountAccessCopy.message(for: AccountAccessError(verdict: verdict))
+        }
     }
 }

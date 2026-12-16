@@ -53,6 +53,41 @@ final class NavigationGuidanceTests: XCTestCase {
         return try XCTUnwrap(update.reroute)
     }
 
+    private func leg(_ from: Double, _ to: Double, turn: String) -> NavigationGuidanceLeg {
+        NavigationGuidanceLeg(geometry: [point(from), point(to)], distanceMeters: abs(to - from), expectedTravelTime: 60,
+                              steps: [NavigationGuidanceStep(instruction: turn, distanceMeters: abs(to - from))])
+    }
+
+    func testARouteWithStopsJoinsItsStretchesAndKeepsTheStopsAhead() throws {
+        let input = NavigationGuidanceInput(origin: point(0), destination: point(3_000))
+        let route = try XCTUnwrap(NavigationGuidanceRoute(input: input, legs: [
+            leg(0, 1_000, turn: "First stop"), leg(1_000, 2_000, turn: "Second stop"), leg(2_000, 3_000, turn: "End"),
+        ]))
+        XCTAssertEqual(route.distanceMeters, 3_000)
+        XCTAssertEqual(route.expectedTravelTime, 180)
+        XCTAssertEqual(route.stopMeters, [1_000, 2_000])
+        XCTAssertEqual(route.steps.map(\.instruction), ["First stop", "Second stop", "End"])
+        let stops = [point(1_000, label: "A"), point(2_000, label: "B")]
+        XCTAssertEqual(route.pendingStops(stops, remainingMeters: nil), stops)
+        XCTAssertEqual(route.pendingStops(stops, remainingMeters: 2_100), stops)
+        XCTAssertEqual(route.pendingStops(stops, remainingMeters: 2_040), [stops[1]])
+        XCTAssertEqual(route.pendingStops(stops, remainingMeters: 500), [])
+        XCTAssertNil(NavigationGuidanceRoute(input: input, legs: []))
+    }
+
+    func testTheFirstFixOfAThereAndBackRouteBelongsToTheWayThere() throws {
+        let input = NavigationGuidanceInput(origin: point(0), destination: point(10))
+        let route = try XCTUnwrap(NavigationGuidanceRoute(input: input, legs: [
+            leg(0, 1_000, turn: "Stop"),
+            NavigationGuidanceLeg(geometry: [point(1_000, 8), point(10, 8)], distanceMeters: 990, expectedTravelTime: 60, steps: []),
+        ]))
+        var run = try XCTUnwrap(NavigationGuidance(route: route, input: input))
+        // The way back is nearer to this fix than the way there.
+        let update = run.ingest(fix(200, 7, seconds: 20), nowNanos: tick(20))
+        XCTAssertEqual(update.state, .following)
+        XCTAssertGreaterThan(try XCTUnwrap(update.progress?.remainingMeters), 1_700)
+    }
+
     func testAdmissionRejectsInvalidCoordinatesAccuracyAndUTCWithInclusiveAccuracyAndAge() throws {
         let exact = try XCTUnwrap(fix(0, seconds: 20, accuracy: 50, age: 15))
         XCTAssertEqual(exact.sampledAtNanos, tick(5))

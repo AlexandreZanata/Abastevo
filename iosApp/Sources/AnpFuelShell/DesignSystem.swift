@@ -28,7 +28,7 @@ public enum AbastevoTheme {
     }
 
     public static func cardBorder(_ colorScheme: ColorScheme) -> Color {
-        return colorScheme == .dark ? Color(white: 0.22) : Color(red: 0.871, green: 0.871, blue: 0.847)
+        return colorScheme == .dark ? Color(white: 0.31) : Color(red: 0.718, green: 0.718, blue: 0.702)
     }
 
     public static func accent(_ colorScheme: ColorScheme) -> Color {
@@ -76,6 +76,25 @@ public enum IosHaptics {
     }
 }
 
+extension View {
+    func abastevoCardOutline(_ color: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return clipShape(shape)
+            .overlay { shape.strokeBorder(color, lineWidth: 1).allowsHitTesting(false) }
+    }
+}
+
+struct AbastevoMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(decorative: "AbastevoMark")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+    }
+}
+
 public struct EnergiaCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     private let content: () -> Content
@@ -91,121 +110,228 @@ public struct EnergiaCard<Content: View>: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AbastevoTheme.cardBackground(colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AbastevoTheme.cardBorder(colorScheme), lineWidth: 1)
-        )
+        .abastevoCardOutline(AbastevoTheme.cardBorder(colorScheme))
     }
 }
 
+/// Android's three action buttons: solid, black outline, and a light outline around an accent label.
+/// None uses a gray fill, and all share the 12 pt radius and the 48 pt target.
+struct AbastevoButtonStyle: ButtonStyle {
+    enum Kind { case filled, outlined, text, onHero }
+    let kind: Kind
+    /// Takes the whole row, as most of Android's page buttons do.
+    var wide = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration, kind: kind, wide: wide)
+    }
+
+    private struct Face: View {
+        @Environment(\.colorScheme) private var scheme
+        @Environment(\.isEnabled) private var isEnabled
+        let configuration: ButtonStyleConfiguration
+        let kind: Kind
+        let wide: Bool
+
+        private var label: Color {
+            if configuration.role == .destructive, kind != .filled { return scheme == .dark ? .red : AbastevoTheme.errorRed }
+            switch kind {
+            case .filled: return isEnabled ? AbastevoTheme.onPrimary(scheme) : AbastevoTheme.primary(scheme).opacity(0.45)
+            case .outlined: return AbastevoTheme.primary(scheme)
+            case .text: return AbastevoTheme.accent(scheme)
+            case .onHero: return AbastevoTheme.ink
+            }
+        }
+
+        private var fill: Color {
+            switch kind {
+            case .filled: return AbastevoTheme.primary(scheme).opacity(isEnabled ? 1 : 0.12)
+            case .onHero: return AbastevoTheme.mist
+            case .outlined, .text: return .clear
+            }
+        }
+
+        private var border: (color: Color, width: CGFloat) {
+            switch kind {
+            case .outlined: return (configuration.role == .destructive ? label : AbastevoTheme.primary(scheme), 1.5)
+            case .text: return (AbastevoTheme.outline(scheme), 1)
+            case .filled, .onHero: return (.clear, 0)
+            }
+        }
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            configuration.label
+                .font(.labelLarge)
+                .foregroundStyle(label)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
+                .background(fill, in: shape)
+                .overlay { shape.strokeBorder(border.color, lineWidth: border.width) }
+                .opacity(configuration.isPressed ? 0.7 : (isEnabled || kind == .filled ? 1 : 0.45))
+                .contentShape(shape)
+        }
+    }
+}
+
+extension ButtonStyle where Self == AbastevoButtonStyle {
+    static var abastevoFilled: AbastevoButtonStyle { AbastevoButtonStyle(kind: .filled) }
+    static var abastevoOutlined: AbastevoButtonStyle { AbastevoButtonStyle(kind: .outlined) }
+    static var abastevoText: AbastevoButtonStyle { AbastevoButtonStyle(kind: .text) }
+    static var abastevoWideFilled: AbastevoButtonStyle { AbastevoButtonStyle(kind: .filled, wide: true) }
+    static var abastevoWideOutlined: AbastevoButtonStyle { AbastevoButtonStyle(kind: .outlined, wide: true) }
+    static var abastevoWideText: AbastevoButtonStyle { AbastevoButtonStyle(kind: .text, wide: true) }
+    /// Light action on a black card.
+    static var abastevoOnHero: AbastevoButtonStyle { AbastevoButtonStyle(kind: .onHero) }
+}
+
+private struct AbastevoScreen: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
+    }
+}
+
+extension View {
+    /// The neutral page behind white containers, as on Android.
+    func abastevoScreen() -> some View { modifier(AbastevoScreen()) }
+}
+
+/// Keep the main viewport usable when enlarged controls would stack over the content.
+private struct ChromeRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let spacing: CGFloat
+    let selection: AppTab?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: spacing, content: content)
+                        .onChange(of: selection, initial: true) { _, tab in
+                            if let tab { proxy.scrollTo(tab, anchor: .center) }
+                        }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            HStack(spacing: spacing, content: content)
+        }
+    }
+}
+
+/// Brand header. The city field, with the survey week inside it, appears on Explore and Community.
 public struct AbastevoTopChromeBar: View {
     let locationLabel: String
-    let weekLabel: String
+    @ObservedObject var anp: AnpSurveyModel
     let isOffline: Bool
     let signedInAlias: String?
+    let showsCity: Bool
     let onLocationTap: UnitAction
     let onWeekTap: UnitAction
-    let onSettingsTap: UnitAction
+    let onNotificationsTap: UnitAction
     let onProfileTap: UnitAction
 
     public typealias UnitAction = () -> Void
 
     public var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Text(verbatim: "A")
-                        .accessibilityHidden(true)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .foregroundStyle(AbastevoTheme.accentDark)
-                        .frame(width: 26, height: 26)
-                        .background(AbastevoTheme.chromeControl)
-                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    Text(String(localized: "brand.name"))
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                }
-                Spacer()
-                Button(action: onSettingsTap) {
-                    Image(systemName: "gearshape.fill")
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(AbastevoTheme.chromeControl)
-                        .clipShape(Circle())
-                }
-                .accessibilityLabel(String(localized: "android.nav_settings"))
-
-                Button(action: onProfileTap) {
-                    HStack(spacing: 5) {
-                        Image(systemName: signedInAlias == nil ? "person.crop.circle" : "person.crop.circle.fill")
-                            .foregroundStyle(signedInAlias == nil ? .white : AbastevoTheme.accentDark)
-                        if let alias = signedInAlias {
-                            Text(alias)
-                                .font(.caption2.bold())
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                        }
-                    }
-                    .padding(.horizontal, signedInAlias == nil ? 8 : 10)
-                    .frame(height: 34)
-                    .background(AbastevoTheme.chromeControl)
-                    .clipShape(Capsule())
-                }
-                .accessibilityLabel(String(localized: "android.nav_profile"))
-            }
-
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Button(action: onLocationTap) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "mappin.and.ellipse")
-                            .foregroundStyle(AbastevoTheme.accentDark)
-                        Text(locationLabel)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Spacer(minLength: 2)
-                        Image(systemName: "chevron.down")
-                            .font(.caption2)
-                            .foregroundStyle(.gray)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(AbastevoTheme.chromeControl)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                HStack(spacing: 8) {
+                    AbastevoMark(size: 32)
+                    Text(String(localized: "brand.name").capitalized)
+                        .font(.brandTitle)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(String(localized: "brand.name"))
+                Spacer(minLength: 0)
+                roundButton("notifications_outlined", action: onNotificationsTap)
+                    .accessibilityLabel(String(localized: "android.notifications_screen_title"))
+                roundButton("person_outlined", action: onProfileTap)
+                    .accessibilityLabel(String(localized: "android.nav_profile"))
+                    .accessibilityValue(Text(signedInAlias ?? ""))
+            }
+            .padding(.trailing, -4)
 
-                Button(action: onWeekTap) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "calendar")
-                            .font(.caption)
-                        Text(weekLabel)
-                            .font(.caption.weight(.medium))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(AbastevoTheme.chromeControl)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            if showsCity {
+                ChromeRow(spacing: 0, selection: nil) {
+                    cityButton
+                    weekButton
                 }
+                .background(AbastevoTheme.chromeControl, in: Capsule())
+                .clipShape(Capsule())
             }
 
             if isOffline {
                 HStack(spacing: 6) {
-                    Image(systemName: "wifi.slash")
-                        .font(.caption2)
-                    Text(String(localized: "network.offline_work"))
-                        .font(.caption2)
+                    AbIcon("cloud_off_outlined", size: 16)
+                    Text(String(localized: "network.offline_work")).font(.bodySmall)
                 }
                 .foregroundStyle(AbastevoTheme.warningDark)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .padding(.top, 4)
         .padding(.bottom, 12)
         .background(AbastevoTheme.ink)
+    }
+
+    private func roundButton(_ icon: String, action: @escaping UnitAction) -> some View {
+        Button(action: action) {
+            AbIcon(icon, size: 22)
+                .foregroundStyle(.white)
+                .padding(9)
+                .background(AbastevoTheme.chromeControl, in: Circle())
+                .frame(minWidth: 48, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var cityButton: some View {
+        Button(action: onLocationTap) {
+            HStack(spacing: 8) {
+                AbIcon("location_on", size: 20).foregroundStyle(AbastevoTheme.accentDark)
+                Text(locationLabel)
+                    .font(.titleMediumBold)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                AbIcon("keyboard_arrow_down", size: 20).foregroundStyle(AbastevoTheme.chromeMuted)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 8)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(locationLabel))
+    }
+
+    private var weekButton: some View {
+        Button(action: onWeekTap) {
+            HStack(spacing: 6) {
+                AbIcon("calendar_month_outlined", size: 18)
+                Text(anp.weekLabel).font(.labelLarge).lineLimit(1)
+            }
+            .foregroundStyle(AbastevoTheme.ink)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 40)
+            .background(AbastevoTheme.mist, in: Capsule())
+            .padding(.horizontal, 6)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel(anp.weekAccessibilityLabel)
     }
 }
 
@@ -217,21 +343,21 @@ public enum AppTab: String, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 
-    public var systemImage: String {
+    public var icon: String {
         switch self {
-        case .explore: return "safari"
-        case .community: return "person.3"
-        case .map: return "map"
-        case .profile: return "person.crop.circle"
+        case .explore: return "explore_outlined"
+        case .community: return "groups_outlined"
+        case .map: return "map_outlined"
+        case .profile: return "account_circle_outlined"
         }
     }
 
-    public var selectedSystemImage: String {
+    public var selectedIcon: String {
         switch self {
-        case .explore: return "safari.fill"
-        case .community: return "person.3.fill"
-        case .map: return "map.fill"
-        case .profile: return "person.crop.circle.fill"
+        case .explore: return "explore"
+        case .community: return "groups"
+        case .map: return "map"
+        case .profile: return "account_circle"
         }
     }
 
@@ -245,94 +371,88 @@ public enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
+/// Bottom bar on every screen. It steps aside while the keyboard is open.
 public struct AbastevoBottomTabBar: View {
-    let selectedTab: AppTab
+    let selectedTab: AppTab?
     let onSelectTab: (AppTab) -> Void
+    @State private var typing = false
 
     public var body: some View {
-        HStack(spacing: 6) {
-            ForEach(AppTab.allCases) { tab in
-                let isSelected = tab == selectedTab
-                Button {
-                    IosHaptics.lightTap()
-                    onSelectTab(tab)
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: isSelected ? tab.selectedSystemImage : tab.systemImage)
-                            .font(.system(size: 18, weight: isSelected ? .bold : .regular))
-                        Text(tab.title)
-                            .font(.system(size: 11, weight: isSelected ? .bold : .medium))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(isSelected ? AbastevoTheme.ink : Color(white: 0.75))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(isSelected ? AbastevoTheme.mist : Color.clear)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        Group {
+            if !typing {
+                ChromeRow(spacing: 0, selection: selectedTab) {
+                    ForEach(AppTab.allCases) { tab in item(tab) }
                 }
-                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                .padding(.horizontal, 4)
+                // As the native bar: four names always fit, and a long press shows one large.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-        .background(AbastevoTheme.ink)
+        .frame(maxWidth: .infinity)
+        .background(AbastevoTheme.ink.ignoresSafeArea(edges: .bottom))
+        #if os(iOS) && canImport(UIKit)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+        #endif
     }
-}
 
-public struct FuelProductChipsBar: View {
-    @Environment(\.colorScheme) private var colorScheme
-    let selectedFuel: FuelProduct
-    let onSelect: (FuelProduct) -> Void
-
-    public var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(FuelProduct.allCases) { product in
-                    let isSelected = product == selectedFuel
-                    let tint = AbastevoTheme.fuelColor(product, colorScheme: colorScheme)
-                    Button {
-                        IosHaptics.lightTap()
-                        onSelect(product)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(tint)
-                                .frame(width: 8, height: 8)
-                            Text(product.localizedName)
-                                .font(.subheadline.weight(isSelected ? .bold : .medium))
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(isSelected ? (colorScheme == .dark ? AbastevoTheme.ink : .white) : .primary)
-                        .background(isSelected ? (colorScheme == .dark ? AbastevoTheme.mist : AbastevoTheme.ink) : AbastevoTheme.cardBackground(colorScheme))
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule().stroke(AbastevoTheme.cardBorder(colorScheme), lineWidth: isSelected ? 0 : 1)
-                        )
-                    }
-                }
+    private func item(_ tab: AppTab) -> some View {
+        let isSelected = tab == selectedTab
+        return Button {
+            IosHaptics.lightTap()
+            onSelectTab(tab)
+        } label: {
+            VStack(spacing: 2) {
+                AbIcon(isSelected ? tab.selectedIcon : tab.icon)
+                Text(tab.title)
+                    .font(isSelected ? .labelMediumBold : .labelMedium)
+                    .lineLimit(1)
+                    .fixedSize()
             }
-            .padding(.horizontal, 16)
+            .foregroundStyle(isSelected ? AbastevoTheme.ink : AbastevoTheme.chromeMuted)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(isSelected ? AbastevoTheme.mist : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(minWidth: 48, maxWidth: .infinity, minHeight: 48)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(tab.title))
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityShowsLargeContentViewer {
+            AbIcon(tab.selectedIcon)
+            Text(tab.title)
+        }
+        .id(tab)
     }
 }
 
 public struct SourceTrustBadge: View {
+    @Environment(\.colorScheme) private var scheme
     let isOfficial: Bool
     let label: String
+
+    private var tint: Color {
+        if isOfficial {
+            return scheme == .dark ? Color(red: 0.59, green: 0.79, blue: 1)
+                                   : Color(red: 0.086, green: 0.302, blue: 0.541)
+        }
+        return scheme == .dark ? AbastevoTheme.accentDark : Color(red: 0.03, green: 0.405, blue: 0.23)
+    }
 
     public var body: some View {
         HStack(spacing: 4) {
             Image(systemName: isOfficial ? "checkmark.seal.fill" : "camera.viewfinder")
-                .font(.caption2)
+                .font(.bodySmall)
             Text(label)
-                .font(.caption2.bold())
+                .font(.labelSmall)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .foregroundStyle(isOfficial ? Color.blue : AbastevoTheme.accentLight)
-        .background((isOfficial ? Color.blue : AbastevoTheme.accentLight).opacity(0.14))
-        .clipShape(Capsule())
+        .foregroundStyle(tint)
+        .background(tint.opacity(0.12), in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
     }
 }

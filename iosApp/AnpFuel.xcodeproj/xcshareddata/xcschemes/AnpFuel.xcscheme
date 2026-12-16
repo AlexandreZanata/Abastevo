@@ -34,6 +34,20 @@
                ReferencedContainer = "container:AnpFuel.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "6DEEAFA64B1F8FA01C3B441F"
+               BuildableName = "AnpFuelUITests.xctest"
+               BlueprintName = "AnpFuelUITests"
+               ReferencedContainer = "container:AnpFuel.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -49,6 +63,16 @@
                BlueprintIdentifier = "7EC8F98B7A265120217712DE"
                BuildableName = "AnpFuelCoreTests.xctest"
                BlueprintName = "AnpFuelCoreTests"
+               ReferencedContainer = "container:AnpFuel.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "6DEEAFA64B1F8FA01C3B441F"
+               BuildableName = "AnpFuelUITests.xctest"
+               BlueprintName = "AnpFuelUITests"
                ReferencedContainer = "container:AnpFuel.xcodeproj">
             </BuildableReference>
          </TestableReference>

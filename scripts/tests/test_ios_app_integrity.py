@@ -29,9 +29,18 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(manifest.count(f"path: {source_path}"), 2)
         self.assertEqual(len(re.findall(r"^\s*[A-F0-9]{24} /\* ibge_municipalities\.json in Resources \*/,", project, re.M)), 2)
         shell = IOS_ROOT / "Sources/AnpFuelShell"
-        for name in ("ExploreTabViews.swift", "OnboardingAndTermsViews.swift"):
-            source = (shell / name).read_text(encoding="utf-8")
-            self.assertIn("viewModel.municipalityCatalog.search(", source)
+        explore = (shell / "ExploreTabViews.swift").read_text(encoding="utf-8")
+        onboarding = (shell / "OnboardingAndTermsViews.swift").read_text(encoding="utf-8")
+        state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
+        root = (shell / "AnpFuelApp.swift").read_text(encoding="utf-8")
+        # First run and Explore share a single manual picker, including the state filter.
+        self.assertIn("finish(openPicker: true)", onboarding)
+        self.assertIn("if openPicker { activeSheet = .locationPicker }", state)
+        self.assertIn("case .locationPicker:", root)
+        self.assertIn("LocationPickerSheetView(viewModel: viewModel)", root)
+        self.assertIn("viewModel.municipalityCatalog.search(query: query, state: selectedState)", explore)
+        self.assertIn("municipalityCatalog.municipality(code: code)", state)
+        for source in (explore, onboarding, state):
             self.assertNotIn("SeedCatalog.municipalities", source)
 
     def test_public_explore_uses_real_sources_and_never_sample_prices(self):
@@ -193,7 +202,8 @@ class IosAppIntegrityTests(unittest.TestCase):
 
     def test_swift_files_have_balanced_braces_and_parens(self):
         for swift in sorted((IOS_ROOT / "Sources").rglob("*.swift")) + sorted((IOS_ROOT / "Tests").rglob("*.swift")):
-            text = swift.read_text(encoding="utf-8")
+            # Quotes and URLs inside multi-line literals are content, not delimiters.
+            text = re.sub(r'"""[\s\S]*?"""', '""', swift.read_text(encoding="utf-8"))
             braces = 0
             parens = 0
             in_str = False
@@ -317,12 +327,15 @@ class IosAppIntegrityTests(unittest.TestCase):
         # The hub is the real flow, wired to the coordinator; the placeholder is gone.
         profile = (shell / "ProfileTabViews.swift").read_text(encoding="utf-8")
         self.assertNotIn("struct EnterpriseHubSheetView", profile)
+        # As on Android: an invitation is always reachable; company mode stays closed without a company.
         self.assertRegex(
             profile,
-            r'profileNavRow\(\s*icon:\s*"building\.2\.fill",\s*'
-            r'title:\s*String\(localized:\s*"enterprise\.title"[^\n]*\),\s*'
-            r'subtitle:\s*String\(localized:\s*"enterprise\.profile_subtitle"',
+            r'tool\("business", String\(localized: "android\.enterprise_invitation_entry"\), [^\n]*, \.enterpriseHub\)',
         )
+        self.assertIn(
+            "let linked = signedIn && (enterprise.active != nil || !enterprise.contexts.isEmpty)", profile
+        )
+        self.assertRegex(profile, r'"android\.enterprise_context_entry_locked"\),\s*locked: !linked, action: open')
         self.assertIn("public struct EnterpriseHubSheetView: View", views)
         self.assertIn("enterprise: viewModel.enterprise", views)
         self.assertNotIn("ContentUnavailableView", views)
@@ -391,6 +404,34 @@ class IosAppIntegrityTests(unittest.TestCase):
             row = reference.get(name.replace("_", "-")) or attachment[name.replace("_", "-")]
             self.assertEqual(bytes.fromhex(row[2]).decode("utf-8"), text, name)
 
+    def test_interface_test_data_exists_only_in_debug_simulator_builds(self):
+        project = (IOS_ROOT / "AnpFuel.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+        flag = "SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;"
+        self.assertEqual(project.count("SWIFT_ACTIVE_COMPILATION_CONDITIONS"), 1)
+        self.assertIn("name = Debug;", project.split(flag, 1)[1].split("};", 2)[1])
+        guard = "#if DEBUG && targetEnvironment(simulator)\n"
+        for name in ("InterfaceTestData", "InterfaceTestCompany"):
+            data = (IOS_ROOT / f"Sources/AnpFuelCore/{name}.swift").read_text(encoding="utf-8")
+            self.assertTrue(data.startswith(guard), name)
+            self.assertTrue(data.rstrip().endswith("#endif"), name)
+        # Elsewhere the invented data is reached only between the same guard and its end.
+        for path in (IOS_ROOT / "Sources").rglob("*.swift"):
+            if path.name.startswith("InterfaceTest"):
+                continue
+            depth = 0
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                text = line.strip()
+                if text == guard.strip():
+                    depth = 1
+                elif depth and text.startswith("#if"):
+                    depth += 1
+                elif depth and text.startswith("#endif"):
+                    depth -= 1
+                elif text.startswith("#else") and depth == 1:
+                    depth = 0
+                if "InterfaceTest" in text:
+                    self.assertTrue(depth, f"{path.name}:{number}")
+
     def test_ledger_uses_a_selected_vehicle_exact_rules_and_real_sync_routes(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         core = IOS_ROOT / "Sources/AnpFuelCore"
@@ -404,7 +445,15 @@ class IosAppIntegrityTests(unittest.TestCase):
             editor,
             r'Text\(\s*String\(localized:\s*"ledger\.select_vehicle"[^\n]*\)\)\s*\.tag\(nil as String\?\)',
         )
-        self.assertIn("self._ledgerVehicleId = State(initialValue: existing?.vehicleId)", editor)
+        # A new entry has no vehicle unless the driver hub or one vehicle's records pass theirs.
+        self.assertIn("self._ledgerVehicleId = State(initialValue: existing?.vehicleId ?? vehicleId)", editor)
+        self.assertIn("vehicleId: String? = nil", editor)
+        records = views.split("private struct VehicleRecordsView: View {", 1)[1].split("private struct AllLedgerRecordsView", 1)[0]
+        self.assertEqual(records.count("existing: nil, vehicleId: vehicle.id"), 1)
+        self.assertEqual(views.count("existing: nil, vehicleId:"), 1)
+        hub = profile.split("public struct DriverHubSheetView: View {", 1)[1].split("private struct DriverAccessCard", 1)[0]
+        self.assertIn("vehicles.count == 1 ? vehicles.first : vehicles.first { $0.id == chosenVehicleId }", hub)
+        self.assertEqual(hub.count("existing: nil, vehicleId: vehicle.id"), 2)
         self.assertIn(".disabled(ledgerVehicleId == nil)", editor)
         self.assertNotIn('?? "default"', views)
         # Indicators come only from the exact Core port of Android MonthlyIndicators; the former
@@ -526,7 +575,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         profile = (shell / "ProfileTabViews.swift").read_text(encoding="utf-8")
         driver = profile.split("public struct DriverHubSheetView: View {", 1)[1].split(
-            "public struct ArcadeGamesSheetView", 1
+            "public struct SettingsSheetView", 1
         )[0]
         self.assertIn("selection: $driverVehicleId", driver)
         self.assertIn("PortableMoney.parseBrlCentavos", driver)
@@ -561,6 +610,16 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertNotIn("CLLocationManager", gps)
         self.assertNotIn("URLSession", gps)
 
+        self.assertIn("TripRecordingCoordinator(location: continuousLocation, store: savedMapStore)", state)
+        start = state.index("func purgeSavedAndEstimatedData(")
+        end = state.index("\n    }", start)
+        self.assertLess(state.index("tripRecording.stopCollecting()", start, end), state.index("savedMapStore.erase(", start, end))
+        trip = (shell / "TripRecordingCoordinator.swift").read_text(encoding="utf-8")
+        self.assertIn("location.start(consumer: .trip", trip)
+        self.assertIn("location.stop(consumer: .trip)", trip)
+        self.assertNotIn("CLLocationManager", trip)
+        self.assertNotIn("URLSession", trip)
+
         journal = (IOS_ROOT / "Sources/AnpFuelCore/DriverGpsDistance.swift").read_text(encoding="utf-8")
         self.assertIn("scope.storageKey", journal)
         self.assertIn("exclusion.isExcludedFromBackup = true", journal)
@@ -578,7 +637,8 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("NSLocationWhenInUseUsageDescription", info)
         self.assertNotIn("NSLocationAlwaysUsageDescription", info)
         self.assertNotIn("NSLocationAlwaysAndWhenInUseUsageDescription", info)
-        self.assertCountEqual(info["UIBackgroundModes"], ["location", "audio"])
+        self.assertCountEqual(info["UIBackgroundModes"], ["location", "audio", "fetch"])
+        self.assertEqual(info["BGTaskSchedulerPermittedIdentifiers"], ["com.anpfuel.app.personal-inbox"])
         self.assertIn("NSCameraUsageDescription", info)
         self.assertIn("NSPhotoLibraryUsageDescription", info)
         self.assertFalse(info["NSAppTransportSecurity"]["NSAllowsArbitraryLoads"])
@@ -604,6 +664,9 @@ class IosAppIntegrityTests(unittest.TestCase):
         for folder in ["Sources/AnpFuelCore", "Sources/AnpFuelShell", "Tests/AnpFuelCoreTests"]:
             for swift in (IOS_ROOT / folder).glob("*.swift"):
                 self.assertIn(swift.name, pbx, f"{swift.name} missing from project.pbxproj")
+        # A renamed or deleted file that stays registered stops the Xcode build.
+        present = {swift.name for swift in IOS_ROOT.rglob("*.swift")}
+        self.assertEqual(set(re.findall(r"path = (\w+\.swift);", pbx)) - present, set())
         self.assertIn("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;", pbx)
         self.assertIn("PRODUCT_BUNDLE_IDENTIFIER = com.anpfuel.app;", pbx)
         self.assertIn("PrivacyInfo.xcprivacy", pbx)
@@ -765,6 +828,16 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertNotIn("FileManager", offline)
         store = (IOS_ROOT / "Sources/AnpFuelCore/IosLocalStore.swift").read_text(encoding="utf-8")
         self.assertNotIn("downloadedMapRegions", store)
+
+    def test_pages_over_other_pages_show_one_back_arrow(self):
+        # The editor toolbar role adds an arrow to a covering page, which already brings its own.
+        title_then_back = re.compile(
+            r"\n( *)\.pageTitle\([^\n]*\n(?:\1 +[^\n]*\n|\1\)[^\n]*\n)*\1\.toolbar \{\n"
+            r"\s*ToolbarItem\(placement: \.cancellationAction\) \{\s*(?:PageBackButton|Button)"
+        )
+        for source in sorted((IOS_ROOT / "Sources/AnpFuelShell").glob("*.swift")):
+            with self.subTest(source=source.name):
+                self.assertNotRegex(source.read_text(encoding="utf-8"), title_then_back)
 
 
 if __name__ == "__main__":

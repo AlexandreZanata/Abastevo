@@ -36,6 +36,20 @@ public final class IosLocationManager: NSObject, CLLocationManagerDelegate {
         #endif
     }
 
+    /// Use the actual timestamp of this one-shot request, without rounding its age or reusing another fix.
+    public func recentRouteCoordinate(matching point: CLLocationCoordinate2D?, at now: Date) -> CLLocationCoordinate2D? {
+        #if os(iOS)
+        guard currentAuthorizationStatus(), let manager, let fix = manager.location, let point,
+              fix.coordinate.latitude == point.latitude, fix.coordinate.longitude == point.longitude,
+              CLLocationCoordinate2DIsValid(point),
+              MapStationRoute.admitsOrigin(ageSeconds: now.timeIntervalSince(fix.timestamp),
+                                           accuracyMeters: fix.horizontalAccuracy) else { return nil }
+        return point
+        #else
+        return nil
+        #endif
+    }
+
     public func requestOneShotFix() async -> (LocationSignalReading, CLLocationCoordinate2D?) {
         #if os(iOS)
         guard let mgr = manager else {
