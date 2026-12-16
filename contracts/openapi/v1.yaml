@@ -5770,6 +5770,49 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '404': {$ref: '#/components/responses/NotFound'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/drivers/{public_alias}/photo/report:
+    post:
+      summary: Report the public photo of a driver.
+      description: >-
+        Signed session and active contributor key required. The report names the
+        photo the alias shows now and opens or joins one moderation case. It
+        changes nothing in public. One account reports a photo once: a repeated
+        call replays the first receipt. New reports are limited to 10 per
+        account in 24 hours. The reporter is never disclosed.
+      operationId: reportCommunityDriverPhoto
+      tags: [community]
+      security: []
+      parameters:
+        - {name: public_alias, in: path, required: true, schema: {$ref: '#/components/schemas/CommunityDriverAlias'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommunityDriverPhotoReportRequest'
+      responses:
+        '200':
+          description: Report received, or the first receipt replayed.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityDriverPhotoReportReceipt'}
+        '400':
+          description: Invalid command (`driver-profile.invalid`) or a report of the own photo (`driver-profile.own-photo`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413':
+          description: Command body exceeds its size limit.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /v1/community/drivers/me:
     post:
       summary: Find the signed driver’s own profile.
@@ -5827,7 +5870,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409':
-          description: A newer operation superseded the upload.
+          description: A newer operation superseded the upload (`driver-profile.superseded`), or moderation already removed this image from the account (`driver-profile.photo-removed`).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
@@ -51183,6 +51226,34 @@ components:
           minLength: 4
           maxLength: 699052
         publish: {type: boolean, const: true}
+    CommunityDriverPhotoReportRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, reason]
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, maxLength: 512}
+        reason: {$ref: '#/components/schemas/CommunityDriverPhotoReportReason'}
+    CommunityDriverPhotoReportReason:
+      type: string
+      description: Frozen reason code. There is no free text.
+      enum: [SEXUAL, VIOLENCE, HATE, HARASSMENT, IMPERSONATION, ILLEGAL, SPAM, OTHER]
+    CommunityDriverPhotoReportReceipt:
+      type: object
+      additionalProperties: false
+      required: [receipt]
+      properties:
+        receipt:
+          type: object
+          additionalProperties: false
+          required: [report_id, reason, created_at, replayed]
+          properties:
+            report_id: {type: string, format: uuid}
+            reason: {$ref: '#/components/schemas/CommunityDriverPhotoReportReason'}
+            created_at: {type: string, format: date-time}
+            replayed:
+              type: boolean
+              description: True when this account already reported this photo. The receipt is the first one.
     SafetySessionRequest:
       type: object
       description: Signed session envelope.

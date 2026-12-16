@@ -51,21 +51,7 @@ func newSafetyStore(d safetyDeps) *safetyadapters.Store {
 		safetydomain.KindForumComment:   {PublicAuthorTx: d.Forum.SafetyCommentAuthorTx, Authors: d.Forum.SafetyCommentAuthors},
 		safetydomain.KindStationComment: {PublicAuthorTx: d.Feedback.SafetyCommentAuthorTx, Authors: d.Feedback.SafetyCommentAuthors},
 	}
-	store.OpenCase = func(ctx context.Context, tx pgx.Tx, targetType, targetID, reason, detail string) (string, bool, error) {
-		caseID, err := newUUID()
-		if err != nil {
-			return "", false, err
-		}
-		c, _, err := moderationdomain.NewCase(moderationdomain.CaseParams{
-			ID: caseID, TargetType: targetType, TargetID: targetID,
-			Priority: moderationdomain.PriorityP2, Reason: reason, Detail: detail,
-			OpenedAt: time.Now(), PolicyVersion: moderationdomain.PolicyV1,
-		})
-		if err != nil {
-			return "", false, err
-		}
-		return d.Moderation.OpenCaseTx(ctx, tx, c)
-	}
+	store.OpenCase = moderationCaseOpener(d.Moderation)
 	// B-BR-SAFE-05: 50 new blocks per account per 24-hour window, consumed
 	// in the block transaction so a rollback returns the admission.
 	limiter := identityadapters.NewLimiter(d.Pool, identitydomain.QuotaPolicy{
@@ -84,6 +70,26 @@ func newSafetyStore(d safetyDeps) *safetyadapters.Store {
 		return err
 	}
 	return store
+}
+
+// moderationCaseOpener opens or joins one P2 case inside a report's own
+// transaction, shared by user reports and driver photo reports.
+func moderationCaseOpener(store *moderationadapters.Store) safetyadapters.CaseOpener {
+	return func(ctx context.Context, tx pgx.Tx, targetType, targetID, reason, detail string) (string, bool, error) {
+		caseID, err := newUUID()
+		if err != nil {
+			return "", false, err
+		}
+		c, _, err := moderationdomain.NewCase(moderationdomain.CaseParams{
+			ID: caseID, TargetType: targetType, TargetID: targetID,
+			Priority: moderationdomain.PriorityP2, Reason: reason, Detail: detail,
+			OpenedAt: time.Now(), PolicyVersion: moderationdomain.PolicyV1,
+		})
+		if err != nil {
+			return "", false, err
+		}
+		return store.OpenCaseTx(ctx, tx, c)
+	}
 }
 
 // registerCommunitySafety mounts the signed safety routes.

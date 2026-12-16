@@ -65,3 +65,38 @@ RETURNING p.id::text AS object_id;
 
 -- name: FinishDriverPhotoCleanup :exec
 DELETE FROM community_driver_photos WHERE id = @object_id::uuid AND state = 'retired';
+
+-- name: LockPublishedDriverPhoto :one
+-- Serializes reports, removal and replacement of one exact photo.
+SELECT account_id, digest FROM community_driver_photos
+WHERE id = @object_id::uuid AND state = 'active'
+FOR UPDATE;
+
+-- name: DriverPhotoReport :one
+SELECT id::text AS report_id, reason, created_at FROM community_driver_photo_reports
+WHERE reporter_account_id = @reporter::uuid AND photo_id = @photo_id::uuid;
+
+-- name: RecentDriverPhotoReports :one
+SELECT count(*)::int AS reports, COALESCE(min(created_at), @since)::timestamptz AS oldest
+FROM community_driver_photo_reports
+WHERE reporter_account_id = @reporter::uuid AND created_at > @since;
+
+-- name: InsertDriverPhotoReport :one
+INSERT INTO community_driver_photo_reports
+    (id, reporter_account_id, photo_id, reason, moderation_case_id, created_at)
+VALUES (gen_random_uuid(), @reporter::uuid, @photo_id::uuid, @reason, @moderation_case_id::uuid, @created_at)
+RETURNING id::text AS report_id;
+
+-- name: RecordDriverPhotoRemoval :exec
+INSERT INTO community_driver_photo_removals (account_id, digest)
+VALUES (@owner::uuid, @digest) ON CONFLICT DO NOTHING;
+
+-- name: DriverPhotoWasRemoved :one
+SELECT EXISTS (SELECT 1 FROM community_driver_photo_removals
+               WHERE account_id = @owner::uuid AND digest = @digest);
+
+-- name: PublishedDriverPhotoAlias :one
+-- Restricted operator read: where the reported photo is public now.
+SELECT driver.alias FROM community_driver_photos p
+JOIN community_driver_aliases driver ON driver.account_id = p.account_id
+WHERE p.id = @object_id::uuid AND p.state = 'active';

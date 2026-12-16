@@ -18,4 +18,14 @@
     <string name="drivers_publish">公开照片</string>
     <string name="drivers_photo_error">无法安全优化此照片。请另选一张不超过 16 MB 的图片。</string>
     <string name="drivers_error">无法更新信息。请检查网络连接并重试。</string>
+    <string name="drivers_report">举报照片</string>
+    <string name="drivers_report_prompt">您为什么要举报这张照片？举报内容保密，并由审核团队处理。审核完成前照片仍会显示。</string>
+    <string name="drivers_reason_sexual">裸露或色情内容</string>
+    <string name="drivers_reason_violence">暴力或令人不适的内容</string>
+    <string name="drivers_report_received">已收到举报，审核团队会审核这张照片。</string>
+    <string name="drivers_report_repeated">您已举报过这张照片。</string>
+    <string name="drivers_report_own">这是您自己的照片。您可以在“我的公开资料”中将其移除。</string>
+    <string name="drivers_report_gone">这张照片已不可用。</string>
+    <string name="drivers_report_limit">您在 24 小时内的举报次数已达到 10 次上限。请稍后再试。</string>
+    <string name="drivers_photo_removed">审核团队已将此图片从您的资料中移除，因此无法再次发布。请选择其他照片。</string>
 </resources>

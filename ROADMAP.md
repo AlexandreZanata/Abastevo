@@ -29,6 +29,7 @@ owner-signed AAB, the Console declarations and the CoMaps legal sign-off.
 - **EV results.** Reported-energy price ranking and complete scenario cost need place-level aggregates and provider tariffs. (EE-25, MEX-31)
 - **Security candidate.** Reproduce AB-STATIC-001 (percent-encoded official-source URLs vs the allowlist) and fix only if confirmed; the anonymous-signup shared-capacity hypothesis stays inconclusive.
 - **Security leftovers.** Build a real training-content minimizer before any image-training collection (RVA06); verify RVA10–RVA14 (outbox bounds, redirect/parser memory bounds, retention/proxy/quota wiring, final terms review); run the wall-clock all-copy deletion soak (SEC05-E).
+- **Driver photo moderation leftovers.** Tell the owner in the app when moderation removes a photo, with the reason class and the appeal route. Decide whether a reader can hide one public driver in the rankings without linking the alias to a forum identity.
 - **Community-safety live evidence.** Guarded read/abuse performance runs and the consent-purge soak SLO on the current VPS. (CS07B, CS13)
 - **CPF-name projection (owner).** Decide whether the stored Directory projection must also be minimized (public reads already strip CPF-shaped tokens); if yes, add the rule, migration and PostGIS tests.
 

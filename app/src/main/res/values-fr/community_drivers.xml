@@ -18,4 +18,14 @@
     <string name="drivers_publish">Publier la photo</string>
     <string name="drivers_photo_error">Impossible d’optimiser cette photo en toute sécurité. Choisissez une autre image de 16 Mo maximum.</string>
     <string name="drivers_error">Mise à jour impossible. Vérifiez votre connexion et réessayez.</string>
+    <string name="drivers_report">Signaler la photo</string>
+    <string name="drivers_report_prompt">Pourquoi signalez-vous cette photo ? Les signalements sont privés et examinés par la modération. La photo reste visible jusqu’à l’examen.</string>
+    <string name="drivers_reason_sexual">Nudité ou contenu sexuel</string>
+    <string name="drivers_reason_violence">Violence ou contenu choquant</string>
+    <string name="drivers_report_received">Signalement reçu. L’équipe de modération va examiner cette photo.</string>
+    <string name="drivers_report_repeated">Vous avez déjà signalé cette photo.</string>
+    <string name="drivers_report_own">Cette photo est la vôtre. Vous pouvez la supprimer dans Mon profil public.</string>
+    <string name="drivers_report_gone">Cette photo n’est plus disponible.</string>
+    <string name="drivers_report_limit">Vous avez atteint la limite de 10 signalements en 24 heures. Réessayez plus tard.</string>
+    <string name="drivers_photo_removed">La modération a retiré cette image de votre profil. Elle ne peut pas être publiée à nouveau. Choisissez une autre photo.</string>
 </resources>

@@ -18,4 +18,14 @@
     <string name="drivers_publish">Publicar foto</string>
     <string name="drivers_photo_error">Não foi possível otimizar esta foto com segurança. Escolha outra imagem de até 16 MB.</string>
     <string name="drivers_error">Não foi possível atualizar os dados. Verifique a conexão e tente de novo.</string>
+    <string name="drivers_report">Denunciar foto</string>
+    <string name="drivers_report_prompt">Por que você está denunciando esta foto? A denúncia é privada e analisada pela moderação. A foto continua visível até a análise.</string>
+    <string name="drivers_reason_sexual">Nudez ou conteúdo sexual</string>
+    <string name="drivers_reason_violence">Violência ou conteúdo perturbador</string>
+    <string name="drivers_report_received">Denúncia recebida. A equipe de moderação vai analisar esta foto.</string>
+    <string name="drivers_report_repeated">Você já denunciou esta foto.</string>
+    <string name="drivers_report_own">Esta foto é sua. Você pode removê-la em Meu perfil público.</string>
+    <string name="drivers_report_gone">Esta foto não está mais disponível.</string>
+    <string name="drivers_report_limit">Você atingiu o limite de 10 denúncias em 24 horas. Tente de novo mais tarde.</string>
+    <string name="drivers_photo_removed">A moderação removeu esta imagem do seu perfil, por isso ela não pode ser publicada de novo. Escolha outra foto.</string>
 </resources>

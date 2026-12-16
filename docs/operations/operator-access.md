@@ -25,7 +25,12 @@ exactly once per action. Raw facts are never edited; appeals create new
 actions, cases or reviewed facts.
 
 ```sh
-# Triage / resolve / dismiss any case (audit + status + recompute job, atomically)
+# Open cases of every kind as JSON, highest priority and oldest first
+go run ./cmd/ops moderation queue --operator op-7
+
+# Triage / resolve / dismiss any case (audit + status, atomically). The receipt
+# prints job=none unless the target has a job: quality and forum decisions
+# settle their reports through one
 go run ./cmd/ops moderation act --case <case-id> --action REVIEW --reason "triage note" --operator op-7
 
 # Reviewed observation invalidation: audit INVALIDATE, then the community
@@ -44,7 +49,7 @@ go run ./cmd/ops moderation block --case <case-id> --reason "reviewed Sybil ring
 go run ./cmd/ops evidence-url --case <case-id> --evidence-id <id> --operator op-7
 ```
 
-Action/target rules: `INVALIDATE` on OBSERVATION/DISPUTE/EVIDENCE,
+Action/target rules: `INVALIDATE` on OBSERVATION/DISPUTE/EVIDENCE/DRIVER_PHOTO,
 `BLOCK` on CONTRIBUTOR, `REVIEW`/`RESOLVE`/`DISMISS` on any target.
 Closed cases never reopen; a two-step command that fails downstream
 reports `audit <id> recorded` so the follow-up is an audited retry,

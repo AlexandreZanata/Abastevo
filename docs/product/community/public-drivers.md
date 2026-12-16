@@ -24,9 +24,46 @@ replacement or account deletion revokes access immediately. A bounded cleanup
 pass retries abandoned uploads and retired originals until storage confirms
 absence. Do not publish images automatically from an identity provider.
 
+B-BR-DRIVER-PHOTO-02. A signed account reports the photo a public profile
+shows now. Reasons: `SEXUAL`, `VIOLENCE`, `HATE`, `HARASSMENT`,
+`IMPERSONATION`, `ILLEGAL`, `SPAM`, `OTHER`. There is no free text. The
+server resolves the alias to the exact published photo. A missing photo
+refuses like an unknown alias (404) and the owner's own photo refuses with
+`driver-profile.own-photo`. One report per reporter and photo: a repeat
+returns the first receipt (`replayed`). New reports are bounded to 10 per
+account per rolling 24 hours (429 with `Retry-After`). The report opens or
+joins the single open moderation case for that photo (`DRIVER_PHOTO`, target =
+the private photo id, operator-only). Neither the case nor any response
+names the reporter or the reported account. A report alone never hides the
+photo, suspends an account or changes the ranking.
+
+B-BR-DRIVER-PHOTO-03. An operator decides the case through the audited
+moderation actions. `INVALIDATE` removes the photo in the same transaction as
+the audit record: public reads stop at once and the private object follows the
+normal cleanup. It acts only on the reported photo. If the owner already
+replaced or removed it, the action refuses without changing the newer photo
+and the operator closes the case with `RESOLVE`. `DISMISS` keeps the photo.
+The account stays active and keeps its alias, contributions and ranking.
+The same account cannot publish the removed image again: the server compares
+the SHA-256 of the sanitized bytes and answers
+`driver-profile.photo-removed` (409). A different image is accepted. An edited
+copy has another digest, so a new report is needed for it.
+
+B-BR-DRIVER-PHOTO-04. Reports live as long as their case: closed cases and
+their reports go after 12 months. Account deletion erases the reports the
+account filed and the digests of photos removed from it. Reports about its
+photos stay with the case, which holds only the photo id.
+
+BUC-DRIVER-PHOTO-REPORT. From another driver's public profile with a photo, a
+signed account chooses Report photo, picks a reason and sees that the report
+was received. A signed-out reader is sent to sign in, and the report never
+runs by itself afterwards. Profiles offer no block action: blocking would
+have to tie this alias to a forum identity, which B-BR-DRIVER-PROFILE-01
+keeps separate.
+
 ## HTTP API
 
-The [OpenAPI contract](../../../contracts/openapi/v1.yaml) defines all six
+The [OpenAPI contract](../../../contracts/openapi/v1.yaml) defines all seven
 routes under `/v1/community/drivers`. Responses use `no-store`.
 
 | Method and suffix | Result |
@@ -34,6 +71,7 @@ routes under `/v1/community/drivers`. Responses use `no-store`.
 | GET `/ranking` | An `items` list with at least one validated price per listed driver. Default limit 20, maximum 50. |
 | GET `/{public_alias}` | National profile, including a zero count for a bound account without valid prices. |
 | GET `/{public_alias}/photo` | Sanitized JPEG or 404 when absent or no longer public. |
+| POST `/{public_alias}/photo/report` | Signed report of the current photo with one `reason`. Returns `receipt` with `report_id`, `reason`, `created_at` and `replayed`. |
 | POST `/me` | Signed owner's public profile. |
 | POST `/me/photo` | Publish only with `publish=true` and standard Base64 in `jpeg_base64`. |
 | POST `/me/photo/remove` | Revoke the active image and cancel pending replacements. |
@@ -45,12 +83,12 @@ return 400. A driver object contains `public_alias`, `contributions` and
 therefore reveals participation in that region. Never infer a home address
 or current position. Anyone can view and copy a published photo. The API
 validates image structure and strips metadata. It does not review the
-depicted content or offer a photo-specific reporting queue.
+depicted content before publication; reports do that afterwards.
 
 Each POST signs the original JSON body with the account-bound contributor
 key and includes the standard session envelope (`family_id`, `access_token`).
-The owner comes from the validated session. A superseded upload returns
-409. A failed storage transfer returns 503 and preserves the previous
+The owner comes from the validated session. A superseded upload and an image
+moderation removed from this account return 409 with different codes. A failed storage transfer returns 503 and preserves the previous
 published photo. Re-read the profile after an uncertain write result.
 
 Migration 000308 gives existing bound accounts a separate random pseudonym
@@ -62,6 +100,10 @@ deletions after two minutes and confirms absence before removing a ticket.
 Interrupted uploads become eligible after five minutes. Roll back binaries
 without rewriting either migration. Keep a compatible cleanup worker until
 pending and retired objects are drained.
+
+Migration 000319 adds the `DRIVER_PHOTO` case target, the report receipts and
+the removed-image digests. Grant the runtime role again after it, as after
+every release with new tables.
 
 ## Android profile and photo controls
 
@@ -88,3 +130,9 @@ and Cancel discard the preview. The same signed account, key and session
 family must remain available to publish or remove a photo. An ambiguous
 write failure refreshes the profile on retry instead of repeating a write.
 No raw URI permission or preview is persisted.
+
+Another driver's profile with a photo shows Report photo. The action opens a
+page with the eight reasons and sends only after the user picks one. The
+result stays on that page: received, already reported, photo no longer
+available, daily limit, sign in or retry. A removed image answers with its own
+message instead of the generic failure when the owner tries to publish it.

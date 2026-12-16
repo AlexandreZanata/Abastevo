@@ -5,6 +5,9 @@ import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.domain.community.DriverDirectory
 import com.anpfuel.domain.community.DriverOwner
 import com.anpfuel.domain.community.DriverPhoto
+import com.anpfuel.domain.community.DriverPhotoReason
+import com.anpfuel.domain.community.DriverPhotoRemoved
+import com.anpfuel.domain.community.DriverPhotoReport
 import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.DriverRanking
 import com.anpfuel.domain.community.DriverSessionRequired
@@ -88,30 +91,52 @@ class DriverDirectoryHttpClient(
 
     override suspend fun mine(): DriverOwner = command("")
 
-    override suspend fun publish(owner: DriverOwner, photo: DriverPhoto): DriverOwner =
-        command("/photo", owner as Owner, photo)
+    override suspend fun publish(owner: DriverOwner, photo: DriverPhoto): DriverOwner = try {
+        command("/photo", owner as Owner) {
+            put("jpeg_base64", Base64.getEncoder().encodeToString(photo.jpeg())).put("publish", true)
+        }
+    } catch (refused: PhotoOperationRefused) {
+        throw if (refused.status == 409 && refused.code == "driver-profile.photo-removed") DriverPhotoRemoved() else refused
+    }
 
     override suspend fun remove(owner: DriverOwner): DriverOwner = command("/photo/remove", owner as Owner)
 
-    private suspend fun command(suffix: String, expected: Owner? = null, photo: DriverPhoto? = null): DriverOwner =
-        withContext(Dispatchers.IO) {
-            val session = when (val refreshed = auth.refreshSession()) {
-                is AuthApiResult.Ok -> refreshed.value ?: throw DriverSessionRequired()
-                is AuthApiResult.Err -> throw IOException("drivers.session-unavailable")
-            }
-            if (!PortableAuth.isAccessLive(session, System.currentTimeMillis() / 1000L)) throw DriverSessionRequired()
-            val scope = proof.localScope()
-            if (!scope.startsWith("account:${session.accountId}:") ||
-                (expected != null && (expected.scope != scope || expected.family != session.familyId))
-            ) throw DriverSessionRequired()
-
-            val body = JSONObject().put("family_id", session.familyId).put("access_token", session.accessToken)
-            if (photo != null) {
-                body.put("jpeg_base64", Base64.getEncoder().encodeToString(photo.jpeg())).put("publish", true)
-            }
-            val response = proof.post("$ROOT/me$suffix", UUID.randomUUID().toString(), body, expectedScope = scope)
-            Owner(parse(response), scope, session.familyId)
+    override suspend fun report(driver: DriverProfile, reason: DriverPhotoReason): DriverPhotoReport = try {
+        val answer = signed("/${driver.alias}/photo/report", extra = { put("reason", reason.name) }) { body, _, _ ->
+            body.getJSONObject("receipt")
         }
+        if (answer.getBoolean("replayed")) DriverPhotoReport.REPEATED else DriverPhotoReport.RECEIVED
+    } catch (refused: PhotoOperationRefused) {
+        when (refused.code) {
+            "driver-profile.own-photo" -> DriverPhotoReport.OWN
+            "driver-profile.not-found" -> DriverPhotoReport.GONE
+            "driver-profile.rate-limited" -> DriverPhotoReport.LIMIT
+            else -> throw refused
+        }
+    }
+
+    private suspend fun command(suffix: String, expected: Owner? = null, extra: JSONObject.() -> Unit = {}): DriverOwner =
+        signed("/me$suffix", expected, extra) { body, scope, family -> Owner(parse(body), scope, family) }
+
+    private suspend fun <T> signed(
+        suffix: String,
+        expected: Owner? = null,
+        extra: JSONObject.() -> Unit = {},
+        read: (body: JSONObject, scope: String, family: String) -> T,
+    ): T = withContext(Dispatchers.IO) {
+        val session = when (val refreshed = auth.refreshSession()) {
+            is AuthApiResult.Ok -> refreshed.value ?: throw DriverSessionRequired()
+            is AuthApiResult.Err -> throw IOException("drivers.session-unavailable")
+        }
+        if (!PortableAuth.isAccessLive(session, System.currentTimeMillis() / 1000L)) throw DriverSessionRequired()
+        val scope = proof.localScope()
+        if (!scope.startsWith("account:${session.accountId}:") ||
+            (expected != null && (expected.scope != scope || expected.family != session.familyId))
+        ) throw DriverSessionRequired()
+
+        val body = JSONObject().put("family_id", session.familyId).put("access_token", session.accessToken).apply(extra)
+        read(proof.post(ROOT + suffix, UUID.randomUUID().toString(), body, expectedScope = scope), scope, session.familyId)
+    }
 
     private fun parse(raw: JSONObject): DriverProfile {
         val count = raw.get("contributions")

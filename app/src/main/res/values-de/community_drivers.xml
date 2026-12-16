@@ -18,4 +18,14 @@
     <string name="drivers_publish">Foto veröffentlichen</string>
     <string name="drivers_photo_error">Dieses Foto konnte nicht sicher optimiert werden. Wähle ein anderes Bild mit maximal 16 MB.</string>
     <string name="drivers_error">Die Daten konnten nicht aktualisiert werden. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="drivers_report">Foto melden</string>
+    <string name="drivers_report_prompt">Warum meldest du dieses Foto? Meldungen sind privat und werden von der Moderation geprüft. Das Foto bleibt bis zur Prüfung sichtbar.</string>
+    <string name="drivers_reason_sexual">Nacktheit oder sexuelle Inhalte</string>
+    <string name="drivers_reason_violence">Gewalt oder verstörende Inhalte</string>
+    <string name="drivers_report_received">Meldung erhalten. Das Moderationsteam prüft dieses Foto.</string>
+    <string name="drivers_report_repeated">Du hast dieses Foto bereits gemeldet.</string>
+    <string name="drivers_report_own">Das ist dein eigenes Foto. Du kannst es unter „Mein öffentliches Profil“ entfernen.</string>
+    <string name="drivers_report_gone">Dieses Foto ist nicht mehr verfügbar.</string>
+    <string name="drivers_report_limit">Du hast das Limit von 10 Meldungen in 24 Stunden erreicht. Versuche es später erneut.</string>
+    <string name="drivers_photo_removed">Die Moderation hat dieses Bild aus deinem Profil entfernt. Es kann nicht erneut veröffentlicht werden. Wähle ein anderes Foto.</string>
 </resources>

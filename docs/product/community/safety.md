@@ -6,7 +6,8 @@ Google Play's [user-generated content policy](https://support.google.com/googlep
 asks apps with public UGC for in-app reporting of content **and users** and
 for **blocking users**. Content reporting already exists for forum comments
 and replies (B-BR-FOR-08, BUC-FOR-06), station comments (B-BR-F07) and
-charging observations. This contract adds the missing parts: a report action
+charging observations. Driver profile photos have their own report action and
+rules ([B-BR-DRIVER-PHOTO-02…04](public-drivers.md)). This contract adds the missing parts: a report action
 on forum topics in the app, reporting a user, and blocking a user. It extends
 the [Forum contract](../forum/contract.md) and the
 [community moderation policy](moderation.md); their rules prevail

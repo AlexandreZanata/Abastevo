@@ -53,6 +53,46 @@ func (q *Queries) DriverAlias(ctx context.Context, owner pgtype.UUID) (string, e
 	return alias, err
 }
 
+const driverPhotoReport = `-- name: DriverPhotoReport :one
+SELECT id::text AS report_id, reason, created_at FROM community_driver_photo_reports
+WHERE reporter_account_id = $1::uuid AND photo_id = $2::uuid
+`
+
+type DriverPhotoReportParams struct {
+	Reporter pgtype.UUID `json:"reporter"`
+	PhotoID  pgtype.UUID `json:"photo_id"`
+}
+
+type DriverPhotoReportRow struct {
+	ReportID  string             `json:"report_id"`
+	Reason    string             `json:"reason"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) DriverPhotoReport(ctx context.Context, arg DriverPhotoReportParams) (DriverPhotoReportRow, error) {
+	row := q.db.QueryRow(ctx, driverPhotoReport, arg.Reporter, arg.PhotoID)
+	var i DriverPhotoReportRow
+	err := row.Scan(&i.ReportID, &i.Reason, &i.CreatedAt)
+	return i, err
+}
+
+const driverPhotoWasRemoved = `-- name: DriverPhotoWasRemoved :one
+SELECT EXISTS (SELECT 1 FROM community_driver_photo_removals
+               WHERE account_id = $1::uuid AND digest = $2)
+`
+
+type DriverPhotoWasRemovedParams struct {
+	Owner  pgtype.UUID `json:"owner"`
+	Digest []byte      `json:"digest"`
+}
+
+func (q *Queries) DriverPhotoWasRemoved(ctx context.Context, arg DriverPhotoWasRemovedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, driverPhotoWasRemoved, arg.Owner, arg.Digest)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const driverStats = `-- name: DriverStats :many
 SELECT driver.alias, count(DISTINCT o.id)::bigint AS contributions,
        EXISTS (SELECT 1 FROM community_driver_photos p
@@ -125,6 +165,34 @@ func (q *Queries) FinishDriverPhotoCleanup(ctx context.Context, objectID pgtype.
 	return err
 }
 
+const insertDriverPhotoReport = `-- name: InsertDriverPhotoReport :one
+INSERT INTO community_driver_photo_reports
+    (id, reporter_account_id, photo_id, reason, moderation_case_id, created_at)
+VALUES (gen_random_uuid(), $1::uuid, $2::uuid, $3, $4::uuid, $5)
+RETURNING id::text AS report_id
+`
+
+type InsertDriverPhotoReportParams struct {
+	Reporter         pgtype.UUID        `json:"reporter"`
+	PhotoID          pgtype.UUID        `json:"photo_id"`
+	Reason           string             `json:"reason"`
+	ModerationCaseID pgtype.UUID        `json:"moderation_case_id"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) InsertDriverPhotoReport(ctx context.Context, arg InsertDriverPhotoReportParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertDriverPhotoReport,
+		arg.Reporter,
+		arg.PhotoID,
+		arg.Reason,
+		arg.ModerationCaseID,
+		arg.CreatedAt,
+	)
+	var report_id string
+	err := row.Scan(&report_id)
+	return report_id, err
+}
+
 const lockDriver = `-- name: LockDriver :exec
 SELECT pg_advisory_xact_lock(hashtextextended('driver-photo:' || $1::text, 0))
 `
@@ -132,6 +200,25 @@ SELECT pg_advisory_xact_lock(hashtextextended('driver-photo:' || $1::text, 0))
 func (q *Queries) LockDriver(ctx context.Context, owner string) error {
 	_, err := q.db.Exec(ctx, lockDriver, owner)
 	return err
+}
+
+const lockPublishedDriverPhoto = `-- name: LockPublishedDriverPhoto :one
+SELECT account_id, digest FROM community_driver_photos
+WHERE id = $1::uuid AND state = 'active'
+FOR UPDATE
+`
+
+type LockPublishedDriverPhotoRow struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	Digest    []byte      `json:"digest"`
+}
+
+// Serializes reports, removal and replacement of one exact photo.
+func (q *Queries) LockPublishedDriverPhoto(ctx context.Context, objectID pgtype.UUID) (LockPublishedDriverPhotoRow, error) {
+	row := q.db.QueryRow(ctx, lockPublishedDriverPhoto, objectID)
+	var i LockPublishedDriverPhotoRow
+	err := row.Scan(&i.AccountID, &i.Digest)
+	return i, err
 }
 
 const publicDriverPhoto = `-- name: PublicDriverPhoto :one
@@ -174,6 +261,58 @@ func (q *Queries) PublishDriverPhoto(ctx context.Context, arg PublishDriverPhoto
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const publishedDriverPhotoAlias = `-- name: PublishedDriverPhotoAlias :one
+SELECT driver.alias FROM community_driver_photos p
+JOIN community_driver_aliases driver ON driver.account_id = p.account_id
+WHERE p.id = $1::uuid AND p.state = 'active'
+`
+
+// Restricted operator read: where the reported photo is public now.
+func (q *Queries) PublishedDriverPhotoAlias(ctx context.Context, objectID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, publishedDriverPhotoAlias, objectID)
+	var alias string
+	err := row.Scan(&alias)
+	return alias, err
+}
+
+const recentDriverPhotoReports = `-- name: RecentDriverPhotoReports :one
+SELECT count(*)::int AS reports, COALESCE(min(created_at), $1)::timestamptz AS oldest
+FROM community_driver_photo_reports
+WHERE reporter_account_id = $2::uuid AND created_at > $1
+`
+
+type RecentDriverPhotoReportsParams struct {
+	Since    pgtype.Timestamptz `json:"since"`
+	Reporter pgtype.UUID        `json:"reporter"`
+}
+
+type RecentDriverPhotoReportsRow struct {
+	Reports int32              `json:"reports"`
+	Oldest  pgtype.Timestamptz `json:"oldest"`
+}
+
+func (q *Queries) RecentDriverPhotoReports(ctx context.Context, arg RecentDriverPhotoReportsParams) (RecentDriverPhotoReportsRow, error) {
+	row := q.db.QueryRow(ctx, recentDriverPhotoReports, arg.Since, arg.Reporter)
+	var i RecentDriverPhotoReportsRow
+	err := row.Scan(&i.Reports, &i.Oldest)
+	return i, err
+}
+
+const recordDriverPhotoRemoval = `-- name: RecordDriverPhotoRemoval :exec
+INSERT INTO community_driver_photo_removals (account_id, digest)
+VALUES ($1::uuid, $2) ON CONFLICT DO NOTHING
+`
+
+type RecordDriverPhotoRemovalParams struct {
+	Owner  pgtype.UUID `json:"owner"`
+	Digest []byte      `json:"digest"`
+}
+
+func (q *Queries) RecordDriverPhotoRemoval(ctx context.Context, arg RecordDriverPhotoRemovalParams) error {
+	_, err := q.db.Exec(ctx, recordDriverPhotoRemoval, arg.Owner, arg.Digest)
+	return err
 }
 
 const reserveDriverPhoto = `-- name: ReserveDriverPhoto :one

@@ -218,7 +218,14 @@ private struct CommunityDriverProfileView: View {
     @State private var preparing = false
     @State private var writing = false
 
-    private enum Issue { case signIn, network, photo }
+    @State private var reporting: ReportTarget?
+
+    private enum Issue { case signIn, network, photo, removed }
+    private struct ReportTarget: Identifiable {
+        let driver: CommunityDriver
+        let scope: AccountDataExportScope
+        var id: String { driver.alias }
+    }
     private struct Preview {
         let photo: CommunityAvatar
         let image: CGImage
@@ -265,6 +272,8 @@ private struct CommunityDriverProfileView: View {
                 if let owner, owner.scope == context.owner {
                     if issue == .photo {
                         Text(String(localized: "android.drivers_photo_error")).foregroundStyle(.red)
+                    } else if issue == .removed {
+                        Text(String(localized: "android.drivers_photo_removed")).foregroundStyle(.red)
                     }
                     Button(String(localized: "android.drivers_pick")) {
                         pickedFor = generation
@@ -273,6 +282,14 @@ private struct CommunityDriverProfileView: View {
                     .buttonStyle(.abastevoWideFilled)
                     if driver.hasPhoto {
                         Button(String(localized: "android.drivers_remove"), role: .destructive) { confirmingRemoval = true }
+                    }
+                } else if selected != nil && driver.hasPhoto {
+                    Button(String(localized: "android.drivers_report")) {
+                        if let scope = host.accountDataExportScope {
+                            reporting = ReportTarget(driver: driver, scope: scope)
+                        } else {
+                            host.activeSheet = .auth
+                        }
                     }
                 }
             }
@@ -292,6 +309,9 @@ private struct CommunityDriverProfileView: View {
         .confirmationDialog(String(localized: "android.drivers_remove_confirm"), isPresented: $confirmingRemoval, titleVisibility: .visible) {
             Button(String(localized: "android.drivers_remove"), role: .destructive) { confirm(.remove) }
             Button(String(localized: "android.action_cancel"), role: .cancel) {}
+        }
+        .sheet(item: $reporting) { target in
+            DriverPhotoReportSheet(host: host, driver: target.driver, scope: target.scope) { retry = UUID() }
         }
         .photosPicker(isPresented: $picking, selection: $selection, matching: .images, preferredItemEncoding: .current)
         .task(id: context) {
@@ -395,14 +415,118 @@ private struct CommunityDriverProfileView: View {
                 issue = nil
             } catch {
                 guard generation == token, owner.scope == context.owner, loaded == context else { return }
-                // A failed response can follow a committed write. Retry only reads /me.
-                self.owner = nil
-                driver = nil
-                issue = (error as? CommunityWriteError) == .signInRequired ? .signIn : .network
+                if error is DriverPhotoRemoved {
+                    // A definite refusal. The owner can pick another image right away.
+                    issue = .removed
+                } else {
+                    // A failed response can follow a committed write. Retry only reads /me.
+                    self.owner = nil
+                    driver = nil
+                    issue = (error as? CommunityWriteError) == .signInRequired ? .signIn : .network
+                }
             }
             generation = UUID()
             discardEdit()
             writing = false
+        }
+    }
+}
+
+/// B-BR-DRIVER-PHOTO-02: one reason and no text. The result stays on this sheet.
+@MainActor
+private struct DriverPhotoReportSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var host: AppStateViewModel
+    let driver: CommunityDriver
+    let scope: AccountDataExportScope
+    let onGone: () -> Void
+
+    @State private var reason: DriverPhotoReportReason?
+    @State private var outcome: DriverPhotoReportOutcome?
+    @State private var failed = false
+    @State private var sending = false
+
+    var body: some View {
+        NavigationStack {
+            CardPage {
+                if let outcome {
+                    Text(message(outcome))
+                } else {
+                    Text(String(localized: "android.drivers_report_prompt"))
+                    FlowRow {
+                        ForEach(DriverPhotoReportReason.allCases, id: \.self) { choice in
+                            PillButton(title: label(choice), selected: reason == choice) { reason = choice }
+                        }
+                    }
+                    if failed {
+                        Text(String(localized: "android.drivers_error")).foregroundStyle(AbastevoTheme.errorRed)
+                    }
+                    if sending { ProgressView() }
+                }
+            }
+            .disabled(sending)
+            .rootPageTitle(String(localized: "android.drivers_report"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(outcome == nil ? String(localized: "android.action_cancel") : String(localized: "android.feed_close")) {
+                        dismiss()
+                        if outcome == .gone { onGone() }
+                    }
+                    .disabled(sending)
+                }
+                if outcome == nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(String(localized: "android.safety_report_send"), action: send)
+                            .disabled(sending || reason == nil)
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(sending || outcome == .gone)
+    }
+
+    private func label(_ reason: DriverPhotoReportReason) -> String {
+        switch reason {
+        case .sexual: return String(localized: "android.drivers_reason_sexual")
+        case .violence: return String(localized: "android.drivers_reason_violence")
+        case .hate: return String(localized: "android.safety_reason_hate")
+        case .harassment: return String(localized: "android.safety_reason_harassment")
+        case .impersonation: return String(localized: "android.safety_reason_impersonation")
+        case .illegal: return String(localized: "android.safety_reason_illegal")
+        case .spam: return String(localized: "android.safety_reason_spam")
+        case .other: return String(localized: "android.safety_reason_other")
+        }
+    }
+
+    private func message(_ outcome: DriverPhotoReportOutcome) -> String {
+        switch outcome {
+        case .received: return String(localized: "android.drivers_report_received")
+        case .repeated: return String(localized: "android.drivers_report_repeated")
+        case .own: return String(localized: "android.drivers_report_own")
+        case .gone: return String(localized: "android.drivers_report_gone")
+        case .limit: return String(localized: "android.drivers_report_limit")
+        }
+    }
+
+    private func send() {
+        guard !sending, outcome == nil, let reason else { return }
+        sending = true
+        failed = false
+        let client = host.communityGateway
+        Task {
+            defer { sending = false }
+            do {
+                let result = try await client.reportDriverPhoto(driver, reason: reason, scope: scope)
+                guard host.accountDataExportScope == scope else { dismiss(); return }
+                outcome = result
+            } catch {
+                if (error as? CommunityWriteError) == .signInRequired || host.accountDataExportScope != scope {
+                    dismiss()
+                    host.activeSheet = .auth
+                } else {
+                    failed = true
+                }
+            }
         }
     }
 }
