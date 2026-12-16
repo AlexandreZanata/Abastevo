@@ -9,20 +9,34 @@ import UIKit
 public struct EnterpriseHubSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
+    @State private var route: EnterpriseNavigationRequest?
 
     public var body: some View {
         NavigationStack {
             EnterpriseHubContent(
                 enterprise: viewModel.enterprise,
                 signedIn: viewModel.currentAccountIdOrNil != nil,
-                openSignIn: { viewModel.activeSheet = .auth }
+                openSignIn: { viewModel.activeSheet = .auth },
+                usePersonal: { dismiss() }
             )
-            .navigationTitle(String(localized: "enterprise.title"))
+            .rootPageTitle(String(localized: "enterprise.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.feed_close")) { dismiss() }
+                    PageBackButton { dismiss() }
                 }
             }
+        }
+        .id(familyId)
+        .environment(\.enterpriseNavigator, { route = $0 })
+        .fullScreenCover(item: $route) { EnterpriseNavigationCover(viewModel: viewModel, request: $0) }
+        .onChange(of: familyId) { _, _ in route = nil }
+    }
+
+    /// Discard a pushed private review immediately when the account is reauthenticated.
+    private var familyId: String? {
+        switch viewModel.authFlowState {
+        case .active(let session), .needsRefresh(let session): return session.familyId
+        case .loggedOut, .pendingKeyAccount: return nil
         }
     }
 }
@@ -31,35 +45,26 @@ struct EnterpriseHubContent: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
     let signedIn: Bool
     let openSignIn: () -> Void
+    let usePersonal: () -> Void
 
     var body: some View {
-        List {
-            Section {
-                Label(String(localized: "android.enterprise_test_environment"), systemImage: "testtube.2")
-                    .font(.subheadline.weight(.semibold))
-                Text(String(localized: "enterprise.context.partition_notice"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
+        CardPage {
+            Text(String(localized: "android.enterprise_test_environment")).font(.labelLarge)
             if !signedIn {
-                Section {
-                    Text(String(localized: "enterprise.context.sign_in"))
-                    Button(String(localized: "android.enterprise_invitation_sign_in"), action: openSignIn)
-                        .buttonStyle(.borderedProminent)
-                        .tint(AbastevoTheme.ink)
-                }
+                EmptyStateCard(
+                    icon: "business", message: String(localized: "enterprise.context.sign_in"),
+                    actionLabel: String(localized: "android.enterprise_invitation_sign_in"), action: openSignIn
+                )
             } else if !enterprise.isOriginSupported {
-                Section {
-                    Text(String(localized: "enterprise.context.origin_unavailable"))
-                }
+                EmptyStateCard(icon: "business", message: String(localized: "enterprise.context.origin_unavailable"))
             } else if let active = enterprise.active {
                 EnterpriseCompanySections(enterprise: enterprise, active: active)
             } else {
-                EnterpriseContextSections(enterprise: enterprise)
+                EnterpriseContextSections(enterprise: enterprise, usePersonal: usePersonal)
             }
             if let notice = enterprise.notice {
-                Section(String(localized: "enterprise.notice")) {
-                    Text(notice).font(.footnote)
+                PageSection(String(localized: "enterprise.notice")) {
+                    Text(notice).font(.bodySmall)
                 }
             }
         }
@@ -76,53 +81,68 @@ struct EnterpriseHubContent: View {
 
 struct EnterpriseContextSections: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
+    let usePersonal: () -> Void
 
     var body: some View {
-        Section {
-            Text(String(localized: "android.enterprise_context_intro"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            if enterprise.isBusy {
-                ProgressView(String(localized: "android.enterprise_context_busy"))
-            }
-            ForEach(enterprise.contexts) { context in
-                Button {
-                    enterprise.select(context)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "android.enterprise_context_select", defaultValue: "Enter \(context.name)")).font(.headline)
-                        if let state = context.state, state != "ACTIVE" {
-                            Text(EnterpriseLabels.organizationState(state))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .disabled(enterprise.isBusy)
-            }
-            if enterprise.contextsLoaded && enterprise.contexts.isEmpty && !enterprise.isBusy {
-                Text(String(localized: "android.enterprise_context_empty")).foregroundStyle(.secondary)
-            }
-            Button(String(localized: "android.enterprise_context_refresh")) {
-                enterprise.refreshContexts()
-            }
-            .disabled(enterprise.isBusy)
-            if let error = enterprise.accessError {
-                Text(EnterpriseCoordinator.accessMessage(error))
-                    .font(.footnote)
-                    .foregroundStyle(AbastevoTheme.errorRed)
-            }
-        } header: {
-            Text(String(localized: "android.enterprise_context_title"))
-        } footer: {
-            Text(String(localized: "enterprise.context.selection_notice"))
+        let offline = enterprise.isOfflineProbe() || enterprise.accessError == .offline
+        Text(String(localized: "android.enterprise_context_title"))
+            .font(.titleLarge)
+            .accessibilityAddTraits(.isHeader)
+        Text(String(localized: "android.enterprise_context_intro"))
+        Button(String(localized: "android.enterprise_context_personal"), action: usePersonal)
+            .buttonStyle(.abastevoWideFilled)
+            .accessibilityIdentifier("enterprise-context-personal")
+        if offline { reconnect }
+        if enterprise.isBusy {
+            ProgressView(String(localized: "android.enterprise_context_busy"))
         }
-        Section {
-            NavigationLink {
-                EnterpriseInvitationView(enterprise: enterprise)
-            } label: {
-                Label(String(localized: "android.enterprise_context_invitation"), systemImage: "envelope.open")
+        if let error = enterprise.accessError, error != .offline {
+            Text(EnterpriseCoordinator.accessMessage(error)).foregroundStyle(AbastevoTheme.errorRed)
+        }
+        if !offline && enterprise.contextsLoaded && enterprise.contexts.isEmpty && enterprise.suspendedCompanies.isEmpty && !enterprise.isBusy {
+            Text(String(localized: "android.enterprise_context_empty"))
+        }
+        ForEach(enterprise.contexts) { context in
+            option(context)
+        }
+        ForEach(Array(enterprise.suspendedCompanies.enumerated()), id: \.offset) { entry in
+            EnterpriseSuspendedAccessCard(name: entry.element)
+        }
+        Button(String(localized: "android.enterprise_context_refresh")) { enterprise.refreshContexts() }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(enterprise.isBusy || enterprise.isOfflineProbe())
+        NavigationLink(String(localized: "android.enterprise_context_invitation")) {
+            EnterpriseInvitationView(enterprise: enterprise)
+        }
+        .buttonStyle(.abastevoWideText)
+        .disabled(enterprise.isBusy)
+    }
+
+    private var reconnect: some View {
+        let guidance = String(localized: "android.enterprise_context_reconnect")
+        return Text(guidance)
+            .accessibilityIdentifier("enterprise-context-reconnect")
+            .onAppear {
+                #if canImport(UIKit)
+                if UIAccessibility.isVoiceOverRunning {
+                    UIAccessibility.post(notification: .announcement, argument: guidance)
+                }
+                #endif
             }
+    }
+
+    private func option(_ context: EnterpriseContextSummary) -> some View {
+        FormCard {
+            Text(context.name).font(.titleMedium)
+            if let status = context.status, !context.offersNewWork {
+                Text(EnterpriseStatusLabels.title(status)).font(.labelLarge)
+                EnterpriseStatusNotice(status: status, observedAtMillis: enterprise.contextsObservedAtMillis)
+            }
+            Button(String(localized: "android.enterprise_context_select", defaultValue: "Enter \(context.name)")) {
+                enterprise.select(context)
+            }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(enterprise.isBusy || enterprise.isOfflineProbe())
         }
     }
 }
@@ -134,134 +154,78 @@ struct EnterpriseCompanySections: View {
     let active: EnterpriseActiveCompany
 
     var body: some View {
-        let snapshot = enterprise.snapshot
-        let openTrip = snapshot?.openTrip
-        Section {
-            Text(String(localized: "android.enterprise_context_current", defaultValue: "You are in \(active.summary.name)")).font(.headline)
-            if active.locked {
-                Text(String(localized: "enterprise.context.locked"))
-                    .font(.footnote)
-                    .foregroundStyle(AbastevoTheme.errorRed)
-            } else {
-                Text(String(localized: "android.enterprise_context_confirmed")).font(.footnote).foregroundStyle(.secondary)
-            }
-            Button(String(localized: "android.enterprise_context_personal")) {
-                enterprise.leaveCompany()
-            }
-            Button(String(localized: "android.enterprise_context_switch")) {
-                enterprise.leaveCompany()
-                enterprise.refreshContexts()
-            }
-        } header: {
-            Text(String(localized: "android.enterprise_context_home"))
-        } footer: {
-            Text(String(localized: "android.enterprise_context_ownership"))
+        Text(String(localized: "android.enterprise_context_current", defaultValue: "You are in \(active.summary.name)"))
+            .font(.headlineSmall)
+            .accessibilityAddTraits(.isHeader)
+        if active.locked {
+            Text(String(localized: "enterprise.context.locked")).foregroundStyle(AbastevoTheme.errorRed)
+        } else {
+            Text(String(localized: "android.enterprise_context_confirmed"))
         }
-
+        if let status = active.summary.status, !active.summary.offersNewWork {
+            FormCard {
+                Text(EnterpriseStatusLabels.title(status)).font(.labelLarge)
+                EnterpriseStatusNotice(status: status, observedAtMillis: active.statusObservedAtMillis)
+            }
+        }
+        Text(String(localized: "android.enterprise_context_ownership")).font(.bodyMedium)
         if !active.locked {
-            Section {
-                if let trip = openTrip {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(EnterpriseTripLifecycleLabels.state(trip.localState)).font(.headline)
-                        Text(trip.assetLabel)
-                        Text(String(localized: "enterprise.trip.start_time", defaultValue: "Started \(EnterpriseLabels.dateTime(millis: trip.startedAtMillis))"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    EnterpriseTripLifecycleControls(enterprise: enterprise, trip: trip)
-                    NavigationLink(String(localized: "android.enterprise_trips_finish")) {
-                        EnterpriseTripFinishView(enterprise: enterprise, trip: trip)
-                    }
-                } else {
-                    NavigationLink(String(localized: "android.enterprise_trips_start")) {
-                        EnterpriseTripStartView(enterprise: enterprise)
-                    }
-                }
-                NavigationLink(String(localized: "android.enterprise_missions_section_title")) {
-                    EnterpriseMissionInboxView(enterprise: enterprise)
-                }
-                NavigationLink(String(localized: "android.enterprise_fuelings_title")) {
-                    EnterpriseFuelingsView(enterprise: enterprise, partition: active.partition, membershipId: active.summary.membershipId)
-                }
-                NavigationLink(String(localized: "android.enterprise_expenses_new")) {
-                    EnterpriseExpenseView(enterprise: enterprise)
-                }
-            } header: {
-                Text(String(localized: "enterprise.operations"))
-            } footer: {
-                Text(String(localized: "enterprise.tracking_off"))
-            }
-
-            if let trip = openTrip {
-                EnterpriseTripAuthorizationSection(enterprise: enterprise, tripId: trip.id)
-            }
-
-            let ended = (snapshot?.trips ?? []).reversed().filter { !$0.isOpen }
-            if !ended.isEmpty {
-                Section(String(localized: "enterprise.trip_transition.history")) {
-                    ForEach(Array(ended)) { trip in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(trip.assetLabel).font(.subheadline.weight(.semibold))
-                            Text(EnterpriseTripLifecycleLabels.state(trip.localState))
-                            if let id = trip.finishOperationId ?? trip.lifecycle?.last?.operationId,
-                               let item = snapshot?.queue.first(where: { $0.id == id }) {
-                                Text(EnterpriseCoordinator.statusLabel(item)).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Section {
-                if enterprise.isRefreshingAssets {
-                    ProgressView(String(localized: "enterprise.assets.refreshing"))
-                }
-                if enterprise.snapshot?.reference?.forbidden == true {
-                    Text(String(localized: "enterprise.assets.forbidden")).foregroundStyle(.secondary)
-                } else if enterprise.assets.isEmpty {
-                    Text(String(localized: "android.enterprise_assets_empty")).foregroundStyle(.secondary)
-                }
-                if !enterprise.assets.isEmpty && !enterprise.assetsConfirmed {
-                    Text(String(localized: "android.enterprise_assets_not_confirmed"))
-                        .font(.footnote)
-                        .foregroundStyle(AbastevoTheme.warningLight)
-                }
-                ForEach(enterprise.assets) { asset in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(EnterpriseCoordinator.assetLabel(asset)).font(.subheadline.weight(.semibold))
-                        Text(EnterpriseLabels.assetStatus(asset, nowMillis: EnterpriseLabels.nowMillis()))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Button(String(localized: "android.enterprise_assets_refresh")) {
-                    enterprise.refreshAssets()
-                }
-                .disabled(enterprise.isRefreshingAssets)
-            } header: {
-                Text(String(localized: "android.enterprise_assets_title"))
-            }
+            areas
         }
+        EnterpriseSyncHomeCard(enterprise: enterprise)
+        Button(String(localized: "android.enterprise_context_switch")) {
+            enterprise.leaveCompany()
+            enterprise.refreshContexts()
+        }
+        .buttonStyle(.abastevoWideText)
+    }
 
-        Section {
-            let unsent = snapshot?.unsentCount ?? 0
-            if enterprise.isDelivering {
-                ProgressView(String(localized: "enterprise.queue.sending"))
-            }
-            Text(unsent == 0
-                 ? String(localized: "enterprise.queue.no_pending")
-                 : String(localized: "enterprise.queue.pending_count", defaultValue: "Records waiting to be sent: \(unsent.formatted())."))
-            NavigationLink(String(localized: "enterprise.queue.title")) {
-                EnterpriseQueueView(enterprise: enterprise)
-            }
-            Button(String(localized: "android.enterprise_trips_send_now")) {
-                enterprise.deliverNow()
-            }
-            .disabled(enterprise.isDelivering)
-        } header: {
-            Text(String(localized: "android.enterprise_sync_title"))
-        } footer: {
-            Text(String(localized: "enterprise.queue.offline_notice"))
+    @ViewBuilder
+    private var areas: some View {
+        let partition = active.partition
+        let membership = active.summary.membershipId
+        homeCard(
+            String(localized: "android.enterprise_trips_title"), copy: String(localized: "android.enterprise_trips_home_copy"),
+            open: String(localized: "android.enterprise_trips_open")
+        ) {
+            EnterpriseTripsView(enterprise: enterprise, partition: partition, membershipId: membership)
+        }
+        homeCard(
+            String(localized: "android.enterprise_checklists_title"), copy: String(localized: "android.enterprise_checklists_home_copy"),
+            open: String(localized: "android.enterprise_checklists_open")
+        ) {
+            EnterpriseChecklistsView(enterprise: enterprise, partition: partition, membershipId: membership)
+        }
+        homeCard(
+            String(localized: "android.enterprise_fuelings_title"), copy: String(localized: "android.enterprise_fuelings_home_copy"),
+            open: String(localized: "android.enterprise_fuelings_open_list")
+        ) {
+            EnterpriseFuelingsView(enterprise: enterprise, partition: partition, membershipId: membership)
+        }
+        homeCard(
+            String(localized: "android.enterprise_expenses_title"), copy: String(localized: "android.enterprise_expenses_home_copy"),
+            open: String(localized: "android.enterprise_expenses_open_list")
+        ) {
+            EnterpriseExpensesView(enterprise: enterprise, company: active)
+        }
+        homeCard(
+            String(localized: "android.enterprise_assets_title"), copy: String(localized: "android.enterprise_assets_home_copy"),
+            open: String(localized: "android.enterprise_assets_open")
+        ) {
+            EnterpriseAssetsView(enterprise: enterprise, partition: partition, membershipId: membership)
+        }
+        // Android has "My tracking" here. iOS records no route, so the page says so instead.
+        Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
+    }
+
+    /// One area of the company: what it is for and the button that opens it, as on Android's company home.
+    private func homeCard<Destination: View>(
+        _ title: String, copy: String, open: String, @ViewBuilder destination: @escaping () -> Destination
+    ) -> some View {
+        FormCard {
+            Text(title).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            Text(copy)
+            NavigationLink(open, destination: destination).buttonStyle(.abastevoWideFilled)
         }
     }
 }
@@ -275,9 +239,9 @@ struct EnterpriseInvitationView: View {
     @State private var consented = false
 
     var body: some View {
-        Form {
+        CardPage {
             if let result = enterprise.invitationResult {
-                Section {
+                PageSection {
                     if result.isActive {
                         Text(String(localized: "android.enterprise_invitation_active"))
                     } else if result.awaitsConfirmation {
@@ -297,14 +261,14 @@ struct EnterpriseInvitationView: View {
                     }
                 }
             } else if let preview = enterprise.invitationPreview {
-                Section {
-                    Text(preview.organizationName).font(.title3.weight(.semibold))
+                PageSection {
+                    Text(preview.organizationName).font(.titleLarge)
                     Text(preview.legalEntityVerified ? String(localized: "android.enterprise_invitation_verified") : String(localized: "android.enterprise_invitation_unverified"))
                         .foregroundStyle(.secondary)
                 } header: {
                     Text(String(localized: "android.enterprise_invitation_title"))
                 }
-                Section(String(localized: "android.enterprise_invitation_roles")) {
+                PageSection(String(localized: "android.enterprise_invitation_roles")) {
                     ForEach(preview.grants, id: \.self) { grant in
                         let role = EnterpriseCoordinator.roleLabel(grant.role)
                         let scope = grant.scope == "ORG"
@@ -313,19 +277,18 @@ struct EnterpriseInvitationView: View {
                         Text(String(localized: "android.enterprise_invitation_role_scope", defaultValue: "\(role) · \(scope)"))
                     }
                 }
-                Section {
+                PageSection {
                     Text(String(localized: "android.enterprise_invitation_privacy"))
-                        .font(.footnote)
+                        .font(.bodySmall)
                     if preview.confirmationRequired {
                         Text(String(localized: "android.enterprise_invitation_confirmation_required"))
-                            .font(.footnote)
+                            .font(.bodySmall)
                     }
                     Toggle(String(localized: "android.enterprise_invitation_consent"), isOn: $consented)
                     Button(enterprise.invitationRetryAccept == true ? String(localized: "android.enterprise_invitation_retry") : String(localized: "android.enterprise_invitation_accept")) {
                         enterprise.decideInvitation(accept: true)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
+                    .buttonStyle(.abastevoWideFilled)
                     .disabled(!consented || enterprise.invitationBusy || enterprise.invitationRetryAccept == false)
                     Button(enterprise.invitationRetryAccept == false ? String(localized: "android.enterprise_invitation_retry") : String(localized: "android.enterprise_invitation_decline")) {
                         enterprise.decideInvitation(accept: false)
@@ -338,370 +301,107 @@ struct EnterpriseInvitationView: View {
                     .disabled(enterprise.invitationBusy)
                 }
             } else {
-                Section {
+                PageSection {
                     Text(String(localized: "android.enterprise_invitation_intro"))
-                    TextField(String(localized: "android.enterprise_invitation_code_label"), text: $code)
+                    FormField(String(localized: "android.enterprise_invitation_code_label"), text: $code)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled(true)
                     Button(String(localized: "android.enterprise_invitation_preview")) {
                         enterprise.previewInvitation(code: code)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
+                    .buttonStyle(.abastevoWideFilled)
                     .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || enterprise.invitationBusy)
                 } footer: {
                     Text(String(localized: "android.enterprise_invitation_offline"))
                 }
             }
             if enterprise.invitationBusy {
-                Section {
-                    ProgressView(String(localized: "android.enterprise_invitation_busy"))
-                }
+                ProgressView(String(localized: "android.enterprise_invitation_busy")).frame(maxWidth: .infinity)
             }
             if let error = enterprise.invitationError {
-                Section {
-                    Text(EnterpriseCoordinator.accessMessage(error)).foregroundStyle(AbastevoTheme.errorRed)
-                }
+                PageNotice(text: EnterpriseCoordinator.accessMessage(error), isError: true)
             }
         }
-        .navigationTitle(String(localized: "android.enterprise_invitation_title"))
-    }
-}
-
-// MARK: - Trips
-
-/// Reading input shared by the trip start and finish: a meter reading or a written reason.
-struct EnterpriseEvidenceFields: View {
-    let meters: [EnterpriseReferenceMeter]
-    @Binding var meterId: String?
-    @Binding var valueText: String
-    @Binding var reasonText: String
-
-    var body: some View {
-        Picker(String(localized: "enterprise.meter.reading"), selection: $meterId) {
-            Text(String(localized: "enterprise.meter.no_reading")).tag(nil as String?)
-            ForEach(meters) { meter in
-                Text(meter.kind == .odometer ? String(localized: "android.enterprise_trips_meter_odometer") : String(localized: "android.enterprise_trips_meter_hours")).tag(Optional(meter.id))
-            }
-        }
-        if let selected = meters.first(where: { $0.id == meterId }) {
-            let odometerExample = (Decimal(1_843_205) / 10)
-                .formatted(.number.grouping(.never).precision(.fractionLength(1)))
-            let hoursExample = (Decimal(360_025) / 100)
-                .formatted(.number.grouping(.never).precision(.fractionLength(2)))
-            TextField(selected.kind == .odometer ? String(localized: "enterprise.meter.km_example", defaultValue: "Reading in km, e.g. \(odometerExample)") : String(localized: "enterprise.meter.hours_example", defaultValue: "Reading in hours, e.g. \(hoursExample)"), text: $valueText)
-                .keyboardType(.decimalPad)
-        } else {
-            TextField(String(localized: "android.enterprise_trips_absence_reason"), text: $reasonText, axis: .vertical)
-        }
-    }
-
-    /// The evidence, or nil with the message to show.
-    static func evidence(meters: [EnterpriseReferenceMeter], meterId: String?, valueText: String, reasonText: String) -> (EnterpriseMeterEvidence?, String?) {
-        if let meter = meters.first(where: { $0.id == meterId }) {
-            let parsedValue = meter.kind == .odometer ? EnterpriseValues.parseKilometres(valueText) : EnterpriseValues.parseHours(valueText)
-            guard let value = parsedValue else {
-                return (nil, meter.kind == .odometer
-                    ? String(localized: "enterprise.meter.km_invalid")
-                    : String(localized: "enterprise.meter.hours_invalid"))
-            }
-            if let modulus = meter.modulus, value >= modulus {
-                return (nil, String(localized: "enterprise.meter.over_limit"))
-            }
-            return (.reading(meterId: meter.id, segmentId: meter.segmentId, kind: meter.kind, readingId: EnterpriseValues.newId(),
-                             value: value, modulus: meter.modulus), nil)
-        }
-        let reason = reasonText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard EnterpriseValues.isValidText(reason, maxScalars: EnterpriseValues.maxReasonScalars) else {
-            return (nil, String(localized: "enterprise.meter.reason_invalid"))
-        }
-        return (.missing(reason: reason), nil)
-    }
-}
-
-struct EnterpriseTripStartView: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-    let missionId: String?
-    @Environment(\.dismiss) private var dismiss
-    @State private var assetId: String?
-    @State private var meterId: String?
-    @State private var valueText = ""
-    @State private var reasonText = ""
-    @State private var reviewAccepted = false
-    @State private var applicable: EnterpriseChecklistApplicable?
-    @State private var checklistMessage: String?
-    @State private var checklistConsulted = false
-    @State private var checklistFailed = false
-    @State private var skipChecklist = false
-    @State private var departureRunId: String?
-    @State private var blocking = false
-    @State private var showChecklist = false
-    @State private var checklistStartedAt = ""
-    @State private var loading = false
-    @State private var error: String?
-
-    init(enterprise: EnterpriseCoordinator, missionId: String? = nil) {
-        self.enterprise = enterprise
-        self.missionId = missionId
-    }
-
-    private var missionAssetId: String? { missionId.flatMap { enterprise.missionAssetId($0) } }
-
-    private var assets: [EnterpriseReferenceAsset] {
-        if let missionAssetId { return enterprise.assets.filter { $0.id == missionAssetId } }
-        return enterprise.assets
-    }
-
-    private var asset: EnterpriseReferenceAsset? {
-        assetId.flatMap { enterprise.findAsset($0) }
-    }
-
-    private var needsReview: Bool {
-        guard let asset else { return false }
-        return !asset.isActive || asset.assignmentEnded(nowMillis: EnterpriseLabels.nowMillis()) || !enterprise.assetsConfirmed
-    }
-
-    private var checklistReady: Bool {
-        if blocking { return false }
-        if departureRunId != nil { return true }
-        if checklistConsulted && applicable?.required == false { return true }
-        return checklistFailed && skipChecklist
-    }
-
-    var body: some View {
-        Form {
-            Section(String(localized: "enterprise.assets.asset")) {
-                Picker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
-                    Text(String(localized: "android.enterprise_assets_pick_title")).tag(nil as String?)
-                    ForEach(assets) { item in
-                        Text(EnterpriseCoordinator.assetLabel(item)).tag(Optional(item.id))
-                    }
-                }
-                .onChange(of: assetId) { _, _ in
-                    meterId = asset?.meters.first?.id
-                    resetChecklist()
-                }
-                if missionAssetId != nil && assets.isEmpty {
-                    Text(String(localized: "android.enterprise_missions_vehicle_unknown"))
-                        .foregroundStyle(.secondary)
-                    Button(String(localized: "android.enterprise_assets_refresh")) { enterprise.refreshAssets() }
-                        .disabled(enterprise.isRefreshingAssets)
-                }
-                if let asset, needsReview {
-                    Text(EnterpriseLabels.assetStatus(asset, nowMillis: EnterpriseLabels.nowMillis()))
-                        .font(.footnote)
-                        .foregroundStyle(AbastevoTheme.warningLight)
-                    Toggle(String(localized: "enterprise.assets.acknowledge"), isOn: $reviewAccepted)
-                }
-            }
-            if let asset {
-                Section(String(localized: "android.enterprise_checklists_departure_title")) {
-                    if loading {
-                        ProgressView(String(localized: "enterprise.checklist.loading"))
-                    } else if departureRunId != nil {
-                        Text(blocking ? String(localized: "enterprise.checklist.trip_blocked") : String(localized: "android.enterprise_checklists_saved"))
-                            .foregroundStyle(blocking ? AbastevoTheme.errorRed : .primary)
-                    } else if checklistConsulted && applicable?.required == false {
-                        Text(String(localized: "android.enterprise_checklists_none_required")).foregroundStyle(.secondary)
-                    } else {
-                        Button(String(localized: "enterprise.checklist.read_departure")) {
-                            consultChecklist(asset.id)
-                        }
-                    }
-                    if let checklistMessage {
-                        Text(checklistMessage).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if checklistFailed {
-                        Toggle(String(localized: "enterprise.checklist.skip"), isOn: $skipChecklist)
-                    }
-                }
-                Section(String(localized: "android.enterprise_trips_departure_value")) {
-                    EnterpriseEvidenceFields(meters: asset.meters, meterId: $meterId, valueText: $valueText, reasonText: $reasonText)
-                }
-            }
-            Section {
-                Button(String(localized: "android.enterprise_trips_start"), action: start)
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.accentLight)
-                    .disabled(asset == nil || (needsReview && !reviewAccepted) || !checklistReady)
-                if let error {
-                    Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
-                }
-            } footer: {
-                Text(String(localized: "enterprise.trip.device_notice"))
-            }
-        }
-        .task(id: missionAssetId) {
-            if let missionAssetId, enterprise.findAsset(missionAssetId) != nil {
-                assetId = missionAssetId
-            }
-        }
-        .navigationTitle(missionId == nil ? String(localized: "android.enterprise_trips_start") : String(localized: "android.enterprise_missions_start"))
-        .sheet(isPresented: $showChecklist) {
-            if let applicable {
-                NavigationStack {
-                    EnterpriseChecklistView(enterprise: enterprise, applicable: applicable, startedAt: checklistStartedAt) { runId, outcome in
-                        departureRunId = runId
-                        blocking = outcome == .blocking
-                        showChecklist = false
-                    }
-                }
-            }
-        }
-    }
-
-    private func resetChecklist() {
-        applicable = nil
-        checklistMessage = nil
-        checklistConsulted = false
-        checklistFailed = false
-        skipChecklist = false
-        departureRunId = nil
-        blocking = false
-        reviewAccepted = false
-    }
-
-    private func consultChecklist(_ id: String) {
-        loading = true
-        checklistMessage = nil
-        Task {
-            let result = await enterprise.loadChecklist(assetId: id, context: "DEPARTURE")
-            loading = false
-            switch result {
-            case .success(let value):
-                applicable = value
-                checklistConsulted = true
-                checklistFailed = false
-                if value.required {
-                    checklistStartedAt = EnterpriseValues.formatInstant(epochMillis: EnterpriseLabels.nowMillis())
-                    showChecklist = true
-                }
-            case .failure(let failure):
-                checklistFailed = true
-                checklistMessage = failure.message
-            }
-        }
-    }
-
-    private func start() {
-        guard let asset else { return }
-        let parsed = EnterpriseEvidenceFields.evidence(meters: asset.meters, meterId: meterId, valueText: valueText, reasonText: reasonText)
-        guard let evidence = parsed.0 else {
-            error = parsed.1
-            return
-        }
-        switch enterprise.startTrip(assetId: asset.id, evidence: evidence, departureRunId: departureRunId, missionId: missionId) {
-        case .success:
-            dismiss()
-        case .failure(let failure):
-            error = failure.message
-        }
-    }
-}
-
-struct EnterpriseTripFinishView: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-    let trip: EnterpriseTripRecord
-    @Environment(\.dismiss) private var dismiss
-    @State private var meterId: String?
-    @State private var valueText = ""
-    @State private var reasonText = ""
-    @State private var error: String?
-    @State private var binding: EnterpriseReturnChecklistBinding?
-    @State private var completedReturn: EnterpriseReturnChecklistCompletion?
-    @State private var checkedReturn = false
-    @State private var showReturn = false
-    @State private var confirmUnlinked = false
-
-    private var meters: [EnterpriseReferenceMeter] {
-        enterprise.findAsset(trip.assetId)?.meters ?? []
-    }
-
-    var body: some View {
-        Form {
-            Section(String(localized: "enterprise.trip.title")) {
-                Text(trip.assetLabel).font(.headline)
-                Text(String(localized: "enterprise.trip.start_time", defaultValue: "Started \(EnterpriseLabels.dateTime(millis: trip.startedAtMillis))")).foregroundStyle(.secondary)
-            }
-            Section(String(localized: "android.enterprise_trips_final_value")) {
-                EnterpriseEvidenceFields(meters: meters, meterId: $meterId, valueText: $valueText, reasonText: $reasonText)
-            }
-            Section(String(localized: "enterprise.checklist.return_title")) {
-                Button(String(localized: "enterprise.checklist.return_title")) { showReturn = true }
-                    .disabled(binding == nil)
-                if let completedReturn {
-                    if let item = enterprise.snapshot?.queue.first(where: { $0.id == completedReturn.operationId }) {
-                        Text(EnterpriseCoordinator.statusLabel(item)).foregroundStyle(.secondary)
-                    }
-                    if !canLinkReturn {
-                        Text(String(localized: "enterprise.trip_transition.wait_return")).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            Section {
-                Button(String(localized: "android.enterprise_trips_finish")) {
-                    finish(returnRunId: completedReturn?.runId)
-                }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
-                    .disabled(!checkedReturn || (completedReturn != nil && !canLinkReturn))
-                if !checkedReturn || (completedReturn != nil && !canLinkReturn) {
-                    Button(String(localized: "enterprise.trip_transition.finish_unlinked")) { confirmUnlinked = true }
-                        .disabled(binding == nil)
-                }
-                if let error {
-                    Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
-                }
-            }
-        }
-        .navigationTitle(String(localized: "android.enterprise_trips_finish"))
-        .onAppear {
-            if binding == nil { binding = enterprise.returnChecklistBinding(tripId: trip.id) }
-            if meterId == nil {
-                meterId = trip.startMeterId ?? meters.first?.id
-            }
-        }
-        .sheet(isPresented: $showReturn) {
-            NavigationStack {
-                EnterpriseReturnChecklistView(enterprise: enterprise, trip: trip) { completion in
-                    completedReturn = completion
-                    checkedReturn = true
-                    showReturn = false
-                }
-            }
-        }
-        .confirmationDialog(String(localized: "enterprise.trip_transition.finish_unlinked"), isPresented: $confirmUnlinked) {
-            Button(String(localized: "enterprise.trip_transition.finish_unlinked")) { finish(returnRunId: nil) }
-        } message: {
-            Text(String(localized: "enterprise.trip_transition.finish_unlinked_explanation"))
-        }
-    }
-
-    private var canLinkReturn: Bool {
-        guard let completedReturn else { return false }
-        return enterprise.snapshot?.queue.first(where: { $0.id == completedReturn.operationId })?.status == .accepted
-    }
-
-    private func finish(returnRunId: String?) {
-        guard let binding else {
-            error = String(localized: "enterprise.trip_transition.changed")
-            return
-        }
-        let parsed = EnterpriseEvidenceFields.evidence(meters: meters, meterId: meterId, valueText: valueText, reasonText: reasonText)
-        guard let evidence = parsed.0 else {
-            error = parsed.1
-            return
-        }
-        switch enterprise.finishTrip(evidence: evidence, tripId: trip.id, returnRunId: returnRunId, expectedBinding: binding) {
-        case .success:
-            dismiss()
-        case .failure(let failure):
-            error = failure.message
-        }
+        .pageTitle(String(localized: "android.enterprise_invitation_title"))
     }
 }
 
 // MARK: - Checklist
+/// One check and its answers, shared by departure, return and spot inspections.
+struct EnterpriseChecklistQuestion: View {
+    static let maxNoteScalars = 140
+
+    let item: EnterpriseChecklistItem
+    let answer: EnterpriseChecklistAnswer?
+    @Binding var note: String
+    let choose: (EnterpriseChecklistAnswer) -> Void
+    /// Present while a typed note is not saved yet.
+    var saveNote: (() -> Void)?
+
+    var body: some View {
+        FormCard {
+            Text(String(format: String(localized: "android.enterprise_checklists_item"), locale: Locale.current, item.position, item.label))
+                .font(.titleMedium)
+            if item.critical {
+                HStack(spacing: 8) {
+                    AbIcon("warning_amber_outlined", size: 20)
+                    Text(String(localized: "android.enterprise_checklists_critical"))
+                }
+                .foregroundStyle(AbastevoTheme.errorRed)
+                .accessibilityElement(children: .combine)
+            }
+            if item.optional {
+                Text(String(localized: "android.enterprise_checklists_optional"))
+            }
+            VStack(spacing: 8) {
+                choice(.ok, title: String(localized: "android.enterprise_checklists_answer_ok"))
+                choice(.notOk, title: String(localized: "android.enterprise_checklists_answer_not_ok"))
+                if item.optional {
+                    choice(.notApplicable, title: String(localized: "android.enterprise_checklists_answer_na"))
+                }
+            }
+            if item.photoOnNotOk && answer == .notOk {
+                Text(String(localized: "android.enterprise_checklists_photo_required"))
+            }
+            if answer != nil {
+                FormField(String(localized: "android.enterprise_checklists_note"), text: $note)
+                TextCounter(text: note, limit: Self.maxNoteScalars)
+                if let saveNote {
+                    Button(String(localized: "android.enterprise_checklists_save_note"), action: saveNote)
+                        .buttonStyle(.abastevoWideText)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func choice(_ value: EnterpriseChecklistAnswer, title: String) -> some View {
+        let button = Button(title) { choose(value) }
+            .accessibilityAddTraits(answer == value ? .isSelected : [])
+        if answer == value {
+            button.buttonStyle(.abastevoWideFilled)
+        } else {
+            button.buttonStyle(.abastevoWideOutlined)
+        }
+    }
+}
+
+/// The result this device computed or the company returned, in text and icon.
+struct EnterpriseOutcomeLine: View {
+    let outcome: EnterpriseChecklistOutcome
+
+    var body: some View {
+        HStack(spacing: 8) {
+            switch outcome {
+            case .blocking: AbIcon("block", size: 28).foregroundStyle(AbastevoTheme.errorRed)
+            case .completedWithIssues: AbIcon("warning_amber_outlined", size: 28)
+            case .completedOk: AbIcon("check_circle", size: 28)
+            }
+            Text(EnterpriseLabels.checklistOutcome(outcome)).font(.titleLarge)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
 
 struct EnterpriseChecklistView: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
@@ -730,70 +430,43 @@ struct EnterpriseChecklistView: View {
         }
     }
 
+    private var answered: Int { answers.filter { $0 != nil }.count }
+
     var body: some View {
-        Form {
-            Section {
-                Text(applicable.name ?? "").font(.headline)
-                let blocksDeparture = applicable.policyMode == "BLOCK"
-                Text(blocksDeparture
-                     ? String(localized: "enterprise.checklist.critical_blocked")
-                     : String(localized: "enterprise.checklist.critical_required"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+        CardPage {
+            FormCard {
+                Text(applicable.name ?? "").font(.titleMedium)
+                let time = EnterpriseLabels.dateTime(millis: applicable.evaluatedAtMillis)
+                Text(String(localized: "android.enterprise_checklists_confirmed_at", defaultValue: "Checklist confirmed by the company: \(time)"))
             }
+            Text(String(format: String(localized: "android.enterprise_checklists_progress"), locale: Locale.current, answered, answers.count))
+                .font(.titleMedium)
             ForEach(applicable.items) { item in
-                Section {
-                    Text(item.label)
-                    if item.critical {
-                        Text(String(localized: "android.enterprise_checklists_critical")).font(.caption).foregroundStyle(AbastevoTheme.errorRed)
+                let index = item.position - 1
+                EnterpriseChecklistQuestion(
+                    item: item, answer: answers.indices.contains(index) ? answers[index] : nil, note: noteBinding(index),
+                    choose: { value in
+                        if answers.indices.contains(index) { answers[index] = value }
                     }
-                    Picker(String(localized: "enterprise.checklist.answer"), selection: answerBinding(item.position - 1)) {
-                        Text(String(localized: "android.enterprise_checklists_unanswered")).tag(nil as EnterpriseChecklistAnswer?)
-                        Text(String(localized: "android.enterprise_checklists_answer_ok")).tag(Optional(EnterpriseChecklistAnswer.ok))
-                        Text(String(localized: "android.enterprise_checklists_answer_not_ok")).tag(Optional(EnterpriseChecklistAnswer.notOk))
-                        if item.optional {
-                            Text(String(localized: "android.enterprise_checklists_answer_na")).tag(Optional(EnterpriseChecklistAnswer.notApplicable))
-                        }
-                    }
-                    if answers[item.position - 1] == EnterpriseChecklistAnswer.notOk {
-                        TextField(String(localized: "android.enterprise_checklists_note"), text: noteBinding(item.position - 1))
-                        if item.photoOnNotOk {
-                            Text(String(localized: "enterprise.checklist.photo_unavailable"))
-                                .font(.caption)
-                                .foregroundStyle(AbastevoTheme.warningLight)
-                        }
-                    }
-                }
+                )
             }
-            Section {
-                if hasCriticalIssue && applicable.policyMode == "WARN" {
-                    Toggle(String(localized: "enterprise.checklist.acknowledged"), isOn: $acknowledged)
-                }
-                Button(String(localized: "android.enterprise_checklists_complete"), action: submit)
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
-                if let error {
-                    Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
-                }
-            } footer: {
-                Text(String(localized: "android.enterprise_checklists_company_rechecks"))
+            let warned = hasCriticalIssue && applicable.policyMode == "WARN"
+            if warned {
+                Text(String(localized: "android.enterprise_checklists_acknowledge_copy"))
+                Toggle(String(localized: "android.enterprise_checklists_acknowledge"), isOn: $acknowledged)
             }
+            if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+            Button(String(localized: "android.enterprise_checklists_complete"), action: submit)
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(answered < answers.count || (warned && !acknowledged))
+            Text(String(localized: "android.enterprise_checklists_company_rechecks")).font(.bodySmall)
         }
-        .navigationTitle(String(localized: "android.enterprise_checklists_departure_title"))
+        .rootPageTitle(EnterpriseLabels.checklistTitle(applicable.context))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(String(localized: "android.enterprise_trips_cancel")) { dismiss() }
+                PageBackButton { dismiss() }
             }
         }
-    }
-
-    private func answerBinding(_ index: Int) -> Binding<EnterpriseChecklistAnswer?> {
-        Binding(
-            get: { index < answers.count ? answers[index] : nil },
-            set: { value in
-                if index < answers.count { answers[index] = value }
-            }
-        )
     }
 
     private func noteBinding(_ index: Int) -> Binding<String> {
@@ -817,134 +490,41 @@ struct EnterpriseChecklistView: View {
 
 // MARK: - Expenses
 
-struct EnterpriseExpenseView: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-    @Environment(\.dismiss) private var dismiss
-    @State private var assetId: String?
-    @State private var category = "TOLL"
-    @State private var paidText = ""
-    @State private var companyText = ""
-    @State private var payer: EnterpriseExpensePayer = .company
-    @State private var receipt: Data?
-    @State private var pickerItem: PhotosPickerItem?
-    @State private var preparing = false
-    @State private var showCamera = false
-    @State private var error: String?
+/// Only the driver links a cost to a trip. The open trip is one tap away; finished trips of the same vehicle stay
+/// behind one action, for a cost remembered later. A stale selection stays visible until the driver clears it.
+struct EnterpriseCostTripPicker: View {
+    let trips: [EnterpriseTripRecord]
+    @Binding var selected: String?
+    @State private var expanded = false
 
     var body: some View {
-        Form {
-            Section(String(localized: "android.ledger_entry_add_expense")) {
-                Picker(String(localized: "enterprise.assets.asset"), selection: $assetId) {
-                    Text(String(localized: "android.enterprise_assets_pick_title")).tag(nil as String?)
-                    ForEach(enterprise.assets) { item in
-                        Text(EnterpriseCoordinator.assetLabel(item)).tag(Optional(item.id))
-                    }
-                }
-                Picker(String(localized: "android.forum_topic_category_label"), selection: $category) {
-                    ForEach(EnterpriseOperationBuilder.expenseCategories, id: \.self) { code in
-                        Text(EnterpriseCoordinator.categoryLabel(code)).tag(code)
-                    }
-                }
-                TextField(String(localized: "android.enterprise_expenses_paid"), text: $paidText)
-                    .keyboardType(.decimalPad)
-                TextField(String(localized: "enterprise.expense.company_amount"), text: $companyText)
-                    .keyboardType(.decimalPad)
-                Picker(String(localized: "android.enterprise_expenses_payer"), selection: $payer) {
-                    Text(String(localized: "android.enterprise_scope_organization")).tag(EnterpriseExpensePayer.company)
-                    Text(String(localized: "enterprise.expense.paid_employee")).tag(EnterpriseExpensePayer.employee)
-                }
+        if let selected, !trips.contains(where: { $0.id == selected }) {
+            Toggle(isOn: Binding(get: { true }, set: { if !$0 { self.selected = nil } })) {
+                Text(String(localized: "android.enterprise_cost_trip_changed")).foregroundStyle(AbastevoTheme.errorRed)
             }
-            Section {
-                if preparing {
-                    ProgressView(String(localized: "enterprise.receipt.preparing"))
-                } else if let receipt {
-                    let size = ByteCountFormatStyle(style: .file).format(Int64(receipt.count))
-                    #if canImport(UIKit)
-                    if let image = UIImage(data: receipt) {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxHeight: 180)
-                    }
-                    #endif
-                    Text(String(localized: "enterprise.receipt.ready", defaultValue: "Photo ready (\(size)). Location and metadata removed."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button(String(localized: "android.vehicle_remove_photo"), role: .destructive) {
-                        self.receipt = nil
-                    }
-                } else {
-                    PhotosPicker(selection: $pickerItem, matching: .images) {
-                        Label(String(localized: "enterprise.receipt.choose_photo"), systemImage: "photo")
-                    }
-                    #if canImport(UIKit)
-                    Button {
-                        showCamera = true
-                    } label: {
-                        Label(String(localized: "enterprise.receipt.take_photo"), systemImage: "camera")
-                    }
-                    #endif
-                }
-            } header: {
-                Text(String(localized: "android.enterprise_fuelings_receipt_optional"))
-            } footer: {
-                Text(String(localized: "enterprise.receipt.sent_after_expense"))
-            }
-            Section {
-                Button(String(localized: "android.enterprise_expenses_save"), action: submit)
-                    .buttonStyle(.borderedProminent)
-                    .tint(AbastevoTheme.ink)
-                    .disabled(assetId == nil || preparing)
-                if let error {
-                    Text(error).font(.footnote).foregroundStyle(AbastevoTheme.errorRed)
-                }
-            }
-        }
-        .navigationTitle(String(localized: "android.enterprise_expenses_new"))
-        .onChange(of: pickerItem) { _, newItem in
-            guard let item = newItem else { return }
-            preparing = true
-            Task {
-                let data = try? await item.loadTransferable(type: Data.self)
-                await prepare(data)
-                pickerItem = nil
-            }
-        }
-        #if canImport(UIKit)
-        .sheet(isPresented: $showCamera) {
-            IosCameraCaptureView { data in
-                Task { await prepare(data) }
-            }
-        }
-        #endif
-    }
-
-    private func prepare(_ data: Data?) async {
-        preparing = true
-        guard let data else {
-            preparing = false
-            error = String(localized: "enterprise.receipt.read_failed")
-            return
-        }
-        let encoded = await EnterpriseReceiptEncoder.prepare(data)
-        preparing = false
-        if let encoded {
-            receipt = encoded
-            error = nil
+            .accessibilityIdentifier("enterprise-cost-trip-changed")
         } else {
-            error = String(localized: "enterprise.receipt.prepare_failed")
+            let finished = trips.filter { $0.finishedAtMillis != nil }
+            ForEach(trips.filter { $0.finishedAtMillis == nil }) { trip in
+                choice(trip, title: String(format: String(localized: "android.enterprise_cost_trip_choice"),
+                                           locale: Locale.current, EnterpriseLabels.dateTime(millis: trip.startedAtMillis)))
+                    .accessibilityIdentifier("enterprise-cost-trip")
+            }
+            ForEach(expanded ? finished : finished.filter { $0.id == selected }) { trip in
+                choice(trip, title: String(format: String(localized: "android.enterprise_cost_trip_finished"), locale: Locale.current,
+                                           EnterpriseLabels.dateTime(millis: trip.startedAtMillis),
+                                           EnterpriseLabels.dateTime(millis: trip.finishedAtMillis ?? trip.startedAtMillis)))
+            }
+            if !finished.isEmpty && !expanded {
+                Button(String(localized: "android.enterprise_cost_trip_earlier")) { expanded = true }
+                    .buttonStyle(.abastevoWideText)
+                    .accessibilityIdentifier("enterprise-cost-trip-earlier")
+            }
         }
     }
 
-    private func submit() {
-        guard let assetId else { return }
-        switch enterprise.submitExpense(assetId: assetId, category: category, paidText: paidText, companyText: companyText,
-                                        payer: payer, receipt: receipt) {
-        case .success:
-            dismiss()
-        case .failure(let failure):
-            error = failure.message
-        }
+    private func choice(_ trip: EnterpriseTripRecord, title: String) -> some View {
+        Toggle(title, isOn: Binding(get: { selected == trip.id }, set: { selected = $0 ? trip.id : nil }))
     }
 }
 
@@ -966,73 +546,6 @@ enum EnterpriseReceiptEncoder {
     }
 }
 
-// MARK: - Queue
-
-struct EnterpriseQueueView: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-
-    var body: some View {
-        let snapshot = enterprise.snapshot
-        List {
-            Section(String(localized: "enterprise.queue.records")) {
-                let items = (snapshot?.queue ?? []).reversed().filter { $0.dismissedFromQueue != true }
-                if items.isEmpty {
-                    Text(String(localized: "enterprise.queue.empty")).foregroundStyle(.secondary)
-                }
-                ForEach(Array(items)) { item in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.summary).font(.subheadline.weight(.semibold))
-                        Text(EnterpriseCoordinator.statusLabel(item)).font(.caption)
-                        Text(EnterpriseLabels.dateTime(millis: item.createdAtMillis)).font(.caption2).foregroundStyle(.secondary)
-                        if item.status == .exhausted || (item.status == .pending && item.attempts > 0) {
-                            Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(item.id) }
-                                .font(.caption)
-                        }
-                        if let snapshot, EnterpriseQueue.canDismiss(item, in: snapshot) {
-                            Button(String(localized: "enterprise.queue.dismiss")) { enterprise.dismiss(item.id) }
-                                .font(.caption)
-                        }
-                    }
-                }
-            }
-            let attachments = snapshot?.attachments ?? []
-            if !attachments.isEmpty {
-                Section(String(localized: "enterprise.queue.receipts")) {
-                    ForEach(attachments) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(EnterpriseCoordinator.attachmentLabel(item)).font(.subheadline)
-                            if item.status == .exhausted {
-                                Button(String(localized: "enterprise.queue.retry_now")) { enterprise.retryNow(item.id) }.font(.caption)
-                            }
-                            if item.status == .delivered || item.status == .refused {
-                                Button(String(localized: "enterprise.queue.dismiss")) { enterprise.dismiss(item.id) }.font(.caption)
-                            }
-                        }
-                    }
-                }
-            }
-            let refusedTrips = (snapshot?.trips ?? []).filter { trip in
-                snapshot?.queue.first(where: { $0.id == trip.startOperationId })?.status == .rejected
-            }
-            if !refusedTrips.isEmpty {
-                Section(String(localized: "enterprise.queue.rejected_trips")) {
-                    ForEach(refusedTrips) { trip in
-                        HStack {
-                            Text(trip.assetLabel)
-                            Spacer()
-                            Button(String(localized: "enterprise.queue.remove")) { enterprise.dismissRefusedTrip(trip.id) }
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle(String(localized: "enterprise.queue.title"))
-        .refreshable {
-            enterprise.deliverNow()
-        }
-    }
-}
-
 // MARK: - Labels
 
 enum EnterpriseLabels {
@@ -1043,28 +556,5 @@ enum EnterpriseLabels {
     static func dateTime(millis: Int64) -> String {
         let date = Date(timeIntervalSince1970: TimeInterval(millis) / 1000)
         return date.formatted(date: .abbreviated, time: .shortened)
-    }
-
-    static func organizationState(_ state: String) -> String {
-        switch state {
-        case "SUSPENDED": return String(localized: "enterprise.context.suspended")
-        case "ARCHIVED": return String(localized: "enterprise.context.archived")
-        case "SETUP", "DRAFT": return String(localized: "enterprise.context.setup")
-        default: return state
-        }
-    }
-
-    static func assetStatus(_ asset: EnterpriseReferenceAsset, nowMillis: Int64) -> String {
-        if !asset.isActive {
-            return String(localized: "enterprise.assets.currently_unavailable", defaultValue: "Asset unavailable now (\(asset.state))")
-        }
-        if asset.assignmentEnded(nowMillis: nowMillis) {
-            return String(localized: "enterprise.assets.assignment_ended")
-        }
-        switch asset.assignmentKind {
-        case "TEMPORARY": return String(localized: "android.enterprise_assets_assignment_temporary")
-        case "ADDITIONAL": return String(localized: "android.enterprise_assets_assignment_additional")
-        default: return String(localized: "android.enterprise_assets_assignment_primary")
-        }
     }
 }

@@ -1,0 +1,14 @@
+<resources>
+    <string name="station_directions">Como chegar</string>
+    <string name="station_expand">Ver detalhes do posto</string>
+    <string name="station_collapse">Recolher detalhes do posto</string>
+    <string name="station_missing_address">Endereço não informado</string>
+    <string name="station_brand_unknown">Bandeira não informada</string>
+    <string name="station_straight_line">%1$d m em linha reta</string>
+    <string name="station_past_survey">Pesquisa anterior</string>
+    <string name="station_date_unknown">Data não informada</string>
+    <string name="station_more_prices">Outros combustíveis</string>
+    <string name="station_no_other_prices">Sem outros preços nesta fonte.</string>
+    <string name="station_details">Detalhes</string>
+    <string name="station_less">Recolher</string>
+</resources>

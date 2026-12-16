@@ -29,6 +29,9 @@ data class PhotoCapturePermission(
 interface PhotoCaptureGate {
     suspend fun authorizeCommunity(stationId: String, clientCaptureId: String): PhotoCapturePermission =
         throw UnsupportedOperationException("community capture unavailable")
+    /** The system camera cannot recheck a receipt at its own shutter. */
+    suspend fun authorizeSystemCamera(stationId: String, clientCaptureId: String): PhotoCapturePermission =
+        authorizeCommunity(stationId, clientCaptureId)
     fun isCurrent(permission: PhotoCapturePermission): Boolean
     suspend fun authorize(stationId: String, clientCaptureId: String, fix: CaptureFix): PhotoCapturePermission
 }

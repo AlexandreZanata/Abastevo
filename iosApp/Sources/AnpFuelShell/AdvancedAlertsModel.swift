@@ -285,7 +285,7 @@ final class AdvancedAlertsModel: ObservableObject {
 
 /// Retains the delegate for immediate local notices while the app is in the foreground.
 @MainActor
-private final class AdvancedAlertNotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
+final class AdvancedAlertNotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     private static let shared = AdvancedAlertNotificationPresenter()
 
     static func install(on center: UNUserNotificationCenter) {
@@ -295,6 +295,7 @@ private final class AdvancedAlertNotificationPresenter: NSObject, UNUserNotifica
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        notification.request.identifier.hasPrefix(AdvancedAlertStore.notificationPrefix) ? [.banner, .list] : []
+        let id = notification.request.identifier
+        return id.hasPrefix(AdvancedAlertStore.notificationPrefix) || id.hasPrefix("personal-inbox.") ? [.banner, .list] : []
     }
 }

@@ -81,6 +81,11 @@ public enum AnpOfficialRules {
         manifests.map(\.week).max()
     }
 
+    /// A specific week stays pinned even when it is the only local download.
+    public static func followsLatest(_ mode: Bool?, selected: String, latest: AnpSurveyWeekRef?) -> Bool {
+        selected.isEmpty || (mode ?? (selected == latest?.id))
+    }
+
     /// BR-019: the chosen week while it is downloaded, otherwise the newest one.
     public static func displayWeek(activeWeekId: String, manifests: [AnpWeekManifest]) -> AnpSurveyWeekRef? {
         if let active = AnpSurveyWeekRef(id: activeWeekId), manifests.contains(where: { $0.week == active }) {

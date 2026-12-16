@@ -1,0 +1,159 @@
+#if DEBUG && targetEnvironment(simulator)
+import Foundation
+
+/// An invented account and company for the interface tests. No record of it leaves the simulator.
+public extension InterfaceTestData {
+    static let companyArgument = "-AbastevoInterfaceTestCompany"
+    static let employeeId = "00000000-0000-4000-8000-000000000403"
+    static let truckId = "00000000-0000-4000-8000-000000000405"
+    static let carId = "00000000-0000-4000-8000-000000000406"
+    private static let membershipId = "00000000-0000-4000-8000-000000000402"
+
+    static var showsCompany: Bool { isActive && ProcessInfo.processInfo.arguments.contains(companyArgument) }
+
+    /// A signed-in account kept in memory only. The tokens are plain words no server accepts.
+    static func secretStore(now: Date = Date()) -> IosKeychainSecretStore? {
+        guard showsCompany else { return nil }
+        let store = IosKeychainSecretStore(service: "com.anpfuel.app.interface-test", useMemoryOnly: true)
+        let end = Int64(now.timeIntervalSince1970) + 86_400
+        try? store.save(PortableAuth.Session(
+            familyId: "00000000-0000-4000-8000-000000000400", accountId: "00000000-0000-4000-8000-000000000401",
+            accessToken: "example-access", refreshToken: "example-refresh", accessExpiresAt: end, absoluteExpiresAt: end
+        ))
+        try? store.saveKey(AuthKeyBackup(username: "motorista-exemplo", accountKey: "EXAMPLEKEY000000"))
+        return store
+    }
+
+    static var companies: [EnterpriseContextSummary] {
+        [
+            EnterpriseContextSummary(
+                organizationId: "00000000-0000-4000-8000-000000000411", membershipId: membershipId, name: "Transportadora Exemplo",
+                status: EnterpriseOrganizationStatus(state: .active, reason: nil)
+            ),
+            EnterpriseContextSummary(
+                organizationId: "00000000-0000-4000-8000-000000000412", membershipId: "00000000-0000-4000-8000-000000000413",
+                name: "Oficina Exemplo", status: EnterpriseOrganizationStatus(state: .suspended, reason: .billing)
+            ),
+        ]
+    }
+
+    static let suspendedCompany = "Frota Exemplo"
+
+    /// The company's vehicles and one mission, as the server would have sent them.
+    static func company(_ partition: EnterprisePartition, received: EnterpriseMissionClock) -> EnterprisePartitionSnapshot {
+        let enrollment = EnterpriseEnrollment(
+            membershipId: membershipId, enrollmentId: "00000000-0000-4000-8000-000000000404", revision: 1
+        )
+        let now = received.wallMillis
+        var snapshot = EnterprisePartitionSnapshot(partition: partition, membershipId: membershipId)
+        snapshot.enrollment = enrollment
+        snapshot.reference = EnterpriseReferenceCache(
+            membershipId: membershipId, enrollmentId: enrollment.enrollmentId, revision: 1, cursor: "example",
+            confirmedAt: EnterpriseValues.formatInstant(epochMillis: now), forbidden: false,
+            assets: [
+                vehicle(truckId, name: "Caminhão exemplo", fleet: "12", plate: "EXE1A23", products: ["DIESEL_S10", "ARLA_32"], meter: 1, now: now),
+                vehicle(carId, name: "Utilitário exemplo", fleet: "27", plate: "EXE4B56", products: ["GASOLINE_REGULAR", "ETHANOL"], meter: 2, now: now),
+            ],
+            receivedAtMillis: now
+        )
+        let mission = EnterpriseMissionItem(
+            id: "00000000-0000-4000-8000-000000000431", unitId: "00000000-0000-4000-8000-000000000432", assetId: carId,
+            employeeId: employeeId, title: "Entrega de peças", startsAt: EnterpriseValues.formatInstant(epochMillis: now + 3_600_000),
+            endsAt: EnterpriseValues.formatInstant(epochMillis: now + 10_800_000), state: .assigned, revision: 1, answer: nil,
+            plan: EnterpriseMissionPlan(
+                destinationText: "Filial Modelo, Avenida Modelo, 900", destinationUnitId: nil, reason: "Reposição de estoque",
+                load: .cargo, cargo: "Duas caixas", passengers: nil
+            )
+        )
+        snapshot.missionInbox = try? EnterpriseMissionInbox(
+            membershipId: membershipId, enrollmentId: enrollment.enrollmentId, employeeId: employeeId,
+            page: EnterpriseMissionPage(items: [mission], truncated: false), received: received
+        )
+        return snapshot
+    }
+
+    private static func vehicle(
+        _ id: String, name: String, fleet: String, plate: String, products: [String], meter: Int, now: Int64
+    ) -> EnterpriseReferenceAsset {
+        EnterpriseReferenceAsset(
+            id: id, revision: 1, kind: "VEHICLE", usageBasis: "DISTANCE", state: "ACTIVE", name: name, fleetNumber: fleet, plate: plate,
+            products: products,
+            meters: [EnterpriseReferenceMeter(
+                id: "00000000-0000-4000-8000-00000000042\(meter)", kind: .odometer, modulus: nil,
+                segmentId: "00000000-0000-4000-8000-00000000044\(meter)",
+                installedAt: EnterpriseValues.formatInstant(epochMillis: now - 31_536_000_000)
+            )],
+            assignmentKind: "PRIMARY", assignmentValidTo: nil
+        )
+    }
+
+    /// The open trip's route, a document about to expire and a fueling authorization.
+    static func tripField(_ tripId: String, nowMillis: Int64) -> EnterpriseTripField? {
+        let request = "00000000-0000-4000-8000-000000000451"
+        let place = "00000000-0000-4000-8000-000000000452"
+        let until = nowMillis / 1_000 + 172_800
+        let body = #"""
+        {"schema_version":1,"request_id":"\#(request)","membership_id":"\#(membershipId)","enrollment_id":"\#(request)","field":{
+        "trip_id":"\#(tripId)","plan":{"id":"\#(place)","revision":1,"owner_kind":"TRIP","owner_id":"\#(tripId)","waypoints":[
+        {"sequence":1,"label":"Pátio Exemplo","source":"ORGANIZATION_PLACE","place_id":"\#(place)","lat_e7":-125425000,"lon_e7":-557114000},
+        {"sequence":2,"label":"Filial Modelo","source":"COORDINATES","lat_e7":-125600000,"lon_e7":-557300000},
+        {"sequence":3,"label":"Portão do cliente","source":"TEXT_ONLY","lat_e7":0,"lon_e7":0}],
+        "avoid_toll":true,"avoid_motorway":false,"avoid_ferry":true,"avoid_unpaved":false,"heavy_asset_notice":true,
+        "planned_distance_metres":null,"planned_distance_source":null,"updated_at":"2026-12-15T10:00:00+00:00"},
+        "expired":0,"due_soon":1,"nearest_days":12,"open_maintenance":1,"voucher":{"id":"\#(place)","product":"DIESEL_S10","unit":"L",
+        "max_quantity_milli":200000,"max_centavos":125000,"valid_until":\#(until),"state":"ISSUED"}}}
+        """#
+        return try? EnterpriseTripFieldWire.parse(
+            Data(body.utf8), requestId: request, membershipId: membershipId, enrollmentId: request, tripId: tripId
+        )
+    }
+
+    static func checklist(assetId: String, context: String, nowMillis: Int64) -> EnterpriseChecklistApplicable {
+        EnterpriseChecklistApplicable(
+            assetId: assetId, context: context, required: true, templateId: "00000000-0000-4000-8000-000000000441",
+            name: "Inspeção diária", version: 1,
+            items: [
+                EnterpriseChecklistItem(position: 1, label: "Freios funcionam", critical: true, optional: false, photoOnNotOk: false),
+                EnterpriseChecklistItem(position: 2, label: "Pneus calibrados", critical: false, optional: false, photoOnNotOk: false),
+                EnterpriseChecklistItem(position: 3, label: "Carga amarrada", critical: false, optional: true, photoOnNotOk: false),
+            ],
+            policyRevision: 1, policyMode: "WARN", evaluatedAtMillis: nowMillis, validitySeconds: 3_600
+        )
+    }
+
+    /// The company still holds the problem report, and refused the separate reading after its review.
+    static func reviewed(_ held: EnterprisePartitionSnapshot, nowMillis: Int64) -> EnterprisePartitionSnapshot {
+        guard let enrollment = held.enrollment else { return held }
+        var snapshot = held
+        let time = EnterpriseValues.formatInstant(epochMillis: nowMillis)
+        let receipts = held.queue.filter { $0.status == .pending && ($0.kind == .incident || $0.kind == .meterReading) }.map { item in
+            EnterpriseAcknowledgement(
+                operationId: item.id, payloadDigest: item.operation.payloadDigest, result: .acceptedForReview, code: "PERMISSION_CHANGED",
+                entityRevision: nil, receivedAt: time, reviewItemId: EnterpriseValues.newId(), warnings: []
+            )
+        }
+        EnterpriseQueue.apply(receipts, to: &snapshot, nowMillis: nowMillis)
+        let readings = snapshot.queue.filter { $0.kind == .meterReading }.compactMap { $0.reviewExpectation(enrollment) }
+        let answers = readings.map { reading -> EnterpriseReviewResolution? in
+            EnterpriseReviewResolution(
+                operationId: reading.operationId, payloadDigest: reading.payloadDigest, reviewItemId: reading.reviewItemId,
+                resolutionId: EnterpriseValues.newId(), outcome: .refused, reason: "O valor não confere com a foto do painel.",
+                resolvedAt: time, entityRevision: nil
+            )
+        }
+        EnterpriseQueue.applyReviews(answers, for: readings, to: &snapshot, nowMillis: nowMillis)
+        return snapshot
+    }
+
+    /// A fueling the company returned, with the values it holds now.
+    static func returnedFueling(_ fact: EnterpriseFuelingFact, nowMillis: Int64) -> EnterpriseFuelingAuthorReview {
+        EnterpriseFuelingAuthorReview(
+            fuelingId: fact.id, state: .returned, revision: 1, sequence: 2, reason: "O total não confere com a nota.",
+            recordedAt: EnterpriseValues.formatInstant(epochMillis: nowMillis),
+            values: EnterpriseFuelingAuthorReview.Values(
+                product: fact.product, quantityMilli: fact.quantityMilli, paidCentavos: fact.paidCentavos, fill: fact.fill
+            )
+        )
+    }
+}
+#endif

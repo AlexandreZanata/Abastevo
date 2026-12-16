@@ -182,6 +182,12 @@ Shared enum values:
 **THEN** require unmetered network constraint  
 **AND** manual sync may proceed on metered with optional user confirmation
 
+**GIVEN** any network preference\
+**WHEN** the scheduled sync is registered\
+**THEN** it checks for a newer survey once a day, so a price drop reaches the driver about a day after ANP publishes it\
+**AND** a check that finds nothing new reads only the ANP listing and downloads no table\
+**AND** a failed check waits for the next day, never for the next week
+
 ### BR-015 — Single Active Sync Job
 **GIVEN** a `SyncJob` is in a non-terminal state  
 **WHEN** another sync is requested  
@@ -220,7 +226,7 @@ Shared enum values:
 **THEN** discover the ANP catalog, set `activeSurveyWeek` to the newest entry, and trigger UC-001 for that week  
 **AND** skip the week picker unless the user disabled this preference.
 
-**On first setup**, recommend the latest dated survey and wait for an explicit choice. A confirmed earlier week takes precedence for that import. Keep the automatic update preference unchanged.
+**On first setup**, download the newest survey without asking, show its dates and let the driver change it ([first setup](official-prices.md#first-setup-one-question-b-br-first-01)). A confirmed earlier week takes precedence for that import. Keep the automatic update preference unchanged.
 
 **GIVEN** the user disabled `autoDownloadLatestWeek`  
 **WHEN** no `activeSurveyWeek` is set  

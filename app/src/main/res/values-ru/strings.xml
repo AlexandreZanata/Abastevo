@@ -116,8 +116,8 @@
     <string name="monthly_estimated">Оценка: %1$s км/л</string>
     <string name="monthly_comparison">к пред. месяцу: %1$s%%</string>
     <string name="monthly_comparison_unknown">Сравнение недоступно: %1$s</string>
-    <string name="monthly_window">Окно: записей %1$d, заправок %2$d, общая дистанция %3$d м</string>
-    <string name="monthly_window_unknown">База недоступна: %1$s</string>
+    <string name="monthly_window">Записей: %1$d · Заправок: %2$d · Расстояние: %3$s км</string>
+    <string name="monthly_window_unknown">Расход недоступен: %1$s</string>
     <string name="monthly_export">Экспорт CSV</string>
     <string name="monthly_export_subject">Месячные показатели</string>
     <string name="monthly_export_title">Поделиться показателями</string>
@@ -286,7 +286,7 @@
     <string name="onboarding_body_anp_source">Официальные еженедельные цены на топливо от ANP (Национальное агентство нефти, природного газа и биотоплива Бразилии).</string>
     <string name="onboarding_title_offline">Работает офлайн</string>
     <string name="onboarding_body_offline">После первой синхронизации просматривайте средние цены без подключения к интернету.</string>
-    <string name="onboarding_title_ready">Выберите неделю опроса</string>
+    <string name="onboarding_title_ready">Можно сравнивать</string>
     <string name="onboarding_body_ready">Выберите, какую неделю опроса ANP загрузить. Можно пропустить и синхронизировать позже с главной страницы.</string>
     <string name="onboarding_action_get_started">Начать</string>
     <string name="onboarding_action_sync_now">Синхронизировать сейчас</string>
@@ -410,7 +410,7 @@
     <string name="location_municipality_label">Муниципалитеты в %1$s</string>
     <string name="location_empty_state">Нет муниципалитетов с данными о ценах для этого штата. Синхронизируйте таблицы ANP или выберите другой штат.</string>
     <string name="location_current_selection">Текущий: %1$s (%2$s)</string>
-    <string name="location_search_state_hint">Поиск штата</string>
+    <string name="location_search_state_hint">Поиск города или штата</string>
     <string name="location_search_municipality_hint">Поиск муниципалитета</string>
     <string name="location_search_no_matches">Совпадений не найдено.</string>
     <string name="location_no_data_this_week">Нет данных о ценах за эту неделю</string>
@@ -1145,7 +1145,7 @@
     <string name="premium_manage_in_store">Управлять в магазине</string>
     <string name="premium_store_failed">Не удалось открыть магазин. Повторите попытку.</string>
     <string name="premium_signed_out_title">Войдите, чтобы увидеть Premium</string>
-    <string name="premium_signed_out_message">Статус Premium отображается только для учётной записи, в которой выполнен вход.</string>
+    <string name="premium_signed_out_message">Premium привязан к вашей бесплатной учётной записи Abastevo. Войдите или создайте её, чтобы продолжить.</string>
     <string name="premium_loading">Проверка статуса Premium…</string>
     <string name="premium_status_none">Нет плана Premium</string>
     <string name="premium_status_hold">Premium приостановлен</string>
@@ -1295,8 +1295,8 @@
     <string name="driver_hub_status_offline_body">Ваши локальные данные по-прежнему доступны для просмотра, исправления и экспорта. Повторите попытку при подключении к сети.</string>
     <string name="driver_hub_status_lapsed_title">Подписка неактивна</string>
     <string name="driver_hub_status_lapsed_body">Первый автомобиль можно добавить бесплатно. С Premium вы можете отслеживать расходы на 3 автомобиля на этом устройстве.</string>
-    <string name="driver_hub_status_signed_out_title">Войдите, чтобы открыть центр</string>
-    <string name="driver_hub_status_signed_out_body">Войдите, чтобы проверить подписку и посмотреть записи в своём аккаунте.</string>
+    <string name="driver_hub_status_signed_out_title">Центр работает без аккаунта</string>
+    <string name="driver_hub_status_signed_out_body">Записи хранятся на этом устройстве. Войдите, чтобы проверить подписку и посмотреть записи в своём аккаунте.</string>
     <string name="driver_hub_status_unavailable_title">Проверка недоступна</string>
     <string name="driver_hub_status_unavailable_body">Не удалось подтвердить доступ. Ваши локальные данные сохранены; повторите попытку.</string>
     <string name="driver_hub_retry">Повторить</string>

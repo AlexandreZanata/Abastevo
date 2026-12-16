@@ -183,3 +183,163 @@ final class StationDossierTests: XCTestCase {
         XCTAssertEqual(StationDossierCodec.normalizedSearch(String(repeating: "ó", count: 101)).unicodeScalars.count, 100)
     }
 }
+
+extension StationDossierTests {
+    func testMapStationNeverSubstitutesAnotherSourceWeekProductOrExpiredPrice() throws {
+        var page = try fixture("api", "price-groups-valid")
+        let now = Date(timeIntervalSince1970: 1_790_553_600)
+        let expiry = now.addingTimeInterval(60)
+        let week = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-09-20", endIso: "2026-09-26"))
+        let next = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-09-27", endIso: "2026-10-03"))
+        let groups = try StationDossierCodec.prices(data(page), stationId: stationId)
+        XCTAssertNil(MapStationPrice.community(groups.community[.gasolineRegular], now: now))
+        XCTAssertEqual(MapStationPrice.official(groups.official, product: .gasolineRegular, week: week)?.amountMilli, 6_030)
+        XCTAssertNil(MapStationPrice.official(groups.official, product: .gasolineRegular, week: next))
+        XCTAssertNil(MapStationPrice.official(groups.official, product: .ethanol, week: week))
+
+        var rows = try XCTUnwrap(page["items"] as? [[String: Any]])
+        for offset in [-1, 1] {
+            rows[0]["community"] = [
+                "source": "COMMUNITY", "availability": "AVAILABLE", "currency": "BRL",
+                "amount_milli_brl": 5_999, "confidence": "HIGH", "freshness": "FRESH",
+                "independent_supporters": 2, "confirmation_count": 1,
+                "algorithm_version": "v1", "projection_version": 1,
+                "last_observation_received_at": now.addingTimeInterval(Double(offset)).ISO8601Format(),
+                "expires_at": expiry.ISO8601Format(),
+            ] as [String: Any]
+            page["items"] = rows
+            let result = try StationDossierCodec.prices(data(page), stationId: stationId)
+            let quote = try XCTUnwrap(result.community[.gasolineRegular])
+            XCTAssertEqual(MapStationPrice.community(quote, now: now)?.amountMilli, offset < 0 ? 5_999 : nil)
+            XCTAssertNil(MapStationPrice.community(quote, now: expiry))
+        }
+    }
+
+    func testMapTankQuotePreservesMilliBrlAndDoesNotMultiplyCylinderOrGasByLitres() {
+        func cost(_ product: FuelProduct, _ propulsion: Propulsion = .combustion, _ capacity: Int64 = 50_500) -> Int64? {
+            let vehicle = VehicleRecord(
+                name: "A", propulsion: propulsion, primaryFuel: product, tankCapacityMilliLiters: capacity
+            )
+            return MapStationPrice.tankMilli(vehicle: vehicle, product: product, unitMilli: 5_999)
+        }
+        XCTAssertEqual(cost(.gasolineRegular), 302_950)
+        XCTAssertNil(cost(.gasolineRegular, .electric))
+        XCTAssertNil(cost(.lpgP13))
+        XCTAssertNil(cost(.cng))
+        XCTAssertNil(cost(.ethanol, .flex, .max))
+        let vehicle = VehicleRecord(
+            name: "B", propulsion: .combustion, primaryFuel: .gasolineRegular, tankCapacityMilliLiters: 45_000
+        )
+        XCTAssertNil(MapStationPrice.tankMilli(vehicle: vehicle, product: .dieselS10, unitMilli: 5_999))
+    }
+
+    func testMapDirectionsRequireOneReviewedFuelEntranceAndAnActiveCompletePage() throws {
+        let station = try StationDossierCodec.identity(
+            data(fixture("api", "station-valid")), expected: .canonical(stationId)
+        ).station
+        let pin = try XCTUnwrap(MapStationRoute.pin(for: station))
+        let target = EvRoutePoint(latitude: pin.latitude + 0.001, longitude: pin.longitude, label: station.name)
+        let now = "2026-09-28T00:00:00Z"
+        let item: [String: Any] = [
+            "assertion_id": UUID().uuidString.lowercased(), "kind": "FUEL_STATION", "name": "A",
+            "source": "ANP", "station_uuid": stationId, "services": ["FUEL"], "location_quality": "reviewed",
+            "display_point": "station", "coordinates": ["latitude_deg": String(pin.latitude), "longitude_deg": String(pin.longitude)],
+            "entrance": ["latitude_deg": String(target.latitude), "longitude_deg": String(target.longitude)],
+            "prices": [], "clocks": ["observed_at": now, "published_at": now, "fetched_at": now],
+            "rights": ["source": "ANP", "license": "test", "attribution": "test", "source_sha256": String(repeating: "a", count: 64)],
+            "capabilities": ["pin_eligible": true, "entrance_known": true],
+        ]
+        func entrance(_ items: [[String: Any]], status: String = "ACTIVE", cursor: Any = NSNull()) throws -> EvRoutePoint? {
+            let page: [String: Any] = [
+                "generation": ["id": UUID().uuidString.lowercased(), "key": "one", "source_revision": "2",
+                               "status": status, "activated_at": now],
+                "items": items, "next_cursor": cursor, "generated_at": now,
+            ]
+            return try MapStationRoute.entrance(data(page), station: station, source: .anp)
+        }
+        XCTAssertEqual(try entrance([item, item]), target)
+        XCTAssertNil(try entrance([item], status: "REVOKED"))
+        XCTAssertNil(try entrance([item], cursor: "next"))
+        XCTAssertNil(try entrance([]))
+        for (key, value) in [
+            "source": "COMMUNITY", "station_uuid": UUID().uuidString, "services": ["CHARGING"],
+            "location_quality": "osm-mapped", "capabilities": ["pin_eligible": false, "entrance_known": true],
+            "entrance": ["latitude_deg": String(pin.latitude + 0.01), "longitude_deg": String(pin.longitude)],
+        ] as [String: Any] {
+            var refused = item
+            refused[key] = value
+            XCTAssertNil(try entrance([refused]), key)
+        }
+        var different = item
+        different["entrance"] = ["latitude_deg": String(pin.latitude - 0.001), "longitude_deg": String(pin.longitude)]
+        XCTAssertNil(try entrance([item, different]))
+        XCTAssertThrowsError(try MapStationRoute.entrance(Data(), station: station, source: .anp))
+
+        let query = try XCTUnwrap(MapStationRoute.query(station: station, source: .community))
+        XCTAssertEqual(Set(query.map(\.name)), ["source", "limit", "min_lat", "max_lat", "min_lon", "max_lon"])
+        XCTAssertEqual(query.first { $0.name == "source" }?.value, "COMMUNITY")
+        XCTAssertFalse(query.contains { $0.value == station.id || $0.value == station.cnpj })
+    }
+}
+
+extension StationDossierTests {
+    func testStationOriginIsDistinctFromTheLongerLivedContributionClaim() {
+        XCTAssertTrue(MapStationRoute.admitsOrigin(ageSeconds: 15, accuracyMeters: 100))
+        XCTAssertFalse(MapStationRoute.admitsOrigin(ageSeconds: 15.001, accuracyMeters: 5))
+        XCTAssertFalse(MapStationRoute.admitsOrigin(ageSeconds: -1, accuracyMeters: 5))
+        XCTAssertFalse(MapStationRoute.admitsOrigin(ageSeconds: 0, accuracyMeters: 100.001))
+        XCTAssertFalse(MapStationRoute.admitsOrigin(ageSeconds: 0, accuracyMeters: .nan))
+    }
+}
+
+extension StationDossierTests {
+    func testLateMapFixDoesNotCrossSessionsOriginsOrReentry() throws {
+        let owner = try XCTUnwrap(SavedMapScope(owner: "first", origin: ApiEnvironment.staging.origin))
+        let generation = UUID()
+        let request = try XCTUnwrap(MapStationRoute.LocationRequest(scope: owner, generation: generation))
+        XCTAssertTrue(request.matches(scope: owner, generation: generation))
+        XCTAssertFalse(request.matches(scope: nil, generation: generation))
+        XCTAssertFalse(request.matches(scope: owner, generation: UUID()))
+        XCTAssertNil(MapStationRoute.LocationRequest(scope: nil, generation: generation))
+        for changed in [
+            SavedMapScope(owner: SavedMapScope.guest, origin: owner.origin),
+            SavedMapScope(owner: "second", origin: owner.origin),
+            SavedMapScope(owner: owner.owner, origin: ApiEnvironment.preview.origin)
+        ] {
+            XCTAssertFalse(request.matches(scope: try XCTUnwrap(changed), generation: generation))
+        }
+    }
+}
+
+extension StationDossierTests {
+    func testNearbyBandUsesHalfUpCentavosBeforeRadiusAndDistanceTies() {
+        typealias Price = NearbySurveyRule.PriceDistance
+        let cheap = Price(cnpj: "1", milli: 5250, metres: 3100)
+        let near = Price(cnpj: "2", milli: 5360, metres: 1600)
+        let high = Price(cnpj: "3", milli: 5370, metres: 100)
+        let tied = Price(cnpj: "4", milli: 5350, metres: 1600)
+        XCTAssertEqual(NearbySurveyRule.winner([cheap, near, high], radiusKm: 3), near)
+        XCTAssertEqual(NearbySurveyRule.winner([cheap, near, high, tied], radiusKm: 3), tied)
+        XCTAssertNil(NearbySurveyRule.winner([cheap, high], radiusKm: 3))
+        XCTAssertNil(NearbySurveyRule.winner([cheap], radiusKm: 100))
+        XCTAssertEqual(NearbySurveyRule.winner([cheap], radiusKm: 5), cheap)
+        XCTAssertNil(NearbySurveyRule.winner([Price(cnpj: "x", milli: Int64.max, metres: 0)], radiusKm: 3))
+        XCTAssertNil(NearbySurveyRule.winner([Price(cnpj: "x", milli: 5200, metres: .nan)], radiusKm: 3))
+    }
+
+    func testOfficialListUsesMatchingCityFuelAndStableEightCandidateLimit() {
+        let city = Municipality(ibgeCode: "3550308", name: "São Paulo", state: .SP)
+        func row(_ id: Int, fuel: FuelProduct = .ethanol, state: BrazilianState = .SP) -> AnpStationWeekPrice {
+            AnpStationWeekPrice(
+                cnpj: String(id), tradeName: "Ação", legalName: nil, brand: nil, address: "",
+                municipality: "SAO PAULO", state: state, product: fuel, priceMilli: 5000, collectedOnIso: nil
+            )
+        }
+        let prices = (1...9).reversed().map { row($0) } + [row(0, state: .MT), row(0, fuel: .cng)]
+        let ordered = NearbySurveyRule.prices(prices, city: city, product: .ethanol)
+        XCTAssertEqual(ordered.count, 9)
+        XCTAssertEqual(NearbySurveyRule.candidates(ordered).map(\.cnpj), (1...8).map { String($0) })
+        XCTAssertEqual(NearbySurveyRule.filtered(ordered, query: "acao").count, 9)
+        XCTAssertTrue(NearbySurveyRule.filtered(ordered, query: "absent").isEmpty)
+    }
+}

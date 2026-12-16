@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="monthly_missing_records">ninguna carga de combustible o energía en el período</string>
+    <string name="monthly_missing_full_tank">registra dos cargas con el tanque lleno</string>
+    <string name="monthly_missing_odometer">indica el kilometraje en todos los registros</string>
+    <string name="monthly_missing_distance">registra otra carga con el kilometraje actual</string>
+    <string name="monthly_missing_fill_gap">falta registrar una carga de combustible del período</string>
+    <string name="monthly_missing_odometer_reset">el odómetro se cambió o se reinició en el período</string>
+    <string name="monthly_missing_mixed">el período tiene más de un combustible o fuente de energía</string>
+    <string name="monthly_missing_cng">el cálculo aún no admite GNV</string>
+    <string name="monthly_missing_charge_energy">indica la energía de todas las recargas</string>
+    <string name="monthly_missing_battery_level">revisa el nivel de batería indicado en las recargas</string>
+    <string name="monthly_missing_earlier">faltan datos anteriores a este mes</string>
+    <string name="monthly_missing_current">faltan datos de este mes</string>
+    <string name="monthly_missing_values">revisa los valores registrados</string>
+</resources>

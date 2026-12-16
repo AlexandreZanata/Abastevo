@@ -29,6 +29,9 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -47,6 +50,9 @@ class StationLocationAssistTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val fix = DeviceLocation.of(-12.55, -55.72)
+    private val captureFix = com.anpfuel.application.port.CaptureFix(
+        fix.latitude, fix.longitude, 10.0, 1L, true, true, false,
+    )
     private val home = FeedCity("5103403", BrazilianState.MATO_GROSSO, "CUIABA")
     private val there = FeedCity("5107925", BrazilianState.MATO_GROSSO, "SORRISO")
     private val follow = mockk<FollowDeviceCityUseCase>()
@@ -58,7 +64,7 @@ class StationLocationAssistTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         every { locations.hasLocationPermission() } returns true
-        coEvery { locations.getCurrentLocation(any()) } returns fix
+        coEvery { locations.getFreshStationFix() } returns captureFix
         coEvery { gateway.search(any(), any(), any()) } returns ServerStationPage(listOf(station(9, "Listed")), null)
         coEvery { follow.follow(any()) } returns CityFollowOutcome.AlreadyThere
         coEvery { gateway.detail(any()) } answers { station(5) }
@@ -132,6 +138,80 @@ class StationLocationAssistTest {
                 }
             }
         }
+
+    @Test
+    fun `live updates can replace automatic picks and withdraw a lost fix`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        coEvery { follow.surroundings(fix) } returnsMany listOf(1, 2).map { id ->
+            DeviceSurroundings(listOf(NearbyServerStation(station(id), 22.0)), home)
+        }
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Suggested }
+        vm.locateNearestStation()
+        idle()
+        assertEquals(station(2).stationId, vm.selectedNominalStation.value?.stationId)
+        coEvery { locations.getFreshStationFix() } returns null
+        vm.locateNearestStation()
+        idle()
+        assertNull(vm.pickedStationId.value)
+        assertNull(vm.selectedNominalStation.value)
+        assertEquals(StationLocationAssist.Unavailable, vm.locationAssist.value)
+    }
+
+    @Test
+    fun `resumed picker polls on movement and stops reads on manual mode`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        awaitListed(vm)
+        val moved = captureFix.copy(latitude = fix.latitude + 0.001, capturedAtMillis = 10_001)
+        coEvery { locations.getFreshStationFix() } returnsMany listOf(captureFix, captureFix, moved)
+        coEvery { follow.surroundings(any()) } returnsMany listOf(1, 2).map {
+            DeviceSurroundings(listOf(NearbyServerStation(station(it), 26.0)), home)
+        }
+        vm.beginLocationAssist()
+        idle()
+        val tracking = launch { vm.watchStationPicker() }
+        try {
+            runCurrent()
+            coVerify(exactly = 1) { follow.surroundings(any()) }
+            advanceTimeBy(5_001)
+            assertEquals(station(2).stationId, vm.pickedStationId.value)
+            vm.compareStations(nearby = false)
+            vm.filterComparison("x")
+            advanceTimeBy(15_000)
+            coVerify(exactly = 2) { follow.surroundings(any()) }
+            assertNull(vm.pickedStationId.value)
+        } finally {
+            tracking.cancel()
+        }
+    }
+
+    @Test
+    fun `browsing nearby branches keeps a manual pick until an explicit replacement`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        awaitListed(vm)
+        vm.selectStation(station(9).stationId)
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(
+            listOf(NearbyServerStation(station(2), 28.0)), home,
+        )
+        vm.compareStations(nearby = false)
+        vm.filterComparison("x")
+        assertEquals(station(9).stationId, vm.pickedStationId.value)
+        vm.compareStations(nearby = true)
+        idle()
+        assertEquals(station(9).stationId, vm.pickedStationId.value)
+        assertEquals(station(2).stationId, vm.stationResults.value.single().stationId)
+        vm.selectStation(station(2).stationId)
+        vm.locateNearestStation()
+        idle()
+        assertEquals(station(2).stationId, vm.pickedStationId.value)
+        assertEquals(StationLocationAssist.Dismissed, vm.locationAssist.value)
+    }
 
     @Test
     fun `pre-selects the station the driver is at`() = runTest(dispatcher) {
@@ -212,14 +292,14 @@ class StationLocationAssistTest {
 
     @Test
     fun `no fix or a failed lookup is reported as unavailable`() = runTest(dispatcher) {
-        coEvery { locations.getCurrentLocation(any()) } returns null
+        coEvery { locations.getFreshStationFix() } returns null
         val vm = viewModel()
         vm.loadStationSearch()
         idle()
         vm.beginLocationAssist()
         awaitAssist(vm) { it == StationLocationAssist.Unavailable }
 
-        coEvery { locations.getCurrentLocation(any()) } returns fix
+        coEvery { locations.getFreshStationFix() } returns captureFix
         coEvery { follow.surroundings(fix) } returns null
         vm.locateNearestStation()
         awaitAssist(vm) { it == StationLocationAssist.Unavailable }
@@ -251,7 +331,7 @@ class StationLocationAssistTest {
         vm.loadStationSearch()
 
         assertEquals(LocationAssistStart.SKIPPED, vm.beginLocationAssist())
-        coVerify(exactly = 0) { locations.getCurrentLocation(any()) }
+        coVerify(exactly = 0) { locations.getFreshStationFix() }
     }
 
     @Test
@@ -283,6 +363,43 @@ class StationLocationAssistTest {
         awaitAssist(vm) { it == StationLocationAssist.NoneNearby }
 
         assertEquals(there, vm.stationCity.value)
+        coVerify(exactly = 0) { follow.follow(any()) }
+    }
+
+    @Test
+    fun `multiple nearby branches wait for a manual choice and cannot be swapped during review`() = runTest(dispatcher) {
+        val stations = listOf(station(1, "Posto São João"), station(2, "Posto Sao Joao II"))
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(
+            stations.map { NearbyServerStation(it, 30.0) }, home,
+        )
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Choices }
+        assertNull(vm.pickedStationId.value)
+        vm.selectStation(stations.last().stationId)
+        vm.rememberReviewUri("private-test")
+        vm.selectStation(stations.first().stationId)
+        assertEquals(stations.last().stationId, vm.pickedStationId.value)
+        assertEquals(true, vm.discardReviewForStationChange())
+        assertNull(vm.pickedStationId.value)
+        assertNull(vm.reviewUri.value)
+    }
+
+    @Test
+    fun `a conflicting manually chosen city blocks automatic station selection`() = runTest(dispatcher) {
+        gate.suppressForSession()
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(
+            listOf(NearbyServerStation(station(2, code = there.code), 10.0)), there,
+        )
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Choices }
+        assertNull(vm.pickedStationId.value)
+        assertEquals(home, vm.stationCity.value)
         coVerify(exactly = 0) { follow.follow(any()) }
     }
 }

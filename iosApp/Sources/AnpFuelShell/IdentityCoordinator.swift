@@ -28,6 +28,9 @@ public final class IdentityCoordinator: ObservableObject {
     private let sessions: AuthFlowSessionSource
     private let exchange: UrlSessionSignedExchange
     private let outboxStore: CommunityOutboxStore
+    private let recoveryStore = CaptureRecoveryStore()
+    private var recoveryTimer: Task<Void, Never>?
+    private var pendingRecoveryPurge = false
     private let photoCache: IosTransientPhotoCache
     private var origin: String
     private var transport: SignedRequestTransport
@@ -79,7 +82,7 @@ public final class IdentityCoordinator: ObservableObject {
             transport: transport,
             exchange: exchange,
             sessions: sessions,
-            photoBytes: { id in photoCache.get(id: id) }
+            photoBytes: { id in try photoCache.checkedBytes(id: id) }
         )
         return (transport, client)
     }
@@ -91,6 +94,7 @@ public final class IdentityCoordinator: ObservableObject {
 
     /// Loads the queue, observes app activation and resumes pending writes.
     public func start() {
+        _ = recoverCapture()
         outboxItems = outboxStore.load()
         contributorId = transport.storedIdentity()?.contributorId
         #if canImport(UIKit)
@@ -98,6 +102,7 @@ public final class IdentityCoordinator: ObservableObject {
             .publisher(for: UIApplication.didBecomeActiveNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
+                _ = self?.recoverCapture()
                 self?.dispatchPending()
             }
         #endif
@@ -107,6 +112,7 @@ public final class IdentityCoordinator: ObservableObject {
     /// Switching origin happens only while signed out; queued items keep their own origin and refuse elsewhere.
     public func updateEnvironment(_ environment: ApiEnvironment) {
         guard environment.origin != origin else { return }
+        discardCapture()
         stopDispatch()
         outboxItems.removeAll { $0.kind == .stationSuggestion }
         persist()
@@ -134,6 +140,7 @@ public final class IdentityCoordinator: ObservableObject {
 
     /// After any login: register the device key when needed and bind it to the account, then resume the queue.
     public func afterSignIn() {
+        _ = recoverCapture()
         let transport = self.transport
         Task { [weak self] in
             do {
@@ -149,11 +156,12 @@ public final class IdentityCoordinator: ObservableObject {
 
     /// Logout: owner data leaves the device and the next request proves identity again.
     public func purgeOwnedData() {
+        discardCapture()
         stopDispatch()
         wakeTask?.cancel()
         wakeTask = nil
         for item in outboxItems {
-            cleanupPhoto(of: item)
+            if let id = item.price?.photo?.photoId { photoCache.delete(id: id) }
         }
         outboxItems = []
         outboxStore.purge()
@@ -171,6 +179,73 @@ public final class IdentityCoordinator: ObservableObject {
         purgeOwnedData()
         identityStore.clear()
         contributorId = nil
+    }
+
+    // MARK: - One interrupted review, without photo bytes or transfer authority
+
+    private var recoveryScope: String? {
+        guard let owner = transport.ownerScope() else { return nil }
+        return origin + "\u{0}" + owner
+    }
+
+    func recoverCapture() -> CaptureRecovery? {
+        if pendingRecoveryPurge {
+            discardCapture()
+            return nil
+        }
+        guard recoveryStore.exists, let scope = recoveryScope else { return nil }
+        do {
+            let value = try recoveryStore.read(scope: scope, now: Self.nowMillis())
+            if let value { scheduleRecoveryExpiry(value) }
+            return value
+        } catch {
+            return nil
+        }
+    }
+
+    func saveCapture(_ item: CaptureRecovery) -> Bool {
+        if pendingRecoveryPurge && !discardCapture() { return false }
+        guard let scope = recoveryScope else { return false }
+        do {
+            let now = Self.nowMillis()
+            if let current = try recoveryStore.read(scope: scope, now: now), current.id != item.id { return false }
+            try recoveryStore.write(item, scope: scope, now: now)
+            scheduleRecoveryExpiry(item)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    @discardableResult
+    func discardCapture(_ id: UUID? = nil) -> Bool {
+        do {
+            if let id {
+                guard recoveryStore.exists else { return true }
+                guard let scope = recoveryScope else { return false }
+                if let existing = try recoveryStore.read(scope: scope, now: Self.nowMillis()), existing.id != id {
+                    return true
+                }
+            }
+            recoveryTimer?.cancel()
+            recoveryTimer = nil
+            try recoveryStore.purge()
+            pendingRecoveryPurge = false
+            return true
+        } catch {
+            pendingRecoveryPurge = true
+            return false
+        }
+    }
+
+    private func scheduleRecoveryExpiry(_ value: CaptureRecovery) {
+        recoveryTimer?.cancel()
+        let remaining = max(0, value.expires - Self.nowMillis())
+        recoveryTimer = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(remaining)) } catch { return }
+            guard !Task.isCancelled else { return }
+            _ = self?.recoverCapture()
+        }
     }
 
     // MARK: - Queue
@@ -194,6 +269,18 @@ public final class IdentityCoordinator: ObservableObject {
         persist()
         dispatchPending()
         return item
+    }
+
+    func enqueueReview(_ drafts: [CommunityPriceDraft]) -> [CommunityOutboxItem]? {
+        guard let scope = transport.ownerScope(),
+              let batch = CommunityOutbox.review(drafts, owner: scope, origin: origin, now: Self.nowMillis()) else { return nil }
+        let ids = Set(batch.map(\.id))
+        guard !outboxItems.contains(where: { ids.contains($0.id) }) else { return nil }
+        let next = CommunityOutbox.prune(batch + outboxItems)
+        guard outboxStore.save(next) else { return nil }
+        outboxItems = next
+        dispatchPending()
+        return batch
     }
 
     public func retryNow(_ id: String) {
@@ -325,13 +412,12 @@ public final class IdentityCoordinator: ObservableObject {
     }
 
     private func replace(_ item: CommunityOutboxItem) {
-        guard let index = outboxItems.firstIndex(where: { $0.id == item.id }) else { return }
-        outboxItems[index] = item
+        outboxItems = CommunityOutbox.replacing(item, in: outboxItems)
         persist()
     }
 
     private func cleanupPhoto(of item: CommunityOutboxItem) {
-        if let photoId = item.price?.photo?.photoId {
+        if let photoId = item.price?.photo?.photoId, !CommunityOutbox.needsPhoto(of: item, in: outboxItems) {
             photoCache.delete(id: photoId)
         }
     }
@@ -379,12 +465,15 @@ public final class IdentityCoordinator: ObservableObject {
 
     /// Requests a two-minute camera window for evidence; nil keeps the photo as local OCR input only.
     public func authorizePhotoCapture(stationId: String) async -> PhotoCaptureGrant? {
-        guard !isOfflineProbe(), CommunityWire.isUuid(stationId) else { return nil }
+        guard !isOfflineProbe(), CommunityWire.isUuid(stationId), let owner = transport.ownerScope() else { return nil }
+        let currentOrigin = origin
         do {
             let grant = try await client.authorizePhotoCapture(
                 stationId: stationId,
-                clientCaptureId: UUID().uuidString.lowercased()
+                clientCaptureId: UUID().uuidString.lowercased(),
+                expectedOwnerScope: owner
             )
+            guard origin == currentOrigin, owner == transport.ownerScope() else { return nil }
             identityNotice = nil
             return grant
         } catch {

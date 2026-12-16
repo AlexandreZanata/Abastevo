@@ -159,6 +159,31 @@ public struct LedgerPullCursor: Codable, Equatable, Sendable {
     }
 }
 
+/// Installation-local choices, deliberately independent from the signed account grant.
+public struct LedgerParticipation: Codable, Equatable, Sendable {
+    public var deviceEnabled = true
+    public private(set) var datasets = LedgerDataset.allCases
+
+    public init() {}
+
+    public mutating func setDataset(_ dataset: LedgerDataset, enabled: Bool) {
+        let selected = datasets
+        datasets = LedgerDataset.allCases.filter { $0 == dataset ? enabled : selected.contains($0) }
+    }
+
+    public func activeDatasets(in state: LedgerSyncState) -> [LedgerDataset] {
+        guard deviceEnabled, state.enabled else { return [] }
+        return datasets.filter { state.consentedDatasets.contains($0) }
+    }
+
+    func permits(_ command: LedgerQueuedCommand, in state: LedgerSyncState) -> Bool {
+        guard state.enabled, deviceEnabled, datasets.contains(command.dataset), command.status == .pending else {
+            return false
+        }
+        return command.isDelete || (!state.paidUploadsPaused && state.consentedDatasets.contains(command.dataset))
+    }
+}
+
 /// Everything the device holds about one account's private ledger on one origin.
 public struct LedgerSyncState: Codable, Equatable, Sendable {
     public let scope: LedgerSyncScope
@@ -176,6 +201,7 @@ public struct LedgerSyncState: Codable, Equatable, Sendable {
     public var localOnlyKeys: [String]
     public var pullCursors: [String: LedgerPullCursor]
     public var lastPullAtMillis: Int64?
+    var restoreUndo: LedgerRestoreUndo?
     /// Set by a 403 on a paid write; deletes keep flowing.
     public var paidUploadsPaused: Bool
     public var pauseCode: String?
@@ -216,6 +242,7 @@ public struct LedgerSyncState: Codable, Equatable, Sendable {
         case localOnlyKeys
         case pullCursors
         case lastPullAtMillis
+        case restoreUndo
         case paidUploadsPaused
         case pauseCode
         case lastErrorCode
@@ -237,6 +264,7 @@ public struct LedgerSyncState: Codable, Equatable, Sendable {
         localOnlyKeys = try container.decodeIfPresent([String].self, forKey: .localOnlyKeys) ?? []
         pullCursors = try container.decodeIfPresent([String: LedgerPullCursor].self, forKey: .pullCursors) ?? [:]
         lastPullAtMillis = try container.decodeIfPresent(Int64.self, forKey: .lastPullAtMillis)
+        restoreUndo = try container.decodeIfPresent(LedgerRestoreUndo.self, forKey: .restoreUndo)
         paidUploadsPaused = try container.decodeIfPresent(Bool.self, forKey: .paidUploadsPaused) ?? false
         pauseCode = try container.decodeIfPresent(String.self, forKey: .pauseCode)
         lastErrorCode = try container.decodeIfPresent(String.self, forKey: .lastErrorCode)
@@ -258,12 +286,18 @@ public struct LedgerSyncState: Codable, Equatable, Sendable {
         try container.encode(localOnlyKeys, forKey: .localOnlyKeys)
         try container.encode(pullCursors, forKey: .pullCursors)
         try container.encodeIfPresent(lastPullAtMillis, forKey: .lastPullAtMillis)
+        try container.encodeIfPresent(restoreUndo, forKey: .restoreUndo)
         try container.encode(paidUploadsPaused, forKey: .paidUploadsPaused)
         try container.encodeIfPresent(pauseCode, forKey: .pauseCode)
         try container.encodeIfPresent(lastErrorCode, forKey: .lastErrorCode)
         try container.encodeIfPresent(lastSuccessAtMillis, forKey: .lastSuccessAtMillis)
         try container.encodeIfPresent(vehicleLease, forKey: .vehicleLease)
         try container.encodeIfPresent(premiumObservation, forKey: .premiumObservation)
+    }
+
+    public func latestAcknowledgement(for dataset: LedgerDataset) -> LedgerAck? {
+        let prefix = LedgerSyncKeys.key(dataset, "")
+        return acked.filter { $0.key.hasPrefix(prefix) }.values.max { $0.atMillis < $1.atMillis }
     }
 
     public var pendingCount: Int { commands.filter { $0.status == .pending }.count }
@@ -309,6 +343,8 @@ public struct LedgerServerRecord: Equatable, Sendable {
     public let voided: Bool
     /// Decoded payload; nil when the server copy cannot be represented safely.
     public let record: LedgerEntryRecord?
+    /// Sorted wire JSON also detects changes to fields omitted by the local model.
+    private let wirePayload: Data?
 
     public init(
         dataset: LedgerDataset,
@@ -317,7 +353,8 @@ public struct LedgerServerRecord: Equatable, Sendable {
         occurredAtMillis: Int64,
         revision: Int64,
         voided: Bool,
-        record: LedgerEntryRecord?
+        record: LedgerEntryRecord?,
+        wirePayload: Data? = nil
     ) {
         self.dataset = dataset
         self.id = id
@@ -326,6 +363,7 @@ public struct LedgerServerRecord: Equatable, Sendable {
         self.revision = revision
         self.voided = voided
         self.record = record
+        self.wirePayload = wirePayload
     }
 
     public var canonicalPayload: String? {
@@ -347,6 +385,10 @@ public struct LedgerRecordsPage: Equatable, Sendable {
 public struct LedgerConsentStatus: Equatable, Sendable {
     public let revision: Int64
     public let datasets: [LedgerDataset]
+
+    public func confirms(_ requested: [LedgerDataset], enabled: Bool) -> Bool {
+        !requested.isEmpty && requested.allSatisfy { datasets.contains($0) == enabled }
+    }
 
     public init(revision: Int64, datasets: [LedgerDataset]) {
         self.revision = revision
@@ -374,6 +416,153 @@ public protocol LedgerSyncGateway: Sendable {
     ) async throws -> LedgerRecordsPage
     func setConsent(accountId: String, datasets: [LedgerDataset], enabled: Bool) async throws -> LedgerConsentStatus
     func eraseAll(accountId: String) async throws
+}
+
+/// Bounded cloud reads are never persisted. A failed page discards the entire listing.
+public struct LedgerRestoreRead: Sendable {
+    let rows: [LedgerServerRecord]
+    let truncated: Bool
+
+    public static func fetch(
+        scope: LedgerSyncScope, datasets: [LedgerDataset], gateway: any LedgerSyncGateway,
+        isCurrent: @Sendable () async -> Bool
+    ) async throws -> Self {
+        guard !datasets.isEmpty, Set(datasets).count == datasets.count else { throw LedgerSyncError.invalidPage }
+        var rows: [LedgerServerRecord] = []
+        var truncated = false
+        for dataset in datasets {
+            var seen = Set<String>()
+            var cursor: String?
+            for _ in 0..<5 {
+                try Task.checkCancellation()
+                guard await isCurrent() else { throw LedgerSyncError.ownerMismatch }
+                let page = try await gateway.listRecords(
+                    accountId: scope.accountId, dataset: dataset, vehicleId: nil,
+                    limit: LedgerSyncEngine.pageLimit, cursor: cursor
+                )
+                try Task.checkCancellation()
+                guard await isCurrent() else { throw LedgerSyncError.ownerMismatch }
+                guard page.items.count <= LedgerSyncEngine.pageLimit, page.items.allSatisfy({ $0.dataset == dataset }) else {
+                    throw LedgerSyncError.invalidPage
+                }
+                rows.append(contentsOf: page.items)
+                cursor = page.nextCursor
+                guard let next = cursor else { break }
+                guard !next.isEmpty, seen.insert(next).inserted else { throw LedgerSyncError.invalidPage }
+            }
+            if cursor != nil { truncated = true }
+        }
+        return Self(rows: rows, truncated: truncated)
+    }
+}
+
+public enum LedgerRestoreError: Error, Sendable {
+    case stale
+    case persistence
+}
+
+/// Ephemeral restore authority. Scope and payload comparisons cover both reads.
+public struct LedgerRestorePreview: Sendable {
+    public let owner: AccountDataExportScope
+    public let items: [LedgerServerRecord]
+    public let localCount: Int
+    public let erased: Int
+    public let voided: Int
+    public let unreadable: Int
+    public let truncated: Bool
+    private let scope: LedgerSyncScope
+    private let consentRevision: Int64
+    private let datasets: [LedgerDataset]
+    private let createdAtMillis: Int64
+
+    public var canConfirm: Bool { !items.isEmpty && !truncated }
+    public var requiredDatasets: [LedgerDataset] {
+        let affected = Set(items.map(\.dataset))
+        return datasets.filter { affected.contains($0) }
+    }
+
+    public init(
+        owner: AccountDataExportScope, state: LedgerSyncState, records: [LedgerEntryRecord],
+        read: LedgerRestoreRead, nowMillis: Int64, participation: LedgerParticipation = LedgerParticipation()
+    ) throws {
+        let active = participation.activeDatasets(in: state)
+        guard !active.isEmpty, let revision = state.consentRevision,
+              state.scope.origin == owner.origin, owner.ownerScope.hasPrefix("account:\(state.scope.accountId):"),
+              nowMillis >= 0 else { throw LedgerRestoreError.stale }
+        let existing = Set(records.map(\.id))
+        let deleted = Set(state.deletedKeys + state.localOnlyKeys)
+        let held = Set(state.commands.map(\.key) + state.conflicts.map(\.key))
+        var ids = Set<String>()
+        var imports: [LedgerServerRecord] = []
+        var erased = 0
+        var voided = 0
+        var unreadable = 0
+        for row in read.rows {
+            // The shell uses the record ID alone for edits, so cross-dataset duplicates are ambiguous.
+            guard active.contains(row.dataset), ids.insert(row.id).inserted,
+                  row.revision > 0 else { throw LedgerSyncError.invalidPage }
+            let key = LedgerSyncKeys.key(row.dataset, row.id)
+            if row.voided { voided += 1; continue }
+            if deleted.contains(key) { erased += 1; continue }
+            if existing.contains(row.id) || held.contains(key) { continue }
+            guard let entry = row.record, entry.dataset == row.dataset, entry.id == row.id,
+                  entry.vehicleId == row.vehicleId, entry.occurredAtMillis == row.occurredAtMillis,
+                  LedgerRecordRules.isSyncable(entry), let payload = row.canonicalPayload else {
+                unreadable += 1
+                continue
+            }
+            if let ack = state.acked[key], ack.revision > row.revision ||
+                (ack.revision == row.revision && ack.payloadJson != payload) {
+                throw LedgerRestoreError.stale
+            }
+            imports.append(row)
+        }
+        self.owner = owner
+        scope = state.scope
+        consentRevision = revision
+        datasets = active
+        createdAtMillis = nowMillis
+        items = imports
+        localCount = records.count
+        self.erased = erased
+        self.voided = voided
+        self.unreadable = unreadable
+        truncated = read.truncated
+    }
+
+    public func isValid(
+        owner: AccountDataExportScope, state: LedgerSyncState, nowMillis: Int64,
+        participation: LedgerParticipation = LedgerParticipation()
+    ) -> Bool {
+        canConfirm && self.owner == owner && scope == state.scope && state.enabled &&
+            consentRevision == state.consentRevision && datasets == participation.activeDatasets(in: state) &&
+            nowMillis >= createdAtMillis && nowMillis - createdAtMillis <= 300_000
+    }
+
+    /// A later remote addition was never previewed and must wait for another confirmation.
+    public func confirm(
+        owner: AccountDataExportScope, state: LedgerSyncState, records: [LedgerEntryRecord],
+        read: LedgerRestoreRead, nowMillis: Int64, participation: LedgerParticipation = LedgerParticipation()
+    ) throws -> (state: LedgerSyncState, records: [LedgerEntryRecord]) {
+        guard isValid(owner: owner, state: state, nowMillis: nowMillis, participation: participation), !read.truncated else {
+            throw LedgerRestoreError.stale
+        }
+        let fresh = try Self(owner: owner, state: state, records: records, read: read, nowMillis: nowMillis, participation: participation)
+        let candidates = Dictionary(uniqueKeysWithValues: fresh.items.map { ($0.id, $0) })
+        var next = state
+        var additions: [LedgerEntryRecord] = []
+        for item in items {
+            guard candidates[item.id] == item, let entry = item.record, let payload = item.canonicalPayload else {
+                throw LedgerRestoreError.stale
+            }
+            let key = LedgerSyncKeys.key(item.dataset, item.id)
+            next.acked[key] = LedgerAck(revision: item.revision, payloadJson: payload, atMillis: nowMillis)
+            additions.append(entry)
+        }
+        for dataset in requiredDatasets { next.pullCursors[dataset.rawValue] = nil }
+        next.lastPullAtMillis = nowMillis
+        return (next, records + additions)
+    }
 }
 
 public enum LedgerFailure: Equatable, Sendable {
@@ -510,7 +699,7 @@ public enum LedgerSyncEngine {
         var rebuilt: [LedgerQueuedCommand] = []
         var placed = Set<String>()
         for command in next.commands {
-            if command.isDelete {
+            if command.isDelete || !consented.contains(command.dataset) {
                 rebuilt.append(command)
                 continue
             }
@@ -575,22 +764,16 @@ public enum LedgerSyncEngine {
     }
 
     /// Next command to send. Paid upserts need opt-in, consent and no capability pause; deletes are free.
-    public static func nextDispatchable(_ state: LedgerSyncState, nowMillis: Int64) -> LedgerQueuedCommand? {
-        guard state.enabled else { return nil }
-        let consented = Set(state.consentedDatasets)
-        return state.commands.first { command in
-            guard command.status == .pending, command.nextAttemptAtMillis <= nowMillis else { return false }
-            if command.isDelete { return true }
-            return consented.contains(command.dataset) && !state.paidUploadsPaused
-        }
+    public static func nextDispatchable(
+        _ state: LedgerSyncState, nowMillis: Int64, participation: LedgerParticipation = LedgerParticipation()
+    ) -> LedgerQueuedCommand? {
+        state.commands.first { $0.nextAttemptAtMillis <= nowMillis && participation.permits($0, in: state) }
     }
 
-    public static func nextWakeMillis(_ state: LedgerSyncState) -> Int64? {
-        guard state.enabled else { return nil }
-        return state.commands
-            .filter { $0.status == .pending && (!state.paidUploadsPaused || $0.isDelete) }
-            .map { $0.nextAttemptAtMillis }
-            .min()
+    public static func nextWakeMillis(
+        _ state: LedgerSyncState, participation: LedgerParticipation = LedgerParticipation()
+    ) -> Int64? {
+        state.commands.filter { participation.permits($0, in: state) }.map(\.nextAttemptAtMillis).min()
     }
 
     public static func backoffMillis(attempts: Int) -> Int64 {
@@ -773,11 +956,14 @@ public enum LedgerSyncEngine {
     }
 
     /// Owner retry of refused commands and the capability pause.
-    public static func retryNow(_ state: LedgerSyncState) -> LedgerSyncState {
+    public static func retryNow(
+        _ state: LedgerSyncState, participation: LedgerParticipation = LedgerParticipation()
+    ) -> LedgerSyncState {
+        guard participation.deviceEnabled else { return state }
         var next = state
         next.paidUploadsPaused = false
         next.pauseCode = nil
-        for index in next.commands.indices {
+        for index in next.commands.indices where participation.datasets.contains(next.commands[index].dataset) {
             next.commands[index].status = .pending
             next.commands[index].nextAttemptAtMillis = 0
         }
@@ -1021,40 +1207,126 @@ public enum LedgerSyncDispatcher {
     }
 }
 
+/// Undo metadata is needed only between the two file replacements. The record snapshot
+/// decides which version survives. A preview or a signed request never enters this journal.
+struct LedgerRestoreUndo: Codable, Equatable, Sendable {
+    let token: UUID
+    let changedKeys: [String]
+    let previousAcks: [String: LedgerAck]
+    let previousCursors: [String: LedgerPullCursor]
+    let previousPullAtMillis: Int64?
+
+    init(token: UUID, previous: LedgerSyncState, next: LedgerSyncState) {
+        self.token = token
+        let keys = Set(previous.acked.keys).union(next.acked.keys)
+            .filter { previous.acked[$0] != next.acked[$0] }
+        changedKeys = keys.sorted()
+        previousAcks = previous.acked.filter { keys.contains($0.key) }
+        previousCursors = previous.pullCursors
+        previousPullAtMillis = previous.lastPullAtMillis
+    }
+
+    func resolved(_ prepared: LedgerSyncState, committedID: UUID?) -> LedgerSyncState {
+        var state = prepared
+        if committedID != token {
+            for key in changedKeys { state.acked[key] = previousAcks[key] }
+            state.pullCursors = previousCursors
+            state.lastPullAtMillis = previousPullAtMillis
+        }
+        state.restoreUndo = nil
+        return state
+    }
+}
+
 /// File persistence of every account and origin state, excluded from device backup (SEC05-D).
 public final class LedgerSyncStore: @unchecked Sendable {
     private let fileUrl: URL
-    private let lock = NSLock()
+    private let localStore: IosLocalStore
+    private static let transactionLock = NSLock()
+    private let lock = LedgerSyncStore.transactionLock
 
-    public init(directory: URL? = nil) {
-        let baseDir = directory ?? IosLocalStore.defaultDirectory()
-        try? FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
-        self.fileUrl = baseDir.appendingPathComponent("ledger-sync-v1.json")
+    public convenience init(directory: URL? = nil) {
+        self.init(localStore: IosLocalStore(directory: directory))
+    }
+
+    public init(localStore: IosLocalStore) {
+        self.localStore = localStore
+        fileUrl = localStore.ledgerSyncURL
     }
 
     public func load(scope: LedgerSyncScope) -> LedgerSyncState {
         lock.lock()
         defer { lock.unlock() }
-        guard let state = readAll()[scope.key], state.scope == scope else {
+        guard let state = readAll()?[scope.key], state.scope == scope else {
             return LedgerSyncState(scope: scope)
         }
         return state
     }
 
-    public func save(_ state: LedgerSyncState) {
+    @discardableResult
+    public func save(_ state: LedgerSyncState) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        var all = readAll()
+        guard var all = readAll(), state.restoreUndo == nil else { return false }
         all[state.scope.key] = state
-        writeAll(all)
+        return writeAll(all)
     }
 
-    /// Logout and deletion drop the owner's queue, acknowledgements and cursors on every origin.
+    /// A restore never creates a missing consent or discards another account's state.
+    func replaceForRestore(_ next: LedgerSyncState, replacing previous: LedgerSyncState) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard var all = readAll(), next.scope == previous.scope, all[previous.scope.key] == previous else {
+            return false
+        }
+        all[next.scope.key] = next
+        return writeAll(all)
+    }
+
+    /// The atomic app snapshot replacement commits both the records and the restore token.
+    /// A crash before it leaves the previous token. A crash after it leaves the new token.
+    public func commitRestore(
+        _ next: LedgerSyncState, replacing previous: LedgerSyncState, snapshot: PersistedAppSnapshot
+    ) throws -> PersistedAppSnapshot {
+        lock.lock()
+        defer { lock.unlock() }
+        guard var all = readAll(), next.scope == previous.scope, all[previous.scope.key] == previous,
+              next.restoreUndo == nil else { throw LedgerRestoreError.stale }
+        let persistedID: UUID?
+        do {
+            persistedID = try localStore.committedLedgerID()
+        } catch {
+            throw LedgerRestoreError.persistence
+        }
+        guard persistedID == snapshot.ledgerCommitID else { throw LedgerRestoreError.stale }
+        let token = UUID()
+        let undo = LedgerRestoreUndo(token: token, previous: previous, next: next)
+        guard undo.resolved(next, committedID: nil) == previous else { throw LedgerRestoreError.stale }
+        var prepared = next
+        prepared.restoreUndo = undo
+        all[next.scope.key] = prepared
+        guard writeAll(all) else { throw LedgerRestoreError.persistence }
+        var committed = snapshot
+        committed.ledgerCommitID = token
+        do {
+            try localStore.saveChecked(committed)
+        } catch {
+            all[next.scope.key] = previous
+            _ = writeAll(all)
+            throw LedgerRestoreError.persistence
+        }
+        all[next.scope.key] = next
+        // After the decision, cleanup is optional. On failure readAll resolves it again.
+        _ = writeAll(all)
+        return committed
+    }
+
+    /// Logout and deletion drop the owner's queue, acknowledgements, cursors and lease on every origin.
     public func purge(accountId: String) {
         lock.lock()
         defer { lock.unlock() }
-        let kept = readAll().filter { $0.value.scope.accountId != accountId }
-        writeAll(kept)
+        guard let all = readRaw() else { return }
+        writeAll(all.filter { $0.value.scope.accountId != accountId })
     }
 
     public func purgeAll() {
@@ -1063,20 +1335,44 @@ public final class LedgerSyncStore: @unchecked Sendable {
         try? FileManager.default.removeItem(at: fileUrl)
     }
 
-    private func readAll() -> [String: LedgerSyncState] {
-        guard let data = try? Data(contentsOf: fileUrl),
-              let decoded = try? JSONDecoder().decode([String: LedgerSyncState].self, from: data) else {
+    private func readRaw() -> [String: LedgerSyncState]? {
+        do {
+            return try JSONDecoder().decode([String: LedgerSyncState].self, from: Data(contentsOf: fileUrl))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             return [:]
+        } catch {
+            return nil
         }
-        return decoded
     }
 
-    private func writeAll(_ states: [String: LedgerSyncState]) {
-        guard let data = try? JSONEncoder().encode(states) else { return }
-        try? data.write(to: fileUrl, options: .atomic)
+    private func readAll() -> [String: LedgerSyncState]? {
+        guard var states = readRaw() else { return nil }
+        let prepared = states.filter { $0.value.restoreUndo != nil }
+        guard !prepared.isEmpty else { return states }
+        do {
+            let committedID = try localStore.committedLedgerID()
+            for (key, state) in prepared {
+                guard let undo = state.restoreUndo else { continue }
+                states[key] = undo.resolved(state, committedID: committedID)
+            }
+            _ = writeAll(states)
+            return states
+        } catch {
+            return nil
+        }
+    }
+
+    @discardableResult
+    private func writeAll(_ states: [String: LedgerSyncState]) -> Bool {
+        do {
+            try JSONEncoder().encode(states).write(to: fileUrl, options: .atomic)
+        } catch {
+            return false
+        }
         var url = fileUrl
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? url.setResourceValues(values)
+        return true
     }
 }

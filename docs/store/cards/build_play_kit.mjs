@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fonts = resolve(here, '../../../app/src/main/res/font')
-const { feature, phone } = JSON.parse(readFileSync(join(here, 'play-pt-BR.json')))
+const { feature, phone, tablet } = JSON.parse(readFileSync(join(here, 'play-pt-BR.json')))
 const brand = resolve(here, '../../../landing/static/assets/brand/abastevo-logo.svg')
 const photo = join(here, 'abastevo-station-dusk.png')
 const esc = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -37,9 +37,16 @@ function checkPNG (file, width, height) {
   return createHash('sha256').update(png).digest('hex')
 }
 
-function authenticCapture (shot, sha256) {
+const handset = { width: 1080, height: 1920 }
+// Every set is drawn on the same 1080 x 1920 canvas; only the capture differs.
+const tablets = {
+  '7in': { width: 1080, height: 1920 },
+  '10in': { width: 1440, height: 2560 }
+}
+
+function authenticCapture (shot, device, sha256) {
   const path = resolve(here, shot)
-  const digest = checkPNG(path, 1080, 1920)
+  const digest = checkPNG(path, device.width, device.height)
   if (sha256) assert.equal(digest, sha256, shot)
   return url(path)
 }
@@ -71,22 +78,22 @@ function backdrop (scene) {
 }
 
 // The detail that carries the benefit, enlarged over the screen it comes from.
-function focusCard (item) {
+function focusCard (item, device) {
   if (!item.focus) return ''
   const { crop: [x, y, w, h], at: [left, top], width } = item.focus
-  const href = authenticCapture(item.focus.source ?? item.shot)
+  const href = authenticCapture(item.focus.source ?? item.shot, device)
   const scale = width / w
   const height = h * scale
   return `
     <rect x="${left}" y="${top + 26}" width="${width}" height="${height}" rx="46" fill="#000" opacity=".6" filter="url(#lift)"/>
     <clipPath id="focus"><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="46"/></clipPath>
-    <g clip-path="url(#focus)"><image xlink:href="${href}" x="${left - x * scale}" y="${top - y * scale}" width="${1080 * scale}" height="${1920 * scale}"/></g>
+    <g clip-path="url(#focus)"><image xlink:href="${href}" x="${left - x * scale}" y="${top - y * scale}" width="${device.width * scale}" height="${device.height * scale}"/></g>
     <rect x="${left}" y="${top}" width="${width}" height="${height}" rx="46" fill="none" stroke="${accent}" stroke-width="7"/>`
 }
 
-function phoneScene (item) {
+function screenScene (item, device) {
   const size = fit(item.headline)
-  const href = authenticCapture(item.shot, item.sha256)
+  const href = authenticCapture(item.shot, device, item.sha256)
   return `
     <defs>
       <clipPath id="background"><rect width="1080" height="728"/></clipPath>
@@ -115,7 +122,7 @@ function phoneScene (item) {
     <clipPath id="screen"><rect x="92" y="538" width="896" height="1592.89" rx="67"/></clipPath>
     <image xlink:href="${href}" x="92" y="538" width="896" height="1592.89" clip-path="url(#screen)"/>
     <rect x="92" y="538" width="896" height="1592.89" rx="67" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
-    ${focusCard(item)}`
+    ${focusCard(item, device)}`
 }
 
 function cover (item) {
@@ -135,11 +142,11 @@ function build (out, work) {
   assert.equal(basename(font), 'manrope_extrabold.ttf')
 
   const files = []
-  function render (file, width, height, content, item) {
+  function render (file, width, height, content, item, canvas = { width, height }) {
     const path = join(out, file)
     const page = join(work, basename(file) + '.svg')
     writeFileSync(page, `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-      width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${content}</svg>`)
+      width="${width}" height="${height}" viewBox="0 0 ${canvas.width} ${canvas.height}">${content}</svg>`)
     execFileSync('inkscape', [page, '--export-type=png', '--export-png-color-mode=RGB_8', '--export-filename=' + path], { env })
     const sha256 = checkPNG(path, width, height)
     if (item) files.push({ file, width, height, alt: item.alt, source: item.shot, sha256 })
@@ -149,16 +156,32 @@ function build (out, work) {
   assert.equal(phone.length, 8)
   assert.equal(new Set(phone.map(item => item.shot)).size, phone.length)
   phone.forEach(item => assert.ok(scenes[item.scene] && item.tag && item.sha256, item.name))
-  ;[feature, ...phone].forEach(validateText)
+  assert.equal(tablet.length, 6)
+  const sets = Object.entries(tablets).map(([name, device]) => ({
+    name, device, cards: tablet.map(({ sizes, ...copy }) => ({ ...copy, ...sizes[name] }))
+  }))
+  sets.forEach(({ cards }) => {
+    assert.equal(new Set(cards.map(item => item.shot)).size, cards.length)
+    cards.forEach(item => assert.ok(scenes[item.scene] && item.tag && item.sha256, item.name))
+  })
+  ;[feature, ...phone, ...tablet].forEach(validateText)
   mkdirSync(join(out, 'phone'), { recursive: true })
   render('feature-graphic-1024x500.png', 1024, 500,
     cover(feature), feature)
-  phone.forEach((item, index) => render(`phone/0${index + 1}-${item.name}.png`, 1080, 1920, phoneScene(item), item))
-  writeFileSync(join(out, 'pt-BR.json'), JSON.stringify(files, null, 2) + '\n')
-  const thumbnails = files.slice(1).map(({ file }, i) =>
+  phone.forEach((item, index) => render(`phone/0${index + 1}-${item.name}.png`, 1080, 1920, screenScene(item, handset), item))
+  const thumbnails = files.slice(1, 1 + phone.length).map(({ file }, i) =>
     `<image xlink:href="${url(join(out, file))}" x="${18 + i * 240}" y="552" width="225" height="400"/>`)
   render('preview.png', 1940, 972, `<rect width="1940" height="972" fill="#e6e7e1"/>
     <image xlink:href="${url(join(out, files[0].file))}" x="458" y="24" width="1024" height="500"/>${thumbnails.join('')}`)
+  sets.forEach(({ name, device: { width, height }, cards }) => {
+    mkdirSync(join(out, `tablet-${name}`), { recursive: true })
+    cards.forEach((item, index) =>
+      render(`tablet-${name}/0${index + 1}-${item.name}.png`, width, height, screenScene(item, { width, height }), item, handset))
+  })
+  const shelf = files.slice(1 + phone.length).map(({ file }, i) =>
+    `<image xlink:href="${url(join(out, file))}" x="${18 + (i % tablet.length) * 319}" y="${18 + Math.floor(i / tablet.length) * 557}" width="304" height="540"/>`)
+  render('preview-tablet.png', 1930, 1133, `<rect width="1930" height="1133" fill="#e6e7e1"/>${shelf.join('')}`)
+  writeFileSync(join(out, 'pt-BR.json'), JSON.stringify(files, null, 2) + '\n')
 }
 
 if (process.argv.length !== 3) throw new Error('Usage: node build_play_kit.mjs OUTPUT_DIRECTORY')

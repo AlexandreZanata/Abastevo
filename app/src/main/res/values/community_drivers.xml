@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drivers_ranking">Contributor ranking</string>
+    <string name="drivers_mine">My public profile</string>
+    <string name="drivers_public">Public profile</string>
+    <string name="drivers_city">City</string>
+    <string name="drivers_state">State</string>
+    <string name="drivers_brazil">Brazil</string>
+    <string name="drivers_rules">Top 20 contributors. Each verified price counts once, based on the station’s location.</string>
+    <string name="drivers_count">Verified prices · %1$s</string>
+    <string name="drivers_total">Verified prices across Brazil</string>
+    <string name="drivers_empty">No verified contributions here yet.</string>
+    <string name="drivers_pick">Choose profile photo</string>
+    <string name="drivers_remove">Remove photo</string>
+    <string name="drivers_remove_confirm">Remove this photo from your public profile and the rankings?</string>
+    <string name="drivers_preview">Photo preview</string>
+    <string name="drivers_notice">Anyone can see this entire photo with your alias and contribution count. Avoid personal information. You can remove the photo from your public profile at any time.</string>
+    <string name="drivers_publish">Publish photo</string>
+    <string name="drivers_photo_error">This photo could not be optimized safely. Try another image up to 16 MB.</string>
+    <string name="drivers_error">Could not update this information. Check your connection and try again.</string>
+</resources>

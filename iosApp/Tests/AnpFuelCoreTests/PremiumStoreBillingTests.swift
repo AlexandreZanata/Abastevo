@@ -20,6 +20,25 @@ final class PremiumStoreBillingTests: XCTestCase {
         "account_binding":"6f1c2b8e-6d2a-8c3e-9a41-2b7d5e0c1f34","management_url":"https://apps.apple.com/account/subscriptions"}]}
     """
 
+    func testCheckoutChecksSiblingPlansAndBindingBeforeCharging() throws {
+        let offer = try XCTUnwrap(status(freeWithOffer).appStoreOffer)
+        let sibling = try XCTUnwrap(offer.products.last?.productId)
+        let account = try XCTUnwrap(UUID(uuidString: offer.accountBinding))
+        func inspect(_ product: String, _ token: UUID?, _ verified: Bool, _ unfinished: Bool) -> PremiumCheckoutCheck {
+            PremiumStoreBilling.checkExisting(offer: offer, product: product, account: token,
+                                               verified: verified, unfinished: unfinished)
+        }
+        XCTAssertEqual(inspect("unrelated", nil, true, true), .unrelated)
+        XCTAssertEqual(inspect(sibling, nil, false, true), .unverified)
+        XCTAssertEqual(inspect(sibling, UUID(), true, true), .otherOwner)
+        XCTAssertEqual(inspect(sibling, nil, true, false), .otherOwner)
+        XCTAssertEqual(inspect(sibling, account, true, true), .verify)
+        XCTAssertEqual(inspect(sibling, account, true, false), .restore)
+        XCTAssertTrue(PremiumStoreBilling.canDisplayDuringRefresh(age: 60))
+        XCTAssertFalse(PremiumStoreBilling.canDisplayDuringRefresh(age: 60.001))
+        XCTAssertFalse(PremiumStoreBilling.canDisplayDuringRefresh(age: -1))
+    }
+
     func testDecodesStatusWithStoreOffers() throws {
         let decoded = try status(freeWithOffer)
         XCTAssertEqual(decoded.storeOffers.count, 2)
@@ -107,5 +126,196 @@ final class PremiumStoreBillingTests: XCTestCase {
         XCTAssertEqual(json["purchase_token"], "2000000123456789")
         XCTAssertEqual(json["operation_id"], "55555555-5555-4555-8555-55555555555a")
         XCTAssertEqual(PremiumStoreBilling.purchasePath(.restore), "/v1/premium/purchases/restore")
+    }
+
+    func testOnlyFreeExpiredAndRevokedStatusesAllowCheckout() throws {
+        for state in ["NONE", "EXPIRED", "REVOKED"] {
+            let value = try status(freeWithOffer.replacingOccurrences(of: "NONE", with: state))
+            guard case .available = PremiumStoreBilling.availability(for: value) else {
+                return XCTFail("Expected eligible state \(state)")
+            }
+        }
+        for state in ["ACTIVE", "CANCELED", "GRACE", "HOLD", "PAUSED", "PENDING", "UNKNOWN", "FUTURE"] {
+            let value = try status(freeWithOffer.replacingOccurrences(of: "NONE", with: state))
+            if case .available = PremiumStoreBilling.availability(for: value) {
+                XCTFail("Unexpected checkout for \(state)")
+            }
+        }
+    }
+
+    func testCatalogMatchesTheConfiguredStoreIdBoundsAndRefusesAnInactiveOwner() throws {
+        for size in [1, 150, 151] {
+            let product = String(repeating: "x", count: size)
+            let decoded = try status(freeWithOffer.replacingOccurrences(of: "com.anpfuel.app.premium.monthly", with: product))
+            XCTAssertEqual(decoded.appStoreOffer != nil, size <= 150)
+        }
+        let inactive = try status(freeWithOffer.replacingOccurrences(of: "no-purchase", with: "account-inactive"))
+        XCTAssertEqual(PremiumStoreBilling.availability(for: inactive), .unavailable)
+    }
+
+    func testAmbiguousOrInvalidAppleCatalogIsUnavailableWithoutLosingStatus() throws {
+        for (original, replacement) in [
+            ("\"provider\":\"play\"", "\"provider\":\"app_store\""),
+            (".premium.yearly", ".premium.monthly"),
+            (".premium.yearly", ".premium yearly"),
+            ("https://apps.apple.com/account/subscriptions", "https://example.invalid"),
+            ("\"payments_configured\":true", "\"payments_configured\":false"),
+            ("\"plan_ids\":[]", "\"plan_ids\":[\"monthly\"]"),
+            ("6f1c2b8e-", "6F1C2B8E-"),
+        ] {
+            let decoded = try status(freeWithOffer.replacingOccurrences(of: original, with: replacement))
+            XCTAssertNil(decoded.appStoreOffer)
+            XCTAssertEqual(decoded.state, "NONE")
+        }
+        XCTAssertThrowsError(try status(freeWithOffer.replacingOccurrences(of: "\"policy_version\":1", with: "\"policy_version\":2")))
+        XCTAssertThrowsError(try status(freeWithOffer.replacingOccurrences(of: "\"retained_data_access\":true", with: "\"retained_data_access\":false")))
+    }
+
+    func testRestorationRequiresCatalogProductAndCurrentOwnerToken() throws {
+        let offer = try XCTUnwrap(status(freeWithOffer).appStoreOffer)
+        let token = try XCTUnwrap(UUID(uuidString: offer.accountBinding))
+        let product = "com.anpfuel.app.premium.monthly"
+        XCTAssertTrue(offer.matches(productId: product, accountToken: token))
+        XCTAssertFalse(offer.matches(productId: product, accountToken: nil))
+        XCTAssertFalse(offer.matches(productId: product, accountToken: UUID()))
+        XCTAssertFalse(offer.matches(productId: "other", accountToken: token))
+    }
+
+    func testOnlyAnEligibleSingleFreeMonthWithPaidRenewalGetsTheTrialHeadline() {
+        func trial(
+            eligible: Bool = true, freeTrial: Bool = true, price: Decimal = 0,
+            months: Int = 1, count: Int = 1, renewal: Decimal = 12, regularPeriod: Bool = true
+        ) -> Bool {
+            PremiumStoreBilling.highlightsTrial(
+                eligible: eligible, freeTrial: freeTrial, price: price, introductoryMonths: months,
+                periodCount: count, renewalPrice: renewal, monthlyOrYearly: regularPeriod
+            )
+        }
+        XCTAssertTrue(trial())
+        XCTAssertFalse(trial(eligible: false))
+        XCTAssertFalse(trial(freeTrial: false))
+        XCTAssertFalse(trial(price: 1))
+        XCTAssertFalse(trial(months: 0))
+        XCTAssertFalse(trial(months: 2))
+        XCTAssertFalse(trial(count: 2))
+        XCTAssertFalse(trial(renewal: 0))
+        XCTAssertFalse(trial(regularPeriod: false))
+    }
+
+    func testRetryIdsAreScopedToOwnerActionAndSubscriptionAndNeverInFlightTwice() throws {
+        var attempts = PremiumPurchaseAttempts()
+        let key = PremiumPurchaseAttempts.Key(owner: "owner", origin: "one", kind: .verify, originalId: 7)
+        let original = try XCTUnwrap(attempts.acquire(key))
+        XCTAssertNil(attempts.acquire(key))
+        attempts.release(key, decision: .keepForRetry)
+        XCTAssertEqual(attempts.acquire(key), original)
+        for different in [
+            PremiumPurchaseAttempts.Key(owner: "owner", origin: "one", kind: .restore, originalId: 7),
+            PremiumPurchaseAttempts.Key(owner: "other", origin: "one", kind: .verify, originalId: 7),
+            PremiumPurchaseAttempts.Key(owner: "owner", origin: "two", kind: .verify, originalId: 7),
+            PremiumPurchaseAttempts.Key(owner: "owner", origin: "one", kind: .verify, originalId: 8),
+        ] {
+            XCTAssertNotEqual(try XCTUnwrap(attempts.acquire(different)), original)
+        }
+        attempts.release(key, decision: .finish)
+        XCTAssertNotEqual(try XCTUnwrap(attempts.acquire(key)), original)
+    }
+
+    func testMismatchedReceiptOrSigningFailureNeverFinishesTheTransaction() throws {
+        let expected = "55555555-5555-4555-8555-555555555555"
+        let data = Data("""
+        {"operation_id":"\(expected)","replayed":true,"status":\(freeWithOffer)}
+        """.utf8)
+        let receipt = try PremiumStoreBilling.receipt(data, operationId: expected)
+        XCTAssertTrue(receipt.replayed)
+        XCTAssertFalse(receipt.status.isPremiumActive)
+        XCTAssertThrowsError(try PremiumStoreBilling.receipt(data, operationId: UUID().uuidString))
+        for error in [
+            SignedTransportError.invalidRequest,
+            .refused(status: 403, code: "identity.denied", retryAfterSeconds: nil),
+            .refused(status: 400, code: nil, retryAfterSeconds: nil),
+        ] {
+            let mapped = PremiumStoreBilling.error(signedTransport: error)
+            XCTAssertEqual(PremiumStoreBilling.finishDecision(for: .failure(mapped)), .keepForRetry)
+        }
+    }
+
+    func testOnlyExplicitOpenEndedAdminGrantGetsAnUndatedLocalVehicleLease() throws {
+        let active = freeWithOffer
+            .replacingOccurrences(of: "NONE", with: "ACTIVE")
+            .replacingOccurrences(of: "\"capabilities\":[]", with: "\"capabilities\":[\"vehicles.multiple\"]")
+        XCTAssertNil(try status(active).vehicleAccessEnd(observedAtMillis: 100))
+        let admin = active.replacingOccurrences(of: "\"tiers\":[]", with: "\"tiers\":[{\"tier\":\"PRO\",\"source\":\"admin\",\"valid_until\":null}]")
+        XCTAssertEqual(try status(admin).vehicleAccessEnd(observedAtMillis: 100), 86_400_100)
+        let malformed = admin.replacingOccurrences(of: "\"valid_until\":null", with: "\"valid_until\":\"bad\"")
+        XCTAssertNil(try status(malformed).vehicleAccessEnd(observedAtMillis: 100))
+    }
+
+    func testARecentObservationCannotAuthorizeAnExpiredOrUndatedExtraVehicle() {
+        let now: Int64 = 42_000
+        for expiry in [now, now - 1, nil] {
+            let observation = PremiumCapabilityObservation(
+                accountId: "owner", origin: "origin", observedAtMillis: now - 100,
+                active: true, capabilities: ["vehicles.multiple"], validUntilMillis: expiry
+            )
+            XCTAssertEqual(VehicleAdmission.outcomeForNewVehicle(
+                registered: 1, accountId: "owner", origin: "origin",
+                observation: observation, lease: observation.vehicleLease(), nowMillis: now
+            ), .premiumRequired)
+        }
+    }
+}
+
+extension PremiumStoreBillingTests {
+    func testReleasingAnApprovalPromptNeedsTheExactRequestAndCompleteReconciliation() throws {
+        let ready = try status(freeWithOffer)
+        let monthly = "com.anpfuel.app.premium.monthly"
+        let yearly = "com.anpfuel.app.premium.yearly"
+        let request = try XCTUnwrap(PremiumApprovalRequest(productId: monthly, status: ready))
+        let other = try XCTUnwrap(PremiumApprovalRequest(productId: monthly, status: ready))
+        XCTAssertNil(PremiumApprovalRequest(productId: "undeclared", status: ready))
+        func permits(_ confirmation: UUID?, _ fresh: PremiumStatusWire, _ products: [String], _ clear: Bool) -> Bool {
+            request.canReopenPlans(confirmation: confirmation, fresh: fresh, loadedProducts: products, ownershipClear: clear)
+        }
+        XCTAssertFalse(permits(nil, ready, [monthly, yearly], true))
+        XCTAssertFalse(permits(other.id, ready, [monthly, yearly], true))
+        XCTAssertFalse(permits(request.id, ready, [monthly, yearly], false))
+        XCTAssertFalse(permits(request.id, ready, [monthly], true))
+        XCTAssertFalse(permits(request.id, ready, [monthly, yearly, "extra"], true))
+        XCTAssertFalse(permits(request.id, ready, [monthly, monthly, yearly], true))
+        XCTAssertTrue(permits(request.id, ready, [yearly, monthly], true))
+        let reordered = freeWithOffer.replacingOccurrences(of: monthly, with: "temporary")
+            .replacingOccurrences(of: yearly, with: monthly)
+            .replacingOccurrences(of: "temporary", with: yearly)
+        XCTAssertTrue(try permits(request.id, status(reordered), [monthly, yearly], true))
+        for changed in [
+            freeWithOffer.replacingOccurrences(of: "6f1c2b8e-", with: "7f1c2b8e-"),
+            freeWithOffer.replacingOccurrences(of: yearly, with: "another"),
+            freeWithOffer.replacingOccurrences(of: "no-purchase", with: "account-inactive"),
+            freeWithOffer.replacingOccurrences(of: "\"payments_configured\":true", with: "\"payments_configured\":false")
+        ] {
+            XCTAssertFalse(try permits(request.id, status(changed), [monthly, yearly], true))
+        }
+        for state in ["PENDING", "ACTIVE", "CANCELED", "GRACE", "HOLD", "PAUSED", "UNKNOWN", "FUTURE"] {
+            let current = try status(freeWithOffer.replacingOccurrences(of: "NONE", with: state))
+            XCTAssertFalse(permits(request.id, current, [monthly, yearly], true))
+            XCTAssertNil(PremiumApprovalRequest(productId: monthly, status: current))
+        }
+    }
+
+    func testPendingReceiptWithoutOffersGrantsNothingAndCannotFinishOrUseTheDisplayCache() throws {
+        let id = "55555555-5555-4555-8555-555555555555"
+        let receipt = try PremiumStoreBilling.receipt(Data("""
+        {"operation_id":"\(id)","replayed":false,
+         "status":{"policy_version":1,"state":"PENDING","reason":"state-ineligible","capabilities":[],
+          "retained_data_access":true,"payments_configured":true,"tiers":[]}}
+        """.utf8), operationId: id)
+        XCTAssertFalse(receipt.status.isPremiumActive)
+        XCTAssertNil(receipt.status.vehicleAccessEnd(observedAtMillis: 0))
+        XCTAssertEqual(PremiumStoreBilling.availability(for: receipt.status), .pending)
+        XCTAssertEqual(PremiumStoreBilling.finishDecision(for: .success(receipt)), .keepForRetry)
+        XCTAssertFalse(PremiumStoreBilling.canDisplayDuringRefresh(age: 1, state: "PENDING"))
+        XCTAssertFalse(PremiumStoreBilling.canDisplayDuringRefresh(age: 1, state: "NONE", awaitingApproval: true))
+        XCTAssertTrue(PremiumStoreBilling.canDisplayDuringRefresh(age: 1, state: "ACTIVE"))
     }
 }

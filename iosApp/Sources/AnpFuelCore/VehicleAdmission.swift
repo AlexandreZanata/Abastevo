@@ -190,6 +190,7 @@ public enum VehicleAdmission {
     ) -> VehicleAdmissionAuthority {
         guard let accountId else { return .absent }
         if let observation, observation.accountId == accountId, observation.origin == origin,
+           let end = observation.validUntilMillis, nowMillis < end,
            observation.grants(VehicleCapabilityLease.capability) {
             let server = VehicleAdmissionRule.resolveServerAuthority(
                 verifiedAtMillis: observation.observedAtMillis,

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_verify_station_city">市と州を確認し、住所で給油所を選択してください。</string>
+    <string name="capture_discard_change_station">写真を破棄して給油所を変更</string>
+</resources>

@@ -22,8 +22,10 @@ Date: 2026-10-26. B-BR-DRV-01/20. Freeze before behavior.
   LAPSED still offers read, correction and monthly export of held data; the
   Premium action opens the existing Premium screen. No checkout, price, trial
   or trust/reputation change is created.
-- SIGNED_OUT offers the existing sign-in flow and never shows another owner's
-  records.
+- SIGNED_OUT keeps every action on the device open. The card says that the hub
+  works without an account and shows no lock. It offers the existing sign-in
+  flow for the subscription check and the account's own records, and never shows
+  another owner's records.
 
 ## First use and failures
 

@@ -1,0 +1,10 @@
+<resources>
+    <string name="map_route_external">In anderer Karten-App öffnen</string>
+    <string name="map_route_browser">Google Maps im Browser öffnen</string>
+    <string name="map_route_no_handler">Keine Karten-App oder kein Browser verfügbar.</string>
+    <string name="map_route_checking_entrance">Tankstellenzufahrt wird geprüft…</string>
+    <string name="map_route_approximate">Ungefähres Ziel. Zufahrt zur Tankstelle prüfen.</string>
+    <string name="map_route_denied">Standortzugriff nicht erlaubt. Route bearbeiten und Start wählen.</string>
+    <string name="map_route_invalid">Gültigen Start und ein anderes Ziel wählen.</string>
+    <string name="map_route_missing">Weitere Offlinekarten erforderlich. Zum Herunterladen Internetverbindung herstellen.</string>
+</resources>

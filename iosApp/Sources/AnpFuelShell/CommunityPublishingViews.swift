@@ -15,7 +15,7 @@ public struct AppleSignInSection: View {
     }
 
     public var body: some View {
-        Section(String(localized: "identity.apple_sign_in")) {
+        Group {
             #if canImport(AuthenticationServices)
             SignInWithAppleButton(.signIn) { request in
                 request.requestedScopes = []
@@ -37,10 +37,11 @@ public struct AppleSignInSection: View {
                 }
             }
             .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            .frame(height: 44)
+            .frame(height: 48)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .disabled(viewModel.isAuthWorking || viewModel.isOfflineSimulation)
             Text(String(localized: "identity.apple_privacy"))
-                .font(.caption)
+                .font(.bodySmall)
                 .foregroundStyle(.secondary)
             #else
             Text(String(localized: "identity.platform_unavailable"))
@@ -63,10 +64,10 @@ public struct CommunityOutboxRow: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.titleSmall)
                 .lineLimit(3)
             Text(IdentityCoordinator.statusLabel(for: item))
-                .font(.caption)
+                .font(.bodySmall)
                 .foregroundStyle(statusColor)
             HStack(spacing: 16) {
                 if item.status == .pending {
@@ -94,7 +95,7 @@ public struct CommunityOutboxRow: View {
                     }
                 }
             }
-            .font(.caption)
+            .font(.bodySmall)
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 2)
@@ -149,30 +150,28 @@ public struct StationCommentComposerCard: View {
         let legacy = viewModel.snapshot.stationComments.filter { $0.isOwn && $0.stationId == station.id }
         EnergiaCard {
             Text(String(localized: "community.comment_fuel", defaultValue: "Your comment · \(fuel.localizedName)"))
-                .font(.headline)
-            TextField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
+                .font(.titleMedium)
+            FormField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
                 .lineLimit(1...4)
             HStack {
                 Text("\(scalars.formatted())/\(PortableText.maxCommentScalars.formatted())")
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(scalars > PortableText.maxCommentScalars ? AbastevoTheme.errorRed : Color.secondary)
                 Spacer()
                 Button(String(localized: "android.forum_comment_publish")) {
                     publish(fuel: fuel)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(AbastevoTheme.ink)
+                .buttonStyle(.abastevoFilled)
                 .disabled(!PortableText.isValidComment(text))
             }
             if viewModel.currentAccountIdOrNil == nil {
                 Text(String(localized: "community.comment_draft"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             if let notice {
                 Text(notice)
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             ForEach(queued) { item in
@@ -180,10 +179,10 @@ public struct StationCommentComposerCard: View {
             }
             if !legacy.isEmpty {
                 Text(String(localized: "community.old_drafts"))
-                    .font(.caption.bold())
+                    .font(.labelMedium)
                 ForEach(legacy) { comment in
                     Text(comment.text)
-                        .font(.subheadline)
+                        .font(.bodyMedium)
                 }
             }
         }
@@ -229,11 +228,11 @@ public struct StationCommentVoteBar: View {
             }
             if let notice {
                 Text(notice)
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.caption)
+        .font(.bodySmall)
         .buttonStyle(.borderless)
         .disabled(isVoting || viewModel.currentAccountIdOrNil == nil)
     }
@@ -268,17 +267,21 @@ public struct StationCommentVoteBar: View {
 
 /// Forum comment composer for one post (account session plus signed device proof; enters moderation).
 public struct ForumCommentComposer: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let postId: String
     @Binding var replyingTo: ForumPublicComment?
+    /// Grows each time the reader asks to comment.
+    let requests: Int
     @FocusState private var composerFocused: Bool
     @State private var text = ""
     @State private var notice: String?
 
     public init(
-        viewModel: AppStateViewModel, postId: String, replyingTo: Binding<ForumPublicComment?> = .constant(nil)
+        viewModel: AppStateViewModel, postId: String, replyingTo: Binding<ForumPublicComment?> = .constant(nil), requests: Int = 0
     ) {
         self.viewModel = viewModel
+        self.requests = requests
         self.postId = postId
         _replyingTo = replyingTo
     }
@@ -286,37 +289,42 @@ public struct ForumCommentComposer: View {
     public var body: some View {
         let scalars = PortableText.countScalars(PortableText.normalize(text))
         let mine = viewModel.identity.items(of: .forumComment).filter { $0.text?.postId == postId }
-        Section(String(localized: "android.forum_action_comment")) {
+        VStack(alignment: .leading, spacing: 8) {
             if let parent = replyingTo {
                 Text(String(localized: "android.forum_replying_to", defaultValue: "Replying to \(parent.publicAlias)"))
-                    .font(.caption)
+                    .font(.bodySmall)
                 Button(String(localized: "android.forum_cancel_reply")) { replyingTo = nil }
                     .buttonStyle(.borderless)
             }
-            TextField(String(localized: "android.forum_comment_composer_hint"), text: $text, axis: .vertical)
-                .lineLimit(2...5)
-                .focused($composerFocused)
-                .onChange(of: replyingTo?.id) { _, id in
-                    if id != nil { composerFocused = true }
-                }
+            TextField(
+                String(localized: "android.forum_comment_composer_hint"), text: $text,
+                prompt: Text(String(localized: "android.forum_comment_composer_hint")).foregroundStyle(AbastevoTheme.muted(scheme)), axis: .vertical
+            )
+            .lineLimit(2...5)
+            .focused($composerFocused)
+            .onChange(of: replyingTo?.id) { _, id in
+                if id != nil { composerFocused = true }
+            }
+            .onChange(of: requests) { _, _ in composerFocused = true }
             HStack {
                 Text("\(scalars.formatted())/\(PortableText.maxCommentScalars.formatted())")
-                    .font(.caption2)
+                    .font(.bodySmall)
                     .foregroundStyle(scalars > PortableText.maxCommentScalars ? AbastevoTheme.errorRed : Color.secondary)
                 Spacer()
                 Button(String(localized: "android.forum_comment_publish")) {
                     publish()
                 }
+                .buttonStyle(.abastevoFilled)
                 .disabled(!PortableText.isValidComment(text))
             }
             if viewModel.currentAccountIdOrNil == nil {
                 Text(String(localized: "community.comment_draft"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             if let notice {
                 Text(notice)
-                    .font(.caption)
+                    .font(.bodySmall)
             }
             ForEach(mine) { item in
                 CommunityOutboxRow(viewModel: viewModel, item: item)
@@ -351,13 +359,13 @@ public struct OwnObservationHistorySection: View {
     }
 
     public var body: some View {
-        Section(String(localized: "community.owner_history")) {
+        PageSection(String(localized: "community.owner_history")) {
             switch viewModel.identity.ownHistoryState {
             case .loading:
                 ProgressView()
             case .unavailable:
                 Text(String(localized: "community.owner_history_prompt"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             case .loaded:
                 if viewModel.identity.ownObservations.isEmpty {
@@ -369,19 +377,19 @@ public struct OwnObservationHistorySection: View {
                         let fuel = observation.product?.localizedName
                             ?? String(localized: "community.unknown_fuel")
                         Text("\(fuel) · \(AbastevoTheme.formatBrlMilli(observation.amountMilli))")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.titleSmall)
                         Text(IdentityCoordinator.serverStateLabel(observation.validationState))
-                            .font(.caption)
+                            .font(.bodySmall)
                             .foregroundStyle(.secondary)
                         Text(observation.receivedAt)
-                            .font(.caption2)
+                            .font(.bodySmall)
                             .foregroundStyle(.secondary)
                     }
                 }
             }
             if let notice = viewModel.identity.identityNotice {
                 Text(notice)
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
             Button(String(localized: "community.owner_history_load")) {

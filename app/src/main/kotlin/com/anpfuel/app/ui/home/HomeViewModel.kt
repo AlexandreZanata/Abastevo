@@ -11,11 +11,14 @@ import com.anpfuel.application.usecase.location.FollowDeviceCityUseCase
 import com.anpfuel.application.usecase.location.PreferredLocation
 import com.anpfuel.application.usecase.location.SelectLocationUseCase
 import com.anpfuel.application.usecase.network.ObserveNetworkConnectivityUseCase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
+import com.anpfuel.application.usecase.onboarding.FirstSurveyState
 import com.anpfuel.application.usecase.price.GetMunicipalityPricesUseCase
 import com.anpfuel.application.usecase.readiness.GetDataReadinessUseCase
 import com.anpfuel.application.usecase.sync.SyncPriceTablesUseCase
 import com.anpfuel.application.usecase.vehicle.GetTankFillCostEstimatesUseCase
 import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
+import com.anpfuel.data.local.preferences.DriverEngagementStore
 import com.anpfuel.data.local.preferences.HomeBenefitsVisibilityStore
 import com.anpfuel.data.local.preferences.HomeVehiclePresenceStore
 import com.anpfuel.data.local.preferences.ManualSyncVerificationStore
@@ -25,6 +28,7 @@ import com.anpfuel.app.ui.model.TankFillCostEstimateUiModel
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.exception.DomainException
+import com.anpfuel.domain.rule.DriverEngagementRule
 import com.anpfuel.domain.state.DataReadinessState
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DataAvailability
@@ -65,6 +69,10 @@ data class HomeUiState(
     val priceSort: HomePriceSortOrder = HomePriceSortOrder.DEFAULT,
     val hasVehicle: Boolean = false,
     val showBenefits: Boolean = true,
+    /** B-BR-NOTIF-06; Android decides separately whether its question can still be shown. */
+    val alertOfferDue: Boolean = false,
+    /** The driver has just turned the alerts on; shown once. */
+    val alertsEnabledNotice: Boolean = false,
     val hasLocation: Boolean = false,
     val hasCachedData: Boolean = false,
     val isEmptyMunicipality: Boolean = false,
@@ -81,6 +89,8 @@ data class HomeUiState(
     val syncNotice: HomeSyncNotice? = null,
     /** B-BR-LOC-03: one-shot "now showing the city you are in"; consumed after it is shown. */
     val cityFollowNotice: HomeCityFollowNotice? = null,
+    /** B-BR-FIRST-01: explains an empty Home while the first survey downloads, or after it failed. */
+    val firstSurvey: FirstSurveyState = FirstSurveyState(),
 ) {
     /**
      * True when STALE is already verified for the displayed week:
@@ -118,12 +128,15 @@ class HomeViewModel @Inject constructor(
     private val locationHandler: LocationPermissionHandler? = null,
     private val followDeviceCity: FollowDeviceCityUseCase? = null,
     private val cityFollowGate: DeviceCityFollowGate? = null,
+    private val driverEngagement: DriverEngagementStore? = null,
+    private val firstSurvey: FirstSurveyDownload? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         HomeUiState(
             hasVehicle = homeVehiclePresenceStore.hasVehicle(),
             showBenefits = homeBenefitsVisibilityStore.isVisible(),
+            alertOfferDue = isAlertOfferDue(),
         ),
     )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -346,7 +359,16 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun retryFirstSurvey() {
+        firstSurvey?.retry()
+    }
+
     init {
+        firstSurvey?.let { download ->
+            viewModelScope.launch {
+                download.state.collect { survey -> _uiState.update { it.copy(firstSurvey = survey) } }
+            }
+        }
         viewModelScope.launch {
             var wasOffline = false
             observeNetworkConnectivityUseCase().collect { isConnected ->
@@ -489,6 +511,40 @@ class HomeViewModel @Inject constructor(
     fun dismissBenefits() {
         homeBenefitsVisibilityStore.setVisible(false)
         _uiState.update { it.copy(showBenefits = false) }
+    }
+
+    private fun isAlertOfferDue(): Boolean =
+        driverEngagement?.let { DriverEngagementRule.offersAlert(it.get()) } == true
+
+    /** The driver may come back from a station list that made the offer due. */
+    fun refreshAlertOffer() {
+        _uiState.update { it.copy(alertOfferDue = isAlertOfferDue()) }
+    }
+
+    fun closeAlertOffer() = onAlertAnswered(granted = false)
+
+    fun onAlertAnswered(granted: Boolean) {
+        driverEngagement?.closeAlertOffer()
+        _uiState.update { it.copy(alertOfferDue = false, alertsEnabledNotice = granted) }
+    }
+
+    fun onAlertNoticeShown() {
+        _uiState.update { it.copy(alertsEnabledNotice = false) }
+    }
+
+    /**
+     * B-BR-REVIEW-01: true when the driver is back from a station list and a
+     * rating request is due. Each visit is used once, also when [anotherQuestion]
+     * takes its turn, so two questions never follow each other.
+     */
+    fun claimReviewMoment(anotherQuestion: Boolean): Boolean {
+        val engagement = driverEngagement ?: return false
+        if (!engagement.takeStationVisit() || anotherQuestion) return false
+        return DriverEngagementRule.mayRequestReview(engagement.get(), java.time.LocalDate.now())
+    }
+
+    fun onReviewRequested() {
+        driverEngagement?.recordReviewRequest()
     }
 
     fun refresh(locale: Locale) {

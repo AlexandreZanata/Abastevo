@@ -274,3 +274,65 @@ func TestCommunityFirstCaptureAddressOnlyAndPolicyPersistence(t *testing.T) {
 		t.Fatal("closed station admitted", err)
 	}
 }
+
+func TestSystemCameraPostGISFiveMinuteReplayAndBinding(t *testing.T) {
+	s, pool, station := freshStore(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	ports := e2eSubmitPorts(s, pool, now)
+	caller := e2eCaller("camera-owner")
+	caller.KeyID = "camera-key"
+	in := app.PhotoCaptureIntent{ClientCaptureID: "system-camera", StationID: station, SystemCamera: true}
+	authorize := func() (app.PhotoCapture, error) {
+		res, _, err := app.AuthorizePhotoCapture(ctx, ports, s, caller, in.ClientCaptureID, []byte("synthetic system camera"), in)
+		return res, err
+	}
+	receipt, err := authorize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	captured := now.Add(5 * time.Minute)
+	ports.Clock = func() time.Time { return captured }
+	again, err := authorize()
+	if err != nil || again.ID != receipt.ID || !again.CameraExpiresAt.Equal(now.Add(10*time.Minute)) || !again.ExpiresAt.Equal(now.Add(24*time.Hour)) {
+		t.Fatalf("replayed receipt changed: %+v, %v", again, err)
+	}
+	use := app.PhotoCaptureUse{CaptureID: receipt.ID, StationID: station, CapturedAt: captured}
+	if _, err := app.ValidatePhotoCaptureUse(ctx, s, caller, use, captured); err != nil {
+		t.Fatal(err)
+	}
+	otherOwner := caller
+	otherOwner.Token = "unrelated"
+	if _, err := app.ValidatePhotoCaptureUse(ctx, s, otherOwner, use, captured); !errors.Is(err, app.ErrPhotoCaptureIneligible) {
+		t.Fatal("changed owner", err)
+	}
+	if err := s.BindPhotoCapture(ctx, receipt.ID, caller.Token, "different", e2eStationA, captured, captured); !errors.Is(err, app.ErrPhotoCaptureIneligible) {
+		t.Fatal("changed key", err)
+	}
+	if err := s.BindPhotoCapture(ctx, receipt.ID, caller.Token, caller.KeyID, e2eStationA, receipt.CameraExpiresAt, receipt.CameraExpiresAt); !errors.Is(err, app.ErrPhotoCaptureIneligible) {
+		t.Fatal("camera deadline", err)
+	}
+	var winners atomic.Int32
+	var wg sync.WaitGroup
+	for _, session := range []string{e2eStationA, e2eStationB} {
+		wg.Go(func() {
+			err := s.BindPhotoCapture(ctx, receipt.ID, caller.Token, caller.KeyID, session, captured, captured)
+			if err == nil {
+				winners.Add(1)
+			} else if !errors.Is(err, app.ErrPhotoCaptureIneligible) {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if winners.Load() != 1 {
+		t.Fatalf("concurrent bindings won: %d", winners.Load())
+	}
+	if _, err := app.ValidatePhotoCaptureUse(ctx, s, caller, use, receipt.ExpiresAt); !errors.Is(err, app.ErrPhotoCaptureIneligible) {
+		t.Fatal("submission deadline", err)
+	}
+	ports.Clock = func() time.Time { return receipt.CameraExpiresAt }
+	if _, err := authorize(); !errors.Is(err, app.ErrPhotoCaptureIneligible) {
+		t.Fatal("expired retry granted a fresh window", err)
+	}
+}

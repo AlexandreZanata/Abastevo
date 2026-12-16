@@ -126,25 +126,25 @@
       },
       "steps": {
         "tu02-s1": {
-          "title": "Elegir manualmente",
-          "instruction": "Tras la primera sincronización, la aplicación pregunta “¿Encontrar su ciudad automáticamente?”. Toca “Usar mi ubicación” para detectarla una vez o “Elegir manualmente” para buscarla en la lista.",
-          "expected": "“Elegir manualmente” abre “Seleccionar ubicación” con la lista de estados.",
+          "title": "Elegir mi ciudad",
+          "instruction": "“¿Dónde sueles repostar?” es la única pregunta del primer uso. La encuesta más reciente de la ANP se descarga mientras respondes. Toca “Elegir mi ciudad” o “Usar mi ubicación” para detectarla una vez.",
+          "expected": "“Elegir mi ciudad” abre “Seleccionar ubicación”. Si la encuesta aún se está descargando, la app guarda tu elección y muestra los precios al terminar.",
           "recovery": "Si deniegas el permiso de ubicación, puedes elegir la ciudad manualmente.",
-          "visual": "Pregunta inicial con los botones “Usar mi ubicación” y “Elegir manualmente”."
+          "visual": "“¿Dónde sueles repostar?” con “Elegir mi ciudad”, “Usar mi ubicación” y las fechas de la encuesta más reciente de la ANP."
         },
         "tu02-s2": {
           "title": "Usar ubicación actual",
           "instruction": "“Seleccionar ubicación” muestra los estados. Toca el tuyo o usa “Usar ubicación actual” para que la app detecte tu ciudad.",
           "expected": "Al tocar un estado, se abre su lista de municipios.",
           "recovery": "La flecha superior te devuelve a la pantalla anterior sin cambiar la ciudad.",
-          "visual": "Selector con “Usar ubicación actual”, “Buscar estado” y la lista que empieza por Acre y Alagoas."
+          "visual": "Selector con “Usar ubicación actual”, “Buscar ciudad o estado” y la lista que empieza por Acre y Alagoas."
         },
         "tu02-s3": {
-          "title": "Buscar estado",
-          "instruction": "Escribe parte del nombre en “Buscar estado” y toca el estado.",
-          "expected": "Solo quedan los estados que coinciden, como São Paulo en el ejemplo.",
+          "title": "Buscar ciudad o estado",
+          "instruction": "Escribe el nombre de tu ciudad o estado en “Buscar ciudad o estado”. Al tocar la ciudad terminas la elección, sin abrir la lista del estado.",
+          "expected": "La lista muestra los estados y las ciudades que coinciden, como São Paulo en el ejemplo.",
           "recovery": "Borra el texto para volver a ver la lista completa.",
-          "visual": "El campo de búsqueda contiene Sao y la lista solo muestra São Paulo, SP."
+          "visual": "El campo de búsqueda contiene sao paulo y la lista muestra el estado y las ciudades que coinciden."
         },
         "tu02-s4": {
           "title": "Buscar municipio",
@@ -231,11 +231,11 @@
       },
       "steps": {
         "tu06-s1": {
-          "title": "Comenzar",
-          "instruction": "En la primera pantalla, toca “Consultar precios”. Si prefieres hacer el recorrido, toca “Conocer la aplicación” y luego “Comenzar” en la última pantalla.",
-          "expected": "La aplicación descarga por defecto la última encuesta de la ANP. Si desactivaste la descarga automática, elige una semana de la lista.",
-          "recovery": "Para sincronizar más tarde, toca “Omitir” y luego “Omitir por ahora”.",
-          "visual": "Pantalla inicial para elegir la semana, con “Comenzar” y “Omitir por ahora”."
+          "title": "Cambiar semana",
+          "instruction": "En la primera pantalla, toca “Consultar precios”. La encuesta más reciente de la ANP se descarga mientras eliges tu ciudad. Para usar otra fecha, toca “Cambiar semana”, elige el período y confirma.",
+          "expected": "“¿Dónde sueles repostar?” muestra las fechas de la encuesta. “Precios listos en este dispositivo” aparece al terminar la descarga.",
+          "recovery": "Si falla la descarga, toca “Reintentar”. Se conserva la ciudad que ya elegiste. Para consultar más tarde, toca “Omitir por ahora”.",
+          "visual": "“Tu ciudad” con la encuesta más reciente de la ANP, “Mantener esta semana” y la lista de semanas anteriores."
         },
         "tu06-s2": {
           "title": "Semana de encuesta",

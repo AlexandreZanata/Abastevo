@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 /// Offline-first local persistence (backup-excluded per SEC05-D) and complete
 /// Brazilian seed catalog synchronized with `main`.
@@ -8,12 +9,19 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
     public var onboardingCompleted: Bool
     public var selectedMunicipalityCode: String
     public var selectedWeekId: String
+    /// Absent on legacy snapshots. Keep the existing selection until its mode is known.
+    public var followsLatestSurvey: Bool?
+    public var anpPreferences: AnpPreferences?
+    public var surveyPreferences: AnpPreferences { anpPreferences ?? AnpPreferences() }
     public var selectedFuel: FuelProduct
     public var localeCode: String
     public var darkThemeEnabled: Bool?
     public var apiEnvironment: ApiEnvironment
     public var vehicles: [VehicleRecord]
     public var ledgerEntries: [LedgerEntryRecord]
+    /// Both fields are optional on older snapshots. Neither belongs to the account export.
+    public var ledgerParticipation: LedgerParticipation?
+    var ledgerCommitID: UUID?
     public var driverShifts: [DriverShiftRecord]
     public var priceDropAlerts: [String]
     public var outboxCommands: [OutboxCommand]
@@ -27,13 +35,13 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
     public var trainingConsentByOwner: [String: TrainingConsentRecord]
     public var stationSuggestions: [StationSuggestionDraft]
     public var qualityOccurrences: [QualityOccurrenceRecord]
-    public var bestFuelRunScore: Int
-    public var bestFuelFlightScore: Int
+    /// Absent until the first game or switch. Records of the former iOS games used other rules and are not read.
+    public var games: ArcadeRecords?
 
     public init(
         termsAccepted: Bool = false,
         onboardingCompleted: Bool = false,
-        selectedMunicipalityCode: String = "3550308",
+        selectedMunicipalityCode: String = "",
         selectedWeekId: String = "",
         selectedFuel: FuelProduct = .gasolineRegular,
         localeCode: String = "pt-BR",
@@ -54,8 +62,7 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
         trainingConsentByOwner: [String: TrainingConsentRecord] = [:],
         stationSuggestions: [StationSuggestionDraft] = [],
         qualityOccurrences: [QualityOccurrenceRecord] = [],
-        bestFuelRunScore: Int = 0,
-        bestFuelFlightScore: Int = 0
+        games: ArcadeRecords? = nil
     ) {
         self.termsAccepted = termsAccepted
         self.onboardingCompleted = onboardingCompleted
@@ -80,8 +87,12 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
         self.trainingConsentByOwner = trainingConsentByOwner
         self.stationSuggestions = stationSuggestions
         self.qualityOccurrences = qualityOccurrences
-        self.bestFuelRunScore = bestFuelRunScore
-        self.bestFuelFlightScore = bestFuelFlightScore
+        self.games = games
+    }
+
+    /// The vehicle is shared on this device, so a shift of any account, guest or origin keeps it (Android `VehicleDao.deleteIfUnused`).
+    public func hasOpenShift(vehicleId: String) -> Bool {
+        driverShifts.contains { $0.isActive && $0.vehicleId == vehicleId }
     }
 }
 
@@ -101,6 +112,21 @@ public final class IosLocalStore {
         self.fileUrl = baseDir.appendingPathComponent("abastevo-state-v3.json")
     }
 
+    var ledgerSyncURL: URL {
+        fileUrl.deletingLastPathComponent().appendingPathComponent("ledger-sync-v1.json")
+    }
+
+    /// Missing files predate any commit. An unreadable file cannot decide a pending restore.
+    func committedLedgerID() throws -> UUID? {
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            return try JSONDecoder().decode(PersistedAppSnapshot.self, from: Data(contentsOf: fileUrl)).ledgerCommitID
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return nil
+        }
+    }
+
     public var savedMapDirectory: URL {
         fileUrl.deletingLastPathComponent().appendingPathComponent("saved-map", isDirectory: true)
     }
@@ -114,9 +140,18 @@ public final class IosLocalStore {
     public func load() -> PersistedAppSnapshot {
         lock.lock()
         defer { lock.unlock() }
-        guard let data = try? Data(contentsOf: fileUrl),
-              var decoded = try? JSONDecoder().decode(PersistedAppSnapshot.self, from: data) else {
+        var decoded: PersistedAppSnapshot
+        do {
+            decoded = try JSONDecoder().decode(PersistedAppSnapshot.self, from: Data(contentsOf: fileUrl))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             return PersistedAppSnapshot()
+        } catch {
+            // A damaged device preference must not silently re-enable queued private uploads.
+            var fallback = PersistedAppSnapshot()
+            var paused = LedgerParticipation()
+            paused.deviceEnabled = false
+            fallback.ledgerParticipation = paused
+            return fallback
         }
         decoded.savedPlaces.removeAll { $0.id == "sp-1" && $0.stationId == "st-3550308-001" }
         decoded.savedTrips.removeAll { $0.id == "trip-1" }
@@ -160,6 +195,7 @@ public final class IosLocalStore {
         snapshot.myContributions.removeAll()
         snapshot.driverShifts.removeAll()
         snapshot.ledgerEntries.removeAll()
+        snapshot.ledgerCommitID = nil
         if let accountId = ownerAccountId {
             snapshot.trainingConsentByOwner = snapshot.trainingConsentByOwner.filter { key, _ in
                 !key.hasPrefix("account:\(accountId):")
@@ -185,5 +221,122 @@ public final class IosLocalStore {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? mutableUrl.setResourceValues(values)
+    }
+}
+
+/// B-BR-TA01..06. Change both identifiers with the published documents and Android PublishedLegalDocuments.
+public struct TermsAcceptance: Equatable, Sendable {
+    public static let currentTerms = "2026-11"
+    public static let currentPrivacy = "1.0"
+    public let termsVersion: String
+    public let privacyVersion: String
+    public let acceptedAtMillis: Int64
+
+    public var documentsChanged: Bool {
+        termsVersion != Self.currentTerms || privacyVersion != Self.currentPrivacy
+    }
+
+    public func isCurrent(nowMillis: Int64) -> Bool {
+        guard nowMillis > 0, acceptedAtMillis > 0, !documentsChanged else { return false }
+        return acceptedAtMillis <= nowMillis || acceptedAtMillis - nowMillis <= 600_000
+    }
+
+    static func record(ticked: Bool, nowMillis: Int64) -> TermsAcceptance? {
+        guard ticked, nowMillis > 0 else { return nil }
+        return Self(termsVersion: currentTerms, privacyVersion: currentPrivacy, acceptedAtMillis: nowMillis)
+    }
+
+    static func decode(_ data: Data) -> TermsAcceptance? {
+        func valid(_ version: String) -> Bool {
+            (1...32).contains(version.utf8.count) && version.utf8.allSatisfy { (33...126).contains($0) }
+        }
+        guard data.count <= 512,
+              let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              Set(body.keys) == ["terms_version", "privacy_version", "accepted_at"],
+              let terms = body["terms_version"] as? String, valid(terms),
+              let privacy = body["privacy_version"] as? String, valid(privacy),
+              let instant = body["accepted_at"] as? NSNumber, CFGetTypeID(instant) != CFBooleanGetTypeID(),
+              !["d", "f"].contains(String(cString: instant.objCType)), instant.int64Value > 0,
+              NSNumber(value: instant.int64Value) == instant else { return nil }
+        return Self(termsVersion: terms, privacyVersion: privacy, acceptedAtMillis: instant.int64Value)
+    }
+}
+
+public extension IosLocalStore {
+    /// Separate from the v3 snapshot. Its legacy Boolean proves neither a date nor a document version.
+    private var termsURL: URL { fileUrl.deletingLastPathComponent().appendingPathComponent("terms-acceptance-v1.json") }
+
+    private func readTermsLocked() -> TermsAcceptance? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: termsURL.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let handle = try? FileHandle(forReadingFrom: termsURL) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: 513) else { return nil }
+        return TermsAcceptance.decode(data)
+    }
+
+    func readTerms() -> TermsAcceptance? {
+        lock.lock()
+        defer { lock.unlock() }
+        return readTermsLocked()
+    }
+
+    func acceptTerms(ticked: Bool, nowMillis: Int64) -> TermsAcceptance? {
+        guard let record = TermsAcceptance.record(ticked: ticked, nowMillis: nowMillis) else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            let data = try JSONSerialization.data(withJSONObject: [
+                "terms_version": record.termsVersion, "privacy_version": record.privacyVersion,
+                "accepted_at": record.acceptedAtMillis
+            ] as [String: Any], options: [.sortedKeys])
+            try data.write(to: termsURL, options: .atomic)
+            Self.excludeFromBackup(termsURL)
+            guard readTermsLocked() == record else { return nil }
+            return record
+        } catch {
+            return nil
+        }
+    }
+
+    func revokeTerms() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            let attributes = try FileManager.default.attributesOfItem(atPath: termsURL.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular else { return false }
+            try FileManager.default.removeItem(at: termsURL)
+            return !FileManager.default.fileExists(atPath: termsURL.path)
+        } catch let failure as CocoaError where failure.code == .fileReadNoSuchFile || failure.code == .fileNoSuchFile {
+            return true
+        } catch {
+            return false
+        }
+    }
+}
+
+/// Absent on pre-preferences snapshots. Keys added later must also decode on their own.
+public struct AnpPreferences: Codable, Equatable, Sendable {
+    public var autoDownloadLatest = true
+    public var syncStations = true
+    public var wifiOnly = true
+    public var showHistory = true
+    public var retentionWeeks: Int?
+    var offlineDirectory: Bool?
+
+    /// Off until the person opts in, as on Android.
+    public var keepsOfflineDirectory: Bool {
+        get { offlineDirectory ?? false }
+        set { offlineDirectory = newValue }
+    }
+
+    /// Same choices and default as Android's station detail retention (BR-013).
+    public static let retentionOptions = [4, 8, 12, 24]
+    public var stationRetention: Int { max(1, retentionWeeks ?? 12) }
+
+    public init() {}
+
+    public func scope(_ cityState: BrazilianState?, explicitDetail: Bool) -> BrazilianState? {
+        syncStations || explicitDetail ? cityState : nil
     }
 }

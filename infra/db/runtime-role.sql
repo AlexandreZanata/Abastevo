@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000318. Relations: 448 granted, 6 without access.
+-- Schema version: 000318. Relations: 450 granted, 6 without access.
 -- Sequences: 7. Explicit functions: 3.
 
 BEGIN;
@@ -123,6 +123,8 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_state TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_confirmations TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_current_prices TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_disputes TO :"runtime_role";
+GRANT SELECT, INSERT, DELETE ON TABLE public.community_driver_aliases TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.community_driver_photos TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_helpfulness_tallies TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_helpfulness_votes TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_observation_decisions TO :"runtime_role";

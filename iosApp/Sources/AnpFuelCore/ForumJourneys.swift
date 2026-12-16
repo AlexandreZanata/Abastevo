@@ -239,6 +239,22 @@ public struct ForumPageAccumulator<Item: Identifiable> {
     public mutating func remove(_ id: Item.ID) {
         items.removeAll { $0.id == id }
     }
+
+    /// New items the person asked to see, before the loaded ones.
+    public mutating func prepend(_ items: [Item]) {
+        var seen = Set(self.items.map(\.id))
+        self.items = items.filter { seen.insert($0.id).inserted } + self.items
+    }
+
+    /// An item published after the loaded ones; a later page may bring it again.
+    public mutating func add(_ item: Item) {
+        if !items.contains(where: { $0.id == item.id }) { items.append(item) }
+    }
+
+    public mutating func update(_ id: Item.ID, _ change: (Item) -> Item) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index] = change(items[index])
+    }
 }
 
 public enum ForumReaction: String, Decodable, Equatable, Sendable {
@@ -627,5 +643,18 @@ extension CommunityWriteClient {
         DeviceIdentityWire.encode([
             "family_id": session.familyId, "access_token": session.accessToken, "post_id": postId,
         ])
+    }
+}
+
+public extension ForumPublicPost {
+    static let publicHome = "https://abastevo.com.br/"
+
+    /// Mirrors Android forumShareText. No per-post URL exists in the public contract.
+    func shareText(forumName: String) -> String {
+        let content = [title, excerpt ?? ""]
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .joined(separator: "\n\n")
+        let credit = content.contains(Self.publicHome) ? forumName : "\(forumName) · \(Self.publicHome)"
+        return [content, credit].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 }

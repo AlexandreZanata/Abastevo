@@ -13,13 +13,11 @@ class CompleteLocationPromptUseCase(
 ) {
 
     suspend operator fun invoke() {
-        val current = userPreferencesRepository.getPreferences()
-        if (current.locationPromptCompleted) {
+        if (userPreferencesRepository.getPreferences().locationPromptCompleted) {
             return
         }
 
-        val updated = current.copy(locationPromptCompleted = true)
-        userPreferencesRepository.savePreferences(updated)
+        userPreferencesRepository.completeLocationPrompt()
 
         eventPublisher.publish(
             PreferencesUpdated.create(

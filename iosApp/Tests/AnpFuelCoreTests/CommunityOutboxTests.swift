@@ -369,3 +369,60 @@ final class CommunityOutboxTests: XCTestCase {
         XCTAssertEqual(pruned.filter { $0.status == .pending }.count, items.filter { $0.status == .pending }.count)
     }
 }
+
+extension CommunityOutboxTests {
+    func testReviewedSubsetSharesOnlyUploadProgressWithinOneOwnerAndCapture() async throws {
+        let first = try XCTUnwrap(priceItem(photo: photo()).price)
+        let second = CommunityPriceDraft(
+            stationId: first.stationId, stationName: first.stationName, product: .gasolineRegular,
+            amountMilli: 5_990, condition: .standard, capturedAtMillis: first.capturedAtMillis, photo: first.photo
+        )
+        let items = try XCTUnwrap(CommunityOutbox.review([first, second], owner: scope, origin: origin, now: now))
+        XCTAssertEqual(items.count, 2)
+        XCTAssertNotEqual(items[0].id, items[1].id)
+        XCTAssertEqual(CommunityOutbox.review([first, second], owner: scope, origin: origin, now: now)?.map(\.id), items.map(\.id))
+        XCTAssertNil(CommunityOutbox.review([first, first], owner: scope, origin: origin, now: now))
+        var changed = second
+        changed.photo = nil
+        XCTAssertNil(CommunityOutbox.review([first, changed], owner: scope, origin: origin, now: now))
+        XCTAssertNil(CommunityOutbox.review([first, second], owner: scope, origin: origin, now: now + 3_600_000))
+
+        let client = FakeCommunityGateway()
+        let updated = await CommunityOutboxDispatcher.run(items[0], context: context(), gateway: client, clock: { 0 })
+        XCTAssertEqual(updated.status, .accepted)
+        var foreign = priceItem(id: "foreign", photo: photo())
+        foreign.ownerScope = "other"
+        let next = CommunityOutbox.replacing(updated, in: items + [foreign])
+        XCTAssertEqual(next[1].price?.photo?.evidenceId, updated.price?.photo?.evidenceId)
+        XCTAssertNil(next[2].price?.photo?.evidenceId)
+        XCTAssertNil(next[1].receiptId)
+        XCTAssertTrue(CommunityOutbox.needsPhoto(of: updated, in: next))
+        let last = await CommunityOutboxDispatcher.run(next[1], context: context(), gateway: client, clock: { 0 })
+        XCTAssertEqual(client.callLog, ["upload", "observation", "observation"])
+        XCTAssertEqual(last.status, .accepted)
+        XCTAssertFalse(CommunityOutbox.needsPhoto(of: last, in: [updated, last]))
+    }
+
+    func testReviewExpiresAfterUploadBeforeObservationAndReportsAPersistenceFailure() async throws {
+        let expired = priceItem(photo: photo(evidence: "e0000000-0000-4000-8000-000000000002", expiresAt: now))
+        let client = FakeCommunityGateway()
+        let outcome = await CommunityOutboxDispatcher.run(expired, context: context(), gateway: client, clock: { 0 })
+        XCTAssertEqual(outcome.status, .expired)
+        XCTAssertTrue(client.callLog.isEmpty)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data().write(to: folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        XCTAssertFalse(CommunityOutboxStore(directory: folder).save([expired]))
+    }
+}
+
+extension CommunityOutboxTests {
+    func testReviewExpiresWhileUploadingAndNeverStartsALateObservation() async throws {
+        let client = FakeCommunityGateway()
+        let deadline = now + 1
+        let item = priceItem(photo: photo(expiresAt: deadline))
+        let result = await CommunityOutboxDispatcher.run(item, context: context(), gateway: client, clock: { deadline })
+        XCTAssertEqual(result.status, .expired)
+        XCTAssertEqual(client.callLog, ["upload"])
+    }
+}

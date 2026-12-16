@@ -76,11 +76,38 @@ class OnboardingPreferencesTest {
         }
     }
 
+    /** The first survey downloads while the driver answers, so both writes may meet in either order. */
+    @Test
+    fun theWeekAndTheLocationAnswerNeverUndoEachOtherOrTheFinishedFirstRun() = runTest {
+        val older = SurveyWeek.fromIsoDates("2026-11-01", "2026-11-07")
+        val finished = initial.copy(activeSurveyWeek = older, onboardingCompleted = true)
+        val (afterFinish, answering) = repositoryRacing("answer") { it.write(finished) }
+        answering.completeLocationPrompt()
+        assertEquals(finished.copy(locationPromptCompleted = true), afterFinish.read())
+
+        val answered = initial.copy(locationPromptCompleted = true)
+        val (afterAnswer, selecting) = repositoryRacing("select") { it.write(answered) }
+        assertEquals(answered.copy(activeSurveyWeek = older), selecting.selectSurveyWeek(older))
+        assertEquals(answered.copy(activeSurveyWeek = older), afterAnswer.read())
+    }
+
     /** Insert another writer after all read snapshots but before the actual DataStore transaction. */
     private suspend fun TestScope.raceWith(
         file: String = "week",
         beforeCommit: suspend (UserPreferencesDataStore) -> Unit,
     ): Pair<UserPreferencesDataStore, CompleteOnboardingUseCase> {
+        val (store, repository) = repositoryRacing(file, beforeCommit)
+        val summary = PriceSurvey.create(selected).apply { markSummaryImported(Instant.EPOCH) }
+        val tables = mockk<PriceTableRepository>()
+        coEvery { tables.getImportedPriceSurveys() } returns listOf(summary)
+        coEvery { tables.findPriceSurveyByWeek(selected) } returns summary
+        return store to CompleteOnboardingUseCase(repository, tables)
+    }
+
+    private suspend fun TestScope.repositoryRacing(
+        file: String,
+        beforeCommit: suspend (UserPreferencesDataStore) -> Unit,
+    ): Pair<UserPreferencesDataStore, UserPreferencesRepositoryImpl> {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) {
             File(directory, "$file.preferences_pb")
         }
@@ -92,11 +119,6 @@ class OnboardingPreferencesTest {
                 return dataStore.updateData(transform)
             }
         }
-        val summary = PriceSurvey.create(selected).apply { markSummaryImported(Instant.EPOCH) }
-        val tables = mockk<PriceTableRepository>()
-        coEvery { tables.getImportedPriceSurveys() } returns listOf(summary)
-        coEvery { tables.findPriceSurveyByWeek(selected) } returns summary
-        val repository = UserPreferencesRepositoryImpl(UserPreferencesDataStore(interleaved))
-        return store to CompleteOnboardingUseCase(repository, tables)
+        return store to UserPreferencesRepositoryImpl(UserPreferencesDataStore(interleaved))
     }
 }

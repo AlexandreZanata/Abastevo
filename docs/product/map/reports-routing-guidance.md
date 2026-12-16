@@ -100,23 +100,46 @@ B-BR-MAP23-04: the map remains visible during preview and guidance. Show native
 distance, time and maneuvers, permission failures and map dependencies. Start
 continuous location and local voice only after the user starts navigation.
 Leaving the map must preserve an active service-owned trip. Stop explicitly
-or when the native core reports arrival. Neither preview nor guidance sends
-coordinates to an external map app.
+or when the native core reports arrival. Neither preview nor guidance automatically
+opens another app. The explicit public-station action below is available only
+before guidance.
 
-BUC-MAP22-23-DIRECT: search a unique pin or select Route and go -> calculate
+BUC-MAP22-23-DIRECT: search a unique pin or select Directions -> calculate
 from a fresh fix -> inspect the line and estimate on the map -> start ->
 follow native progress -> end. Verify ambiguous results, denied or cancelled
 location, missing maps, stale requests and returning to active guidance.
 
-B-BR-MAP22-04: Route and go calculates immediately from a suitable recent
+B-BR-MAP22-04: Tapping Directions starts a search for a suitable recent
 foreground map fix or device fix. If neither is available, await an accurate
 fix from the permitted enabled providers for a bounded interval. Use neither
 an expired position nor the camera center as an automatic origin. Automatic
 planning still requires the user to start guidance explicitly.
 
-BUC-MAP22-STATION-ORIGIN: tap Route and go on a station card with a recent map
+BUC-MAP22-STATION-ORIGIN: tap Directions on a station card with a recent map
 fix -> see the route preview without editing the origin. Verify fused and
 network fallback, expired and inaccurate fixes, and cancellation before a fix.
+
+### Android station directions
+
+B-BR-MAP-ROUTE-01. A driver selects a pin and taps Directions. Start the
+native preview for that pin. In parallel with the location request, allow
+one bounded, cancellable public map assertion read around the station for
+the selected source. Use an entrance only for the same station UUID in a
+complete, active response with one unambiguous reviewed entrance inside the
+station viewport. On slow or unavailable networks, missing data or conflicting
+entrances, keep the station reference and flag approximate access. No user
+location, personal route or trip information belongs in this request.
+
+B-BR-MAP-ROUTE-02. Show travel time and route length only for a valid native
+result. Keep manual origin selection available without GPS. Missing regional
+data must allow a download or a different navigator. Only the driver can open
+another maps app for the public station. Send only the destination through
+the system geo handler. If no handler is available, offer a separate explicit
+browser action. Never send the origin, stops, search input or private trips.
+
+BUC-MAP-ROUTE. Select A, then B before A resolves. Verify B is the only route
+target. With location denied, use a manual origin or open another navigator.
+Return to the map and verify the destination and preview are still present.
 
 ## Native iOS MapKit guidance
 

@@ -16,6 +16,7 @@ import com.anpfuel.application.usecase.directory.GetServerStationsUseCase
 import com.anpfuel.application.usecase.directory.NearbyServerStationsOutcome
 import com.anpfuel.application.usecase.directory.ServerStationDetailOutcome
 import com.anpfuel.application.usecase.directory.ServerStationsOutcome
+import com.anpfuel.data.local.preferences.DriverEngagementStore
 import com.anpfuel.domain.discovery.NearbyServerStation
 import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.application.usecase.station.BuildStationNavigationQueryUseCase
@@ -157,6 +158,7 @@ class StationsViewModel @Inject constructor(
      * resolves to honest guest ("") and never to another account.
      */
     private val sessionStore: AuthSessionStore? = null,
+    private val driverEngagement: DriverEngagementStore? = null,
 ) : ViewModel() {
 
     private val savedStateHandleRef: SavedStateHandle = savedStateHandle
@@ -885,6 +887,7 @@ class StationsViewModel @Inject constructor(
                             anpMoreError = null,
                         )
                     }
+                    if (mapped.isNotEmpty()) driverEngagement?.recordStationVisit()
                 }
             }
         }.onFailure { error ->

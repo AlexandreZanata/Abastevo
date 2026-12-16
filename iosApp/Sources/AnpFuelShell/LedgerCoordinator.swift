@@ -16,7 +16,9 @@ public final class LedgerCoordinator: ObservableObject {
     @Published public private(set) var isPulling = false
     @Published public private(set) var isWorking = false
     @Published public private(set) var notice: String?
-    @Published public private(set) var lastPullReport: LedgerPullReport?
+    @Published public private(set) var restorePreview: LedgerRestorePreview?
+    private var restoreTask: Task<Void, Never>?
+    private var restoreToken: UUID?
 
     private weak var host: AppStateViewModel?
     private let sessions: SignedSessionSource
@@ -51,6 +53,7 @@ public final class LedgerCoordinator: ObservableObject {
     /// Loads the state of the current account and origin; migrates first-ledger refuels once.
     public func refresh() {
         guard let host else { return }
+        if let preview = restorePreview, preview.owner != host.accountDataExportScope { cancelRestore() }
         if !migrated {
             migrated = true
             let resolved = LedgerLegacyMigration.resolveFuels(host.snapshot.ledgerEntries, vehicles: host.snapshot.vehicles)
@@ -66,11 +69,14 @@ public final class LedgerCoordinator: ObservableObject {
         }
     }
 
-    private func save(_ state: LedgerSyncState) {
-        store.save(state)
-        if currentScope == state.scope {
-            syncState = state
+    @discardableResult
+    private func save(_ state: LedgerSyncState) -> Bool {
+        guard store.save(state) else {
+            notice = String(localized: "ledger.scope.write_failed")
+            return false
         }
+        if currentScope == state.scope { syncState = state }
+        return true
     }
 
     private func mutate(_ change: (LedgerSyncState) -> LedgerSyncState) {
@@ -79,7 +85,9 @@ public final class LedgerCoordinator: ObservableObject {
     }
 
     public func status(of record: LedgerEntryRecord) -> LedgerRecordSyncStatus {
-        return LedgerSyncEngine.status(of: record, in: syncState)
+        let status = LedgerSyncEngine.status(of: record, in: syncState)
+        if status == .pending, let dataset = record.dataset, !canResolve(dataset) { return .paused }
+        return status
     }
 
     public func dismissNotice() {
@@ -181,8 +189,17 @@ public final class LedgerCoordinator: ObservableObject {
     public func admissionForNewVehicle() -> VehicleAdmissionOutcome {
         guard let host else { return .premiumRequired }
         let scope = currentScope
+        let now = Self.nowMillis()
+        let session: PortableAuth.Session?
+        switch host.authFlow.rehydrate() {
+        case .active(let stored), .needsRefresh(let stored):
+            session = stored
+        case .pendingKeyAccount, .loggedOut:
+            session = nil
+        }
         let state: LedgerSyncState?
-        if let scope {
+        if let scope, !host.isAuthWorking, let session, session.accountId == scope.accountId,
+           !session.familyId.isEmpty, session.absoluteExpiresAt > now / 1000 {
             state = syncState?.scope == scope ? syncState : store.load(scope: scope)
         } else {
             state = nil
@@ -193,7 +210,7 @@ public final class LedgerCoordinator: ObservableObject {
             origin: host.snapshot.apiEnvironment.origin,
             observation: state?.premiumObservation,
             lease: state?.vehicleLease,
-            nowMillis: Self.nowMillis()
+            nowMillis: now
         )
     }
 
@@ -210,31 +227,34 @@ public final class LedgerCoordinator: ObservableObject {
         }
     }
 
-    /// Fresh server proof for admission and capability resume: reads the Premium status and records when it was seen.
     public func refreshPremiumProof() async {
-        guard let host, !host.isOfflineSimulation, let scope = currentScope else { return }
-        let premium = host.premiumStore
-        await premium.refresh()
-        guard currentScope == scope, premium.phase == .idle, let status = premium.status else { return }
-        let observation = PremiumCapabilityObservation(
-            accountId: scope.accountId,
-            origin: scope.origin,
-            observedAtMillis: Self.nowMillis(),
-            active: status.isPremiumActive,
-            capabilities: status.capabilities,
-            validUntilMillis: status.validUntil.flatMap { LedgerTime.parse($0) }
-        )
+        guard let host, !host.isOfflineSimulation, currentScope != nil else { return }
+        await host.premiumStore.refresh(withPlans: false)
+    }
+
+    /// Called synchronously for the exact owner of a verified status or receipt. A refusal clears the lease.
+    func applyPremiumStatus(_ status: PremiumStatusWire?, accountId: String, origin: String) {
+        guard let scope = currentScope, scope.accountId == accountId, scope.origin == origin else { return }
+        let now = Self.nowMillis()
+        let observation = status.map { fresh in
+            PremiumCapabilityObservation(
+                accountId: accountId, origin: origin, observedAtMillis: now,
+                active: fresh.isPremiumActive, capabilities: fresh.capabilities,
+                validUntilMillis: fresh.validUntil.flatMap { LedgerTime.parse($0) }
+                    ?? fresh.vehicleAccessEnd(observedAtMillis: now)
+            )
+        }
         mutate { state in
             var next = state
             next.premiumObservation = observation
-            next.vehicleLease = observation.vehicleLease()
-            if observation.grants("professional.write") && next.paidUploadsPaused {
+            next.vehicleLease = observation?.vehicleLease()
+            if observation?.grants("professional.write") == true && next.paidUploadsPaused {
                 next.paidUploadsPaused = false
                 next.pauseCode = nil
             }
             return next
         }
-        dispatchPending()
+        if observation != nil { dispatchPending() }
     }
 
     // MARK: - Sync
@@ -275,61 +295,132 @@ public final class LedgerCoordinator: ObservableObject {
         return ReadyClient(scope: scope, client: client)
     }
 
-    /// Explicit opt-in or opt-out. The server computes the consent mask; disabling stops this device at once.
-    public func setSyncEnabled(_ enabled: Bool) {
-        if !enabled {
-            mutate { LedgerSyncEngine.disableLocally($0) }
-            stopDispatch()
+    // MARK: - Device and dataset participation
+
+    var participation: LedgerParticipation {
+        host?.snapshot.ledgerParticipation ?? LedgerParticipation()
+    }
+
+    var uploadCountIfEnabled: Int {
+        guard var state = syncState, participation.deviceEnabled else { return 0 }
+        state.enabled = true
+        state.consentedDatasets = participation.datasets
+        let preview = LedgerSyncEngine.reconcile(state, records: records, nowMillis: Self.nowMillis())
+        return preview.commands.filter {
+            !$0.isDelete && $0.status == .pending && participation.datasets.contains($0.dataset)
+        }.count
+    }
+
+    func canResolve(_ dataset: LedgerDataset) -> Bool {
+        guard let state = syncState, state.scope == currentScope else { return false }
+        return participation.activeDatasets(in: state).contains(dataset)
+    }
+
+    @discardableResult
+    private func saveParticipation(_ choice: LedgerParticipation) -> Bool {
+        guard let host else { return false }
+        cancelRestore()
+        stopDispatch()
+        var snapshot = host.snapshot
+        snapshot.ledgerParticipation = choice
+        guard host.saveSelection(snapshot) else {
+            notice = String(localized: "ledger.scope.write_failed")
+            return false
         }
-        guard let ready = readyClient() else { return }
+        notice = nil
+        return true
+    }
+
+    func setDeviceEnabled(_ enabled: Bool) {
+        guard !isWorking else { return }
+        var choice = participation
+        choice.deviceEnabled = enabled
+        if saveParticipation(choice), enabled { dispatchPending() }
+    }
+
+    func setDatasetEnabled(_ dataset: LedgerDataset, enabled: Bool) {
+        guard !isWorking, let scope = currentScope else { return }
+        var choice = participation
+        choice.setDataset(dataset, enabled: enabled)
+        if enabled, store.load(scope: scope).enabled {
+            requestConsent([dataset], enabled: true, adopting: choice)
+        } else if saveParticipation(choice) {
+            dispatchPending()
+        }
+    }
+
+    /// Revocation takes effect here before the signed withdrawal, even while offline.
+    public func setSyncEnabled(_ enabled: Bool) {
+        guard !isWorking, let scope = currentScope else { return }
+        cancelRestore()
+        stopDispatch()
+        let requested = enabled ? participation.datasets : LedgerDataset.allCases
+        if !enabled {
+            guard save(LedgerSyncEngine.disableLocally(store.load(scope: scope))) else { return }
+        } else if requested.isEmpty {
+            // Participation with every dataset paused sends no request and grants no upload rights.
+            var state = store.load(scope: scope)
+            state.enabled = true
+            state.consentRevision = nil
+            state.consentedDatasets = []
+            notice = nil
+            save(state)
+            return
+        }
+        requestConsent(requested, enabled: enabled)
+    }
+
+    private func requestConsent(_ datasets: [LedgerDataset], enabled: Bool, adopting choice: LedgerParticipation? = nil) {
+        cancelRestore()
+        guard let ready = readyClient(), let owner = host?.accountDataExportScope else {
+            if !enabled { notice = String(localized: "ledger.sync.revoke_pending") }
+            if enabled, notice == nil { notice = String(localized: "ledger.sync.sign_in") }
+            return
+        }
         let scope = ready.scope
         let client = ready.client
+        let original = participation
         isWorking = true
         notice = nil
         Task { [weak self] in
+            guard let self else { return }
+            defer { self.isWorking = false }
             do {
-                let status = try await client.setConsent(
-                    accountId: scope.accountId,
-                    datasets: LedgerDataset.allCases,
-                    enabled: enabled
+                let status = try await client.setConsent(accountId: scope.accountId, datasets: datasets, enabled: enabled)
+                guard self.currentScope == scope, self.host?.accountDataExportScope == owner,
+                      self.participation == original else { return }
+                let previous = self.store.load(scope: scope)
+                guard choice == nil || previous.enabled else { return }
+                let next = LedgerSyncEngine.reconcile(
+                    LedgerSyncEngine.applyConsent(previous, status: status, enabled: enabled),
+                    records: self.records,
+                    nowMillis: Self.nowMillis()
                 )
-                guard let self else { return }
-                self.isWorking = false
-                guard self.currentScope == scope else { return }
-                let now = Self.nowMillis()
-                let entries = self.records
-                self.mutate { state in
-                    LedgerSyncEngine.reconcile(
-                        LedgerSyncEngine.applyConsent(state, status: status, enabled: enabled),
-                        records: entries,
-                        nowMillis: now
-                    )
-                }
+                // A local dataset stays off until both the signed grant and its metadata are durable.
+                guard self.save(next) else { return }
+                if let choice, !self.saveParticipation(choice) { return }
                 self.notice = enabled
                     ? String(localized: "ledger.sync.enabled_notice")
                     : String(localized: "ledger.sync.disabled_notice")
                 if enabled { self.dispatchPending() }
             } catch {
-                guard let self else { return }
-                self.isWorking = false
-                self.notice = enabled
-                    ? Self.describe(error)
-                    : String(localized: "ledger.sync.revoke_pending")
+                guard self.currentScope == scope, self.host?.accountDataExportScope == owner else { return }
+                self.notice = enabled ? Self.describe(error) : String(localized: "ledger.sync.revoke_pending")
             }
         }
     }
 
     public func syncNow() {
-        mutate { LedgerSyncEngine.retryNow($0) }
+        mutate { LedgerSyncEngine.retryNow($0, participation: participation) }
         dispatchPending()
     }
 
     public func dispatchPending() {
-        guard dispatchTask == nil, let host, !host.isOfflineSimulation, let scope = currentScope,
+        guard dispatchTask == nil, let host, host.hasAcceptedTerms, !host.isOfflineSimulation, let scope = currentScope,
               let client = makeClient(for: scope) else {
             return
         }
-        guard LedgerSyncEngine.nextDispatchable(store.load(scope: scope), nowMillis: Self.nowMillis()) != nil else {
+        guard LedgerSyncEngine.nextDispatchable(store.load(scope: scope), nowMillis: Self.nowMillis(), participation: participation) != nil else {
             scheduleWake()
             return
         }
@@ -360,13 +451,14 @@ public final class LedgerCoordinator: ObservableObject {
             }
         }
         for _ in 0..<25 {
-            if Task.isCancelled || dispatchToken != token || currentScope != scope { break }
+            if Task.isCancelled || dispatchToken != token || currentScope != scope ||
+                host?.hasAcceptedTerms != true || host?.isOfflineSimulation != false { break }
             let state = store.load(scope: scope)
-            guard let command = LedgerSyncEngine.nextDispatchable(state, nowMillis: Self.nowMillis()) else { break }
+            guard let command = LedgerSyncEngine.nextDispatchable(state, nowMillis: Self.nowMillis(), participation: participation) else { break }
             let result = await LedgerSyncDispatcher.dispatch(command, scope: scope, gateway: client, nowMillis: Self.nowMillis())
             guard dispatchToken == token, currentScope == scope else { break }
             let fresh = store.load(scope: scope)
-            save(LedgerSyncDispatcher.apply(result, to: fresh, records: records, nowMillis: Self.nowMillis()))
+            guard save(LedgerSyncDispatcher.apply(result, to: fresh, records: records, nowMillis: Self.nowMillis())) else { break }
             if case .some(.signInRequired) = result.failure { break }
             if case .some(.retry) = result.failure { break }
         }
@@ -375,7 +467,7 @@ public final class LedgerCoordinator: ObservableObject {
     private func scheduleWake() {
         wakeTask?.cancel()
         wakeTask = nil
-        guard let scope = currentScope, let wake = LedgerSyncEngine.nextWakeMillis(store.load(scope: scope)) else { return }
+        guard let scope = currentScope, let wake = LedgerSyncEngine.nextWakeMillis(store.load(scope: scope), participation: participation) else { return }
         let now = Self.nowMillis()
         let delayMillis = min(max(wake - now, 1_000), 300_000)
         wakeTask = Task { [weak self] in
@@ -385,102 +477,110 @@ public final class LedgerCoordinator: ObservableObject {
         }
     }
 
-    /// Paged download of the account's records (free, also after a lapse). Each page is merged and its
-    /// opaque cursor saved, so an interrupted pull continues within the server's cursor window.
-    public func pull() {
-        guard !isPulling, let ready = readyClient() else { return }
+    // MARK: - Assisted restore
+
+    public func previewRestore() {
+        beginRestore(nil)
+    }
+
+    public func confirmRestore() {
+        guard let preview = restorePreview else { return }
+        beginRestore(preview)
+    }
+
+    public func cancelRestore() {
+        restoreToken = nil
+        restoreTask?.cancel()
+        restoreTask = nil
+        restorePreview = nil
+        isPulling = false
+    }
+
+    private func beginRestore(_ preview: LedgerRestorePreview?) {
+        guard !isPulling, !isWorking, let ready = readyClient() else { return }
+        guard let host, host.hasAcceptedTerms, let owner = host.accountDataExportScope else {
+            cancelRestore()
+            notice = String(localized: "ledger.sync.sign_in")
+            return
+        }
+        let state = store.load(scope: ready.scope)
+        let choice = participation
+        guard state.consentRevision != nil, !choice.activeDatasets(in: state).isEmpty,
+              preview?.isValid(owner: owner, state: state, nowMillis: Self.nowMillis(), participation: choice) ?? true else {
+            cancelRestore()
+            notice = String(localized: "android.ledger_sync_stale")
+            return
+        }
+        let token = UUID()
+        restoreToken = token
         isPulling = true
         notice = nil
-        Task { [weak self] in
-            await self?.runPull(scope: ready.scope, client: ready.client)
+        restorePreview = nil
+        restoreTask = Task { [weak self] in
+            await self?.runRestore(preview, token: token, owner: owner, start: state, choice: choice, client: ready.client)
         }
     }
 
-    private func runPull(scope: LedgerSyncScope, client: LedgerSyncClient) async {
-        var report = LedgerPullReport()
+    private func restoreIsCurrent(
+        _ token: UUID, _ owner: AccountDataExportScope, _ start: LedgerSyncState, _ choice: LedgerParticipation
+    ) -> Bool {
+        guard restoreToken == token, participation == choice, currentScope == start.scope, host?.hasAcceptedTerms == true,
+              host?.accountDataExportScope == owner else { return false }
+        let state = store.load(scope: start.scope)
+        return state.enabled && state.consentRevision == start.consentRevision &&
+            state.consentedDatasets == start.consentedDatasets
+    }
+
+    private func runRestore(
+        _ preview: LedgerRestorePreview?, token: UUID, owner: AccountDataExportScope,
+        start: LedgerSyncState, choice: LedgerParticipation, client: LedgerSyncClient
+    ) async {
         defer {
-            isPulling = false
-            lastPullReport = report
-        }
-        for dataset in LedgerDataset.allCases {
-            var cursor = LedgerSyncEngine.resumableCursor(store.load(scope: scope), dataset: dataset, nowMillis: Self.nowMillis())
-            var seen = Set<String>()
-            var pages = 0
-            while true {
-                guard currentScope == scope, !Task.isCancelled else { return }
-                let page: LedgerRecordsPage
-                do {
-                    page = try await client.listRecords(
-                        accountId: scope.accountId,
-                        dataset: dataset,
-                        vehicleId: nil,
-                        limit: LedgerSyncEngine.pageLimit,
-                        cursor: cursor
-                    )
-                } catch {
-                    if cursor != nil, let transport = error as? SignedTransportError,
-                       case .refused(let status, _, _) = transport, status == 400 {
-                        // An expired cursor restarts this dataset from its first page; merging is idempotent.
-                        mutate { state in
-                            var next = state
-                            next.pullCursors[dataset.rawValue] = nil
-                            return next
-                        }
-                        cursor = nil
-                        seen.removeAll()
-                        continue
-                    }
-                    notice = Self.describe(error)
-                    return
-                }
-                guard currentScope == scope, let host else { return }
-                let now = Self.nowMillis()
-                let merged = LedgerSyncEngine.mergePage(
-                    store.load(scope: scope),
-                    records: host.snapshot.ledgerEntries,
-                    page: page.items,
-                    report: report,
-                    nowMillis: now
-                )
-                var nextState = merged.0
-                report = merged.2
-                if merged.1 != host.snapshot.ledgerEntries {
-                    host.snapshot.ledgerEntries = merged.1
-                    host.persist()
-                }
-                if let next = page.nextCursor {
-                    nextState.pullCursors[dataset.rawValue] = LedgerPullCursor(cursor: next, savedAtMillis: now)
-                } else {
-                    nextState.pullCursors[dataset.rawValue] = nil
-                }
-                save(nextState)
-                pages += 1
-                guard let next = page.nextCursor else { break }
-                if !seen.insert(next).inserted {
-                    notice = String(localized: "ledger.sync.repeated_page")
-                    return
-                }
-                if pages >= 50 {
-                    report.truncated = true
-                    break
-                }
-                cursor = next
+            if restoreToken == token {
+                restoreTask = nil
+                restoreToken = nil
+                isPulling = false
             }
         }
-        let now = Self.nowMillis()
-        let entries = records
-        mutate { state in
-            var next = state
-            next.lastPullAtMillis = now
-            return LedgerSyncEngine.reconcile(next, records: entries, nowMillis: now)
+        do {
+            let read = try await LedgerRestoreRead.fetch(
+                scope: start.scope, datasets: preview?.requiredDatasets ?? choice.activeDatasets(in: start), gateway: client
+            ) { [weak self] in
+                await self?.restoreIsCurrent(token, owner, start, choice) == true
+            }
+            try Task.checkCancellation()
+            guard restoreIsCurrent(token, owner, start, choice), let host else { throw LedgerRestoreError.stale }
+            let state = store.load(scope: start.scope)
+            let now = Self.nowMillis()
+            guard let preview else {
+                restorePreview = try LedgerRestorePreview(
+                    owner: owner, state: state, records: records, read: read, nowMillis: now, participation: choice
+                )
+                return
+            }
+            // The checked journal and the snapshot share one commit ID. Publish only after the decision.
+            let result = try preview.confirm(owner: owner, state: state, records: records, read: read, nowMillis: now, participation: choice)
+            var snapshot = host.snapshot
+            snapshot.ledgerEntries = result.records
+            host.snapshot = try store.commitRestore(result.state, replacing: state, snapshot: snapshot)
+            syncState = result.state
+            notice = preview.unreadable > 0
+                ? String(localized: "android.ledger_sync_partial")
+                : String(localized: "android.ledger_sync_restored")
+        } catch {
+            guard restoreToken == token, !Task.isCancelled, host?.accountDataExportScope == owner else { return }
+            switch error {
+            case LedgerRestoreError.stale: notice = String(localized: "android.ledger_sync_stale")
+            case LedgerRestoreError.persistence: notice = String(localized: "android.ledger_sync_error")
+            default: notice = Self.describe(error)
+            }
         }
-        dispatchPending()
     }
 
     // MARK: - Conflicts
 
     public func resolveConflict(_ conflict: LedgerConflict, choice: LedgerConflictChoice) {
-        guard let host, let scope = currentScope else { return }
+        guard canResolve(conflict.dataset), let host, let scope = currentScope else { return }
         let local = host.snapshot.ledgerEntries.first { $0.id == conflict.recordId && $0.dataset == conflict.dataset }
         let now = Self.nowMillis()
         switch LedgerSyncEngine.resolve(store.load(scope: scope), conflictKey: conflict.key, choice: choice, localRecord: local, nowMillis: now) {
@@ -508,7 +608,7 @@ public final class LedgerCoordinator: ObservableObject {
 
     /// Reads the server's current copy again (for example after an offline conflict).
     public func refreshConflictCurrent(_ conflict: LedgerConflict) {
-        guard let ready = readyClient() else { return }
+        guard canResolve(conflict.dataset), let ready = readyClient() else { return }
         let scope = ready.scope
         let client = ready.client
         let vehicleId = LedgerWire.decodePayload(json: conflict.proposedPayloadJson, dataset: conflict.dataset)?.vehicleId
@@ -523,7 +623,7 @@ public final class LedgerCoordinator: ObservableObject {
             )
             guard let self else { return }
             self.isWorking = false
-            guard self.currentScope == scope else { return }
+            guard self.currentScope == scope, self.canResolve(conflict.dataset) else { return }
             self.mutate { LedgerSyncEngine.updateConflictCurrent($0, conflictKey: conflict.key, current: current) }
             if current.state == .unknown {
                 self.notice = String(localized: "ledger.sync.read_failed")
@@ -535,6 +635,7 @@ public final class LedgerCoordinator: ObservableObject {
 
     /// Erases the account's ledger in the cloud (free). Local records stay on this device and are not uploaded again.
     public func eraseCloudLedger() {
+        cancelRestore()
         guard let ready = readyClient() else { return }
         let scope = ready.scope
         let client = ready.client
@@ -560,12 +661,12 @@ public final class LedgerCoordinator: ObservableObject {
 
     /// Logout and account deletion: this owner's queue, acknowledgements, cursors and lease leave the device.
     public func purgeOwnedData(accountId: String?) {
+        cancelRestore()
         stopDispatch()
         if let accountId {
             store.purge(accountId: accountId)
         }
         syncState = nil
-        lastPullReport = nil
         notice = nil
     }
 

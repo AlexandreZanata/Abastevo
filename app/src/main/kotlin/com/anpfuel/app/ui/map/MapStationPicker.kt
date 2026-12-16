@@ -33,6 +33,7 @@ internal fun MapStationPicker(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
     tag: String,
+    selectedUuid: String? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -50,7 +51,7 @@ internal fun MapStationPicker(
                     Icon(Icons.Default.Close, stringResource(R.string.action_dismiss))
                 }
             }
-            MapOverlayList(items, onSelect, Modifier.fillMaxWidth().weight(1f).testTag("map-picker-list"))
+            MapOverlayList(items, onSelect, Modifier.fillMaxWidth().weight(1f).testTag("map-picker-list"), selectedUuid)
         }
     }
 }

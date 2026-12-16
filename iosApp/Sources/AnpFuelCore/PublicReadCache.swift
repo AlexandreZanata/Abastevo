@@ -80,6 +80,7 @@ public struct CachedStationPrices: Codable, Equatable, Sendable {
 }
 
 public struct PublicReadCacheState: Codable, Equatable, Sendable {
+    fileprivate var summaries: [CachedCityPrices] = []
     public var directories: [CachedDirectory]
     public var communityFeeds: [CachedCommunityFeed]
     public var stationPrices: [CachedStationPrices]
@@ -91,6 +92,7 @@ public struct PublicReadCacheState: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
+        case summaries
         case directories
         case communityFeeds
         case stationPrices
@@ -98,6 +100,7 @@ public struct PublicReadCacheState: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        summaries = (try? values.decodeIfPresent([CachedCityPrices].self, forKey: .summaries)) ?? []
         directories = (try? values.decodeIfPresent([CachedDirectory].self, forKey: .directories)) ?? []
         communityFeeds = (try? values.decodeIfPresent([CachedCommunityFeed].self, forKey: .communityFeeds)) ?? []
         stationPrices = (try? values.decodeIfPresent([CachedStationPrices].self, forKey: .stationPrices)) ?? []
@@ -172,6 +175,10 @@ public final class PublicReadCache: @unchecked Sendable {
         }
     }
 
+    public func clearDirectories() {
+        mutate { $0.directories.removeAll() }
+    }
+
     public func clear() {
         lock.lock()
         defer { lock.unlock() }
@@ -225,6 +232,10 @@ private struct CommunityFeedItemsWire: Decodable {
         let expiresAt: String
         let confirmations: Int
         let contribution: CommunityContributionReference?
+        let ratingsAvg: Double?
+        let ratingsCount: Int?
+        let stationLegalName: String?
+        let stationAddress: [String: String?]?
     }
 
     let items: [Item]
@@ -234,6 +245,42 @@ private struct CommunityFeedItemsWire: Decodable {
     let sort: String?
     let generatedAt: String?
     let nextCursor: String?
+}
+
+/// When an open feed reads its first page again (Android `CommunityRefreshPolicy`): a minute after the last good read,
+/// later after each failure, and no more after five failures in a row until something else starts a read.
+public struct CommunityFeedRefresh: Equatable, Sendable {
+    static let staleAfter: TimeInterval = 60
+    static let firstRetry: TimeInterval = 15
+    static let longestRetry: TimeInterval = 300
+    static let maxFailures = 5
+
+    private(set) var lastRead: Date?
+    private(set) var lastAttempt: Date?
+    private(set) var failures = 0
+
+    public init() {}
+
+    public mutating func succeeded(at now: Date) {
+        lastRead = now
+        lastAttempt = now
+        failures = 0
+    }
+
+    public mutating func failed(at now: Date) {
+        lastAttempt = now
+        failures += 1
+    }
+
+    public func isDue(at now: Date) -> Bool {
+        guard failures < Self.maxFailures else { return false }
+        if failures > 0, let lastAttempt {
+            let wait = min(Self.longestRetry, Self.firstRetry * Double(1 << (failures - 1)))
+            return now.timeIntervalSince(lastAttempt) >= wait || now < lastAttempt
+        }
+        guard let lastRead else { return true }
+        return now.timeIntervalSince(lastRead) >= Self.staleAfter || now < lastRead
+    }
 }
 
 public struct CommunityFeedPage: Equatable, Sendable {
@@ -259,7 +306,7 @@ public extension AbastevoHttpClient {
         sort: FeedSortOrder,
         after cursor: String? = nil
     ) async throws -> CommunityFeedPage {
-        let sortWire = sort == .cheapest ? "cheapest" : "recent"
+        let sortWire = sort.wireCode
         var query = [
             URLQueryItem(name: "state", value: state.rawValue),
             URLQueryItem(name: "municipality_code", value: municipalityCode),
@@ -302,7 +349,8 @@ public extension AbastevoHttpClient {
         let items = try page.items.map { row in
             guard UUID(uuidString: row.stationId) != nil, row.source == "COMMUNITY", row.currency == "BRL",
                   row.fuelProduct == fuel.wireCode, row.unit == fuel.unitWire, row.amountMilliBrl > 0,
-                  row.confirmations >= 0, let condition = PriceConditionKind(rawValue: row.condition),
+                  row.confirmations >= 0, (row.ratingsCount ?? 0) >= 0, row.ratingsAvg.map({ (1...5).contains($0) }) ?? true,
+                  (row.ratingsAvg == nil) == ((row.ratingsCount ?? 0) == 0), let condition = PriceConditionKind(rawValue: row.condition),
                   row.contribution.map({ $0.isValid && condition == .standard }) ?? true,
                   let updatedAt = readIsoDate(row.updatedAt), let expiresAt = readIsoDate(row.expiresAt),
                   generatedAt.map({ updatedAt <= $0 }) ?? true else {
@@ -323,7 +371,13 @@ public extension AbastevoHttpClient {
                 observedAtLabel: row.updatedAt,
                 observedEpochSeconds: Int64(updatedAt.timeIntervalSince1970),
                 hasPhotoEvidence: false,
-                contribution: row.contribution
+                contribution: row.contribution,
+                ratingsAverage: row.ratingsAvg,
+                ratingsCount: row.ratingsAvg == nil ? nil : row.ratingsCount,
+                stationLegalName: StationDossier.secondaryLegalName(row.stationLegalName, displayName: row.stationName),
+                stationAddress: row.stationAddress.map {
+                    StationDossierAddress.line($0.compactMapValues { $0 }, state: state)
+                }
             )
             return CachedCommunityItem(observation: observation, expiresAtEpochSeconds: Int64(expiresAt.timeIntervalSince1970))
         }
@@ -332,5 +386,139 @@ public extension AbastevoHttpClient {
 
     private static func isCommunityFeedCursor(_ cursor: String) -> Bool {
         !cursor.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && cursor.utf8.count <= 4_096
+    }
+}
+
+/// The selector changes presentation only. Official surveys can omit their bounds.
+public enum ExplorePriceMetric: CaseIterable, Hashable, Sendable {
+    case average, minimum, maximum
+
+    public func featured(average: Int64?, minimum: Int64?, maximum: Int64?) -> Int64? {
+        switch self {
+        case .average: return average
+        case .minimum: return minimum ?? average
+        case .maximum: return maximum ?? average
+        }
+    }
+}
+
+public struct CommunityCityPrices: Codable, Equatable, Sendable {
+    public struct Counts: Codable, Equatable, Sendable {
+        let total: Int64
+        let minimumPrice: Int64
+        let maximumPrice: Int64
+    }
+
+    public struct Row: Codable, Equatable, Sendable {
+        public let product: FuelProduct
+        let average: Int64
+        let minimum: Int64
+        let maximum: Int64
+        public let stationCount: Int
+        public let updatedAt: Date
+        public let expiresAt: Date
+        let counts: Counts?
+
+        public func featured(_ metric: ExplorePriceMetric) -> Int64 {
+            metric.featured(average: average, minimum: minimum, maximum: maximum) ?? average
+        }
+
+        public func confirmations(_ metric: ExplorePriceMetric) -> Int64? {
+            metric.featured(average: counts?.total, minimum: counts?.minimumPrice, maximum: counts?.maximumPrice)
+        }
+
+        fileprivate func valid(at generation: Date) -> Bool {
+            guard minimum >= 1, maximum <= 1_000_000, minimum <= average, average <= maximum,
+                  stationCount > 0, stationCount <= Int32.max, updatedAt <= generation, generation < expiresAt else {
+                return false
+            }
+            guard let counts else { return true }
+            return counts.minimumPrice >= 0 && counts.minimumPrice <= counts.total &&
+                counts.maximumPrice >= 0 && counts.maximumPrice <= counts.total
+        }
+    }
+
+    public let state: BrazilianState
+    public let code: String
+    public let generatedAt: Date
+    public let items: [Row]
+
+    fileprivate var valid: Bool {
+        items.count <= FuelProduct.allCases.count && Set(items.map(\.product)).count == items.count &&
+            items.allSatisfy { $0.valid(at: generatedAt) }
+    }
+
+    public func live(at now: Date) -> [Row] {
+        items.filter { $0.expiresAt > now }
+    }
+}
+
+private struct CachedCityPrices: Codable, Equatable, Sendable {
+    let origin: String
+    let page: CommunityCityPrices
+}
+
+public extension PublicReadCache {
+    func summary(origin: String, state: BrazilianState, code: String) -> CommunityCityPrices? {
+        read().summaries.first {
+            $0.origin == origin && $0.page.state == state && $0.page.code == code && $0.page.valid
+        }?.page
+    }
+
+    func saveSummary(_ page: CommunityCityPrices, origin: String) {
+        guard page.valid else { return }
+        mutate { cache in
+            cache.summaries.removeAll {
+                $0.origin == origin && $0.page.state == page.state && $0.page.code == page.code
+            }
+            cache.summaries.insert(CachedCityPrices(origin: origin, page: page), at: 0)
+            cache.summaries = Array(cache.summaries.prefix(Self.maxDirectories))
+        }
+    }
+}
+
+private struct CityPricesWire: Decodable {
+    struct Row: Decodable {
+        let source, currency, condition, fuelProduct, unit, updatedAt, expiresAt: String
+        let averageMilliBrl, minimumMilliBrl, maximumMilliBrl: Int64
+        let stationCount: Int
+        let confirmationCounts: CommunityCityPrices.Counts?
+    }
+    let state, municipalityCode, generatedAt: String
+    let refreshAfterSeconds: Int
+    let items: [Row]
+}
+
+public extension AbastevoHttpClient {
+    func fetchCommunitySummary(city: Municipality) async throws -> CommunityCityPrices {
+        let data = try await publicRead(path: "/v1/community/summary", query: [
+            URLQueryItem(name: "state", value: city.state.rawValue),
+            URLQueryItem(name: "municipality_code", value: city.ibgeCode)
+        ], maxBytes: 256 * 1024)
+        return try Self.decodeCommunitySummary(data, state: city.state, code: city.ibgeCode)
+    }
+
+    static func decodeCommunitySummary(_ data: Data, state: BrazilianState, code: String) throws -> CommunityCityPrices {
+        guard data.count <= 256 * 1024 else { throw HttpClientError.oversizedResponse }
+        let page = try publicDecoder().decode(CityPricesWire.self, from: data)
+        guard page.state == state.rawValue, page.municipalityCode == code,
+              let generated = readIsoDate(page.generatedAt), (0...3600).contains(page.refreshAfterSeconds),
+              page.items.count <= FuelProduct.allCases.count else { throw HttpClientError.invalidJson }
+        let rows = try page.items.map { row -> CommunityCityPrices.Row in
+            guard row.source == "COMMUNITY", row.currency == "BRL", row.condition == "STANDARD",
+                  let product = FuelProduct.fromWireCode(row.fuelProduct), row.unit == product.unitWire,
+                  let updated = readIsoDate(row.updatedAt), let expires = readIsoDate(row.expiresAt) else {
+                throw HttpClientError.invalidJson
+            }
+            return CommunityCityPrices.Row(
+                product: product, average: row.averageMilliBrl, minimum: row.minimumMilliBrl,
+                maximum: row.maximumMilliBrl, stationCount: row.stationCount,
+                updatedAt: updated, expiresAt: expires, counts: row.confirmationCounts
+            )
+        }
+        let ordered = FuelProduct.allCases.compactMap { fuel in rows.first { $0.product == fuel } }
+        let result = CommunityCityPrices(state: state, code: code, generatedAt: generated, items: ordered)
+        guard ordered.count == rows.count, result.valid else { throw HttpClientError.invalidJson }
+        return result
     }
 }

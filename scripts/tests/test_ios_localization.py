@@ -36,6 +36,14 @@ VIEW_TEXT_CALLS = {
     "accessibilityValue",
     "alert",
     "confirmationDialog",
+    "pageTitle",
+    "PageSection",
+    "PageNotice",
+    "NoticeRow",
+    "CardPicker",
+    "ChipPicker",
+    "FormField",
+    "GroupTitle",
 }
 # A file and literal may be added only when that text is intentionally identical
 # in every locale, with the reason alongside the entry.
@@ -267,6 +275,8 @@ class IosLocalizationTests(unittest.TestCase):
             "AnpFuel": ["InfoPlist.xcstrings", "Localizable.xcstrings"],
             "AnpFuelCore": ["Resources/Localizable.xcstrings"],
             "AnpFuelCoreTests": [],
+            # The UI tests find controls by the app's own translated copy.
+            "AnpFuelUITests": ["Localizable.xcstrings"],
         }
         self.assertEqual(set(targets), set(expected))
         for target, expected_paths in expected.items():

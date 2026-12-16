@@ -8,37 +8,37 @@ struct StationDirectorySourcesCard: View {
     var body: some View {
         EnergiaCard {
             Text(String(localized: "station.dossier.registry_title"))
-                .font(.headline)
+                .font(.titleMedium)
                 .accessibilityAddTraits(.isHeader)
 
             if let cnpj = BrazilianCNPJ.normalized(dossier.station.cnpj) {
                 Text(String(localized: "station.price.tax_id", defaultValue: "CNPJ: \(cnpj)"))
-                    .font(.subheadline)
+                    .font(.bodyMedium)
             }
             if let legalName = dossier.secondaryLegalName {
                 Text(String(localized: "station.dossier.legal_name", defaultValue: "Legal name: \(legalName)"))
-                    .font(.subheadline)
+                    .font(.bodyMedium)
             }
             if let source = dossier.addressSource {
                 Text(String(localized: "station.dossier.address_source", defaultValue: "Address source: \(addressSourceLabel(source))"))
-                    .font(.caption)
+                    .font(.bodySmall)
                 if source.isApproximate && !dossier.station.address.isEmpty {
                     Text(String(localized: "android.server_station_approximate_address"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
             }
             if let official = dossier.officialAnchor {
                 SourceTrustBadge(isOfficial: true, label: String(localized: "station.dossier.official_registry"))
-                Text(registrySourceLabel(official.source)).font(.subheadline)
+                Text(registrySourceLabel(official.source)).font(.bodyMedium)
                 if let date = official.finishedDate {
                     Text(String(localized: "station.dossier.registry_as_of", defaultValue: "Registry snapshot: \(date.formatted(date: .abbreviated, time: .omitted))"))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
             } else {
                 Text(String(localized: "station.dossier.registry_unknown"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             }
         }
@@ -74,29 +74,29 @@ struct StationDossierPricesCard: View {
     private var fuel: FuelProduct { viewModel.snapshot.selectedFuel }
 
     var body: some View {
-        EnergiaCard {
-            Picker(String(localized: "android.vehicle_fuel_product_label"), selection: Binding(
-                get: { fuel }, set: { viewModel.selectFuel($0) }
-            )) {
+        VStack(alignment: .leading, spacing: 12) {
+            FlowRow {
                 ForEach(FuelProduct.allCases) { product in
-                    Text(product.localizedName).tag(product)
+                    PillButton(title: product.localizedName, fuel: product, selected: product == fuel) { viewModel.selectFuel(product) }
                 }
             }
-
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                SourceTrustBadge(isOfficial: false, label: String(localized: "android.home_source_community"))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(String(localized: "android.vehicle_fuel_product_label"))
+            EnergiaCard {
+                Text(String(localized: "android.community_section_title"))
+                    .font(.titleLarge)
+                    .accessibilityAddTraits(.isHeader)
                 communityContent
+                Text(String(localized: "android.community_confidence_note"))
+                    .font(.bodySmall)
+                    .foregroundStyle(.secondary)
             }
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                SourceTrustBadge(isOfficial: true, label: String(localized: "android.station_detail_anp_title"))
+            EnergiaCard {
+                Text(String(localized: "android.station_detail_anp_title"))
+                    .font(.titleLarge)
+                    .accessibilityAddTraits(.isHeader)
                 officialContent
             }
-
-            Text(String(localized: "android.community_confidence_note"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
         .task(id: dossier.community[fuel]?.expiryDate) {
             clock = .now
@@ -116,15 +116,15 @@ struct StationDossierPricesCard: View {
             if price.availability == .disputed {
                 Text(String(localized: "station.dossier.community_disputed"))
             } else if let amount = price.amount(at: max(clock, .now)) {
-                Text(AbastevoTheme.formatBrlMilli(amount)).font(.headline)
-                Text(unitLabel).font(.caption)
+                Text(AbastevoTheme.formatBrlMilli(amount)).font(.headlineMedium)
+                Text(unitLabel).font(.bodySmall)
                 Text(String(localized: "station.dossier.community_support", defaultValue: "Independent supporters: \(price.independentSupporters.formatted())"))
-                    .font(.caption)
+                    .font(.bodySmall)
                 Text(String(localized: "station.price.confirmations_short", defaultValue: "Confirmations: \(price.confirmationCount.formatted())"))
-                    .font(.caption)
+                    .font(.bodySmall)
                 if let received = price.receivedDate {
                     Text(received.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption)
+                        .font(.bodySmall)
                         .foregroundStyle(.secondary)
                 }
             } else if price.freshness == "STALE" || price.expiryDate.map({ $0 <= max(clock, .now) }) == true {
@@ -133,13 +133,13 @@ struct StationDossierPricesCard: View {
                 Text(String(localized: "android.station_page_community_empty"))
             }
         } else if let observation = dossier.feedFallback(for: fuel, on: viewModel) {
-            Text(AbastevoTheme.formatBrlMilli(observation.amountMilli)).font(.headline)
-            Text(observation.condition.localizedLabel).font(.caption)
+            Text(AbastevoTheme.formatBrlMilli(observation.amountMilli)).font(.headlineMedium)
+            Text(observation.condition.localizedLabel).font(.bodySmall)
             Text(String(localized: "station.price.confirmations_short", defaultValue: "Confirmations: \(observation.confirmations.formatted())"))
-                .font(.caption)
+                .font(.bodySmall)
         } else if dossier.priceState == .unavailable {
             Text(String(localized: "android.community_unavailable_retry"))
-            Button(String(localized: "android.feed_retry"), action: retry)
+            Button(String(localized: "android.feed_retry"), action: retry).buttonStyle(.abastevoText)
         } else {
             Text(String(localized: "android.station_page_community_empty"))
         }
@@ -149,10 +149,10 @@ struct StationDossierPricesCard: View {
     private var officialContent: some View {
         if let read = dossier.officialRead {
             if let row = read.prices.first(where: { $0.product == fuel }) {
-                Text(AbastevoTheme.formatBrlMilli(row.amountMilli)).font(.headline)
-                Text(unitLabel).font(.caption)
+                Text(AbastevoTheme.formatBrlMilli(row.amountMilli)).font(.headlineMedium)
+                Text(unitLabel).font(.bodySmall)
                 Text(String(localized: "station.prices.official_period", defaultValue: "ANP collection: \(AnpWeekText.day(row.collectedOn)) · survey: \(AnpWeekText.range(startIso: row.surveyStart, endIso: row.surveyEnd))"))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.secondary)
             } else {
                 Text(String(localized: "station.prices.official_empty"))
@@ -161,10 +161,10 @@ struct StationDossierPricesCard: View {
             case .live:
                 EmptyView()
             case .cached(let savedAt):
-                Text(viewModel.cachedLabel(savedAt)).font(.caption).foregroundStyle(.orange)
+                Text(viewModel.cachedLabel(savedAt)).font(.bodySmall).foregroundStyle(.orange)
             case .anpDownload(let week):
                 Text(String(localized: "station.prices.official_cached", defaultValue: "Offline: ANP prices for downloaded week \(AnpWeekText.range(week)), matched by CNPJ."))
-                    .font(.caption)
+                    .font(.bodySmall)
                     .foregroundStyle(.orange)
             }
         } else if dossier.priceState == .loading {
@@ -183,8 +183,71 @@ struct StationDossierPricesCard: View {
     }
 }
 
+/// "Do you manage this station?" on the brand navy, and the guide it opens (Android `StationOwnerCard`).
+struct StationOwnerCard: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var showsGuide = false
+
+    private static let navy = Color(red: 0.043, green: 0.094, blue: 0.286)
+    private static let navyLifted = Color(red: 0.129, green: 0.2, blue: 0.502)
+    private static let muted = Color(red: 0.827, green: 0.855, blue: 0.941)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            AbIcon("business", size: 22)
+                .foregroundStyle(Self.navy)
+                .padding(11)
+                .background(.white, in: Circle())
+            Text(String(localized: "android.station_page_owner_title"))
+                .font(.titleLarge)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.station_page_owner_copy"))
+                .font(.bodyMedium)
+                .foregroundStyle(Self.muted)
+            Button { showsGuide = true } label: {
+                Text(String(localized: "android.station_page_owner_action")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.abastevoOnHero)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(24)
+        .background(scheme == .dark ? Self.navyLifted : Self.navy, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .sheet(isPresented: $showsGuide) { StationOwnerGuide() }
+    }
+}
+
+private struct StationOwnerGuide: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        NavigationStack {
+            CardPage(spacing: 16) {
+                Text(String(localized: "android.station_page_guide_intro"))
+                Text(String(localized: "android.station_page_guide_account"))
+                Text(String(localized: "android.station_page_guide_authority"))
+                Text(String(localized: "android.station_page_guide_review"))
+                Text(String(localized: "android.station_page_guide_beta"))
+                Text(String(localized: "android.station_profile_representation_note"))
+                    .font(.bodySmall)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+            }
+            .font(.bodyMedium)
+            .rootPageTitle(String(localized: "android.station_page_guide_title"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    PageBackButton { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 @MainActor
 struct StationLinkedPlacesCard: View {
+    let app: AppStateViewModel
     @ObservedObject var evCatalog: EvCatalogModel
     let stationId: String
     @State private var selectedPlace: ChargingPlace?
@@ -196,7 +259,7 @@ struct StationLinkedPlacesCard: View {
         if !places.isEmpty {
             EnergiaCard {
                 Text(String(localized: "android.station_linked_chargers"))
-                    .font(.headline)
+                    .font(.titleMedium)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(places) { place in
                     Button {
@@ -205,10 +268,11 @@ struct StationLinkedPlacesCard: View {
                         Label(place.name.isEmpty ? String(localized: "android.charging_place_unnamed") : place.name,
                               systemImage: "bolt.car")
                     }
+                    .buttonStyle(.abastevoText)
                 }
             }
             .sheet(item: $selectedPlace) { place in
-                EvPlaceDetailSheet(place: place, snapshot: evCatalog.snapshot)
+                EvPlaceDetailSheet(app: app, place: place, snapshot: evCatalog.snapshot)
             }
         }
     }

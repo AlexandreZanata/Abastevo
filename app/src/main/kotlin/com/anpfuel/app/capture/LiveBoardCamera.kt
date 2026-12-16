@@ -1,6 +1,7 @@
 package com.anpfuel.app.capture
 
 import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Size
@@ -47,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,11 +60,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as GeometrySize
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -72,8 +77,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.app.ui.theme.DarkColorScheme
@@ -85,6 +93,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.pow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -106,20 +115,28 @@ private const val ZOOM_STEP_MILLIS = 30L
 // The analyzer hands the frame's own Image to the recognizer and closes it when the reading ends.
 @androidx.annotation.OptIn(markerClass = [ExperimentalGetImage::class])
 @Composable
-internal fun LiveBoardCamera(photo: Uri, onDone: (Boolean) -> Unit, onUnavailable: () -> Unit) {
+internal fun LiveBoardCamera(
+    photo: Uri,
+    onDone: (Boolean) -> Unit,
+    onUnavailable: () -> Unit,
+    beforeShot: suspend () -> Boolean = { true },
+    shotError: String? = null,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val checkShot by rememberUpdatedState(beforeShot)
     val done by rememberUpdatedState(onDone)
     val unavailable by rememberUpdatedState(onUnavailable)
     var board by remember { mutableStateOf<LiveBoardZoom.Board?>(null) }
     var zoom by remember { mutableStateOf<LiveBoardZoom.State?>(null) }
-    var shownRatio by remember { mutableStateOf(1f) }
+    var shownRatio by remember { mutableFloatStateOf(1f) }
     var manual by remember { mutableStateOf(false) }
     var streaming by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val busy = remember { AtomicBoolean(false) }
+    val session = remember { AtomicLong(0L) }
     // Exactly one outcome per camera session: a photo, a cancel or the hand-over to the system camera.
     val finished = remember { AtomicBoolean(false) }
     fun finish(written: Boolean) { if (finished.compareAndSet(false, true)) done(written) }
@@ -161,9 +178,9 @@ internal fun LiveBoardCamera(photo: Uri, onDone: (Boolean) -> Unit, onUnavailabl
     fun onBoard(found: LiveBoardZoom.Board?, readAt: Long) {
         if (finished.get() || capturing || readAt < settledAt.get()) return
         board = found
-        val current = zoom ?: return
         if (manual) return
         val range = controller.zoomState.value ?: return
+        val current = zoom?.copy(ratio = range.zoomRatio.toDouble()) ?: return
         val next = LiveBoardZoom.next(current, found, range.minZoomRatio.toDouble(), range.maxZoomRatio.toDouble())
         zoom = next
         if (next.ratio == current.ratio) return
@@ -186,19 +203,41 @@ internal fun LiveBoardCamera(photo: Uri, onDone: (Boolean) -> Unit, onUnavailabl
     }
 
     DisposableEffect(lifecycleOwner) {
-        val locator = MlKitLiveBoardLocator.open()
+        val locator = runCatching { MlKitLiveBoardLocator.open() }.getOrNull()
         val analysis = Executors.newSingleThreadExecutor()
         val main = ContextCompat.getMainExecutor(context)
         controller.setImageAnalysisAnalyzer(analysis) { proxy ->
-            val image = proxy.image
-            if (image == null || busy.get()) { proxy.close(); return@setImageAnalysisAnalyzer }
             val readAt = SystemClock.elapsedRealtime()
-            // The analyzer keeps only the latest frame: until this one is closed, newer ones are dropped.
-            locator.locate(image, proxy.imageInfo.rotationDegrees) { found ->
+            val generation = session.get()
+            val image = proxy.image
+            // Drop frames before recognition during shutter checks and lens motion.
+            if (locator == null || image == null || busy.get() || readAt < settledAt.get()) {
                 proxy.close()
-                main.execute { onBoard(found, readAt) }
+                return@setImageAnalysisAnalyzer
+            }
+            val rotation = proxy.imageInfo.rotationDegrees
+            val rect = proxy.cropRect
+            val crop = LiveBoardZoom.Board(
+                rect.left.toDouble() / proxy.width, rect.top.toDouble() / proxy.height,
+                rect.right.toDouble() / proxy.width, rect.bottom.toDouble() / proxy.height,
+            ).rotated(rotation)
+            locator.locate(image, rotation) { found ->
+                proxy.close()
+                main.execute {
+                    if (generation == session.get()) onBoard(found?.inViewport(crop), readAt)
+                }
             }
         }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_RESUME) {
+                // An old frame or a delayed admission must never act on a newly resumed preview.
+                session.incrementAndGet()
+                zoomJob?.cancel()
+                zoom = controller.zoomState.value?.let { LiveBoardZoom.State(it.zoomRatio.toDouble()) }
+                board = null
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
         val zoomObserver = Observer<androidx.camera.core.ZoomState> { state ->
             shownRatio = state.zoomRatio
             if (zoom == null) zoom = LiveBoardZoom.State(state.zoomRatio.toDouble())
@@ -219,44 +258,77 @@ internal fun LiveBoardCamera(photo: Uri, onDone: (Boolean) -> Unit, onUnavailabl
             finished.set(true)
             busy.set(true)
             zoomJob?.cancel()
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             controller.zoomState.removeObserver(zoomObserver)
             previewView.previewStreamState.removeObserver(streamObserver)
             controller.clearImageAnalysisAnalyzer()
             controller.unbind()
             analysis.shutdown()
-            locator.close()
+            locator?.close()
         }
     }
-    LaunchedEffect(Unit) {
-        delay(START_TIMEOUT_MILLIS)
-        if (!streaming) handOver()
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(START_TIMEOUT_MILLIS)
+            if (!streaming && !capturing) handOver()
+        }
+    }
+
+    fun retryShot() {
+        capturing = false
+        busy.set(false)
+        failed = true
     }
 
     fun shoot() {
-        if (capturing || !streaming) return
+        if (capturing || !streaming || finished.get()) return
         capturing = true
         failed = false
         busy.set(true)
         zoomJob?.cancel()
-        val stream: OutputStream? = runCatching { context.contentResolver.openOutputStream(photo) }.getOrNull()
-        if (stream == null) { capturing = false; busy.set(false); failed = true; return }
-        controller.takePicture(
-            ImageCapture.OutputFileOptions.Builder(stream).build(),
-            ContextCompat.getMainExecutor(context),
-            object : ImageCapture.OnImageSavedCallback {
-                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    runCatching { stream.close() }
-                    finish(true)
-                }
+        val generation = session.get()
+        scope.launch {
+            val admitted = try {
+                checkShot()
+            } catch (cancelled: CancellationException) {
+                retryShot()
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (finished.get()) return@launch
+            if (!admitted || generation != session.get() || !streaming ||
+                !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            ) {
+                retryShot()
+                return@launch
+            }
+            val stream: OutputStream? = runCatching { context.contentResolver.openOutputStream(photo) }.getOrNull()
+            if (stream == null) {
+                retryShot()
+                return@launch
+            }
+            try {
+                controller.takePicture(
+                    ImageCapture.OutputFileOptions.Builder(stream).build(),
+                    ContextCompat.getMainExecutor(context),
+                    object : ImageCapture.OnImageSavedCallback {
+                        override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                            runCatching { stream.close() }
+                            finish(true)
+                        }
 
-                override fun onError(exception: ImageCaptureException) {
-                    runCatching { stream.close() }
-                    capturing = false
-                    busy.set(false)
-                    failed = true
-                }
-            },
-        )
+                        override fun onError(exception: ImageCaptureException) {
+                            runCatching { stream.close() }
+                            retryShot()
+                        }
+                    },
+                )
+            } catch (_: Exception) {
+                runCatching { stream.close() }
+                retryShot()
+            }
+        }
     }
 
     // The dialog window is not given the system bar insets: measure them in the activity's window.
@@ -271,7 +343,8 @@ internal fun LiveBoardCamera(photo: Uri, onDone: (Boolean) -> Unit, onUnavailabl
         MaterialTheme(colorScheme = DarkColorScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
             val colors = MaterialTheme.colorScheme
             Box(Modifier.fillMaxSize().background(colors.background)) {
-                Box(Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(3f / 4f)) {
+                val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                Box(Modifier.align(Alignment.Center).aspectRatio(if (landscape) 4f / 3f else 3f / 4f)) {
                     AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
                     BoardOverlay(if (streaming) board else null, Modifier.fillMaxSize())
                 }
@@ -300,14 +373,13 @@ internal fun LiveBoardCamera(photo: Uri, onDone: (Boolean) -> Unit, onUnavailabl
                 ) {
                     val found = streaming && board != null
                     CameraPill(
-                        text = stringResource(
-                            when {
-                                failed -> R.string.capture_live_failed
-                                found -> R.string.capture_live_found
-                                else -> R.string.capture_live_point
-                            },
-                        ),
+                        text = when {
+                            failed -> shotError ?: stringResource(R.string.capture_live_failed)
+                            found -> stringResource(R.string.capture_live_found)
+                            else -> stringResource(R.string.capture_live_point)
+                        },
                         accent = found && !failed,
+                        modifier = if (failed) Modifier.semantics { liveRegion = LiveRegionMode.Assertive } else Modifier,
                     )
                     Shutter(enabled = streaming && !capturing, capturing = capturing, onClick = ::shoot)
                 }
@@ -324,9 +396,9 @@ private fun LiveBoardZoom.Board.zoomedBy(factor: Double): LiveBoardZoom.Board? {
 }
 
 @Composable
-private fun CameraPill(text: String, accent: Boolean) {
+private fun CameraPill(text: String, accent: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(shape = CircleShape, color = if (accent) colors.secondaryContainer else colors.surfaceContainerHigh) {
+    Surface(modifier = modifier, shape = MaterialTheme.shapes.extraLarge, color = if (accent) colors.secondaryContainer else colors.surfaceContainerHigh) {
         Text(
             text,
             modifier = Modifier.padding(horizontal = AbastevoSpacing.lg, vertical = AbastevoSpacing.sm),

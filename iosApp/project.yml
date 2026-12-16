@@ -39,6 +39,24 @@ targets:
       - path: App/PrivacyInfo.xcprivacy
       - path: App/InfoPlist.xcstrings
         buildPhase: resources
+      - path: ../app/src/main/res/font/manrope_medium.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/manrope_semibold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/manrope_bold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/manrope_extrabold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/source_sans_3_regular.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/source_sans_3_semibold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/source_sans_3_bold.ttf
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/OFL-Manrope.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/OFL-Source-Sans-3.txt
+        buildPhase: resources
       - path: ../data/src/main/assets/ibge_municipalities.json
         buildPhase: resources
     dependencies:
@@ -50,6 +68,7 @@ targets:
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/AnpFuel.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
   AnpFuelCoreTests:
     type: bundle.unit-test
@@ -194,11 +213,17 @@ targets:
         buildPhase: resources
       - path: ../contracts/testdata/enterprise/trip/trip-operations-v3.psv
         buildPhase: resources
+      - path: ../contracts/testdata/enterprise/sync/review-v1.psv
+        buildPhase: resources
       - path: ../contracts/testdata/enterprise/checklist/run-v1.psv
         buildPhase: resources
       - path: ../contracts/testdata/enterprise/checklist/checklist-v1.psv
         buildPhase: resources
       - path: ../contracts/testdata/enterprise/fueling/fueling-submit-v1.psv
+        buildPhase: resources
+      - path: ../contracts/testdata/enterprise/fueling/fueling-author-v1.psv
+        buildPhase: resources
+      - path: ../contracts/testdata/enterprise/meter/meter-reading-record-v1.psv
         buildPhase: resources
       - path: ../contracts/testdata/enterprise/agreement/voucher-limits-v1.psv
         buildPhase: resources
@@ -217,6 +242,19 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.anpfuel.core.tests
+  AnpFuelUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/AnpFuelUITests
+      - path: Sources/AnpFuelShell/Localizable.xcstrings
+        buildPhase: resources
+    dependencies:
+      - target: AnpFuel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.anpfuel.app.uitests
+        TEST_TARGET_NAME: AnpFuel
 schemes:
   AnpFuel:
     build:
@@ -224,6 +262,8 @@ schemes:
         AnpFuel: all
         AnpFuelCore: all
         AnpFuelCoreTests: [test]
+        AnpFuelUITests: [test]
     test:
       targets:
         - AnpFuelCoreTests
+        - AnpFuelUITests

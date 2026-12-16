@@ -7,17 +7,31 @@ import AnpFuelCore
 struct AnpFuelApp: App {
     @StateObject private var viewModel = AppStateViewModel()
 
+    init() {
+        #if DEBUG && targetEnvironment(simulator)
+        InterfaceTestData.installIfRequested()
+        #endif
+        AbastevoAppearance.install()
+    }
+
     var body: some Scene {
         WindowGroup {
             AbastevoRootView(viewModel: viewModel)
+                .abastevoDefaults()
                 .preferredColorScheme(viewModel.preferredColorScheme)
         }
+        #if os(iOS)
+        .backgroundTask(.appRefresh(PersonalInboxModel.refreshIdentifier)) {
+            await viewModel.personalInbox.runScheduledRefresh(on: viewModel)
+        }
+        #endif
     }
 }
 
 public struct AbastevoRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showsWeeks = false
 
     public init(viewModel: AppStateViewModel) {
         self.viewModel = viewModel
@@ -25,37 +39,61 @@ public struct AbastevoRootView: View {
 
     public var body: some View {
         Group {
-            if !viewModel.snapshot.termsAccepted {
-                TermsGateView(viewModel: viewModel)
-            } else if !viewModel.snapshot.onboardingCompleted {
-                OnboardingFlowView(viewModel: viewModel)
+            if !viewModel.hasAcceptedTerms {
+                TermsGateView(viewModel: viewModel).statusBarStrip()
             } else {
-                mainFourTabShell
+                Group {
+                    if !viewModel.snapshot.onboardingCompleted && !viewModel.skippedSetup {
+                        OnboardingFlowView(viewModel: viewModel)
+                    } else {
+                        mainFourTabShell
+                    }
+                }
+                .fullScreenCover(item: $viewModel.selectedStation) { station in
+                    page { StationDetailSheetView(viewModel: viewModel, station: station) }
+                }
+                .sheet(isPresented: $showsWeeks) {
+                    WeekPickerSheetView(viewModel: viewModel, inSheet: true).abastevoDefaults()
+                }
+                .fullScreenCover(item: $viewModel.activeSheet) { sheet in
+                    // As on Android, the company takes the whole screen. It is left by its own back button.
+                    if sheet == .enterpriseHub && viewModel.currentAccountIdOrNil != nil {
+                        sheetDestination(sheet).abastevoDefaults()
+                    } else {
+                        page { sheetDestination(sheet) }
+                    }
+                }
+                .fullScreenCover(item: $viewModel.navigationDestination) { destination in
+                    ActiveNavigationSheetView(viewModel: viewModel, destination: destination).abastevoDefaults()
+                }
             }
-        }
-        .sheet(item: $viewModel.selectedStation) { station in
-            StationDetailSheetView(viewModel: viewModel, station: station)
-        }
-        .sheet(item: $viewModel.activeSheet) { sheet in
-            sheetDestination(sheet)
-        }
-        .sheet(item: $viewModel.navigationDestination) { destination in
-            ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                viewModel.recheckTerms()
+                guard viewModel.hasAcceptedTerms else { return }
+                viewModel.premiumStore.foregrounded()
+                viewModel.sendChargingReports()
                 viewModel.driverGPS.verifyOwner()
                 viewModel.navigation.foregrounded()
                 viewModel.driverAccounting.foregrounded()
                 viewModel.configureTrainingConsent()
                 viewModel.trainingConsent.foregrounded()
                 viewModel.anpSurvey.automaticSyncIfDue()
+                viewModel.publicCatalog.syncIfDue()
             } else {
+                #if os(iOS)
+                if phase == .background {
+                    viewModel.clearMapLocation()
+                    viewModel.personalInbox.schedule(on: viewModel)
+                }
+                #endif
                 viewModel.trainingConsent.backgrounded()
                 viewModel.driverAccounting.backgrounded()
             }
         }
-        .task {
+        .task(id: viewModel.hasAcceptedTerms) {
+            guard viewModel.hasAcceptedTerms else { return }
             if scenePhase == .active {
                 viewModel.trainingConsent.foregrounded()
                 viewModel.driverAccounting.foregrounded()
@@ -64,18 +102,34 @@ public struct AbastevoRootView: View {
         }
     }
 
+    private func page<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
+        AbastevoPage(onSelectTab: { openTab($0) }, content: content)
+    }
+
+    /// The bar may be used from a page over other pages, so all of them leave together.
+    private func openTab(_ tab: AppTab) {
+        viewModel.activeSheet = nil
+        viewModel.selectedStation = nil
+        viewModel.selectTab(tab)
+    }
+
     private var mainFourTabShell: some View {
         VStack(spacing: 0) {
-            AbastevoTopChromeBar(
-                locationLabel: viewModel.municipalityLabel,
-                weekLabel: viewModel.surveyWeekLabel,
-                isOffline: viewModel.isOfflineSimulation,
-                signedInAlias: viewModel.signedInAlias,
-                onLocationTap: { viewModel.activeSheet = .locationPicker },
-                onWeekTap: { viewModel.activeSheet = .weekPicker },
-                onSettingsTap: { viewModel.activeSheet = .settings },
-                onProfileTap: { viewModel.selectTab(.profile) }
-            )
+            // The map floats its own controls, so it keeps only the black band behind the clock.
+            if viewModel.selectedTab != .map {
+                AbastevoTopChromeBar(
+                    locationLabel: viewModel.selectedMunicipality == nil
+                        ? viewModel.municipalityLabel : viewModel.municipalityLabel.uppercased(),
+                    anp: viewModel.anpSurvey,
+                    isOffline: viewModel.isOfflineSimulation,
+                    signedInAlias: viewModel.signedInAlias,
+                    showsCity: viewModel.selectedTab != .profile,
+                    onLocationTap: { viewModel.activeSheet = .locationPicker },
+                    onWeekTap: { showsWeeks = true },
+                    onNotificationsTap: { viewModel.activeSheet = .personalInbox },
+                    onProfileTap: { viewModel.selectTab(.profile) }
+                )
+            }
 
             Group {
                 switch viewModel.selectedTab {
@@ -84,7 +138,7 @@ public struct AbastevoRootView: View {
                 case .community:
                     CommunityRootView(viewModel: viewModel)
                 case .map:
-                    MapRootView(viewModel: viewModel)
+                    MapRootView(viewModel: viewModel).statusBarStrip()
                 case .profile:
                     ProfileRootView(viewModel: viewModel)
                 }
@@ -96,11 +150,14 @@ public struct AbastevoRootView: View {
                 onSelectTab: { viewModel.selectTab($0) }
             )
         }
+        .environment(\.tabOpener, TabOpener(closesPages: false, open: { openTab($0) }))
     }
 
     @ViewBuilder
     private func sheetDestination(_ sheet: AppModalSheet) -> some View {
         switch sheet {
+        case .stations:
+            StationsPageView(app: viewModel, anp: viewModel.anpSurvey)
         case .locationPicker:
             LocationPickerSheetView(viewModel: viewModel)
         case .weekPicker:
@@ -116,7 +173,8 @@ public struct AbastevoRootView: View {
         case .suggestStation:
             SuggestStationSheetView(viewModel: viewModel)
         case .masterFaq:
-            MasterFaqSheetView()
+            MasterFaqSheetView(app: viewModel, survey: viewModel.anpSurvey)
+                .id(viewModel.officialQualityScope)
         case .capturePrice:
             CapturePriceSheetView(viewModel: viewModel)
         case .forumFeed:
@@ -125,6 +183,8 @@ public struct AbastevoRootView: View {
             ContributorsSheetView(viewModel: viewModel)
         case .myContributions:
             MyContributionsSheetView(viewModel: viewModel)
+        case .driverRanking:
+            DriverRankingPage(host: viewModel)
         case .evTripPlanner:
             EvTripPlannerSheetView(viewModel: viewModel)
         case .savedPlaces:
@@ -136,9 +196,15 @@ public struct AbastevoRootView: View {
         case .accountManagement:
             AccountManagementSheetView(viewModel: viewModel)
         case .premium:
-            PremiumStoreSheetView(model: viewModel.premiumStore)
+            if viewModel.currentAccountIdOrNil == nil {
+                PremiumGuestOverview { viewModel.activeSheet = .auth }
+            } else {
+                PremiumStoreSheetView(model: viewModel.premiumStore)
+            }
         case .vehiclesLedger:
             VehiclesAndLedgerSheetView(viewModel: viewModel)
+        case .personalInbox:
+            PersonalInboxView(host: viewModel, model: viewModel.personalInbox)
         case .advancedAlerts:
             AdvancedAlertsView(viewModel: viewModel)
         case .driverHub:
@@ -152,9 +218,9 @@ public struct AbastevoRootView: View {
         case .settings:
             SettingsSheetView(viewModel: viewModel)
         case .help:
-            HelpSheetView()
+            HelpSheetView(viewModel: viewModel)
         case .privacy:
-            PrivacyDocumentSheet()
+            PrivacyDocumentSheet(viewModel: viewModel)
         }
     }
 }
@@ -181,7 +247,7 @@ struct TankFillView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "tankFill.cheapest")).font(.headline)
+            Text(String(localized: "tankFill.cheapest")).font(.titleMedium)
             if let result = viewModel.result {
                 Text(result.station)
                 Text(viewModel.totalText).font(.title)
@@ -190,5 +256,12 @@ struct TankFillView: View {
             }
         }
         .padding()
+    }
+}
+
+private extension View {
+    /// The clock is always light, so every full screen starts with the brand's black band.
+    func statusBarStrip() -> some View {
+        overlay(alignment: .top) { AbastevoTheme.ink.ignoresSafeArea(edges: .top).frame(height: 0) }
     }
 }

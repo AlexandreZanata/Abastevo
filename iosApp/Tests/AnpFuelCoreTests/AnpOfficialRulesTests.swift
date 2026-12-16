@@ -27,6 +27,64 @@ final class AnpOfficialRulesTests: XCTestCase {
         )
     }
 
+    func testFirstLaunchHasNoAssumedCityAndLegacyChoiceSurvivesUpgrade() throws {
+        XCTAssertTrue(PersistedAppSnapshot().selectedMunicipalityCode.isEmpty)
+        let legacy = PersistedAppSnapshot(onboardingCompleted: true, selectedMunicipalityCode: city.ibgeCode)
+        let data = try JSONEncoder().encode(legacy)
+        let restored = try JSONDecoder().decode(PersistedAppSnapshot.self, from: data)
+        XCTAssertTrue(restored.onboardingCompleted)
+        XCTAssertEqual(restored.selectedMunicipalityCode, city.ibgeCode)
+        XCTAssertNil(restored.followsLatestSurvey)
+    }
+
+    func testRefreshKeepsHistoricalChoiceEvenWhenItIsTheOnlyDownload() {
+        let selected = week("2026-02-01", "2026-02-07")
+        let newer = week("2026-02-08", "2026-02-14")
+        XCTAssertFalse(AnpOfficialRules.followsLatest(false, selected: selected.id, latest: selected))
+        XCTAssertTrue(AnpOfficialRules.followsLatest(true, selected: selected.id, latest: newer))
+        XCTAssertTrue(AnpOfficialRules.followsLatest(nil, selected: selected.id, latest: selected))
+        XCTAssertFalse(AnpOfficialRules.followsLatest(nil, selected: selected.id, latest: newer))
+        XCTAssertTrue(AnpOfficialRules.followsLatest(false, selected: "", latest: nil))
+    }
+
+    func testNearbyCityRejectsBadDistanceAndDoesNotTrustResponseOrder() throws {
+        let station = #""station_id":"11111111-1111-4111-8111-111111111111","display_name":"Fixture","location_quality":"unknown","state":"MT","municipality_code":"5107925""#
+        func page(_ distances: [Int]) -> Data {
+            let rows = distances.map { "{\(station),\"distance_m\":\($0)}" }
+            return Data("{\"items\":[\(rows.joined(separator: ","))]}".utf8)
+        }
+        XCTAssertTrue(try AbastevoHttpClient.decodeNearby(page([])).isEmpty)
+        XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page([-1])))
+        XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page([15001])))
+        XCTAssertThrowsError(try AbastevoHttpClient.decodeNearby(page(Array(1...11))))
+        let matches = try AbastevoHttpClient.decodeNearby(page([600, 100]))
+        XCTAssertEqual(matches.map(\.distanceMeters), [100, 600])
+        XCTAssertEqual(matches.first?.municipalityCode, city.ibgeCode)
+        XCTAssertEqual(matches.first?.state, city.state)
+    }
+
+    func testPhotoSuggestionRequiresUniqueBranchAccurateRadiusAndSameCity() throws {
+        func station(_ id: String, _ meters: Double, quality: String = "reviewed", state: String = "MT") throws -> NearbyStationMatch {
+            let json = """
+            {"items":[{"station_id":"\(id)","display_name":"Fixture","location_quality":"\(quality)",
+            "coordinates":{"lat":0,"lon":0},"state":"\(state)","municipality_code":"5107925","distance_m":\(meters)}]}
+            """
+            return try XCTUnwrap(AbastevoHttpClient.decodeNearby(Data(json.utf8)).first)
+        }
+        let id = "11111111-1111-4111-8111-111111111111"
+        let branch = try station(id, 50)
+        let other = try station("22222222-2222-4222-8222-222222222222", 150, state: "SP")
+        func suggestion(_ rows: [NearbyStationMatch], _ accuracy: Double) -> String? {
+            PhotoStationChoices(matches: rows, accuracy: accuracy, city: city).suggestion?.stationId
+        }
+        XCTAssertEqual(suggestion([branch, branch], 50), id)
+        XCTAssertNil(suggestion([branch, other], 50))
+        XCTAssertNil(suggestion([try station(id, 51)], 50))
+        XCTAssertNil(suggestion([try station(id, 2, state: "SP")], 1))
+        XCTAssertNil(suggestion([try station(id, 2, quality: "city-centroid")], 1))
+        for invalid in [Double.nan, .infinity, 0, -1, 51] { XCTAssertNil(suggestion([branch], invalid)) }
+    }
+
     private func average(_ product: FuelProduct, avg: Int64?, min: Int64? = nil, municipality: String = "SORRISO") -> AnpMunicipalityAverage {
         AnpMunicipalityAverage(state: .MT, municipality: municipality, product: product, stationCount: 5, unit: "R$/l", averageMilli: avg, minimumMilli: min, maximumMilli: nil)
     }
@@ -145,5 +203,54 @@ final class AnpOfficialRulesTests: XCTestCase {
         let prices = AnpOfficialRules.officialPrices(AnpOfficialRules.stationPrices(rows: rows, cnpj: "04218406000104"), week: rows.week)
         XCTAssertEqual(prices.first?.collectedOn, "2026-11-09")
         XCTAssertEqual(prices.first?.surveyEnd, "2026-11-15")
+    }
+}
+
+extension AnpOfficialRulesTests {
+    func testManualCheckBelongsToTheLatestExactDatePairOnly() throws {
+        let selected = week("2026-11-09", "2026-11-15")
+        let other = week("2026-11-16", "2026-11-22")
+        let saved = AnpManualVerification(weekId: selected.id, verifiedAtEpochSeconds: 1_800_000_000)
+        let restored = try JSONDecoder().decode(AnpManualVerification.self, from: JSONEncoder().encode(saved))
+        XCTAssertTrue(restored.applies(displayed: selected, imported: selected, listed: nil, now: 1_800_000_001))
+        XCTAssertTrue(restored.applies(displayed: selected, imported: selected, listed: selected, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: selected, imported: other, listed: nil, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: other, imported: other, listed: other, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: selected, imported: selected, listed: other, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: nil, imported: nil, listed: nil, now: 1_800_000_001))
+        XCTAssertFalse(restored.applies(displayed: selected, imported: selected, listed: nil, now: 1_799_999_999))
+        let invalid = AnpManualVerification(weekId: selected.id, verifiedAtEpochSeconds: 0)
+        XCTAssertFalse(invalid.applies(displayed: selected, imported: selected, listed: nil, now: 1_800_000_001))
+    }
+
+    func testMalformedOptionalCheckDoesNotDropDownloadedSurveysOrAlertHistory() throws {
+        let selected = week("2026-11-09", "2026-11-15")
+        let state = AnpStoreState(manifests: [manifest(selected)], notifiedWeekByAlert: ["fixture": selected.id])
+        let data = try JSONEncoder().encode(state)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object["verification"] = ["weekId": selected.id, "verifiedAtEpochSeconds": "invalid"]
+        let restored = try JSONDecoder().decode(AnpStoreState.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(restored.manifests, state.manifests)
+        XCTAssertEqual(restored.notifiedWeekByAlert, state.notifiedWeekByAlert)
+        XCTAssertNil(restored.verification)
+    }
+}
+
+extension AnpOfficialRulesTests {
+    func testSurveyPreferencesUseAndroidDefaultsAndKeepExplicitDetailAvailable() throws {
+        var snapshot = PersistedAppSnapshot()
+        var settings = snapshot.surveyPreferences
+        XCTAssertTrue(settings.autoDownloadLatest && settings.syncStations && settings.wifiOnly && settings.showHistory)
+        XCTAssertEqual(settings.scope(.MT, explicitDetail: false), .MT)
+        settings.syncStations = false
+        settings.autoDownloadLatest = false
+        settings.wifiOnly = false
+        settings.showHistory = false
+        XCTAssertNil(settings.scope(.MT, explicitDetail: false))
+        XCTAssertEqual(settings.scope(.MT, explicitDetail: true), .MT)
+        XCTAssertNil(settings.scope(nil, explicitDetail: true))
+        snapshot.anpPreferences = settings
+        let saved = try JSONEncoder().encode(snapshot)
+        XCTAssertEqual(try JSONDecoder().decode(PersistedAppSnapshot.self, from: saved).surveyPreferences, settings)
     }
 }

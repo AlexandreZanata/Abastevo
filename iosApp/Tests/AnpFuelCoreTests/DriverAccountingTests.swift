@@ -88,6 +88,20 @@ final class DriverAccountingTests: XCTestCase {
         ))
     }
 
+    func testOpenShiftOfAnyOwnerKeepsItsVehicle() {
+        func shift(_ vehicle: String, account: String?, active: Bool) -> DriverShiftRecord {
+            DriverShiftRecord(vehicleId: vehicle, startedAtLabel: "2026-11-24T10:00:00Z", startOdometerKm: 0, isActive: active, ownerAccountId: account)
+        }
+        let snapshot = PersistedAppSnapshot(driverShifts: [
+            shift("guest", account: nil, active: true), shift("account", account: recordId, active: true),
+            shift("closed", account: nil, active: false),
+        ])
+        XCTAssertTrue(snapshot.hasOpenShift(vehicleId: "guest"))
+        XCTAssertTrue(snapshot.hasOpenShift(vehicleId: "account"))
+        XCTAssertFalse(snapshot.hasOpenShift(vehicleId: "closed"))
+        XCTAssertFalse(snapshot.hasOpenShift(vehicleId: "other"))
+    }
+
     func testOutboxLeaseRestartRetryAfterConflictAndStaleResponses() throws {
         try directory { url in
             let outbox = DriverAccountingOutbox(directory: url)

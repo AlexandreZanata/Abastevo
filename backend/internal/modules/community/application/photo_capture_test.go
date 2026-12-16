@@ -263,3 +263,48 @@ func TestCommunityFirstCaptureRefusesZeroClock(t *testing.T) {
 		t.Fatal("zero clock admitted capture", err)
 	}
 }
+
+func TestSystemCameraEnvelopeKeepsSubmissionDeadlineAndOwner(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	ports := testPorts()
+	ports.Clock = func() time.Time { return now }
+	store := &previewCaptureStore{}
+	caller := testCaller()
+	in := PhotoCaptureIntent{ClientCaptureID: "system", StationID: testDTO().StationID, SystemCamera: true}
+	request := func() (PhotoCapture, error) {
+		got, _, err := AuthorizePhotoCapture(ctx, ports, store, caller, in.ClientCaptureID, []byte("synthetic"), in)
+		return got, err
+	}
+	got, err := request()
+	if err != nil || got.PolicyVersion != CommunityPhotoCapturePolicy || got.CameraExpiresAt.Sub(now) != 10*time.Minute || got.ExpiresAt.Sub(now) != 24*time.Hour {
+		t.Fatalf("system camera authorization: %+v %v", got, err)
+	}
+	saved := savedCaptureStore{receipt: store.receipt}
+	use := PhotoCaptureUse{CaptureID: got.ID, StationID: in.StationID, CapturedAt: now.Add(5 * time.Minute)}
+	if _, err := ValidatePhotoCaptureUse(ctx, saved, caller, use, now.Add(5*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ValidatePhotoCaptureUse(ctx, saved, caller, use, got.ExpiresAt); !errors.Is(err, ErrPhotoCaptureIneligible) {
+		t.Fatal("24h deadline accepted")
+	}
+	use.CapturedAt = got.CameraExpiresAt
+	if _, err := ValidatePhotoCaptureUse(ctx, saved, caller, use, got.CameraExpiresAt); !errors.Is(err, ErrPhotoCaptureIneligible) {
+		t.Fatal("camera deadline accepted")
+	}
+	in.DevelopmentPreview = true
+	ports.DevelopmentPhotoPreviewUntil = now.Add(time.Hour)
+	ports.CheckDevelopmentStation = func(context.Context, string) error { return nil }
+	if _, err = request(); !errors.Is(err, ErrPhotoCaptureIneligible) {
+		t.Fatal("development preview bypass", err)
+	}
+	in.DevelopmentPreview = false
+	ports.CheckCaptureStation = func(context.Context, string) error { return ErrPhotoCaptureIneligible }
+	if _, err = request(); !errors.Is(err, ErrPhotoCaptureIneligible) {
+		t.Fatal("inactive station bypass", err)
+	}
+	caller = Caller{}
+	if _, err = request(); !errors.Is(err, ErrUnauthorized) {
+		t.Fatal("unsigned access", err)
+	}
+}

@@ -28,9 +28,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,12 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
-import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.accessibility.headingSemantics
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.GeocodingAttributionFooter
-import com.anpfuel.app.ui.components.LoadingState
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
@@ -76,6 +74,8 @@ import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
 import com.anpfuel.app.ui.weekpicker.WeekPickerConfirmDialog
+import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyState
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeek
 import java.time.LocalDate
@@ -129,11 +129,9 @@ fun OnboardingScreen(
         onPreviousPage = viewModel::onPreviousPage,
         onPageSelected = viewModel::onPageSelected,
         onSkipIntro = viewModel::onSkipIntro,
-        onProceedToWeekPicker = viewModel::proceedToWeekPicker,
-        onUseLatestWeekAndSync = viewModel::useLatestWeekAndSync,
-        onSelectWeek = viewModel::selectWeekAndSync,
-        onRetryCatalog = viewModel::retryCatalogDiscovery,
-        onRetrySync = viewModel::retrySync,
+        onProceedToSetup = viewModel::proceedToSetup,
+        onSelectWeek = viewModel::selectWeek,
+        onRetrySurvey = viewModel::retrySurvey,
         onSkipSync = viewModel::skipSync,
         onBackToIntro = viewModel::backToIntro,
         onUseDeviceLocation = viewModel::onUseDeviceLocationClick,
@@ -159,11 +157,9 @@ internal fun OnboardingContent(
     onPreviousPage: () -> Unit,
     onPageSelected: (Int) -> Unit,
     onSkipIntro: () -> Unit,
-    onProceedToWeekPicker: () -> Unit,
-    onUseLatestWeekAndSync: () -> Unit,
+    onProceedToSetup: () -> Unit,
     onSelectWeek: (SurveyWeekCatalogEntry) -> Unit,
-    onRetryCatalog: () -> Unit,
-    onRetrySync: () -> Unit,
+    onRetrySurvey: () -> Unit,
     onSkipSync: () -> Unit,
     onBackToIntro: () -> Unit,
     onUseDeviceLocation: () -> Unit,
@@ -172,15 +168,13 @@ internal fun OnboardingContent(
 ) {
     val titleRes = when (uiState.step) {
         OnboardingStep.INTRO -> R.string.app_name
-        OnboardingStep.LOCATION_PROMPT -> R.string.onboarding_location_top_title
-        OnboardingStep.WEEK_PICKER, OnboardingStep.SYNCING -> R.string.week_picker_title
+        OnboardingStep.SETUP -> R.string.onboarding_location_top_title
     }
 
     BackHandler(enabled = uiState.step == OnboardingStep.INTRO && uiState.pageIndex > 0) {
         onPreviousPage()
     }
-    val canLeavePicker = uiState.step == OnboardingStep.WEEK_PICKER
-    BackHandler(enabled = canLeavePicker, onBack = onBackToIntro)
+    BackHandler(enabled = uiState.step == OnboardingStep.SETUP, onBack = onBackToIntro)
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -206,49 +200,16 @@ internal fun OnboardingContent(
                         Text(text = stringResource(titleRes))
                     }
                 },
-                onNavigateUp = if (canLeavePicker) {
-                    onBackToIntro
-                } else {
-                    null
-                },
+                onNavigateUp = onBackToIntro.takeIf { uiState.step == OnboardingStep.SETUP },
             )
         },
         bottomBar = {
-            if (uiState.step == OnboardingStep.LOCATION_PROMPT) {
+            if (uiState.step == OnboardingStep.SETUP) {
                 GeocodingAttributionFooter()
             }
         },
     ) { innerPadding ->
         when (uiState.step) {
-            OnboardingStep.SYNCING -> {
-                val week = uiState.pendingWeekSelection?.surveyWeek
-                Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-                    LoadingState(
-                        message = week?.let {
-                            stringResource(
-                                R.string.onboarding_setup_import,
-                                SurveyWeekFormatter.formatRangeCompact(it, LocalConfiguration.current.locales[0]),
-                            )
-                        },
-                        modifier = Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()),
-                    )
-                }
-            }
-
-            OnboardingStep.WEEK_PICKER -> {
-                FirstSurveyStep(
-                    state = uiState,
-                    onUseLatest = onUseLatestWeekAndSync,
-                    onSelectWeek = onSelectWeek,
-                    onRetryCatalog = onRetryCatalog,
-                    onRetrySync = onRetrySync,
-                    onSkip = onSkipSync,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                )
-            }
-
             OnboardingStep.INTRO -> {
                 OnboardingIntroContent(
                     uiState = uiState,
@@ -256,7 +217,7 @@ internal fun OnboardingContent(
                     onPreviousPage = onPreviousPage,
                     onPageSelected = onPageSelected,
                     onSkipIntro = onSkipIntro,
-                    onProceedToWeekPicker = onProceedToWeekPicker,
+                    onProceedToSetup = onProceedToSetup,
                     onSkipSync = onSkipSync,
                     modifier = Modifier
                         .fillMaxSize()
@@ -264,12 +225,14 @@ internal fun OnboardingContent(
                 )
             }
 
-            OnboardingStep.LOCATION_PROMPT -> {
-                LocationPromptStep(
-                    surveyWeek = uiState.pendingWeekSelection?.surveyWeek,
-                    isResolvingLocation = uiState.isResolvingLocation,
+            OnboardingStep.SETUP -> {
+                FirstSetupStep(
+                    state = uiState,
                     onUseDeviceLocation = onUseDeviceLocation,
                     onChooseManualLocation = onChooseManualLocation,
+                    onSelectWeek = onSelectWeek,
+                    onRetrySurvey = onRetrySurvey,
+                    onSkip = onSkipSync,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
@@ -286,7 +249,7 @@ private fun OnboardingIntroContent(
     onPreviousPage: () -> Unit,
     onPageSelected: (Int) -> Unit,
     onSkipIntro: () -> Unit,
-    onProceedToWeekPicker: () -> Unit,
+    onProceedToSetup: () -> Unit,
     onSkipSync: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -344,7 +307,7 @@ private fun OnboardingIntroContent(
                 uiState = uiState,
                 onNextPage = onNextPage,
                 onPreviousPage = onPreviousPage,
-                onProceedToWeekPicker = onProceedToWeekPicker,
+                onProceedToSetup = onProceedToSetup,
                 onSkipSync = onSkipSync,
             )
         }
@@ -414,10 +377,10 @@ private fun OnboardingPage.pageCopy(): OnboardingPageCopy = when (this) {
         title = R.string.onboarding_premium_title,
         body = R.string.onboarding_premium_body,
     )
-    OnboardingPage.WEEK_CHOICE -> OnboardingPageCopy(
-        icon = Icons.Outlined.CalendarMonth,
+    OnboardingPage.CITY -> OnboardingPageCopy(
+        icon = Icons.Outlined.LocationOn,
         title = R.string.onboarding_title_ready,
-        body = R.string.onboarding_week_body,
+        body = R.string.onboarding_city_body,
     )
 }
 
@@ -556,7 +519,7 @@ private fun OnboardingIntroActions(
     uiState: OnboardingUiState,
     onNextPage: () -> Unit,
     onPreviousPage: () -> Unit,
-    onProceedToWeekPicker: () -> Unit,
+    onProceedToSetup: () -> Unit,
     onSkipSync: () -> Unit,
 ) {
     Column(
@@ -564,7 +527,7 @@ private fun OnboardingIntroActions(
         verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
     ) {
         if (uiState.page == OnboardingPage.PRICES) {
-            Button(onClick = onProceedToWeekPicker, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onProceedToSetup, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.onboarding_view_prices),
                     modifier = Modifier.weight(1f, fill = false).padding(end = AbastevoSpacing.sm),
@@ -577,7 +540,7 @@ private fun OnboardingIntroActions(
             }
         } else if (uiState.isOnLastPage) {
             Button(
-                onClick = onProceedToWeekPicker,
+                onClick = onProceedToSetup,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(text = stringResource(R.string.onboarding_action_get_started))
@@ -620,11 +583,9 @@ private fun OnboardingIntroContentPreview() {
             onPreviousPage = {},
             onPageSelected = {},
             onSkipIntro = {},
-            onProceedToWeekPicker = {},
-            onUseLatestWeekAndSync = {},
+            onProceedToSetup = {},
             onSelectWeek = {},
-            onRetryCatalog = {},
-            onRetrySync = {},
+            onRetrySurvey = {},
             onSkipSync = {},
             onBackToIntro = {},
             onUseDeviceLocation = {},
@@ -635,53 +596,30 @@ private fun OnboardingIntroContentPreview() {
 
 @Preview(showBackground = true)
 @Composable
-private fun OnboardingWeekPickerPreview() {
-    val week = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")
+private fun OnboardingSetupPreview() {
+    val latest = SurveyWeekCatalogEntry.create(
+        surveyWeek = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13"),
+        summaryUrl = "https://example.com/summary.xlsx",
+        stationUrl = "https://example.com/station.xlsx",
+        publishedAt = LocalDate.parse("2026-06-12"),
+    )
     AnpFuelTheme {
         OnboardingContent(
             uiState = OnboardingUiState(
-                step = OnboardingStep.WEEK_PICKER,
-                catalog = listOf(
-                    SurveyWeekCatalogEntry.create(
-                        surveyWeek = week,
-                        summaryUrl = "https://example.com/summary.xlsx",
-                        stationUrl = "https://example.com/station.xlsx",
-                        publishedAt = LocalDate.parse("2026-06-12"),
-                    ),
+                step = OnboardingStep.SETUP,
+                survey = FirstSurveyState(
+                    phase = FirstSurveyPhase.IMPORTING,
+                    catalog = listOf(latest),
+                    selected = latest,
                 ),
             ),
             onNextPage = {},
             onPreviousPage = {},
             onPageSelected = {},
             onSkipIntro = {},
-            onProceedToWeekPicker = {},
-            onUseLatestWeekAndSync = {},
+            onProceedToSetup = {},
             onSelectWeek = {},
-            onRetryCatalog = {},
-            onRetrySync = {},
-            onSkipSync = {},
-            onBackToIntro = {},
-            onUseDeviceLocation = {},
-            onChooseManualLocation = {},
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun OnboardingLocationPromptPreview() {
-    AnpFuelTheme {
-        OnboardingContent(
-            uiState = OnboardingUiState(step = OnboardingStep.LOCATION_PROMPT),
-            onNextPage = {},
-            onPreviousPage = {},
-            onPageSelected = {},
-            onSkipIntro = {},
-            onProceedToWeekPicker = {},
-            onUseLatestWeekAndSync = {},
-            onSelectWeek = {},
-            onRetryCatalog = {},
-            onRetrySync = {},
+            onRetrySurvey = {},
             onSkipSync = {},
             onBackToIntro = {},
             onUseDeviceLocation = {},

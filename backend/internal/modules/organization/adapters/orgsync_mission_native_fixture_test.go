@@ -116,7 +116,7 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 		first = planned("Cliente Norte, doca 3", "Entrega programada")
 		reassigned = planned("Cliente Sul, portão 2", "Coleta programada")
 	}
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows,identity_contributors,identity_keys,identity_challenges,identity_idempotency,account_contributor_bindings,account_binding_audit,account_session_refresh_history TO "+role); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows,identity_contributors,identity_keys,identity_challenges,identity_idempotency,account_contributor_bindings,account_binding_audit,account_session_refresh_history TO "+role+"; GRANT SELECT,INSERT ON community_driver_aliases TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	var unsafe bool

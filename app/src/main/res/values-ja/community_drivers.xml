@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drivers_ranking">投稿者ランキング</string>
+    <string name="drivers_mine">自分の公開プロフィール</string>
+    <string name="drivers_public">公開プロフィール</string>
+    <string name="drivers_city">市区町村</string>
+    <string name="drivers_state">州</string>
+    <string name="drivers_brazil">ブラジル</string>
+    <string name="drivers_rules">投稿者の上位20名。確認済みの各価格は、給油所の所在地に基づいて1回ずつ集計されます。</string>
+    <string name="drivers_count">確認済み価格 · %1$s</string>
+    <string name="drivers_total">ブラジル全土の確認済み価格</string>
+    <string name="drivers_empty">この地域にはまだ確認済みの投稿がありません。</string>
+    <string name="drivers_pick">プロフィール写真を選択</string>
+    <string name="drivers_remove">写真を削除</string>
+    <string name="drivers_remove_confirm">公開プロフィールとランキングからこの写真を削除しますか？</string>
+    <string name="drivers_preview">写真のプレビュー</string>
+    <string name="drivers_notice">写真全体がニックネームや投稿数とともに一般公開されます。個人情報が写らないようにしてください。公開プロフィールからいつでも写真を削除できます。</string>
+    <string name="drivers_publish">写真を公開</string>
+    <string name="drivers_photo_error">写真を安全に最適化できませんでした。16 MB以下の別の画像を選択してください。</string>
+    <string name="drivers_error">データを更新できませんでした。接続を確認してもう一度お試しください。</string>
+</resources>

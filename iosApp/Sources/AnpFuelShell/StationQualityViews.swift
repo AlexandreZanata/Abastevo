@@ -8,7 +8,7 @@ extension AppStateViewModel {
     }
 
     var officialQualityReader: QualityPublicReader {
-        QualityPublicReader(client: qualityReadClient, cache: qualityPublicCache,
+        QualityPublicReader(client: publicClient, cache: qualityPublicCache,
                             scope: officialQualityScope, offline: isOfflineSimulation)
     }
 }
@@ -21,13 +21,11 @@ struct StationQualityCard: View {
 
     var body: some View {
         EnergiaCard {
-            Text(String(localized: "station.quality.title")).font(.headline)
-            NavigationLink {
+            Text(String(localized: "station.quality.title")).font(.titleMedium)
+            NavigationLink(String(localized: "android.quality_entry")) {
                 StationQualityView(viewModel: viewModel, station: station, fuel: fuel)
-            } label: {
-                Label(String(localized: "android.quality_entry"), systemImage: "flask")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.abastevoWideOutlined)
         }
     }
 }
@@ -82,12 +80,15 @@ struct StationQualityView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                Text(station.name).font(.headline)
-                Picker(String(localized: "android.vehicle_fuel_product_label"), selection: $fuel) {
-                    ForEach(FuelProduct.allCases) { product in Text(product.localizedName).tag(product) }
-                }
+        CardPage {
+            Text(station.name).font(.titleMedium)
+            NavigationLink(String(localized: "android.quality_reports_entry")) {
+                QualityReportScreen(viewModel: viewModel, target: QualityReportTarget(stationId: station.id, fuel: fuel))
+            }
+            ChipPicker(
+                title: String(localized: "android.vehicle_fuel_product_label"), values: FuelProduct.allCases, selection: $fuel
+            ) { $0.localizedName }
+            PageSection {
                 Text(String(localized: "android.quality_score_unavailable")).foregroundStyle(.secondary)
                 if let summary, loadedInput == input {
                     summaryDetails(summary)
@@ -100,8 +101,8 @@ struct StationQualityView: View {
                     Button(String(localized: "android.action_retry")) { Task { await load() } }
                 }
             }
-            Section(String(localized: "android.quality_periods")) {
-                Picker(String(localized: "android.quality_periods"), selection: $revision) {
+            PageSection(String(localized: "android.quality_periods")) {
+                CardPicker(String(localized: "android.quality_periods"), selection: $revision) {
                     Text(String(localized: "android.quality_current")).tag(nil as String?)
                     ForEach(revisions.filter(\.isSelectable)) { item in
                         Text(item.edition).tag(Optional(item.id))
@@ -118,16 +119,17 @@ struct StationQualityView: View {
                 }
             }
             if let page = assayPage, loadedInput == input {
-                Section {
+                Group {
+                    Text(String(localized: "android.quality_aspect_note")).font(.bodySmall).foregroundStyle(.secondary)
                     if page.items.isEmpty {
-                        Text(String(localized: "android.quality_empty"))
+                        EmptyStateCard(message: String(localized: "android.quality_empty"))
                     }
                     ForEach(page.items) { assay in
                         if let revision = page.lease?.revisionId {
                             Button {
                                 detail = .sample(assay, revision: revision, fuel: fuel)
                             } label: {
-                                QualityAssayRow(assay: assay)
+                                FormCard { QualityAssayRow(assay: assay) }
                             }
                             .buttonStyle(.plain)
                         }
@@ -136,23 +138,14 @@ struct StationQualityView: View {
                         Button(String(localized: "android.quality_more_assays")) { Task { await load(cursor: cursor) } }
                             .disabled(loading)
                     }
-                } header: {
-                    Text(String(localized: "android.quality_aspect_note"))
-                }
-            }
-            Section {
-                NavigationLink {
-                    QualityReportScreen(viewModel: viewModel, target: QualityReportTarget(stationId: station.id, fuel: fuel))
-                } label: {
-                    Text(String(localized: "android.quality_reports_entry"))
                 }
             }
         }
-        .navigationTitle(String(localized: "android.quality_title"))
+        .pageTitle(String(localized: "android.quality_title"))
         .task(id: input) { await load() }
         .task(id: viewModel.officialQualityScope) { await loadRevisions() }
         .refreshable { await load() }
-        .sheet(item: $detail) { item in
+        .pageCover(item: $detail) { item in
             NavigationStack {
                 switch item {
                 case .sample(let assay, let revision, let selectedFuel):
@@ -299,7 +292,7 @@ private struct QualityAssayRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(assay.assayRef).font(.headline)
+            Text(assay.assayRef).font(.titleMedium)
             let observed = QualityDisplay.date(assay.sourceObservedAt ?? assay.observedOn)
             Text(String(localized: "android.quality_observed", defaultValue: "Observed \(observed)"))
             let value = [assay.resultText, assay.unit].filter { !$0.isEmpty }.joined(separator: " ")
@@ -322,13 +315,13 @@ private struct QualitySampleView: View {
     @State private var failed = false
 
     var body: some View {
-        List {
+        CardPage {
             if let sample {
                 if sample.stale {
                     Text(String(localized: "android.quality_stale"))
                 }
                 Text(String(localized: "android.quality_aspect_note"))
-                ForEach(sample.assays) { assay in QualityAssayRow(assay: assay) }
+                ForEach(sample.assays) { assay in FormCard { QualityAssayRow(assay: assay) } }
                 NavigationLink {
                     QualityReportScreen(
                         viewModel: viewModel,
@@ -338,13 +331,15 @@ private struct QualitySampleView: View {
                     Text(String(localized: "android.quality_reports_link"))
                 }
             } else if failed {
-                Text(String(localized: "android.quality_unavailable"))
+                EmptyStateCard(message: String(localized: "android.quality_unavailable"))
             } else {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .navigationTitle(String(localized: "android.quality_sample_title"))
-        .toolbar { Button(String(localized: "android.feed_close")) { dismiss() } }
+        .rootPageTitle(String(localized: "android.quality_sample_title"))
+        .toolbar {
+                ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+            }
         .task(id: viewModel.officialQualityScope) {
             sample = nil
             failed = false
@@ -366,25 +361,27 @@ private struct QualitySourceView: View {
     @State private var failed = false
 
     var body: some View {
-        List {
+        CardPage {
             if let source {
                 if source.stale { Text(String(localized: "android.quality_stale")) }
                 ForEach(source.resources) { resource in
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let member = resource.memberName, !member.isEmpty { Text(member).font(.headline) }
+                    FormCard {
+                        if let member = resource.memberName, !member.isEmpty { Text(member).font(.titleMedium) }
                         Text(String(localized: "android.quality_hash", defaultValue: "SHA-256: \(resource.sha256)"))
-                            .font(.caption)
+                            .font(.bodySmall)
                         Link(String(localized: "android.quality_source"), destination: resource.url)
                     }
                 }
             } else if failed {
-                Text(String(localized: "android.quality_unavailable"))
+                EmptyStateCard(message: String(localized: "android.quality_unavailable"))
             } else {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .navigationTitle(String(localized: "android.quality_source"))
-        .toolbar { Button(String(localized: "android.feed_close")) { dismiss() } }
+        .rootPageTitle(String(localized: "android.quality_source"))
+        .toolbar {
+                ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+            }
         .task(id: viewModel.officialQualityScope) {
             source = nil
             failed = false

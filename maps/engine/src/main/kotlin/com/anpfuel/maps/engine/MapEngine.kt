@@ -30,6 +30,15 @@ interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
     fun initialize(context: Context, onReady: () -> Unit): Boolean
     fun newMapView(context: Context): View
     fun setViewport(latitude: Double, longitude: Double, zoom: Int)
+    /** Pan to a search target without resetting the driver's current zoom. */
+    fun focusStation(latitude: Double, longitude: Double) {
+        if (latitude in -90.0..90.0 && longitude in -180.0..180.0) {
+            setViewport(latitude, longitude, currentCamera()?.zoom ?: 13)
+        }
+    }
+
+    /** Center a selected pin in the area above the sheet. Null restores the whole surface. */
+    fun setStationViewport(marker: MapOverlayMarker?, visible: IntRect, surface: IntSize) = Unit
     fun currentCenter(): MapCenter?
     fun currentCamera(): MapCamera? = null
     fun recenter(): Boolean
@@ -63,6 +72,7 @@ interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
     /** Global bookmark-label visibility; hides clutter when zoomed out. Defaults to shown. */
     fun setOverlayLabelsVisible(visible: Boolean) = Unit
     fun setOnOverlaySelected(listener: (MapOverlaySelection) -> Unit)
+    fun setOnMapBackgroundTap(listener: () -> Unit) = Unit
     /** Draws the selected pin enlarged in place of the SDK selection circle; null clears it. */
     fun setHighlightedMarker(marker: MapOverlayMarker?) = Unit
     fun cancelSearch()

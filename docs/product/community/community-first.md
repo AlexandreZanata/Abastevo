@@ -4,7 +4,7 @@ Authority: [ADR-021](../../decisions/021-community-first-contribution.md), B-BR-
 
 ## Capture compatibility — PRM15-T02
 
-New normal receipts use `photo-capture-community-v2`, never the developer preview policy. Requests omit location by default; optional supplied metadata is checked for forgery without evaluating distance or physical travel. Require a current active canonical station, signed owner/key, account/quota/idempotency and existing media controls. Camera window remains two minutes; submission/operational original-media deadline remains twenty-four hours. No background GPS or deadline renewal.
+New normal receipts use `photo-capture-community-v2`, never the developer preview policy. Requests omit location by default; optional supplied metadata is checked for forgery without evaluating distance or physical travel. Require a current active canonical station, signed owner/key, account/quota/idempotency and existing media controls. The camera window defaults to two minutes. An explicit [system camera request](../../backend/photos/capture.md) can receive ten minutes because the app cannot check the receipt inside the external shutter. The 24-hour submission and original-media limit stays in force. A replay never extends an existing receipt. No background GPS.
 
 Already issued `photo-capture-v1` receipts retain their immutable policy, binding and deadlines and remain consumable until expiration. Replaying their idempotency key returns the original receipt; never reinterpret or renew it. `photo-capture-ui-test-v1` retains its explicit debug deadline and isolation. Unknown policy refuses use. No schema rewrite of applied migrations.
 

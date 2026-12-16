@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anpfuel.data.map.RouteEntranceRepository
 import com.anpfuel.domain.routing.*
 import com.anpfuel.maps.engine.GuidanceCameraAction
 import com.anpfuel.maps.engine.MapEngine
@@ -14,6 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,16 +30,23 @@ data class NativeRouteUi(
     val error: String? = null, val missingMaps: List<String> = emptyList(),
     val searching: Boolean = false, val results: List<MapSearchResult> = emptyList(),
     val tripPreview: Boolean = false,
+    val stationSelected: Boolean = false,
+    val checkingEntrance: Boolean = false,
 )
 
 @HiltViewModel
-class NativeRouteViewModel @Inject constructor(private val engine: MapEngine, private val saved: SavedStateHandle): ViewModel() {
+class NativeRouteViewModel @Inject constructor(
+    private val engine: MapEngine,
+    private val saved: SavedStateHandle,
+    private val entrances: RouteEntranceRepository? = null,
+) : ViewModel() {
     private val state = MutableStateFlow(NativeRouteUi())
     val ui = state.asStateFlow()
     private var generation = 0L
     private var searchGeneration = 0L
     private var deadline: Job? = null
     private var originJob: Job? = null
+    private var entranceJob: Job? = null
     private var searchDeadline: Job? = null
     init {
         val coordinates = saved.get<ArrayList<String>>("route-coordinates").orEmpty()
@@ -47,8 +56,18 @@ class NativeRouteViewModel @Inject constructor(private val engine: MapEngine, pr
         }.getOrNull() }
         val rawAvoid = saved.get<ArrayList<String>>("route-avoid").orEmpty()
         val avoid = rawAvoid.mapNotNull { raw -> RoadAvoidance.entries.firstOrNull { it.name == raw } }
-        if (points.size >= 2 && avoid.size == rawAvoid.size) runCatching { NativeRouteRequest(points).validate() }.onSuccess {
-            state.value=NativeRouteUi(origin=points.first(),destination=points.last(),stops=points.drop(1).dropLast(1),avoid=avoid.toSet())
+        val station = saved.get<Boolean>("route-station") == true
+        val target = points.lastOrNull()?.copy(approximateEntrance = saved.get<Boolean>("route-approximate") != false)
+        if (target != null && points.size == coordinates.size && avoid.size == rawAvoid.size) {
+            if (station && points.size == 1 && target.hasValidPosition() && target.label.length <= 512) {
+                // Returning from another navigator after process death with location denied.
+                state.value = NativeRouteUi(destination = target, stationSelected = true, avoid = avoid.toSet())
+            } else if (points.size >= 2 && runCatching { NativeRouteRequest(points).validate() }.isSuccess) {
+                state.value = NativeRouteUi(
+                    origin = points.first(), destination = target, stops = points.drop(1).dropLast(1),
+                    avoid = avoid.toSet(), stationSelected = station,
+                )
+            }
         }
     }
     fun setGuidanceViewport(visible: IntRect, surface: IntSize) = engine.setGuidanceViewport(visible, surface)
@@ -57,31 +76,71 @@ class NativeRouteViewModel @Inject constructor(private val engine: MapEngine, pr
 
     fun guidanceManeuvers(language: String) = engine.guidanceManeuvers(language)
 
-    fun prepareDestination(destination: RoutePoint?, tripAvoid: Set<RoadAvoidance>? = null) {
+    fun prepareDestination(
+        destination: RoutePoint?,
+        tripAvoid: Set<RoadAvoidance>? = null,
+        stationUuid: String? = null,
+        community: Boolean = false,
+    ) {
         invalidate()
         stopSearch()
+        val target = destination?.takeIf { it.hasValidPosition() }
+        val station = target != null && !stationUuid.isNullOrBlank() && tripAvoid == null
+        val repository = entrances
         state.update {
-            it.copy(origin = null, destination = destination, stops = emptyList(),
-                avoid = tripAvoid ?: if (it.tripPreview) emptySet() else it.avoid, tripPreview = tripAvoid != null)
+            it.copy(
+                origin = null, destination = target, stops = emptyList(),
+                avoid = tripAvoid ?: if (it.tripPreview) emptySet() else it.avoid,
+                tripPreview = tripAvoid != null,
+                stationSelected = station,
+                checkingEntrance = station && repository != null,
+                error = if (destination != null && target == null) "invalid" else null,
+            )
         }
         persist()
+        if (station && target != null && stationUuid != null && repository != null) {
+            entranceJob = viewModelScope.launch {
+                val entrance = repository.find(stationUuid, target, community)
+                if (!isActive) return@launch
+                state.update { it.copy(destination = entrance ?: target, checkingEntrance = false) }
+                persist()
+            }
+        }
     }
 
     suspend fun currentRoutePoint(context: Context, label: String): RoutePoint? =
-        findCurrentRoutePoint(context, label, engine::lastMapLocation)
+        try {
+            findCurrentRoutePoint(context, label, engine::lastMapLocation)
+        } catch (_: SecurityException) {
+            // The user may revoke a grant between provider checks.
+            null
+        }
 
-    fun buildFromCurrentLocation(language: String, findOrigin: suspend () -> RoutePoint?) {
+    fun buildFromCurrentLocation(language: String, context: Context, label: String) {
+        val app = context.applicationContext
+        buildFromCurrentLocation(language, failureReason = { routeLocationError(app) }) {
+            currentRoutePoint(app, label)
+        }
+    }
+
+    fun buildFromCurrentLocation(
+        language: String,
+        failureReason: () -> String = { "no-fix" },
+        findOrigin: suspend () -> RoutePoint?,
+    ) {
         if (state.value.destination == null) return
-        invalidate()
+        invalidate(keepEntrance = true)
         val token = generation
         state.update { it.copy(findingOrigin = true) }
         originJob = viewModelScope.launch {
             val fix = findOrigin()
             if (token != generation) return@launch
+            if (fix != null) entranceJob?.join()
+            if (token != generation) return@launch
             originJob = null
             state.update { it.copy(findingOrigin = false) }
             if (fix == null) {
-                fail("no-fix")
+                fail(failureReason())
             } else {
                 point(RouteInputSlot.ORIGIN, fix)
                 build(language)
@@ -93,7 +152,7 @@ class NativeRouteViewModel @Inject constructor(private val engine: MapEngine, pr
         invalidate()
         state.update { when(slot) {
             RouteInputSlot.ORIGIN -> it.copy(origin=point)
-            RouteInputSlot.DESTINATION -> it.copy(destination=point)
+            RouteInputSlot.DESTINATION -> it.copy(destination = point, stationSelected = false)
             RouteInputSlot.STOP -> if (it.stops.size < 100) it.copy(stops=it.stops+point) else it.copy(error="too-many-stops")
         }}
         persist()
@@ -138,11 +197,27 @@ class NativeRouteViewModel @Inject constructor(private val engine: MapEngine, pr
             if(token!=generation) return@buildRoute
             deadline?.cancel()
             when(result) {
-                is NativeRouteResult.Ready -> state.update { it.copy(building=false,preview=result.preview,error=null,missingMaps=emptyList()) }
-                is NativeRouteResult.Failed -> state.update { it.copy(building=false,preview=null,error="native-${result.code}",missingMaps=result.missingMaps) }
+                is NativeRouteResult.Ready -> {
+                    val preview = result.preview
+                    if (!preview.distanceMeters.isFinite() || preview.distanceMeters < 0.0 || preview.seconds < 0) {
+                        invalidate()
+                        fail("invalid-estimate")
+                    } else {
+                        state.update { it.copy(building = false, preview = preview, error = null, missingMaps = emptyList()) }
+                    }
+                }
+                is NativeRouteResult.Failed -> {
+                    ++generation
+                    state.update {
+                        it.copy(building = false, preview = null, error = "native-${result.code}", missingMaps = result.missingMaps)
+                    }
+                }
             }
         }
-        if(!accepted) { deadline?.cancel(); state.update { it.copy(building=false,error="not-ready") } }
+        if (!accepted && token == generation) {
+            invalidate()
+            fail("not-ready")
+        }
     }
     fun restorePlan(points: List<RoutePoint>, avoid: Set<RoadAvoidance>) {
         val cleaned = points.distinctBy { it.latitude to it.longitude }
@@ -167,20 +242,33 @@ class NativeRouteViewModel @Inject constructor(private val engine: MapEngine, pr
         stopSearch()
         if (state.value.tripPreview) state.value = NativeRouteUi()
     }
-    private fun invalidate() {
+    private fun invalidate(keepEntrance: Boolean = false) {
         ++generation
         deadline?.cancel()
         originJob?.cancel()
         originJob = null
+        if (!keepEntrance) {
+            entranceJob?.cancel()
+            entranceJob = null
+        }
         if (!engine.isGuiding()) engine.cancelRoute()
         state.update {
-            it.copy(building = false, findingOrigin = false, preview = null, error = null, missingMaps = emptyList())
+            it.copy(
+                building = false, findingOrigin = false, preview = null, error = null, missingMaps = emptyList(),
+                checkingEntrance = keepEntrance && it.checkingEntrance,
+            )
         }
     }
     private fun persist() {
         val s=state.value
         if (s.tripPreview) return
-        val points=if(s.origin!=null && s.destination!=null) listOf(s.origin)+s.stops+s.destination else emptyList()
+        val points = when {
+            s.origin != null && s.destination != null -> listOf(s.origin) + s.stops + s.destination
+            s.stationSelected -> listOfNotNull(s.destination)
+            else -> emptyList()
+        }
+        saved["route-station"] = s.stationSelected
+        saved["route-approximate"] = s.destination?.approximateEntrance != false
         saved["route-avoid"]=ArrayList(s.avoid.map { it.name })
         saved["route-coordinates"]=ArrayList(points.map { "${it.latitude},${it.longitude}" })
         saved["route-labels"]=ArrayList(points.map { it.label })

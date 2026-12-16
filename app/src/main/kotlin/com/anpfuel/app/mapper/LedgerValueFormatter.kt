@@ -35,4 +35,9 @@ object LedgerValueFormatter {
             roundingMode = RoundingMode.HALF_UP
         }.format(value)
     }
+
+    fun kilometres(metres: Long, locale: Locale): String = NumberFormat.getNumberInstance(locale).apply {
+        maximumFractionDigits = 1
+        roundingMode = RoundingMode.HALF_UP
+    }.format(BigDecimal.valueOf(metres, 3))
 }

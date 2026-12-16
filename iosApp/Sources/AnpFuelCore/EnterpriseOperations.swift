@@ -300,7 +300,8 @@ public enum EnterpriseOperationBuilder {
         category: String,
         paidCentavos: Int64,
         companyCentavos: Int64,
-        payer: EnterpriseExpensePayer
+        payer: EnterpriseExpensePayer,
+        linkedTripId: String? = nil
     ) throws -> EnterpriseSealedOperation {
         guard EnterpriseValues.isId(assetId), paidCentavos >= 0, paidCentavos <= EnterpriseValues.maxCentavos,
               companyCentavos >= 0, companyCentavos <= paidCentavos else {
@@ -314,7 +315,7 @@ public enum EnterpriseOperationBuilder {
             entityId: expenseId,
             expectedRevision: nil,
             dependsOn: [],
-            softReferences: [],
+            softReferences: linkedTripId.map { [(type: "trip", id: $0)] } ?? [],
             payload: [
                 "asset_id": .text(assetId),
                 "category": .text(category),
@@ -612,5 +613,48 @@ public enum EnterpriseChecklistRules {
             critical: critical,
             acknowledgementRequired: outcome == .completedWithIssues && !critical.isEmpty
         )
+    }
+}
+
+extension EnterpriseSealedOperation {
+    /// Recheck the bytes held by the protected queue before using them as local authorship evidence.
+    func costEnvelope(
+        partition: EnterprisePartition, enrollment: EnterpriseEnrollment, revision: Int64? = nil
+    ) -> [String: EnterpriseJson]? {
+        let expected: EnterpriseJson = revision.map { EnterpriseJson.int($0) } ?? EnterpriseJson.null
+        guard let value = try? EnterpriseCanonicalJson.parse(
+            canonical, maxBytes: EnterpriseCanonicalJson.maxOperationBytes, maxDepth: EnterpriseCanonicalJson.maxOperationDepth
+        ), var fields = value.objectValue,
+           fields["owner_account_id"]?.textValue == partition.accountId, fields["api_origin"]?.textValue == partition.origin,
+           fields["org_id"]?.textValue == partition.organizationId, fields["membership_id"]?.textValue == enrollment.membershipId,
+           fields["enrollment_id"]?.textValue == enrollment.enrollmentId,
+           fields["type"]?.textValue == type, fields["operation_id"]?.textValue == operationId,
+           fields["entity"]?["id"]?.textValue == entityId, fields["entity"]?["type"]?.textValue == entityType,
+           fields["entity"]?["expected_revision"] == expected, fields["schema_version"] == EnterpriseJson.int(1),
+           fields["operation_schema"] == EnterpriseJson.int(1), fields["depends_on"] == .array([]), fields["attachments"] == .array([]),
+           fields.removeValue(forKey: "payload_digest")?.textValue == payloadDigest,
+           let raw = try? EnterpriseCanonicalJson.encode(.object(fields), maxDepth: EnterpriseCanonicalJson.maxOperationDepth),
+           payloadDigest == "sha256:" + EnterpriseCanonicalJson.sha256Hex(raw),
+           let encoded = try? EnterpriseCanonicalJson.encode(value, maxDepth: EnterpriseCanonicalJson.maxOperationDepth),
+           encoded == canonical else { return nil }
+        return fields
+    }
+
+    static func tripReference(_ references: [EnterpriseJson]) throws -> String? {
+        if references.isEmpty { return nil }
+        guard references.count == 1, let reference = references.first?.objectValue,
+              Set(reference.keys) == ["type", "id"], reference["type"]?.textValue == "trip",
+              let id = reference["id"]?.textValue, EnterpriseValues.isId(id) else {
+            throw EnterpriseOperationError.unsupported
+        }
+        return id
+    }
+
+    func costTripId() throws -> String? {
+        let value = try EnterpriseCanonicalJson.parse(
+            canonical, maxBytes: EnterpriseCanonicalJson.maxOperationBytes, maxDepth: EnterpriseCanonicalJson.maxOperationDepth
+        )
+        guard let references = value["soft_references"]?.arrayValue else { throw EnterpriseOperationError.malformed }
+        return try Self.tripReference(references)
     }
 }

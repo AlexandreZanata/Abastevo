@@ -126,25 +126,25 @@
       },
       "steps": {
         "tu02-s1": {
-          "title": "Choose manually",
-          "instruction": "After the first sync, the app asks “Find your city automatically?” Tap “Use my location” to detect your city once, or “Choose manually” to choose from the list.",
-          "expected": "“Choose manually” opens “Select location” with the state list.",
+          "title": "Choose my city",
+          "instruction": "“Where do you fill up?” is the only question on first launch. The latest ANP survey downloads while you answer. Tap “Choose my city”, or “Use my location” to detect it once.",
+          "expected": "“Choose my city” opens “Select location”. If the survey is still downloading, the app keeps your choice and shows prices when it finishes.",
           "recovery": "You can still choose a city manually if you deny location permission.",
-          "visual": "First-launch prompt with “Use my location” and “Choose manually”."
+          "visual": "“Where do you fill up?” with “Choose my city”, “Use my location” and the dates of the latest ANP survey."
         },
         "tu02-s2": {
           "title": "Use current location",
           "instruction": "“Select location” lists the states. Tap your state or choose “Use current location” to let the app detect your city.",
           "expected": "Tapping a state takes you to its list of municipalities.",
           "recovery": "The arrow at the top goes back without changing the city.",
-          "visual": "Location picker with “Use current location”, “Search state”, and the state list starting with Acre and Alagoas."
+          "visual": "Location picker with “Use current location”, “Search city or state”, and the state list starting with Acre and Alagoas."
         },
         "tu02-s3": {
-          "title": "Search state",
-          "instruction": "Type part of the name in “Search state”, then tap the state.",
-          "expected": "Only matching states remain, such as São Paulo in the example.",
+          "title": "Search city or state",
+          "instruction": "Type the name of your city or state in “Search city or state”. Tapping the city finishes the choice without opening the state list.",
+          "expected": "The list shows matching states and cities, such as São Paulo in the example.",
           "recovery": "Clear the field to see the full list again.",
-          "visual": "The search field contains Sao and only São Paulo, SP, remains in the list."
+          "visual": "The search field contains sao paulo and the list shows the matching state and cities."
         },
         "tu02-s4": {
           "title": "Search municipality",
@@ -231,11 +231,11 @@
       },
       "steps": {
         "tu06-s1": {
-          "title": "Get started",
-          "instruction": "On the first screen, tap “Check local prices”. To take the tour, tap “Take a tour” and then “Get started” on the last page.",
-          "expected": "By default, the app downloads the latest ANP survey. If you turned off automatic downloads, choose a week from the list.",
-          "recovery": "To sync later, tap “Skip” and then “Skip for now”.",
-          "visual": "First-launch screen titled “Choose a survey week”, with “Get started” and “Skip for now”."
+          "title": "Choose another week",
+          "instruction": "On the first screen, tap “Check local prices”. The latest ANP survey downloads while you choose your city. To use another date, tap “Choose another week”, pick the period and confirm.",
+          "expected": "“Where do you fill up?” shows the survey dates. “Prices ready on this device” appears when the download finishes.",
+          "recovery": "If the download fails, tap “Retry”. The city you already chose is kept. To check prices later, tap “Skip for now”.",
+          "visual": "“Your city” with the latest ANP survey, “Keep this week” and the list of earlier weeks."
         },
         "tu06-s2": {
           "title": "Survey week",

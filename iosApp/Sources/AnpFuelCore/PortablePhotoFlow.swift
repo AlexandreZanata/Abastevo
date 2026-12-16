@@ -121,6 +121,10 @@ public final class PhotoFlow {
             }
             let id = ports.ids.nextId()
             ports.cache.put(id: id, bytes: encoded, capturedAtMillis: capturedAtMillis)
+            guard ports.cache.get(id: id) == encoded else {
+                ports.cache.delete(id: id)
+                return .refused(code: "photo.storage")
+            }
             return .ready(id: id, bytes: Int64(encoded.count), attempts: attempt)
         }
         if sawBytes {
@@ -242,38 +246,54 @@ public final class IosTransientPhotoCache: PhotoCache {
     public func put(id: String, bytes: Data, capturedAtMillis: Int64) {
         lock.lock()
         defer { lock.unlock() }
+        guard id == sanitizeId(id), capturedAtMillis > 0, PortablePhoto.fitsWireCap(Int64(bytes.count)) else { return }
         ensureDirectory()
-        let safeId = sanitizeId(id)
-        let target = directory.appendingPathComponent("\(safeId).json")
-        let temp = directory.appendingPathComponent("\(safeId).tmp")
+        let target = directory.appendingPathComponent("\(id).json")
         let envelope = Envelope(capturedAtMillis: capturedAtMillis, payloadBase64: bytes.base64EncodedString())
-        guard let encoded = try? JSONEncoder().encode(envelope) else { return }
-        try? encoded.write(to: temp, options: .atomic)
-        try? FileManager.default.removeItem(at: target)
-        try? FileManager.default.moveItem(at: temp, to: target)
-        markBackupExcluded(target)
+        do {
+            let encoded = try JSONEncoder().encode(envelope)
+            #if os(iOS)
+            guard markBackupExcluded(directory) else { return }
+            try encoded.write(to: target, options: [.atomic, .completeFileProtection])
+            #else
+            try encoded.write(to: target, options: .atomic)
+            #endif
+            markBackupExcluded(target)
+        } catch {
+            return // PhotoFlow verifies the stored bytes before accepting a queue item.
+        }
     }
 
     public func get(id: String) -> Data? {
+        try? checkedBytes(id: id)
+    }
+
+    /// An I/O failure (e.g. locked protected data) is different from a missing or expired photo.
+    public func checkedBytes(id: String) throws -> Data? {
         lock.lock()
         defer { lock.unlock() }
-        let safeId = sanitizeId(id)
-        let file = directory.appendingPathComponent("\(safeId).json")
-        guard let raw = try? Data(contentsOf: file),
-              let envelope = try? JSONDecoder().decode(Envelope.self, from: raw) else {
+        guard id == sanitizeId(id) else { return nil }
+        let file = directory.appendingPathComponent("\(id).json")
+        let bytes: Data
+        do {
+            bytes = try Data(contentsOf: file)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return nil
+        }
+        guard let payload = usablePayload(bytes, now: clock()) else {
             try? FileManager.default.removeItem(at: file)
             return nil
         }
-        let now = clock()
-        if PortablePhoto.isTransientExpired(capturedAtMillis: envelope.capturedAtMillis, nowMillis: now)
-            || envelope.capturedAtMillis - now > Self.futureSkewGraceMillis {
-            try? FileManager.default.removeItem(at: file)
-            return nil
-        }
-        guard let payload = Data(base64Encoded: envelope.payloadBase64) else {
-            try? FileManager.default.removeItem(at: file)
-            return nil
-        }
+        return payload
+    }
+
+    private func usablePayload(_ data: Data, now: Int64) -> Data? {
+        guard now >= 0, Int64(data.count) <= 2 * PortablePhoto.capBytes,
+              let envelope = try? JSONDecoder().decode(Envelope.self, from: data),
+              envelope.capturedAtMillis > 0, envelope.capturedAtMillis - now <= Self.futureSkewGraceMillis,
+              !PortablePhoto.isTransientExpired(capturedAtMillis: envelope.capturedAtMillis, nowMillis: now),
+              let payload = Data(base64Encoded: envelope.payloadBase64),
+              PortablePhoto.fitsWireCap(Int64(payload.count)) else { return nil }
         return payload
     }
 
@@ -308,16 +328,14 @@ public final class IosTransientPhotoCache: PhotoCache {
                 continue
             }
             guard file.pathExtension == "json" else { continue }
-            guard let raw = try? Data(contentsOf: file),
-                  let envelope = try? JSONDecoder().decode(Envelope.self, from: raw) else {
-                try? FileManager.default.removeItem(at: file)
-                purged += 1
-                continue
-            }
-            if PortablePhoto.isTransientExpired(capturedAtMillis: envelope.capturedAtMillis, nowMillis: nowMillis)
-                || envelope.capturedAtMillis - nowMillis > Self.futureSkewGraceMillis {
-                try? FileManager.default.removeItem(at: file)
-                purged += 1
+            guard let raw = try? Data(contentsOf: file) else { continue }
+            if usablePayload(raw, now: nowMillis) == nil {
+                if (try? FileManager.default.removeItem(at: file)) != nil { purged += 1 }
+            } else {
+                #if os(iOS)
+                try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: file.path)
+                #endif
+                markBackupExcluded(file)
             }
         }
         return purged
@@ -339,11 +357,17 @@ public final class IosTransientPhotoCache: PhotoCache {
         markBackupExcluded(directory)
     }
 
-    private func markBackupExcluded(_ url: URL) {
+    @discardableResult
+    private func markBackupExcluded(_ url: URL) -> Bool {
         var mutableUrl = url
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
-        try? mutableUrl.setResourceValues(values)
+        do {
+            try mutableUrl.setResourceValues(values)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func sanitizeId(_ id: String) -> String {

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drivers_ranking">Ranking de contribuições</string>
+    <string name="drivers_mine">Meu perfil público</string>
+    <string name="drivers_public">Perfil público</string>
+    <string name="drivers_city">Cidade</string>
+    <string name="drivers_state">Estado</string>
+    <string name="drivers_brazil">Brasil</string>
+    <string name="drivers_rules">Os 20 maiores colaboradores. Cada preço validado conta uma vez, de acordo com a localização do posto.</string>
+    <string name="drivers_count">Preços validados · %1$s</string>
+    <string name="drivers_total">Preços validados em todo o Brasil</string>
+    <string name="drivers_empty">Ainda não há contribuições validadas aqui.</string>
+    <string name="drivers_pick">Escolher foto de perfil</string>
+    <string name="drivers_remove">Remover foto</string>
+    <string name="drivers_remove_confirm">Remover esta foto do seu perfil público e dos rankings?</string>
+    <string name="drivers_preview">Prévia da foto</string>
+    <string name="drivers_notice">Qualquer pessoa poderá ver a foto inteira junto ao seu apelido e total de contribuições. Evite dados pessoais. Você pode remover a foto a qualquer momento no seu perfil público.</string>
+    <string name="drivers_publish">Publicar foto</string>
+    <string name="drivers_photo_error">Não foi possível otimizar esta foto com segurança. Escolha outra imagem de até 16 MB.</string>
+    <string name="drivers_error">Não foi possível atualizar os dados. Verifique a conexão e tente de novo.</string>
+</resources>

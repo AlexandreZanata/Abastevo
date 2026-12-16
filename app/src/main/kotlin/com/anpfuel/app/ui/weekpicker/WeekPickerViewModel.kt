@@ -6,6 +6,7 @@ import com.anpfuel.application.error.AppError
 import com.anpfuel.application.error.AppErrorResolver
 import com.anpfuel.application.usecase.onboarding.CompleteOnboardingResult
 import com.anpfuel.application.usecase.onboarding.CompleteOnboardingUseCase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyDownload
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogOutcome
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogUseCase
 import com.anpfuel.application.usecase.sync.DownloadSurveyWeekResult
@@ -46,6 +47,7 @@ class WeekPickerViewModel @Inject constructor(
     /** Recheck vehicle alerts when a selection uses a previously imported week. */
     private val syncWorkScheduler: com.anpfuel.data.worker.SyncWorkScheduler? = null,
     private val completeOnboardingUseCase: CompleteOnboardingUseCase? = null,
+    private val firstSurvey: FirstSurveyDownload? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WeekPickerUiState(isLoadingCatalog = true))
@@ -164,6 +166,8 @@ class WeekPickerViewModel @Inject constructor(
             return
         }
 
+        // B-BR-FIRST-01: a week chosen here replaces the first download, running or failed.
+        if (persistSelection) firstSurvey?.cancel()
         syncJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(

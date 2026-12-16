@@ -1,0 +1,10 @@
+<resources>
+    <string name="map_route_external">Abrir en otra app de mapas</string>
+    <string name="map_route_browser">Abrir Google Maps en el navegador</string>
+    <string name="map_route_no_handler">No hay ninguna app de mapas ni navegador disponible.</string>
+    <string name="map_route_checking_entrance">Comprobando la entrada de la estación…</string>
+    <string name="map_route_approximate">Destino aproximado. Verifica el acceso a la estación.</string>
+    <string name="map_route_denied">Sin permiso de ubicación. Edita la ruta para elegir el origen.</string>
+    <string name="map_route_invalid">Elige un origen válido y un destino diferente.</string>
+    <string name="map_route_missing">Faltan mapas sin conexión para esta ruta. Conéctate para descargarlos.</string>
+</resources>

@@ -27,15 +27,16 @@ public struct EnterpriseContextSummary: Codable, Equatable, Sendable, Identifiab
     public let organizationId: String
     public let membershipId: String
     public let name: String
-    public let state: String?
+    /// Absent on servers predating the lifecycle fields. Never an authorization grant.
+    public let status: EnterpriseOrganizationStatus?
 
     public var id: String { organizationId }
 
-    public init(organizationId: String, membershipId: String, name: String, state: String?) {
+    public init(organizationId: String, membershipId: String, name: String, status: EnterpriseOrganizationStatus?) {
         self.organizationId = organizationId
         self.membershipId = membershipId
         self.name = name
-        self.state = state
+        self.status = status
     }
 }
 
@@ -218,12 +219,16 @@ public enum EnterpriseCompanyWire {
               let name = object["name"] as? String, !name.trimmingCharacters(in: .whitespaces).isEmpty, name.count <= 200 else {
             return nil
         }
-        return EnterpriseContextSummary(organizationId: id, membershipId: membership, name: name, state: object["state"] as? String)
+        // A closed or inconsistent lifecycle must not keep an earlier active display.
+        let status: EnterpriseOrganizationStatus?
+        do { status = try EnterpriseOrganizationStatus.read(object) } catch { return nil }
+        return EnterpriseContextSummary(organizationId: id, membershipId: membership, name: name, status: status)
     }
 
     /// `contexts/list`: bound to the account, strictly ascending organization ids after the cursor.
-    public static func contextsPage(_ json: [String: Any], accountId: String, after: String?) -> (contexts: [EnterpriseContextSummary], next: String?)? {
-        guard json["account_id"] as? String == accountId, let values = json["organizations"] as? [Any], values.count <= 100 else {
+    public static func contextsPage(_ json: [String: Any], accountId: String, after: String?) -> (contexts: [EnterpriseContextSummary], next: String?, suspended: [String])? {
+        guard json["account_id"] as? String == accountId, let values = json["organizations"] as? [Any], values.count <= 100,
+              let suspended = suspendedMemberships(json["suspended_memberships"]) else {
             return nil
         }
         var contexts: [EnterpriseContextSummary] = []
@@ -239,7 +244,7 @@ public enum EnterpriseCompanyWire {
             guard EnterpriseValues.isId(next) else { return nil }
             if let after, next <= after { return nil }
         }
-        return (contexts, next)
+        return (contexts, next, suspended)
     }
 
     /// `contexts/read`: the same organization and membership that were selected.
@@ -460,8 +465,10 @@ public actor EnterpriseCompanyClient {
 
     // MARK: - Context reads
 
-    public func listContexts() async throws -> [EnterpriseContextSummary] {
+    /// The companies this account may enter, and the names of those that suspended its access.
+    public func listContexts() async throws -> (contexts: [EnterpriseContextSummary], suspended: [String]) {
         var all: [EnterpriseContextSummary] = []
+        var suspended: [String] = []
         var after: String?
         for _ in 0..<10 {
             var body: [String: Any] = ["limit": 100]
@@ -471,10 +478,12 @@ public actor EnterpriseCompanyClient {
                 throw EnterpriseAccessError.unavailable
             }
             all.append(contentsOf: page.contexts)
+            // Only the first page carries the suspended names.
+            if after == nil { suspended = page.suspended }
             guard let next = page.next else { break }
             after = next
         }
-        return all
+        return (all, suspended)
     }
 
     public func readContext(_ selected: EnterpriseContextSummary) async throws -> EnterpriseContextDetail {
@@ -564,6 +573,66 @@ public actor EnterpriseCompanyClient {
         }
     }
 
+    /// The driver's own projection uses the established account cookie and CSRF channel.
+    public func tripAuthorReview(
+        partition: EnterprisePartition, tripId: String, familyId: String
+    ) async throws -> EnterpriseTripAuthorReview {
+        guard partition.origin == origin, EnterpriseValues.isId(tripId),
+              let session = await sessions.liveSession(), session.accountId == partition.accountId,
+              session.familyId == familyId else { throw EnterpriseAccessError.accessDenied }
+        let path = "/v1/orgs/\(partition.organizationId)/trips/mine/\(tripId)/review/read"
+        let (body, owner) = try await post(path, body: [:], expectedSession: session)
+        guard owner == partition.accountId, let current = await sessions.liveSession(),
+              current.accountId == owner, current.familyId == familyId else { throw EnterpriseAccessError.stale }
+        return try EnterpriseTripAuthorReview.read(body, tripId: tripId)
+    }
+
+    /// This is the driver's read-only endpoint, never the organization's reviewer channel.
+    public func fuelingAuthorReview(
+        partition: EnterprisePartition, fuelingId: String, familyId: String
+    ) async throws -> EnterpriseFuelingAuthorReview {
+        guard partition.origin == origin, EnterpriseValues.isId(fuelingId),
+              let session = await sessions.liveSession(), session.accountId == partition.accountId,
+              session.familyId == familyId else { throw EnterpriseAccessError.accessDenied }
+        try Task.checkCancellation()
+        let path = "/v1/orgs/\(partition.organizationId)/fuelings/\(fuelingId)/mine/read"
+        let (body, owner) = try await post(path, body: ["include_values": true], expectedSession: session)
+        try Task.checkCancellation()
+        guard owner == partition.accountId, let current = await sessions.liveSession(),
+              current.accountId == owner, current.familyId == familyId else { throw EnterpriseAccessError.stale }
+        return try EnterpriseFuelingAuthorReview.read(body, fuelingId: fuelingId)
+    }
+
+    public func expenseAuthorReview(
+        partition: EnterprisePartition, original: EnterpriseExpenseFact, familyId: String
+    ) async throws -> EnterpriseExpenseAuthorReview {
+        let body = try await expensePost(partition, expenseId: original.id, familyId: familyId, correction: nil)
+        return try EnterpriseExpenseAuthorReview.read(body, original: original)
+    }
+
+    public func correctExpense(
+        partition: EnterprisePartition, correction: EnterpriseExpenseCorrection, familyId: String
+    ) async throws -> EnterpriseExpenseAuthorReview {
+        let body = try await expensePost(partition, expenseId: correction.expenseId, familyId: familyId, correction: correction)
+        return try correction.confirm(body)
+    }
+
+    private func expensePost(
+        _ partition: EnterprisePartition, expenseId: String, familyId: String, correction: EnterpriseExpenseCorrection?
+    ) async throws -> [String: Any] {
+        guard partition.origin == origin, EnterpriseValues.isId(expenseId),
+              let session = await sessions.liveSession(), session.accountId == partition.accountId,
+              session.familyId == familyId else { throw EnterpriseAccessError.accessDenied }
+        let action = correction == nil ? "read" : "resubmit"
+        let path = "/v1/orgs/\(partition.organizationId)/expenses/\(expenseId)/mine/\(action)"
+        try Task.checkCancellation()
+        let (result, owner) = try await post(path, body: correction?.body ?? [:], expectedSession: session)
+        try Task.checkCancellation()
+        guard owner == partition.accountId, let live = await sessions.liveSession(),
+              live.accountId == owner, live.familyId == familyId else { throw EnterpriseAccessError.stale }
+        return result
+    }
+
     // MARK: - Channel
 
     /// Posts on the current channel, opening it first; a channel the server forgot is reopened once.
@@ -612,6 +681,12 @@ public actor EnterpriseCompanyClient {
     }
 
     private func send(_ path: String, body: [String: Any], channel current: Channel) async throws -> [String: Any] {
+        // Login or a single channel reopen can suspend. Revalidate before any author resubmission.
+        if path.hasSuffix("/mine/resubmit") {
+            guard let live = await sessions.liveSession(), live.accountId == current.accountId,
+                  live.familyId == current.familyId else { throw EnterpriseAccessError.stale }
+            try Task.checkCancellation()
+        }
         let raw = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard raw.count <= 16 * 1024 else { throw EnterpriseAccessError.unavailable }
         let (data, http) = try await exchangeRaw(path, body: raw, cookie: current.cookie, csrf: current.csrf)

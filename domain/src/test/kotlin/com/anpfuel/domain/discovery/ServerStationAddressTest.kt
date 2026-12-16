@@ -7,6 +7,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ServerStationAddressTest {
+    @Test fun `the street and number are joined by a single comma`() {
+        val address = mapOf("street" to "RUA TREZE DE MAIO,", "number" to "260")
+        assertEquals("RUA TREZE DE MAIO, 260", formatStationAddress(address, "PR"))
+    }
+
     private fun station(
         address: Map<String, String> = emptyMap(),
         legal: String? = null,

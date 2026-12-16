@@ -245,6 +245,11 @@ private fun MonthlyIndicatorCard(row: MonthlyVehicleIndicators, locale: Locale) 
                     )
                 }
             }
+            // Nothing to calculate or compare yet: one sentence instead of a list of unavailable numbers.
+            if (row.recordCount == 0) {
+                Text(text = stringResource(R.string.monthly_empty), style = MaterialTheme.typography.bodyMedium)
+                return@Column
+            }
             if (row.windowNote.hasUnverifiedOdometer) {
                 Text(stringResource(R.string.monthly_review_required))
             } else if (row.measured.unknown.isEmpty()) {
@@ -265,7 +270,7 @@ private fun MonthlyIndicatorCard(row: MonthlyVehicleIndicators, locale: Locale) 
                     )
                 } else {
                     Text(
-                        text = stringResource(R.string.monthly_window_unknown, row.measured.unknown),
+                        text = stringResource(R.string.monthly_window_unknown, displayUnknown(row.measured.unknown)),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -300,7 +305,7 @@ private fun MonthlyIndicatorCard(row: MonthlyVehicleIndicators, locale: Locale) 
                     R.string.monthly_window,
                     row.windowNote.recordCount,
                     row.windowNote.anchorFills,
-                    row.windowNote.distanceMetres,
+                    LedgerValueFormatter.kilometres(row.windowNote.distanceMetres, locale),
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,8 +322,7 @@ private fun MonthlyIndicatorCard(row: MonthlyVehicleIndicators, locale: Locale) 
 }
 
 @Composable
-private fun displayUnknown(reason: String): String = if (reason.contains("odometer-unit-unverified"))
-    stringResource(R.string.monthly_review_required) else reason
+private fun displayUnknown(reason: String): String = stringResource(MonthlyMissingBasis.of(reason).text)
 
 @Composable
 private fun categoryLabel(category: com.anpfuel.domain.premium.ExpenseCategory): String = stringResource(

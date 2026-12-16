@@ -27,21 +27,20 @@ struct ForumFeedFilterSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Picker(String(localized: "forum.filter.kind", defaultValue: "Publication type"), selection: $kind) {
-                    Text(String(localized: "forum.filter.all_kinds", defaultValue: "All publication types"))
-                        .tag(Optional<ForumPublicPost.Kind>.none)
-                    ForEach(ForumPublicPost.Kind.allCases, id: \.self) { option in
-                        Text(ForumFilterLabels.kind(option)).tag(Optional(option))
-                    }
+            CardPage {
+                ChipPicker(
+                    title: String(localized: "forum.filter.kind", defaultValue: "Publication type"),
+                    values: [nil] + ForumPublicPost.Kind.allCases.map(Optional.some), selection: $kind
+                ) { option in
+                    option.map(ForumFilterLabels.kind) ?? String(localized: "forum.filter.all_kinds", defaultValue: "All publication types")
                 }
-                Picker(String(localized: "android.forum_topic_region_label", defaultValue: "State (UF) (optional)"), selection: $uf) {
+                CardPicker(String(localized: "android.forum_topic_region_label", defaultValue: "State (UF) (optional)"), selection: $uf) {
                     Text(String(localized: "android.forum_filter_all_ufs", defaultValue: "All states")).tag(Optional<String>.none)
                     ForEach(ForumRegionRules.states, id: \.self) { state in
                         Text(verbatim: state).tag(Optional(state))
                     }
                 }
-                TextField(String(localized: "android.forum_filter_ibge", defaultValue: "Municipality IBGE code (optional)"), text: $municipality)
+                FormField(String(localized: "android.forum_filter_ibge", defaultValue: "Municipality IBGE code (optional)"), text: $municipality)
                     .keyboardType(.numberPad)
                     .onChange(of: municipality) { _, value in
                         let digits = String(value.filter(\.isASCII).filter(\.isNumber).prefix(7))
@@ -55,13 +54,8 @@ struct ForumFeedFilterSheet: View {
                         issue = nil
                     }
                 }
-                Picker(String(localized: "android.forum_topic_fuel_label", defaultValue: "Fuel product (optional)"), selection: $fuel) {
-                    Text(String(localized: "android.forum_filter_all_fuels", defaultValue: "All fuels")).tag(Optional<ForumFuelProduct>.none)
-                    ForEach(ForumFuelProduct.allCases) { option in
-                        Text(option.fuel.localizedName).tag(Optional(option))
-                    }
-                }
-                TextField(String(localized: "android.forum_filter_station", defaultValue: "Station ID (optional)"), text: $station)
+                ForumFuelChips(fuel: $fuel)
+                FormField(String(localized: "android.forum_filter_station", defaultValue: "Station ID (optional)"), text: $station)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .onChange(of: station) { _, value in
@@ -72,12 +66,13 @@ struct ForumFeedFilterSheet: View {
                     Text(ForumFilterLabels.issue(issue)).foregroundStyle(AbastevoTheme.errorRed)
                 }
                 Button(String(localized: "android.occurrence_apply")) { apply() }
+                    .buttonStyle(.abastevoWideFilled)
                 Button(String(localized: "android.occurrence_clear"), role: .destructive) {
                     onApply(ForumFeedFilters())
                     dismiss()
                 }
             }
-            .navigationTitle(String(localized: "android.forum_filters_title", defaultValue: "Filter publications"))
+            .rootPageTitle(String(localized: "android.forum_filters_title", defaultValue: "Filter publications"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "android.action_cancel")) { dismiss() }
@@ -97,6 +92,40 @@ struct ForumFeedFilterSheet: View {
         case .failure(let failure):
             issue = failure
         }
+    }
+}
+
+/// State and city code of a topic.
+struct ForumRegionFields: View {
+    @Binding var uf: String?
+    @Binding var municipality: String
+
+    var body: some View {
+        VStack(spacing: 16) {
+            CardPicker(String(localized: "android.forum_topic_region_label", defaultValue: "State (UF) (optional)"), selection: $uf) {
+                Text(String(localized: "android.forum_filter_all_ufs", defaultValue: "All states")).tag(Optional<String>.none)
+                ForEach(ForumRegionRules.states, id: \.self) { state in
+                    Text(verbatim: state).tag(Optional(state))
+                }
+            }
+            FormField(String(localized: "android.forum_topic_municipality_label", defaultValue: "City IBGE code (optional)"), text: $municipality)
+                .keyboardType(.numberPad)
+                .onChange(of: municipality) { _, value in
+                    let digits = String(value.filter(\.isASCII).filter(\.isNumber).prefix(7))
+                    if digits != value { municipality = digits }
+                }
+        }
+    }
+}
+
+struct ForumFuelChips: View {
+    @Binding var fuel: ForumFuelProduct?
+
+    var body: some View {
+        ChipPicker(
+            title: String(localized: "android.forum_topic_fuel_label", defaultValue: "Fuel product (optional)"),
+            values: [nil] + ForumFuelProduct.allCases.map(Optional.some), selection: $fuel
+        ) { $0?.fuel.localizedName ?? String(localized: "android.forum_filter_all_fuels", defaultValue: "All fuels") }
     }
 }
 
@@ -125,6 +154,7 @@ enum ForumFilterLabels {
 @MainActor
 struct ForumTopicEditSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var discussion: ForumDiscussionModel
     let topic: ForumOwnerTopic
@@ -136,6 +166,7 @@ struct ForumTopicEditSheet: View {
     @State private var municipality: String
     @State private var fuel: ForumFuelProduct?
     @State private var regionInvalid = false
+    @State private var confirmsDiscard = false
 
     init(viewModel: AppStateViewModel, discussion: ForumDiscussionModel, topic: ForumOwnerTopic) {
         self.viewModel = viewModel
@@ -163,53 +194,47 @@ struct ForumTopicEditSheet: View {
         return next.isValid ? next : nil
     }
 
+    private var isChanged: Bool {
+        let saved = topic.draft
+        let savedMunicipality = saved.regionMunicipalityIbge.map { String($0) } ?? ""
+        if category != saved.category || title != saved.title || bodyText != saved.bodyText { return true }
+        return uf != saved.regionUf || municipality != savedMunicipality || fuel != saved.fuelProduct
+    }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Picker(String(localized: "android.forum_topic_category_label"), selection: $category) {
-                    if !categories.contains(where: { $0.code == category }) {
-                        Text(verbatim: category).tag(category)
-                    }
-                    ForEach(categories) { option in
-                        Text(option.name).tag(option.code)
-                    }
+            CardPage(spacing: 16) {
+                VStack(spacing: 4) {
+                    FormField(
+                        String(localized: "android.forum_topic_title_label"), text: $title,
+                        prompt: String(localized: "android.forum_topic_title_hint")
+                    )
+                    TextCounter(text: title, limit: CommunityWire.maxTopicTitleScalars)
                 }
-                TextField(String(localized: "forum.title_hint"), text: $title)
-                Text(verbatim: "\(title.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count.formatted())/\(CommunityWire.maxTopicTitleScalars.formatted())")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                TextField(String(localized: "forum.body_hint"), text: $bodyText, axis: .vertical)
-                    .lineLimit(4...10)
-                Text(verbatim: "\(bodyText.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count.formatted())/\(CommunityWire.maxTopicBodyScalars.formatted())")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Picker(String(localized: "android.forum_topic_region_label", defaultValue: "State (UF) (optional)"), selection: $uf) {
-                    Text(String(localized: "android.forum_filter_all_ufs", defaultValue: "All states")).tag(Optional<String>.none)
-                    ForEach(ForumRegionRules.states, id: \.self) { state in
-                        Text(verbatim: state).tag(Optional(state))
-                    }
+                ChipPicker(
+                    title: String(localized: "android.forum_topic_category_label"),
+                    values: (categories.contains { $0.code == topic.draft.category } ? [] : [topic.draft.category]) + categories.map(\.code),
+                    selection: $category
+                ) { code in categories.first { $0.code == code }?.name ?? code }
+                VStack(spacing: 4) {
+                    FormField(
+                        String(localized: "android.forum_topic_body_label"), text: $bodyText,
+                        prompt: String(localized: "android.forum_topic_body_hint"), axis: .vertical
+                    )
+                    .lineLimit(5...15)
+                    TextCounter(text: bodyText, limit: CommunityWire.maxTopicBodyScalars)
                 }
-                TextField(String(localized: "android.forum_topic_municipality_label", defaultValue: "City IBGE code (optional)"), text: $municipality)
-                    .keyboardType(.numberPad)
-                    .onChange(of: municipality) { _, value in
-                        let digits = String(value.filter(\.isASCII).filter(\.isNumber).prefix(7))
-                        if digits != value { municipality = digits }
-                        regionInvalid = false
-                    }
-                Picker(String(localized: "android.forum_topic_fuel_label", defaultValue: "Fuel product (optional)"), selection: $fuel) {
-                    Text(String(localized: "android.forum_filter_all_fuels", defaultValue: "All fuels")).tag(Optional<ForumFuelProduct>.none)
-                    ForEach(ForumFuelProduct.allCases) { option in
-                        Text(option.fuel.localizedName).tag(Optional(option))
-                    }
-                }
+                ForumRegionFields(uf: $uf, municipality: $municipality)
+                    .onChange(of: municipality) { _, _ in regionInvalid = false }
+                ForumFuelChips(fuel: $fuel)
                 if regionInvalid {
                     Text(ForumFilterLabels.issue(.municipality)).foregroundStyle(AbastevoTheme.errorRed)
                 }
                 Text(String(localized: "forum.moderation_notice"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.bodySmall)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
                 if let notice = discussion.actionNotice {
-                    Text(notice).foregroundStyle(.secondary)
+                    Text(notice).foregroundStyle(AbastevoTheme.muted(scheme))
                 }
                 if discussion.pendingNeedsReview {
                     Button(String(localized: "android.forum_retry")) {
@@ -218,15 +243,18 @@ struct ForumTopicEditSheet: View {
                     .disabled(discussion.isLoadingDetail)
                 }
                 Button(String(localized: "android.forum_edit_save")) { save() }
+                    .buttonStyle(.abastevoWideFilled)
                     .disabled(discussion.isWriting || discussion.pendingNeedsReview
                               || !CommunityWire.isValidTopic(title: title, body: bodyText))
             }
-            .navigationTitle(String(localized: "android.forum_edit_topic", defaultValue: "Edit topic"))
+            .rootPageTitle(String(localized: "android.forum_edit_topic", defaultValue: "Edit topic"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.action_cancel")) { dismiss() }
+                    Button(String(localized: "android.action_cancel")) { if isChanged { confirmsDiscard = true } else { dismiss() } }
                 }
             }
+            .interactiveDismissDisabled(isChanged)
+            .discardDraftAlert(isPresented: $confirmsDiscard) { dismiss() }
             .task {
                 guard categories.isEmpty, let client = try? viewModel.socialReadClient(),
                       let loaded = try? await client.fetchForumCategories(), !Task.isCancelled else { return }
@@ -247,6 +275,18 @@ struct ForumTopicEditSheet: View {
         guard !regionInvalid, let draft else { return }
         Task {
             if await discussion.editTopic(draft, host: viewModel) { dismiss() }
+        }
+    }
+}
+
+extension View {
+    /// Asks before a topic with unsaved text is closed.
+    func discardDraftAlert(isPresented: Binding<Bool>, discard: @escaping () -> Void) -> some View {
+        alert(String(localized: "android.forum_topic_discard_dialog_title"), isPresented: isPresented) {
+            Button(String(localized: "android.forum_topic_discard_confirm"), role: .destructive, action: discard)
+            Button(String(localized: "android.forum_topic_discard_cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "android.forum_topic_discard_dialog_message"))
         }
     }
 }

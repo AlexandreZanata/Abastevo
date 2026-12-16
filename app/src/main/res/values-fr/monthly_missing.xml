@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="monthly_missing_records">aucun plein ni recharge sur la période</string>
+    <string name="monthly_missing_full_tank">enregistrez deux pleins complets</string>
+    <string name="monthly_missing_odometer">indiquez le kilométrage dans chaque entrée</string>
+    <string name="monthly_missing_distance">enregistrez un autre plein ou une autre recharge avec le kilométrage actuel</string>
+    <string name="monthly_missing_fill_gap">un plein de la période n’a pas été enregistré</string>
+    <string name="monthly_missing_odometer_reset">le compteur a été remplacé ou remis à zéro sur la période</string>
+    <string name="monthly_missing_mixed">la période comporte plusieurs carburants ou sources d’énergie</string>
+    <string name="monthly_missing_cng">le GNV n’est pas encore pris en charge</string>
+    <string name="monthly_missing_charge_energy">indiquez l’énergie de chaque recharge</string>
+    <string name="monthly_missing_battery_level">vérifiez le niveau de batterie indiqué pour les recharges</string>
+    <string name="monthly_missing_earlier">il manque des données antérieures à ce mois</string>
+    <string name="monthly_missing_current">il manque des données pour ce mois</string>
+    <string name="monthly_missing_values">vérifiez les valeurs enregistrées</string>
+</resources>

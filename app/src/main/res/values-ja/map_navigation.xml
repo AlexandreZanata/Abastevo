@@ -1,0 +1,10 @@
+<resources>
+    <string name="map_route_external">別の地図アプリで開く</string>
+    <string name="map_route_browser">ブラウザで Google マップを開く</string>
+    <string name="map_route_no_handler">利用できる地図アプリやブラウザがありません。</string>
+    <string name="map_route_checking_entrance">給油所の入口を確認中…</string>
+    <string name="map_route_approximate">目的地は概算です。道路からの入口を確認してください。</string>
+    <string name="map_route_denied">位置情報の権限がありません。経路を編集して出発地を選択してください。</string>
+    <string name="map_route_invalid">有効な出発地と異なる目的地を選択してください。</string>
+    <string name="map_route_missing">この経路には他のオフライン地図が必要です。接続してダウンロードしてください。</string>
+</resources>

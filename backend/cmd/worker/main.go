@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/cmd/internal/driverphotos"
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	dbdirectory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
@@ -38,6 +39,7 @@ import (
 	directorydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/domain"
 	driveradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driver/adapters"
 	driverjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driver/adapters/jobs"
+	drivers "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/adapters"
 	enterprisejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/adapters/jobs"
 	evidenceadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters"
 	evidencejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/jobs"
@@ -1273,9 +1275,15 @@ func run() error {
 		}
 		dispatchErr <- nil
 	}()
+	photoStore := drivers.Store{Pool: raw, Photos: driverphotos.Storage{Config: cfg.R2}}
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for {
+		cleanup, cancelCleanup := context.WithTimeout(ctx, 5*time.Second)
+		if err := photoStore.Sweep(cleanup); err != nil {
+			logger.Warn(ctx, "driver-profile.cleanup-unavailable", "profile photo cleanup will retry")
+		}
+		cancelCleanup()
 		if premiumService.Configured() {
 			if _, err := premiumService.Reconcile(ctx); err != nil {
 				logger.Warn(ctx, "subscription.reconcile-unavailable", "bounded reconciliation unavailable")

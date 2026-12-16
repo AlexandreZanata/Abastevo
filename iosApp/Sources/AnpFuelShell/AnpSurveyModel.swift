@@ -12,7 +12,8 @@ public final class AnpSurveyModel: ObservableObject {
     public enum Notice: Equatable {
         case updated(String)
         case partial(String)
-        case verifiedNoNewWeek(String)
+        case verifiedNoNewWeek(AnpSurveyWeekRef, Int64)
+        case completed
         case alreadyDownloaded(String)
     }
 
@@ -24,6 +25,7 @@ public final class AnpSurveyModel: ObservableObject {
     @Published public private(set) var isCheckingLatest = false
     @Published public private(set) var progress: AnpDownloadProgress?
     @Published public private(set) var syncError: String?
+    @Published private(set) var manualSyncNeedsRetry = false
     @Published public private(set) var notice: Notice?
     @Published public private(set) var displayWeek: AnpSurveyWeekRef?
     @Published public private(set) var cityAverages: [AnpMunicipalityAverage] = []
@@ -35,7 +37,10 @@ public final class AnpSurveyModel: ObservableObject {
 
     let service: AnpSurveyService
     private weak var host: AppStateViewModel?
-    private var syncTask: Task<Void, Never>?
+    private var pendingDetail: (week: AnpSurveyWeekRef, city: Municipality, explicit: Bool)?
+    private var syncTask: Task<Bool, Never>?
+    private var noticeExpiry: Task<Void, Never>?
+    @Published private(set) var readingStations = false
     private var stationsLoad: Task<Void, Never>?
     private var isEvaluatingPriceDrops = false
 
@@ -62,10 +67,33 @@ public final class AnpSurveyModel: ObservableObject {
 
     public var isDisplayingLatest: Bool { displayWeek != nil && displayWeek == latestDownloadedWeek }
 
-    /// Android `HomeUiState.isStaleVerified`: a manual check confirmed ANP has no newer week.
+    var isLatestAvailable: Bool {
+        isDisplayingLatest && (catalog.first == nil || catalog.first?.week == displayWeek)
+    }
+
+    var latestIsStale: Bool {
+        guard isLatestAvailable, let displayWeek else { return false }
+        return AnpOfficialRules.isStale(weekEndIso: displayWeek.endIso, todayIso: AnpCalendar.localTodayIso())
+    }
+
     public var isStaleVerified: Bool {
-        guard isStale, let verification, let displayWeek, displayWeek == latestDownloadedWeek else { return false }
-        return verification.weekId == displayWeek.id
+        latestIsStale && verification?.applies(
+            displayed: displayWeek, imported: latestDownloadedWeek, listed: catalog.first?.week,
+            now: Int64(Date().timeIntervalSince1970)
+        ) == true
+    }
+
+    var weekAccessibilityLabel: String {
+        guard let displayWeek else { return weekLabel }
+        let format: String
+        if latestIsStale {
+            format = String(localized: "android.a11y_survey_week_chip_stale_latest")
+        } else if isLatestAvailable {
+            format = String(localized: "android.a11y_survey_week_chip_latest")
+        } else {
+            format = String(localized: "android.a11y_survey_week_chip")
+        }
+        return String(format: format, AnpWeekText.range(displayWeek))
     }
 
     public var displayManifest: AnpWeekManifest? {
@@ -77,6 +105,10 @@ public final class AnpSurveyModel: ObservableObject {
 
     public func manifest(for entry: AnpSurveyCatalogEntry) -> AnpWeekManifest? {
         manifests.first { $0.week == entry.week }
+    }
+
+    private var followsLatest: Bool {
+        AnpOfficialRules.followsLatest(host?.snapshot.followsLatestSurvey, selected: activeWeekId, latest: latestDownloadedWeek)
     }
 
     public var storedBytes: Int64 { manifests.reduce(0) { $0 + $1.storedBytes } }
@@ -101,12 +133,15 @@ public final class AnpSurveyModel: ObservableObject {
 
     /// Recomputes the selected city's averages and reloads the week's station rows off the main thread.
     func cityContextChanged() {
+        stationsLoad?.cancel()
+        readingStations = false
         guard let city = host?.selectedMunicipality, let week = displayWeek else {
             cityAverages = []
             cityAvailability = nil
             displayStations = []
             return
         }
+        displayStations = []
         let averages = service.store.averages(weekId: week.id) ?? []
         cityAverages = AnpOfficialRules.cityAverages(averages, city: city)
         if cityAverages.isEmpty {
@@ -120,12 +155,19 @@ public final class AnpSurveyModel: ObservableObject {
         } else {
             cityAvailability = .hasData
         }
-        stationsLoad?.cancel()
+        guard displayManifest?.stationScope == city.state, displayManifest?.hasStationData == true else { return }
+        readingStations = true
         let store = service.store
         let weekId = week.id
         stationsLoad = Task { [weak self] in
-            let rows = await Task.detached(priority: .utility) { store.stations(weekId: weekId) ?? [] }.value
+            let rows = await Task.detached(priority: .utility) { store.stations(weekId: weekId) }.value
             guard !Task.isCancelled, let self, self.displayWeek?.id == weekId else { return }
+            self.readingStations = false
+            guard let rows else {
+                self.syncError = String(localized: "anp.error.read")
+                self.manifests = store.manifests()
+                return
+            }
             self.displayStations = rows
         }
         if manifests.count != service.store.manifests().count { manifests = service.store.manifests() }
@@ -147,38 +189,97 @@ public final class AnpSurveyModel: ObservableObject {
 
     // MARK: - Catalog and downloads
 
-    public func loadCatalog() {
-        guard let host, !isLoadingCatalog else { return }
+    private var preferences: AnpPreferences { host?.snapshot.surveyPreferences ?? AnpPreferences() }
+
+    private func transferService(automatic: Bool) -> AnpSurveyService {
+        guard automatic, !preferences.wifiOnly else { return service }
+        return AnpSurveyService(store: service.store, client: AnpSurveyClient(wifiOnly: false))
+    }
+
+    public func loadCatalog(automatic: Bool = false) {
+        guard let host, !isLoadingCatalog, !isSyncing else { return }
         guard !host.isOfflineSimulation else {
             catalogError = String(localized: "anp.catalog.offline")
             return
         }
         isLoadingCatalog = true
         catalogError = nil
-        let service = self.service
+        let service = transferService(automatic: automatic)
         Task { [weak self] in
             do {
-                let entries = try await service.discoverCatalog(automatic: false)
+                let entries = try await service.discoverCatalog(automatic: automatic)
                 guard let self else { return }
                 self.catalog = entries
                 self.isLoadingCatalog = false
                 self.reloadState()
+                if let requested = self.pendingDetail {
+                    self.pendingDetail = nil
+                    guard self.displayWeek == requested.week, self.host?.selectedMunicipality == requested.city else { return }
+                    self.loadStationDetail(for: requested.city, refreshCatalog: false, explicit: requested.explicit)
+                }
             } catch {
                 guard let self else { return }
                 self.isLoadingCatalog = false
                 self.catalogError = Self.message(for: error)
+                if self.pendingDetail != nil {
+                    self.pendingDetail = nil
+                    self.syncError = self.catalogError
+                }
             }
         }
     }
 
-    /// Selects the week as active and downloads it when needed (Android `selectWeek`).
+    /// Activate only after verifying the local rows. A failed import keeps the prior choice.
     public func select(_ entry: AnpSurveyCatalogEntry) {
-        guard !isSyncing else { return }
-        setActiveWeek(entry.week.id)
+        guard !isSyncing, !isLoadingCatalog, catalog.contains(entry) else { return }
         if manifest(for: entry) != nil {
-            notice = .alreadyDownloaded(AnpWeekText.compact(entry.week))
+            useStoredWeek(entry.week)
+            return
         }
         runSync(entry, automatic: false, activateOnSuccess: true)
+    }
+
+    func useStoredWeek(_ week: AnpSurveyWeekRef) {
+        guard !isSyncing else { return }
+        clearMessages()
+        let shouldFollow = catalog.first.map { $0.week == week } ?? (week.id == activeWeekId && followsLatest)
+        guard setActiveWeek(week.id, followsLatest: shouldFollow) else { return }
+        notice = .alreadyDownloaded(AnpWeekText.compact(week))
+        Task { [weak self] in await self?.evaluatePriceDrops() }
+        if let city = host?.selectedMunicipality { loadStationDetail(for: city) }
+    }
+
+    /// Called only after explicit confirmation in the first-run flow.
+    func importForSetup(_ entry: AnpSurveyCatalogEntry) async -> Bool {
+        guard let host, !host.snapshot.onboardingCompleted, !isLoadingCatalog,
+              !isSyncing, catalog.contains(entry) else { return false }
+        if host.isOfflineSimulation {
+            syncError = String(localized: "anp.sync.offline")
+            return false
+        }
+        runSync(entry, automatic: false, activateOnSuccess: true)
+        return await syncTask?.value == true
+    }
+
+    var needsStationDetail: Bool {
+        guard let city = host?.selectedMunicipality, let manifest = displayManifest else { return false }
+        return !manifest.hasStationData || manifest.stationScope != city.state
+    }
+
+    func loadStationDetail(for city: Municipality, refreshCatalog: Bool = true, explicit: Bool = false) {
+        guard host?.hasAcceptedTerms == true, explicit || preferences.syncStations,
+              !isSyncing, host?.isOfflineSimulation == false, host?.selectedMunicipality == city,
+              let week = displayWeek, needsStationDetail else { return }
+        guard let entry = catalog.first(where: { $0.week == week }) else {
+            guard refreshCatalog else {
+                syncError = String(localized: "anp.error.week")
+                return
+            }
+            pendingDetail = (week, city, explicit)
+            loadCatalog(automatic: !explicit)
+            return
+        }
+        runSync(entry, automatic: !explicit, activateOnSuccess: false, explicitDetail: explicit)
     }
 
     /// Downloads in place without changing the active week (Android `downloadWeek`).
@@ -190,8 +291,33 @@ public final class AnpSurveyModel: ObservableObject {
     public func delete(weekId: String) {
         guard syncingWeekId != weekId else { return }
         service.store.delete(weekId: weekId)
-        if activeWeekId == weekId { setActiveWeek("") }
+        if activeWeekId == weekId { _ = setActiveWeek("", followsLatest: true) }
         reloadLocal()
+    }
+
+    /// Android `CacheClearScope.STATION_DETAIL_ONLY`: retention only, never the municipal averages.
+    func applyStationRetention() -> Bool {
+        do {
+            try service.store.applyStationRetention(weeks: preferences.stationRetention, displayed: displayWeek?.id)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func clearStationCache() -> Bool {
+        guard !isSyncing else { return false }
+        let applied = applyStationRetention()
+        reloadLocal()
+        return applied
+    }
+
+    func deleteAllWeeks() -> Bool {
+        guard !isSyncing else { return false }
+        clearMessages()
+        let removed = (try? service.store.deleteAllWeeks()) != nil
+        reloadLocal()
+        return removed
     }
 
     public func cancelSync() {
@@ -199,99 +325,140 @@ public final class AnpSurveyModel: ObservableObject {
     }
 
     public func clearMessages() {
+        noticeExpiry?.cancel()
+        manualSyncNeedsRetry = false
         notice = nil
         syncError = nil
     }
 
     /// Manual sync (pull to refresh): the newest listing week, or a verified "no new week".
     public func manualSync() async {
-        guard let host, !isSyncing else { return }
+        guard let host, !isSyncing, !isLoadingCatalog else { return }
+        clearMessages()
+        manualSyncNeedsRetry = true
         guard !host.isOfflineSimulation else {
             syncError = String(localized: "anp.sync.offline")
             return
         }
         isCheckingLatest = true
-        syncError = nil
-        notice = nil
         do {
             let entries = try await service.discoverCatalog(automatic: false)
-            catalog = entries
+            try Task.checkCancellation()
             isCheckingLatest = false
-            guard let latest = entries.first else { return }
-            if service.isCurrent(latest, scope: host.selectedMunicipality?.state) != nil {
-                service.store.mutateState {
-                    $0.verification = AnpManualVerification(weekId: latest.week.id, verifiedAtEpochSeconds: Int64(Date().timeIntervalSince1970))
-                }
-                notice = .verifiedNoNewWeek(AnpWeekText.compact(latest.week))
-                reloadState()
+            catalog = entries
+            reloadState()
+            guard !host.isOfflineSimulation, let latest = entries.first else {
+                syncError = String(localized: "anp.sync.offline")
                 return
             }
-            runSync(latest, automatic: false, activateOnSuccess: activeWeekId.isEmpty || activeWeekId == latestDownloadedWeek?.id)
-            await syncTask?.value
+            // Reuse the importer's integrity check even when a manifest already exists.
+            runSync(latest, automatic: false, activateOnSuccess: followsLatest, manualLatest: true)
+            _ = await syncTask?.value
         } catch {
             isCheckingLatest = false
-            syncError = Self.message(for: error)
+            if error is CancellationError { manualSyncNeedsRetry = false }
+            else { syncError = Self.message(for: error) }
         }
     }
 
-    /// Weekly automatic refresh on foreground, Wi-Fi only (Android periodic `SyncWorker`).
+    private func showManualResult(_ outcome: AnpSyncOutcome) {
+        let week = outcome.manifest.week
+        guard let verification, verification.weekId == week.id, latestDownloadedWeek == week else {
+            syncError = String(localized: "anp.error.save")
+            return
+        }
+        manualSyncNeedsRetry = false
+        let unchanged: Bool
+        if case .alreadyDownloaded = outcome { unchanged = true } else { unchanged = false }
+        let old = AnpOfficialRules.isStale(weekEndIso: week.endIso, todayIso: AnpCalendar.localTodayIso())
+        let result: Notice = unchanged || old ? .verifiedNoNewWeek(week, verification.verifiedAtEpochSeconds) : .completed
+        noticeExpiry?.cancel()
+        notice = result
+        noticeExpiry = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            guard !Task.isCancelled, self?.notice == result else { return }
+            self?.notice = nil
+        }
+    }
+
+    /// Weekly foreground check with the device network policy.
     public func automaticSyncIfDue(now: Date = Date()) {
-        guard let host, !host.isOfflineSimulation, !isSyncing, host.snapshot.termsAccepted else { return }
+        guard let host, !host.isOfflineSimulation, !isSyncing, !isLoadingCatalog,
+              host.hasAcceptedTerms, preferences.autoDownloadLatest, host.snapshot.onboardingCompleted, !manifests.isEmpty else { return }
         let state = service.store.loadState()
         guard AnpOfficialRules.shouldRunAutomaticCheck(
             lastCheckEpochSeconds: state.lastCatalogCheckEpochSeconds, nowEpochSeconds: Int64(now.timeIntervalSince1970)
         ) else { return }
         isCheckingLatest = true
-        let service = self.service
-        let scope = host.selectedMunicipality?.state
+        let service = transferService(automatic: true)
+        let scope = preferences.scope(host.selectedMunicipality?.state, explicitDetail: false)
         Task { [weak self] in
             let discovered = try? await service.discoverCatalog(automatic: true)
             guard let self else { return }
             self.isCheckingLatest = false
-            guard let entries = discovered, let latest = entries.first else { return }
+            guard self.host?.hasAcceptedTerms == true, self.host?.isOfflineSimulation == false,
+                  self.preferences.autoDownloadLatest, let entries = discovered, let latest = entries.first else { return }
             self.catalog = entries
-            if self.activeWeekId == latest.week.id || self.activeWeekId.isEmpty, service.isCurrent(latest, scope: scope) != nil {
+            if service.isCurrent(latest, scope: scope) != nil {
                 self.reloadState()
                 return
             }
-            self.runSync(latest, automatic: true, activateOnSuccess: true)
+            self.runSync(latest, automatic: true, activateOnSuccess: self.followsLatest)
         }
     }
 
-    private func runSync(_ entry: AnpSurveyCatalogEntry, automatic: Bool, activateOnSuccess: Bool) {
-        guard syncingWeekId == nil else { return }
-        let scope = host?.selectedMunicipality?.state
+    private func runSync(
+        _ entry: AnpSurveyCatalogEntry, automatic: Bool, activateOnSuccess: Bool,
+        manualLatest: Bool = false, explicitDetail: Bool = false
+    ) {
+        guard syncingWeekId == nil, host?.hasAcceptedTerms == true, host?.isOfflineSimulation == false else { return }
+        let scope = preferences.scope(host?.selectedMunicipality?.state, explicitDetail: explicitDetail)
+        let latest = entry.week == catalog.first?.week
+        manualSyncNeedsRetry = manualLatest
+        notice = nil
         syncingWeekId = entry.week.id
         syncError = nil
         progress = AnpDownloadProgress(stage: .summary)
-        let service = self.service
+        let service = transferService(automatic: automatic)
         syncTask = Task { [weak self] in
             do {
-                let outcome = try await service.sync(entry: entry, scope: scope, automatic: automatic) { value in
+                let outcome = try await service.sync(entry: entry, scope: scope, automatic: automatic,
+                                                     manualLatest: manualLatest) { value in
                     Task { @MainActor [weak self] in
                         guard let self, self.syncingWeekId == entry.week.id else { return }
                         self.progress = value
                     }
                 }
-                guard let self else { return }
+                try Task.checkCancellation()
+                guard let self else { return false }
                 self.finishSync()
-                if activateOnSuccess { self.setActiveWeek(entry.week.id) }
-                switch outcome {
-                case .downloaded(_, let stationsFailed):
+                let wasCurrent: Bool
+                if case .alreadyDownloaded = outcome { wasCurrent = true } else { wasCurrent = false }
+                let sameSelection = manualLatest && wasCurrent && self.displayWeek == entry.week
+                if activateOnSuccess, !sameSelection, !self.setActiveWeek(entry.week.id, followsLatest: latest) {
+                    return false
+                }
+                if outcome.manifest.hasStationData { _ = self.applyStationRetention() }
+                self.reloadLocal()
+                if manualLatest {
+                    self.showManualResult(outcome)
+                } else if case .downloaded(_, let stationsFailed) = outcome {
                     let label = AnpWeekText.compact(entry.week)
                     self.notice = stationsFailed ? .partial(label) : .updated(label)
-                    self.reloadLocal()
-                    await self.evaluatePriceDrops()
-                case .alreadyDownloaded:
-                    self.reloadLocal()
                 }
+                await self.evaluatePriceDrops()
+                if let city = self.host?.selectedMunicipality, city.state != scope {
+                    self.loadStationDetail(for: city)
+                }
+                return true
             } catch {
-                guard let self else { return }
+                guard let self else { return false }
                 self.finishSync()
                 if !(error is CancellationError) && !automatic {
                     self.syncError = Self.message(for: error)
                 }
                 self.reloadLocal()
+                return false
             }
         }
     }
@@ -307,11 +474,23 @@ public final class AnpSurveyModel: ObservableObject {
         verification = state.verification
     }
 
-    private func setActiveWeek(_ id: String) {
-        guard let host, host.snapshot.selectedWeekId != id else { return }
-        host.snapshot.selectedWeekId = id
-        host.persist()
+    private func setActiveWeek(_ id: String, followsLatest: Bool) -> Bool {
+        guard let host else { return false }
+        guard id.isEmpty || service.store.averages(weekId: id)?.isEmpty == false else {
+            syncError = String(localized: "anp.error.read")
+            reloadLocal()
+            return false
+        }
+        var next = host.snapshot
+        next.selectedWeekId = id
+        if !id.isEmpty, host.skippedSetup { next.onboardingCompleted = true }
+        next.followsLatestSurvey = followsLatest
+        guard host.saveSelection(next) else {
+            syncError = String(localized: "anp.error.save")
+            return false
+        }
         reloadLocal()
+        return true
     }
 
     // MARK: - Price-drop alerts (UC-014 / BR-025)
@@ -352,20 +531,47 @@ public final class AnpSurveyModel: ObservableObject {
         center.removeDeliveredNotifications(withIdentifiers: [id])
     }
 
+    /// The city's averages in the week a notice names, or nil when that week is not on the device.
+    /// The week chosen on Explore stays as it is.
+    func noticePrices(week: AnpSurveyWeekRef, city: Municipality) async -> (AnpCityAvailability, [AnpMunicipalityAverage])? {
+        let store = service.store
+        let others = store.manifests().map(\.week).filter { $0 != week }
+        return await Task.detached(priority: .userInitiated) { () -> (AnpCityAvailability, [AnpMunicipalityAverage])? in
+            guard let averages = store.averages(weekId: week.id), !averages.isEmpty else { return nil }
+            let rows = AnpWeekRows(week: week, averages: averages)
+            let prices = AnpOfficialRules.cityAverages(averages, city: city)
+            let older = prices.isEmpty ? others.map { AnpWeekRows(week: $0, averages: store.averages(weekId: $0.id) ?? []) } : []
+            return (AnpOfficialRules.availability(displayWeek: rows, otherWeeks: older, city: city), prices)
+        }.value
+    }
+
     func evaluatePriceDrops() async {
-        guard !isEvaluatingPriceDrops, let host, let city = host.selectedMunicipality, let current = displayWeek else { return }
+        guard !isEvaluatingPriceDrops, let host, let newest = latestDownloadedWeek else { return }
+        isEvaluatingPriceDrops = true
+        defer { isEvaluatingPriceDrops = false }
         let context = host.vehicleEditorContext
+        host.personalInbox.record(on: host) { state, now in state.recordWeek(newest, now: now) }
+        guard let city = host.selectedMunicipality, let current = displayWeek else { return }
+        let store = service.store
+        if let prior = AnpOfficialRules.previousWeek(current: newest, weeks: manifests.map(\.week)) {
+            let prices = await Task.detached(priority: .utility) {
+                (AnpWeekRows(week: newest, averages: store.averages(weekId: newest.id) ?? []),
+                 AnpWeekRows(week: prior, averages: store.averages(weekId: prior.id) ?? []))
+            }.value
+            guard priceDropScopeIsCurrent(host, context: context, city: city, current: current),
+                  latestDownloadedWeek == newest else { return }
+            host.personalInbox.record(on: host) { state, now in
+                state.recordCity(city, current: prices.0, previous: prices.1, now: now)
+            }
+        }
         let products = host.snapshot.priceDropAlerts.compactMap { FuelProduct(rawValue: $0) }
         let vehicles = host.snapshot.vehicles.filter { $0.propulsion.supportsFuel }
         guard !products.isEmpty || !vehicles.isEmpty else { return }
-        isEvaluatingPriceDrops = true
-        defer { isEvaluatingPriceDrops = false }
 
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+        let canPost = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
         guard let previous = AnpOfficialRules.previousWeek(current: current, weeks: manifests.map(\.week)) else { return }
-        let store = service.store
         let rows = await Task.detached(priority: .utility) { () -> (AnpWeekRows, AnpWeekRows) in
             (AnpWeekRows(week: current, averages: store.averages(weekId: current.id) ?? [], stations: store.stations(weekId: current.id) ?? []),
              AnpWeekRows(week: previous, averages: store.averages(weekId: previous.id) ?? [], stations: store.stations(weekId: previous.id) ?? []))
@@ -375,7 +581,7 @@ public final class AnpSurveyModel: ObservableObject {
             products: products, city: city, current: rows.0, previous: rows.1,
             notifiedWeekByAlert: store.loadState().notifiedWeekByAlert
         )
-        for drop in drops {
+        for drop in drops where canPost {
             let content = UNMutableNotificationContent()
             content.title = String(localized: "anp.alert.drop", defaultValue: "Price drop: \(drop.product.localizedName)")
             content.body = String(localized: "anp.alert.survey_price", defaultValue: "\(city.displayTitle): \(AnpPriceRounding.formatBrl(milli: drop.currentMilli, locale: .current)) in the \(AnpWeekText.compact(current)) ANP survey (previously \(AnpPriceRounding.formatBrl(milli: drop.previousMilli, locale: .current))).")
@@ -389,19 +595,23 @@ public final class AnpSurveyModel: ObservableObject {
         }
         for vehicle in vehicles {
             guard priceDropScopeIsCurrent(host, context: context, city: city, current: current) else { return }
-            await notifyVehiclePriceDrop(vehicle, host: host, context: context, city: city, current: rows.0, previous: rows.1, center: center)
+            await notifyVehiclePriceDrop(vehicle, host: host, context: context, city: city, current: rows.0, previous: rows.1, center: center, canPost: canPost)
         }
     }
 
     private func notifyVehiclePriceDrop(
         _ vehicle: VehicleRecord, host: AppStateViewModel, context: VehicleEditorContext, city: Municipality,
-        current: AnpWeekRows, previous: AnpWeekRows, center: UNUserNotificationCenter
+        current: AnpWeekRows, previous: AnpWeekRows, center: UNUserNotificationCenter, canPost: Bool
     ) async {
         guard host.snapshot.vehicles.contains(vehicle),
               let details = try? host.vehicleDetails.load(id: vehicle.id, scope: context.scope),
               let drop = VehiclePriceDropRule.detect(vehicle: vehicle, details: details, city: city, current: current, previous: previous) else {
             return
         }
+        host.personalInbox.record(on: host) { state, now in
+            state.recordVehicle(key: "\(vehicle.id):\(current.week.id)", name: vehicle.name, price: drop.currentMilli, now: now)
+        }
+        guard canPost else { return }
         let price = AnpPriceRounding.formatBrl(milli: drop.currentMilli, locale: .current)
         let content = UNMutableNotificationContent()
         content.title = String(localized: "vehicle.price_drop_title")
@@ -460,7 +670,25 @@ public final class AnpSurveyModel: ObservableObject {
 /// Display official survey dates in UTC with the user's regional format.
 enum AnpWeekText {
     static func compact(_ week: AnpSurveyWeekRef) -> String {
-        format(startIso: week.startIso, endIso: week.endIso, dateStyle: .abbreviated)
+        short(week, language: Locale.current.language.languageCode?.identifier ?? "en")
+            ?? format(startIso: week.startIso, endIso: week.endIso, dateStyle: .abbreviated)
+    }
+
+    /// Android's compact week: "8–14 nov. 2026" and "Nov 8–14, 2026". Other languages keep the system's form.
+    private static func short(_ week: AnpSurveyWeekRef, language: String) -> String? {
+        guard language == "pt" || language == "en",
+              let start = AnpCalendar.parseIsoDay(week.startIso), let end = AnpCalendar.parseIsoDay(week.endIso), start < end else { return nil }
+        let style = Date.FormatStyle(timeZone: .gmt)
+        let day = style.day(), month = style.month(.abbreviated)
+        let year = String(week.endYear)
+        guard week.startIso.prefix(4) == week.endIso.prefix(4) else { return nil }
+        let sameMonth = week.startIso.prefix(7) == week.endIso.prefix(7)
+        let (from, to) = (start.formatted(day), end.formatted(day))
+        let (first, last) = (start.formatted(month), end.formatted(month))
+        if language == "pt" {
+            return sameMonth ? "\(from)–\(to) \(last) \(year)" : "\(from) \(first) – \(to) \(last) \(year)"
+        }
+        return sameMonth ? "\(first) \(from)–\(to), \(year)" : "\(first) \(from) – \(last) \(to), \(year)"
     }
 
     static func range(_ week: AnpSurveyWeekRef) -> String {

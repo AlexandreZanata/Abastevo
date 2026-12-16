@@ -44,6 +44,9 @@ class PrivateCaptureFiles(private val context: Context) {
         }
     }
 
+    /** Read before read() re-stamps the private file for cleanup. */
+    fun writtenAt(uri: Uri): Long? = resolve(uri)?.takeIf { it.length() > 0 }?.lastModified()
+
     fun readReview(uri: Uri): ByteArray? = resolve(uri)?.let { read(uri, it.lastModified()) }
 
     fun delete(uri: Uri) { resolve(uri)?.delete() }

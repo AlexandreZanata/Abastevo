@@ -64,7 +64,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
         fixJob = scope.launch {
             val point = viewModel.currentRoutePoint(context, currentLabel)
             fixing = false
-            if (point != null) viewModel.point(selectedTarget, point) else viewModel.fail("no-fix")
+            if (point != null) viewModel.point(selectedTarget, point) else viewModel.fail(routeLocationError(context))
         }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -124,9 +124,13 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                 }))}) }
             }
             state.error?.let {
-                Text(stringResource(if(it=="no-fix"||it=="no-permission") R.string.map22_fix_error else R.string.map22_error),color=MaterialTheme.colorScheme.error,modifier=Modifier.testTag("native-route-error"))
+                Text(
+                    stringResource(routeErrorMessage(it, state.missingMaps.isNotEmpty())),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("native-route-error"),
+                )
                 if(state.missingMaps.isNotEmpty()) Text(state.missingMaps.joinToString("\n"))
-                Button(onClick=onDownloads) { Text(stringResource(R.string.map_downloads)) }
+                if (state.offerDownloads) Button(onClick=onDownloads) { Text(stringResource(R.string.map_downloads)) }
             }
             if(state.building) LinearProgressIndicator(Modifier.fillMaxWidth())
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {

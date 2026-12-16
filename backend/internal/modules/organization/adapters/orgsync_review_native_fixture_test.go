@@ -82,7 +82,7 @@ func TestSyncReviewNativeSourceFixture(t *testing.T) {
 	matrixAssign(t, b.deviceFixtureState, matrixPerson{member: memberB}, "ADMIN", "ORG", "ACTIVE")
 	matrixAssign(t, b.deviceFixtureState, matrixPerson{member: memberB}, "FINANCE", "ORG", "ACTIVE")
 	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows,identity_contributors,identity_keys,identity_challenges,identity_idempotency,account_contributor_bindings,account_binding_audit,account_session_refresh_history TO "+role); err != nil {
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows,identity_contributors,identity_keys,identity_challenges,identity_idempotency,account_contributor_bindings,account_binding_audit,account_session_refresh_history TO "+role+"; GRANT SELECT,INSERT ON community_driver_aliases TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	var unsafe bool

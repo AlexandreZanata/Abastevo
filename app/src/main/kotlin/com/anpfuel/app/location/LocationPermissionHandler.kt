@@ -79,6 +79,27 @@ class LocationPermissionHandler @Inject constructor(
         return DeviceLocation.of(location.latitude, location.longitude)
     }
 
+    /** Only an active provider can suggest a station in the foreground. */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    suspend fun getFreshStationFix(): CaptureFix? {
+        if (!hasLocationPermission()) return null
+        val manager = context.getSystemService(LocationManager::class.java)
+        val enabled = manager.getProviders(true).filterNot { it == LocationManager.PASSIVE_PROVIDER }
+        if (enabled.isEmpty()) return null
+        // A two-minute city fix can be several stations behind a moving driver.
+        fun usable(location: Location) = location.provider in enabled && location.hasAccuracy() &&
+            System.currentTimeMillis() - location.time in 0L..5_000L
+        val location = lastKnownLocationCandidates(manager).filter(::usable).minByOrNull { it.accuracy }
+            ?: withTimeoutOrNull(DEFAULT_FIX_TIMEOUT_MILLIS) { awaitSingleFix(manager) }?.takeIf(::usable)
+            ?: return null
+        return CaptureFix(
+            location.latitude,location.longitude,location.accuracy.toDouble(),location.time,
+            hasLocationPermission(),!location.provider.isNullOrBlank(),
+            if(Build.VERSION.SDK_INT>=31) location.isMock else location.isFromMockProvider,
+        )
+    }
+
     /** Price camera eligibility keeps accuracy/time/mock metadata in one transient snapshot. */
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")

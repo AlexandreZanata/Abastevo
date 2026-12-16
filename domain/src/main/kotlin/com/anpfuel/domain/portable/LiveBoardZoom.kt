@@ -29,10 +29,31 @@ object LiveBoardZoom {
         init {
             require(left >= 0 && top >= 0 && right <= 1 && bottom <= 1 && left < right && top < bottom) { "zoom.board" }
         }
+
+        /** Map the CameraX sensor crop into the upright coordinates emitted by OCR. */
+        fun rotated(degrees: Int): Board = when (degrees) {
+            0 -> this
+            90 -> Board(1 - bottom, left, 1 - top, right)
+            180 -> Board(1 - right, 1 - bottom, 1 - left, 1 - top)
+            270 -> Board(top, 1 - right, bottom, 1 - left)
+            else -> throw IllegalArgumentException("zoom.rotation")
+        }
+
+        fun inViewport(crop: Board): Board? {
+            fun x(edge: Double) = ((edge - crop.left) / (crop.right - crop.left)).coerceIn(0.0, 1.0)
+            fun y(edge: Double) = ((edge - crop.top) / (crop.bottom - crop.top)).coerceIn(0.0, 1.0)
+            return if (overlaps(crop)) Board(x(left), y(top), x(right), y(bottom)) else null
+        }
+
+        internal fun overlaps(other: Board): Boolean =
+            left < other.right && right > other.left && top < other.bottom && bottom > other.top
+
+        internal fun union(other: Board) =
+            Board(min(left, other.left), min(top, other.top), max(right, other.right), max(bottom, other.bottom))
     }
 
-    /** Zoom ratio the camera should hold, with the counters that give it hysteresis. */
-    data class State(val ratio: Double, val seen: Int = 0, val missed: Int = 0)
+    /** Only compare sightings made at the same lens setting, never across zoom transitions. */
+    data class State(val ratio: Double, val seen: Int = 0, val missed: Int = 0, val previous: Board? = null)
 
     /**
      * Next zoom after one analysis read at [State.ratio]. [minRatio] and [maxRatio] are the
@@ -45,14 +66,20 @@ object LiveBoardZoom {
             val missed = min(state.missed + 1, RELEASE_ANALYSES)
             return State(if (missed >= RELEASE_ANALYSES) wide else state.ratio, seen = 0, missed = missed)
         }
-        val seen = min(state.seen + 1, CONFIRM_ANALYSES)
-        if (seen < CONFIRM_ANALYSES) return State(state.ratio, seen = seen, missed = 0)
-        val fill = max(board.right - board.left, board.bottom - board.top)
-        // Zoom crops around the centre: the edge farthest from it decides when the board leaves the frame.
-        val extent = 2 * maxOf(abs(board.left - 0.5), abs(board.right - 0.5), abs(board.top - 0.5), abs(board.bottom - 0.5))
+        val previous = state.previous?.takeIf { it.overlaps(board) }
+        val seen = if (previous == null) 1 else min(state.seen + 1, CONFIRM_ANALYSES)
+        val held = State(state.ratio, seen = seen, previous = board)
+        if (previous == null || seen < CONFIRM_ANALYSES) return held
+
+        // A single missed name or outer price column must not crop it out of the next photo.
+        val frame = previous.union(board)
+        val fill = max(frame.right - frame.left, frame.bottom - frame.top)
+        val extent = 2 * maxOf(abs(frame.left - 0.5), abs(frame.right - 0.5),
+            abs(frame.top - 0.5), abs(frame.bottom - 0.5))
         val target = (state.ratio * min(TARGET_FILL / fill, EDGE_LIMIT / extent)).coerceIn(wide, ceiling)
         val atBound = target == wide || target == ceiling
-        val moves = abs(target - state.ratio) / state.ratio > HYSTERESIS || (atBound && target != state.ratio)
-        return State(if (moves) target else state.ratio, seen = seen, missed = 0)
+        val restoresMargin = extent > EDGE_LIMIT && target < state.ratio
+        val moves = abs(target - state.ratio) / state.ratio > HYSTERESIS || atBound || restoresMargin
+        return if (moves && target != state.ratio) State(target) else held
     }
 }

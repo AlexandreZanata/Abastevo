@@ -378,7 +378,7 @@ private fun StationPriceDetails(price: SheetPrice) {
 }
 
 @Composable
-private fun StationActionLabel(icon: ImageVector, label: String) {
+internal fun StationActionLabel(icon: ImageVector, label: String) {
     Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
     Spacer(Modifier.width(8.dp))
     Text(label)

@@ -39,7 +39,7 @@ class SyncWorkScheduler @Inject constructor(
             .setRequiredNetworkType(networkType)
             .build()
 
-        val request = PeriodicWorkRequestBuilder<SyncWorker>(PERIODIC_INTERVAL_DAYS, TimeUnit.DAYS)
+        val request = PeriodicWorkRequestBuilder<SyncWorker>(PERIODIC_INTERVAL_HOURS, TimeUnit.HOURS)
             .setConstraints(constraints)
             .setInputData(scheduledInputData())
             .build()
@@ -97,7 +97,8 @@ class SyncWorkScheduler @Inject constructor(
         const val PRICE_DROP_EVALUATION_WORK_NAME = "anp_price_drop_evaluation"
         // Let an in-flight delivery finish writing its history and posting the notification.
         internal val PRICE_DROP_EVALUATION_POLICY = ExistingWorkPolicy.APPEND_OR_REPLACE
-        private const val PERIODIC_INTERVAL_DAYS = 7L
+        /** BR-014: ANP publishes weekly on no fixed hour; a daily listing check finds it within a day. */
+        internal const val PERIODIC_INTERVAL_HOURS = 24L
 
         fun scheduledInputData(): Data = workDataOf(
             SyncWorker.KEY_SOURCE to SyncWorker.SOURCE_SCHEDULED,

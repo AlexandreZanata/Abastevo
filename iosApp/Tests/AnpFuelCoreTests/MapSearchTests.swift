@@ -8,6 +8,7 @@ final class MapSearchTests: XCTestCase {
     func testSearchTextAndPublicCityBiasAreBoundedAndStationRequestUsesTheSameQuery() throws {
         XCTAssertNil(MapSearchPolicy.appleQuery(" a ", in: city))
         XCTAssertEqual(MapSearchPolicy.appleQuery("  Praça São Bento  ", in: city), "Praça São Bento, São Paulo, SP, Brasil")
+        XCTAssertEqual(MapSearchPolicy.appleQuery(" Rua Um, 100, Sinop ", in: nil), "Rua Um, 100, Sinop, Brasil")
         let maximum = String(repeating: "é", count: 100)
         XCTAssertEqual(MapSearchPolicy.appleQuery(maximum + "extra", in: city), maximum + ", São Paulo, SP, Brasil")
 

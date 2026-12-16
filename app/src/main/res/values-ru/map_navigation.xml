@@ -1,0 +1,10 @@
+<resources>
+    <string name="map_route_external">Открыть в другом приложении карт</string>
+    <string name="map_route_browser">Открыть Google Карты в браузере</string>
+    <string name="map_route_no_handler">Нет доступного приложения карт или браузера.</string>
+    <string name="map_route_checking_entrance">Проверяем въезд на АЗС…</string>
+    <string name="map_route_approximate">Место указано приблизительно. Проверьте въезд на АЗС.</string>
+    <string name="map_route_denied">Нет доступа к геопозиции. Измените маршрут и выберите точку отправления.</string>
+    <string name="map_route_invalid">Выберите корректную точку отправления и другую точку назначения.</string>
+    <string name="map_route_missing">Нужны дополнительные офлайн-карты. Подключитесь к сети для загрузки.</string>
+</resources>

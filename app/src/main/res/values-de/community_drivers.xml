@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drivers_ranking">Rangliste der Beitragenden</string>
+    <string name="drivers_mine">Mein öffentliches Profil</string>
+    <string name="drivers_public">Öffentliches Profil</string>
+    <string name="drivers_city">Stadt</string>
+    <string name="drivers_state">Bundesstaat</string>
+    <string name="drivers_brazil">Brasilien</string>
+    <string name="drivers_rules">Die 20 aktivsten Mitglieder. Jeder bestätigte Preis zählt einmal, je nach Standort der Tankstelle.</string>
+    <string name="drivers_count">Bestätigte Preise · %1$s</string>
+    <string name="drivers_total">Bestätigte Preise in ganz Brasilien</string>
+    <string name="drivers_empty">Hier gibt es noch keine bestätigten Beiträge.</string>
+    <string name="drivers_pick">Profilbild auswählen</string>
+    <string name="drivers_remove">Foto entfernen</string>
+    <string name="drivers_remove_confirm">Dieses Foto aus deinem öffentlichen Profil und den Ranglisten entfernen?</string>
+    <string name="drivers_preview">Fotovorschau</string>
+    <string name="drivers_notice">Alle können dieses Foto vollständig mit deinem Alias und der Anzahl deiner Beiträge sehen. Vermeide persönliche Daten. Du kannst das Foto jederzeit aus deinem öffentlichen Profil entfernen.</string>
+    <string name="drivers_publish">Foto veröffentlichen</string>
+    <string name="drivers_photo_error">Dieses Foto konnte nicht sicher optimiert werden. Wähle ein anderes Bild mit maximal 16 MB.</string>
+    <string name="drivers_error">Die Daten konnten nicht aktualisiert werden. Prüfe die Verbindung und versuche es erneut.</string>
+</resources>

@@ -1,7 +1,7 @@
 # Device location: city follow and station pre-selection
 
 Drivers who work from city to city rarely change the selected city by hand.
-The Android app uses one device fix to bring the city they are in and, when
+The Android app uses foreground location to bring the city they are in and, when
 they contribute a price photo, the station they are standing at. Manual
 selection always stays available and wins.
 
@@ -11,11 +11,20 @@ selection always stays available and wins.
   context-free Contribute entry) asks for location permission when it is not
   granted. Denial keeps the manual flow and offers "Use my location" to ask
   again. A target passed by a station page is never replaced.
-- With a fix, the app makes one anonymous `GET /v1/stations/nearby` read
-  (15 km radius, 10 stations). The nearest station with a real map pin
-  (`reviewed`, `osm-mapped`, `anp-reported` or `address-point`; never
-  `unknown` or `city-centroid`) no farther than 250 m is pre-selected and
-  labelled with its distance.
+- With a fix, the app makes an anonymous `GET /v1/stations/nearby` read
+  (15 km radius, 10 stations). For a photo, suggest one pinned station only
+  if its distance plus reported horizontal uncertainty fits within 100 m,
+  it is the sole plausible UUID, and the catalog municipality and UF agree.
+  Another pin whose uncertainty interval reaches the radius counts as an
+  alternative. At a border or with a conflicting manual choice, keep the
+  manual city. List matching candidates for explicit selection. Choose
+  another city to see its stations. Accent-insensitive names aid search but
+  never merge branches or override UUIDs. No text is inferred from a photo
+  to establish station identity.
+- BUC-LOC-PHOTO: Before sending, review the station and address alongside
+  the editable prices. Switching stations discards the unsubmitted photo
+  and starts a new capture authorization. A photo cannot be reassigned to
+  another UUID. Submission always needs the driver’s explicit action.
 - Below it, "Not this station? Choose manually" clears the suggestion and
   returns to the manual list; the picker does not suggest again during that
   visit. A station the contributor already picked is never overridden.
@@ -43,8 +52,8 @@ for one new position, for at most eight seconds, before the manual list.
 - A snackbar names the new city with Undo. Undo restores the previous city and
   stops following until the app process ends. Picking a municipality by hand in
   the city picker also stops following until the app process ends; the
-  contribution picker then still lists the stations where the device is, but
-  leaves the preferred city alone.
+  contribution picker leaves the preferred city alone and asks for a
+  manual choice when a nearby pin conflicts with it.
 - The contribution picker applies the same follow, so its station list and
   Explorar switch to the same city together.
 - Selecting a city still needs imported ANP data (BR-006). Any failure (no
@@ -59,3 +68,15 @@ location. Only the resulting city is stored, exactly as a manual choice is.
 
 Code: `DeviceProximityRule` (domain), `FollowDeviceCityUseCase`
 (application), `CaptureOcrViewModel` and `HomeViewModel` (app).
+
+### B-BR-LOC-01 · Live contribution picker
+
+On the resumed contribution picker, suggest one station when its distance plus
+reported uncertainty fits within 100 m, accuracy is at most 50 m, no second
+pin could be inside that radius and municipality and state agree. Keep the
+wider 250 m search for manual comparison. A new fix can replace or withdraw
+only a suggestion. A typed search, manual choice, map target, open camera or
+review freezes the choice. Returning to nearby mode is explicit. Do not store
+the fix or use it as proof. Renew an expiring camera authorization before a
+new shutter request, never after the photo. Keep retries bound to the same
+owner, origin and station. A delayed result uses the original shutter time.

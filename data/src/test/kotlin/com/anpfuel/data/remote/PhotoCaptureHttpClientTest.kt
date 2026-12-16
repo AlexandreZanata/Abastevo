@@ -70,4 +70,86 @@ class PhotoCaptureHttpClientTest {
         assertThrows(java.io.IOException::class.java) { kotlinx.coroutines.runBlocking { PhotoCaptureHttpClient(transport).authorizeCommunity(station,"legacy-server") } }
     }
 
+
+    private fun systemReceipt() = receipt()
+        .put("camera_expires_at", Instant.ofEpochMilli(now + 599_000).toString())
+
+    @Test fun `only system camera opt in accepts a ten minute deadline without GPS`() = runTest {
+        prepare(systemReceipt())
+        val body = slot<JSONObject>()
+        coEvery { transport.post("/v1/photo-captures", "system", capture(body), "anonymous:synthetic") } returns systemReceipt()
+        val client = PhotoCaptureHttpClient(transport)
+        val permission = client.authorizeSystemCamera(station, "system")
+        assertTrue(body.captured.getBoolean("system_camera"))
+        assertEquals(setOf("system_camera", "client_capture_id", "station_id"), body.captured.keys().asSequence().toSet())
+        assertEquals(600_000L, permission.cameraExpiresAtMillis - permission.issuedAtMillis)
+        assertEquals(86_400_000L, permission.expiresAtMillis - permission.issuedAtMillis)
+        assertTrue(runCatching { client.authorizeCommunity(station, "ordinary") }.exceptionOrNull() is java.io.IOException)
+    }
+
+    @Test fun `only explicit unsupported request falls back with same owner and strict ordinary deadline`() = runTest {
+        prepare(receipt())
+        val requests = mutableListOf<JSONObject>()
+        coEvery {
+            transport.post("/v1/photo-captures", "fallback", capture(requests), "anonymous:synthetic")
+        } throws PhotoOperationRefused(400, "community.capture-invalid") andThen receipt()
+        val result = PhotoCaptureHttpClient(transport).authorizeSystemCamera(station, "fallback")
+        assertEquals(2, requests.size)
+        assertTrue(requests[0].getBoolean("system_camera"))
+        assertFalse(requests[1].has("system_camera"))
+        assertTrue(requests.all { it.getString("client_capture_id") == "fallback" && it.getString("station_id") == station })
+        assertEquals(120_000L, result.cameraExpiresAtMillis - result.issuedAtMillis)
+
+        coEvery { transport.post(any(), "bad-fallback", any(), any()) } throws
+            PhotoOperationRefused(400, "community.capture-invalid") andThen systemReceipt()
+        assertTrue(runCatching {
+            PhotoCaptureHttpClient(transport).authorizeSystemCamera(station, "bad-fallback")
+        }.exceptionOrNull() is java.io.IOException)
+    }
+
+    @Test fun `uncertain response identity change and policy failures never authorize a second request`() = runTest {
+        val failures = listOf(
+            PhotoOperationRefused(400, "another.error"),
+            PhotoOperationRefused(403, "community.capture-invalid"),
+            PhotoOperationRefused(409), PhotoOperationRefused(429), PhotoOperationRefused(503),
+            java.io.IOException("offline"),
+        )
+        failures.forEachIndexed { index, error ->
+            prepare(receipt())
+            val id = "attempt-$index"
+            coEvery { transport.post(any(), id, any(), any()) } throws error
+            val client = PhotoCaptureHttpClient(transport)
+            assertSame(error, runCatching { client.authorizeSystemCamera(station, id) }.exceptionOrNull())
+            coVerify(exactly = 1) { transport.post(any(), id, any(), any()) }
+        }
+        prepare(receipt())
+        every { transport.ownerScope() } returns "another"
+        coEvery { transport.post(any(), "changed", any(), any()) } throws PhotoOperationRefused(400, "community.capture-invalid")
+        assertTrue(runCatching {
+            PhotoCaptureHttpClient(transport).authorizeSystemCamera(station, "changed")
+        }.exceptionOrNull() is java.io.IOException)
+        coVerify(exactly = 1) { transport.post(any(), "changed", any(), any()) }
+    }
+
+    @Test fun `system camera cannot stretch deadline or change owner station or policy`() = runTest {
+        listOf(
+            systemReceipt().put("camera_expires_at", Instant.ofEpochMilli(now + 599_001).toString()),
+            systemReceipt().put("camera_expires_at", Instant.ofEpochMilli(now + 300_000).toString()),
+            systemReceipt().put("expires_at", Instant.ofEpochMilli(now + 86_399_001).toString()),
+            systemReceipt().put("expires_at", Instant.ofEpochMilli(now + 599_000).toString()),
+            systemReceipt().put("station_id", "e7d85d34-74ec-5d35-b3f6-519dc44ce370"),
+            systemReceipt().put("policy_version", "photo-capture-ui-test-v1"),
+        ).forEachIndexed { index, response ->
+            prepare(response)
+            val id = "receipt-$index"
+            val client = PhotoCaptureHttpClient(transport)
+            assertTrue(runCatching { client.authorizeSystemCamera(station, id) }.exceptionOrNull() is java.io.IOException)
+            coVerify(exactly = 1) { transport.post(any(), id, any(), any()) }
+        }
+        prepare(systemReceipt())
+        every { transport.ownerScope() } returns "another"
+        assertTrue(runCatching {
+            PhotoCaptureHttpClient(transport).authorizeSystemCamera(station, "wrong-owner")
+        }.exceptionOrNull() is java.io.IOException)
+    }
 }

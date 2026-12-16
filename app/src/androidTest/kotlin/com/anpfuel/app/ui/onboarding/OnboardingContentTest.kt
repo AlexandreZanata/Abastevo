@@ -24,6 +24,8 @@ import com.anpfuel.app.R
 import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.application.error.AppError
+import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
+import com.anpfuel.application.usecase.onboarding.FirstSurveyState
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeek
 import org.junit.Assert.assertEquals
@@ -89,52 +91,60 @@ class OnboardingContentTest {
     }
 
     @Test
-    fun latestSurveyKeepsItsDateOnTheManualCityStepAndNeverAsksForGps() {
+    fun oneStepAsksForTheCityWithTheNewestSurveyDatedAndNeverAsksForGps() {
         launch()
         label(R.string.onboarding_view_prices).performClick()
-        compose.onNodeWithText(range(0)).assertIsDisplayed()
-        label(R.string.onboarding_setup_use_week).performScrollTo().performClick()
         label(R.string.onboarding_setup_city).assertIsDisplayed()
         compose.onNodeWithText(range(0)).assertIsDisplayed()
-        label(R.string.onboarding_setup_manual).performScrollTo().performClick()
+        label(R.string.onboarding_survey_downloading).assertIsDisplayed()
+        label(R.string.onboarding_setup_manual).assertIsDisplayed().performClick()
         compose.runOnIdle {
-            assertEquals(weeks.first(), selected)
             assertEquals(1, manual)
             assertEquals(0, location)
+            assertEquals(null, selected)
         }
     }
 
     @Test
     fun earlierSurveyCanBeChosenOnSmallScreensWithLargeText() {
-        launch(compact = true, initial = OnboardingUiState(step = OnboardingStep.WEEK_PICKER, catalog = weeks))
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(context.getString(R.string.onboarding_setup_older)))
-        label(R.string.onboarding_setup_older).performScrollTo().performClick()
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(range(1)))
-        compose.onNodeWithText(range(1)).performScrollTo().assertIsDisplayed().performClick()
+        launch(compact = true, initial = setup(FirstSurveyPhase.IMPORTING))
+        scrollTo(context.getString(R.string.onboarding_survey_change))
+        label(R.string.onboarding_survey_change).performClick()
+        scrollTo(range(1))
+        compose.onNodeWithText(range(1)).assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(weeks.last(), selected) }
     }
 
     @Test
-    fun closingTheArchiveKeepsTheRecommendedWeekAndDoesNotStartASync() {
-        launch(initial = OnboardingUiState(step = OnboardingStep.WEEK_PICKER, catalog = weeks))
-        label(R.string.onboarding_setup_older).performScrollTo().performClick()
-        label(R.string.onboarding_setup_close).performScrollTo().performClick()
-        label(R.string.onboarding_setup_week).assertIsDisplayed()
+    fun keepingTheWeekClosesTheListAndChangesNothing() {
+        launch(initial = setup(FirstSurveyPhase.READY))
+        label(R.string.onboarding_survey_ready).assertIsDisplayed()
+        label(R.string.onboarding_survey_change).performClick()
+        compose.onNodeWithText(range(1)).assertIsDisplayed()
+        label(R.string.onboarding_survey_keep).performClick()
+        compose.onNodeWithText(range(1)).assertDoesNotExist()
         compose.onNodeWithText(range(0)).assertIsDisplayed()
         compose.runOnIdle { assertEquals(null, selected) }
     }
 
     @Test
-    fun failedImportIdentifiesTheEarlierWeekBeforeRetrying() {
-        launch(
-            initial = OnboardingUiState(
-                step = OnboardingStep.WEEK_PICKER,
-                catalog = weeks,
-                pendingWeekSelection = weeks.last(),
-                error = AppError.SyncNetworkError,
-            ),
-        )
-        compose.onNodeWithText(range(1), substring = true).assertIsDisplayed()
+    fun withAutomaticUpdatesOffTheWeeksAreAlreadyOpen() {
+        launch(initial = OnboardingUiState(
+            step = OnboardingStep.SETUP,
+            survey = FirstSurveyState(FirstSurveyPhase.NEEDS_CHOICE, catalog = weeks),
+        ))
+        label(R.string.onboarding_setup_week).assertIsDisplayed()
+        scrollTo(range(1))
+        compose.onNodeWithText(range(1)).performClick()
+        compose.runOnIdle { assertEquals(weeks.last(), selected) }
+    }
+
+    @Test
+    fun failedDownloadNamesItsWeekAndLeavesBothCityAnswersAvailable() {
+        launch(initial = setup(FirstSurveyPhase.FAILED, weeks.last(), AppError.SyncNetworkError))
+        compose.onNodeWithText(range(1)).assertIsDisplayed()
+        label(R.string.error_sync_network).assertIsDisplayed()
+        label(R.string.onboarding_location_use_device).assertIsDisplayed()
         label(R.string.action_retry).performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(1, retried)
@@ -144,14 +154,28 @@ class OnboardingContentTest {
 
     @Test
     fun discoveryFailureKeepsRetryAndSkipAvailable() {
-        launch(initial = OnboardingUiState(step = OnboardingStep.WEEK_PICKER, catalogError = AppError.SyncNetworkError))
+        launch(initial = OnboardingUiState(
+            step = OnboardingStep.SETUP,
+            survey = FirstSurveyState(FirstSurveyPhase.FAILED, error = AppError.SyncNetworkError),
+        ))
         label(R.string.action_retry).performScrollTo().performClick()
-        label(R.string.onboarding_action_skip).performScrollTo().performClick()
+        scrollTo(context.getString(R.string.onboarding_action_skip))
+        label(R.string.onboarding_action_skip).performClick()
         compose.runOnIdle {
             assertEquals(1, retried)
             assertEquals(1, skipped)
             assertEquals(null, selected)
         }
+    }
+
+    private fun setup(phase: FirstSurveyPhase, week: SurveyWeekCatalogEntry = weeks.first(), error: AppError? = null) =
+        OnboardingUiState(
+            step = OnboardingStep.SETUP,
+            survey = FirstSurveyState(phase, catalog = weeks, selected = week, error = error),
+        )
+
+    private fun scrollTo(text: String) {
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
     }
 
     private fun launch(compact: Boolean = false, initial: OnboardingUiState = OnboardingUiState()) {
@@ -168,17 +192,12 @@ class OnboardingContentTest {
                         onPreviousPage = { state = state.copy(pageIndex = state.pageIndex - 1) },
                         onPageSelected = { state = state.copy(pageIndex = it) },
                         onSkipIntro = { state = state.copy(pageIndex = state.pageCount - 1) },
-                        onProceedToWeekPicker = {
+                        onProceedToSetup = {
                             started++
-                            state = state.copy(step = OnboardingStep.WEEK_PICKER, catalog = weeks)
-                        },
-                        onUseLatestWeekAndSync = {
-                            selected = weeks.first()
-                            state = state.copy(step = OnboardingStep.LOCATION_PROMPT, pendingWeekSelection = selected)
+                            state = setup(FirstSurveyPhase.IMPORTING)
                         },
                         onSelectWeek = { selected = it },
-                        onRetryCatalog = { retried++ },
-                        onRetrySync = { retried++ },
+                        onRetrySurvey = { retried++ },
                         onSkipSync = { skipped++ },
                         onBackToIntro = {},
                         onUseDeviceLocation = { location++ },

@@ -378,6 +378,11 @@ public struct CommunityPriceObservation: Codable, Equatable, Identifiable, Senda
     public let hasPhotoEvidence: Bool
     public let isOwnSubmission: Bool
     public let contribution: CommunityContributionReference?
+    /// Community stars for this station and fuel. Absent together when nobody rated it.
+    public let ratingsAverage: Double?
+    public let ratingsCount: Int?
+    public let stationLegalName: String?
+    public let stationAddress: String?
 
     public init(
         id: String,
@@ -395,7 +400,11 @@ public struct CommunityPriceObservation: Codable, Equatable, Identifiable, Senda
         observedEpochSeconds: Int64,
         hasPhotoEvidence: Bool,
         isOwnSubmission: Bool = false,
-        contribution: CommunityContributionReference? = nil
+        contribution: CommunityContributionReference? = nil,
+        ratingsAverage: Double? = nil,
+        ratingsCount: Int? = nil,
+        stationLegalName: String? = nil,
+        stationAddress: String? = nil
     ) {
         self.id = id
         self.stationId = stationId
@@ -413,6 +422,10 @@ public struct CommunityPriceObservation: Codable, Equatable, Identifiable, Senda
         self.hasPhotoEvidence = hasPhotoEvidence
         self.isOwnSubmission = isOwnSubmission
         self.contribution = contribution
+        self.ratingsAverage = ratingsAverage
+        self.ratingsCount = ratingsCount
+        self.stationLegalName = stationLegalName
+        self.stationAddress = stationAddress
     }
 }
 
@@ -559,15 +572,13 @@ public enum StationSortOrder: String, CaseIterable, Codable, Identifiable, Senda
 public enum FeedSortOrder: String, CaseIterable, Codable, Identifiable, Sendable {
     case recent = "RECENT"
     case cheapest = "CHEAPEST"
+    /// Community stars, highest or lowest first. Stations without stars come last in both.
+    case best = "BEST"
+    case worst = "WORST"
 
     public var id: String { rawValue }
 
-    public var localizedLabel: String {
-        switch self {
-        case .recent: return String(localized: "android.forum_sort_recent", bundle: CoreLocalization.bundle)
-        case .cheapest: return String(localized: "station.order.lowest", bundle: CoreLocalization.bundle)
-        }
-    }
+    var wireCode: String { rawValue.lowercased() }
 }
 
 public struct PriceHistoryPoint: Codable, Equatable, Identifiable, Sendable {
@@ -1312,90 +1323,5 @@ Declaração opcional: “Li este documento e autorizo, de forma livre e especí
         let data = canonicalBytes
         let computed = IosDeviceProofSigner.sha256Hex(data)
         return computed == digestSha256
-    }
-}
-
-public enum ArcadeGameKind: String, CaseIterable, Identifiable, Sendable {
-    case fuelRun = "FUEL_RUN"
-    case fuelFlight = "FUEL_FLIGHT"
-
-    public var id: String { rawValue }
-    public var localizedTitle: String {
-        switch self {
-        case .fuelRun: return String(localized: "android.games_run_title", bundle: CoreLocalization.bundle)
-        case .fuelFlight: return String(localized: "android.games_flight_title", bundle: CoreLocalization.bundle)
-        }
-    }
-}
-
-public struct ArcadeState: Equatable {
-    public var lane: Int
-    public var altitude: Double
-    public var score: Int
-    public var fuelPercent: Double
-    public var obstacleLane: Int
-    public var obstacleProgress: Double
-    public var pickupLane: Int
-    public var pickupProgress: Double
-    public var isGameOver: Bool
-
-    public init(
-        lane: Int = 1,
-        altitude: Double = 0.5,
-        score: Int = 0,
-        fuelPercent: Double = 100.0,
-        obstacleLane: Int = 0,
-        obstacleProgress: Double = 0.0,
-        pickupLane: Int = 2,
-        pickupProgress: Double = 0.4,
-        isGameOver: Bool = false
-    ) {
-        self.lane = lane
-        self.altitude = altitude
-        self.score = score
-        self.fuelPercent = fuelPercent
-        self.obstacleLane = obstacleLane
-        self.obstacleProgress = obstacleProgress
-        self.pickupLane = pickupLane
-        self.pickupProgress = pickupProgress
-        self.isGameOver = isGameOver
-    }
-
-    public mutating func step(kind: ArcadeGameKind, tick: Int) {
-        if isGameOver { return }
-        fuelPercent = max(0, fuelPercent - 0.8)
-        obstacleProgress += 0.07
-        pickupProgress += 0.06
-        if kind == .fuelFlight {
-            altitude = max(0.05, altitude - 0.03)
-        }
-        if obstacleProgress >= 0.85 && obstacleProgress <= 1.0 {
-            let hit = kind == .fuelRun ? (lane == obstacleLane) : (abs(altitude - (Double(obstacleLane) * 0.35 + 0.15)) < 0.16)
-            if hit {
-                isGameOver = true
-                return
-            }
-        }
-        if pickupProgress >= 0.82 && pickupProgress <= 1.0 {
-            let collected = kind == .fuelRun ? (lane == pickupLane) : (abs(altitude - (Double(pickupLane) * 0.35 + 0.15)) < 0.22)
-            if collected {
-                score += 25
-                fuelPercent = min(100.0, fuelPercent + 20.0)
-                pickupProgress = 0.0
-                pickupLane = (tick + 2) % 3
-            }
-        }
-        if obstacleProgress > 1.0 {
-            obstacleProgress = 0.0
-            obstacleLane = (tick * 2 + 1) % 3
-            score += 10
-        }
-        if pickupProgress > 1.0 {
-            pickupProgress = 0.0
-            pickupLane = (tick + 1) % 3
-        }
-        if fuelPercent <= 0 {
-            isGameOver = true
-        }
     }
 }

@@ -9,10 +9,10 @@ App Store release.
 | APPLE_APP_STORE_ASSETS.md | App Store Connect screenshot, preview and icon specs (iOS is archived) |
 | [../play-store-listing.md](play-store-listing.md) | Listing text (pt-BR default, en-US), metadata, alt text, graphics map |
 | `screenshots/raw/` | Unedited emulator captures, opaque RGB PNG |
-| `cards/` | The photographic pt-BR phone kit and the earlier HTML templates for all device sizes |
-| `listing-assets/` | Earlier exports including the icon and the 7-inch and 10-inch tablet sets |
+| `cards/` | The photographic pt-BR phone and tablet kit, and the earlier HTML templates |
+| `listing-assets/` | Earlier exports; only the icon is still current |
 
-## Photographic phone kit for Portuguese (Brazil)
+## Photographic kit for Portuguese (Brazil)
 
 From the repository root, use Node.js, Fontconfig and Inkscape 1.2 or later on
 Linux. Rendering works offline. Choose a fresh output directory to keep earlier
@@ -33,6 +33,14 @@ guest session, ANP week 6–12 Dec 2026, in São Paulo and Sorriso. The route ca
 reuses a tutorial capture. Each `sha256` pins the capture, so replacing one means
 updating its hash and checking the `focus` rectangle.
 
+The six tablet cards share their copy between 7 and 10 inches. Each size brings
+its own capture, hash and `focus`, because the app lays out more on a wider
+screen. Both are drawn on the phone canvas, and the 10-inch set is exported at
+1440 × 2560. The captures use the same conditions with the tablet `wm size` and
+`wm density` listed under [Screenshots](#screenshots). Set the display before the
+System UI demo mode: changing the density afterwards duplicates the Wi-Fi icon.
+Keep the OpenStreetMap credit readable on the map card.
+
 The renderer uses the app's bundled Manrope ExtraBold and official mark. The
 [cover](cards/abastevo-station-dusk.png) is an AI-generated advertising scene
 with an unbranded car at a gas station at dusk. The
@@ -40,16 +48,17 @@ with an unbranded car at a gas station at dusk. The
 illustrate driving situations and do not depict particular stations. The script
 checks dimensions, opaque RGB output, file sizes and alt-text lengths.
 
-Review `preview.png` and compare the screens with the released app before
+Review `preview.png` and `preview-tablet.png` and compare the screens with the released app before
 submission. Card 1 and card 3 show the Home card of
 [B-BR-HOME-SAVINGS-01](../product/official-prices.md), so the kit must not go
 live before a release that contains it.
 
 In the [main store listing](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)
 select Portuguese (Brazil). In Graphics, use `feature-graphic-1024x500.png` for
-the feature graphic and the numbered `phone/` files in order for phone screenshots.
-Copy the corresponding alt text from `pt-BR.json`. The preview and JSON are for
-review only. Keep the icon, tablet screenshots and other locales separate.
+the feature graphic and the numbered `phone/`, `tablet-7in/` and `tablet-10in/`
+files in order for each device.
+Copy the corresponding alt text from `pt-BR.json`. The previews and JSON are for
+review only. Keep the icon and other locales separate.
 
 ## Screenshots
 

@@ -227,6 +227,17 @@ final class CommunityWriteWireTests: XCTestCase {
         XCTAssertNil(body["region"], "the backend decodes flat region fields and refuses unknown ones")
         XCTAssertEqual(Set(body.keys), ["family_id", "access_token", "operation_id", "category", "title", "body_text", "region_uf", "region_municipality_ibge"])
         XCTAssertNil(CommunityWire.forumTopicBody(session: session, operationId: "op-1", draft: topic))
+
+        func optional(fuel: String?, alias: String?) throws -> [String: Any] {
+            let draft = CommunityTextDraft(text: "body", categoryCode: "FUELS", title: "title", topicFuel: fuel, publicAlias: alias)
+            return try object(CommunityWire.forumTopicBody(session: session, operationId: "22222222-2222-4222-8222-222222222222", draft: draft))
+        }
+        let chosen = try optional(fuel: "ETHANOL", alias: " Motorista do interior ")
+        XCTAssertEqual(chosen["fuel_product"] as? String, "ETHANOL")
+        XCTAssertEqual(chosen["public_alias"] as? String, "Motorista do interior")
+        let blank = try optional(fuel: "UNKNOWN", alias: "  ")
+        XCTAssertNil(blank["fuel_product"], "only the fuels the backend knows are sent")
+        XCTAssertNil(blank["public_alias"])
         let longTitle = CommunityTextDraft(text: "body", categoryCode: "FUELS", title: String(repeating: "t", count: 121))
         XCTAssertNil(CommunityWire.forumTopicBody(session: session, operationId: "22222222-2222-4222-8222-222222222222", draft: longTitle))
 

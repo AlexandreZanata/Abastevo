@@ -65,7 +65,10 @@ activation remain outside this request.
   consumption coverage remain separate. Cost/km needs matching cost/distance
   windows; month boundaries use an explicit IANA timezone. Historical correction
   invalidates projections. No fuel-cost double count, inferred income/profit,
-  automatic trip tracking, tax result or realized savings claim.
+  automatic trip tracking, tax result or realized savings claim. A number that
+  cannot be calculated tells the driver what to record or review, never an
+  internal reason code; the codes stay in the CSV export. A month without
+  records says only that.
 - **B-BR-MEX-05 — Private offline work:** durable owner/origin-scoped Room records,
   drafts and outbox precede UI success. Stable operation IDs, expected revisions,
   deletion epochs and server acknowledgements distinguish local/pending/conflict/

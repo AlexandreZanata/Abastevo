@@ -669,8 +669,12 @@ class MapScreenInstrumentedTest {
         val discoveryVm = MapDiscoveryViewModel(gateway, ChargingMarkersSource { emptyList() }, fakeEngine)
         val sheetVm = MapSheetViewModel(SheetPriceSource { _, _, _ -> null })
         var openedProfileUuid: String? = null
+        // The cluster dialog owns a separate window. Exercise the panel's activity back
+        // callback after disposal, independent of when the OS transfers input focus.
+        lateinit var back: androidx.activity.OnBackPressedDispatcher
 
         compose.setContent {
+            back = checkNotNull(androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             MapScreen(
                 guidance = testGuidance(),
                 onOpenStation = { uuid, _ -> openedProfileUuid = uuid },
@@ -716,8 +720,15 @@ class MapScreenInstrumentedTest {
         compose.onNodeWithText("Posto Beta", substring = true).performClick()
         compose.waitUntil(5_000) { sheetVm.ui.value.marker?.uuid == bId }
         compose.onNodeWithText("Posto Beta").assertIsDisplayed()
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithTag("map-focused-pin").assertIsDisplayed()
+        compose.runOnIdle { discoveryVm.onMapInteraction() }
+        compose.onNodeWithTag("map-focused-pin").assertDoesNotExist()
+        compose.onNodeWithTag("map-cluster-chooser").assertDoesNotExist()
+        compose.onNodeWithTag("map-fuel-panel").assertIsDisplayed()
+        compose.runOnIdle { back.onBackPressed() }
         compose.waitUntil(5_000) { discoveryVm.ui.value.selectedUuid == null }
+        assertNull(sheetVm.ui.value.marker)
+        compose.onNodeWithTag("map-fuel-panel").assertDoesNotExist()
 
         // Expand again and select last member (Posto Gamma).
         compose.runOnIdle {
@@ -727,8 +738,19 @@ class MapScreenInstrumentedTest {
         compose.onNodeWithText("Posto Gamma", substring = true).performClick()
         compose.waitUntil(5_000) { sheetVm.ui.value.marker?.uuid == cId }
         compose.onNodeWithText("Posto Gamma").assertIsDisplayed()
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithTag("map-sheet-expand").performClick()
+        compose.onNodeWithTag("map-sheet-source-community").performScrollTo().performClick()
+        compose.waitUntil(5_000) { sheetVm.ui.value.source == MapPriceSource.COMMUNITY }
+        compose.onNodeWithTag("map-sheet-source-community").performScrollTo().assertIsSelected()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.onNodeWithTag("map-sheet-source-community").assertDoesNotExist()
+        assertEquals(cId, discoveryVm.ui.value.selectedUuid)
+        compose.onNodeWithTag("map-cluster-chooser").assertDoesNotExist()
+        compose.onNodeWithTag("map-fuel-panel").assertIsDisplayed()
+        compose.runOnIdle { back.onBackPressed() }
         compose.waitUntil(5_000) { discoveryVm.ui.value.selectedUuid == null }
+        assertNull(sheetVm.ui.value.marker)
+        compose.onNodeWithTag("map-fuel-panel").assertDoesNotExist()
 
         // Submit the top search to reach coordinate-less results without a permanent list.
         compose.onNodeWithTag("map-search-field").performTextInput("Posto")

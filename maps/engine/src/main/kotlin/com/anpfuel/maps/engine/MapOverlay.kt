@@ -42,8 +42,8 @@ data class MapOverlayMarker(
 ) {
     val canRouteByCoordinates: Boolean
         get() = hasValidCoordinates &&
-            latitude.isFinite() &&
-            longitude.isFinite() &&
+            latitude in -90.0..90.0 &&
+            longitude in -180.0..180.0 &&
             locationQuality.isPin
 }
 
@@ -111,7 +111,7 @@ fun prepareOverlay(
     var duplicates = 0
     for (marker in markers) {
         val uuid = marker.uuid.lowercase(Locale.ROOT)
-        if (!CANONICAL_UUID.matches(uuid) || !marker.latitude.isFinite() || !marker.longitude.isFinite() ||
+        if (!CANONICAL_UUID.matches(uuid) || marker.latitude !in -90.0..90.0 || marker.longitude !in -180.0..180.0 ||
             (!marker.fuel && !marker.charging)
         ) {
             rejected++
@@ -130,7 +130,7 @@ fun prepareOverlay(
     // B-BR-MAP-01: unknown/city-centroid never become exact pins. They stay
     // reachable through the accessible list with an explicit warning. Every
     // pin tier (reviewed, osm-mapped, anp-reported, address-point) is drawn.
-    val (pinnable, unpinned) = unique.values.partition { it.locationQuality.isPin }
+    val (pinnable, unpinned) = unique.values.partition { it.canRouteByCoordinates }
     if (pinnable.isEmpty()) {
         return MapOverlayPreparation(emptyList(), rejected, duplicates, unpinned = unpinned.toList())
     }
@@ -278,7 +278,8 @@ private class MutableCluster(val anchor: MapOverlayMarker) {
 }
 
 private fun mergeDuplicate(existing: MapOverlayMarker, incoming: MapOverlayMarker): MapOverlayMarker {
-    val useIncomingLocation = incoming.locationQuality.rank > existing.locationQuality.rank
+    val useIncomingLocation = incoming.hasValidCoordinates &&
+        (!existing.hasValidCoordinates || incoming.locationQuality.rank > existing.locationQuality.rank)
     return existing.copy(
         latitude = if (useIncomingLocation) incoming.latitude else existing.latitude,
         longitude = if (useIncomingLocation) incoming.longitude else existing.longitude,

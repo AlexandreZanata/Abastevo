@@ -2,6 +2,7 @@ package com.anpfuel.app.ui.terms
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -148,109 +151,147 @@ internal fun TermsAcceptanceScreen(
         }
     }
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            // With room for the links above them, the box and the actions stay in view while the text scrolls.
+            val pinned = maxHeight >= PinnedActionsMinHeight * LocalDensity.current.fontScale
+            val scrollState = rememberScrollState()
+            val scroll = Modifier.verticalScroll(scrollState)
             Column(
-                modifier = Modifier.widthIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxSize()
+                    .then(if (pinned) Modifier else scroll)
+                    .padding(horizontal = 16.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.terms_gate_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = stringResource(R.string.terms_gate_intro),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (changed) {
-                    Text(
-                        text = stringResource(R.string.terms_gate_changed),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.testTag("terms-changed"),
-                    )
-                }
-                val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = AnpContainerDefaults.containerShape(),
-                    colors = CardDefaults.cardColors(containerColor = containerColor),
-                    border = AnpContainerDefaults.borderStroke(containerColor),
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        listOf(
-                            R.string.terms_gate_point_purpose,
-                            R.string.terms_gate_point_community,
-                            R.string.terms_gate_point_privacy,
-                        ).forEach { point ->
-                            Text(text = stringResource(point), style = MaterialTheme.typography.bodyMedium)
-                        }
-                        DocumentLink(R.string.terms_gate_read_terms, "terms-read-terms") { open(TermsDocumentLinks.TERMS) }
-                        DocumentLink(R.string.terms_gate_read_privacy, "terms-read-privacy") { open(TermsDocumentLinks.PRIVACY) }
-                        Text(
-                            text = stringResource(R.string.terms_gate_versions, documents.termsVersion, documents.privacyVersion),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        failedUrl?.let { url ->
-                            Text(
-                                text = stringResource(R.string.terms_gate_open_failed, url),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                        }
-                    }
-                }
-                Row(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(value = ticked, role = Role.Checkbox, onValueChange = onTick)
-                        .padding(vertical = 8.dp)
-                        .testTag("terms-check"),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        .then(if (pinned) Modifier.weight(1f).then(scroll) else Modifier)
+                        .padding(top = 24.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Checkbox(checked = ticked, onCheckedChange = null, modifier = Modifier.padding(top = 2.dp))
-                    Text(
-                        text = stringResource(R.string.terms_gate_check),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
+                    TermsSummary(documents, changed, failedUrl, open)
                 }
-                Text(
-                    text = stringResource(R.string.terms_gate_optional_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (failed) {
-                    Text(
-                        text = stringResource(R.string.terms_gate_failed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                Button(
-                    onClick = onAccept,
-                    enabled = ticked,
-                    modifier = Modifier.fillMaxWidth().testTag("terms-accept"),
-                ) { Text(stringResource(R.string.terms_gate_accept)) }
-                TextButton(onClick = onDecline, modifier = Modifier.fillMaxWidth().testTag("terms-decline")) {
-                    Text(stringResource(R.string.terms_gate_decline))
-                }
+                // Text continues under the line; without it the card looks cut by mistake.
+                if (pinned && scrollState.canScrollForward) HorizontalDivider()
+                TermsDecision(ticked, failed, onTick, onAccept, onDecline)
             }
         }
     }
 }
+
+@Composable
+private fun TermsSummary(
+    documents: LegalDocuments,
+    changed: Boolean,
+    failedUrl: String?,
+    open: (String) -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.terms_gate_title),
+        style = MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.semantics { heading() },
+    )
+    Text(
+        text = stringResource(R.string.terms_gate_intro),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (changed) {
+        Text(
+            text = stringResource(R.string.terms_gate_changed),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.tertiary,
+            modifier = Modifier.testTag("terms-changed"),
+        )
+    }
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = AnpContainerDefaults.containerShape(),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = AnpContainerDefaults.borderStroke(containerColor),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DocumentLink(R.string.terms_gate_read_terms, "terms-read-terms") { open(TermsDocumentLinks.TERMS) }
+            DocumentLink(R.string.terms_gate_read_privacy, "terms-read-privacy") { open(TermsDocumentLinks.PRIVACY) }
+            failedUrl?.let { url ->
+                Text(
+                    text = stringResource(R.string.terms_gate_open_failed, url),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            listOf(
+                R.string.terms_gate_point_purpose,
+                R.string.terms_gate_point_community,
+                R.string.terms_gate_point_privacy,
+            ).forEach { point ->
+                Text(text = stringResource(point), style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(
+                text = stringResource(R.string.terms_gate_versions, documents.termsVersion, documents.privacyVersion),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    Text(
+        text = stringResource(R.string.terms_gate_optional_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun TermsDecision(
+    ticked: Boolean,
+    failed: Boolean,
+    onTick: (Boolean) -> Unit,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = ticked, role = Role.Checkbox, onValueChange = onTick)
+                .padding(vertical = 8.dp)
+                .testTag("terms-check"),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Checkbox(checked = ticked, onCheckedChange = null, modifier = Modifier.padding(top = 2.dp))
+            Text(
+                text = stringResource(R.string.terms_gate_check),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (failed) {
+            Text(
+                text = stringResource(R.string.terms_gate_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        Button(
+            onClick = onAccept,
+            enabled = ticked,
+            modifier = Modifier.fillMaxWidth().testTag("terms-accept"),
+        ) { Text(stringResource(R.string.terms_gate_accept)) }
+        TextButton(onClick = onDecline, modifier = Modifier.fillMaxWidth().testTag("terms-decline")) {
+            Text(stringResource(R.string.terms_gate_decline))
+        }
+    }
+}
+
+/** Title, introduction and both links above the box and the actions, at the default text size. */
+private val PinnedActionsMinHeight = 560.dp
 
 @Composable
 private fun DocumentLink(label: Int, tag: String, onClick: () -> Unit) {

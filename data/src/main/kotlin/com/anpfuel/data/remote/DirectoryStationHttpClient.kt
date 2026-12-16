@@ -1,5 +1,6 @@
 package com.anpfuel.data.remote
 
+import com.anpfuel.domain.routing.STATION_VIEWPORT_MARGIN_DEGREES
 import java.io.IOException
 import java.net.URLEncoder
 import okhttp3.OkHttpClient
@@ -81,6 +82,19 @@ class DirectoryStationHttpClient(
 
     suspend fun awaitNearby(lat: Double, lon: Double, radiusMeters: Int, limit: Int): String =
         await(nearbyUrl(lat, lon, radiusMeters, limit))
+
+    internal suspend fun awaitStationAssertions(lat: Double, lon: Double, community: Boolean): String {
+        require(lat in -90.0..90.0 && lon in -180.0..180.0)
+        val margin = STATION_VIEWPORT_MARGIN_DEGREES
+        return await(buildString {
+            append(baseUrl.trimEnd('/')).append("/v1/map/assertions?limit=100")
+            append("&source=").append(if (community) "COMMUNITY" else "ANP")
+            append("&min_lat=").append((lat - margin).coerceAtLeast(-90.0))
+            append("&max_lat=").append((lat + margin).coerceAtMost(90.0))
+            append("&min_lon=").append((lon - margin).coerceAtLeast(-180.0))
+            append("&max_lon=").append((lon + margin).coerceAtMost(180.0))
+        })
+    }
 
     suspend fun awaitSearch(
         municipalityCode: String,

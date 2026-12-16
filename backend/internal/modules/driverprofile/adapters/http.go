@@ -1,0 +1,220 @@
+package adapters
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/driverprofile"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
+)
+
+type Handler struct {
+	Store        Store
+	Authenticate func(*http.Request, string, string) (Owner, error)
+}
+
+func (h Handler) RegisterRoutes(r chi.Router) {
+	r.Get("/v1/community/drivers/ranking", h.ranking)
+	r.Get("/v1/community/drivers/{public_alias}", h.profile)
+	r.Get("/v1/community/drivers/{public_alias}/photo", h.photo)
+	r.Post("/v1/community/drivers/me", h.owner(false, false))
+	r.Post("/v1/community/drivers/me/photo", h.owner(true, false))
+	r.Post("/v1/community/drivers/me/photo/remove", h.owner(false, true))
+}
+
+type driver struct {
+	Alias         string `json:"public_alias"`
+	Contributions int64  `json:"contributions"`
+	HasPhoto      bool   `json:"has_photo"`
+}
+
+func public(row db.DriverStatsRow) driver { return driver{row.Alias, row.Contributions, row.HasPhoto} }
+
+var errInvalid = errors.New("invalid driver request")
+
+func query(raw string) (db.DriverStatsParams, error) {
+	p := db.DriverStatsParams{MaxRows: 20}
+	params, err := url.ParseQuery(raw)
+	if err != nil {
+		return p, errInvalid
+	}
+	for key, values := range params {
+		if len(values) != 1 || values[0] == "" {
+			return p, errInvalid
+		}
+		switch key {
+		case "state":
+			p.Uf = values[0]
+		case "municipality_code":
+			p.City = values[0]
+		case "limit":
+			n, err := strconv.ParseInt(values[0], 10, 32)
+			if err != nil || n < 1 || n > 50 {
+				return p, errInvalid
+			}
+			p.MaxRows = int32(n)
+		default:
+			return p, errInvalid
+		}
+	}
+	if !domain.ValidScope(p.Uf, p.City) {
+		return p, errInvalid
+	}
+	return p, nil
+}
+
+func (h Handler) ranking(w http.ResponseWriter, r *http.Request) {
+	p, err := query(r.URL.RawQuery)
+	if err != nil {
+		failure(w, r, err)
+		return
+	}
+	rows, err := db.New(h.Store.Pool).DriverStats(r.Context(), p)
+	if err != nil {
+		failure(w, r, err)
+		return
+	}
+	items := make([]driver, len(rows))
+	for i, row := range rows {
+		items[i] = public(row)
+	}
+	respond(w, r, map[string][]driver{"items": items})
+}
+
+func (h Handler) profile(w http.ResponseWriter, r *http.Request) {
+	if r.URL.RawQuery != "" {
+		failure(w, r, errInvalid)
+		return
+	}
+	row, err := profile(r.Context(), db.New(h.Store.Pool), chi.URLParam(r, "public_alias"))
+	if err != nil {
+		failure(w, r, err)
+		return
+	}
+	respond(w, r, public(row))
+}
+
+func (h Handler) photo(w http.ResponseWriter, r *http.Request) {
+	if r.URL.RawQuery != "" {
+		failure(w, r, errInvalid)
+		return
+	}
+	body, err := h.Store.Photo(r.Context(), chi.URLParam(r, "public_alias"))
+	if err != nil {
+		failure(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, _ = w.Write(body)
+}
+
+type credentials struct {
+	Family string `json:"family_id"`
+	Token  string `json:"access_token"`
+}
+
+type upload struct {
+	credentials
+	JPEG    string `json:"jpeg_base64"`
+	Publish bool   `json:"publish"`
+}
+
+func (h Handler) owner(publish, remove bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		mimeType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mimeType != "application/json" || r.URL.RawQuery != "" {
+			failure(w, r, errInvalid)
+			return
+		}
+		var input upload
+		var dst any = &input.credentials
+		maxBytes := int64(2048)
+		if publish {
+			dst = &input
+			maxBytes = 720 << 10
+		}
+		raw, err := httpapi.ReadBody(r, maxBytes)
+		if err != nil {
+			failure(w, r, err)
+			return
+		}
+		if httpapi.DecodeJSON(raw, dst) != nil {
+			failure(w, r, errInvalid)
+			return
+		}
+		var family pgtype.UUID
+		if h.Authenticate == nil || family.Scan(input.Family) != nil || input.Token == "" || len(input.Token) > 512 {
+			failure(w, r, ErrUnauthorized)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+		r.ContentLength = int64(len(raw))
+		owner, err := h.Authenticate(r, input.Family, input.Token)
+		if err != nil {
+			failure(w, r, err)
+			return
+		}
+		var row db.DriverStatsRow
+		if publish {
+			if !input.Publish || len(input.JPEG) > base64.StdEncoding.EncodedLen(application.MaxPhotoBytes) || strings.ContainsAny(input.JPEG, "\r\n") {
+				failure(w, r, errInvalid)
+				return
+			}
+			photo, decodeErr := base64.StdEncoding.Strict().DecodeString(input.JPEG)
+			if decodeErr != nil {
+				failure(w, r, errInvalid)
+				return
+			}
+			row, err = h.Store.Publish(r.Context(), owner, photo)
+		} else {
+			row, err = h.Store.Me(r.Context(), owner, remove)
+		}
+		if err != nil {
+			failure(w, r, err)
+			return
+		}
+		respond(w, r, public(row))
+	}
+}
+
+func respond(w http.ResponseWriter, r *http.Request, value any) {
+	body, err := json.Marshal(value)
+	if err != nil {
+		failure(w, r, err)
+		return
+	}
+	httpapi.WriteJSON(w, r, http.StatusOK, "private, no-store", body)
+}
+
+func failure(w http.ResponseWriter, r *http.Request, err error) {
+	status, code := http.StatusServiceUnavailable, "unavailable"
+	switch {
+	case errors.Is(err, errInvalid), errors.Is(err, application.ErrPhoto):
+		status, code = http.StatusBadRequest, "invalid"
+	case errors.Is(err, httpapi.ErrBodyTooLarge):
+		status, code = http.StatusRequestEntityTooLarge, "too-large"
+	case errors.Is(err, ErrUnauthorized):
+		status, code = http.StatusUnauthorized, "unauthorized"
+	case errors.Is(err, pgx.ErrNoRows):
+		status, code = http.StatusNotFound, "not-found"
+	case errors.Is(err, ErrSuperseded):
+		status, code = http.StatusConflict, "superseded"
+	}
+	httpapi.WriteError(w, r, status, "driver-profile."+code, http.StatusText(status), nil)
+}

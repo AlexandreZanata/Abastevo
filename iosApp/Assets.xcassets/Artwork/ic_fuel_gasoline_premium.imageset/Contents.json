@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "ic_fuel_gasoline_premium.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {}
+}
