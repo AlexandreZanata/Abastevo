@@ -1646,6 +1646,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumPresentation.kt",
