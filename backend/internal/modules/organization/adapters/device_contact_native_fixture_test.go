@@ -55,7 +55,7 @@ func TestDeviceContactNativeSourceFixture(t *testing.T) {
 	}
 	fx := devicesFixture(t)
 	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
-	if _, e := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows,identity_contributors,identity_keys,identity_challenges,identity_idempotency,account_contributor_bindings,account_binding_audit,account_session_refresh_history TO "+role); e != nil {
+	if _, e := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows,identity_contributors,identity_keys,identity_challenges,identity_idempotency,account_contributor_bindings,account_binding_audit,account_session_refresh_history TO "+role+"; GRANT SELECT,INSERT ON community_driver_aliases TO "+role); e != nil {
 		t.Fatal(e)
 	}
 	var super, bypass bool
