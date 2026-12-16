@@ -28,7 +28,9 @@ actions, cases or reviewed facts.
 # Open cases of every kind as JSON, highest priority and oldest first
 go run ./cmd/ops moderation queue --operator op-7
 
-# Triage / resolve / dismiss any case (audit + status + recompute job, atomically)
+# Triage / resolve / dismiss any case (audit + status, atomically). The receipt
+# prints job=none unless the target has a job: quality and forum decisions
+# settle their reports through one
 go run ./cmd/ops moderation act --case <case-id> --action REVIEW --reason "triage note" --operator op-7
 
 # Reviewed observation invalidation: audit INVALIDATE, then the community

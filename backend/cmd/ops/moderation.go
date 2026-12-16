@@ -202,8 +202,9 @@ func runModeration(args []string, getenv func(string) string) error {
 }
 
 // moderationAct records one audited operator action with its case status
-// move and downstream recomputation (P07-T02): audit, eligibility
-// change and job commit atomically; history is never edited.
+// move and any downstream recomputation (P07-T02): audit, eligibility
+// change and job commit atomically; history is never edited. The receipt
+// prints job=none when the decision has no downstream work.
 func moderationAct(a actArgs, getenv func(string) string) error {
 	operator, err := resolveOperatorID(a.operator, getenv)
 	if err != nil {
