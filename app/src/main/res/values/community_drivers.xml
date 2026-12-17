@@ -14,7 +14,7 @@
     <string name="drivers_remove">Remove photo</string>
     <string name="drivers_remove_confirm">Remove this photo from your public profile and the rankings?</string>
     <string name="drivers_preview">Photo preview</string>
-    <string name="drivers_notice">Anyone can see this entire photo with your alias and contribution count. Avoid personal information. You can remove the photo from your public profile at any time.</string>
+    <string name="drivers_notice">Anyone can see this entire photo with your public name, or your alias if you have none, and your contribution count. Avoid personal information. You can remove the photo from your public profile at any time.</string>
     <string name="drivers_publish">Publish photo</string>
     <string name="drivers_photo_error">This photo could not be optimized safely. Try another image up to 16 MB.</string>
     <string name="drivers_error">Could not update this information. Check your connection and try again.</string>
@@ -36,7 +36,7 @@
     <string name="drivers_crop_reset">Reset</string>
     <string name="drivers_crop_use">Use crop</string>
     <string name="drivers_photo_entry">Public profile photo</string>
-    <string name="drivers_photo_entry_hint">Shown with your alias in the contributor ranking</string>
-    <string name="drivers_photo_entry_account">Shown with your alias in the contributor ranking, not with your public name.</string>
+    <string name="drivers_photo_entry_hint">Shown with your public name in the contributor ranking</string>
+    <string name="drivers_photo_entry_account">Shown with your public name in the contributor ranking.</string>
     <string name="drivers_photo_change">Change photo</string>
 </resources>

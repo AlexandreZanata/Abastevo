@@ -14,7 +14,7 @@
     <string name="drivers_remove">Supprimer la photo</string>
     <string name="drivers_remove_confirm">Supprimer cette photo de votre profil public et des classements ?</string>
     <string name="drivers_preview">Aperçu de la photo</string>
-    <string name="drivers_notice">Tout le monde pourra voir la photo entière avec votre pseudo et votre nombre de contributions. Évitez les données personnelles. Vous pouvez retirer la photo de votre profil public à tout moment.</string>
+    <string name="drivers_notice">Tout le monde pourra voir la photo entière avec votre nom public (ou votre pseudo si vous n’en avez pas) et votre nombre de contributions. Évitez les données personnelles. Vous pouvez retirer la photo de votre profil public à tout moment.</string>
     <string name="drivers_publish">Publier la photo</string>
     <string name="drivers_photo_error">Impossible d’optimiser cette photo en toute sécurité. Choisissez une autre image de 16 Mo maximum.</string>
     <string name="drivers_error">Mise à jour impossible. Vérifiez votre connexion et réessayez.</string>
@@ -36,7 +36,7 @@
     <string name="drivers_crop_reset">Réinitialiser</string>
     <string name="drivers_crop_use">Utiliser ce cadrage</string>
     <string name="drivers_photo_entry">Photo du profil public</string>
-    <string name="drivers_photo_entry_hint">Affichée avec votre pseudo dans le classement des contributeurs</string>
-    <string name="drivers_photo_entry_account">Affichée avec votre pseudo dans le classement des contributeurs, pas avec votre nom public.</string>
+    <string name="drivers_photo_entry_hint">Affichée avec votre nom public dans le classement des contributeurs</string>
+    <string name="drivers_photo_entry_account">Affichée avec votre nom public dans le classement des contributeurs.</string>
     <string name="drivers_photo_change">Changer la photo</string>
 </resources>

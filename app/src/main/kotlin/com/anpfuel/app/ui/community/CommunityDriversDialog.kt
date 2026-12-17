@@ -262,7 +262,7 @@ private fun RankedDriver(position: Int, driver: DriverProfile, viewModel: Commun
             Text(position.toString(), style = MaterialTheme.typography.titleMedium)
             Avatar(driver, true, viewModel)
             Column(Modifier.weight(1f)) {
-                Text(driver.alias, style = MaterialTheme.typography.titleSmall)
+                Text(driver.shownName, style = MaterialTheme.typography.titleSmall)
                 Text(
                     stringResource(R.string.drivers_count, NumberFormat.getIntegerInstance().format(driver.contributions)),
                     style = MaterialTheme.typography.bodyMedium,
@@ -288,7 +288,7 @@ private fun PublicDriver(driver: DriverProfile, viewModel: CommunityDriversViewM
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Avatar(driver, false, viewModel)
-            Text(driver.alias, style = MaterialTheme.typography.titleMedium)
+            Text(driver.shownName, style = MaterialTheme.typography.titleMedium)
             Text(NumberFormat.getIntegerInstance().format(driver.contributions), style = MaterialTheme.typography.displaySmall)
             Text(stringResource(R.string.drivers_total), textAlign = TextAlign.Center)
         }

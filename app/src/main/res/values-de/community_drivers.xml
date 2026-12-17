@@ -14,7 +14,7 @@
     <string name="drivers_remove">Foto entfernen</string>
     <string name="drivers_remove_confirm">Dieses Foto aus deinem öffentlichen Profil und den Ranglisten entfernen?</string>
     <string name="drivers_preview">Fotovorschau</string>
-    <string name="drivers_notice">Alle können dieses Foto vollständig mit deinem Alias und der Anzahl deiner Beiträge sehen. Vermeide persönliche Daten. Du kannst das Foto jederzeit aus deinem öffentlichen Profil entfernen.</string>
+    <string name="drivers_notice">Alle können dieses Foto vollständig mit deinem öffentlichen Namen (oder deinem Alias, falls du keinen hast) und der Anzahl deiner Beiträge sehen. Vermeide persönliche Daten. Du kannst das Foto jederzeit aus deinem öffentlichen Profil entfernen.</string>
     <string name="drivers_publish">Foto veröffentlichen</string>
     <string name="drivers_photo_error">Dieses Foto konnte nicht sicher optimiert werden. Wähle ein anderes Bild mit maximal 16 MB.</string>
     <string name="drivers_error">Die Daten konnten nicht aktualisiert werden. Prüfe die Verbindung und versuche es erneut.</string>
@@ -36,7 +36,7 @@
     <string name="drivers_crop_reset">Zurücksetzen</string>
     <string name="drivers_crop_use">Zuschnitt verwenden</string>
     <string name="drivers_photo_entry">Foto des öffentlichen Profils</string>
-    <string name="drivers_photo_entry_hint">Wird mit deinem Alias in der Rangliste der Beitragenden angezeigt</string>
-    <string name="drivers_photo_entry_account">Wird mit deinem Alias in der Rangliste der Beitragenden angezeigt, nicht mit deinem öffentlichen Namen.</string>
+    <string name="drivers_photo_entry_hint">Wird mit deinem öffentlichen Namen in der Rangliste der Beitragenden angezeigt</string>
+    <string name="drivers_photo_entry_account">Wird mit deinem öffentlichen Namen in der Rangliste der Beitragenden angezeigt.</string>
     <string name="drivers_photo_change">Foto ändern</string>
 </resources>

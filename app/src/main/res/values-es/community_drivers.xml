@@ -14,7 +14,7 @@
     <string name="drivers_remove">Eliminar foto</string>
     <string name="drivers_remove_confirm">¿Eliminar esta foto de tu perfil público y de las clasificaciones?</string>
     <string name="drivers_preview">Vista previa de la foto</string>
-    <string name="drivers_notice">Cualquier persona podrá ver la foto completa con tu alias y tu total de aportes. Evita los datos personales. Puedes quitar la foto en cualquier momento desde tu perfil público.</string>
+    <string name="drivers_notice">Cualquier persona podrá ver la foto completa con tu nombre público (o tu alias, si no tienes uno) y tu total de aportes. Evita los datos personales. Puedes quitar la foto en cualquier momento desde tu perfil público.</string>
     <string name="drivers_publish">Publicar foto</string>
     <string name="drivers_photo_error">No se pudo optimizar esta foto de forma segura. Elige otra imagen de hasta 16 MB.</string>
     <string name="drivers_error">No se pudo actualizar la información. Comprueba la conexión e inténtalo de nuevo.</string>
@@ -36,7 +36,7 @@
     <string name="drivers_crop_reset">Restablecer</string>
     <string name="drivers_crop_use">Usar recorte</string>
     <string name="drivers_photo_entry">Foto del perfil público</string>
-    <string name="drivers_photo_entry_hint">Aparece con tu alias en la clasificación de colaboradores</string>
-    <string name="drivers_photo_entry_account">Aparece con tu alias en la clasificación de colaboradores, no con tu nombre público.</string>
+    <string name="drivers_photo_entry_hint">Aparece con tu nombre público en la clasificación de colaboradores</string>
+    <string name="drivers_photo_entry_account">Aparece con tu nombre público en la clasificación de colaboradores.</string>
     <string name="drivers_photo_change">Cambiar foto</string>
 </resources>

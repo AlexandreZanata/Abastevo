@@ -12,11 +12,24 @@ class DriverRanking(area: DriverArea, city: FeedCity?) {
     }
 }
 
-data class DriverProfile(val alias: String, val contributions: Long, val hasPhoto: Boolean) {
+/**
+ * B-BR-DRIVER-PROFILE-01: [alias] stays the route key; [publicName] is the name
+ * the owner chose for the community, shown instead of it when confirmed.
+ */
+data class DriverProfile(
+    val alias: String,
+    val contributions: Long,
+    val hasPhoto: Boolean,
+    val publicName: String? = null,
+) {
     init {
         require(alias.matches(Regex("[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}")))
         require(contributions >= 0)
+        require(publicName == null || publicName.isNotBlank() && publicName.codePointCount(0, publicName.length) in 2..40)
     }
+
+    /** What every ranking row and profile shows. */
+    val shownName: String get() = publicName ?: alias
 }
 
 /** The adapter keeps the owner binding private for the whole edit. */

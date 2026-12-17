@@ -14,7 +14,7 @@
     <string name="drivers_remove">移除照片</string>
     <string name="drivers_remove_confirm">要从公开资料与排行榜中移除此照片吗？</string>
     <string name="drivers_preview">照片预览</string>
-    <string name="drivers_notice">所有人都可看到这张完整照片、您的昵称和贡献次数。请避免透露个人信息。您可以随时从公开资料中移除照片。</string>
+    <string name="drivers_notice">所有人都可看到这张完整照片、您的公开名称（未设置时显示昵称）和贡献次数。请避免透露个人信息。您可以随时从公开资料中移除照片。</string>
     <string name="drivers_publish">公开照片</string>
     <string name="drivers_photo_error">无法安全优化此照片。请另选一张不超过 16 MB 的图片。</string>
     <string name="drivers_error">无法更新信息。请检查网络连接并重试。</string>
@@ -36,7 +36,7 @@
     <string name="drivers_crop_reset">重置</string>
     <string name="drivers_crop_use">使用此裁剪</string>
     <string name="drivers_photo_entry">公开资料照片</string>
-    <string name="drivers_photo_entry_hint">在贡献者排名中与您的昵称一起显示</string>
-    <string name="drivers_photo_entry_account">在贡献者排名中与您的昵称一起显示，不会与您的公开名称一起显示。</string>
+    <string name="drivers_photo_entry_hint">在贡献者排名中与您的公开名称一起显示</string>
+    <string name="drivers_photo_entry_account">在贡献者排名中与您的公开名称一起显示。</string>
     <string name="drivers_photo_change">更换照片</string>
 </resources>

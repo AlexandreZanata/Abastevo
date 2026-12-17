@@ -35,6 +35,18 @@ class DriverRankingTest {
     }
 
     @Test
+    fun theChosenPublicNameReplacesTheAliasOnlyWhenTheOwnerConfirmedOne() {
+        // B-BR-DRIVER-PROFILE-01: the alias stays the key, the name is what people read.
+        assertEquals("Marina Souza", DriverProfile("abcd-efgh-jkmn", 3, false, "Marina Souza").shownName)
+        assertEquals("abcd-efgh-jkmn", DriverProfile("abcd-efgh-jkmn", 3, false).shownName)
+        assertEquals("Zoë 🚚", DriverProfile("abcd-efgh-jkmn", 3, false, "Zoë 🚚").shownName)
+        for (name in listOf("", " ", "a", "  ", "x".repeat(41))) {
+            assertThrows(IllegalArgumentException::class.java) { DriverProfile("abcd-efgh-jkmn", 1, true, name) }
+        }
+        DriverProfile("abcd-efgh-jkmn", 1, true, "🚚".repeat(40))
+    }
+
+    @Test
     fun similarityMeasuresStructureAcrossTheWholeImageIncludingPartialEdgeBlocks() {
         val image = IntArray(13 * 17) { if (it % 2 == 0) 0 else 0xffffff }
         assertEquals(1.0, DriverPhoto.similarity(image, image, 13, 17), 1e-8)
