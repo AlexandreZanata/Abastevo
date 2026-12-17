@@ -128,8 +128,25 @@ estimates of what the pump charges today.
   reloads, even when the station leaves the loaded area. It moves only when
   the user taps another station or picks one from a list, and ends only when
   the panel is closed (close button, Back or swipe down).
-- While the focused station is centered, the exact sheet price appears above
-  it. A station without a usable price keeps the same focus with no price.
+- The exact sheet price appears above the focused pin (B-BR-MAP-FOCUS-02). A
+  station without a usable price keeps the same focus with no price.
+
+### B-BR-MAP-FOCUS-02 — The price follows its pin
+
+- Picking a station centres it once in the area above the panel. A drag or a
+  fling then belongs to the user: the camera is never pulled back.
+- The price stays on the focused pin through drags, flings, pinch zooms and
+  rotations, double taps and two-finger taps, exactly like the green focus
+  disc. It leaves the screen with the pin and returns with it, and it never
+  covers the panel or the status bar.
+- The engine offers no screen projection. The app calibrates one when the
+  engine centres the station, replays the engine's own gesture rules, and
+  checks each step against the engine's centre and draw scale.
+- When the app cannot know where the pin is (a one-finger zoom, a compass tap,
+  a zoom limit, a camera command such as recentring), the price hides until
+  the station is picked again. A price is never drawn anywhere but on its pin.
+- Tests: `PinProjectionTest` (drag, fling, pinch, rotation, double tap, slow
+  engine, refusals) and `StationSelectionTest` (placement and clipping).
 
 ### B-BR-MAP-OVERLAY-01 — No redraw flash
 

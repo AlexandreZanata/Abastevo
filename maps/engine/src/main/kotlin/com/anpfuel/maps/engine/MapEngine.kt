@@ -39,6 +39,12 @@ interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
 
     /** Center a selected pin in the area above the sheet. Null restores the whole surface. */
     fun setStationViewport(marker: MapOverlayMarker?, visible: IntRect, surface: IntSize) = Unit
+
+    /** B-BR-MAP-FOCUS-02: the exact camera, cheap enough to read every frame. */
+    fun liveView(): MapLiveView? = null
+
+    /** Sees every touch the map surface receives, before the engine handles it. */
+    fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?) = Unit
     fun currentCenter(): MapCenter?
     fun currentCamera(): MapCamera? = null
     fun recenter(): Boolean

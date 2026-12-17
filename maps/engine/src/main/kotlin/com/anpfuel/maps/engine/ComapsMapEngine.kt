@@ -1,9 +1,11 @@
 package com.anpfuel.maps.engine
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.MotionEvent
 import android.view.View
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -71,6 +73,9 @@ class ComapsMapEngine(
     private var searchListener: SearchListener? = null
     private val routePlanner = ComapsRoutePlanner { initialized }
     private var overlayCategory = -1L
+    /** Bumped by camera commands that may zoom or rotate (B-BR-MAP-FOCUS-02). */
+    @Volatile private var cameraEpoch = 0L
+    private var surfaceTouchObserver: ((MapSurfaceTouch) -> Unit)? = null
     /** Pins on the map now, by their placemark text, and their bookmark ids. */
     private val overlayPinIds = HashMap<String, Long>()
     /** One import at a time; the newest request waits for it (B-BR-MAP-OVERLAY-01). */
@@ -160,12 +165,14 @@ class ComapsMapEngine(
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility") // Observes only; MapView still handles and announces every touch.
     override fun newMapView(context: Context): View {
         check(initialized) { "Map surface requested before native initialization" }
         renderingReady = false
         return MapViewHelper.create(context, checkNotNull(organicMaps).locationHelper, {
             lastViewport?.let { vp ->
                 if (initialized) {
+                    cameraEpoch++
                     Framework.nativeZoomToPoint(vp.latitude, vp.longitude, vp.zoom, false)
                     Framework.nativeSetViewportCenter(vp.latitude, vp.longitude, vp.zoom)
                     Framework.nativeSetSearchViewport(vp.latitude, vp.longitude, vp.zoom)
@@ -174,7 +181,26 @@ class ComapsMapEngine(
         }, {
             renderingReady = true
             stationFrame?.let(::applyStationFrame)
-        })
+        }).also { view ->
+            view.setOnTouchListener { _, event ->
+                surfaceTouchObserver?.let { observer -> event.toSurfaceTouch()?.let(observer) }
+                false
+            }
+        }
+    }
+
+    override fun liveView(): MapLiveView? {
+        val center = liveScreenCenter() ?: return null
+        val scale = try {
+            Framework.nativeGetDrawScale()
+        } catch (_: Exception) {
+            return null
+        }
+        return MapLiveView(center, scale, cameraEpoch)
+    }
+
+    override fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?) {
+        surfaceTouchObserver = observer
     }
 
     override fun isRenderingReady(): Boolean = renderingReady
@@ -184,6 +210,7 @@ class ComapsMapEngine(
         if (guiding) return
         val clampedZoom = zoom.coerceIn(1, 20)
         lastViewport = MapCamera(latitude, longitude, clampedZoom)
+        cameraEpoch++
         if (initialized) {
             Framework.nativeZoomToPoint(latitude, longitude, clampedZoom, false)
             Framework.nativeSetViewportCenter(latitude, longitude, clampedZoom)
@@ -282,6 +309,7 @@ class ComapsMapEngine(
     }
 
     override fun startMyLocation(onFix: (MapCenter) -> Unit): Boolean {
+        cameraEpoch++
         if (!initialized || guiding) return false
         val helper = organicMaps?.locationHelper ?: return false
         callOnMain {
@@ -476,6 +504,7 @@ class ComapsMapEngine(
     }
 
     override fun startGuidance(request: NativeRouteRequest): Boolean {
+        cameraEpoch++
         check(Looper.myLooper() == Looper.getMainLooper()) { "Guidance requires Main" }
         request.validate()
         if (!initialized || !renderingReady || guiding || !Framework.nativeIsRouteBuilt()) return false
@@ -576,6 +605,7 @@ class ComapsMapEngine(
     }
 
     override fun setGuidanceViewport(visible: IntRect, surface: IntSize) {
+        cameraEpoch++
         if (!guiding || visible.width < 100 || visible.height < 100) return
         guidanceSurfaceSize = surface
         Framework.nativeSetVisibleRect(visible.left, visible.top, visible.right, visible.bottom)
@@ -588,6 +618,7 @@ class ComapsMapEngine(
     }
 
     override fun controlGuidanceCamera(action: GuidanceCameraAction) {
+        cameraEpoch++
         if (!guiding || !renderingReady) return
         when (action) {
             GuidanceCameraAction.RECENTER -> {
@@ -615,6 +646,7 @@ class ComapsMapEngine(
     }
 
     private fun showGuidanceOverview() {
+        cameraEpoch++
         val points = Framework.nativeGetRouteJunctionPoints(Double.POSITIVE_INFINITY).orEmpty()
         if (points.size < 2) return
         // Match the native Mercator draw scale and reserve room for the guidance panels.
@@ -642,6 +674,7 @@ class ComapsMapEngine(
         }
 
     override fun stopGuidance() {
+        cameraEpoch++
         lastReadyRequest = null
         guidanceGeneration++
         guiding = false
@@ -1051,4 +1084,20 @@ internal fun overlaySelectionFor(
         1 -> MapOverlaySelection.Station(choices.single().uuid)
         else -> MapOverlaySelection.Cluster(choices)
     }
+}
+
+/** The touch as MapView forwards it to the engine: pointers 0 and 1, in view pixels. */
+internal fun MotionEvent.toSurfaceTouch(): MapSurfaceTouch? {
+    val action = when (actionMasked) {
+        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> MapSurfaceTouch.Action.DOWN
+        MotionEvent.ACTION_MOVE -> MapSurfaceTouch.Action.MOVE
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> MapSurfaceTouch.Action.UP
+        MotionEvent.ACTION_CANCEL -> MapSurfaceTouch.Action.CANCEL
+        else -> return null
+    }
+    return MapSurfaceTouch(
+        action,
+        List(minOf(pointerCount, 2)) { MapPixel(getX(it).toDouble(), getY(it).toDouble()) },
+        eventTime,
+    )
 }
