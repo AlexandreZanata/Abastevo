@@ -1,7 +1,9 @@
 package com.anpfuel.app.ui.map
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,8 +23,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
@@ -32,17 +38,17 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,12 +61,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -83,10 +92,10 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 /** Tabs of the expanded panel (B-BR-MAP-PANEL-01), in display order. */
-internal enum class StationTab(val label: Int, val tag: String) {
-    PRICES(R.string.station_tab_prices, "map-sheet-tab-prices"),
-    PLACE(R.string.station_tab_place, "map-sheet-tab-place"),
-    SOURCE(R.string.station_tab_source, "map-sheet-tab-source"),
+internal enum class StationTab(val label: Int, val icon: ImageVector, val tag: String) {
+    PRICES(R.string.station_tab_prices, Icons.Default.LocalOffer, "map-sheet-tab-prices"),
+    PLACE(R.string.station_tab_place, Icons.Default.Place, "map-sheet-tab-place"),
+    SOURCE(R.string.station_tab_source, Icons.Default.Info, "map-sheet-tab-source"),
 }
 
 /**
@@ -95,7 +104,6 @@ internal enum class StationTab(val label: Int, val tag: String) {
  * Collapsed, it shows the price and the two main actions; expanded, the
  * details sit in Prices, Location and Source tabs above a fixed action bar.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StationPanel(
     ui: MapSheetUi,
@@ -193,23 +201,12 @@ internal fun StationPanel(
                         )
                     }
                     if (expanded) {
-                        PrimaryTabRow(
-                            selectedTabIndex = tab,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
-                        ) {
-                            StationTab.entries.forEach { entry ->
-                                Tab(
-                                    selected = tab == entry.ordinal,
-                                    onClick = { tab = entry.ordinal },
-                                    text = { Text(stringResource(entry.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    selectedContentColor = MaterialTheme.colorScheme.onSurface,
-                                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.heightIn(min = 48.dp).testTag(entry.tag),
-                                )
-                            }
-                        }
+                        StationTabs(
+                            selected = StationTab.entries[tab],
+                            compact = compact,
+                            onSelect = { tab = it.ordinal },
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                        )
                         when (StationTab.entries[tab]) {
                             StationTab.PRICES -> PricesTab(ui, chargingOnly, onSelectSource)
                             StationTab.PLACE -> PlaceTab(ui, distanceMeters, onOpenList)
@@ -226,6 +223,59 @@ internal fun StationPanel(
                     onReport = onReport,
                     onOpenProfile = onOpenProfile,
                     onRoute = onRoute,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The details switch: one outlined pill whose selected segment is filled
+ * black, like every selected segmented button in the design system.
+ */
+@Composable
+private fun StationTabs(
+    selected: StationTab,
+    compact: Boolean,
+    onSelect: (StationTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        StationTab.entries.forEach { entry ->
+            val active = entry == selected
+            val container by animateColorAsState(
+                if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+                label = "station-tab-container",
+            )
+            val content by animateColorAsState(
+                if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                label = "station-tab-content",
+            )
+            Row(
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape).background(container)
+                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(entry) })
+                    .padding(horizontal = 6.dp)
+                    .testTag(entry.tag),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!compact) {
+                    Icon(entry.icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    stringResource(entry.label),
+                    color = content,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -349,6 +399,12 @@ private fun PriceHero(ui: MapSheetUi, chargingOnly: Boolean, onSwitchToCommunity
 private fun PricesTab(ui: MapSheetUi, chargingOnly: Boolean, onSelectSource: (MapPriceSource) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.map_filter_source),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterVertically).padding(end = 4.dp),
+            )
             MapPriceSource.entries.forEach { source ->
                 FilterChip(
                     selected = ui.source == source,
@@ -439,7 +495,9 @@ private fun SourceTab(ui: MapSheetUi, chargingOnly: Boolean) {
     val locale = LocalConfiguration.current.locales[0]
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // ANP never covers chargers (B-BR-MAP-04): their places come from open sources.
-        if (!chargingOnly) {
+        // For ANP fuel prices the attribution link below already names the source.
+        val anpLink = ui.source == MapPriceSource.ANP && !chargingOnly
+        if (!chargingOnly && !anpLink) {
             Text(
                 stringResource(R.string.map_sheet_source_label, sourceName(ui.source)),
                 style = MaterialTheme.typography.titleSmall,
@@ -469,7 +527,7 @@ private fun SourceTab(ui: MapSheetUi, chargingOnly: Boolean) {
         if (marker.confirmedByTwoSources) {
             Text(stringResource(R.string.charging_place_two_sources), style = MaterialTheme.typography.bodySmall, color = muted)
         }
-        if (ui.source == MapPriceSource.ANP && !chargingOnly) AnpSourceLink()
+        if (anpLink) AnpSourceLink()
     }
 }
 
