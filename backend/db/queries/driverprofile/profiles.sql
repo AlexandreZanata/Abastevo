@@ -1,7 +1,8 @@
 -- name: DriverStats :many
 -- Eligibility follows the latest observation decision. Attribution tokens
 -- are joined here only and cannot enter the public response.
-SELECT driver.alias, count(DISTINCT o.id)::bigint AS contributions,
+-- display_name is the owner's confirmed public name; the login alias never leaves.
+SELECT driver.alias, a.display_name AS public_name, count(DISTINCT o.id)::bigint AS contributions,
        EXISTS (SELECT 1 FROM community_driver_photos p
                WHERE p.account_id = a.id AND p.state = 'active') AS has_photo
 FROM accounts a

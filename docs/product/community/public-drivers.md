@@ -5,15 +5,19 @@ latest decision is VALIDATED. Hidden and deleted observations, suspended or
 deleted accounts and blocked or erased contributor identities are ineligible.
 A retry of a submission or a second decision does not add another contribution.
 An account groups its currently bound active contributors by a separate
-random public alias. Never reuse a login alias or a user-selected name.
-Payments and votes never enter the calculation.
+random public alias, which stays the route key. Never reuse a login alias.
+When the account has a confirmed public name, the one its owner chose for the
+community (owner decision 2026-12-17), every ranking and profile shows that
+name instead of the alias; otherwise the alias is shown. Payments and votes
+never enter the calculation.
 
 BUC-DRIVER-PROFILE. Browse the top contributors in Brazil, a state or a
 municipality. The filter uses the station state and seven-digit IBGE code,
 never the driver's location. Break ties by public alias. Open a profile
-for the national total. Profiles contain just the alias, count and a flag
-for the optional public photo. No account ID, token, contact, display name,
-individual price trail or station list appears in these results.
+for the national total. Profiles contain just the alias, the optional public
+name, count and a flag for the optional public photo. No account ID, token,
+contact, login alias, individual price trail or station list appears in these
+results.
 
 B-BR-DRIVER-PHOTO-01. A signed account owner explicitly publishes, replaces
 or removes their own photo. Accept only bounded upright baseline JPEGs up
@@ -75,9 +79,7 @@ expiry of that bucket applies only to the evidence (`q/`, `f/`), organization
 BUC-DRIVER-PHOTO-REPORT. From another driver's public profile with a photo, a
 signed account chooses Report photo, picks a reason and sees that the report
 was received. A signed-out reader is sent to sign in, and the report never
-runs by itself afterwards. Profiles offer no block action: blocking would
-have to tie this alias to a forum identity, which B-BR-DRIVER-PROFILE-01
-keeps separate.
+runs by itself afterwards. Profiles offer no block action.
 
 ## HTTP API
 
@@ -96,9 +98,10 @@ routes under `/v1/community/drivers`. Responses use `no-store`.
 
 For state rankings send `state=MT`. Add `municipality_code=5103403` for
 Cuiabá. Omit both for Brazil. Missing or inconsistent state and city pairs
-return 400. A driver object contains `public_alias`, `contributions` and
-`has_photo`. The same alias appears in all scopes. A regional ranking
-therefore reveals participation in that region. Never infer a home address
+return 400. A driver object contains `public_alias`, `public_name` (the
+confirmed public name or `null`), `contributions` and `has_photo`. The same
+alias and name appear in all scopes. A regional ranking therefore reveals that
+a named driver takes part in that region. Never infer a home address
 or current position. Anyone can view and copy a published photo. The API
 validates image structure and strips metadata. It does not review the
 depicted content before publication; reports do that afterwards.
@@ -131,7 +134,8 @@ photo and from Manage account › Public profile photo; back from that page
 returns to where it was opened. The
 selected city supplies the state and IBGE code. Without a city, the list
 starts at Brazil and local filters open the city selector. Each of the
-three lists shows up to twenty public aliases. Opening an entry loads its
+three lists shows up to twenty drivers by public name, or by alias when an
+account has none. Opening an entry loads its
 national total separately. My public profile uses the existing signed
 session. Returning from a profile refreshes the selected ranking.
 

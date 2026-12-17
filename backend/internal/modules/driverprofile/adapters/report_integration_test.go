@@ -185,7 +185,7 @@ func TestPhotoReportOpensOnePrivateCase(t *testing.T) {
 	}
 	// A report alone changes nothing in public.
 	request(t, r, "GET", "/"+alice+"/photo", "", 200)
-	if got := request(t, r, "GET", "/"+alice, "", 200).Body.String(); got != `{"public_alias":"aaaa-2222-aaaa","contributions":3,"has_photo":true}` {
+	if got := request(t, r, "GET", "/"+alice, "", 200).Body.String(); got != `{"public_alias":"aaaa-2222-aaaa","public_name":"Alice Teste","contributions":3,"has_photo":true}` {
 		t.Error(got)
 	}
 	if alias, err := e.store.PublishedAlias(t.Context(), photo); err != nil || alias != alice {

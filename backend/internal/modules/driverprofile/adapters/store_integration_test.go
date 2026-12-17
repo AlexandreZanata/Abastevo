@@ -135,6 +135,8 @@ INSERT INTO account_contributor_bindings(account_id,contributor_id,key_fingerpri
 -- private aliases differ and must never enter a public response.
 UPDATE community_driver_aliases p SET alias=a.alias FROM accounts a WHERE p.account_id=a.id;
 UPDATE accounts SET alias='synthetic-private-' || alias;
+-- Only a confirmed public name is shown; the login alias never is.
+UPDATE accounts SET display_name='Alice Teste' WHERE id='aaaaaaaa-0000-4000-8000-00000000000a';
 INSERT INTO directory_stations (id,display_name,state,municipality_code) VALUES
  ('11111111-0000-4000-8000-000000000001','A','MT','5103403'),
  ('11111111-0000-4000-8000-000000000002','B','MT','5108402'),
@@ -197,15 +199,15 @@ func TestDriverProfilesWithRuntimeGrants(t *testing.T) {
 	owner := Owner{ID: aliceAccount, Guard: func(context.Context, pgx.Tx) error { return nil }}
 	r := chi.NewRouter()
 	Handler{Store: store, Authenticate: func(*http.Request, string, string) (Owner, error) { return owner, nil }}.RegisterRoutes(r)
-	a := `{"public_alias":"aaaa-2222-aaaa","contributions":3,"has_photo":false}`
-	b := `{"public_alias":"bbbb-3333-bbbb","contributions":1,"has_photo":false}`
+	a := `{"public_alias":"aaaa-2222-aaaa","public_name":"Alice Teste","contributions":3,"has_photo":false}`
+	b := `{"public_alias":"bbbb-3333-bbbb","public_name":null,"contributions":1,"has_photo":false}`
 	for path, want := range map[string]string{
 		"/ranking":                  `{"items":[` + a + "," + b + "]}",
 		"/ranking?state=MT&limit=1": `{"items":[` + strings.Replace(a, ":3", ":2", 1) + "]}",
 		"/ranking?state=MT&municipality_code=5103403": `{"items":[` + strings.Replace(a, ":3", ":1", 1) + "," + b + "]}",
 		"/ranking?state=SP":                           `{"items":[` + strings.Replace(a, ":3", ":1", 1) + "]}",
 		"/ranking?state=RJ":                           `{"items":[]}`,
-		"/" + alice:                                   a, "/" + bob: b, "/ffff-7777-ffff": `{"public_alias":"ffff-7777-ffff","contributions":0,"has_photo":false}`,
+		"/" + alice:                                   a, "/" + bob: b, "/ffff-7777-ffff": `{"public_alias":"ffff-7777-ffff","public_name":null,"contributions":0,"has_photo":false}`,
 	} {
 		if got := request(t, r, "GET", path, "", 200).Body.String(); got != want {
 			t.Errorf("%s: %s want %s", path, got, want)
