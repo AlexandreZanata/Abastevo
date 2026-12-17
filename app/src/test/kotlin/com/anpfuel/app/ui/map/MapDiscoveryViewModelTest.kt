@@ -40,6 +40,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -101,6 +102,10 @@ class MapDiscoveryViewModelTest {
         override fun overlayClusters() = emptyList<com.anpfuel.maps.engine.MapOverlayCluster>()
         override fun setOnOverlaySelected(listener: (MapOverlaySelection) -> Unit) {
             this.listener = listener
+        }
+        var backgroundTap: (() -> Unit)? = null
+        override fun setOnMapBackgroundTap(listener: () -> Unit) {
+            backgroundTap = listener
         }
         val highlights = mutableListOf<MapOverlayMarker?>()
         override fun setHighlightedMarker(marker: MapOverlayMarker?) {
@@ -239,6 +244,59 @@ class MapDiscoveryViewModelTest {
         vm.clearSelection()
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(null, engine.highlights.last())
+    }
+
+    @Test fun `focus survives drags, background taps and reloads until another station`() = runTest {
+        // B-BR-MAP-FOCUS-01
+        val focusedId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val otherId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+        val gateway = FakeGateway(stations = listOf(station(focusedId, quality = StationLocationQuality.REVIEWED)))
+        val engine = FakeEngine()
+        val vm = MapDiscoveryViewModel(gateway, ChargingMarkersSource { emptyList() }, engine)
+        vm.onViewport(-25.42, -49.27)
+        advanceTimeBy(400)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onSelection(focusedId)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.onMapInteraction()
+        engine.backgroundTap?.invoke()
+        // The user drags far away: the next page no longer has the focused station.
+        gateway.stations = listOf(station(otherId, lat = -25.60, lon = -49.40, quality = StationLocationQuality.REVIEWED))
+        vm.onViewport(-25.60, -49.40)
+        advanceTimeBy(400)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(focusedId, vm.ui.value.selectedUuid)
+        assertEquals(focusedId, vm.ui.value.selectedMarker?.uuid)
+        assertEquals(focusedId, engine.highlights.last()?.uuid)
+        assertFalse(vm.ui.value.stationFocused)
+
+        vm.onSelection(otherId)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(otherId, engine.highlights.last()?.uuid)
+        assertTrue(vm.ui.value.stationFocused)
+        vm.clearSelection()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(null, engine.highlights.last())
+    }
+
+    @Test fun `background tap still dismisses a cluster chooser without a focused station`() = runTest {
+        val gateway = FakeGateway(
+            stations = listOf(
+                station("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", lat = -25.4200, lon = -49.2700),
+                station("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", lat = -25.4201, lon = -49.2701),
+            ),
+        )
+        val engine = FakeEngine()
+        val vm = MapDiscoveryViewModel(gateway, ChargingMarkersSource { emptyList() }, engine)
+        vm.onViewport(-25.42, -49.27, 10_000)
+        advanceTimeBy(400)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onClusterExpanded(vm.ui.value.clusters.first { it.markers.size > 1 }.id)
+        assertTrue(vm.ui.value.expandedClusterId != null)
+        engine.backgroundTap?.invoke()
+        assertEquals(null, vm.ui.value.expandedClusterId)
     }
 
     @Test fun `native cluster callback expands without technical ids in ui`() = runTest {

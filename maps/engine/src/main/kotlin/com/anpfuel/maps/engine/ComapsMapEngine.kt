@@ -77,6 +77,9 @@ class ComapsMapEngine(
     // so a category left by an earlier process can never match the current one.
     private var highlightGeneration = System.currentTimeMillis()
     private var highlightedMarker: MapOverlayMarker? = null
+
+    /** Last pins sent by discovery, redrawn without the focused one when the focus moves. */
+    private var lastOverlayMarkers: List<MapOverlayMarker> = emptyList()
     private var highlightListener: DataChangedListener? = null
     private var firstFixListener: LocationListener? = null
     private val readyCallbacks = MapReadyCallbacks()
@@ -696,6 +699,7 @@ class ComapsMapEngine(
             clearOverlayListeners()
             val generation = ++overlayGeneration
             installHighlightListener()
+            lastOverlayMarkers = markers
             if (markers.isEmpty()) {
                 overlayClusters = emptyList()
                 overlayCategory = -1L
@@ -710,7 +714,7 @@ class ComapsMapEngine(
             val categories = manager.getCategories()
             val oldIds = categories.map { it.id }.toSet()
             val file = File(context.cacheDir, "abastevo-overlay-$generation.kml")
-            file.writeText(buildOverlayKml(preparation.clusters, overlayCategoryName(generation)))
+            file.writeText(buildOverlayKml(preparation.clusters, overlayCategoryName(generation), highlightedMarker?.uuid))
             var settled = false
             fun settle(category: BookmarkCategory?) {
                 if (settled) return
@@ -814,14 +818,22 @@ class ComapsMapEngine(
         val context = appContext ?: return
         val generation = ++highlightGeneration
         callOnMain {
+            val hiddenBefore = highlightedMarker?.uuid
             highlightedMarker = marker?.takeIf { it.canRouteByCoordinates }
             try {
                 installHighlightListener()
                 settleHighlightCategories(generation)
-                if (marker == null || !marker.canRouteByCoordinates) return@callOnMain
-                val file = File(context.cacheDir, "abastevo-highlight-$generation.kml")
-                file.writeText(buildHighlightKml(marker, highlightCategoryName(generation)))
-                BookmarkManager.INSTANCE.loadBookmarksFile(file.absolutePath, true)
+                val focused = highlightedMarker
+                if (focused != null) {
+                    val file = File(context.cacheDir, "abastevo-highlight-$generation.kml")
+                    file.writeText(buildHighlightKml(focused, highlightCategoryName(generation)))
+                    BookmarkManager.INSTANCE.loadBookmarksFile(file.absolutePath, true)
+                }
+                // B-BR-MAP-FOCUS-01: the focused station's regular pin is hidden,
+                // and the previous one comes back.
+                if (focused?.uuid != hiddenBefore && lastOverlayMarkers.isNotEmpty()) {
+                    setOverlayMarkers(lastOverlayMarkers)
+                }
             } catch (error: Exception) {
                 Log.e("ComapsMapEngine", "highlight generation $generation failed", error)
             }
@@ -890,6 +902,7 @@ class ComapsMapEngine(
         clearOverlayListeners()
         highlightGeneration++
         highlightedMarker = null
+        lastOverlayMarkers = emptyList()
         highlightListener?.let { BookmarkManager.INSTANCE.removeCategoriesUpdatesListener(it) }
         highlightListener = null
         placePageListener?.let { Framework.nativeRemovePlacePageActivationListener(it) }

@@ -457,24 +457,8 @@ fun MapScreen(
         }
 
         if (station?.canRouteByCoordinates == true && labelVisible && panelHeight > 0) {
-            // The native KML symbols are bottom-anchored. Cover both the ordinary
-            // and highlighted bitmaps with one contrasting, non-interactive face
-            // until the next camera gesture hands rendering back to the engine.
-            val radius = with(density) { 24.dp.roundToPx() }
-            if (visible.height >= 4 * radius) {
-                Icon(
-                    Icons.Default.LocalGasStation,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondary,
-                    modifier = Modifier.offset {
-                        IntOffset(visible.center.x - radius, visible.center.y - 2 * radius + 4.dp.roundToPx())
-                    }.size(48.dp).testTag("map-focused-pin")
-                        .shadow(6.dp, CircleShape)
-                        .background(MaterialTheme.colorScheme.secondary, CircleShape)
-                        .border(3.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                        .padding(10.dp),
-                )
-            }
+            // B-BR-MAP-FOCUS-01: the engine draws the focus itself, so it follows
+            // drags and zooms; only the exact price waits for a centered station.
             sheetUi?.price?.takeIf { !it.isConditional && !it.stale && it.observedOn != null }?.let {
                 StationPriceLabel(it.amount, visible)
             }

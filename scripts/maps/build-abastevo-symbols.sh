@@ -9,7 +9,9 @@
 # byte-identical to the AAR. Outputs go to app/src/main/assets/symbols/ as
 # same-name overrides of the SDK AAR assets; native libraries are untouched.
 # The overlay KML selects the art per station via the native CustomImage
-# property (maps/engine MapOverlay.kt).
+# property (maps/engine MapOverlay.kt). The *-selected focus art is derived
+# from the regular pins by scripts/maps/build-focus-symbols.py; run it first
+# when a regular pin changes.
 #
 # Usage:
 #   scripts/maps/build-abastevo-symbols.sh [--comaps-src DIR] [--out DIR]

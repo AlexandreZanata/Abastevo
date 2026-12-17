@@ -720,9 +720,9 @@ class MapScreenInstrumentedTest {
         compose.onNodeWithText("Posto Beta", substring = true).performClick()
         compose.waitUntil(5_000) { sheetVm.ui.value.marker?.uuid == bId }
         compose.onNodeWithText("Posto Beta").assertIsDisplayed()
-        compose.onNodeWithTag("map-focused-pin").assertIsDisplayed()
+        // B-BR-MAP-FOCUS-01: a drag keeps the focused station and its panel.
         compose.runOnIdle { discoveryVm.onMapInteraction() }
-        compose.onNodeWithTag("map-focused-pin").assertDoesNotExist()
+        compose.runOnIdle { org.junit.Assert.assertEquals(bId, discoveryVm.ui.value.selectedUuid) }
         compose.onNodeWithTag("map-cluster-chooser").assertDoesNotExist()
         compose.onNodeWithTag("map-fuel-panel").assertIsDisplayed()
         compose.runOnIdle { back.onBackPressed() }

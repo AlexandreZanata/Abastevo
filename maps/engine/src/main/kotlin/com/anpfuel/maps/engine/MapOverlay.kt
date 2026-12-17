@@ -226,9 +226,15 @@ internal fun isOwnedOverlayCategory(name: String): Boolean {
     return suffix.all { it in '0'..'9' } || Regex("g[0-9]+:[0-9]*").matches(suffix)
 }
 
+/**
+ * [hiddenUuid] is the focused station: its highlight replaces the regular pin
+ * (B-BR-MAP-FOCUS-01). A square pin under a round highlight always showed its
+ * corners, so the two are never stacked.
+ */
 internal fun buildOverlayKml(
     clusters: List<MapOverlayCluster>,
     categoryName: String = OVERLAY_CATEGORY_NAME,
+    hiddenUuid: String? = null,
 ): String = buildString {
     appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
     appendLine("""<kml xmlns="http://www.opengis.net/kml/2.2">""")
@@ -245,7 +251,7 @@ internal fun buildOverlayKml(
                 style = "bluegray",
                 icon = "Information",
             )
-        } else {
+        } else if (marker.uuid != hiddenUuid) {
             appendPlacemark(
                 name = escapeXml(marker.pinLabel()),
                 description = describe(marker),

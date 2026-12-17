@@ -25,6 +25,20 @@ class OverlayKmlTest {
     }
 
     @Test
+    fun `focused station replaces its regular pin instead of stacking on it`() {
+        // B-BR-MAP-FOCUS-01
+        val focused = marker("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title = "Posto Foco", quality = MapStationLocationQuality.REVIEWED)
+        val other = marker("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title = "Posto Outro", latitude = -25.60, longitude = -49.40, quality = MapStationLocationQuality.REVIEWED)
+        val clusters = prepareOverlay(listOf(focused, other)).clusters
+
+        val kml = buildOverlayKml(clusters, hiddenUuid = focused.uuid)
+        assertFalse(kml.contains("Posto Foco"))
+        assertTrue(kml.contains("Posto Outro"))
+        assertEquals(1, Regex("<Placemark>").findAll(kml).count())
+        assertEquals(2, Regex("<Placemark>").findAll(buildOverlayKml(clusters)).count())
+    }
+
+    @Test
     fun `selected station highlight is one enlarged pin with the selected art`() {
         val fuel = marker("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title = "Posto & Cia", quality = MapStationLocationQuality.REVIEWED)
         val kml = buildHighlightKml(fuel, highlightCategoryName(3))

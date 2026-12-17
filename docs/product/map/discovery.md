@@ -119,6 +119,18 @@ estimates of what the pump charges today.
 - Co-located services expose both service types without duplicate selectable
   pins or duplicated prices.
 
+### B-BR-MAP-FOCUS-01 — Focused station
+
+- A tapped fuel or charging station becomes the focused station. The map
+  draws it as one green disc with a white border and its white pump or plug,
+  in place of its regular pin, never stacked on it.
+- The focus stays through map drags, zooms, background taps and station
+  reloads, even when the station leaves the loaded area. It moves only when
+  the user taps another station or picks one from a list, and ends only when
+  the panel is closed (close button, Back or swipe down).
+- While the focused station is centered, the exact sheet price appears above
+  it. A station without a usable price keeps the same focus with no price.
+
 ### B-BR-MAP-06 — Clocks and status
 
 - Geometry, price, community reports and any future live status have separate

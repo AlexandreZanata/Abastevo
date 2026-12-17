@@ -172,7 +172,8 @@ class MapDiscoveryViewModel @Inject constructor(
 
     init {
         engine.setOnOverlaySelected(::onNativeSelection)
-        engine.setOnMapBackgroundTap(::clearSelection)
+        // B-BR-MAP-FOCUS-01: only another station or closing the panel ends the focus.
+        engine.setOnMapBackgroundTap { if (_ui.value.selectedUuid == null) clearSelection() }
         viewModelScope.launch {
             // Only pins have a map point; list-only stations clear the highlight.
             _ui.map { ui -> (ui.selectedMarker ?: ui.searchFocus)?.takeIf { it.canRouteByCoordinates } }
@@ -768,8 +769,10 @@ class MapDiscoveryViewModel @Inject constructor(
         val overlay = prepareDiscoveryOverlay(markers, gen, nullCoordsStations, nullCoordsCharging)
         engine.setOverlayMarkers(overlay.clusters.flatMap { it.markers })
         _ui.update { prev ->
+            // B-BR-MAP-FOCUS-01: a focused station outside the new area stays focused.
             val preservedMarker = prev.selectedUuid?.let { uuid ->
                 overlay.byUuid[uuid] ?: prev.searchResults?.byUuid?.get(uuid)
+                    ?: prev.selectedMarker?.takeIf { it.uuid == uuid }
             }
             val preservedUuid = preservedMarker?.uuid
             val reconciledMembers = if (prev.selectedMembers.size > 1) {
