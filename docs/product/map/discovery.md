@@ -140,6 +140,14 @@ estimates of what the pump charges today.
   product with its price, condition and date), Location (address, legal name,
   distance, location quality and the nearby list) and Source (origin, date,
   cached state, open-source note for chargers and the ANP link).
+- Registry names, brands and addresses that arrive in capitals are shown in
+  title case: connectors (da, de, do, e…) in lower case, and acronyms, state
+  codes, Roman numerals and letters next to digits kept as given. Text with
+  any lower-case letter is shown unchanged. The address splits at its dash
+  into a street line and a muted locality line.
+- The price sits in one outlined block: product and source, then the price
+  with its unit, then condition and date. Without a price the same block shows
+  an info icon with the reason, so both states keep one alignment.
 - A fixed bar keeps Report price, the station profile and Directions visible in
   every tab. Charging keeps B-BR-MAP-04: ANP never shows an invented tariff and
   offers the switch to Community.

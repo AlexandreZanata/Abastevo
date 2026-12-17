@@ -110,12 +110,12 @@ class StationPanelInstrumentedTest {
         // B-BR-MAP-PANEL-01: Prices opens first and lists every fuel.
         compose.onNodeWithTag("map-sheet-tab-prices").assertIsSelected()
         compose.onNodeWithText("R$ 3,959", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("map-sheet-tab-place").performClick()
+        compose.onNodeWithTag("map-sheet-tab-place").performScrollTo().performClick()
         restore.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("map-sheet-tab-place").assertIsSelected()
         compose.onNodeWithText(station.subtitle).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("R$ 3,959", substring = true).assertDoesNotExist()
-        compose.onNodeWithTag("map-sheet-tab-source").performClick()
+        compose.onNodeWithTag("map-sheet-tab-source").performScrollTo().performClick()
         compose.onNodeWithTag("map-sheet-source-label").assertDoesNotExist()
         saveSyntheticPanel("source")
         compose.onNodeWithTag("map-sheet-report").assertIsDisplayed().performClick()
@@ -163,7 +163,7 @@ class StationPanelInstrumentedTest {
         compose.onNodeWithTag("map-sheet-switch-community").performClick()
         compose.runOnIdle { assertEquals(1, switched) }
         compose.onNodeWithTag("map-sheet-expand").performClick()
-        compose.onNodeWithTag("map-sheet-tab-source").performClick()
+        compose.onNodeWithTag("map-sheet-tab-source").performScrollTo().performClick()
         compose.onNodeWithTag("map-sheet-source-label")
             .assert(hasText(context.getString(R.string.charging_open_sources)))
         compose.onNodeWithText(context.getString(R.string.charging_place_two_sources)).assertIsDisplayed()

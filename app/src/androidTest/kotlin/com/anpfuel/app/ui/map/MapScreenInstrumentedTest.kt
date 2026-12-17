@@ -228,13 +228,13 @@ class MapScreenInstrumentedTest {
         // B-BR-MAP-PANEL-01: a charging-only station opens the shared station panel.
         compose.onNodeWithTag("map-fuel-panel").assertIsDisplayed()
         compose.onNodeWithTag("map-sheet-expand").performClick()
-        compose.onNodeWithTag("map-sheet-tab-source").performClick()
+        compose.onNodeWithTag("map-sheet-tab-source").performScrollTo().performClick()
         compose.onNodeWithTag("map-sheet-source-label")
             .assert(hasText(context.getString(R.string.charging_open_sources)))
         compose.onNodeWithText(
             context.getString(R.string.map_sheet_source_label, context.getString(R.string.map_source_anp)),
         ).assertDoesNotExist()
-        compose.onNodeWithTag("map-sheet-tab-prices").performClick()
+        compose.onNodeWithTag("map-sheet-tab-prices").performScrollTo().performClick()
         // In ANP mode, charging shows anp-no-tariff message and "Show Community" button.
         compose.onNodeWithTag("map-sheet-switch-community").assertIsDisplayed()
         compose.onNodeWithTag("map-sheet-switch-community").performClick()

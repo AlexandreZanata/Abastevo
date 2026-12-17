@@ -2,6 +2,7 @@ package com.anpfuel.app.ui.map
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,9 +76,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.mapper.SurveyWeekFormatter
@@ -177,7 +181,7 @@ internal fun StationPanel(
                             .size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
                     )
                     PanelHeader(
-                        title = marker.title,
+                        title = stationDisplayText(marker.title),
                         subtitle = headerSubtitle(ui, distanceMeters),
                         compact = compact,
                         expanded = expanded,
@@ -289,6 +293,7 @@ private fun headerSubtitle(ui: MapSheetUi, distanceMeters: Int?): String {
         stringResource(R.string.map_filter_charging)
     } else {
         (ui.price?.brand ?: ui.details.firstNotNullOfOrNull { it.brand })?.takeIf { it.isNotBlank() }
+            ?.let(::stationDisplayText)
             ?: stringResource(R.string.station_brand_unknown)
     }
     val distance = distanceMeters?.let { stringResource(R.string.station_straight_line, it) }
@@ -306,18 +311,19 @@ private fun PanelHeader(
     onToggleExpanded: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f).padding(top = 6.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = if (compact) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -347,43 +353,71 @@ private fun PanelHeader(
     }
 }
 
-/** The price line every state shows; ANP never invents an electric tariff (B-BR-MAP-04). */
+/**
+ * The price block every state shows, in one outlined container so a missing
+ * price keeps the same alignment. ANP never invents an electric tariff
+ * (B-BR-MAP-04).
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PriceHero(ui: MapSheetUi, chargingOnly: Boolean, onSwitchToCommunity: () -> Unit) {
     val price = ui.price
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val product = when {
         chargingOnly -> price?.product?.let { localizedMapProductLabel(it) } ?: stringResource(R.string.map_filter_charging)
         else -> localizedMapProductLabel(ui.product.name)
     }
-    Column(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
     ) {
-        Text(
-            listOf(product, sourceName(ui.source)).joinToString(" · "),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (price == null) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text(
-                stringResource(when {
-                    ui.loading -> R.string.map_sheet_loading_price
-                    ui.absentReason == "anp-no-tariff" -> R.string.map_sheet_anp_no_tariff
-                    ui.absentReason == "load-failed" -> R.string.map_sheet_price_load_failed
-                    else -> R.string.map_sheet_no_price
-                }),
-                style = MaterialTheme.typography.bodyLarge,
+                listOf(product, sourceName(ui.source)).joinToString(" · "),
+                style = MaterialTheme.typography.labelLarge,
+                color = muted,
             )
-        } else {
-            Text(
-                "${price.amount} / ${price.unit}",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.testTag("map-sheet-price"),
-            )
-            PriceCondition(price)
-            PriceDate(price)
+            if (price == null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                ) {
+                    Icon(Icons.Outlined.Info, contentDescription = null, tint = muted, modifier = Modifier.size(20.dp))
+                    Text(
+                        stringResource(when {
+                            ui.loading -> R.string.map_sheet_loading_price
+                            ui.absentReason == "anp-no-tariff" -> R.string.map_sheet_anp_no_tariff
+                            ui.absentReason == "load-failed" -> R.string.map_sheet_price_load_failed
+                            else -> R.string.map_sheet_no_price
+                        }),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            } else {
+                Text(
+                    buildAnnotatedString {
+                        append(price.amount)
+                        withStyle(
+                            MaterialTheme.typography.titleMedium.toSpanStyle().copy(color = muted, fontWeight = FontWeight.Normal),
+                        ) { append(" / ${price.unit}") }
+                    },
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("map-sheet-price"),
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PriceCondition(price)
+                    PriceDate(price)
+                }
+            }
         }
     }
     if (price == null && ui.absentReason == "anp-no-tariff") {
@@ -468,17 +502,28 @@ private fun PlaceTab(ui: MapSheetUi, distanceMeters: Int?, onOpenList: (() -> Un
     val marker = checkNotNull(ui.marker)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Default.LocationOn, null, tint = muted, modifier = Modifier.size(20.dp))
+        val address = stationAddress(marker.subtitle)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Default.LocationOn, null, tint = muted, modifier = Modifier.padding(top = 2.dp).size(20.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(marker.subtitle.ifBlank { stringResource(R.string.station_missing_address) })
-                marker.legalName?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
-                distanceMeters?.let {
-                    Text(stringResource(R.string.station_straight_line, it), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(
+                    address?.street ?: stringResource(R.string.station_missing_address),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.testTag("map-sheet-address"),
+                )
+                address?.locality?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = muted) }
+                // Details align with the address text, not with the pin.
+                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    marker.legalName?.takeIf { it.isNotBlank() }?.let {
+                        Text(stationDisplayText(it), style = MaterialTheme.typography.bodySmall, color = muted)
+                    }
+                    distanceMeters?.let {
+                        Text(stringResource(R.string.station_straight_line, it), style = MaterialTheme.typography.bodySmall, color = muted)
+                    }
+                    Text(locationQualityLabel(marker.locationQuality), style = MaterialTheme.typography.bodySmall, color = muted)
                 }
             }
         }
-        Text(locationQualityLabel(marker.locationQuality), style = MaterialTheme.typography.bodySmall, color = muted)
         if (onOpenList != null) {
             OutlinedButton(onOpenList, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("map-sheet-list")) {
                 Text(stringResource(R.string.vehicle_select_station))
