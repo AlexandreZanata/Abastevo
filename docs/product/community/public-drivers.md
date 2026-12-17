@@ -66,9 +66,9 @@ B-BR-DRIVER-PHOTO-01 still governs publication.
 B-BR-DRIVER-PHOTO-06. A published photo stays available until its owner
 replaces or removes it, moderation removes it or the account is deleted. No
 storage lifecycle expires `driver-photos/` objects; only the cleanup pass of
-B-BR-DRIVER-PHOTO-01 deletes them. On the owned VPS the private bucket lives in
-the singleton storage Service, and the API always relays signed requests for it
-through its own HTTPS origin while that Service is configured. The one-day
+B-BR-DRIVER-PHOTO-01 deletes them. On the owned host the API always relays
+signed requests for the private bucket through its own HTTPS origin, to the
+storage beside it (loopback) or to the owned storage Service. The one-day
 expiry of that bucket applies only to the evidence (`q/`, `f/`), organization
 (`org/`) and training (`training/`) namespaces.
 
