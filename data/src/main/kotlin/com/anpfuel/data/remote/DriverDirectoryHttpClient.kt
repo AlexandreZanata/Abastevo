@@ -141,6 +141,8 @@ class DriverDirectoryHttpClient(
     private fun parse(raw: JSONObject): DriverProfile {
         val count = raw.get("contributions")
         require(count is Int || count is Long)
-        return DriverProfile(raw.get("public_alias") as String, (count as Number).toLong(), raw.get("has_photo") as Boolean)
+        // An older server omits public_name; JSON null keeps the alias as well.
+        val name = raw.opt("public_name") as? String
+        return DriverProfile(raw.get("public_alias") as String, (count as Number).toLong(), raw.get("has_photo") as Boolean, name)
     }
 }

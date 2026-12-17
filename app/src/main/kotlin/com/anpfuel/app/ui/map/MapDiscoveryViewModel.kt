@@ -133,7 +133,7 @@ class MapDiscoveryViewModel @Inject constructor(
     private val catalog: MunicipalityCatalogRepository?,
     private val stationCache: ServerStationCache = NoopServerStationCache,
     private val cameraStore: MapCameraStore? = null,
-) : ViewModel() {
+) : ViewModel(), com.anpfuel.maps.engine.LiveMapCamera {
 
     constructor(
         stations: ServerStationGateway,
@@ -189,6 +189,13 @@ class MapDiscoveryViewModel @Inject constructor(
 
     fun setStationViewport(marker: MapOverlayMarker?, visible: IntRect, surface: IntSize) {
         engine.setStationViewport(marker, visible, surface)
+    }
+
+    /** B-BR-MAP-FOCUS-02: the camera the focused price follows. */
+    override fun liveView(): com.anpfuel.maps.engine.MapLiveView? = engine.liveView()
+
+    override fun setSurfaceTouchObserver(observer: ((com.anpfuel.maps.engine.MapSurfaceTouch) -> Unit)?) {
+        engine.setSurfaceTouchObserver(observer)
     }
 
     suspend fun stationDistance(context: android.content.Context, marker: MapOverlayMarker): Int? {

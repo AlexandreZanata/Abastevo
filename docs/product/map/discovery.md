@@ -128,8 +128,39 @@ estimates of what the pump charges today.
   reloads, even when the station leaves the loaded area. It moves only when
   the user taps another station or picks one from a list, and ends only when
   the panel is closed (close button, Back or swipe down).
-- While the focused station is centered, the exact sheet price appears above
-  it. A station without a usable price keeps the same focus with no price.
+- The exact sheet price appears above the focused pin (B-BR-MAP-FOCUS-02). A
+  station without a usable price keeps the same focus with no price.
+
+### B-BR-MAP-FOCUS-02 — The price follows its pin
+
+- Picking a station centres it once in the area above the panel. A drag or a
+  fling then belongs to the user: the camera is never pulled back.
+- The price stays on the focused pin through drags, flings, pinch zooms and
+  rotations, double taps and two-finger taps, exactly like the green focus
+  disc. It leaves the screen with the pin and returns with it, and it never
+  covers the panel or the status bar.
+- The engine offers no screen projection. The app calibrates one when the
+  engine centres the station, replays the engine's own gesture rules, and
+  checks each step against the engine's centre and draw scale.
+- When the app cannot know where the pin is (a one-finger zoom, a compass tap,
+  a zoom limit, a camera command such as recentring), the price hides until
+  the station is picked again. A price is never drawn anywhere but on its pin.
+- Tests: `PinProjectionTest` (drag, fling, pinch, rotation, double tap, slow
+  engine, refusals) and `StationSelectionTest` (placement and clipping).
+
+### B-BR-MAP-OVERLAY-01 — No redraw flash
+
+- The engine plays a pop-in animation for every pin it creates, so the map
+  never recreates pins that stay. Each overlay refresh removes only the pins
+  that left and creates only the pins that arrived, in one owned category.
+- Focusing a station changes at most two pins: its regular pin leaves and the
+  previously focused one returns. A refresh with the same stations changes
+  nothing. Refreshes are applied one at a time; the newest waits for the one
+  in flight.
+- Imported pins are matched to their stations by name and place, never by
+  import order. If they do not match, the layer is rebuilt once from scratch.
+- Tests: `OverlayKmlTest` (the two-pin focus change, the no-op refresh and the
+  matching rules).
 
 ### B-BR-MAP-PANEL-01 — One station panel
 

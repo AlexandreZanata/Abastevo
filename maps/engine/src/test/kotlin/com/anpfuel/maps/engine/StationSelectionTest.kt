@@ -87,10 +87,22 @@ class StationSelectionTest {
     @Test
     fun `price fits above a bottom-anchored pin or below it without clipping`() {
         val price = IntSize(100, 34)
-        assertEquals(IntOffset(130, 218), priceOffset(IntRect(0, 100, 360, 500), price, 48, 6))
-        assertEquals(IntOffset(130, 166), priceOffset(IntRect(0, 100, 360, 220), price, 48, 6))
-        assertNull(priceOffset(IntRect(0, 100, 360, 220), IntSize(180, 60), 48, 6))
-        assertNull(priceOffset(IntRect(0, 100, 90, 400), price, 48, 6))
+        val area = IntRect(0, 100, 360, 500)
+        assertEquals(IntOffset(130, 218), priceOffset(area.center, area, price, 48, 6))
+        assertEquals(IntOffset(130, 166), priceOffset(IntOffset(180, 160), IntRect(0, 100, 360, 220), price, 48, 6))
+        assertNull(priceOffset(IntOffset(180, 160), IntRect(0, 100, 360, 220), IntSize(180, 60), 48, 6))
+        assertNull(priceOffset(IntOffset(45, 250), IntRect(0, 100, 90, 400), price, 48, 6))
+    }
+
+    @Test
+    fun `price follows its pin and leaves with it`() {
+        // B-BR-MAP-FOCUS-02
+        val price = IntSize(100, 34)
+        val area = IntRect(0, 100, 360, 500)
+        assertEquals(IntOffset(-30, 318), priceOffset(IntOffset(20, 400), area, price, 48, 6))
+        assertNull(priceOffset(IntOffset(180, 520), area, price, 48, 6))
+        assertNull(priceOffset(IntOffset(-5, 300), area, price, 48, 6))
+        assertNull(priceOffset(IntOffset(180, 90), area, price, 48, 6))
     }
 
     @Test

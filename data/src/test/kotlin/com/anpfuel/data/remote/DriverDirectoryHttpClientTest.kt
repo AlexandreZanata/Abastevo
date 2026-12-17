@@ -70,6 +70,19 @@ class DriverDirectoryHttpClientTest {
     }
 
     @Test
+    fun theChosenPublicNameIsReadAndAMissingOrNullNameKeepsTheAlias() = runTest {
+        MockWebServer().use { server ->
+            val api = directory(server.url("/").toString())
+            val named = """{"public_alias":"aaaa-efgh-jkmn","public_name":"Marina Souza","contributions":5,"has_photo":false}"""
+            val unnamed = """{"public_alias":"abcd-efgh-jkmm","public_name":null,"contributions":5,"has_photo":false}"""
+            server.enqueue(MockResponse().setBody("""{"items":[$named,$unnamed,$profile]}"""))
+            val rows = api.ranking(ranking)
+            assertEquals(listOf("Marina Souza", null, null), rows.map { it.publicName })
+            assertEquals(listOf("Marina Souza", "abcd-efgh-jkmm", "abcd-efgh-jkmn"), rows.map { it.shownName })
+        }
+    }
+
+    @Test
     fun redirectsDuplicateAliasesInvalidPayloadsAndOversizedPhotosFailClosed() = runTest {
         MockWebServer().use { server ->
             val api = directory(server.url("/").toString())

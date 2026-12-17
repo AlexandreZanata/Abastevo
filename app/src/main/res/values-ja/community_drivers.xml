@@ -14,7 +14,7 @@
     <string name="drivers_remove">写真を削除</string>
     <string name="drivers_remove_confirm">公開プロフィールとランキングからこの写真を削除しますか？</string>
     <string name="drivers_preview">写真のプレビュー</string>
-    <string name="drivers_notice">写真全体がニックネームや投稿数とともに一般公開されます。個人情報が写らないようにしてください。公開プロフィールからいつでも写真を削除できます。</string>
+    <string name="drivers_notice">写真全体が公開名（未設定の場合はニックネーム）や投稿数とともに一般公開されます。個人情報が写らないようにしてください。公開プロフィールからいつでも写真を削除できます。</string>
     <string name="drivers_publish">写真を公開</string>
     <string name="drivers_photo_error">写真を安全に最適化できませんでした。16 MB以下の別の画像を選択してください。</string>
     <string name="drivers_error">データを更新できませんでした。接続を確認してもう一度お試しください。</string>
@@ -36,7 +36,7 @@
     <string name="drivers_crop_reset">リセット</string>
     <string name="drivers_crop_use">この範囲を使う</string>
     <string name="drivers_photo_entry">公開プロフィールの写真</string>
-    <string name="drivers_photo_entry_hint">投稿者ランキングでニックネームとともに表示されます</string>
-    <string name="drivers_photo_entry_account">投稿者ランキングでニックネームとともに表示されます。公開名とは結び付きません。</string>
+    <string name="drivers_photo_entry_hint">投稿者ランキングで公開名とともに表示されます</string>
+    <string name="drivers_photo_entry_account">投稿者ランキングで公開名とともに表示されます。</string>
     <string name="drivers_photo_change">写真を変更</string>
 </resources>

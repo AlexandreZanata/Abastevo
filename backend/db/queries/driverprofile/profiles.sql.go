@@ -94,7 +94,7 @@ func (q *Queries) DriverPhotoWasRemoved(ctx context.Context, arg DriverPhotoWasR
 }
 
 const driverStats = `-- name: DriverStats :many
-SELECT driver.alias, count(DISTINCT o.id)::bigint AS contributions,
+SELECT driver.alias, a.display_name AS public_name, count(DISTINCT o.id)::bigint AS contributions,
        EXISTS (SELECT 1 FROM community_driver_photos p
                WHERE p.account_id = a.id AND p.state = 'active') AS has_photo
 FROM accounts a
@@ -124,13 +124,15 @@ type DriverStatsParams struct {
 }
 
 type DriverStatsRow struct {
-	Alias         string `json:"alias"`
-	Contributions int64  `json:"contributions"`
-	HasPhoto      bool   `json:"has_photo"`
+	Alias         string      `json:"alias"`
+	PublicName    pgtype.Text `json:"public_name"`
+	Contributions int64       `json:"contributions"`
+	HasPhoto      bool        `json:"has_photo"`
 }
 
 // Eligibility follows the latest observation decision. Attribution tokens
 // are joined here only and cannot enter the public response.
+// display_name is the owner's confirmed public name; the login alias never leaves.
 func (q *Queries) DriverStats(ctx context.Context, arg DriverStatsParams) ([]DriverStatsRow, error) {
 	rows, err := q.db.Query(ctx, driverStats,
 		arg.Uf,
@@ -145,7 +147,12 @@ func (q *Queries) DriverStats(ctx context.Context, arg DriverStatsParams) ([]Dri
 	var items []DriverStatsRow
 	for rows.Next() {
 		var i DriverStatsRow
-		if err := rows.Scan(&i.Alias, &i.Contributions, &i.HasPhoto); err != nil {
+		if err := rows.Scan(
+			&i.Alias,
+			&i.PublicName,
+			&i.Contributions,
+			&i.HasPhoto,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

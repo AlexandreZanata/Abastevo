@@ -66,16 +66,20 @@ class CommunityDriversScreenTest {
     fun changeScopeAndReadTheNationalProfile() {
         render()
         compose.onNodeWithText("Cuiabá, MT").assertIsDisplayed()
-        compose.onNodeWithText(directory.first.alias).assertIsDisplayed().assertHasClickAction()
+        // B-BR-DRIVER-PROFILE-01: the chosen name replaces the alias; no name keeps it.
+        compose.onNodeWithText("Marina Souza").assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithText(directory.first.alias).assertDoesNotExist()
+        compose.onNodeWithText("j2vf-sx3m-94pw").assertIsDisplayed()
         capture("city")
         click(R.string.drivers_state)
         compose.onNodeWithText("Mato Grosso").assertIsDisplayed()
         assertEquals(45L, model.state.value.rows.first().contributions)
         click(R.string.drivers_brazil)
-        compose.onNodeWithText(directory.first.alias).assertIsDisplayed()
+        compose.onNodeWithText("Marina Souza").assertIsDisplayed()
         assertEquals(82L, model.state.value.rows.first().contributions)
-        compose.onNodeWithText(directory.first.alias).performClick()
+        compose.onNodeWithText("Marina Souza").performClick()
         compose.onNodeWithText("82").assertIsDisplayed()
+        compose.onNodeWithText("Marina Souza").assertIsDisplayed()
         compose.onNode(label(R.string.drivers_total)).assertIsDisplayed()
         compose.onNode(label(R.string.drivers_pick)).assertDoesNotExist()
         capture("public")
@@ -145,7 +149,8 @@ class CommunityDriversScreenTest {
             }
         }
         compose.onNode(label(R.string.drivers_pick)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(directory.mineProfile.alias).assertIsDisplayed()
+        compose.onNodeWithText("Rafa Lima").assertIsDisplayed()
+        compose.onNodeWithText(directory.mineProfile.alias).assertDoesNotExist()
         compose.onNode(label(R.string.drivers_ranking)).assertDoesNotExist()
         compose.onNodeWithContentDescription(context.getString(R.string.action_back)).performClick()
         compose.runOnIdle { assertTrue(closed) }
@@ -154,7 +159,7 @@ class CommunityDriversScreenTest {
     @Test
     fun reportAnotherDriversPhotoAfterChoosingAReason() {
         render()
-        compose.onNodeWithText(directory.first.alias).performClick()
+        compose.onNodeWithText(directory.first.shownName).performClick()
         click(R.string.drivers_report)
         capture("report")
         compose.onNode(label(R.string.safety_report_send)).performScrollTo().assertIsNotEnabled()
@@ -169,8 +174,8 @@ class CommunityDriversScreenTest {
     }
 
     private class Fixture : DriverDirectory {
-        val first = DriverProfile("ac32-pgbr-9h6v", 82, true)
-        var mineProfile = DriverProfile("rph3-qv4s-7ckw", 23, false)
+        val first = DriverProfile("ac32-pgbr-9h6v", 82, true, publicName = "Marina Souza")
+        var mineProfile = DriverProfile("rph3-qv4s-7ckw", 23, false, publicName = "Rafa Lima")
         var writes = 0
         val reports = mutableListOf<DriverPhotoReason>()
         val syntheticLandscape = ByteArrayOutputStream().use { output ->

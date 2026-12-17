@@ -14,7 +14,7 @@
     <string name="drivers_remove">Remover foto</string>
     <string name="drivers_remove_confirm">Remover esta foto do seu perfil público e dos rankings?</string>
     <string name="drivers_preview">Prévia da foto</string>
-    <string name="drivers_notice">Qualquer pessoa poderá ver a foto inteira junto ao seu apelido e total de contribuições. Evite dados pessoais. Você pode remover a foto a qualquer momento no seu perfil público.</string>
+    <string name="drivers_notice">Qualquer pessoa poderá ver a foto inteira junto ao seu nome público (ou apelido, se não tiver um) e total de contribuições. Evite dados pessoais. Você pode remover a foto a qualquer momento no seu perfil público.</string>
     <string name="drivers_publish">Publicar foto</string>
     <string name="drivers_photo_error">Não foi possível otimizar esta foto com segurança. Escolha outra imagem de até 16 MB.</string>
     <string name="drivers_error">Não foi possível atualizar os dados. Verifique a conexão e tente de novo.</string>
@@ -36,7 +36,7 @@
     <string name="drivers_crop_reset">Redefinir</string>
     <string name="drivers_crop_use">Usar recorte</string>
     <string name="drivers_photo_entry">Foto do perfil público</string>
-    <string name="drivers_photo_entry_hint">Aparece com o seu apelido no ranking de contribuições</string>
-    <string name="drivers_photo_entry_account">Aparece com o seu apelido no ranking de contribuições, não com o seu nome público.</string>
+    <string name="drivers_photo_entry_hint">Aparece com o seu nome público no ranking de contribuições</string>
+    <string name="drivers_photo_entry_account">Aparece com o seu nome público no ranking de contribuições.</string>
     <string name="drivers_photo_change">Alterar foto</string>
 </resources>

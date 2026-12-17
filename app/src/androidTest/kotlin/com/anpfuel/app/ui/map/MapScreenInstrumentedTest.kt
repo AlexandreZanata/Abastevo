@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -598,6 +600,113 @@ class MapScreenInstrumentedTest {
         ).performClick()
         compose.onNodeWithTag("map-filter-fuel-picker").assertDoesNotExist()
         compose.onNodeWithTag("map-filter-fuel-selector").assert(hasText(label))
+    }
+
+    @Test fun focusedPriceFollowsItsPinThroughADragAndLeavesWithIt() {
+        // B-BR-MAP-FOCUS-02: a drag used to hide the price while the green pin stayed.
+        val id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val row = com.anpfuel.domain.discovery.NearbyServerStation(
+            com.anpfuel.domain.discovery.ServerStation.create(
+                id, "Posto Alpha", com.anpfuel.domain.discovery.StationLocationQuality.REVIEWED,
+                -25.4200, -49.2700, null, "4106902", "PR", null,
+            ),
+            10.0,
+        )
+        val gateway = object : com.anpfuel.domain.repository.ServerStationGateway {
+            override suspend fun list(limit: Int, cursor: String?) =
+                com.anpfuel.domain.discovery.ServerStationPage(emptyList(), null)
+            override suspend fun listInMunicipality(municipalityCode: String, limit: Int, cursor: String?) =
+                com.anpfuel.domain.discovery.ServerStationPage(emptyList(), null)
+            override suspend fun search(municipalityCode: String, query: String, limit: Int, cursor: String?) =
+                com.anpfuel.domain.discovery.ServerStationPage(emptyList(), null)
+            override suspend fun nearby(lat: Double, lon: Double, radiusMeters: Int, limit: Int) = listOf(row)
+            override suspend fun byCnpj(cnpj: String) = null
+            override suspend fun detail(stationId: String) = error("not used")
+        }
+        // A fake camera that centres like CoMaps: the pin at the visible rectangle's middle.
+        val units = 1e-5
+        fun mercatorY(lat: Double) = Math.toDegrees(kotlin.math.ln(kotlin.math.tan(Math.PI / 4 + Math.toRadians(lat) / 2)))
+        fun latitude(y: Double) = Math.toDegrees(2 * kotlin.math.atan(kotlin.math.exp(Math.toRadians(y))) - Math.PI / 2)
+        var centerX = -49.27
+        var centerY = mercatorY(-25.42)
+        var touches: ((com.anpfuel.maps.engine.MapSurfaceTouch) -> Unit)? = null
+        val fakeEngine = object : com.anpfuel.maps.engine.MapEngine {
+            override fun initialize(context: android.content.Context, onReady: () -> Unit) = true
+            override fun newMapView(context: android.content.Context): android.view.View = throw UnsupportedOperationException()
+            override fun setViewport(latitude: Double, longitude: Double, zoom: Int) = Unit
+            override fun currentCenter() = null
+            override fun recenter() = false
+            override fun isInitialized() = true
+            override fun search(context: android.content.Context, query: String, onResult: (List<com.anpfuel.maps.engine.MapSearchResult>) -> Unit) = true
+            override fun buildCarRoute(sLat: Double, sLon: Double, eLat: Double, eLon: Double, onResult: (com.anpfuel.maps.engine.MapRouteInfo?) -> Unit) = true
+            override fun setOverlayMarkers(markers: List<com.anpfuel.maps.engine.MapOverlayMarker>) = true
+            override fun overlayClusters() = emptyList<com.anpfuel.maps.engine.MapOverlayCluster>()
+            override fun setOnOverlaySelected(listener: (com.anpfuel.maps.engine.MapOverlaySelection) -> Unit) = Unit
+            override fun cancelSearch() = Unit
+            override fun cancelRoute() = Unit
+            override fun release() = Unit
+            override fun setStationViewport(
+                marker: com.anpfuel.maps.engine.MapOverlayMarker?,
+                visible: androidx.compose.ui.unit.IntRect,
+                surface: androidx.compose.ui.unit.IntSize,
+            ) {
+                marker ?: return
+                val bounds = androidx.compose.ui.unit.IntRect(androidx.compose.ui.unit.IntOffset.Zero, surface).intersect(visible)
+                centerX = marker.longitude - ((bounds.left + bounds.right) / 2.0 - surface.width / 2.0) * units
+                centerY = mercatorY(marker.latitude) - (surface.height / 2.0 - (bounds.top + bounds.bottom) / 2.0) * units
+            }
+            override fun liveView() = com.anpfuel.maps.engine.MapLiveView(
+                com.anpfuel.maps.engine.MapCenter(latitude(centerY), centerX),
+                16,
+            )
+            override fun setSurfaceTouchObserver(observer: ((com.anpfuel.maps.engine.MapSurfaceTouch) -> Unit)?) {
+                touches = observer
+            }
+        }
+        val discoveryVm = MapDiscoveryViewModel(gateway, ChargingMarkersSource { emptyList() }, fakeEngine)
+        val sheetVm = MapSheetViewModel(SheetPriceSource { uuid, _, _ ->
+            if (uuid == id) SheetPrice("Gasolina comum", "L", "5.49", MapPriceSource.ANP, java.time.LocalDate.parse("2026-12-08")) else null
+        })
+        compose.setContent {
+            MapScreen(
+                guidance = testGuidance(),
+                onOpenStation = { _, _ -> },
+                onOpenDownloads = {},
+                viewModel = MapScreenViewModel(emptyStore()),
+                discovery = discoveryVm,
+                sheet = sheetVm,
+                mapContent = { Box(Modifier.fillMaxSize()) },
+            )
+        }
+        compose.waitUntil(5_000) { discoveryVm.ui.value.clusters.size == 1 }
+        compose.runOnIdle { discoveryVm.onSelection(id) }
+        fun pill() = compose.onAllNodesWithTag("map-price-label", useUnmergedTree = true)
+            .fetchSemanticsNodes().singleOrNull { it.layoutInfo.isPlaced }?.boundsInRoot
+        compose.waitUntil(5_000) { sheetVm.ui.value.price != null && pill() != null }
+        // The panel grows once the price loads and the engine centres again.
+        compose.waitForIdle()
+        val start = checkNotNull(pill())
+
+        // The finger drags the map 120 px left and 90 px down, as the engine would.
+        val now = android.os.SystemClock.uptimeMillis()
+        compose.runOnIdle {
+            discoveryVm.onMapInteraction()
+            touches?.invoke(com.anpfuel.maps.engine.MapSurfaceTouch(com.anpfuel.maps.engine.MapSurfaceTouch.Action.DOWN, listOf(com.anpfuel.maps.engine.MapPixel(600.0, 500.0)), now))
+            touches?.invoke(com.anpfuel.maps.engine.MapSurfaceTouch(com.anpfuel.maps.engine.MapSurfaceTouch.Action.MOVE, listOf(com.anpfuel.maps.engine.MapPixel(480.0, 590.0)), now + 32))
+            centerX += 120 * units
+            centerY += 90 * units
+            touches?.invoke(com.anpfuel.maps.engine.MapSurfaceTouch(com.anpfuel.maps.engine.MapSurfaceTouch.Action.UP, listOf(com.anpfuel.maps.engine.MapPixel(480.0, 590.0)), now + 48))
+        }
+        compose.waitUntil(5_000) { pill()?.let { kotlin.math.abs(it.left - (start.left - 120f)) < 1.5f } == true }
+        val moved = checkNotNull(pill())
+        assertEquals(start.top + 90f, moved.top, 1.5f)
+        assertEquals(id, discoveryVm.ui.value.selectedUuid)
+
+        // Under the panel the pin is hidden, and so is its price.
+        compose.runOnIdle { centerY += 3_000 * units }
+        compose.waitUntil(5_000) { pill() == null }
+        compose.runOnIdle { centerY -= 3_000 * units }
+        compose.waitUntil(5_000) { pill() != null }
     }
 
     @Test fun discoveryRefreshKeepsPanelStableAndExplicitPickersPreserveStationActions() {

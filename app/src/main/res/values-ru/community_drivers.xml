@@ -14,7 +14,7 @@
     <string name="drivers_remove">Удалить фото</string>
     <string name="drivers_remove_confirm">Удалить это фото из открытого профиля и рейтингов?</string>
     <string name="drivers_preview">Просмотр фото</string>
-    <string name="drivers_notice">Все увидят фото целиком вместе с вашим псевдонимом и количеством публикаций. Избегайте личных данных. Вы можете в любой момент удалить фото из открытого профиля.</string>
+    <string name="drivers_notice">Все увидят фото целиком вместе с вашим публичным именем (или псевдонимом, если имени нет) и количеством публикаций. Избегайте личных данных. Вы можете в любой момент удалить фото из открытого профиля.</string>
     <string name="drivers_publish">Опубликовать фото</string>
     <string name="drivers_photo_error">Не удалось безопасно оптимизировать фото. Выберите другое изображение размером до 16 МБ.</string>
     <string name="drivers_error">Не удалось обновить данные. Проверьте соединение и повторите попытку.</string>
@@ -36,7 +36,7 @@
     <string name="drivers_crop_reset">Сбросить</string>
     <string name="drivers_crop_use">Использовать кадр</string>
     <string name="drivers_photo_entry">Фото открытого профиля</string>
-    <string name="drivers_photo_entry_hint">Показывается с вашим псевдонимом в рейтинге участников</string>
-    <string name="drivers_photo_entry_account">Показывается с вашим псевдонимом в рейтинге участников, а не с вашим публичным именем.</string>
+    <string name="drivers_photo_entry_hint">Показывается с вашим публичным именем в рейтинге участников</string>
+    <string name="drivers_photo_entry_account">Показывается с вашим публичным именем в рейтинге участников.</string>
     <string name="drivers_photo_change">Изменить фото</string>
 </resources>

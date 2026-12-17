@@ -61,7 +61,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
-import com.anpfuel.maps.engine.StationPriceLabel
+import com.anpfuel.maps.engine.FocusPinTracker
+import com.anpfuel.maps.engine.FocusedPriceLabel
+import com.anpfuel.maps.engine.MapCenter
+import com.anpfuel.maps.engine.engineVisualScale
+import com.anpfuel.maps.engine.stationAnchor
 import com.anpfuel.maps.engine.onMapInteraction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -418,7 +422,9 @@ fun MapScreen(
     var panelHeight by remember(station?.uuid) { mutableIntStateOf(0) }
     val topInset = WindowInsets.statusBars.getTop(density)
     val visible = IntRect(0, topInset, surface.width, (surface.height - panelHeight).coerceAtLeast(topInset))
-    val labelVisible = discUi?.stationFocused == true && visible.width >= 100 && visible.height >= 100
+    // Selecting a station centres it once; a drag then leaves the camera to the user.
+    val stationCentered = discUi?.stationFocused == true && visible.width >= 100 && visible.height >= 100
+    val pinTracker = remember(station?.uuid) { FocusPinTracker(engineVisualScale(density.density)) }
     var distance by remember(station) { mutableStateOf<Int?>(null) }
     LaunchedEffect(station) {
         if (station != null) {
@@ -430,13 +436,15 @@ fun MapScreen(
             }
         }
     }
-    LaunchedEffect(station, visible, surface, labelVisible) {
+    LaunchedEffect(station, visible, surface, stationCentered) {
         if (station != null && panelHeight > 0) {
             updateBottomInset(with(density) { panelHeight.toDp() } + MAP_CONTROL_GAP)
         }
         if (station != null && panelHeight > 0) {
-            val focus = station.takeIf { labelVisible && it.canRouteByCoordinates }
+            val focus = station.takeIf { stationCentered && it.canRouteByCoordinates }
+            val before = discovery?.liveView()?.center
             discovery?.setStationViewport(focus, visible, surface)
+            focus?.let { stationAnchor(it, visible, surface) }?.let { pinTracker.centered(it, before) }
         }
     }
     DisposableEffect(station != null, discovery) {
@@ -457,12 +465,17 @@ fun MapScreen(
             )
         }
 
-        if (station?.canRouteByCoordinates == true && labelVisible && panelHeight > 0) {
-            // B-BR-MAP-FOCUS-01: the engine draws the focus itself, so it follows
-            // drags and zooms; only the exact price waits for a centered station.
-            sheetUi?.price?.takeIf { !it.isConditional && !it.stale && it.observedOn != null }?.let {
-                StationPriceLabel(it.amount, visible)
-            }
+        if (station?.canRouteByCoordinates == true && panelHeight > 0 && visible.width >= 100 && visible.height >= 100) {
+            // B-BR-MAP-FOCUS-01/02: the engine draws the focus pin; the exact
+            // price follows it through drags and zooms instead of hiding.
+            FocusedPriceLabel(
+                price = sheetUi?.price?.takeIf { !it.isConditional && !it.stale && it.observedOn != null }?.amount,
+                pin = MapCenter(station.latitude, station.longitude),
+                tracker = pinTracker,
+                visible = visible,
+                surface = surface,
+                camera = discovery,
+            )
         }
         if (mapReady && routeVisible) {
             MapRouteOverlay(

@@ -1,9 +1,11 @@
 package com.anpfuel.maps.engine
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.MotionEvent
 import android.view.View
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -52,6 +54,8 @@ import java.io.File
  * car routing and a bookmarked Abastevo overlay; no app.organicmaps type is
  * exposed to callers.
  */
+private const val OVERLAY_IMPORT_TIMEOUT_MS = 5_000L
+
 class ComapsMapEngine(
     private val flavor: String = "fdroid",
     private val versionCode: Int = 1,
@@ -69,6 +73,15 @@ class ComapsMapEngine(
     private var searchListener: SearchListener? = null
     private val routePlanner = ComapsRoutePlanner { initialized }
     private var overlayCategory = -1L
+    /** Bumped by camera commands that may zoom or rotate (B-BR-MAP-FOCUS-02). */
+    @Volatile private var cameraEpoch = 0L
+    private var surfaceTouchObserver: ((MapSurfaceTouch) -> Unit)? = null
+    /** Pins on the map now, by their placemark text, and their bookmark ids. */
+    private val overlayPinIds = HashMap<String, Long>()
+    /** One import at a time; the newest request waits for it (B-BR-MAP-OVERLAY-01). */
+    private var overlayImporting = false
+    private var queuedOverlay: List<MapOverlayMarker>? = null
+    private var overlayImportFailures = 0
     private var overlayClusters: List<MapOverlayCluster> = emptyList()
     private var overlayLoadingListener: BookmarkManager.BookmarksLoadingListener? = null
     private var overlayCategoriesListener: DataChangedListener? = null
@@ -152,12 +165,14 @@ class ComapsMapEngine(
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility") // Observes only; MapView still handles and announces every touch.
     override fun newMapView(context: Context): View {
         check(initialized) { "Map surface requested before native initialization" }
         renderingReady = false
         return MapViewHelper.create(context, checkNotNull(organicMaps).locationHelper, {
             lastViewport?.let { vp ->
                 if (initialized) {
+                    cameraEpoch++
                     Framework.nativeZoomToPoint(vp.latitude, vp.longitude, vp.zoom, false)
                     Framework.nativeSetViewportCenter(vp.latitude, vp.longitude, vp.zoom)
                     Framework.nativeSetSearchViewport(vp.latitude, vp.longitude, vp.zoom)
@@ -166,7 +181,26 @@ class ComapsMapEngine(
         }, {
             renderingReady = true
             stationFrame?.let(::applyStationFrame)
-        })
+        }).also { view ->
+            view.setOnTouchListener { _, event ->
+                surfaceTouchObserver?.let { observer -> event.toSurfaceTouch()?.let(observer) }
+                false
+            }
+        }
+    }
+
+    override fun liveView(): MapLiveView? {
+        val center = liveScreenCenter() ?: return null
+        val scale = try {
+            Framework.nativeGetDrawScale()
+        } catch (_: Exception) {
+            return null
+        }
+        return MapLiveView(center, scale, cameraEpoch)
+    }
+
+    override fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?) {
+        surfaceTouchObserver = observer
     }
 
     override fun isRenderingReady(): Boolean = renderingReady
@@ -176,6 +210,7 @@ class ComapsMapEngine(
         if (guiding) return
         val clampedZoom = zoom.coerceIn(1, 20)
         lastViewport = MapCamera(latitude, longitude, clampedZoom)
+        cameraEpoch++
         if (initialized) {
             Framework.nativeZoomToPoint(latitude, longitude, clampedZoom, false)
             Framework.nativeSetViewportCenter(latitude, longitude, clampedZoom)
@@ -274,6 +309,7 @@ class ComapsMapEngine(
     }
 
     override fun startMyLocation(onFix: (MapCenter) -> Unit): Boolean {
+        cameraEpoch++
         if (!initialized || guiding) return false
         val helper = organicMaps?.locationHelper ?: return false
         callOnMain {
@@ -468,6 +504,7 @@ class ComapsMapEngine(
     }
 
     override fun startGuidance(request: NativeRouteRequest): Boolean {
+        cameraEpoch++
         check(Looper.myLooper() == Looper.getMainLooper()) { "Guidance requires Main" }
         request.validate()
         if (!initialized || !renderingReady || guiding || !Framework.nativeIsRouteBuilt()) return false
@@ -568,6 +605,7 @@ class ComapsMapEngine(
     }
 
     override fun setGuidanceViewport(visible: IntRect, surface: IntSize) {
+        cameraEpoch++
         if (!guiding || visible.width < 100 || visible.height < 100) return
         guidanceSurfaceSize = surface
         Framework.nativeSetVisibleRect(visible.left, visible.top, visible.right, visible.bottom)
@@ -580,6 +618,7 @@ class ComapsMapEngine(
     }
 
     override fun controlGuidanceCamera(action: GuidanceCameraAction) {
+        cameraEpoch++
         if (!guiding || !renderingReady) return
         when (action) {
             GuidanceCameraAction.RECENTER -> {
@@ -607,6 +646,7 @@ class ComapsMapEngine(
     }
 
     private fun showGuidanceOverview() {
+        cameraEpoch++
         val points = Framework.nativeGetRouteJunctionPoints(Double.POSITIVE_INFINITY).orEmpty()
         if (points.size < 2) return
         // Match the native Mercator draw scale and reserve room for the guidance panels.
@@ -634,6 +674,7 @@ class ComapsMapEngine(
         }
 
     override fun stopGuidance() {
+        cameraEpoch++
         lastReadyRequest = null
         guidanceGeneration++
         guiding = false
@@ -694,107 +735,174 @@ class ComapsMapEngine(
     override fun setOverlayMarkers(markers: List<MapOverlayMarker>): Boolean {
         if (!initialized) return false
         val context = appContext ?: return false
-        val manager = BookmarkManager.INSTANCE
+        lastOverlayMarkers = markers
+        if (overlayImporting) {
+            queuedOverlay = markers
+            return true
+        }
         return try {
-            clearOverlayListeners()
-            val generation = ++overlayGeneration
             installHighlightListener()
-            lastOverlayMarkers = markers
             if (markers.isEmpty()) {
-                overlayClusters = emptyList()
-                overlayCategory = -1L
-                discardSupersededOverlays()
+                clearOverlayPins()
                 return true
             }
-            val preparation = prepareOverlay(markers, generation = generation)
+            val preparation = prepareOverlay(markers, generation = overlayGeneration + 1)
             if (preparation.clusters.isEmpty()) {
                 Log.w("ComapsMapEngine", "overlay rejected=${preparation.rejected} duplicates=${preparation.duplicates}")
                 return false
             }
-            val categories = manager.getCategories()
-            val oldIds = categories.map { it.id }.toSet()
-            val file = File(context.cacheDir, "abastevo-overlay-$generation.kml")
-            file.writeText(buildOverlayKml(preparation.clusters, overlayCategoryName(generation), highlightedMarker?.uuid))
-            var settled = false
-            fun settle(category: BookmarkCategory?) {
-                if (settled) return
-                settled = true
-                clearOverlayListeners()
-                if (category == null) {
-                    Log.w("ComapsMapEngine", "overlay generation $generation not committed; previous category retained")
-                    return
-                }
-                Handler(Looper.getMainLooper()).postDelayed({
-                    if (!initialized || overlayGeneration != generation) return@postDelayed
-                    try {
-                        // Never reframe here: showBookmarkCategoryOnMap fits the
-                        // camera to the category, which snaps back every user
-                        // pan/zoom once the next overlay generation commits.
-                        // setVisibility keeps the new pins visible in place.
-                        manager.setVisibility(category.id, true)
-                        overlayCategory = category.id
-                        overlayClusters = preparation.clusters
-                        discardSupersededOverlays()
-                        settleHighlightCategories(highlightGeneration)
-                        Log.i(
-                            "ComapsMapEngine",
-                            "overlay committed generation=$generation category=${category.id} markers=${markers.size} " +
-                                "clusters=${preparation.clusters.size} rejected=${preparation.rejected} " +
-                                "duplicates=${preparation.duplicates}",
-                        )
-                    } catch (error: Exception) {
-                        Log.e("ComapsMapEngine", "overlay commit failed; previous category retained", error)
-                    }
-                }, 100L)
-            }
-            fun newCategory(): BookmarkCategory? =
-                manager.getCategories().lastOrNull { it.id !in oldIds && isOverlayCategoryGeneration(it.name, generation) }
-
-            val loadingListener = object : BookmarkManager.BookmarksLoadingListener {
-                override fun onBookmarksFileImportSuccessful() {
-                    newCategory()?.let(::settle)
-                }
-
-                override fun onBookmarksFileImportFailed() {
-                    settle(null)
-                }
-
-                override fun onBookmarksFileUnsupported(uri: android.net.Uri) {
-                    settle(null)
-                }
-
-                override fun onBookmarksLoadingFinished() {
-                    newCategory()?.let(::settle)
-                }
-            }
-            val categoriesListener = DataChangedListener {
-                newCategory()?.let(::settle)
-            }
-            overlayLoadingListener = loadingListener
-            overlayCategoriesListener = categoriesListener
-            manager.addLoadingListener(loadingListener)
-            manager.addCategoriesUpdatesListener(categoriesListener)
-            manager.loadBookmarksFile(file.absolutePath, true)
+            // B-BR-MAP-OVERLAY-01: every bookmark the engine creates pops in, so
+            // pins that stay are never recreated; only the difference changes.
+            val delta = overlayDelta(overlayPinIds.keys, overlayPins(preparation.clusters, highlightedMarker?.uuid))
+            val manager = BookmarkManager.INSTANCE
+            delta.remove.forEach { key -> overlayPinIds.remove(key)?.let(manager::deleteBookmark) }
+            overlayClusters = preparation.clusters
+            if (delta.add.isNotEmpty()) importOverlayPins(context, delta.add)
             Log.i(
                 "ComapsMapEngine",
-                "overlay generation=$generation markers=${markers.size} clusters=${preparation.clusters.size} pending",
+                "overlay markers=${markers.size} clusters=${preparation.clusters.size} removed=${delta.remove.size} " +
+                    "added=${delta.add.size} rejected=${preparation.rejected} duplicates=${preparation.duplicates}",
             )
             true
         } catch (error: Exception) {
             clearOverlayListeners()
-            Log.e("ComapsMapEngine", "overlay generation failed", error)
+            Log.e("ComapsMapEngine", "overlay update failed", error)
             false
         }
     }
 
-    // An older KML import may complete after the next request. Keep the
-    // on-screen category until its replacement commits, plus the pending
-    // generation. In particular an empty refresh must clear stale pins.
+    /** Imports only new pins, then moves them into the one overlay category. */
+    private fun importOverlayPins(context: Context, pins: List<OverlayPin>) {
+        val manager = BookmarkManager.INSTANCE
+        clearOverlayListeners()
+        val generation = ++overlayGeneration
+        overlayImporting = true
+        val oldIds = manager.getCategories().map { it.id }.toSet()
+        val file = File(context.cacheDir, "abastevo-overlay-$generation.kml")
+        file.writeText(overlayDocument(overlayCategoryName(generation), pins))
+        var settled = false
+        fun settle(category: BookmarkCategory?) {
+            if (settled) return
+            settled = true
+            clearOverlayListeners()
+            if (category == null) {
+                Log.w("ComapsMapEngine", "overlay generation $generation not imported")
+                finishOverlayImport(failed = true)
+                return
+            }
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!initialized || overlayGeneration != generation) return@postDelayed
+                try {
+                    commitOverlayImport(category, pins)
+                } catch (error: Exception) {
+                    Log.e("ComapsMapEngine", "overlay commit failed", error)
+                    finishOverlayImport(failed = true)
+                }
+            }, 100L)
+        }
+        fun newCategory(): BookmarkCategory? =
+            manager.getCategories().lastOrNull { it.id !in oldIds && isOverlayCategoryGeneration(it.name, generation) }
+
+        val loadingListener = object : BookmarkManager.BookmarksLoadingListener {
+            override fun onBookmarksFileImportSuccessful() {
+                newCategory()?.let(::settle)
+            }
+
+            override fun onBookmarksFileImportFailed() {
+                settle(null)
+            }
+
+            override fun onBookmarksFileUnsupported(uri: android.net.Uri) {
+                settle(null)
+            }
+
+            override fun onBookmarksLoadingFinished() {
+                newCategory()?.let(::settle)
+            }
+        }
+        val categoriesListener = DataChangedListener {
+            newCategory()?.let(::settle)
+        }
+        overlayLoadingListener = loadingListener
+        overlayCategoriesListener = categoriesListener
+        manager.addLoadingListener(loadingListener)
+        manager.addCategoriesUpdatesListener(categoriesListener)
+        manager.loadBookmarksFile(file.absolutePath, true)
+        // An import that never reports back must not hold later refreshes.
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (!settled && initialized && overlayImporting && overlayGeneration == generation) {
+                settled = true
+                clearOverlayListeners()
+                Log.w("ComapsMapEngine", "overlay generation $generation timed out")
+                finishOverlayImport(failed = true)
+            }
+        }, OVERLAY_IMPORT_TIMEOUT_MS)
+    }
+
+    private fun commitOverlayImport(settled: BookmarkCategory, pins: List<OverlayPin>) {
+        val manager = BookmarkManager.INSTANCE
+        val category = manager.getCategories().firstOrNull { it.id == settled.id }
+        if (category == null) {
+            finishOverlayImport(failed = true)
+            return
+        }
+        val imported = (0 until category.bookmarksCount).map { position ->
+            val id = manager.getBookmarkIdByPosition(category.id, position)
+            val point = manager.getBookmarkXY(id)
+            ImportedOverlayPin(id, manager.getBookmarkName(id), point.x, point.y)
+        }
+        val matched = matchImportedPins(pins, imported)
+        if (matched == null) {
+            manager.deleteCategory(category.id)
+            Log.w("ComapsMapEngine", "overlay import did not match pins=${pins.size} imported=${imported.size}")
+            finishOverlayImport(failed = true)
+            return
+        }
+        // Never reframe here: showBookmarkCategoryOnMap fits the camera to the
+        // category, which snaps back every user pan/zoom. setVisibility keeps
+        // the pins in place.
+        if (overlayCategory < 0 || manager.getCategories().none { it.id == overlayCategory }) {
+            overlayCategory = category.id
+            manager.setVisibility(category.id, true)
+        } else {
+            matched.values.forEach { manager.changeBookmarkCategory(category.id, overlayCategory, it) }
+            manager.deleteCategory(category.id)
+        }
+        overlayPinIds.putAll(matched)
+        finishOverlayImport(failed = false)
+    }
+
+    private fun finishOverlayImport(failed: Boolean) {
+        overlayImporting = false
+        discardSupersededOverlays()
+        settleHighlightCategories(highlightGeneration)
+        val next = queuedOverlay
+        queuedOverlay = null
+        when {
+            next != null -> setOverlayMarkers(next)
+            // An unmatched import leaves pins untracked: start the layer over once.
+            failed && overlayImportFailures++ == 0 -> {
+                clearOverlayPins()
+                setOverlayMarkers(lastOverlayMarkers)
+            }
+        }
+        if (!failed) overlayImportFailures = 0
+    }
+
+    private fun clearOverlayPins() {
+        overlayPinIds.clear()
+        overlayClusters = emptyList()
+        overlayCategory = -1L
+        discardSupersededOverlays()
+    }
+
+    // Owned overlay categories other than the current one and a pending
+    // import are leftovers: delete them, so an empty refresh clears stale pins.
     private fun discardSupersededOverlays() {
         val manager = BookmarkManager.INSTANCE
         manager.getCategories().filter {
             isOwnedOverlayCategory(it.name) && it.id != overlayCategory &&
-                !isOverlayCategoryGeneration(it.name, overlayGeneration)
+                !(overlayImporting && isOverlayCategoryGeneration(it.name, overlayGeneration))
         }.forEach { manager.deleteCategory(it.id) }
     }
 
@@ -903,6 +1011,10 @@ class ComapsMapEngine(
         highlightGeneration++
         highlightedMarker = null
         lastOverlayMarkers = emptyList()
+        overlayPinIds.clear()
+        overlayImporting = false
+        queuedOverlay = null
+        overlayCategory = -1L
         highlightListener?.let { BookmarkManager.INSTANCE.removeCategoriesUpdatesListener(it) }
         highlightListener = null
         placePageListener?.let { Framework.nativeRemovePlacePageActivationListener(it) }
@@ -972,4 +1084,20 @@ internal fun overlaySelectionFor(
         1 -> MapOverlaySelection.Station(choices.single().uuid)
         else -> MapOverlaySelection.Cluster(choices)
     }
+}
+
+/** The touch as MapView forwards it to the engine: pointers 0 and 1, in view pixels. */
+internal fun MotionEvent.toSurfaceTouch(): MapSurfaceTouch? {
+    val action = when (actionMasked) {
+        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> MapSurfaceTouch.Action.DOWN
+        MotionEvent.ACTION_MOVE -> MapSurfaceTouch.Action.MOVE
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> MapSurfaceTouch.Action.UP
+        MotionEvent.ACTION_CANCEL -> MapSurfaceTouch.Action.CANCEL
+        else -> return null
+    }
+    return MapSurfaceTouch(
+        action,
+        List(minOf(pointerCount, 2)) { MapPixel(getX(it).toDouble(), getY(it).toDouble()) },
+        eventTime,
+    )
 }

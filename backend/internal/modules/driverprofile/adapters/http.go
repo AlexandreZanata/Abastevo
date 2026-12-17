@@ -38,13 +38,22 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/v1/community/drivers/me/photo/remove", h.owner(false, true))
 }
 
+// driver is shown by its public name when the owner confirmed one, else by
+// the alias, which stays the route key (B-BR-DRIVER-PROFILE-01).
 type driver struct {
-	Alias         string `json:"public_alias"`
-	Contributions int64  `json:"contributions"`
-	HasPhoto      bool   `json:"has_photo"`
+	Alias         string  `json:"public_alias"`
+	Name          *string `json:"public_name"`
+	Contributions int64   `json:"contributions"`
+	HasPhoto      bool    `json:"has_photo"`
 }
 
-func public(row db.DriverStatsRow) driver { return driver{row.Alias, row.Contributions, row.HasPhoto} }
+func public(row db.DriverStatsRow) driver {
+	var name *string
+	if row.PublicName.Valid {
+		name = &row.PublicName.String
+	}
+	return driver{row.Alias, name, row.Contributions, row.HasPhoto}
+}
 
 var errInvalid = errors.New("invalid driver request")
 

@@ -51197,9 +51197,14 @@ components:
     CommunityDriver:
       type: object
       additionalProperties: false
-      required: [public_alias, contributions, has_photo]
+      required: [public_alias, public_name, contributions, has_photo]
       properties:
         public_alias: {$ref: '#/components/schemas/CommunityDriverAlias'}
+        public_name:
+          type: [string, 'null']
+          description: Confirmed public name the owner chose, shown instead of the alias; null when the account has none. Never the login alias.
+          minLength: 2
+          maxLength: 40
         contributions: {type: integer, format: int64, minimum: 0}
         has_photo: {type: boolean}
     CommunityDriverRanking:

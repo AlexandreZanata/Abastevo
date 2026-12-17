@@ -1167,6 +1167,7 @@ sql:
       - db/migrations/000020_accounts.sql
       - db/migrations/000022_account_bindings.sql
       - db/migrations/000054_community_helpfulness.sql
+      - db/migrations/000302_account_recovery_profile.sql
       - db/migrations/000308_community_driver_aliases.sql
       - db/migrations/000309_community_driver_photos.sql
       - db/migrations/000319_driver_photo_reports.sql
