@@ -412,7 +412,8 @@ fun MapScreen(
     }
     val activeMarker = sheetUi?.marker
     val routeVisible = routeOnMap || guidanceUi.active || guidanceUi.starting || guidanceUi.arrived
-    val station = activeMarker?.takeIf { it.fuel && !routeVisible && mapReady }
+    // B-BR-MAP-PANEL-01: fuel, charging and combined stations share one panel.
+    val station = activeMarker?.takeIf { !routeVisible && mapReady }
     var surface by remember { mutableStateOf(IntSize.Zero) }
     var panelHeight by remember(station?.uuid) { mutableIntStateOf(0) }
     val topInset = WindowInsets.statusBars.getTop(density)
@@ -573,7 +574,8 @@ fun MapScreen(
             MapScreenSkeleton()
         }
         if (station != null && sheet != null) {
-            FuelStationPanel(
+            val reportProduct = if (station.charging && !station.fuel) "CHARGING" else ui.selectedFuelProduct.name
+            StationPanel(
                 ui = checkNotNull(sheetUi),
                 distanceMeters = distance,
                 onDismiss = {
@@ -586,14 +588,26 @@ fun MapScreen(
                     if (point != null && planner != null) openPoint(point, stationUuid = station.uuid)
                     else routeError = true
                 },
-                onOpenProfile = { onOpenStation(station.uuid, ui.selectedFuelProduct.name) },
-                onReport = { onReportStation(station.uuid, ui.selectedFuelProduct.name) },
+                onOpenProfile = { onOpenStation(station.uuid, reportProduct) },
+                onReport = { onReportStation(station.uuid, reportProduct) },
                 routeError = routeError,
                 onExpand = sheet::loadDetails,
                 onOpenList = if (discUi?.listItems.isNullOrEmpty()) null else ({ showStations = true }),
                 isFavorite = station.uuid in savedUi?.favoriteStationIds.orEmpty(),
                 onToggleFavorite = saved?.let { { it.toggleFavorite(station) } },
                 modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panelHeight = it.height },
+                onSwitchToCommunity = {
+                    viewModel.selectSource(MapPriceSource.COMMUNITY)
+                    if (discUi?.selectedUuid == null) {
+                        sheet.select(
+                            marker = station,
+                            source = MapPriceSource.COMMUNITY,
+                            product = ui.selectedFuelProduct,
+                            surveyPeriod = ui.selectedSurveyPeriod,
+                            chargingConnector = discUi?.connector,
+                        )
+                    }
+                },
             )
         }
     }
@@ -724,44 +738,6 @@ fun MapScreen(
                 viewModel = locationPicker,
             )
         }
-    }
-
-    // Charging keeps the tariff-specific panel and source controls.
-    if (sheet != null && activeMarker != null && !activeMarker.fuel && !routeVisible) {
-        val targetFuel = "CHARGING"
-        MapBottomSheet(
-            viewModel = sheet,
-            onOpenProfile = { uuid -> onOpenStation(uuid, targetFuel) },
-            onRoute = { uuid ->
-                val marker = activeMarker.takeIf { it.uuid == uuid }
-                    ?: discUi?.selectableByUuid?.get(uuid)
-                if (marker != null && marker.canRouteByCoordinates && planner != null) {
-                    marker.stationRoutePoint()?.let { openPoint(it, stationUuid = marker.uuid) }
-                } else { routeError = true }
-            },
-            onReport = { uuid -> onReportStation(uuid, targetFuel) },
-            isFavorite = activeMarker.uuid in savedUi?.favoriteStationIds.orEmpty(),
-            onToggleFavorite = if (saved != null) ({ saved.toggleFavorite(activeMarker) }) else null,
-            onSwitchToCommunity = {
-                viewModel.selectSource(MapPriceSource.COMMUNITY)
-                if (discUi?.selectedUuid == null) {
-                    sheet.select(
-                        marker = activeMarker,
-                        source = MapPriceSource.COMMUNITY,
-                        product = ui.selectedFuelProduct,
-                        surveyPeriod = ui.selectedSurveyPeriod,
-                        chargingConnector = discUi?.connector,
-                    )
-                }
-            },
-            onDismiss = {
-                routeError = false
-                discovery?.clearSelection()
-                sheet.clear()
-            },
-            routeError = routeError,
-            onSelectSource = { viewModel.selectSource(it) },
-        )
     }
 }
 

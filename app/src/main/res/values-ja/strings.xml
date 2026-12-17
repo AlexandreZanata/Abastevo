@@ -1178,7 +1178,6 @@
     <string name="map_sheet_profile">詳細を表示</string>
     <string name="map_sheet_report">価格を報告</string>
     <string name="map_sheet_charge_report">情報を提供</string>
-    <string name="map_sheet_price_source">価格の出典</string>
     <string name="map_sheet_observed_on">報告日：%1$s</string>
     <string name="map_sheet_condition_cash">現金払い</string>
     <string name="map_sheet_condition_loyalty">ポイント・会員特典</string>

@@ -131,6 +131,19 @@ estimates of what the pump charges today.
 - While the focused station is centered, the exact sheet price appears above
   it. A station without a usable price keeps the same focus with no price.
 
+### B-BR-MAP-PANEL-01 — One station panel
+
+- Fuel, charging and combined stations open the same non-modal panel at the
+  bottom of the map. Collapsed, it shows the name, brand or kind, distance, the
+  current price and the Details and Directions actions.
+- Expanded, the details sit in three tabs: Prices (source switch and every
+  product with its price, condition and date), Location (address, legal name,
+  distance, location quality and the nearby list) and Source (origin, date,
+  cached state, open-source note for chargers and the ANP link).
+- A fixed bar keeps Report price, the station profile and Directions visible in
+  every tab. Charging keeps B-BR-MAP-04: ANP never shows an invented tariff and
+  offers the switch to Community.
+
 ### B-BR-MAP-06 — Clocks and status
 
 - Geometry, price, community reports and any future live status have separate

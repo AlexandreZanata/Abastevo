@@ -1,16 +1,21 @@
 # Choose a fuel station on the Android map
 
-1. Select a municipality and fuel. Tap a pump or pick a station from a cluster.
-   The larger green pump with a white border identifies the selected station.
-   Tap another pump to compare stations without closing the panel.
+1. Select a municipality and fuel. Tap a pump, a charger or pick a station from
+   a cluster. A green disc with a white border and a white pump or plug replaces
+   the pin of the selected station. It stays selected while you drag or zoom the
+   map. Tap another station to compare without closing the panel.
 2. Check the product, source, collection date and any payment restriction.
    “Pesquisa anterior” means the ANP survey period has ended. An unavailable
-   price remains blank in that source. Use “Detalhes” to check the other source.
-3. Drag the heading up or use “Detalhes” to check the street, other fuels and
-   payment conditions. Switch between ANP and “Comunidade” explicitly. Tap
-   “Informar preço” to review or correct a contribution before sending it.
+   price remains blank in that source. ANP has no electric tariffs: on a charger,
+   tap “Ver Comunidade” to see community tariffs.
+3. Drag the heading up or use “Detalhes”. The details have three tabs:
+   “Preços” switches between ANP and “Comunidade” and lists every fuel,
+   “Local” shows the street, distance and location quality, and “Fonte” shows
+   where the price comes from. The bottom bar keeps “Informar preço”, the
+   station profile and “Como chegar” in reach.
 4. Tap the bookmark to save the station on this device. Tap again to remove it.
-   Back collapses the details first. Tap the map background to dismiss the panel.
+   Back collapses the details first, then closes the panel. The close button and
+   a downward swipe also close it.
 5. Tap “Como chegar”. The panel gives straight-line distance only with a recent
    location fix. Driving time and distance appear after route calculation.
    If the entrance is unconfirmed, check which road serves the station.

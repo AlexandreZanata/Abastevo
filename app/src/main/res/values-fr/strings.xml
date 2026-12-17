@@ -1178,7 +1178,6 @@
     <string name="map_sheet_profile">Voir le profil</string>
     <string name="map_sheet_report">Signaler un prix</string>
     <string name="map_sheet_charge_report">Contribuer</string>
-    <string name="map_sheet_price_source">Source du prix</string>
     <string name="map_sheet_observed_on">Signalé le %1$s</string>
     <string name="map_sheet_condition_cash">Paiement en espèces</string>
     <string name="map_sheet_condition_loyalty">Programme de fidélité</string>

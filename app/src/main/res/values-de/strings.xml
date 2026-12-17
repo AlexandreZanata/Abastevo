@@ -1178,7 +1178,6 @@
     <string name="map_sheet_profile">Profil ansehen</string>
     <string name="map_sheet_report">Preis melden</string>
     <string name="map_sheet_charge_report">Beitragen</string>
-    <string name="map_sheet_price_source">Preisquelle</string>
     <string name="map_sheet_observed_on">Gemeldet: %1$s</string>
     <string name="map_sheet_condition_cash">Barzahlung</string>
     <string name="map_sheet_condition_loyalty">Treueprogramm</string>

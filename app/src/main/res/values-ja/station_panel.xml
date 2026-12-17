@@ -7,8 +7,9 @@
     <string name="station_straight_line">直線距離 %1$d m</string>
     <string name="station_past_survey">過去の調査</string>
     <string name="station_date_unknown">日付不明</string>
-    <string name="station_more_prices">その他の燃料</string>
     <string name="station_no_other_prices">この情報源に他の価格はありません。</string>
     <string name="station_details">詳細</string>
-    <string name="station_less">閉じる</string>
+    <string name="station_tab_prices">価格</string>
+    <string name="station_tab_place">場所</string>
+    <string name="station_tab_source">出典</string>
 </resources>

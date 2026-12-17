@@ -7,8 +7,9 @@
     <string name="station_straight_line">%1$d m straight-line distance</string>
     <string name="station_past_survey">Past survey</string>
     <string name="station_date_unknown">Date unknown</string>
-    <string name="station_more_prices">Other fuels</string>
     <string name="station_no_other_prices">No other prices reported for this source.</string>
     <string name="station_details">Details</string>
-    <string name="station_less">Less</string>
+    <string name="station_tab_prices">Prices</string>
+    <string name="station_tab_place">Location</string>
+    <string name="station_tab_source">Source</string>
 </resources>

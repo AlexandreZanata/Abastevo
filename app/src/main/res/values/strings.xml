@@ -1197,7 +1197,6 @@
     <string name="map_sheet_profile">View profile</string>
     <string name="map_sheet_report">Report price</string>
     <string name="map_sheet_charge_report">Contribute</string>
-    <string name="map_sheet_price_source">Price source</string>
     <string name="map_sheet_observed_on">Reported: %1$s</string>
     <string name="map_sheet_condition_cash">Cash payment</string>
     <string name="map_sheet_condition_loyalty">Loyalty program</string>

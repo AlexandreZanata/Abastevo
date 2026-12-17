@@ -7,8 +7,9 @@
     <string name="station_straight_line">直线距离 %1$d 米</string>
     <string name="station_past_survey">往期调查</string>
     <string name="station_date_unknown">日期未知</string>
-    <string name="station_more_prices">其他燃料</string>
     <string name="station_no_other_prices">此来源没有其他价格。</string>
     <string name="station_details">详情</string>
-    <string name="station_less">收起</string>
+    <string name="station_tab_prices">价格</string>
+    <string name="station_tab_place">位置</string>
+    <string name="station_tab_source">来源</string>
 </resources>
