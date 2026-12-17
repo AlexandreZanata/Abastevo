@@ -159,6 +159,7 @@ class StationPanelInstrumentedTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.onNodeWithTag("map-sheet-price", true).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.map_sheet_anp_no_tariff)).assertIsDisplayed()
+        saveSyntheticPanel("charging")
         compose.onNodeWithTag("map-sheet-switch-community").performClick()
         compose.runOnIdle { assertEquals(1, switched) }
         compose.onNodeWithTag("map-sheet-expand").performClick()
@@ -166,6 +167,7 @@ class StationPanelInstrumentedTest {
         compose.onNodeWithTag("map-sheet-source-label")
             .assert(hasText(context.getString(R.string.charging_open_sources)))
         compose.onNodeWithText(context.getString(R.string.charging_place_two_sources)).assertIsDisplayed()
+        saveSyntheticPanel("charging-source")
         compose.onNodeWithContentDescription(context.getString(R.string.map_sheet_charge_report)).performClick()
         compose.runOnIdle { assertEquals(1, reports) }
     }
