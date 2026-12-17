@@ -5,10 +5,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
 import com.anpfuel.domain.community.DriverPhoto
+import com.anpfuel.domain.community.DriverPhotoCrop
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
@@ -17,9 +19,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
+/** An upright selection, held only in memory while the owner frames it (B-BR-DRIVER-PHOTO-05). */
+class DriverPhotoSource internal constructor(val bitmap: Bitmap) {
+    val width get() = bitmap.width
+    val height get() = bitmap.height
+}
+
 /** Picker-only, in-memory conversion. No permission grant is persisted. */
 class DriverPhotoCodec @Inject constructor(@ApplicationContext private val context: Context) {
-    suspend fun prepare(uri: Uri): DriverPhoto = withContext(Dispatchers.IO) {
+    suspend fun load(uri: Uri): DriverPhotoSource = withContext(Dispatchers.IO) {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)
         val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
             val output = ByteArrayOutputStream()
@@ -33,7 +41,17 @@ class DriverPhotoCodec @Inject constructor(@ApplicationContext private val conte
             }
             output.toByteArray()
         }
-        optimize(bytes)
+        source(bytes)
+    }
+
+    /** A quarter turn clockwise. The caller drops the previous source. */
+    suspend fun rotate(source: DriverPhotoSource): DriverPhotoSource = withContext(Dispatchers.Default) {
+        turned(source)
+    }
+
+    /** Encodes only the framed square. Nothing outside it reaches the published bytes. */
+    suspend fun crop(source: DriverPhotoSource, crop: DriverPhotoCrop): DriverPhoto = withContext(Dispatchers.Default) {
+        framed(source, crop)
     }
 
     suspend fun display(bytes: ByteArray, thumbnail: Boolean): Bitmap = withContext(Dispatchers.Default) {
@@ -43,8 +61,28 @@ class DriverPhotoCodec @Inject constructor(@ApplicationContext private val conte
     }
 
     companion object {
-        internal fun optimize(original: ByteArray): DriverPhoto {
-            val upright = BoundedPhotoBitmap.decode(original, maxSide = DriverPhoto.MAX_SIDE * 2)
+        /** Enough pixels for a 512-pixel square at the deepest zoom of a typical photo. */
+        private const val SOURCE_SIDE = 2048
+
+        internal fun source(original: ByteArray): DriverPhotoSource =
+            DriverPhotoSource(BoundedPhotoBitmap.decode(original, maxSide = SOURCE_SIDE))
+
+        internal fun turned(source: DriverPhotoSource): DriverPhotoSource = DriverPhotoSource(
+            Bitmap.createBitmap(source.bitmap, 0, 0, source.width, source.height, Matrix().apply { postRotate(90f) }, true),
+        )
+
+        internal fun framed(source: DriverPhotoSource, crop: DriverPhotoCrop): DriverPhoto {
+            val square = crop.pixels(source.width, source.height)
+            val region = Bitmap.createBitmap(source.bitmap, square.left, square.top, square.side, square.side)
+            return try {
+                render(region)
+            } finally {
+                if (region !== source.bitmap) region.recycle()
+            }
+        }
+
+        /** Scales [upright] to at most [DriverPhoto.MAX_SIDE] and encodes it. [upright] stays owned by the caller. */
+        private fun render(upright: Bitmap): DriverPhoto {
             val scale = minOf(1.0, DriverPhoto.MAX_SIDE.toDouble() / maxOf(upright.width, upright.height))
             val width = (upright.width * scale).roundToInt().coerceAtLeast(1)
             val height = (upright.height * scale).roundToInt().coerceAtLeast(1)
@@ -71,7 +109,6 @@ class DriverPhotoCodec @Inject constructor(@ApplicationContext private val conte
                 }
                 error("drivers.photo-quality")
             } finally {
-                upright.recycle()
                 rendered.recycle()
             }
         }
