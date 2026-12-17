@@ -28,4 +28,15 @@
     <string name="drivers_report_gone">这张照片已不可用。</string>
     <string name="drivers_report_limit">您在 24 小时内的举报次数已达到 10 次上限。请稍后再试。</string>
     <string name="drivers_photo_removed">审核团队已将此图片从您的资料中移除，因此无法再次发布。请选择其他照片。</string>
+    <string name="drivers_crop">裁剪照片</string>
+    <string name="drivers_crop_hint">拖动并缩放以调整照片。只发布方框内的部分；圆圈显示它在排名中的样子。</string>
+    <string name="drivers_crop_area">照片裁剪区域</string>
+    <string name="drivers_crop_zoom">缩放</string>
+    <string name="drivers_crop_rotate">旋转</string>
+    <string name="drivers_crop_reset">重置</string>
+    <string name="drivers_crop_use">使用此裁剪</string>
+    <string name="drivers_photo_entry">公开资料照片</string>
+    <string name="drivers_photo_entry_hint">在贡献者排名中与您的昵称一起显示</string>
+    <string name="drivers_photo_entry_account">在贡献者排名中与您的昵称一起显示，不会与您的公开名称一起显示。</string>
+    <string name="drivers_photo_change">更换照片</string>
 </resources>

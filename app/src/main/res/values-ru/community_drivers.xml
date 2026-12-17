@@ -28,4 +28,15 @@
     <string name="drivers_report_gone">Это фото больше недоступно.</string>
     <string name="drivers_report_limit">Достигнут лимит: 10 жалоб за 24 часа. Повторите попытку позже.</string>
     <string name="drivers_photo_removed">Модерация удалила это изображение из вашего профиля, поэтому его нельзя опубликовать снова. Выберите другое фото.</string>
+    <string name="drivers_crop">Обрезать фото</string>
+    <string name="drivers_crop_hint">Перетащите и увеличьте фото, чтобы выбрать кадр. Публикуется только квадрат; круг показывает, как фото выглядит в рейтинге.</string>
+    <string name="drivers_crop_area">Область обрезки фото</string>
+    <string name="drivers_crop_zoom">Масштаб</string>
+    <string name="drivers_crop_rotate">Повернуть</string>
+    <string name="drivers_crop_reset">Сбросить</string>
+    <string name="drivers_crop_use">Использовать кадр</string>
+    <string name="drivers_photo_entry">Фото открытого профиля</string>
+    <string name="drivers_photo_entry_hint">Показывается с вашим псевдонимом в рейтинге участников</string>
+    <string name="drivers_photo_entry_account">Показывается с вашим псевдонимом в рейтинге участников, а не с вашим публичным именем.</string>
+    <string name="drivers_photo_change">Изменить фото</string>
 </resources>

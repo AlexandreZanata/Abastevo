@@ -26,10 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +42,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.BuildConfig
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.community.CommunityDriversDialog
 import com.anpfuel.app.ui.auth.AccountAuthForm
 import com.anpfuel.app.ui.auth.AccountKeyCard
 import com.anpfuel.app.ui.auth.AuthError
@@ -96,6 +99,19 @@ fun AccountScreen(
         authViewModel.resumePublicNameConfirmation()
     }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDriverPhoto by rememberSaveable { mutableStateOf(false) }
+    if (showDriverPhoto) {
+        // B-BR-DRIVER-PHOTO-05: the same page as Community › Contributor ranking › My public profile.
+        CommunityDriversDialog(
+            city = null,
+            onClose = { showDriverPhoto = false },
+            onNavigate = {
+                showDriverPhoto = false
+                onNavigateToAuth()
+            },
+            mine = true,
+        )
+    }
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -205,6 +221,7 @@ fun AccountScreen(
                 viewModel = authViewModel,
                 onDelete = { showDeleteConfirm = true },
                 googleEnabled = googleEnabled,
+                onOpenDriverPhoto = { showDriverPhoto = true },
             )
         }
     }
@@ -226,6 +243,7 @@ internal fun SignedInAccountContent(
     viewModel: AuthViewModel,
     onDelete: () -> Unit,
     googleEnabled: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
+    onOpenDriverPhoto: (() -> Unit)? = null,
 ) {
     Text(
         text = stringResource(R.string.profile_account_section),
@@ -252,6 +270,14 @@ internal fun SignedInAccountContent(
             Text(stringResource(R.string.auth_public_name), style = MaterialTheme.typography.titleMedium)
             Text(profile.publicName)
             TextButton(viewModel::beginPublicNameEdit) { Text(stringResource(R.string.auth_edit_name)) }
+            if (onOpenDriverPhoto != null) {
+                HorizontalDivider()
+                Text(stringResource(R.string.drivers_photo_entry), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.drivers_photo_entry_account))
+                TextButton(onOpenDriverPhoto, Modifier.testTag(ACCOUNT_DRIVER_PHOTO_TAG)) {
+                    Text(stringResource(R.string.drivers_photo_change))
+                }
+            }
             HorizontalDivider()
             Text(stringResource(R.string.auth_recovery_email_title), style = MaterialTheme.typography.titleMedium)
             profile.recoveryEmailHint?.let { Text(it) }
@@ -347,3 +373,5 @@ internal fun AccountStatusCard(title: String, subtitle: String) {
     }
 
 }
+
+const val ACCOUNT_DRIVER_PHOTO_TAG = "account-driver-photo"

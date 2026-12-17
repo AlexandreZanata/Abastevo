@@ -28,4 +28,15 @@
     <string name="drivers_report_gone">Esta foto não está mais disponível.</string>
     <string name="drivers_report_limit">Você atingiu o limite de 10 denúncias em 24 horas. Tente de novo mais tarde.</string>
     <string name="drivers_photo_removed">A moderação removeu esta imagem do seu perfil, por isso ela não pode ser publicada de novo. Escolha outra foto.</string>
+    <string name="drivers_crop">Cortar foto</string>
+    <string name="drivers_crop_hint">Arraste e use o zoom para enquadrar a foto. Só o quadrado é publicado; o círculo mostra como ela aparece no ranking.</string>
+    <string name="drivers_crop_area">Área de corte da foto</string>
+    <string name="drivers_crop_zoom">Zoom</string>
+    <string name="drivers_crop_rotate">Girar</string>
+    <string name="drivers_crop_reset">Redefinir</string>
+    <string name="drivers_crop_use">Usar recorte</string>
+    <string name="drivers_photo_entry">Foto do perfil público</string>
+    <string name="drivers_photo_entry_hint">Aparece com o seu apelido no ranking de contribuições</string>
+    <string name="drivers_photo_entry_account">Aparece com o seu apelido no ranking de contribuições, não com o seu nome público.</string>
+    <string name="drivers_photo_change">Alterar foto</string>
 </resources>

@@ -2,6 +2,13 @@ package com.anpfuel.app.ui.profile
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.foundation.layout.Column
+import com.anpfuel.application.portable.AuthApiResult
+import com.anpfuel.app.ui.auth.AuthStep
+import com.anpfuel.app.ui.auth.AuthUiState
+import com.anpfuel.app.ui.account.ACCOUNT_DRIVER_PHOTO_TAG
+import com.anpfuel.app.ui.account.SignedInAccountContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -60,14 +67,25 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class ProfileContributorsCardTest {
+    private val signedProfile = PortableAuth.Profile(
+        accountId = "account-test",
+        publicName = "Test Person",
+        name = "Test Person",
+        profileComplete = true,
+        recoveryEmailHint = null,
+        hasAccountKey = false,
+        providers = emptySet(),
+    )
+
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun guestAuth() = AuthViewModel(
+    /** A guest, or with [session] a signed account whose profile read succeeds offline. */
+    private fun guestAuth(session: PortableAuth.Session? = null) = AuthViewModel(
         AuthFlow(
             AuthPorts(
                 store = object : AuthSessionStore {
                     override fun save(session: PortableAuth.Session) = Unit
-                    override fun load(): PortableAuth.Session? = null
+                    override fun load(): PortableAuth.Session? = session
                     override fun clear() = Unit
                 },
                 keys = object : AuthKeyStore {
@@ -92,6 +110,7 @@ class ProfileContributorsCardTest {
                     ) = TODO("unused")
 
                     override fun deleteAccount(session: PortableAuth.Session) = TODO("unused")
+                    override fun profile(session: PortableAuth.Session) = AuthApiResult.Ok(signedProfile)
                 },
                 lock = object : AuthOperationLock {
                     override fun <T> withLock(operation: () -> T): T = operation()
@@ -162,7 +181,11 @@ class ProfileContributorsCardTest {
         )
     }
 
-    private fun render(opened: () -> Unit = {}, navigate: (String) -> Unit = {}) {
+    private fun render(
+        opened: () -> Unit = {},
+        navigate: (String) -> Unit = {},
+        session: PortableAuth.Session? = null,
+    ) {
         val premium = mutableStateOf(false)
         compose.setContent {
             AnpFuelTheme(darkTheme = false) {
@@ -184,7 +207,7 @@ class ProfileContributorsCardTest {
                         onNavigate = navigate,
                         onOpenPremium = { premium.value = true },
                         onOpenContributors = opened,
-                        authViewModel = viewModel { guestAuth() },
+                        authViewModel = viewModel { guestAuth(session) },
                         companyModeEntry = viewModel { guestCompanyEntry() },
                     )
                 }
@@ -207,6 +230,7 @@ class ProfileContributorsCardTest {
         text(R.string.profile_guest_title).assertIsDisplayed()
         text(R.string.profile_action_sign_in).performScrollTo().assertIsDisplayed()
         text(R.string.profile_action_manage_account).assertDoesNotExist()
+        compose.onNodeWithTag(PROFILE_DRIVER_PHOTO_TAG).assertDoesNotExist()
         compose.onNodeWithTag("enterprise-context-entry").assertIsNotEnabled()
         text(R.string.premium_vehicle_benefit).performScrollTo().assertIsDisplayed()
         text(R.string.premium_entry_subtitle).assertDoesNotExist()
@@ -222,6 +246,40 @@ class ProfileContributorsCardTest {
         compose.runOnIdle { assertTrue(routes.isEmpty()) }
         text(R.string.profile_action_sign_in).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf(Routes.AUTH), routes) }
+    }
+
+    /** B-BR-DRIVER-PHOTO-05: the photo entries appear only for a signed account. */
+    @Test fun signedAccountSeesThePublicProfilePhotoEntryOnProfile() {
+        render(session = PortableAuth.Session("family", signedProfile.accountId, "access", "refresh", 3_600, 86_400))
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag(PROFILE_DRIVER_PHOTO_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(PROFILE_DRIVER_PHOTO_TAG).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.drivers_photo_entry_hint)).assertIsDisplayed()
+    }
+
+    @Test fun accountDetailsOpenThePublicProfilePhotoButLoginCompletionDoesNot() {
+        var opened = 0
+        val withEntry = mutableStateOf(true)
+        compose.setContent {
+            AnpFuelTheme(darkTheme = false) {
+                Column {
+                    SignedInAccountContent(
+                        state = AuthUiState(step = AuthStep.AUTHENTICATED, profile = signedProfile),
+                        viewModel = viewModel { guestAuth() },
+                        onDelete = {},
+                        googleEnabled = false,
+                        onOpenDriverPhoto = if (withEntry.value) ({ opened++ }) else null,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(R.string.drivers_photo_entry_account)).assertIsDisplayed()
+        compose.onNodeWithTag(ACCOUNT_DRIVER_PHOTO_TAG).performClick()
+        compose.runOnIdle { assertEquals(1, opened) }
+        // Login completion reuses this content without the entry.
+        withEntry.value = false
+        compose.onNodeWithTag(ACCOUNT_DRIVER_PHOTO_TAG).assertDoesNotExist()
     }
 
     @Test fun contributorsEntryIsDisplayedLastAfterPrivacy() {
