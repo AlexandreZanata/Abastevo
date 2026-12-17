@@ -139,6 +139,16 @@ class StagingManifests(unittest.TestCase):
         self.assertEqual(grants,["USAGE","SELECT (id, status, lease_token, created_at)","SELECT (job_id, lease_token)"])
         self.assertIn("default_transaction_read_only = on",role)
 
+    def test_bucket_lifecycle_never_expires_driver_photos(self):
+        # B-BR-DRIVER-PHOTO-06: one-day expiry only for evidence, org and training.
+        script=json.loads((ROOT/"storage-configmap.yaml").read_text())["data"]["start.sh"]
+        self.assertNotRegex(script,r"mc ilm rule add (?!.*--prefix)")
+        self.assertIn("mc ilm import owned/abastevo-dev-photos",script)
+        lifecycle=json.loads(script.split("<<'LIFECYCLE'\n",1)[1].split("\nLIFECYCLE",1)[0])
+        prefixes={rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
+        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"training/":1})
+        self.assertTrue(all(rule["Status"]=="Enabled" for rule in lifecycle["Rules"]))
+
     def test_render_keeps_shell_variables(self):
         paths=[ROOT/n for n in ("api-deployment.yaml","storage-deployment.yaml","storage-configmap.yaml","storage-service.yaml")]
         keys=set()

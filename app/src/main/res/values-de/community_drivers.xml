@@ -28,4 +28,15 @@
     <string name="drivers_report_gone">Dieses Foto ist nicht mehr verfügbar.</string>
     <string name="drivers_report_limit">Du hast das Limit von 10 Meldungen in 24 Stunden erreicht. Versuche es später erneut.</string>
     <string name="drivers_photo_removed">Die Moderation hat dieses Bild aus deinem Profil entfernt. Es kann nicht erneut veröffentlicht werden. Wähle ein anderes Foto.</string>
+    <string name="drivers_crop">Foto zuschneiden</string>
+    <string name="drivers_crop_hint">Ziehe und zoome, um das Foto einzurahmen. Nur das Quadrat wird veröffentlicht; der Kreis zeigt, wie es in der Rangliste aussieht.</string>
+    <string name="drivers_crop_area">Zuschneidebereich des Fotos</string>
+    <string name="drivers_crop_zoom">Zoom</string>
+    <string name="drivers_crop_rotate">Drehen</string>
+    <string name="drivers_crop_reset">Zurücksetzen</string>
+    <string name="drivers_crop_use">Zuschnitt verwenden</string>
+    <string name="drivers_photo_entry">Foto des öffentlichen Profils</string>
+    <string name="drivers_photo_entry_hint">Wird mit deinem Alias in der Rangliste der Beitragenden angezeigt</string>
+    <string name="drivers_photo_entry_account">Wird mit deinem Alias in der Rangliste der Beitragenden angezeigt, nicht mit deinem öffentlichen Namen.</string>
+    <string name="drivers_photo_change">Foto ändern</string>
 </resources>

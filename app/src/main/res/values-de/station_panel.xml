@@ -7,8 +7,9 @@
     <string name="station_straight_line">%1$d m Luftlinie</string>
     <string name="station_past_survey">Frühere Erhebung</string>
     <string name="station_date_unknown">Datum unbekannt</string>
-    <string name="station_more_prices">Andere Kraftstoffe</string>
     <string name="station_no_other_prices">Keine weiteren Preise aus dieser Quelle.</string>
     <string name="station_details">Details</string>
-    <string name="station_less">Weniger</string>
+    <string name="station_tab_prices">Preise</string>
+    <string name="station_tab_place">Standort</string>
+    <string name="station_tab_source">Quelle</string>
 </resources>

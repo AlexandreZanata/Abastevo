@@ -23,9 +23,9 @@ func requestBodyLimit(cfg config.Config) func(*http.Request) int64 {
 				return limit + 1
 			}
 		}
-		// Only the explicitly configured staging preview relays private S3
-		// uploads. Keep JSON and production limits unchanged.
-		preview := cfg.Env != config.EnvProduction && !cfg.DevelopmentPhotoPreviewUntil.IsZero() && cfg.R2 != nil && cfg.R2.Bucket == "abastevo-dev-photos"
+		// Only the owned private storage relay carries evidence uploads. Keep
+		// JSON, driver photo and production limits unchanged.
+		preview := cfg.PrivateStorageRelay()
 		if preview && r.Method == http.MethodPut && (strings.HasPrefix(r.URL.Path, "/abastevo-dev-photos/q/") || strings.HasPrefix(r.URL.Path, "/abastevo-dev-photos/f/")) {
 			return evidencedomain.MaxUploadBytes
 		}

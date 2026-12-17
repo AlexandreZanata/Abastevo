@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
@@ -23,6 +24,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,6 +95,25 @@ class CommunityDriversScreenTest {
                 model.beginPick()
                 model.picked(uri)
             }
+            // B-BR-DRIVER-PHOTO-05: the pick opens the frame first.
+            compose.waitUntil(8_000) {
+                compose.onAllNodes(label(R.string.drivers_crop_use) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            val area = compose.onNodeWithContentDescription(context.getString(R.string.drivers_crop_area))
+            area.performTouchInput {
+                pinch(center - Offset(40f, 0f), center - Offset(160f, 0f), center + Offset(40f, 0f), center + Offset(160f, 0f))
+            }
+            compose.runOnIdle { assertTrue(model.state.value.crop.zoom > 1f) }
+            area.performTouchInput { swipeRight() }
+            compose.runOnIdle { assertTrue(model.state.value.crop.panX < 0f) }
+            capture("crop")
+            compose.onNode(label(R.string.drivers_crop_rotate) and hasClickAction()).performScrollTo().performClick()
+            compose.waitUntil(8_000) { model.state.value.crop == DriverPhotoCrop() && !model.state.value.busy }
+            area.performTouchInput {
+                pinch(center - Offset(40f, 0f), center - Offset(160f, 0f), center + Offset(40f, 0f), center + Offset(160f, 0f))
+            }
+            assertEquals(0, directory.writes)
+            compose.onNode(label(R.string.drivers_crop_use) and hasClickAction()).performScrollTo().performClick()
             compose.waitUntil(8_000) {
                 compose.onAllNodes(label(R.string.drivers_publish) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
@@ -113,6 +134,21 @@ class CommunityDriversScreenTest {
         } finally {
             file.delete()
         }
+    }
+
+    @Test
+    fun profileAndAccountOpenMyPublicProfileAndBackCloses() {
+        var closed = false
+        compose.setContent {
+            AnpFuelTheme {
+                CommunityDriversDialog(null, onClose = { closed = true }, onNavigate = {}, mine = true, viewModel = model)
+            }
+        }
+        compose.onNode(label(R.string.drivers_pick)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(directory.mineProfile.alias).assertIsDisplayed()
+        compose.onNode(label(R.string.drivers_ranking)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.action_back)).performClick()
+        compose.runOnIdle { assertTrue(closed) }
     }
 
     @Test

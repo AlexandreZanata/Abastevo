@@ -120,7 +120,6 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/health"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
@@ -1734,13 +1733,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return evidenceapp.Status(ctx, evidenceStore, caller, id)
 		},
 	}.RegisterRoutes(router)
-	if !cfg.DevelopmentPhotoPreviewUntil.IsZero() && cfg.R2 != nil && cfg.R2.Bucket == "abastevo-dev-photos" {
-		proxy := httpapi.DevelopmentStorageProxy(cfg.R2.Bucket)
-		if cfg.DevelopmentStorageService {
-			proxy = httpapi.DevelopmentStorageServiceProxy(cfg.R2.Bucket)
-		}
-		router.Handle("/abastevo-dev-photos/*", proxy)
-	}
+	mountPrivateStorageRelay(router, cfg)
 	if check != nil {
 		if err := check(router); err != nil {
 			return err

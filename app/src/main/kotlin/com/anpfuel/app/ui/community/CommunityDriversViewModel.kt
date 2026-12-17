@@ -6,9 +6,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.usecase.community.CommunityDrivers
 import com.anpfuel.data.local.media.DriverPhotoCodec
+import com.anpfuel.data.local.media.DriverPhotoSource
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverOwner
 import com.anpfuel.domain.community.DriverPhoto
+import com.anpfuel.domain.community.DriverPhotoCrop
 import com.anpfuel.domain.community.DriverPhotoReason
 import com.anpfuel.domain.community.DriverPhotoRemoved
 import com.anpfuel.domain.community.DriverPhotoReport
@@ -25,7 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-internal enum class DriverPage { RANKING, PROFILE, MINE, PREVIEW, REMOVE, REPORT }
+internal enum class DriverPage { RANKING, PROFILE, MINE, CROP, PREVIEW, REMOVE, REPORT }
 internal enum class DriverIssue { NETWORK, SIGN_IN, IMAGE, REMOVED }
 
 internal data class DriversState(
@@ -40,6 +42,9 @@ internal data class DriversState(
     val selected: DriverProfile? = null,
     val reason: DriverPhotoReason? = null,
     val report: DriverPhotoReport? = null,
+    /** The picked image while the owner frames it; kept on the preview so Back can adjust the frame. */
+    val source: DriverPhotoSource? = null,
+    val crop: DriverPhotoCrop = DriverPhotoCrop(),
 ) {
     val confirming get() = page == DriverPage.PREVIEW || page == DriverPage.REMOVE
     val sending get() = busy && (confirming || page == DriverPage.REPORT)
@@ -56,12 +61,23 @@ class CommunityDriversViewModel @Inject constructor(
     private var task: Job? = null
     private var opened = false
     private var pickerOwner: DriverOwner? = null
+    /** Opened from Profile or Manage account: My public profile is the first page, and Back from it closes. */
+    private var mineOnly = false
 
     internal fun open(locality: FeedCity?) {
         if (opened && city == locality) return
         city = locality
         opened = true
+        mineOnly = false
         ranking(if (city == null) DriverArea.BRAZIL else DriverArea.CITY)
+    }
+
+    internal fun openMine() {
+        if (opened && mineOnly) return
+        city = null
+        opened = true
+        mineOnly = true
+        profile(null)
     }
 
     internal fun ranking(area: DriverArea) {
@@ -107,9 +123,33 @@ class CommunityDriversViewModel @Inject constructor(
             mutable.value = before.copy(issue = DriverIssue.IMAGE)
         } else if (uri != null) {
             load(before, DriverIssue.IMAGE) {
-                it.copy(page = DriverPage.PREVIEW, preview = codec.prepare(uri))
+                it.copy(page = DriverPage.CROP, source = codec.load(uri), crop = DriverPhotoCrop())
             }
         }
+    }
+
+    /** B-BR-DRIVER-PHOTO-05: gestures and the zoom slider only move the frame locally. */
+    internal fun crop(frame: DriverPhotoCrop) {
+        val current = state.value
+        if (current.page == DriverPage.CROP && !current.busy && current.source != null) {
+            mutable.value = current.copy(crop = frame)
+        }
+    }
+
+    internal fun rotate() {
+        val current = state.value
+        val source = current.source ?: return
+        if (current.page != DriverPage.CROP || current.busy) return
+        load(current, DriverIssue.IMAGE) { it.copy(source = codec.rotate(source), crop = DriverPhotoCrop()) }
+    }
+
+    internal fun resetCrop() = crop(DriverPhotoCrop())
+
+    internal fun useCrop() {
+        val current = state.value
+        val source = current.source ?: return
+        if (current.page != DriverPage.CROP || current.busy) return
+        load(current, DriverIssue.IMAGE) { it.copy(page = DriverPage.PREVIEW, preview = codec.crop(source, it.crop)) }
     }
 
     internal fun askRemoval() {
@@ -160,11 +200,21 @@ class CommunityDriversViewModel @Inject constructor(
         val current = state.value
         when {
             current.sending -> Unit
+            current.page == DriverPage.CROP -> {
+                task?.cancel()
+                mutable.value = current.copy(page = DriverPage.MINE, source = null, crop = DriverPhotoCrop(), busy = false, issue = null)
+            }
+            current.page == DriverPage.PREVIEW && current.source != null ->
+                mutable.value = current.copy(page = DriverPage.CROP, preview = null, issue = null)
             current.confirming ->
-                mutable.value = current.copy(page = DriverPage.MINE, preview = null, issue = null)
+                mutable.value = current.copy(page = DriverPage.MINE, preview = null, source = null, issue = null)
             current.report == DriverPhotoReport.GONE -> profile(current.selected)
             current.page == DriverPage.REPORT ->
                 mutable.value = current.copy(page = DriverPage.PROFILE, reason = null, report = null, issue = null)
+            current.page == DriverPage.MINE && mineOnly -> {
+                close()
+                return false
+            }
             current.page != DriverPage.RANKING -> ranking(current.area)
             else -> {
                 close()
@@ -178,6 +228,7 @@ class CommunityDriversViewModel @Inject constructor(
         task?.cancel()
         pickerOwner = null
         opened = false
+        mineOnly = false
         city = null
         mutable.value = DriversState()
     }
@@ -205,7 +256,7 @@ class CommunityDriversViewModel @Inject constructor(
                 when {
                     // A definite refusal. The owner can pick another image right away.
                     error is DriverPhotoRemoved ->
-                        start.copy(page = DriverPage.MINE, preview = null, issue = DriverIssue.REMOVED)
+                        start.copy(page = DriverPage.MINE, preview = null, source = null, issue = DriverIssue.REMOVED)
                     // A failed command can already have reached the service. Re-read before another edit.
                     start.confirming -> DriversState(area = start.area, page = DriverPage.MINE, issue = issue)
                     else -> start.copy(issue = issue)

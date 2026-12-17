@@ -54,6 +54,24 @@ their reports go after 12 months. Account deletion erases the reports the
 account filed and the digests of photos removed from it. Reports about its
 photos stay with the case, which holds only the photo id.
 
+B-BR-DRIVER-PHOTO-05. The owner reaches the same My public profile page from
+Community › Contributor ranking, from Profile and from Manage account. The two
+new entries appear only for a signed account. Before the preview, the owner
+frames a square of the selected image: drag it, zoom from 1× to 4× and turn it
+a quarter at a time. Zoom stops before the square holds fewer than 128 source
+pixels per side. Only the pixels inside the square are encoded; the rest of the
+selection never leaves the device. The preview shows that exact square, and
+B-BR-DRIVER-PHOTO-01 still governs publication.
+
+B-BR-DRIVER-PHOTO-06. A published photo stays available until its owner
+replaces or removes it, moderation removes it or the account is deleted. No
+storage lifecycle expires `driver-photos/` objects; only the cleanup pass of
+B-BR-DRIVER-PHOTO-01 deletes them. On the owned host the API always relays
+signed requests for the private bucket through its own HTTPS origin, to the
+storage beside it (loopback) or to the owned storage Service. The one-day
+expiry of that bucket applies only to the evidence (`q/`, `f/`), organization
+(`org/`) and training (`training/`) namespaces.
+
 BUC-DRIVER-PHOTO-REPORT. From another driver's public profile with a photo, a
 signed account chooses Report photo, picks a reason and sees that the report
 was received. A signed-out reader is sent to sign in, and the report never
@@ -107,7 +125,10 @@ every release with new tables.
 
 ## Android profile and photo controls
 
-Open Community and choose Contributor ranking below the forum entry. The
+Open Community and choose Contributor ranking below the forum entry. A signed
+account also opens My public profile directly from Profile › Public profile
+photo and from Manage account › Public profile photo; back from that page
+returns to where it was opened. The
 selected city supplies the state and IBGE code. Without a city, the list
 starts at Brazil and local filters open the city selector. Each of the
 three lists shows up to twenty public aliases. Opening an entry loads its
@@ -124,9 +145,16 @@ quality 90, 94, 98 and 100 in order, accepting the first result within
 fidelity at avatar size. Resizing discards detail from larger originals,
 and a JPEG may exceed the size of a very small source file.
 
-The app shows the full optimized photo including edges outside the circular
+After the pick, the Crop photo page shows the image under a square frame with
+a circle guide for the avatar. One finger drags, two fingers or the zoom
+slider zoom, and Rotate turns the image a quarter. Reset returns to the whole
+centred square. Use crop encodes only the framed square. The source bitmap is
+held in memory only while the crop or preview page is open.
+
+The app shows the full optimized square including corners outside the circular
 avatar crop. Only an explicit Publish photo action sends its bytes. Back
-and Cancel discard the preview. The same signed account, key and session
+from the preview returns to the crop; back from the crop and Cancel discard
+the selection. The same signed account, key and session
 family must remain available to publish or remove a photo. An ambiguous
 write failure refreshes the profile on retry instead of repeating a write.
 No raw URI permission or preview is persisted.

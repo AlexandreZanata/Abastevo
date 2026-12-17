@@ -1178,7 +1178,6 @@
     <string name="map_sheet_profile">Открыть профиль</string>
     <string name="map_sheet_report">Сообщить цену</string>
     <string name="map_sheet_charge_report">Добавить сведения</string>
-    <string name="map_sheet_price_source">Источник цены</string>
     <string name="map_sheet_observed_on">Сообщено: %1$s</string>
     <string name="map_sheet_condition_cash">Оплата наличными</string>
     <string name="map_sheet_condition_loyalty">Программа лояльности</string>

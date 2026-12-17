@@ -185,7 +185,10 @@ outlines and indicators.
 - **Map**: controls float over the map with a shadow instead of sitting in a
   card: a search pill, then city and price-source chips; details and status
   open in a panel below them. Round map buttons use the screen color with ink
-  icons. The bottom sheet uses the screen color with pill actions.
+  icons. The bottom sheet uses the screen color with pill actions. The station
+  panel switches its details with one outlined pill segmented control: the
+  selected segment is black with a white icon and label, the others use
+  `onSurfaceVariant` on the white panel.
 
 ## Typography
 

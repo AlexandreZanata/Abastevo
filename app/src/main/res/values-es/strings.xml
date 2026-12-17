@@ -1178,7 +1178,6 @@
     <string name="map_sheet_profile">Ver perfil</string>
     <string name="map_sheet_report">Informar precio</string>
     <string name="map_sheet_charge_report">Colaborar</string>
-    <string name="map_sheet_price_source">Fuente del precio</string>
     <string name="map_sheet_observed_on">Registro: %1$s</string>
     <string name="map_sheet_condition_cash">Pago en efectivo</string>
     <string name="map_sheet_condition_loyalty">Programa de fidelidad</string>

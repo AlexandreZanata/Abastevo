@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.AssignmentTurnedIn
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -34,6 +35,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.disabled
@@ -49,6 +53,7 @@ import com.anpfuel.app.R
 import com.anpfuel.app.ui.auth.AuthStep
 import com.anpfuel.app.ui.auth.AuthViewModel
 import com.anpfuel.app.navigation.Routes
+import com.anpfuel.app.ui.community.CommunityDriversDialog
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
@@ -100,6 +105,19 @@ fun ProfileScreen(
         companyModeEntry.refresh()
     }
     val signedIn = authState.step in listOf(AuthStep.AUTHENTICATED, AuthStep.OFFLINE_ACCOUNT)
+    var showDriverPhoto by rememberSaveable { mutableStateOf(false) }
+    if (showDriverPhoto) {
+        // B-BR-DRIVER-PHOTO-05: the same page as Community › Contributor ranking › My public profile.
+        CommunityDriversDialog(
+            city = null,
+            onClose = { showDriverPhoto = false },
+            onNavigate = { route ->
+                showDriverPhoto = false
+                onNavigate(route)
+            },
+            mine = true,
+        )
+    }
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -160,6 +178,21 @@ fun ProfileScreen(
                             )
                         }
                     }
+                }
+                val photoContainer = MaterialTheme.colorScheme.surface
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AnpContainerDefaults.containerShape(),
+                    colors = CardDefaults.cardColors(containerColor = photoContainer),
+                    border = AnpContainerDefaults.borderStroke(photoContainer),
+                ) {
+                    ProfileToolItem(
+                        icon = Icons.Default.AddAPhoto,
+                        title = stringResource(R.string.drivers_photo_entry),
+                        subtitle = stringResource(R.string.drivers_photo_entry_hint),
+                        onClick = { showDriverPhoto = true },
+                        modifier = Modifier.testTag(PROFILE_DRIVER_PHOTO_TAG),
+                    )
                 }
             } else {
                 val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -365,6 +398,7 @@ fun ProfileScreen(
 }
 
 const val PROFILE_TOOL_PRIVACY_TEST_TAG = "profile_tool_privacy"
+const val PROFILE_DRIVER_PHOTO_TAG = "profile-driver-photo"
 
 @Composable
 private fun ProfileSkeleton() {

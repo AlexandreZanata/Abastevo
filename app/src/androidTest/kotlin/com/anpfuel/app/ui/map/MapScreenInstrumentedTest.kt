@@ -225,18 +225,23 @@ class MapScreenInstrumentedTest {
         }
         compose.waitForIdle()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        // B-BR-MAP-PANEL-01: a charging-only station opens the shared station panel.
+        compose.onNodeWithTag("map-fuel-panel").assertIsDisplayed()
+        compose.onNodeWithTag("map-sheet-expand").performClick()
+        compose.onNodeWithTag("map-sheet-tab-source").performScrollTo().performClick()
         compose.onNodeWithTag("map-sheet-source-label")
             .assert(hasText(context.getString(R.string.charging_open_sources)))
         compose.onNodeWithText(
             context.getString(R.string.map_sheet_source_label, context.getString(R.string.map_source_anp)),
         ).assertDoesNotExist()
+        compose.onNodeWithTag("map-sheet-tab-prices").performScrollTo().performClick()
         // In ANP mode, charging shows anp-no-tariff message and "Show Community" button.
         compose.onNodeWithTag("map-sheet-switch-community").assertIsDisplayed()
         compose.onNodeWithTag("map-sheet-switch-community").performClick()
         compose.waitUntil(5_000) { sheetVm.ui.value.price?.source == MapPriceSource.COMMUNITY }
         compose.waitForIdle()
-        compose.onNodeWithText("CCS2").assertIsDisplayed()
-        compose.onNodeWithTag("map-sheet-price").assert(hasText("2.45 / kWh")).assertIsDisplayed()
+        compose.onNodeWithText("CCS2", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("map-sheet-price", true).assert(hasText("2.45 / kWh")).assertIsDisplayed()
 
         // Clicking top ANP chip switches back to ANP and shows Show Community button again.
         compose.onNodeWithTag("map-sheet-source-anp").performClick()
@@ -247,11 +252,11 @@ class MapScreenInstrumentedTest {
         compose.onNodeWithTag("map-sheet-source-community").performClick()
         compose.waitUntil(5_000) { sheetVm.ui.value.price?.source == MapPriceSource.COMMUNITY }
         compose.waitForIdle()
-        compose.onNodeWithText("CCS2").assertIsDisplayed()
-        compose.onNodeWithTag("map-sheet-price").assert(hasText("2.45 / kWh")).assertIsDisplayed()
+        compose.onNodeWithText("CCS2", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("map-sheet-price", true).assert(hasText("2.45 / kWh")).assertIsDisplayed()
 
         // Clicking Report on a charging-only station passes CHARGING (not GASOLINE_REGULAR).
-        compose.onNodeWithTag("map-sheet-report").performScrollTo().performClick()
+        compose.onNodeWithTag("map-sheet-report").assertIsDisplayed().performClick()
         compose.waitForIdle()
         org.junit.Assert.assertEquals("CHARGING", reportedProduct)
     }
@@ -720,9 +725,9 @@ class MapScreenInstrumentedTest {
         compose.onNodeWithText("Posto Beta", substring = true).performClick()
         compose.waitUntil(5_000) { sheetVm.ui.value.marker?.uuid == bId }
         compose.onNodeWithText("Posto Beta").assertIsDisplayed()
-        compose.onNodeWithTag("map-focused-pin").assertIsDisplayed()
+        // B-BR-MAP-FOCUS-01: a drag keeps the focused station and its panel.
         compose.runOnIdle { discoveryVm.onMapInteraction() }
-        compose.onNodeWithTag("map-focused-pin").assertDoesNotExist()
+        compose.runOnIdle { org.junit.Assert.assertEquals(bId, discoveryVm.ui.value.selectedUuid) }
         compose.onNodeWithTag("map-cluster-chooser").assertDoesNotExist()
         compose.onNodeWithTag("map-fuel-panel").assertIsDisplayed()
         compose.runOnIdle { back.onBackPressed() }
@@ -760,7 +765,7 @@ class MapScreenInstrumentedTest {
         compose.onNodeWithText("Posto Sem Coordenada", substring = true).performClick()
         compose.waitUntil(5_000) { sheetVm.ui.value.marker?.uuid == unpinnedId }
         compose.onNodeWithTag("map-sheet-route-unavailable").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("map-sheet-profile").performScrollTo().performClick()
+        compose.onNodeWithTag("map-sheet-profile").assertIsDisplayed().performClick()
         compose.waitForIdle()
         org.junit.Assert.assertEquals(unpinnedId, openedProfileUuid)
     }

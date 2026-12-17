@@ -28,4 +28,15 @@
     <string name="drivers_report_gone">この写真は現在利用できません。</string>
     <string name="drivers_report_limit">24時間以内の報告件数が上限の10件に達しました。しばらくしてからもう一度お試しください。</string>
     <string name="drivers_photo_removed">この画像はモデレーターによりプロフィールから削除されたため、再公開できません。別の写真を選択してください。</string>
+    <string name="drivers_crop">写真を切り抜く</string>
+    <string name="drivers_crop_hint">ドラッグとズームで写真を調整してください。公開されるのは正方形の部分だけです。円はランキングでの表示を示します。</string>
+    <string name="drivers_crop_area">写真の切り抜き範囲</string>
+    <string name="drivers_crop_zoom">ズーム</string>
+    <string name="drivers_crop_rotate">回転</string>
+    <string name="drivers_crop_reset">リセット</string>
+    <string name="drivers_crop_use">この範囲を使う</string>
+    <string name="drivers_photo_entry">公開プロフィールの写真</string>
+    <string name="drivers_photo_entry_hint">投稿者ランキングでニックネームとともに表示されます</string>
+    <string name="drivers_photo_entry_account">投稿者ランキングでニックネームとともに表示されます。公開名とは結び付きません。</string>
+    <string name="drivers_photo_change">写真を変更</string>
 </resources>

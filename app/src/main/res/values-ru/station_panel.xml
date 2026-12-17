@@ -7,8 +7,9 @@
     <string name="station_straight_line">%1$d м по прямой</string>
     <string name="station_past_survey">Прошлый опрос</string>
     <string name="station_date_unknown">Дата неизвестна</string>
-    <string name="station_more_prices">Другие виды топлива</string>
     <string name="station_no_other_prices">В этом источнике нет других цен.</string>
     <string name="station_details">Детали</string>
-    <string name="station_less">Свернуть</string>
+    <string name="station_tab_prices">Цены</string>
+    <string name="station_tab_place">Место</string>
+    <string name="station_tab_source">Источник</string>
 </resources>

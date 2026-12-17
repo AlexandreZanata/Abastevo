@@ -4,34 +4,52 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Rotate90DegreesCw
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -44,22 +62,29 @@ import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverPhoto
+import com.anpfuel.domain.community.DriverPhotoCrop
 import com.anpfuel.domain.community.DriverPhotoReason
 import com.anpfuel.domain.community.DriverPhotoReport
 import com.anpfuel.domain.community.DriverProfile
 import com.anpfuel.domain.community.FeedCity
 import java.text.NumberFormat
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 
+/**
+ * The contributor ranking, or with [mine] only My public profile (B-BR-DRIVER-PHOTO-05), as opened
+ * from Profile and Manage account.
+ */
 @Composable
 internal fun CommunityDriversDialog(
     city: FeedCity?,
     onClose: () -> Unit,
     onNavigate: (String) -> Unit,
+    mine: Boolean = false,
     viewModel: CommunityDriversViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(city) { viewModel.open(city) }
+    LaunchedEffect(city, mine) { if (mine) viewModel.openMine() else viewModel.open(city) }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { viewModel.picked(it) }
     val pick = {
         viewModel.beginPick()
@@ -81,6 +106,7 @@ internal fun CommunityDriversDialog(
             DriverPage.RANKING -> R.string.drivers_ranking
             DriverPage.PROFILE -> R.string.drivers_public
             DriverPage.MINE -> R.string.drivers_mine
+            DriverPage.CROP -> R.string.drivers_crop
             DriverPage.PREVIEW -> R.string.drivers_preview
             DriverPage.REMOVE -> R.string.drivers_remove
             DriverPage.REPORT -> R.string.drivers_report
@@ -105,7 +131,9 @@ internal fun CommunityDriversDialog(
                     )
                 }
                 HorizontalDivider()
-                key(state.page) {
+                if (state.page == DriverPage.CROP) {
+                    CropPhoto(state, viewModel)
+                } else key(state.page) {
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
@@ -285,6 +313,81 @@ private fun Avatar(driver: DriverProfile, thumbnail: Boolean, viewModel: Communi
         Image(it.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop)
     } ?: Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         Icon(Icons.Default.Person, null, Modifier.size(size / 2), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}
+
+/** B-BR-DRIVER-PHOTO-05: frame a square before the preview. Only that square is encoded. */
+@Composable
+private fun CropPhoto(state: DriversState, viewModel: CommunityDriversViewModel) {
+    val source = state.source ?: return
+    val image = remember(source) { source.bitmap.asImageBitmap() }
+    val frame by rememberUpdatedState(state.crop)
+    val area = stringResource(R.string.drivers_crop_area)
+    val maxZoom = DriverPhotoCrop.maxZoom(source.width, source.height)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.drivers_crop_hint))
+        Canvas(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clipToBounds()
+                .semantics { contentDescription = area }
+                .pointerInput(source) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        viewModel.crop(
+                            frame.zoomed(zoom, source.width, source.height)
+                                .dragged(pan.x, pan.y, source.width, source.height, size.width.toFloat()),
+                        )
+                    }
+                },
+        ) {
+            // The same square the encoder reads, so the screen shows exactly what is published.
+            val square = frame.pixels(source.width, source.height)
+            drawImage(
+                image,
+                srcOffset = IntOffset(square.left, square.top),
+                srcSize = IntSize(square.side, square.side),
+                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                filterQuality = FilterQuality.Medium,
+            )
+            val avatar = Path().apply { addOval(Rect(Offset.Zero, size)) }
+            clipPath(avatar, ClipOp.Difference) { drawRect(Color.Black.copy(alpha = 0.45f)) }
+            drawCircle(Color.White, radius = size.minDimension / 2f - 1.dp.toPx(), style = Stroke(width = 2.dp.toPx()))
+        }
+        if (maxZoom > 1f) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.drivers_crop_zoom), style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = frame.zoom.coerceAtMost(maxZoom),
+                    onValueChange = { viewModel.crop(frame.zoomTo(it, source.width, source.height)) },
+                    valueRange = 1f..maxZoom,
+                    enabled = !state.busy,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = viewModel::rotate, enabled = !state.busy, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Rotate90DegreesCw, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.drivers_crop_rotate))
+            }
+            OutlinedButton(onClick = viewModel::resetCrop, enabled = !state.busy, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.drivers_crop_reset))
+            }
+        }
+        if (state.issue == DriverIssue.IMAGE) PhotoFailure()
+        if (state.busy) CircularProgressIndicator()
+        Button(onClick = viewModel::useCrop, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.drivers_crop_use))
+        }
+        OutlinedButton(onClick = { viewModel.back() }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.action_cancel))
+        }
     }
 }
 

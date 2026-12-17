@@ -488,7 +488,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/components/StationPriceRow.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationDetailSheet.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationPageScreen.kt"
           ],
@@ -510,7 +510,6 @@
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
@@ -548,7 +547,6 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationArtworkHeader.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stationprofile/StationProfileScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/ServerStationDetailSheet.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationArtworkHeader.kt",
@@ -626,7 +624,6 @@
           ],
           "extraSources": [],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationPageScreen.kt"
           ],
           "context": {
@@ -820,7 +817,8 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunityScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingExploreScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
             "city": "sorriso-mt"
@@ -834,17 +832,16 @@
             "station_directions",
             "station_details",
             "map_sheet_report",
-            "station_more_prices",
+            "station_tab_prices",
             "station_straight_line"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/FuelStationPanel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/FuelStationPanel.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
             "city": "sorriso-mt"
@@ -859,11 +856,10 @@
             "map25_favorite_add"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/FuelStationPanel.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/FuelStationPanel.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
             "city": "sorriso-mt"
@@ -934,12 +930,12 @@
             "charging_open_sources"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingExploreScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
             "city": "sorriso-mt"
@@ -1105,7 +1101,6 @@
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomSheet.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"

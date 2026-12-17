@@ -1178,7 +1178,6 @@
     <string name="map_sheet_profile">查看详情</string>
     <string name="map_sheet_report">上报价格</string>
     <string name="map_sheet_charge_report">提供信息</string>
-    <string name="map_sheet_price_source">价格来源</string>
     <string name="map_sheet_observed_on">上报日期：%1$s</string>
     <string name="map_sheet_condition_cash">现金支付</string>
     <string name="map_sheet_condition_loyalty">会员优惠</string>

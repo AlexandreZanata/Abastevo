@@ -28,4 +28,15 @@
     <string name="drivers_report_gone">This photo is no longer available.</string>
     <string name="drivers_report_limit">You reached the limit of 10 reports in 24 hours. Try again later.</string>
     <string name="drivers_photo_removed">Moderation removed this image from your profile, so it cannot be published again. Choose another photo.</string>
+    <string name="drivers_crop">Crop photo</string>
+    <string name="drivers_crop_hint">Drag and zoom to frame your photo. Only the square is published; the circle shows how it looks in the ranking.</string>
+    <string name="drivers_crop_area">Photo crop area</string>
+    <string name="drivers_crop_zoom">Zoom</string>
+    <string name="drivers_crop_rotate">Rotate</string>
+    <string name="drivers_crop_reset">Reset</string>
+    <string name="drivers_crop_use">Use crop</string>
+    <string name="drivers_photo_entry">Public profile photo</string>
+    <string name="drivers_photo_entry_hint">Shown with your alias in the contributor ranking</string>
+    <string name="drivers_photo_entry_account">Shown with your alias in the contributor ranking, not with your public name.</string>
+    <string name="drivers_photo_change">Change photo</string>
 </resources>

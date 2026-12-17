@@ -7,8 +7,9 @@
     <string name="station_straight_line">%1$d m en línea recta</string>
     <string name="station_past_survey">Estudio anterior</string>
     <string name="station_date_unknown">Fecha desconocida</string>
-    <string name="station_more_prices">Otros combustibles</string>
     <string name="station_no_other_prices">No hay otros precios en esta fuente.</string>
     <string name="station_details">Detalles</string>
-    <string name="station_less">Menos</string>
+    <string name="station_tab_prices">Precios</string>
+    <string name="station_tab_place">Ubicación</string>
+    <string name="station_tab_source">Fuente</string>
 </resources>

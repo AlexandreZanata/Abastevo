@@ -119,6 +119,39 @@ estimates of what the pump charges today.
 - Co-located services expose both service types without duplicate selectable
   pins or duplicated prices.
 
+### B-BR-MAP-FOCUS-01 — Focused station
+
+- A tapped fuel or charging station becomes the focused station. The map
+  draws it as one green disc with a white border and its white pump or plug,
+  in place of its regular pin, never stacked on it.
+- The focus stays through map drags, zooms, background taps and station
+  reloads, even when the station leaves the loaded area. It moves only when
+  the user taps another station or picks one from a list, and ends only when
+  the panel is closed (close button, Back or swipe down).
+- While the focused station is centered, the exact sheet price appears above
+  it. A station without a usable price keeps the same focus with no price.
+
+### B-BR-MAP-PANEL-01 — One station panel
+
+- Fuel, charging and combined stations open the same non-modal panel at the
+  bottom of the map. Collapsed, it shows the name, brand or kind, distance, the
+  current price and the Details and Directions actions.
+- Expanded, the details sit in three tabs: Prices (source switch and every
+  product with its price, condition and date), Location (address, legal name,
+  distance, location quality and the nearby list) and Source (origin, date,
+  cached state, open-source note for chargers and the ANP link).
+- Registry names, brands and addresses that arrive in capitals are shown in
+  title case: connectors (da, de, do, e…) in lower case, and acronyms, state
+  codes, Roman numerals and letters next to digits kept as given. Text with
+  any lower-case letter is shown unchanged. The address splits at its dash
+  into a street line and a muted locality line.
+- The price sits in one outlined block: product and source, then the price
+  with its unit, then condition and date. Without a price the same block shows
+  an info icon with the reason, so both states keep one alignment.
+- A fixed bar keeps Report price, the station profile and Directions visible in
+  every tab. Charging keeps B-BR-MAP-04: ANP never shows an invented tariff and
+  offers the switch to Community.
+
 ### B-BR-MAP-06 — Clocks and status
 
 - Geometry, price, community reports and any future live status have separate
