@@ -63,6 +63,15 @@ pixels per side. Only the pixels inside the square are encoded; the rest of the
 selection never leaves the device. The preview shows that exact square, and
 B-BR-DRIVER-PHOTO-01 still governs publication.
 
+B-BR-DRIVER-PHOTO-06. A published photo stays available until its owner
+replaces or removes it, moderation removes it or the account is deleted. No
+storage lifecycle expires `driver-photos/` objects; only the cleanup pass of
+B-BR-DRIVER-PHOTO-01 deletes them. On the owned VPS the private bucket lives in
+the singleton storage Service, and the API always relays signed requests for it
+through its own HTTPS origin while that Service is configured. The one-day
+expiry of that bucket applies only to the evidence (`q/`, `f/`), organization
+(`org/`) and training (`training/`) namespaces.
+
 BUC-DRIVER-PHOTO-REPORT. From another driver's public profile with a photo, a
 signed account chooses Report photo, picks a reason and sees that the report
 was received. A signed-out reader is sent to sign in, and the report never

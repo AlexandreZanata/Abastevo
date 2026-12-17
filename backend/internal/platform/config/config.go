@@ -749,6 +749,17 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	return cfg, nil
 }
 
+// PrivateStorageRelay reports whether the API relays signed requests for the
+// owned private bucket through its own HTTPS origin. The owned singleton
+// storage Service keeps it on for good (B-BR-DRIVER-PHOTO-06); the loopback
+// sidecar only during a bounded preview. Production never relays.
+func (c Config) PrivateStorageRelay() bool {
+	if c.Env == EnvProduction || c.R2 == nil || c.R2.Bucket != "abastevo-dev-photos" {
+		return false
+	}
+	return c.DevelopmentStorageService || !c.DevelopmentPhotoPreviewUntil.IsZero()
+}
+
 // loadAdmin validates the optional administrative surface. A malformed hash,
 // origin or CIDR fails startup by variable name only; no value is echoed. No
 // hash keeps the routes unmounted (ADM-01).

@@ -6,6 +6,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
+	"github.com/go-chi/chi/v5"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -43,6 +44,40 @@ func TestPrivateStagingTransferPreservesMaximumAndNarrowScope(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-DRIVER-PHOTO-06: the owned storage Service relays evidence uploads
+// without a preview deadline, with the same evidence cap.
+func TestOwnedStorageServiceKeepsTheEvidenceUploadCap(t *testing.T) {
+	cfg := previewBodyConfig()
+	cfg.DevelopmentPhotoPreviewUntil = time.Time{}
+	cfg.DevelopmentStorageService = true
+	if got := requestBodyLimit(cfg)(httptest.NewRequest("PUT", "/abastevo-dev-photos/q/x", nil)); got == 1<<20 {
+		t.Fatal("owned storage service lost the evidence upload cap")
+	}
+	if got := requestBodyLimit(cfg)(httptest.NewRequest("PUT", "/abastevo-dev-photos/driver-photos/x.jpg", nil)); got != 1<<20 {
+		t.Fatal("driver photos must keep the default cap")
+	}
+}
+
+func TestOwnedStorageRelayIsMountedOnlyWhenConfigured(t *testing.T) {
+	for name, tc := range map[string]struct {
+		cfg  config.Config
+		want int
+	}{
+		"owned service": {config.Config{Env: config.EnvStaging, DevelopmentStorageService: true, R2: &config.R2Config{Bucket: "abastevo-dev-photos"}}, http.StatusForbidden},
+		"off":           {config.Config{Env: config.EnvStaging, R2: &config.R2Config{Bucket: "abastevo-dev-photos"}}, http.StatusNotFound},
+	} {
+		router := chi.NewRouter()
+		mountPrivateStorageRelay(router, tc.cfg)
+		rec := httptest.NewRecorder()
+		// Unsigned requests never reach storage; a mounted relay refuses them.
+		router.ServeHTTP(rec, httptest.NewRequest("GET", "/abastevo-dev-photos/driver-photos/x.jpg", nil))
+		if rec.Code != tc.want {
+			t.Fatalf("%s: status %d, want %d", name, rec.Code, tc.want)
+		}
+	}
+}
+
 func TestStagingMaximumAndOverLimitOnRealHTTPStreams(t *testing.T) {
 	cfg := previewBodyConfig()
 	log, err := telemetry.New(io.Discard, "info", telemetry.RoleAPI)
