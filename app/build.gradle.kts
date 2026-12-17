@@ -217,6 +217,16 @@ android {
         noCompress += listOf("txt", "bin", "html", "png", "json", "mwm", "ttf", "sdf", "ui", "config", "csv", "spv", "obj")
     }
 
+    // B-BR-LOCALE-01: Settings switches among all eight languages without
+    // changing the system language. A per-language split would install only
+    // the device language from Play, so every language stays in the base APK.
+    // Guarded by scripts/android/locale_contract.py and play_bundle.py.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     packaging {
         resources {
             excludes += setOf(

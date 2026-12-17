@@ -10,6 +10,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from artifact import LICENSE_FILES
+from locale_contract import verify_bundle_languages
 
 MAX_AAB_BYTES = 500 * 1024 * 1024
 PRIVATE_MATERIAL_RE = re.compile(r'(?i)(\.p12$|\.jks$|signing\.properties$|credentials\.json$)')
@@ -29,7 +30,7 @@ def verify_aab_signature(aab: Path) -> None:
 
 
 def verify_aab(aab: Path, version: dict) -> list[str]:
-    """Validate Play Store bundle identity, signature, native engine, licenses and hygiene."""
+    """Validate Play Store bundle identity, signature, native engine, licenses, languages and hygiene."""
     if not aab.is_file() or not 0 < aab.stat().st_size <= MAX_AAB_BYTES:
         raise ValueError('release AAB missing or exceeds 500 MiB Play Store limit')
     verify_aab_signature(aab)
@@ -58,6 +59,10 @@ def verify_aab(aab: Path, version: dict) -> list[str]:
                 raise ValueError(f'AAB license bundle mismatch: {name}')
         if any(PRIVATE_MATERIAL_RE.search(name) for name in names):
             raise ValueError('private signing material found inside AAB')
+        if 'BundleConfig.pb' not in names:
+            raise ValueError('AAB BundleConfig.pb missing')
+        # B-BR-LOCALE-01: the in-app language picker needs every language on the phone.
+        verify_bundle_languages(archive.read('BundleConfig.pb'))
     return sorted(abis)
 
 

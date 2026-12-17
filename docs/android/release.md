@@ -107,6 +107,31 @@ publishes signed Android App Bundles (`.aab`) for the live Google Play listing
   - `PLAY_UPLOAD_KEY_PASSWORD`
   - `PLAY_SERVICE_ACCOUNT_JSON`
 - **Verification & upload:** `scripts/android/play_bundle.py` verifies `jarsigner` signature,
-  `com.abastevo` manifest identity, native map engine ABIs, bundled licenses, and hygiene before
+  `com.abastevo` manifest identity, native map engine ABIs, bundled licenses, the language
+  contract below, and hygiene before
   uploading `app-release.aab` + `mapping.txt` to Google Play (`production` on `main`, or selectable
   track via `scripts/publish-play-release.sh --publish --track <track>`).
+
+## B-BR-LOCALE-01: every in-app language reaches the phone
+
+Settings › Language switches the app among its eight languages without
+changing the system language. Google Play installs an App Bundle as
+per-language splits by default, so a phone in English received only the
+English strings and every other flag fell back to English (found on Play
+3.1.60). The app therefore keeps all languages in the base APK
+(`android { bundle { language { enableSplit = false } } }` in
+`app/build.gradle.kts`). The string resources add well under 1 MB.
+
+Three checks keep the contract:
+
+- quick-verify runs `scripts/android/test_locale_contract.py`. It fails when
+  the Gradle rule disappears or a flag in `SupportedLocale.kt` has no
+  `values-*/strings.xml`.
+- `play_bundle.py` reads the signed AAB's `BundleConfig.pb` and refuses the
+  upload when Play would split languages.
+- The instrumented `AppLanguageContractTest` resolves each flag's own
+  strings through `AppLocaleApplier`.
+
+To check a bundle by hand, build APKs for an English device with bundletool
+(`build-apks --device-spec` with `"supportedLocales":["en-US"]`). Language
+resources must stay in `base-master.apk`, with no `base-en.apk` split.

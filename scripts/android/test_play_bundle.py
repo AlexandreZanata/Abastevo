@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 import play_bundle
+from test_locale_contract import bundle_config
 
 VERSION = {
     'schema': 1,
@@ -37,6 +38,8 @@ class PlayBundleRules(unittest.TestCase):
                     archive.writestr(f'base/assets/licenses/{name}', Path(source).read_bytes())
             if missing == 'private':
                 archive.writestr('base/assets/upload.jks', b'fixture')
+            if missing != 'bundle-config':
+                archive.writestr('BundleConfig.pb', bundle_config(language_split=missing == 'language'))
         return aab
 
     def test_valid_signed_com_abastevo_aab_passes(self):
@@ -68,6 +71,17 @@ class PlayBundleRules(unittest.TestCase):
                 for defect in ('manifest', 'engine', 'Abastevo-LICENSE.txt', 'private'):
                     bad = self.build_aab(root, missing=defect)
                     with self.assertRaises(ValueError):
+                        play_bundle.verify_aab(bad, VERSION)
+
+    def test_language_split_bundle_fails_before_upload(self):
+        # B-BR-LOCALE-01: Play would install only the device language.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ok = CompletedProcess([], 0, 'jar verified.\n', '')
+            with patch('subprocess.run', return_value=ok):
+                for defect in ('language', 'bundle-config'):
+                    bad = self.build_aab(root, missing=defect)
+                    with self.assertRaisesRegex(ValueError, 'BundleConfig|languages'):
                         play_bundle.verify_aab(bad, VERSION)
 
 
