@@ -1,8 +1,12 @@
 package com.anpfuel.maps.engine
 
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.sqrt
+import kotlin.math.tan
 
 enum class MapStationLocationQuality(internal val rank: Int) {
     UNKNOWN(1),
@@ -227,54 +231,121 @@ internal fun isOwnedOverlayCategory(name: String): Boolean {
 }
 
 /**
+ * One placemark of the station overlay. [kml] is its whole text, so a change of
+ * label, symbol or place makes it a different pin; [name] is what the engine
+ * reports back for it.
+ */
+internal data class OverlayPin(val kml: String, val name: String, val latitude: Double, val longitude: Double)
+
+/**
  * [hiddenUuid] is the focused station: its highlight replaces the regular pin
  * (B-BR-MAP-FOCUS-01). A square pin under a round highlight always showed its
  * corners, so the two are never stacked.
  */
+internal fun overlayPins(clusters: List<MapOverlayCluster>, hiddenUuid: String? = null): List<OverlayPin> =
+    clusters.mapNotNull { cluster ->
+        val marker = cluster.markers.singleOrNull()
+        when {
+            marker == null -> OverlayPin(
+                buildString {
+                    appendPlacemark(
+                        name = cluster.count.toString(),
+                        description = "${cluster.count} stations",
+                        latitude = cluster.latitude,
+                        longitude = cluster.longitude,
+                        style = "bluegray",
+                        icon = "Information",
+                    )
+                },
+                cluster.count.toString(),
+                cluster.latitude,
+                cluster.longitude,
+            )
+            marker.uuid == hiddenUuid -> null
+            else -> OverlayPin(
+                buildString {
+                    appendPlacemark(
+                        name = escapeXml(marker.pinLabel()),
+                        description = describe(marker),
+                        latitude = marker.latitude,
+                        longitude = marker.longitude,
+                        style = when {
+                            marker.fuel && marker.charging -> "purple"
+                            marker.charging -> "teal"
+                            // Approximate tiers (anp-reported, address-point) stay visually distinct.
+                            marker.locationQuality.isApproximate -> "yellow"
+                            else -> "orange"
+                        },
+                        icon = when {
+                            marker.fuel && marker.charging -> "Gas"
+                            marker.charging -> "ChargingStation"
+                            else -> "Gas"
+                        },
+                        customImage = if (marker.charging && !marker.fuel) STATION_EV_SYMBOL else STATION_FUEL_SYMBOL,
+                    )
+                },
+                marker.pinLabel(),
+                marker.latitude,
+                marker.longitude,
+            )
+        }
+    }
+
 internal fun buildOverlayKml(
     clusters: List<MapOverlayCluster>,
     categoryName: String = OVERLAY_CATEGORY_NAME,
     hiddenUuid: String? = null,
-): String = buildString {
+): String = overlayDocument(categoryName, overlayPins(clusters, hiddenUuid))
+
+internal fun overlayDocument(categoryName: String, pins: List<OverlayPin>): String = buildString {
     appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
     appendLine("""<kml xmlns="http://www.opengis.net/kml/2.2">""")
     appendLine("  <Document>")
     appendLine("    <name>${escapeXml(categoryName)}</name>")
-    for (cluster in clusters) {
-        val marker = cluster.markers.singleOrNull()
-        if (marker == null) {
-            appendPlacemark(
-                name = cluster.count.toString(),
-                description = "${cluster.count} stations",
-                latitude = cluster.latitude,
-                longitude = cluster.longitude,
-                style = "bluegray",
-                icon = "Information",
-            )
-        } else if (marker.uuid != hiddenUuid) {
-            appendPlacemark(
-                name = escapeXml(marker.pinLabel()),
-                description = describe(marker),
-                latitude = marker.latitude,
-                longitude = marker.longitude,
-                style = when {
-                    marker.fuel && marker.charging -> "purple"
-                    marker.charging -> "teal"
-                    // Approximate tiers (anp-reported, address-point) stay visually distinct.
-                    marker.locationQuality.isApproximate -> "yellow"
-                    else -> "orange"
-                },
-                icon = when {
-                    marker.fuel && marker.charging -> "Gas"
-                    marker.charging -> "ChargingStation"
-                    else -> "Gas"
-                },
-                customImage = if (marker.charging && !marker.fuel) STATION_EV_SYMBOL else STATION_FUEL_SYMBOL,
-            )
-        }
-    }
+    pins.forEach { append(it.kml) }
     appendLine("  </Document>")
     appendLine("</kml>")
+}
+
+/** What one overlay refresh changes on the map. */
+internal data class OverlayDelta(val remove: List<String>, val add: List<OverlayPin>)
+
+/**
+ * B-BR-MAP-OVERLAY-01: the engine animates every pin it creates, so a refresh
+ * deletes only pins that left and creates only pins that arrived. Pins in both
+ * lists stay untouched; the layer is never redrawn as a whole.
+ */
+internal fun overlayDelta(shown: Set<String>, desired: List<OverlayPin>): OverlayDelta {
+    val wanted = desired.distinctBy { it.kml }
+    val keys = wanted.mapTo(HashSet()) { it.kml }
+    return OverlayDelta(shown.filter { it !in keys }, wanted.filter { it.kml !in shown })
+}
+
+/** A bookmark the engine created from an overlay import, in its own coordinates. */
+internal data class ImportedOverlayPin(val id: Long, val name: String, val mercatorX: Double, val mercatorY: Double)
+
+/** CoMaps mercator Y, in degrees, for [latitude]. */
+internal fun mercatorY(latitude: Double): Double {
+    val clamped = latitude.coerceIn(-86.0, 86.0)
+    return Math.toDegrees(ln(tan(PI / 4 + Math.toRadians(clamped) / 2)))
+}
+
+/**
+ * Pairs imported bookmarks with their pins by name, then by the nearest place.
+ * Import order is not trusted. Null when the two sets do not correspond.
+ */
+internal fun matchImportedPins(pins: List<OverlayPin>, imported: List<ImportedOverlayPin>): Map<String, Long>? {
+    if (pins.size != imported.size) return null
+    val byName = imported.groupBy { it.name }.mapValues { it.value.toMutableList() }
+    val matched = HashMap<String, Long>(pins.size)
+    for (pin in pins) {
+        val candidates = byName[pin.name] ?: return null
+        val y = mercatorY(pin.latitude)
+        val best = candidates.minByOrNull { (it.mercatorX - pin.longitude).pow(2) + (it.mercatorY - y).pow(2) } ?: return null
+        candidates.remove(best)
+        matched[pin.kml] = best.id
+    }
+    return matched
 }
 
 private class MutableCluster(val anchor: MapOverlayMarker) {

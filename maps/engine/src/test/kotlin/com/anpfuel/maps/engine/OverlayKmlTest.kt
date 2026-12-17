@@ -378,6 +378,40 @@ class OverlayKmlTest {
         assertEquals(MapOverlaySelection.Station(focus.uuid), overlaySelectionFor(-25.5, -49.5, clusters, focus))
     }
 
+    @Test
+    fun `a focus change touches only the two stations and an identical refresh touches none`() {
+        // B-BR-MAP-OVERLAY-01: every pin the engine recreates plays its
+        // creation animation, so redrawing the whole layer flashes the map.
+        val a = marker("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title = "Posto A", quality = MapStationLocationQuality.REVIEWED)
+        val b = marker("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title = "Posto B", latitude = -25.60, longitude = -49.40, quality = MapStationLocationQuality.REVIEWED)
+        val c = marker("cccccccc-cccc-4ccc-8ccc-cccccccccccc", title = "Posto C", latitude = -25.70, longitude = -49.50, quality = MapStationLocationQuality.REVIEWED)
+        val focusedA = overlayPins(prepareOverlay(listOf(a, b, c), generation = 1).clusters, hiddenUuid = a.uuid)
+        val shown = focusedA.map { it.kml }.toSet()
+
+        val focusB = overlayDelta(shown, overlayPins(prepareOverlay(listOf(a, b, c), generation = 2).clusters, hiddenUuid = b.uuid))
+        assertEquals(listOf("Posto B"), focusB.remove.map { pin -> focusedA.single { it.kml == pin }.name })
+        assertEquals(listOf("Posto A"), focusB.add.map { it.name })
+
+        val refresh = overlayDelta(shown, overlayPins(prepareOverlay(listOf(c, b, a), generation = 3).clusters, hiddenUuid = a.uuid))
+        assertTrue(refresh.remove.isEmpty() && refresh.add.isEmpty())
+        assertEquals(buildOverlayKml(prepareOverlay(listOf(a, b, c)).clusters, "x"), overlayDocument("x", overlayPins(prepareOverlay(listOf(a, b, c)).clusters)))
+    }
+
+    @Test
+    fun `imported pins are matched by name and place, never by import order`() {
+        val one = OverlayPin("k1", "2", -25.0, -49.0)
+        val two = OverlayPin("k2", "2", -26.0, -50.0)
+        val named = OverlayPin("k3", "Posto", -27.0, -51.0)
+        val imported = listOf(
+            ImportedOverlayPin(30, "Posto", -51.0, mercatorY(-27.0)),
+            ImportedOverlayPin(20, "2", -50.0, mercatorY(-26.0)),
+            ImportedOverlayPin(10, "2", -49.0, mercatorY(-25.0)),
+        )
+        assertEquals(mapOf("k1" to 10L, "k2" to 20L, "k3" to 30L), matchImportedPins(listOf(one, two, named), imported))
+        assertNull(matchImportedPins(listOf(one, two), imported))
+        assertNull(matchImportedPins(listOf(one, two, named), imported.map { if (it.id == 30L) it.copy(name = "Outro") else it }))
+    }
+
     private fun marker(
         uuid: String,
         latitude: Double = -25.42,

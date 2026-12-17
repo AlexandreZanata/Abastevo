@@ -131,6 +131,20 @@ estimates of what the pump charges today.
 - While the focused station is centered, the exact sheet price appears above
   it. A station without a usable price keeps the same focus with no price.
 
+### B-BR-MAP-OVERLAY-01 — No redraw flash
+
+- The engine plays a pop-in animation for every pin it creates, so the map
+  never recreates pins that stay. Each overlay refresh removes only the pins
+  that left and creates only the pins that arrived, in one owned category.
+- Focusing a station changes at most two pins: its regular pin leaves and the
+  previously focused one returns. A refresh with the same stations changes
+  nothing. Refreshes are applied one at a time; the newest waits for the one
+  in flight.
+- Imported pins are matched to their stations by name and place, never by
+  import order. If they do not match, the layer is rebuilt once from scratch.
+- Tests: `OverlayKmlTest` (the two-pin focus change, the no-op refresh and the
+  matching rules).
+
 ### B-BR-MAP-PANEL-01 — One station panel
 
 - Fuel, charging and combined stations open the same non-modal panel at the
