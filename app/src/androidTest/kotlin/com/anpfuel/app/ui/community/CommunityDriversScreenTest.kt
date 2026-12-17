@@ -159,7 +159,7 @@ class CommunityDriversScreenTest {
     @Test
     fun reportAnotherDriversPhotoAfterChoosingAReason() {
         render()
-        compose.onNodeWithText(directory.first.alias).performClick()
+        compose.onNodeWithText(directory.first.shownName).performClick()
         click(R.string.drivers_report)
         capture("report")
         compose.onNode(label(R.string.safety_report_send)).performScrollTo().assertIsNotEnabled()
