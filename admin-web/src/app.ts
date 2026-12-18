@@ -22,6 +22,7 @@ import {
   type SnapshotContributor,
   type StaffAssignment,
 } from './api.js';
+import { USAGE_PATH, UsageView } from './usage.js';
 import { SupportDesk, SupportFormatError, type SupportState } from './support.js';
 import {
   defaultEndDate,
@@ -72,6 +73,7 @@ const api = new AdminApi(sameOriginFetch, () => {
 });
 
 const support = new SupportDesk(api, renderSupport, () => crypto.randomUUID());
+const usageView = new UsageView(api);
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -136,7 +138,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -179,6 +181,11 @@ function route(): void {
   }
   if (api.hasSession() && path === SUPPORT_PATH) {
     showAuthed('view-support');
+    return;
+  }
+  if (api.hasSession() && path === USAGE_PATH) {
+    showAuthed('view-usage');
+    void usageView.load();
     return;
   }
   if (api.hasSession() && (path === ACCOUNTS_PATH || path === CONTRIBUTORS_PATH || path === FORUM_PATH || path === AUDIT_PATH)) {

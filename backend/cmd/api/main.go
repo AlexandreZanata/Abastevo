@@ -115,6 +115,9 @@ import (
 	subscriptionadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters"
 	subscriptionhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters/http"
 	subscriptiondomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
+	usageadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/adapters"
+	usagehttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/adapters/http"
+	usageapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/clientbudget"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -218,7 +221,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
-	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds))
+	// Usage funnel (B-BR-USAGE-01): the same template and status feed one
+	// daily counter per fixed step; its store is set once the pool exists.
+	usageRecorder := &usageapp.Recorder{Now: time.Now, OnError: func(error) {
+		logger.Warn(context.Background(), "usage.flush_failed", "usage counts kept for the next write")
+	}}
+	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
 	organizationTelemetry, err := orgapi.Observe(metricsReg)
 	if err != nil {
 		return err
@@ -246,6 +254,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// Scrape-time collectors (P08-T05): cheap readers evaluated per
 	// scrape; failures report NaN (unknown), never stale values.
 	rawPool := pool.Underlying()
+	usageStore := usageadapters.Store{Pool: rawPool}
+	usageRecorder.Store = usageStore
 	jobQueue := platformjobs.NewQueue(rawPool)
 	scrapeCtx := func() (context.Context, context.CancelFunc) {
 		return context.WithTimeout(context.Background(), 2*time.Second)
@@ -1119,6 +1129,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 		router.Group(func(g chi.Router) {
 			g.Use(adminSurface.AdminMiddleware()...)
+			usagehttp.AdminHandler{Service: &usageapp.Service{Store: usageStore, Now: time.Now}}.RegisterRoutes(g)
 			contributorAdmin.RegisterRoutes(g)
 			staffAdmin.RegisterRoutes(g)
 			if cfg.ForumEnabled {
@@ -1783,5 +1794,16 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			}
 		}()
 	}
-	return server.Run(ctx)
+	// The usage counts get their last write after the drain, before the
+	// deferred pool close.
+	usageCtx, stopUsage := context.WithCancel(context.Background())
+	usageDone := make(chan struct{})
+	go func() {
+		defer close(usageDone)
+		usageRecorder.Run(usageCtx, time.Minute)
+	}()
+	err = server.Run(ctx)
+	stopUsage()
+	<-usageDone
+	return err
 }

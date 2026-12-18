@@ -12,6 +12,7 @@ code and its tests are the final word on what ships today.
 - [Admin suite, tiers, contributors and staff roles](admin-tiers.md).
 - [Notifications: in-app inbox, account events and local alerts](notifications.md) and the future push [notification content](notification-content.md).
 - [Device location: city follow and station pre-selection](device-location.md).
+- [Usage funnel from server requests](usage-funnel.md): daily counts the owner reads in the admin panel.
 
 ## Stations and official data
 

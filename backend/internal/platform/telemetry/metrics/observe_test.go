@@ -54,3 +54,44 @@ func TestObserveCountsTemplateLabels(t *testing.T) {
 		t.Error("raw station ID leaked into labels")
 	}
 }
+
+func TestObserveHandsTheTemplateAndStatusToEachHook(t *testing.T) {
+	reg := NewRegistry()
+	reqs, _ := reg.Counter("http_requests_total", "h", "method", "route", "class")
+	secs, _ := reg.Counter("http_request_seconds_total", "h", "method", "route", "class")
+	type seen struct {
+		method, route string
+		status        int
+	}
+	var got []seen
+	r := chi.NewRouter()
+	r.Use(Observe(reg, reqs, secs, func(method, route string, status int) {
+		got = append(got, seen{method, route, status})
+	}))
+	r.Get("/v1/stations/{station_id}", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("{}"))
+	})
+	r.Post("/v1/premium/status", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+	for _, req := range []*http.Request{
+		httptest.NewRequest(http.MethodGet, "/v1/stations/45d0e8bc-01b1-441e-9b28-f8c16df7cb35", nil),
+		httptest.NewRequest(http.MethodPost, "/v1/premium/status", nil),
+		httptest.NewRequest(http.MethodGet, "/nope", nil),
+	} {
+		r.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	want := []seen{
+		{"GET", "/v1/stations/{station_id}", 200},
+		{"POST", "/v1/premium/status", 401},
+		{"GET", "unmatched", 404},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("hook calls = %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("call %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
