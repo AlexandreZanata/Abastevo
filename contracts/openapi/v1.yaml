@@ -11910,6 +11910,35 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/admin/usage:
+    get:
+      tags:
+      - admin
+      summary: Daily usage funnel
+      description: >-
+        B-BR-USAGE-04. Daily counts of the fixed request table (2xx answers
+        only) per Brasília day, newest first with every day of the window,
+        accounts created per day and the accounts whose paid production
+        subscription is valid now. Steps count requests, not people. No
+        identifier is stored or returned.
+      operationId: adminUsageReport
+      parameters:
+      - name: days
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 400, default: 30}
+      responses:
+        '200':
+          description: Usage report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUsageReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/admin/grants/{id}/revoke:
     post:
       tags:
@@ -47197,6 +47226,28 @@ components:
           oneOf:
           - $ref: '#/components/schemas/AdminGrant'
           - type: 'null'
+    AdminUsageReport:
+      type: object
+      additionalProperties: false
+      required: [time_zone, active_paid_accounts, days]
+      properties:
+        time_zone: {type: string, enum: [America/Sao_Paulo]}
+        active_paid_accounts: {type: integer, format: int64, minimum: 0}
+        days:
+          type: array
+          minItems: 1
+          maxItems: 400
+          items:
+            type: object
+            additionalProperties: false
+            required: [day, price_reads, premium_status_checks, premium_catalog_reads, purchase_verifications, accounts_created]
+            properties:
+              day: {type: string, format: date}
+              price_reads: {type: integer, format: int64, minimum: 0}
+              premium_status_checks: {type: integer, format: int64, minimum: 0}
+              premium_catalog_reads: {type: integer, format: int64, minimum: 0}
+              purchase_verifications: {type: integer, format: int64, minimum: 0}
+              accounts_created: {type: integer, format: int64, minimum: 0}
     AdminGrantList:
       type: object
       additionalProperties: false
