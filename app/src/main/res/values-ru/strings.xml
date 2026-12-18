@@ -1001,12 +1001,9 @@
     <string name="fuel_product_gasoline_premium_grade">Премиальный бензин</string>
 
     <!-- Community helpfulness and optional training consent -->
-    <string name="community_helpful_title">Был ли этот вклад полезен?</string>
     <string name="community_helpful_counts">%1$d полезно · %2$d не полезно</string>
-    <string name="community_helpful_choice">Ваш выбор: %1$s</string>
     <string name="community_helpful_helpful">Полезно</string>
     <string name="community_helpful_not_helpful">Не полезно</string>
-    <string name="community_helpful_remove">Удалить мой голос</string>
     <string name="community_helpful_voted">Голос сохранён. Спасибо за оценку.</string>
     <string name="community_helpful_replayed">Уже сохранено — дополнительный голос не учтён.</string>
     <string name="community_helpful_removed">Голос удалён.</string>

@@ -1001,12 +1001,9 @@
     <string name="fuel_product_gasoline_premium_grade">プレミアムガソリン</string>
 
     <!-- Community helpfulness and optional training consent -->
-    <string name="community_helpful_title">この投稿は役に立ちましたか？</string>
     <string name="community_helpful_counts">役に立った %1$d · 役に立たなかった %2$d</string>
-    <string name="community_helpful_choice">あなたの選択: %1$s</string>
     <string name="community_helpful_helpful">役に立った</string>
     <string name="community_helpful_not_helpful">役に立たなかった</string>
-    <string name="community_helpful_remove">自分の投票を取り消す</string>
     <string name="community_helpful_voted">投票を記録しました。ご協力ありがとうございます。</string>
     <string name="community_helpful_replayed">記録済みです。追加の投票は集計されません。</string>
     <string name="community_helpful_removed">投票を取り消しました。</string>
