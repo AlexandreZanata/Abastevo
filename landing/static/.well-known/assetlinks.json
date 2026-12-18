@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.anpfuel.app",
+      "sha256_cert_fingerprints": [
+        "40:65:97:BA:94:A5:BB:53:B1:39:C1:F5:04:9E:CD:51:F0:D9:3B:6B:63:8A:16:F1:59:0C:6E:8A:F5:CA:BD:1B"
+      ]
+    }
+  }
+]

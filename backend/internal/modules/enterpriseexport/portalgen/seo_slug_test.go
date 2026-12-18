@@ -2,6 +2,8 @@ package portalgen
 
 import (
 	"encoding/json"
+	"os"
+	"strings"
 	"testing"
 )
 
@@ -74,5 +76,30 @@ func TestGeoRoutes(t *testing.T) {
 		if routes[code] != want {
 			t.Errorf("city route %s = %q, want %q", code, routes[code], want)
 		}
+	}
+}
+
+// B-BR-SHARE-01: the app builds city links with the same vectors.
+func TestSlugifyMatchesTheSharedShareLinkVectors(t *testing.T) {
+	raw, err := os.ReadFile("../../../../../contracts/testdata/share-links/slug-v1.psv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		input, want, ok := strings.Cut(strings.ReplaceAll(line, `\s`, " "), "|")
+		if !ok {
+			t.Fatalf("vector without separator: %q", line)
+		}
+		cases++
+		if got := slugify(input); got != want {
+			t.Errorf("slugify(%q) = %q, want %q", input, got, want)
+		}
+	}
+	if cases < 10 {
+		t.Fatalf("read %d vectors, want the shared set", cases)
 	}
 }
