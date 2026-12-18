@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B-BR-STORE-14: plans shown before the account step lead to sign-in. -->
+    <string name="premium_guest_subscribe">サインインして登録</string>
+    <string name="premium_guest_trial_start">サインインして無料トライアルを開始</string>
+    <string name="premium_guest_note">Premium は無料の Abastevo アカウントに紐づきます。お支払いの前にサインインします。</string>
+</resources>

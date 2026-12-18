@@ -8,6 +8,7 @@ import com.anpfuel.application.port.StoreQueryResult
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
 import com.anpfuel.application.usecase.premium.HandleStorePurchaseUpdateUseCase
+import com.anpfuel.application.usecase.premium.LoadPublicStorePlansUseCase
 import com.anpfuel.application.usecase.premium.LoadStorePlansUseCase
 import com.anpfuel.application.usecase.premium.RecoverStorePurchasesUseCase
 import com.anpfuel.application.usecase.premium.RestoreStorePurchasesUseCase
@@ -21,6 +22,7 @@ import com.anpfuel.domain.premium.PremiumStatusException
 import com.anpfuel.domain.premium.PremiumStatusSnapshot
 import com.anpfuel.domain.premium.PremiumTier
 import com.anpfuel.domain.premium.PurchaseEligibility
+import com.anpfuel.domain.premium.StoreCatalog
 import com.anpfuel.domain.premium.StoreOffer
 import com.anpfuel.domain.premium.StorePlan
 import com.anpfuel.domain.premium.StorePricePhase
@@ -32,6 +34,7 @@ import com.anpfuel.domain.premium.StorePurchaseKind
 import com.anpfuel.domain.premium.StorePurchaseState
 import com.anpfuel.domain.premium.StoreSubscriptionOffer
 import com.anpfuel.domain.premium.StoreVerification
+import com.anpfuel.domain.repository.PublicStoreCatalogGateway
 import com.anpfuel.domain.repository.StorePurchaseGateway
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -96,9 +99,12 @@ class PremiumViewModelTest {
     private val submit = SubmitStorePurchaseUseCase(gateway, sessions, StoreOperationIds())
     private val host = StorePurchaseHost(Any())
 
+    private val catalogs = FakeCatalogs()
+
     private fun model() = PremiumViewModel(
         useCase, sessions, cache, store,
         LoadStorePlansUseCase(store),
+        LoadPublicStorePlansUseCase(catalogs, store),
         HandleStorePurchaseUpdateUseCase(submit),
         RestoreStorePurchasesUseCase(store, submit),
         RecoverStorePurchasesUseCase(store, useCase, submit, sessions),
@@ -135,6 +141,63 @@ class PremiumViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.uiState.value.signedOut)
         coVerify(exactly = 0) { useCase.invoke() }
+    }
+
+    @Test fun `signed out user sees the public plans without any private call`() = runTest(dispatcher) {
+        every { sessions.load() } returns null
+        catalogs.value = listOf(StoreCatalog(StoreProvider.PLAY, listOf(StoreProduct("abastevo_premium", listOf("monthly", "yearly")))))
+        val vm = model()
+        vm.refresh()
+        advanceUntilIdle()
+        val state = vm.uiState.value
+        assertTrue(state.signedOut)
+        assertNull(state.status)
+        assertEquals(listOf("R$ 9,90", "R$ 99,00"), state.plans.map { it.formattedPrice })
+        coVerify(exactly = 0) { useCase.invoke() }
+
+        vm.subscribe(host, state.plans.first())
+        advanceUntilIdle()
+        assertTrue(store.launches.isEmpty())
+        assertEquals(PremiumPurchasePhase.IDLE, vm.uiState.value.purchasePhase)
+    }
+
+    @Test fun `no public catalog or a failed read keeps the signed-out card without prices`() = runTest(dispatcher) {
+        every { sessions.load() } returns null
+        val vm = model()
+        vm.refresh()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.plans.isEmpty())
+        assertEquals(0, store.detailQueries)
+
+        catalogs.failure = java.io.IOException("offline")
+        vm.refresh()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.signedOut)
+        assertTrue(vm.uiState.value.plans.isEmpty())
+        assertNull(vm.uiState.value.notice)
+    }
+
+    @Test fun `signing in replaces the public plans and drops a late public result`() = runTest(dispatcher) {
+        every { sessions.load() } returns null
+        catalogs.value = listOf(StoreCatalog(StoreProvider.PLAY, listOf(StoreProduct("abastevo_premium", listOf("monthly")))))
+        val gate = CompletableDeferred<Unit>()
+        catalogs.gate = gate
+        val vm = model()
+        vm.refresh()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.plans.isEmpty())
+
+        every { sessions.load() } returns session
+        coEvery { useCase.invoke() } returns PremiumStatusSnapshot("acct", buyable)
+        vm.refresh()
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertFalse(state.signedOut)
+        assertEquals(PurchaseEligibility.AVAILABLE, state.eligibility)
+        assertEquals(listOf("monthly", "yearly"), state.plans.map { it.basePlanId })
     }
 
     @Test fun `verified active status is rendered`() = runTest(dispatcher) {
@@ -918,6 +981,18 @@ class PremiumViewModelTest {
         ): StoreVerification {
             calls += Call(kind, operationId)
             return answer()
+        }
+    }
+
+    private class FakeCatalogs : PublicStoreCatalogGateway {
+        var value: List<StoreCatalog> = emptyList()
+        var failure: Exception? = null
+        var gate: CompletableDeferred<Unit>? = null
+
+        override suspend fun catalogs(): List<StoreCatalog> {
+            gate?.await()
+            failure?.let { throw it }
+            return value
         }
     }
 

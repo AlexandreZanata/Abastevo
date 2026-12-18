@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B-BR-STORE-14: plans shown before the account step lead to sign-in. -->
+    <string name="premium_guest_subscribe">登录后订阅</string>
+    <string name="premium_guest_trial_start">登录并开始免费试用</string>
+    <string name="premium_guest_note">Premium 与您的免费 Abastevo 账户绑定。付款前需要先登录。</string>
+</resources>
