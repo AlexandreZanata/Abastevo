@@ -41,6 +41,7 @@ import com.anpfuel.domain.discovery.StationAddressFormatter
 import com.anpfuel.domain.model.AveragePrice
 import com.anpfuel.domain.rule.CitySavingsRule
 import com.anpfuel.domain.rule.EthanolParityPosition
+import com.anpfuel.domain.share.PublicWebLinks
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
 import java.util.Locale
@@ -81,7 +82,7 @@ internal object HomeSavingsUiMapper {
     }
 }
 
-/** The same figures as the card, with their source and week, for a message the driver sends. */
+/** The same figures as the card, with their source, week and city page link, for a message the driver sends. */
 @Composable
 internal fun rememberHomeSavingsShare(savings: HomeSavingsUiModel, municipality: String?, uf: String?): () -> Unit {
     val context = LocalContext.current
@@ -94,7 +95,8 @@ internal fun rememberHomeSavingsShare(savings: HomeSavingsUiModel, municipality:
         savings.amountFormatted,
         savings.litres,
         savings.weekLabel,
-        stringResource(R.string.app_share_url),
+        // B-BR-SHARE-01: the city price page, which also carries the Google Play button.
+        PublicWebLinks.city(uf, municipality) ?: stringResource(R.string.app_share_url),
     )
     return {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)

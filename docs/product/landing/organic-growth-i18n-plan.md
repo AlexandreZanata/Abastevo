@@ -44,7 +44,7 @@ deployment and verification are tracked in the [ROADMAP](../../../ROADMAP.md).
 | Portal sitemap index | 6 hubs, 432 price pages (national, fuel, 27 states, cities), 5,979 indexable stations out of about 49k (gate D-SEO-02), and 5 forum URLs. That is about 6,470 indexable URLs in total. |
 | Head quality | Every page has a canonical, Open Graph tags and JSON-LD: Article, BreadcrumbList, CollectionPage+ItemList, GasStation and DiscussionForumPosting. Titles are data-specific, for example "Preço da gasolina, etanol e diesel em Cruzeiro do Sul (AC) – pesquisa ANP 14/11/2026". |
 | Languages | Everything is pt-BR (`<html lang="pt-BR">`, `og:locale pt_BR`, JSON-LD `inLanguage` pt-BR). `/en/` returns 404 and no page has hreflang. |
-| App | The Android app already ships 8 locales: en (default), pt-BR, es, de, fr, ja, ru and zh-CN. The Play listing is pt-BR plus en-US. The app has no web share links and no Android App Links (`.well-known/` holds only `security.txt`). |
+| App | The Android app already ships 8 locales: en (default), pt-BR, es, de, fr, ja, ru and zh-CN. The Play listing is pt-BR plus en-US. Station pages and the Home savings card share canonical web links, and `/postos/` links open the app ([share links](../share-links.md)). |
 | Visibility | A public web search for "abastevo" returned nothing from the domain. The domain has served the site only since 2026-11-14. The real baseline must come from Search Console. |
 
 Problems found:
