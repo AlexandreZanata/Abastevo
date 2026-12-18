@@ -16,6 +16,7 @@ This document lists the technology choices of the Android app. Implementation fo
 | **HTML discovery** | OkHttp + Jsoup |
 | **XLSX parsing** | Streaming XLSX parser (custom primary; Apache POI for validation/tests only) |
 | **Store billing** | Google Play Billing Library (Java artifact, `:data` only) |
+| **Push** | Firebase Cloud Messaging only, manual init, Play build only, `:app` only (ADR-029) |
 | **DI** | Hilt |
 | **Async** | Kotlin Coroutines + Flow |
 | **Navigation** | Navigation Compose |
@@ -278,7 +279,7 @@ sealed class AppError {
 | Technology | Reason |
 |------------|--------|
 | Backend / API server | 100% on-device (product requirement) |
-| Firebase / analytics SDK | No PII collection in v1; add via ADR if needed |
+| Firebase Analytics, Crashlytics or other Firebase products | No PII collection; only Cloud Messaging is admitted (ADR-029) |
 | Retrofit | No REST API — OkHttp sufficient for file download + HTML |
 | KMP / Flutter | Android-only v1 (ADR-001) |
 | Apache POI in production | Memory footprint on Android |

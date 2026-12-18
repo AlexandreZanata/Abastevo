@@ -52,6 +52,22 @@ val googleServerClientId = providers.gradleProperty("googleServerClientId")
 require(googleServerClientId.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "-_." }) {
     "Invalid Google server client ID"
 }
+// B-BR-NOTIF-07 / ADR-029: Firebase client values for the Play build. They
+// identify the app to FCM and ship in every APK, so they are not secrets; the
+// release workflow passes them from repository variables. All or none.
+fun firebaseValue(property: String, env: String, pattern: Regex): String {
+    val value = providers.gradleProperty(property).orElse(providers.environmentVariable(env)).orElse("").get().trim()
+    require(value.isEmpty() || pattern.matches(value)) { "Invalid $property" }
+    return value
+}
+val firebaseAppId = firebaseValue("firebaseAppId", "ANPFUEL_FIREBASE_APP_ID", Regex("1:[0-9]{6,20}:android:[0-9a-f]{6,40}"))
+val firebaseProjectId = firebaseValue("firebaseProjectId", "ANPFUEL_FIREBASE_PROJECT_ID", Regex("[a-z][a-z0-9-]{4,28}[a-z0-9]"))
+val firebaseApiKey = firebaseValue("firebaseApiKey", "ANPFUEL_FIREBASE_API_KEY", Regex("AIza[0-9A-Za-z_-]{35}"))
+val firebaseSenderId = firebaseValue("firebaseSenderId", "ANPFUEL_FIREBASE_SENDER_ID", Regex("[0-9]{6,20}"))
+require(listOf(firebaseAppId, firebaseProjectId, firebaseApiKey, firebaseSenderId).let { v -> v.all { it.isEmpty() } || v.none { it.isEmpty() } }) {
+    "Firebase client values must be supplied together"
+}
+require(firebaseAppId.isEmpty() || firebaseAppId.split(":")[1] == firebaseSenderId) { "Firebase app ID and sender ID disagree" }
 val automatedVersionCode = providers.gradleProperty("androidReleaseVersionCode").orNull
 // Opt-in physical enterprise validation never installs over an existing app.
 // Its Hilt runner and sources are absent from ordinary instrumentation builds.
@@ -86,6 +102,10 @@ android {
         versionName = automatedVersionName ?: "3.1.0"
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")
         buildConfigField("boolean", "PLAY_STORE_BUILD", (androidDistribution == "play").toString())
+        buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"$firebaseSenderId\"")
         buildConfigField("boolean", "QUALITY_UI_ENABLED",
             providers.gradleProperty("qualityUiEnabled").orElse("true").get().toBooleanStrict().toString())
         buildConfigField("boolean", "OCCURRENCE_UI_ENABLED",
@@ -246,6 +266,7 @@ if (enterpriseDeviceValidation) {
 dependencies {
     // Rating card dependency review: docs/android/play-rating.md
     implementation(libs.play.review)
+    implementation(libs.firebase.messaging)
     implementation(libs.credentials.core)
     implementation(libs.credentials.play.services)
     implementation(project(":app:credential-google"))

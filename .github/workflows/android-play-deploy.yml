@@ -131,7 +131,11 @@ jobs:
             -PandroidDistribution=play \
             -PandroidReleaseVersionName="$version_name" \
             -PandroidReleaseVersionCode="$version_code" \
-            -PgoogleServerClientId="${{ vars.ANPFUEL_GOOGLE_SERVER_CLIENT_ID }}"
+            -PgoogleServerClientId="${{ vars.ANPFUEL_GOOGLE_SERVER_CLIENT_ID }}" \
+            -PfirebaseAppId="${{ vars.ANPFUEL_FIREBASE_APP_ID }}" \
+            -PfirebaseProjectId="${{ vars.ANPFUEL_FIREBASE_PROJECT_ID }}" \
+            -PfirebaseApiKey="${{ vars.ANPFUEL_FIREBASE_API_KEY }}" \
+            -PfirebaseSenderId="${{ vars.ANPFUEL_FIREBASE_SENDER_ID }}"
       - name: Verify signed Play AAB bundle
         run: |
           python3 scripts/android/play_bundle.py \
