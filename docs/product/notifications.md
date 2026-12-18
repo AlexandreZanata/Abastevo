@@ -135,7 +135,8 @@ alert itself is still created locally. Account push remains future work
   unanswered on three days with a station visit; the inbox keeps the same
   choice.
 - It takes the place of the three benefit shortcuts while it shows, so
-  Explorar never grows by a card.
+  Explorar never grows by a card. The Premium offer of B-BR-STORE-15 uses the
+  same place and waits while this offer shows.
 
 ## B-BR-NOTIF-07 New ANP week notice
 
@@ -174,8 +175,8 @@ alert itself is still created locally. Account push remains future work
 - The app asks Google at most once every 120 days. Google decides whether the
   card appears and does not tell the app; the app never shows a message, a
   question, a button or a reward around it, and a failure stays silent.
-- It never competes with another question: skip it while the alert offer or a
-  location request is pending.
+- It never competes with another question: skip it while the alert offer, the
+  Premium offer (B-BR-STORE-15) or a location request is pending.
 - Visit days and the last request stay on the device and are never sent.
 
 Code: backend module `notifications` (`backend/internal/modules/notifications`),

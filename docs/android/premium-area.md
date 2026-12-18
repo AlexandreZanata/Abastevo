@@ -35,6 +35,9 @@ impossible.
   after sign-in, because an account without a Play offer sees none (B-BR-STORE-10).
   The guest view makes no private status request and shows no account status,
   store offer, trial, purchase, restore or management controls.
+- Explorar's Premium offer and the second-vehicle notice quote Play's price
+  and free month, then open Premium (B-BR-STORE-15, `HomePremiumOffer`,
+  `PremiumTeaser`).
 - Sign-in from Premium returns to Premium on completion. The page refreshes
   for the current account on resume. Opening the page or signing in never
   starts checkout. The free sign-in button on Profile still returns to Profile,
