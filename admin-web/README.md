@@ -1,8 +1,8 @@
 # Admin web
 
 Static owner/staff panel for the backend admin API (`/v1/admin/*`): login,
-accounts, grants and staff roles, contributors, station lookup, forum, audit
-and the company-approved support counts. It is served at `/admin/` from the
+accounts, grants and staff roles, contributors, station lookup, forum, audit,
+the daily usage funnel and the company-approved support counts. It is served at `/admin/` from the
 signed landing bundle, on its own host (staging: `admin.abastevo.com.br`, whose edge also proxies `/v1`), and
 calls only same-origin relative `/v1/...` paths (`/v1/admin/*` plus public
 station lookups). It is not the company app
@@ -15,6 +15,7 @@ station lookups). It is not the company app
 | `src/api.ts` | Admin API client (DOM-free, unit-tested). |
 | `src/support.ts` | Support request and read state: one reference at a time, cleared when the view closes or the consent ends. |
 | `src/validators.ts` | Form validation (DOM-free, unit-tested). |
+| `src/usage.ts` | Usage funnel view: window choice, daily rows and the live paid count. |
 | `src/app.ts` | Page wiring and rendering. |
 | `static/app/index.html` | Single shell served for every admin route. |
 | `static/assets/admin.css` | Admin-only rules using the landing tokens. |

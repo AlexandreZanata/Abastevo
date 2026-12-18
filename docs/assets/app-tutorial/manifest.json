@@ -630,7 +630,8 @@
             "city": "sao-paulo-sp",
             "system": true
           },
-          "sha256": "cf75fa178523899a596345a58bcb68300163f23586a0035415f89c300942d8be"
+          "sha256": "cf75fa178523899a596345a58bcb68300163f23586a0035415f89c300942d8be",
+          "appSourceCommit": "3c72cc2927d714a5b0f2d083dbc96fcd647cf6bd"
         },
         {
           "file": "10-driver-experience.png",
@@ -650,7 +651,8 @@
             "city": "sorriso-mt",
             "account": "signed-in"
           },
-          "sha256": "e54b8b381571134e762f4c8ab868cf80b980b9c1d8183e5ecf64fb8594428450"
+          "sha256": "e54b8b381571134e762f4c8ab868cf80b980b9c1d8183e5ecf64fb8594428450",
+          "appSourceCommit": "3c72cc2927d714a5b0f2d083dbc96fcd647cf6bd"
         },
         {
           "file": "11-suggest-correction.png",
@@ -686,7 +688,8 @@
             "city": "sorriso-mt",
             "account": "signed-in"
           },
-          "sha256": "e3c5fea8ab1500db4776225cb22fad1738a8ac6885cf90c698e781ac677d1fa4"
+          "sha256": "e3c5fea8ab1500db4776225cb22fad1738a8ac6885cf90c698e781ac677d1fa4",
+          "appSourceCommit": "3c72cc2927d714a5b0f2d083dbc96fcd647cf6bd"
         }
       ]
     },

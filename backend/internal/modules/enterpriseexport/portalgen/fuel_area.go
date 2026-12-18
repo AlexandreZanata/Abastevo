@@ -291,6 +291,9 @@ func (g *generator) generateFuelStates(summaries []analytics.Summary, rankings [
 				g.fuelModule("Preço por combustível no Brasil", []string{hub.Code}),
 				g.priceGuides(" em "+state, []string{hub.Code}),
 			}
+			if hub.Code == parityGasoline {
+				base.Modules = append(base.Modules, g.bulletinModule())
+			}
 			lead := "Preços encontrados na pesquisa da ANP"
 			if g.period != "" {
 				lead += " de " + g.period

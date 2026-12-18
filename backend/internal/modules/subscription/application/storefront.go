@@ -65,6 +65,17 @@ func (f Storefront) Offers(p Principal) []Offer {
 	return offers
 }
 
+// PublicOffers lists the stores that sell to everyone (B-BR-STORE-14).
+func (f Storefront) PublicOffers() []Offer {
+	offers := []Offer{}
+	for _, s := range f.Services {
+		if offer, ok := s.PublicOffer(); ok {
+			offers = append(offers, offer)
+		}
+	}
+	return offers
+}
+
 func (f Storefront) Admit(ctx context.Context, p Principal, c Command) (Receipt, error) {
 	if c.Provider != "" && !domain.ValidProvider(c.Provider) {
 		return Receipt{}, domain.ErrInvalid

@@ -191,6 +191,39 @@ const templates = `
 </main>
 {{template "foot" .}}{{end}}
 
+{{define "bulletinCities"}}<div class="table-wrap"><table>
+    <caption>Gasolina comum, média da amostra por litro; só cidades com pelo menos 5 postos</caption>
+    <thead><tr><th scope="col" class="num">Posição</th><th scope="col">Cidade</th><th scope="col" class="num">Média da amostra</th><th scope="col" class="num">Postos</th></tr></thead>
+    <tbody>{{range .}}<tr><td class="num">{{.Position}}</td><td><a href="{{.Href}}">{{.Label}}</a></td><td class="num">{{brl .Mean}}</td><td class="num">{{.Stations}}</td></tr>{{end}}</tbody>
+  </table></div>{{end}}
+
+{{define "bulletinCity"}}{{with .}}<a href="{{.Href}}">{{.Name}}</a> — {{brl .Mean}}{{else}}—{{end}}{{end}}
+
+{{define "bulletin"}}{{template "head" .}}{{template "crumbs" .}}
+<main id="conteudo" class="wrap">
+  <h1>Boletim da gasolina: menor e maior média por estado</h1>
+  <p class="lead">{{.Lead}}</p>
+  <h2>Brasil</h2>
+  <p>Média da amostra da gasolina comum no Brasil: <strong>{{brl .NationalMean}}</strong> em {{.NationalStations}} postos.</p>
+  {{if .Lowest}}<h3>Menores médias da amostra</h3>
+  {{template "bulletinCities" .Lowest}}{{end}}
+  {{if .Highest}}<h3>Maiores médias da amostra</h3>
+  {{template "bulletinCities" .Highest}}{{end}}
+  <h2>Por estado</h2>
+  <div class="table-wrap"><table>
+    <caption>Gasolina comum, média da amostra por litro. Menor e maior média só com pelo menos 2 cidades comparadas</caption>
+    <thead><tr><th scope="col">Estado</th><th scope="col" class="num">Média do estado</th><th scope="col" class="num">Postos</th><th scope="col" class="num">Cidades comparadas</th><th scope="col">Menor média</th><th scope="col">Maior média</th></tr></thead>
+    <tbody>{{range .States}}<tr><td><a href="{{.Href}}">{{.Name}}</a></td><td class="num">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num">{{.Stations}}</td><td class="num">{{.Ranked}}</td><td>{{template "bulletinCity" .Lowest}}</td><td>{{template "bulletinCity" .Highest}}</td></tr>{{end}}</tbody>
+  </table></div>
+  <h2>Como citar</h2>
+  <p>{{.Citation}}</p>
+  <p class="muted">A média da amostra soma o último preço de cada posto e divide pelo número de postos. A pesquisa da ANP cobre parte das cidades e dos postos do país; cidades fora dela não aparecem.</p>
+  {{template "modules" .}}
+  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Cálculo Abastevo para as médias da amostra.</p></div>
+  <div class="links"><a href="/precos/">Preços no Brasil</a>{{if .GasolineHref}}<a href="{{.GasolineHref}}">Gasolina comum por estado</a>{{end}}<a href="/metodologia/">Metodologia e fontes</a></div>
+</main>
+{{template "foot" .}}{{end}}
+
 {{define "comparison"}}{{if .}}<h2>Comparação com a pesquisa anterior</h2>
 <div class="table-wrap">
   <table>
@@ -270,7 +303,7 @@ const templates = `
   <h2>Brasil</h2>
   {{template "summary" .National}}
   {{if .FuelHubs}}<h2>Preço por combustível</h2>
-  <ul class="station-list">{{range .FuelHubs}}<li><a href="{{.Href}}">Preço {{if eq .Code "GASOLINE_REGULAR" "GASOLINE_ADDITIVED" "GASOLINE_PREMIUM_GRADE"}}da{{else}}do{{end}} {{.Label}} por estado</a> — {{brl .Min}} a {{brl .Max}} por {{unitShort .Unit}} na amostra nacional</li>{{end}}{{if .ParityHref}}<li><a href="{{.ParityHref}}">Etanol ou gasolina por estado e cidade</a> — relação entre as médias da amostra</li>{{end}}</ul>{{end}}
+  <ul class="station-list">{{range .FuelHubs}}<li><a href="{{.Href}}">Preço {{if eq .Code "GASOLINE_REGULAR" "GASOLINE_ADDITIVED" "GASOLINE_PREMIUM_GRADE"}}da{{else}}do{{end}} {{.Label}} por estado</a> — {{brl .Min}} a {{brl .Max}} por {{unitShort .Unit}} na amostra nacional</li>{{end}}{{if .ParityHref}}<li><a href="{{.ParityHref}}">Etanol ou gasolina por estado e cidade</a> — relação entre as médias da amostra</li>{{end}}{{if .BulletinHref}}<li><a href="{{.BulletinHref}}">Boletim da gasolina por estado</a> — cidade com a menor e com a maior média em cada estado</li>{{end}}</ul>{{end}}
   <h2>Menores preços encontrados na amostra</h2>
   {{if .Rankings}}{{range .Rankings}}{{template "ranking" .}}{{end}}{{else}}<div class="notice"><strong>Sem ranking nacional.</strong><p>Não há postos suficientes para este recorte.</p></div>{{end}}
   <h2>Estados</h2>

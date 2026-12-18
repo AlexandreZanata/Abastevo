@@ -28,6 +28,7 @@ const (
 	familyFuelState     pageFamily = "fuel-state"
 	familyFuelCity      pageFamily = "fuel-city"
 	familyParity        pageFamily = "parity"
+	familyBulletin      pageFamily = "bulletin"
 	familyStation       pageFamily = "station"
 	familyForumHub      pageFamily = "forum-hub"
 	familyForumCategory pageFamily = "forum-category"
@@ -59,7 +60,7 @@ func pageIndexable(facts indexFacts) bool {
 	switch facts.Family {
 	case familyHub:
 		return true
-	case familyFiscalHub, familyFuel, familyState, familyCity, familyFuelState, familyFuelCity, familyParity:
+	case familyFiscalHub, familyFuel, familyState, familyCity, familyFuelState, familyFuelCity, familyParity, familyBulletin:
 		return facts.HasCurrentData
 	case familyStation:
 		return facts.RecentOfficialPrice && facts.CompleteAddress

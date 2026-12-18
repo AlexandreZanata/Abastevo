@@ -18,6 +18,9 @@ phase is implemented by this document.
   (`docs/operations/monitoring.md`): bounded series, route templates
   only, contributor/station/observation IDs can never be label
   values (pinned by unit test), private scrape endpoint.
+- Server-side usage counts ([usage funnel](../usage-funnel.md)) are
+  COLLECTED from requests the API already answers: one number per day
+  and step, with no identifier, and nothing new from the device.
 - Consent basis: account-gated writes already require a live
   session; notifications/location/photos require OS runtime grant;
   anonymous reads need nothing. No new consent surface is created

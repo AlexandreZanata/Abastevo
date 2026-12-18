@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { validateAssetLinks } from './assetlinks.mjs';
 import { readIndexNowKey } from './indexnow.mjs';
 import { isPortalRoute } from './content/data.mjs';
 import { loadLocales } from './content/i18n.mjs';
@@ -98,6 +99,7 @@ export function checkDist(options = {}) {
     '_redirects',
     'llms.txt',
     '.well-known/security.txt',
+    '.well-known/assetlinks.json',
     'favicon.ico',
     'assets/brand/favicon.svg',
     'assets/brand/apple-touch-icon.png',
@@ -110,6 +112,16 @@ export function checkDist(options = {}) {
     const full = path.join(distDir, file);
     if (!fs.existsSync(full)) {
       errors.push(`Missing required file in dist: ${file}`);
+    }
+  }
+
+  // B-BR-SHARE-04: App Links statements stay well formed.
+  const assetLinksPath = path.join(distDir, '.well-known', 'assetlinks.json');
+  if (fs.existsSync(assetLinksPath)) {
+    try {
+      validateAssetLinks(fs.readFileSync(assetLinksPath, 'utf8'));
+    } catch (err) {
+      errors.push(err.message);
     }
   }
 

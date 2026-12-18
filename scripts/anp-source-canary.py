@@ -16,8 +16,10 @@ the contract the app and the worker are tested against:
 - the newest station file itself answers.
 
 Exit 0 when the source matches, 1 on drift (each finding printed), 2 on a
-usage error. Standard library only; the client names itself because gov.br
-edges refuse anonymous scripted clients.
+usage error, 3 when the source could not be reached at all after retries
+(a runner/network blip is not evidence that ANP moved anything). Standard
+library only; the client names itself because gov.br edges refuse
+anonymous scripted clients.
 """
 from __future__ import annotations
 
@@ -25,8 +27,10 @@ import argparse
 import datetime as dt
 import html.parser
 import json
+import http.client
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -37,6 +41,9 @@ DEFAULT_CONTRACT = ROOT / "contracts/testdata/anp-source/source-v1.json"
 USER_AGENT = "abastevo-anp-source-canary/1"
 TIMEOUT_SECONDS = 30
 MAX_LISTING_BYTES = 4 * 1024 * 1024
+# One retry round per entry: a runner that momentarily loses its route
+# ("[Errno 101] Network is unreachable") must not read as source drift.
+RETRY_DELAYS_SECONDS = (2, 6)
 
 # Mirrors AnpPriceTableUrlParser (Android). Contract vectors keep both in step.
 SEPARATED = re.compile(
@@ -53,6 +60,10 @@ WEEK_HEADER = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})\s+a\s+(\d{1,2})/(\d{1,2})
 
 class Drift(Exception):
     """The source no longer matches the contract."""
+
+
+class Transient(Exception):
+    """The source could not be reached after retries; nothing was learned."""
 
 
 def parse_file_name(name: str) -> tuple[str, dt.date, dt.date] | None:
@@ -165,28 +176,57 @@ def _open(url: str, method: str = "GET", headers: dict | None = None):
     return urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS)
 
 
+def _is_transient_http(code: int) -> bool:
+    return code in (408, 429) or code >= 500
+
+
+def _get_bytes(url: str, limit: int, method: str = "GET", headers: dict | None = None) -> bytes:
+    """Fetch up to `limit` bytes, retrying transient failures.
+
+    Raises the definitive urllib.error.HTTPError unchanged (a 404 is drift
+    evidence); raises Transient when every attempt failed without an HTTP
+    answer, or with a transient one (408/429/5xx).
+    """
+    attempts = len(RETRY_DELAYS_SECONDS) + 1
+    last: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            with _open(url, method=method, headers=headers) as response:
+                return response.read(limit)
+        except urllib.error.HTTPError as err:
+            if not _is_transient_http(err.code):
+                raise
+            last = err
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as err:
+            last = err
+        if attempt < attempts - 1:
+            time.sleep(RETRY_DELAYS_SECONDS[attempt])
+    raise Transient(f"{url}: {last}") from last
+
+
 def fetch_listing(url: str) -> str:
     try:
-        with _open(url) as response:
-            body = response.read(MAX_LISTING_BYTES + 1)
+        body = _get_bytes(url, MAX_LISTING_BYTES + 1)
     except urllib.error.HTTPError as err:
         raise Drift(f"LISTING_UNREACHABLE: {url} answered HTTP {err.code}") from err
-    except (urllib.error.URLError, TimeoutError) as err:
-        raise Drift(f"LISTING_UNREACHABLE: {url}: {err}") from err
+    except Transient as err:
+        raise Transient(f"LISTING_TRANSIENT: {err}") from err
     if len(body) > MAX_LISTING_BYTES:
         raise Drift(f"LISTING_TOO_LARGE: {url} exceeds {MAX_LISTING_BYTES} bytes")
     return body.decode("utf-8", errors="replace")
 
 
 def probe_file(url: str) -> str | None:
-    """None when the newest station workbook answers, else a finding."""
+    """None when the newest station workbook answers, else a finding.
+
+    Raises Transient when the workbook could not be reached at all.
+    """
     try:
-        with _open(url, headers={"Range": "bytes=0-0"}) as response:
-            response.read(1)
+        _get_bytes(url, 1, headers={"Range": "bytes=0-0"})
     except urllib.error.HTTPError as err:
         return f"FILE_UNREACHABLE: newest station workbook {url} answered HTTP {err.code}"
-    except (urllib.error.URLError, TimeoutError) as err:
-        return f"FILE_UNREACHABLE: newest station workbook {url}: {err}"
+    except Transient as err:
+        raise Transient(f"FILE_TRANSIENT: newest station workbook {err}") from err
     return None
 
 
@@ -204,6 +244,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     newest = None
+    findings: list[str] = []
+    transient: str | None = None
     try:
         page = (args.listing_file.read_text(encoding="utf-8") if args.listing_file
                 else fetch_listing(contract["listing_url"]))
@@ -214,19 +256,29 @@ def main(argv: list[str] | None = None) -> int:
                 findings.append(failure)
     except Drift as drift:
         findings = [str(drift)]
+    except Transient as err:
+        transient = str(err)
 
     lines = [f"ANP source canary {args.today.isoformat()} against {args.contract.name}"]
     if newest:
         lines.append(f"newest week {newest['start']}..{newest['end']}: {newest['url']}")
-    lines += [f"- {finding}" for finding in findings] or ["source matches the contract"]
+    if transient:
+        lines.append(f"- {transient}")
+    else:
+        lines += [f"- {finding}" for finding in findings] or ["source matches the contract"]
     print("\n".join(lines))
     if args.report:
-        body = ["## ANP source drift" if findings else "## ANP source OK", "", *lines, "",
-                "Fix: update `contracts/testdata/anp-source/source-v1.json` first, then the app "
-                "(`AnpEndpoints`, `AnpPriceTableUrlParser`) and worker (`source.ANP*`, discovery names) "
-                "until their contract tests pass. Runbook: docs/operations/anp-source-drift.md"]
+        header = ("## ANP source transient failure" if transient
+                  else "## ANP source drift" if findings else "## ANP source OK")
+        fix = ("No source change is implied: the canary could not reach ANP after retries. "
+               "The next scheduled run re-checks; investigate only if it keeps failing."
+               if transient else
+               "Fix: update `contracts/testdata/anp-source/source-v1.json` first, then the app "
+               "(`AnpEndpoints`, `AnpPriceTableUrlParser`) and worker (`source.ANP*`, discovery names) "
+               "until their contract tests pass. Runbook: docs/operations/anp-source-drift.md")
+        body = [header, "", *lines, "", fix]
         args.report.write_text("\n".join(body) + "\n", encoding="utf-8")
-    return 1 if findings else 0
+    return 3 if transient else 1 if findings else 0
 
 
 if __name__ == "__main__":

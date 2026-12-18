@@ -25,7 +25,7 @@ func sitemapFamily(family pageFamily) (string, error) {
 	switch family {
 	case familyHub, familyFiscalHub:
 		return "hubs", nil
-	case familyFuel, familyState, familyCity, familyFuelState, familyFuelCity, familyParity:
+	case familyFuel, familyState, familyCity, familyFuelState, familyFuelCity, familyParity, familyBulletin:
 		return "precos", nil
 	case familyStation:
 		return "postos", nil

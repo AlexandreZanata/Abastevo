@@ -240,6 +240,8 @@ func routeFamily(route string) string {
 		switch {
 		case route == parityRoute:
 			return "paridade"
+		case route == bulletinRoute:
+			return "boletim"
 		case len(parts) == 1 && len(parts[0]) == 2:
 			return "estados"
 		case len(parts) == 2 && isFuelSlug(parts[0]):

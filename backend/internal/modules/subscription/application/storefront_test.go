@@ -219,3 +219,30 @@ func TestStorefrontJobsUseThePurchaseStore(t *testing.T) {
 		t.Fatalf("cross-store refresh: %v", err)
 	}
 }
+
+// B-BR-STORE-14: the public catalog follows the same gates as an owner offer, with no binding.
+func TestPublicOffersListOnlyStoresThatSellToEveryone(t *testing.T) {
+	front, _, _, _ := storefrontFixture(time.Now())
+	offers := front.PublicOffers()
+	if len(offers) != 1 || offers[0].Provider != domain.ProviderAppStore || offers[0].AccountBinding != "" {
+		t.Fatalf("Play limited to license testers must stay out of the public catalog: %+v", offers)
+	}
+	front.Services[0].Environment = "production"
+	offers = front.PublicOffers()
+	if len(offers) != 2 || offers[0].Provider != domain.ProviderPlay || offers[0].AccountBinding != "" ||
+		offers[0].Products[0].ProductID != "abastevo_premium" || offers[0].Products[0].PlanIDs[0] != "monthly" {
+		t.Fatalf("production Play catalog: %+v", offers)
+	}
+	offers[0].Products[0].PlanIDs[0] = "changed"
+	if front.Services[0].Catalog[0].PlanIDs[0] != "monthly" {
+		t.Fatal("public catalog shares the configured plan list")
+	}
+	front.Services[0].Provider = nil
+	if offers = front.PublicOffers(); len(offers) != 1 || offers[0].Provider != domain.ProviderAppStore {
+		t.Fatalf("unconfigured Play listed: %+v", offers)
+	}
+	front.Services[1].Catalog = nil
+	if offers = front.PublicOffers(); len(offers) != 0 {
+		t.Fatalf("empty catalog listed: %+v", offers)
+	}
+}

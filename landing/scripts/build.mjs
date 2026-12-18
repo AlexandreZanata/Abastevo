@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { validateAssetLinks } from './assetlinks.mjs';
 import { readIndexNowKey } from './indexnow.mjs';
 import { escapeHtml } from './content/markdown.mjs';
 import { loadSite, renderSitemap, renderLlmsLinks, renderGuidesFeed } from './content/site.mjs';
@@ -383,6 +384,7 @@ export function build(options = {}) {
         const itemSrc = path.join(wellKnownStatic, item);
         let text = fs.readFileSync(itemSrc, 'utf8');
         text = text.replaceAll('{{CANONICAL_ORIGIN}}', origin);
+        if (item === 'assetlinks.json') validateAssetLinks(text);
         fs.writeFileSync(path.join(wellKnownOut, item), text, 'utf8');
       }
     }

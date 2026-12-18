@@ -10,6 +10,7 @@ import com.anpfuel.application.port.StoreQueryResult
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
 import com.anpfuel.application.usecase.premium.HandleStorePurchaseUpdateUseCase
+import com.anpfuel.application.usecase.premium.LoadPublicStorePlansUseCase
 import com.anpfuel.application.usecase.premium.LoadStorePlansUseCase
 import com.anpfuel.application.usecase.premium.RecoverStorePurchasesUseCase
 import com.anpfuel.application.usecase.premium.RestoreStorePurchasesUseCase
@@ -116,6 +117,7 @@ class PremiumViewModel @Inject constructor(
     private val cache: PremiumStatusCache,
     private val store: StoreBillingPort,
     private val loadPlans: LoadStorePlansUseCase,
+    private val publicPlans: LoadPublicStorePlansUseCase,
     private val handleUpdate: HandleStorePurchaseUpdateUseCase,
     private val restorePurchases: RestoreStorePurchasesUseCase,
     private val recoverPurchases: RecoverStorePurchasesUseCase,
@@ -147,7 +149,9 @@ class PremiumViewModel @Inject constructor(
         if (owner == null) {
             cache.clear()
             forgetOwner()
-            state.value = PremiumUiState(signedOut = true)
+            val shown = state.value.takeIf { it.signedOut }?.plans.orEmpty()
+            state.value = PremiumUiState(signedOut = true, plans = shown)
+            showPublicPlans(request)
             return
         }
         val payment = pending.takeIf { statusOwner == owner }
@@ -555,6 +559,24 @@ class PremiumViewModel @Inject constructor(
     }
 
     private fun keptNotice(): PremiumNotice? = state.value.notice?.takeIf { it in purchaseNotices }
+
+    /**
+     * B-BR-STORE-14: prices before the account step. They can only lead to sign-in: a purchase
+     * needs the owner's verified status and offer. A failure keeps the signed-out card as it is.
+     */
+    private fun showPublicPlans(request: Long) {
+        viewModelScope.launch {
+            val plans = try {
+                (publicPlans() as? StoreQueryResult.Ok)?.value.orEmpty()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (request != generation || sessions.load() != null || !state.value.signedOut) return@launch
+            state.value = state.value.copy(plans = plans)
+        }
+    }
 
     private fun loadPlansFor(owner: String, verified: PremiumStatus) {
         val offer = verified.playOffer

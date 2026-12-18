@@ -60,6 +60,12 @@ jobs:
               fi
               exit 1
               ;;
+            3)
+              # ANP was unreachable after retries: not evidence of drift, so
+              # neither open nor close the issue; fail the run for visibility.
+              echo "::warning::ANP unreachable after retries (transient); drift issue left untouched"
+              exit 1
+              ;;
             *)
               echo "canary usage error (exit $EXIT)"
               exit 1

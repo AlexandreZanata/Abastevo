@@ -270,6 +270,8 @@ type precosPage struct {
 	SearchFuels   []searchFuel
 	// ParityHref links the ethanol to gasoline ratio page when it exists.
 	ParityHref string
+	// BulletinHref links the gasoline bulletin when it exists (B-BR-SEO-13).
+	BulletinHref string
 }
 
 type statePage struct {
@@ -408,6 +410,9 @@ type generator struct {
 	// parity holds the ethanol to gasoline ratio of each area that has one,
 	// keyed by parityKey(level, code) (B-BR-SEO-12).
 	parity map[string]parityRow
+	// bulletin is the planned gasoline bulletin (B-BR-SEO-13); nil when this
+	// build has none.
+	bulletin *bulletinPlan
 	// weeks are the snapshot's survey weeks, newest first, for the history
 	// tables of the fuel by area pages.
 	weeks     []surveyWeek
@@ -662,6 +667,7 @@ func Generate(opts Options) (Result, error) {
 	g.prepareGeography(latestSummaries, municipalityState, municipalityName)
 	g.planFuelAreas(latestSummaries)
 	g.planParity(latestSummaries)
+	g.planBulletin(latestSummaries)
 	if err := g.prepareForum(snapshot.ForumPosts); err != nil {
 		return Result{}, err
 	}
@@ -702,6 +708,9 @@ func Generate(opts Options) (Result, error) {
 		return Result{}, err
 	}
 	if err := g.generateParity(); err != nil {
+		return Result{}, err
+	}
+	if err := g.generateBulletin(); err != nil {
 		return Result{}, err
 	}
 	if err := g.generateForum(); err != nil {

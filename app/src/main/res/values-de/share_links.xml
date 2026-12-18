@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B-BR-SHARE-02: station share action and the link line of its message. -->
+    <string name="station_share">Tankstelle teilen</string>
+    <string name="station_share_link">Preise dieser Tankstelle in Abastevo ansehen: %1$s</string>
+</resources>
