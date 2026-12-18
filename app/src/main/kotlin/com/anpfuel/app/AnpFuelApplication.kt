@@ -54,6 +54,9 @@ class AnpFuelApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var enterpriseQueueService: com.anpfuel.application.enterprise.queue.EnterpriseQueueService
 
+    @Inject
+    lateinit var weekNoticeTopic: com.anpfuel.app.push.WeekNoticeTopic
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
@@ -96,6 +99,28 @@ class AnpFuelApplication : Application(), Configuration.Provider {
         applicationScope.launch {
             syncWorkScheduler.schedulePeriodicSync()
         }
+        maintainWeekNoticeTopic()
+    }
+
+    /**
+     * B-BR-NOTIF-07: a device on the topic needs Firebase running before a
+     * notice can start this process; membership is rechecked on every start.
+     */
+    private fun maintainWeekNoticeTopic() {
+        if (!weekNoticeTopic.configured) return
+        if (weekNoticeTopic.mayReceive()) com.anpfuel.app.push.FirebaseSetup.ensureStarted(this)
+        applicationScope.launch { weekNoticeTopic.reconcile() }
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: android.app.Activity) {
+                applicationScope.launch { weekNoticeTopic.reconcile() }
+            }
+            override fun onActivityCreated(activity: android.app.Activity, state: android.os.Bundle?) = Unit
+            override fun onActivityResumed(activity: android.app.Activity) = Unit
+            override fun onActivityPaused(activity: android.app.Activity) = Unit
+            override fun onActivityStopped(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, state: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
     }
 
     override val workManagerConfiguration: Configuration

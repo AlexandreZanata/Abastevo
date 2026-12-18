@@ -169,6 +169,10 @@ unsafe combinations; staging and production require an explicit DSN.
   `ANPFUEL_APPLE_{TEAM_ID,KEY_ID,PRIVATE_KEY_FILE,GRANT_KEY_FILE}` (all or
   none, absolute file paths, read by API and worker at start) enable Apple
   token revocation on account deletion.
+- Push (worker): `ANPFUEL_FCM_SERVICE_ACCOUNT_FILE` or
+  `ANPFUEL_FCM_SERVICE_ACCOUNT_BASE64` (one of them; the FCM sender's
+  service account JSON key with a `project_id`). Unset keeps the 15-minute
+  new ANP week notice schedule off ([push delivery](../docs/operations/push-delivery.md)).
 - Payments: `ANPFUEL_PAYMENTS_{CATALOG_VERSION,RETURN_ORIGIN}`, `ANPFUEL_STRIPE_*`,
   `ANPFUEL_ASAAS_*` (modes, keys, webhook secrets, per-method sale switches).
 - Maps and misc: `ANPFUEL_MAP_DIST_DIR`, `ANPFUEL_MAP_DIST_PUBLIC_KEYS`,

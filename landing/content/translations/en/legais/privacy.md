@@ -57,6 +57,8 @@ Public sources, including ANP, RFB/OpenCNPJ, IBGE and OpenStreetMap, can supply 
 
 **Notifications.** They cover alerts you choose and activities in progress, such as navigation. You can change permissions in device settings. Features that need a refused permission may stop working. Public searches and manual city selection remain available.
 
+**New ANP week notice.** In the Play Store app, while notifications are allowed, the device joins a Firebase Cloud Messaging (Google) channel that only says a new price week is out. The app then downloads the prices and decides on the device whether there is an alert to show. To deliver the notice, Google assigns the device a messaging identifier and a Firebase installation identifier. They stay between the device and Google: Abastevo does not receive them or link them to your account, city or vehicle. When notifications are no longer allowed, the app leaves the channel and deletes the messaging identifier.
+
 ## 4. Photos, OCR and model training
 
 Abastevo may process a photo submitted as evidence to extract and verify prices and let authorized people review it. Avoid photographing people, vehicle plates, documents or other unnecessary data. Removing EXIF metadata, including embedded GPS, does not remove information visible in the image itself.
@@ -81,7 +83,7 @@ The applicable basis depends on the operation. You can ask about the purpose and
 ## 6. Who may receive information
 
 - **Infrastructure and security providers.** Hosting, database, storage and recovery services, with access limited to the service purpose and protection consistent with law and this policy. Authorized staff can review data needed for support, verification and moderation.
-- **Google.** Android and Play Services components and ML Kit can receive the technical data described above. When used, Google sign-in follows its own authentication purpose.
+- **Google.** Android and Play Services components and ML Kit can receive the technical data described above. Firebase Cloud Messaging receives the new-week notice identifiers described in section 3. When used, Google sign-in follows its own authentication purpose.
 - **OpenStreetMap Foundation and Nominatim.** Coordinates or addresses queried and connection data required for geocoding. See the [OpenStreetMap Foundation policy](https://osmfoundation.org/wiki/Privacy_Policy).
 - **Payment processors.** Depending on the method offered, Stripe for card checkout and Asaas for Pix can receive the data needed for purchase and fraud prevention, when available. See the [Stripe policy](https://stripe.com/br/privacy) and [Asaas policy](https://central.ajuda.asaas.com/hc/pt-br/articles/32098003163035-Pol%C3%ADtica-de-Privacidade). This description does not enable charges or say that every method is available in your version.
 - **WhatsApp/Meta and other destinations you choose.** Opening support channels or an external link lets the provider receive the data needed for its service. Opening this page does not start a conversation or send a request for you. See the [WhatsApp policy](https://www.whatsapp.com/legal/privacy-policy).
