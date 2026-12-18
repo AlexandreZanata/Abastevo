@@ -33,6 +33,12 @@ The canary checks the following:
 - the worker probes the newest station file name;
 - the newest station file itself answers.
 
+Fetches retry transient failures (network errors, timeouts, HTTP
+408/429/5xx) before giving up. If ANP is still unreachable, the canary
+exits `3` and the workflow fails without opening, commenting or closing
+the drift issue: an unreachable runner proves nothing about the source.
+A definitive HTTP answer (e.g. 404) is still drift (exit `1`).
+
 ## When it fires
 
 1. Reproduce: `python3 scripts/anp-source-canary.py` prints each finding.
