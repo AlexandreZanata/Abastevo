@@ -28,6 +28,17 @@ type offerSource interface {
 	Offers(app.Principal) []app.Offer
 }
 
+// publicOfferSource lists the stores that sell to everyone (B-BR-STORE-14).
+type publicOfferSource interface {
+	PublicOffers() []app.Offer
+}
+
+// publicOffer is the anonymous catalog entry: never a binding or an owner page.
+type publicOffer struct {
+	Provider string        `json:"provider"`
+	Products []app.Product `json:"products"`
+}
+
 type Handler struct {
 	Service      Service
 	Sessions     func(context.Context, string, string) (string, error)
@@ -47,6 +58,7 @@ type purchaseRequest struct {
 }
 
 func (h Handler) RegisterRoutes(r chi.Router) {
+	r.Get("/v1/premium/catalog", h.catalog)
 	r.Post("/v1/premium/status", h.status)
 	r.Post("/v1/premium/purchases/verify", func(w http.ResponseWriter, r *http.Request) { h.purchase(w, r, "verify") })
 	r.Post("/v1/premium/purchases/restore", func(w http.ResponseWriter, r *http.Request) { h.purchase(w, r, "restore") })
@@ -114,6 +126,28 @@ func writePremium(w http.ResponseWriter, r *http.Request, value any) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(raw)
 }
+
+// catalog lets a signed-out app show the plans before the account step.
+func (h Handler) catalog(w http.ResponseWriter, _ *http.Request) {
+	offers := []publicOffer{}
+	if source, ok := h.Service.(publicOfferSource); ok {
+		for _, offer := range source.PublicOffers() {
+			offers = append(offers, publicOffer{Provider: offer.Provider, Products: offer.Products})
+		}
+	}
+	raw, err := json.Marshal(struct {
+		StoreOffers []publicOffer `json:"store_offers"`
+	}{offers})
+	if err != nil {
+		http.Error(w, "", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(raw)
+}
+
 func (h Handler) status(w http.ResponseWriter, r *http.Request) {
 	var dto sessionRequest
 	if _, err := readPremium(r, &dto); err != nil {
