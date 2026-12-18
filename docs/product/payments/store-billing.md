@@ -86,6 +86,16 @@ provider API details live in the
   grants for another client or a later release stays out of the list. Android
   currently lists up to three vehicles on the device. The iPhone app also
   lists advanced alerts, professional records and professional reports.
+- **B-BR-STORE-14 — Plan before the account step.** A signed-out Android user
+  sees the Play plans, prices, billing note and eligible free month that a
+  signed-in owner would see, so the price is known before the account step.
+  `GET /v1/premium/catalog` lists the products and base plans of each store
+  channel that sells to everyone. It needs no proof, carries no account
+  binding, may be cached for five minutes, and lists nothing while a channel
+  is off (B-BR-STORE-10) or limited to Play license testers (B-BR-STORE-11).
+  Each plan's action opens sign-in; the purchase starts only after sign-in,
+  from the owner's own offer and binding (B-BR-STORE-04). Without a public
+  catalog or Play plans, the signed-out card stays as it is.
 
 ## Use cases
 
@@ -98,6 +108,10 @@ provider API details live in the
   store's current entitlements → signed restore for each key → server verifies
   the binding → Premium is active. A purchase bound to another account is
   refused.
+- **BUC-STORE-07 — See the price before signing in.** Signed-out user opens
+  Premium → app reads the public catalog → Google Play returns the plans for
+  the device's Google account → the plans show with "Sign in to subscribe" →
+  sign-in → the owner's offer replaces the public one → BUC-STORE-01.
 - **BUC-STORE-03 — Renew, lapse, refund.** Store notification → refresh job →
   canonical state → access extended, put on hold or revoked.
 - **BUC-STORE-04 — Cross-platform.** A subscription bought on the web or on

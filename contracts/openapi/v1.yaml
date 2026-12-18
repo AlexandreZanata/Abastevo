@@ -10123,6 +10123,30 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /v1/premium/catalog:
+    get:
+      tags:
+      - premium
+      summary: Public store catalog
+      description: B-BR-STORE-14. Products and base plans of each store channel that
+        sells to everyone, so a signed-out app can show the store price before the
+        account step. Anonymous, no account binding, cacheable for five minutes; empty
+        while a channel is off or limited to Play license testers.
+      operationId: premiumCatalog
+      security: []
+      responses:
+        '200':
+          description: Public catalog; an empty list when no store sells to everyone.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - public, max-age=300
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PremiumPublicCatalog'
   /v1/premium/status:
     post:
       tags:
@@ -46940,6 +46964,41 @@ components:
       enum:
       - play
       - app_store
+    PremiumPublicCatalog:
+      type: object
+      additionalProperties: false
+      required:
+      - store_offers
+      properties:
+        store_offers:
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - provider
+            - products
+            properties:
+              provider:
+                $ref: '#/components/schemas/PremiumStoreProvider'
+              products:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - product_id
+                  - plan_ids
+                  properties:
+                    product_id:
+                      type: string
+                      maxLength: 150
+                    plan_ids:
+                      type: array
+                      items:
+                        type: string
+                        maxLength: 150
     PremiumStoreOffer:
       type: object
       additionalProperties: false

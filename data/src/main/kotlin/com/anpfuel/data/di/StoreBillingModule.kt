@@ -5,6 +5,7 @@ import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
 import com.anpfuel.application.usecase.premium.HandleStorePurchaseUpdateUseCase
+import com.anpfuel.application.usecase.premium.LoadPublicStorePlansUseCase
 import com.anpfuel.application.usecase.premium.LoadStorePlansUseCase
 import com.anpfuel.application.usecase.premium.RecoverStorePurchasesUseCase
 import com.anpfuel.application.usecase.premium.RestoreStorePurchasesUseCase
@@ -13,6 +14,7 @@ import com.anpfuel.application.usecase.premium.SubmitStorePurchaseUseCase
 import com.anpfuel.data.billing.PlayBillingGateway
 import com.anpfuel.data.remote.PhotoProofTransport
 import com.anpfuel.data.remote.premium.StorePurchaseHttpClient
+import com.anpfuel.domain.repository.PublicStoreCatalogGateway
 import com.anpfuel.domain.repository.StorePurchaseGateway
 import dagger.Module
 import dagger.Provides
@@ -48,6 +50,12 @@ object StoreBillingModule {
 
     @Provides
     fun provideLoadStorePlansUseCase(store: StoreBillingPort): LoadStorePlansUseCase = LoadStorePlansUseCase(store)
+
+    @Provides
+    fun provideLoadPublicStorePlansUseCase(
+        catalogs: PublicStoreCatalogGateway,
+        store: StoreBillingPort,
+    ): LoadPublicStorePlansUseCase = LoadPublicStorePlansUseCase(catalogs, store)
 
     @Provides
     fun provideHandleStorePurchaseUpdateUseCase(submit: SubmitStorePurchaseUseCase): HandleStorePurchaseUpdateUseCase =

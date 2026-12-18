@@ -46,6 +46,10 @@ iOS app ──── StoreKit 2 ──────────► App Store ─�
 
 ### Purchase sequence (both stores)
 
+0. Before sign-in, the Android app may call the anonymous
+   `GET /v1/premium/catalog`. It lists the same products without a binding,
+   only for channels that sell to everyone, so the store price shows before
+   the account step (B-BR-STORE-14). It never starts a purchase.
 1. The signed-in app calls `POST /v1/premium/status`. The response lists
    `store_offers` with the product IDs and the owner's `account_binding`.
 2. The app shows the store's localized price and starts the store purchase

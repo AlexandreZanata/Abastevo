@@ -3,8 +3,11 @@ package http
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/go-chi/chi/v5"
 
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/application"
 )
@@ -62,5 +65,48 @@ func TestPurchaseCarriesProviderAndRejectsUnknownStore(t *testing.T) {
 	before := s.calls
 	if w := request(h, "/v1/premium/purchases/verify", base+`,"provider":"web"}`); w.Code != 400 || s.calls != before {
 		t.Fatalf("web provider reached admission: %d", w.Code)
+	}
+}
+
+type publicProbe struct {
+	apiProbe
+	offers []app.Offer
+}
+
+func (p *publicProbe) PublicOffers() []app.Offer { return p.offers }
+
+func catalogRequest(h Handler, method string) *httptest.ResponseRecorder {
+	router := chi.NewRouter()
+	h.RegisterRoutes(router)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(method, "/v1/premium/catalog", nil))
+	return w
+}
+
+// B-BR-STORE-14: anonymous, cacheable for five minutes, never an account binding.
+func TestCatalogListsPublicOffersWithoutBinding(t *testing.T) {
+	probe := &publicProbe{offers: []app.Offer{{Provider: "play", Products: []app.Product{{ProductID: "abastevo_premium", PlanIDs: []string{"monthly", "yearly"}}}}}}
+	w := catalogRequest(Handler{Service: probe}, http.MethodGet)
+	if w.Code != 200 || w.Header().Get("Cache-Control") != "public, max-age=300" || w.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("status %d headers %v", w.Code, w.Header())
+	}
+	body := w.Body.String()
+	if body != `{"store_offers":[{"provider":"play","products":[{"product_id":"abastevo_premium","plan_ids":["monthly","yearly"]}]}]}` {
+		t.Fatalf("body %s", body)
+	}
+	if strings.Contains(body, "account_binding") || strings.Contains(body, "management_url") {
+		t.Fatalf("public catalog leaks owner fields: %s", body)
+	}
+	if w := catalogRequest(Handler{Service: probe}, http.MethodPost); w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST catalog: %d", w.Code)
+	}
+}
+
+func TestCatalogWithoutPublicStoresIsEmpty(t *testing.T) {
+	if w := catalogRequest(Handler{Service: &apiProbe{}}, http.MethodGet); w.Code != 200 || w.Body.String() != `{"store_offers":[]}` {
+		t.Fatalf("status %d body %s", w.Code, w.Body.String())
+	}
+	if w := catalogRequest(Handler{Service: &publicProbe{}}, http.MethodGet); w.Body.String() != `{"store_offers":[]}` {
+		t.Fatalf("nil offers must encode as an empty list: %s", w.Body.String())
 	}
 }
