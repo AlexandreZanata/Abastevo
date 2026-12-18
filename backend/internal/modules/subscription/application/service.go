@@ -36,6 +36,25 @@ func (s *Service) allowsOwnerCommands(accountID string) bool {
 	return allowed
 }
 
+// PublicOffer returns the products this store sells to everyone, with no
+// account binding, or false while the store is off or limited to Play license
+// testers (B-BR-STORE-14).
+func (s *Service) PublicOffer() (Offer, bool) {
+	if !s.Configured() || len(s.Catalog) == 0 || (s.store() == domain.ProviderPlay && s.Environment == "test") {
+		return Offer{}, false
+	}
+	return Offer{Provider: s.store(), Products: s.catalogCopy()}, true
+}
+
+func (s *Service) catalogCopy() []Product {
+	products := make([]Product, 0, len(s.Catalog))
+	for _, product := range s.Catalog {
+		plans := append([]string{}, product.PlanIDs...)
+		products = append(products, Product{ProductID: product.ProductID, PlanIDs: plans})
+	}
+	return products
+}
+
 // Offer returns the sellable products and the owner's store binding, or
 // false when this store is not configured to sell (B-BR-STORE-10).
 func (s *Service) Offer(p Principal) (Offer, bool) {
@@ -46,12 +65,7 @@ func (s *Service) Offer(p Principal) (Offer, bool) {
 	if binding == "" {
 		return Offer{}, false
 	}
-	products := make([]Product, 0, len(s.Catalog))
-	for _, product := range s.Catalog {
-		plans := append([]string{}, product.PlanIDs...)
-		products = append(products, Product{ProductID: product.ProductID, PlanIDs: plans})
-	}
-	return Offer{Provider: s.store(), Products: products, AccountBinding: binding, ManagementURL: s.ManagementURL}, true
+	return Offer{Provider: s.store(), Products: s.catalogCopy(), AccountBinding: binding, ManagementURL: s.ManagementURL}, true
 }
 func (s *Service) Status(ctx context.Context, p Principal) (domain.Status, error) {
 	return s.status(ctx, p, s.Configured())

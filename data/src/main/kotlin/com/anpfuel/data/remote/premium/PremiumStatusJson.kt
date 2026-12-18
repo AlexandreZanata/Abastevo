@@ -5,6 +5,7 @@ import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.PremiumStatus
 import com.anpfuel.domain.premium.PremiumStatusException
 import com.anpfuel.domain.premium.PremiumTier
+import com.anpfuel.domain.premium.StoreCatalog
 import com.anpfuel.domain.premium.StoreOffer
 import com.anpfuel.domain.premium.StoreProduct
 import com.anpfuel.domain.premium.StoreProvider
@@ -108,9 +109,28 @@ internal object PremiumStatusJson {
         return (0 until raw.length()).mapNotNull { index -> storeOffer(raw.opt(index)) }
     }
 
+    /** B-BR-STORE-14 public catalog: valid entries only; anything else is dropped. */
+    fun catalogs(root: JSONObject): List<StoreCatalog> {
+        val raw = root.opt("store_offers") as? JSONArray ?: return emptyList()
+        if (raw.length() > PremiumStatus.MAX_STORE_OFFERS) return emptyList()
+        return (0 until raw.length()).mapNotNull { index ->
+            val entry = raw.opt(index) as? JSONObject ?: return@mapNotNull null
+            val provider = (entry.opt("provider") as? String)?.let(StoreProvider::parse) ?: return@mapNotNull null
+            val products = storeProducts(entry) ?: return@mapNotNull null
+            StoreCatalog.parseOrNull(provider, products)
+        }
+    }
+
     private fun storeOffer(value: Any?): StoreOffer? {
         val offer = value as? JSONObject ?: return null
         val provider = (offer.opt("provider") as? String)?.let(StoreProvider::parse) ?: return null
+        val products = storeProducts(offer) ?: return null
+        val binding = offer.opt("account_binding") as? String ?: return null
+        val management = offer.opt("management_url") as? String ?: return null
+        return StoreOffer.parseOrNull(provider, products, binding, management)
+    }
+
+    private fun storeProducts(offer: JSONObject): List<StoreProduct>? {
         val productsRaw = offer.opt("products") as? JSONArray ?: return null
         if (productsRaw.length() > StoreOffer.MAX_PRODUCTS) return null
         val products = (0 until productsRaw.length()).map { index ->
@@ -124,9 +144,7 @@ internal object PremiumStatusJson {
             val plans = (0 until plansRaw.length()).map { planIndex -> plansRaw.opt(planIndex) as? String ?: return null }
             StoreProduct(productId, plans)
         }
-        val binding = offer.opt("account_binding") as? String ?: return null
-        val management = offer.opt("management_url") as? String ?: return null
-        return StoreOffer.parseOrNull(provider, products, binding, management)
+        return products
     }
 
     fun invalid(part: String, cause: Throwable? = null) =

@@ -60,23 +60,15 @@ data class StoreOffer(
     val managementUrl: String,
 ) {
     init {
-        require(products.size in 1..MAX_PRODUCTS)
-        require(products.map { it.productId }.toSet().size == products.size)
-        require(products.all { it.planIds.size <= MAX_PLANS && it.planIds.toSet().size == it.planIds.size })
+        requireStoreProducts(provider, products)
         when (provider) {
             StoreProvider.PLAY -> {
                 require(PLAY_BINDING.matches(accountBinding))
                 require(PLAY_MANAGEMENT.matches(managementUrl))
-                require(products.all { product ->
-                    PLAY_PRODUCT.matches(product.productId) &&
-                        product.planIds.isNotEmpty() &&
-                        product.planIds.all { PLAY_PLAN.matches(it) }
-                })
             }
             StoreProvider.APP_STORE -> {
                 require(LOWER_UUID.matches(accountBinding))
                 require(managementUrl == APP_STORE_MANAGEMENT)
-                require(products.all { APP_STORE_PRODUCT.matches(it.productId) })
             }
         }
     }
@@ -95,9 +87,6 @@ data class StoreOffer(
         private val LOWER_UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         private val PLAY_MANAGEMENT =
             Regex("https://play\\.google\\.com/store/account/subscriptions(\\?[A-Za-z0-9._~=&%-]{1,512})?")
-        private val PLAY_PRODUCT = Regex("[a-z0-9][a-z0-9._]{0,139}")
-        private val PLAY_PLAN = Regex("[a-z0-9][a-z0-9-]{0,62}")
-        private val APP_STORE_PRODUCT = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 
         /** Validated offer, or null so a malformed offer can only remove the purchase button. */
         fun parseOrNull(
@@ -110,6 +99,47 @@ data class StoreOffer(
         } catch (_: IllegalArgumentException) {
             null
         }
+    }
+}
+
+/**
+ * B-BR-STORE-14: what a store sells to everyone, read before any account
+ * exists. It carries no binding, so it can show prices but never buy.
+ */
+data class StoreCatalog(
+    val provider: StoreProvider,
+    val products: List<StoreProduct>,
+) {
+    init {
+        requireStoreProducts(provider, products)
+    }
+
+    companion object {
+        /** Validated catalog, or null so a malformed one only hides the prices. */
+        fun parseOrNull(provider: StoreProvider, products: List<StoreProduct>): StoreCatalog? = try {
+            StoreCatalog(provider, products)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+}
+
+private val PLAY_PRODUCT = Regex("[a-z0-9][a-z0-9._]{0,139}")
+private val PLAY_PLAN = Regex("[a-z0-9][a-z0-9-]{0,62}")
+private val APP_STORE_PRODUCT = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
+
+/** Product rules shared by an owner offer and the public catalog. */
+private fun requireStoreProducts(provider: StoreProvider, products: List<StoreProduct>) {
+    require(products.size in 1..StoreOffer.MAX_PRODUCTS)
+    require(products.map { it.productId }.toSet().size == products.size)
+    require(products.all { it.planIds.size <= StoreOffer.MAX_PLANS && it.planIds.toSet().size == it.planIds.size })
+    when (provider) {
+        StoreProvider.PLAY -> require(products.all { product ->
+            PLAY_PRODUCT.matches(product.productId) &&
+                product.planIds.isNotEmpty() &&
+                product.planIds.all { PLAY_PLAN.matches(it) }
+        })
+        StoreProvider.APP_STORE -> require(products.all { APP_STORE_PRODUCT.matches(it.productId) })
     }
 }
 
@@ -216,15 +246,22 @@ data class StorePlan(
  * available one-month trial. Other developer offers and prepaid plans are
  * not presented.
  */
-fun selectStorePlans(offer: StoreOffer, catalog: List<StoreProductDetails>): List<StorePlan> {
+fun selectStorePlans(offer: StoreOffer, catalog: List<StoreProductDetails>): List<StorePlan> =
+    selectPlans(offer.provider, offer.products, catalog)
+
+/** B-BR-STORE-14: the same plans, priced for display before the account step. */
+fun selectStorePlans(catalog: StoreCatalog, details: List<StoreProductDetails>): List<StorePlan> =
+    selectPlans(catalog.provider, catalog.products, details)
+
+private fun selectPlans(provider: StoreProvider, products: List<StoreProduct>, catalog: List<StoreProductDetails>): List<StorePlan> {
     val plans = mutableListOf<StorePlan>()
-    for (product in offer.products) {
+    for (product in products) {
         val details = catalog.firstOrNull { it.productId == product.productId } ?: continue
         for (planId in product.planIds) {
             val base = details.offers.firstOrNull { it.basePlanId == planId && it.offerId == null } ?: continue
             val recurring = base.phases.lastOrNull { it.infiniteRecurring } ?: continue
             if (base.offerToken.isBlank() || recurring.formattedPrice.isBlank()) continue
-            val trial = if (offer.provider == StoreProvider.PLAY) {
+            val trial = if (provider == StoreProvider.PLAY) {
                 details.oneMonthTrial(planId, recurring.billingPeriod)
             } else {
                 null

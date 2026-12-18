@@ -16,6 +16,7 @@ import com.anpfuel.domain.premium.StorePurchaseState
 import com.anpfuel.domain.premium.StoreVerification
 import com.anpfuel.domain.premium.selectStorePlans
 import com.anpfuel.domain.premium.strongestStoreOutcome
+import com.anpfuel.domain.repository.PublicStoreCatalogGateway
 import com.anpfuel.domain.repository.StorePurchaseGateway
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -112,6 +113,20 @@ class LoadStorePlansUseCase(private val store: StoreBillingPort) {
         if (offer.provider != store.provider) return StoreQueryResult.Unavailable
         return when (val details = store.productDetails(offer.products.map { it.productId })) {
             is StoreQueryResult.Ok -> StoreQueryResult.Ok(selectStorePlans(offer, details.value))
+            StoreQueryResult.Unavailable -> StoreQueryResult.Unavailable
+        }
+    }
+}
+
+/** B-BR-STORE-14: plans a signed-out user may see; empty while this store sells to no one yet. */
+class LoadPublicStorePlansUseCase(
+    private val catalogs: PublicStoreCatalogGateway,
+    private val store: StoreBillingPort,
+) {
+    suspend operator fun invoke(): StoreQueryResult<List<StorePlan>> {
+        val catalog = catalogs.catalogs().firstOrNull { it.provider == store.provider } ?: return StoreQueryResult.Ok(emptyList())
+        return when (val details = store.productDetails(catalog.products.map { it.productId })) {
+            is StoreQueryResult.Ok -> StoreQueryResult.Ok(selectStorePlans(catalog, details.value))
             StoreQueryResult.Unavailable -> StoreQueryResult.Unavailable
         }
     }

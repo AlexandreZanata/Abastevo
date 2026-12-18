@@ -14,7 +14,9 @@ import (
 // Observe returns chi middleware counting requests and seconds by
 // method, route template and status class. Unknown methods fold into
 // OTHER so a novel verb cannot mint series.
-func Observe(reg *Registry, requests, seconds *Counter) func(http.Handler) http.Handler {
+// Each hook receives the same method, route template and final status
+// after the handler returns; hooks never see the raw path.
+func Observe(reg *Registry, requests, seconds *Counter, hooks ...func(method, route string, status int)) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -31,6 +33,9 @@ func Observe(reg *Registry, requests, seconds *Counter) func(http.Handler) http.
 			labels := map[string]string{"method": method, "route": route, "class": class}
 			_ = requests.Inc(reg, labels)
 			_ = seconds.Add(reg, time.Since(start).Seconds(), labels)
+			for _, hook := range hooks {
+				hook(method, route, rec.status)
+			}
 		})
 	}
 }

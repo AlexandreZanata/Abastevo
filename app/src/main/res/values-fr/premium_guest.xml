@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B-BR-STORE-14: plans shown before the account step lead to sign-in. -->
+    <string name="premium_guest_subscribe">Se connecter pour s’abonner</string>
+    <string name="premium_guest_trial_start">Se connecter et commencer l’essai gratuit</string>
+    <string name="premium_guest_note">Premium est lié à votre compte Abastevo, qui est gratuit. Vous vous connectez avant de payer.</string>
+</resources>

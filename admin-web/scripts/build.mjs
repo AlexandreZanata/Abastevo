@@ -156,6 +156,7 @@ export function build(options = {}) {
       { srcRel: 'app/index.html', destRel: 'audit/index.html' },
       { srcRel: 'app/index.html', destRel: 'stations/index.html' },
       { srcRel: 'app/index.html', destRel: 'support/index.html' },
+      { srcRel: 'app/index.html', destRel: 'usage/index.html' },
       { srcRel: '404.html', destRel: '404.html' },
     ];
     for (const { srcRel, destRel } of htmlFiles) {

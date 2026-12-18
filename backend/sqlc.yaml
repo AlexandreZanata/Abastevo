@@ -1178,3 +1178,18 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/usage
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000075_subscription_ownership.sql
+      - db/migrations/000077_subscription_reconcile.sql
+      - db/migrations/000300_subscription_store_provider.sql
+      - db/migrations/000320_usage_daily_counts.sql
+    gen:
+      go:
+        package: usage
+        out: db/queries/usage
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true

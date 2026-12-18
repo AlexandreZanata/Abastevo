@@ -245,6 +245,7 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 | `POST /v1/admin/accounts/{id}/roles` | `{role, end_at?, reason}` |
 | `POST /v1/admin/role-assignments/{id}/revoke` | `{reason}` |
 | `GET /v1/admin/audit?action=&target_id=&cursor=` | Audit read |
+| `GET /v1/admin/usage?days=` | Daily usage funnel ([B-BR-USAGE-04](usage-funnel.md)) |
 
 The account detail reports `paid.state = ACTIVE` when the account is active
 and at least one store purchase qualifies under the subscription policy.

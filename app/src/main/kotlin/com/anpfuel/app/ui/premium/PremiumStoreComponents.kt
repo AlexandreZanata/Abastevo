@@ -120,11 +120,21 @@ private fun PremiumPlans(
         return
     }
 
-    val groups = premiumOfferGroups(state.plans)
-    val enabled = !state.purchaseBusy && !state.loading
+    PremiumPlanGroups(state.plans, enabled = !state.purchaseBusy && !state.loading, onSelect = onSubscribe)
+}
+
+/** The plan cards; [guest] cards only lead to sign-in (B-BR-STORE-14). */
+@Composable
+internal fun PremiumPlanGroups(
+    plans: List<StorePlan>,
+    enabled: Boolean,
+    onSelect: (StorePlan) -> Unit,
+    guest: Boolean = false,
+) {
+    val groups = premiumOfferGroups(plans)
     groups.forEach { plans ->
         if (plans.first().hasOneMonthFreeTrial) {
-            PremiumTrialCard(plans = plans, enabled = enabled, onSubscribe = onSubscribe)
+            PremiumTrialCard(plans = plans, enabled = enabled, onSubscribe = onSelect, guest = guest)
         } else {
             PremiumPlansCard {
                 if (groups.size == 1) {
@@ -133,7 +143,7 @@ private fun PremiumPlans(
                 }
                 plans.forEachIndexed { index, plan ->
                     if (index > 0) HorizontalDivider()
-                    PremiumPlanOption(plan, enabled, onSubscribe = { onSubscribe(plan) })
+                    PremiumPlanOption(plan, enabled, guest, onSubscribe = { onSelect(plan) })
                 }
                 Text(
                     text = stringResource(R.string.premium_store_billing_note),
@@ -193,7 +203,7 @@ internal fun planPrice(plan: StorePlan): String {
 }
 
 @Composable
-private fun PremiumPlanOption(plan: StorePlan, enabled: Boolean, onSubscribe: () -> Unit) {
+private fun PremiumPlanOption(plan: StorePlan, enabled: Boolean, guest: Boolean, onSubscribe: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = planName(plan),
@@ -205,7 +215,7 @@ private fun PremiumPlanOption(plan: StorePlan, enabled: Boolean, onSubscribe: ()
             style = MaterialTheme.typography.bodyLarge,
         )
         Button(onClick = onSubscribe, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.premium_store_subscribe))
+            Text(stringResource(if (guest) R.string.premium_guest_subscribe else R.string.premium_store_subscribe))
         }
     }
 }

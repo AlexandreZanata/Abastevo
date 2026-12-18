@@ -42,6 +42,7 @@ internal fun PremiumTrialCard(
     plans: List<StorePlan>,
     enabled: Boolean,
     onSubscribe: (StorePlan) -> Unit,
+    guest: Boolean = false,
 ) {
     val chrome = LocalAbastevoChromeColors.current
     val gold = PremiumColors.palette(darkTheme = chrome.hero.luminance() < 0.5f).accent
@@ -121,7 +122,7 @@ internal fun PremiumTrialCard(
                     ),
                 ) {
                     Text(
-                        text = stringResource(R.string.premium_trial_start),
+                        text = stringResource(if (guest) R.string.premium_guest_trial_start else R.string.premium_trial_start),
                         modifier = Modifier.weight(1f, fill = false).padding(end = AbastevoSpacing.sm),
                         textAlign = TextAlign.Center,
                     )

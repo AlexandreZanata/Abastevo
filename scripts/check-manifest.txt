@@ -137,6 +137,9 @@ backend/internal/modules/privacy/domain
 backend/internal/modules/privacy/adapters
 backend/internal/modules/privacy/application
 backend/internal/modules/privacy/adapters/jobs
+backend/internal/modules/usage/domain
+backend/internal/modules/usage/application
+backend/internal/modules/usage/adapters/http
 
 [required-checks]
 gofmt

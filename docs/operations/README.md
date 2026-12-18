@@ -48,6 +48,7 @@
 | Abastevo Empresas activation | [enterprise-activation.md](enterprise-activation.md) |
 | Company-approved support access | [enterprise-support.md](enterprise-support.md) |
 | Account sign-in | [account-sign-in.md](account-sign-in.md) |
+| Monthly press bulletin | [press-bulletin.md](press-bulletin.md) |
 
 ## Rules
 

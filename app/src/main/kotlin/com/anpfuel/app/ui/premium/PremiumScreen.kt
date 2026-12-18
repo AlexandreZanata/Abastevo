@@ -142,8 +142,17 @@ internal fun PremiumContent(
                         onRestoreUnavailable = onRestoreUnavailable,
                     )
                 }
-                state.signedOut -> {
+                state.signedOut && state.plans.isEmpty() -> {
                     PremiumSignedOutCard(onSignIn = onSignIn)
+                }
+                state.signedOut -> {
+                    // B-BR-STORE-14: the price before the account step; every action opens sign-in.
+                    PremiumPlanGroups(state.plans, enabled = true, onSelect = { onSignIn() }, guest = true)
+                    Text(
+                        text = stringResource(R.string.premium_guest_note),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 else -> {
                     if (state.loading && !state.purchaseBusy) {
