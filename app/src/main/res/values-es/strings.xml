@@ -1001,12 +1001,9 @@
     <string name="fuel_product_gasoline_premium_grade">Gasolina prémium</string>
 
     <!-- Community helpfulness and optional training consent -->
-    <string name="community_helpful_title">¿Fue útil esta contribución?</string>
     <string name="community_helpful_counts">%1$d útil · %2$d no útil</string>
-    <string name="community_helpful_choice">Tu elección: %1$s</string>
     <string name="community_helpful_helpful">Útil</string>
     <string name="community_helpful_not_helpful">No útil</string>
-    <string name="community_helpful_remove">Eliminar mi voto</string>
     <string name="community_helpful_voted">Voto registrado. Gracias por tu valoración.</string>
     <string name="community_helpful_replayed">Ya registrado — no se contó ningún voto adicional.</string>
     <string name="community_helpful_removed">Voto eliminado.</string>

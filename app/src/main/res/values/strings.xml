@@ -770,12 +770,9 @@
     <string name="community_vote_rejected">Not recorded (%1$s)</string>
 
     <!-- Community helpfulness (CS08B: counts are exact tallies, never truth claims) -->
-    <string name="community_helpful_title">Was this contribution helpful?</string>
     <string name="community_helpful_counts">%1$d helpful · %2$d not helpful</string>
-    <string name="community_helpful_choice">Your choice: %1$s</string>
     <string name="community_helpful_helpful">Helpful</string>
     <string name="community_helpful_not_helpful">Not helpful</string>
-    <string name="community_helpful_remove">Remove my vote</string>
     <string name="community_helpful_voted">Vote recorded. Thanks for the signal.</string>
     <string name="community_helpful_replayed">Already recorded — no second vote counted.</string>
     <string name="community_helpful_removed">Vote removed.</string>

@@ -143,8 +143,17 @@ func TestSignedDriverProfileProcess(t *testing.T) {
 	h.call(h.signed(b, "POST", me, body), 401)
 	profile := h.call(h.signed(a, "POST", me, body), 200)
 	alias, ok := profile["public_alias"].(string)
-	if !ok || alias == "" || alias == owner || len(profile) != 3 || profile["has_photo"] != false {
+	name, named := profile["public_name"]
+	// B-BR-DRIVER-PROFILE-01: alias, chosen public name, count and photo flag; nothing private.
+	if !ok || alias == "" || alias == owner || len(profile) != 4 || !named || profile["has_photo"] != false {
 		t.Fatal("public profile did not preserve privacy")
+	}
+	var chosen *string
+	if err := f.Admin.QueryRow(ctx, "SELECT display_name FROM accounts WHERE id=$1", owner).Scan(&chosen); err != nil {
+		t.Fatal(err)
+	}
+	if (chosen == nil && name != nil) || (chosen != nil && name != *chosen) || name == owner {
+		t.Fatalf("public name %v is not the account's chosen name", name)
 	}
 	h.call(h.req("GET", drivers+alias, nil), 200)
 	var jpegBytes bytes.Buffer

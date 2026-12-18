@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.MainActivity
@@ -97,29 +99,61 @@ class CommunityFeedScreenTest {
         compose.onNodeWithText("Sorriso, MT").performClick()
         assertEquals(Routes.LOCATION, route)
     }
-    @Test fun authorGetsOnlyTheOwnershipLabel() {
-        renderHelpfulness(CommunityHelpfulnessUiState.OwnContribution)
+    @Test fun authorSeesTheCountsReadOnlyWithTheOwnershipLabel() {
+        // B-BR-C07: the author gets the same row, read only, with the label where the report would be.
+        renderHelpfulness(CommunityHelpfulnessUiState.OwnContribution(3, 1))
         compose.onNodeWithText(context.getString(R.string.community_own_contribution)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.community_helpful_title)).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.community_helpful_report)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.community_helpful_counts, 3L, 1L)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.community_helpful_helpful)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.community_helpful_report)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.community_confirm_price)).assertDoesNotExist()
+        capture("helpfulness-own.png")
     }
 
-    @Test fun reportSpansTheTwoVoteButtonsAndOpensTheReportAction() {
-        var reported = false
+    @Test fun votingIsOneRowOfIconsAndTheChosenThumbRemovesTheVote() {
+        // B-BR-C07: icons like the forum, the filled thumb is the choice, no raw choice text.
+        val calls = mutableListOf<String>()
         renderHelpfulness(
-            CommunityHelpfulnessUiState.Content("synthetic", 1, "synthetic", 0, 0, 0, null, "HELPFUL", false),
-        ) { reported = true }
-        fun node(label: Int) = compose.onNodeWithText(context.getString(label))
-        val helpful = node(R.string.community_helpful_helpful).fetchSemanticsNode().boundsInRoot
-        val notHelpful = node(R.string.community_helpful_not_helpful).fetchSemanticsNode().boundsInRoot
-        val report = node(R.string.community_helpful_report)
-        val reportBounds = report.fetchSemanticsNode().boundsInRoot
-        assertEquals(helpful.left, reportBounds.left, 1f)
-        assertEquals(notHelpful.right, reportBounds.right, 1f)
-        assertTrue(reportBounds.top >= helpful.bottom)
-        report.performClick()
-        compose.runOnIdle { assertTrue(reported) }
-        node(R.string.community_helpful_remove).assertIsDisplayed()
+            CommunityHelpfulnessUiState.Content("synthetic", 1, "synthetic", 1, 0, 1, null, "HELPFUL", false),
+            onVote = { calls += "vote:$it" },
+            onRemove = { calls += "remove" },
+            onReport = { calls += "report" },
+            onConfirm = { calls += "confirm" },
+        )
+        fun icon(label: Int) = compose.onNodeWithContentDescription(context.getString(label))
+        val helpful = icon(R.string.community_helpful_helpful).assertIsOn()
+        val notHelpful = icon(R.string.community_helpful_not_helpful).assertIsOff()
+        val rowTop = helpful.fetchSemanticsNode().boundsInRoot.center.y
+        for (label in listOf(R.string.community_helpful_not_helpful, R.string.community_confirm_price, R.string.community_helpful_report)) {
+            assertEquals(rowTop, icon(label).fetchSemanticsNode().boundsInRoot.center.y, 2f)
+        }
+        compose.onNodeWithText("HELPFUL", substring = true).assertDoesNotExist()
+        capture("helpfulness-voted.png")
+        helpful.performClick()
+        notHelpful.performClick()
+        icon(R.string.community_confirm_price).performClick()
+        icon(R.string.community_helpful_report).performClick()
+        compose.runOnIdle { assertEquals(listOf("remove", "vote:NOT_HELPFUL", "confirm", "report"), calls) }
+    }
+
+    @Test fun aVoteInFlightKeepsTheRowInPlaceDisabled() {
+        val state = androidx.compose.runtime.mutableStateOf<CommunityHelpfulnessUiState>(
+            CommunityHelpfulnessUiState.Content("synthetic", 1, "synthetic", 2, 1, 3, null, null, false),
+        )
+        setActivityContent {
+            AnpFuelTheme(darkTheme = false) {
+                CommunityHelpfulnessPanel(state.value, {}, {}, {}, {}, {}, onConfirm = {})
+            }
+        }
+        val helpful = compose.onNodeWithContentDescription(context.getString(R.string.community_helpful_helpful))
+        helpful.assertIsEnabled()
+        compose.runOnIdle { state.value = CommunityHelpfulnessUiState.Submitting }
+        helpful.assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithTag("community-helpfulness-row").assertIsDisplayed()
+        compose.runOnIdle {
+            state.value = CommunityHelpfulnessUiState.Content("synthetic", 1, "synthetic", 3, 1, 4, null, "HELPFUL", false)
+        }
+        helpful.assertIsEnabled().assertIsOn()
     }
 
     @Test fun forumCardIsDisplayedAndNavigatesToFeed() {
@@ -132,10 +166,22 @@ class CommunityFeedScreenTest {
         assertEquals(Routes.FORUM_FEED, route)
     }
 
-    private fun renderHelpfulness(state: CommunityHelpfulnessUiState, onReport: () -> Unit = {}) {
+    private fun renderHelpfulness(
+        state: CommunityHelpfulnessUiState,
+        onVote: (String) -> Unit = {},
+        onRemove: () -> Unit = {},
+        onReport: () -> Unit = {},
+        onConfirm: () -> Unit = {},
+    ) {
         setActivityContent {
-            AnpFuelTheme(darkTheme = true) {
-                CommunityHelpfulnessPanel(state, {}, {}, {}, onReport, {})
+            AnpFuelTheme(darkTheme = false) {
+                androidx.compose.material3.Surface {
+                    CommunityHelpfulnessPanel(
+                        state, onVote, onRemove, {}, onReport, {},
+                        modifier = androidx.compose.ui.Modifier.padding(16.dp),
+                        onConfirm = onConfirm,
+                    )
+                }
             }
         }
     }

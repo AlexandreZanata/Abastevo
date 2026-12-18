@@ -2,6 +2,7 @@ package com.anpfuel.app.community
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
@@ -22,15 +23,18 @@ fun CommunityContributionActions(item:CommunityFeedItem,onSignIn:()->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val received by vm.actionReceived.collectAsStateWithLifecycle()
     var showReport by remember(reference) {mutableStateOf(false)}
+    // One receipt flag serves both actions; remember which one was sent to fill its icon.
+    var lastAction by remember(reference) {mutableStateOf<String?>(null)}
     LaunchedEffect(reference,vm) {vm.prepare(reference.observationId,reference.decisionSequence,vm.signedAccount())}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {vm.prepare(reference.observationId,reference.decisionSequence,vm.signedAccount())}
     DisposableEffect(vm) {onDispose {vm.clear()}}
     Column {
-        CommunityHelpfulnessPanel(state,vm::vote,vm::remove,vm::refresh,{showReport=true},onSignIn)
-        if(state is CommunityHelpfulnessUiState.Content) {
-            TextButton(onClick=vm::confirmPrice) {Text(stringResource(R.string.community_confirm_price))}
-        }
-        if(received) Text(stringResource(R.string.community_action_received))
+        CommunityHelpfulnessPanel(state,vm::vote,vm::remove,vm::refresh,{showReport=true},onSignIn,
+            onConfirm={lastAction=CONFIRM;vm.confirmPrice()},
+            confirmed=received && lastAction==CONFIRM,
+            reported=received && lastAction==REPORT)
+        if(received) Text(stringResource(R.string.community_action_received),
+            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if(showReport && state is CommunityHelpfulnessUiState.Content) AlertDialog(
         onDismissRequest={showReport=false},
@@ -42,9 +46,12 @@ fun CommunityContributionActions(item:CommunityFeedItem,onSignIn:()->Unit) {
                 "WRONG_CONDITION" to R.string.community_report_wrong_condition,
                 "EVIDENCE_MISMATCH" to R.string.community_report_evidence,
                 "OTHER" to R.string.community_report_other).forEach {(reason,label) ->
-                TextButton(onClick={showReport=false;vm.report(reason)}) {Text(stringResource(label))}
+                TextButton(onClick={showReport=false;lastAction=REPORT;vm.report(reason)}) {Text(stringResource(label))}
             }
         }},
         confirmButton={TextButton(onClick={showReport=false}) {Text(stringResource(R.string.action_back))}},
     )
 }
+
+private const val CONFIRM = "confirm"
+private const val REPORT = "report"

@@ -1001,12 +1001,9 @@
     <string name="fuel_product_gasoline_premium_grade">Essence premium</string>
 
     <!-- Community helpfulness and optional training consent -->
-    <string name="community_helpful_title">Cette contribution a-t-elle été utile ?</string>
     <string name="community_helpful_counts">%1$d utile · %2$d pas utile</string>
-    <string name="community_helpful_choice">Votre choix : %1$s</string>
     <string name="community_helpful_helpful">Utile</string>
     <string name="community_helpful_not_helpful">Pas utile</string>
-    <string name="community_helpful_remove">Retirer mon vote</string>
     <string name="community_helpful_voted">Vote enregistré. Merci pour votre avis.</string>
     <string name="community_helpful_replayed">Déjà enregistré — aucun vote supplémentaire comptabilisé.</string>
     <string name="community_helpful_removed">Vote retiré.</string>

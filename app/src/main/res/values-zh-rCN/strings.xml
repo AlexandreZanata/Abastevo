@@ -1001,12 +1001,9 @@
     <string name="fuel_product_gasoline_premium_grade">高标号汽油</string>
 
     <!-- Community helpfulness and optional training consent -->
-    <string name="community_helpful_title">这条贡献有帮助吗？</string>
     <string name="community_helpful_counts">%1$d 有帮助 · %2$d 没有帮助</string>
-    <string name="community_helpful_choice">你的选择：%1$s</string>
     <string name="community_helpful_helpful">有帮助</string>
     <string name="community_helpful_not_helpful">没有帮助</string>
-    <string name="community_helpful_remove">撤销我的投票</string>
     <string name="community_helpful_voted">投票已记录。感谢你的评价。</string>
     <string name="community_helpful_replayed">已经记录，未重复计票。</string>
     <string name="community_helpful_removed">投票已撤销。</string>

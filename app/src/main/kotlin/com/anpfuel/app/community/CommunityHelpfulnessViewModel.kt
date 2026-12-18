@@ -23,7 +23,8 @@ sealed interface CommunityHelpfulnessUiState {
     data object Guest : CommunityHelpfulnessUiState
     data object Idle : CommunityHelpfulnessUiState
     data object Loading : CommunityHelpfulnessUiState
-    data object OwnContribution : CommunityHelpfulnessUiState
+    /** The author's own contribution: read-only counts, null when the server did not send them. */
+    data class OwnContribution(val helpful: Long? = null, val notHelpful: Long? = null) : CommunityHelpfulnessUiState
     data class Content(
         val observationId: String,
         val decisionSequence: Long,
@@ -100,7 +101,7 @@ class CommunityHelpfulnessViewModel @Inject constructor(
         when(val outcome=useCase.tally(SubmitHelpfulnessVoteUseCase.TallyRequest(current.observationId,current.decisionSequence,current.ownerScope))) {
             HelpfulnessVoteOutcome.Disabled -> CommunityHelpfulnessUiState.Disabled
             is HelpfulnessVoteOutcome.Tallied -> if (outcome.tally.ownContribution) {
-                CommunityHelpfulnessUiState.OwnContribution
+                CommunityHelpfulnessUiState.OwnContribution(outcome.tally.helpful,outcome.tally.notHelpful)
             } else {
                 content(current,outcome.tally.helpful,outcome.tally.notHelpful,outcome.tally.total,outcome.tally.helpfulBasisPoints,outcome.tally.myChoice,outcome.tally.underReview)
             }
@@ -112,12 +113,13 @@ class CommunityHelpfulnessViewModel @Inject constructor(
         if(submitting || _state.value is CommunityHelpfulnessUiState.OwnContribution) return
         if(pendingChoice!=null && pendingChoice!=choiceWire) target=target?.copy(clientSubmissionId=UUID.randomUUID().toString())
         pendingChoice=choiceWire
+        val before=_state.value as? CommunityHelpfulnessUiState.Content
         perform {current ->
             when(val outcome=useCase.cast(SubmitHelpfulnessVoteUseCase.CastRequest(current.observationId,current.clientSubmissionId,choiceWire,current.decisionSequence,current.ownerScope))) {
                 HelpfulnessVoteOutcome.Disabled -> CommunityHelpfulnessUiState.Disabled
                 is HelpfulnessVoteOutcome.Voted -> content(current,outcome.receipt.helpful,outcome.receipt.notHelpful,outcome.receipt.total,outcome.receipt.helpfulBasisPoints,outcome.receipt.myChoice,false)
                 is HelpfulnessVoteOutcome.Rejected -> if (outcome.kind == CommunityHelpfulnessRejectKind.SELF_VOTE) {
-                    CommunityHelpfulnessUiState.OwnContribution
+                    CommunityHelpfulnessUiState.OwnContribution(before?.helpful,before?.notHelpful)
                 } else {
                     CommunityHelpfulnessUiState.Rejected(outcome.kind,outcome.message)
                 }

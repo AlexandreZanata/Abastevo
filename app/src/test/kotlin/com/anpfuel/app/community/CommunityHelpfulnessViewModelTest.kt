@@ -148,10 +148,11 @@ class CommunityHelpfulnessViewModelTest {
         advanceUntilIdle()
         vm.vote("HELPFUL")
         advanceUntilIdle()
-        assertEquals(CommunityHelpfulnessUiState.OwnContribution, vm.state.value)
+        // The counts shown before the refusal stay, read only (B-BR-C07).
+        assertEquals(CommunityHelpfulnessUiState.OwnContribution(3, 1), vm.state.value)
         vm.prepare(observationId, 2, "acct-1")
         advanceUntilIdle()
-        assertEquals(CommunityHelpfulnessUiState.OwnContribution, vm.state.value)
+        assertEquals(CommunityHelpfulnessUiState.OwnContribution(3, 1), vm.state.value)
         coVerify(exactly = 1) { useCase.cast(any()) }
     }
 
@@ -162,7 +163,7 @@ class CommunityHelpfulnessViewModelTest {
         val vm = CommunityHelpfulnessViewModel(useCase, flags).also { it.ioDispatcher = dispatcher }
         vm.prepare(observationId, 2, "acct-1")
         advanceUntilIdle()
-        assertEquals(CommunityHelpfulnessUiState.OwnContribution, vm.state.value)
+        assertEquals(CommunityHelpfulnessUiState.OwnContribution(3, 1), vm.state.value)
         vm.vote("HELPFUL")
         vm.remove()
         advanceUntilIdle()
