@@ -73,6 +73,8 @@ data class HomeUiState(
     val alertOfferDue: Boolean = false,
     /** The driver has just turned the alerts on; shown once. */
     val alertsEnabledNotice: Boolean = false,
+    /** B-BR-STORE-15 Premium offer with Play's price; null when it must not show. */
+    val premiumOffer: com.anpfuel.app.ui.premium.PremiumTeaser? = null,
     val hasLocation: Boolean = false,
     val hasCachedData: Boolean = false,
     val isEmptyMunicipality: Boolean = false,
@@ -130,6 +132,7 @@ class HomeViewModel @Inject constructor(
     private val cityFollowGate: DeviceCityFollowGate? = null,
     private val driverEngagement: DriverEngagementStore? = null,
     private val firstSurvey: FirstSurveyDownload? = null,
+    private val premiumOfferSource: HomePremiumOffer? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -526,6 +529,34 @@ class HomeViewModel @Inject constructor(
     fun onAlertAnswered(granted: Boolean) {
         driverEngagement?.closeAlertOffer()
         _uiState.update { it.copy(alertOfferDue = false, alertsEnabledNotice = granted) }
+    }
+
+    /** Checked at most once a day per screen; the server is asked only when the card would show. */
+    private var premiumOfferCheckedOn: java.time.LocalDate? = null
+    private var premiumOfferJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * True while the Premium offer shows or today's check is running, so the
+     * rating request waits. A check that finds Premium or two vehicles frees it.
+     */
+    fun premiumOfferPending(): Boolean =
+        _uiState.value.premiumOffer != null || premiumOfferJob?.isActive == true
+
+    fun refreshPremiumOffer() {
+        val source = premiumOfferSource ?: return
+        val today = java.time.LocalDate.now()
+        if (premiumOfferCheckedOn == today || !source.mayBeDue(_uiState.value.hasVehicle)) return
+        premiumOfferCheckedOn = today
+        premiumOfferJob = viewModelScope.launch {
+            val offer = source.load(_uiState.value.hasVehicle)
+            _uiState.update { it.copy(premiumOffer = offer) }
+        }
+    }
+
+    /** Closing the card or opening Premium from it hides it for the day. */
+    fun closePremiumOffer() {
+        premiumOfferSource?.close()
+        _uiState.update { it.copy(premiumOffer = null) }
     }
 
     fun onAlertNoticeShown() {

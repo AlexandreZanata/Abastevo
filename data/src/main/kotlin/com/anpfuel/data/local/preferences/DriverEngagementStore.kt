@@ -10,9 +10,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Device-only memory behind the alert offer and the Play rating request
- * (B-BR-NOTIF-06, B-BR-REVIEW-01). Synchronous, so Home knows before its
- * first frame whether the offer is due.
+ * Device-only memory behind the alert offer, the Play rating request and the
+ * Premium offer (B-BR-NOTIF-06, B-BR-REVIEW-01, B-BR-STORE-15). Synchronous,
+ * so Home knows before its first frame whether the offer is due.
  */
 @Singleton
 class DriverEngagementStore @Inject constructor(
@@ -31,6 +31,9 @@ class DriverEngagementStore @Inject constructor(
         lastVisit = day(KEY_LAST_VISIT),
         alertOfferClosed = prefs.getBoolean(KEY_ALERT_CLOSED, false),
         reviewRequestedOn = day(KEY_REVIEW_REQUESTED),
+        premiumOfferDays = prefs.getInt(KEY_PREMIUM_OFFER_DAYS, 0),
+        premiumOfferLastDay = day(KEY_PREMIUM_OFFER_LAST),
+        premiumOfferClosedOn = day(KEY_PREMIUM_OFFER_CLOSED),
     )
 
     @Synchronized
@@ -57,6 +60,21 @@ class DriverEngagementStore @Inject constructor(
         prefs.edit().putLong(KEY_REVIEW_REQUESTED, today.toEpochDay()).apply()
     }
 
+    @Synchronized
+    fun recordPremiumOfferShown(today: LocalDate = LocalDate.now()) {
+        val before = get()
+        val after = DriverEngagementRule.recordPremiumOfferShown(before, today)
+        if (after == before) return
+        prefs.edit()
+            .putInt(KEY_PREMIUM_OFFER_DAYS, after.premiumOfferDays)
+            .putLong(KEY_PREMIUM_OFFER_LAST, today.toEpochDay())
+            .apply()
+    }
+
+    fun closePremiumOffer(today: LocalDate = LocalDate.now()) {
+        prefs.edit().putLong(KEY_PREMIUM_OFFER_CLOSED, today.toEpochDay()).apply()
+    }
+
     private fun day(key: String): LocalDate? =
         if (prefs.contains(key)) LocalDate.ofEpochDay(prefs.getLong(key, 0)) else null
 
@@ -66,5 +84,8 @@ class DriverEngagementStore @Inject constructor(
         const val KEY_LAST_VISIT = "last_visit"
         const val KEY_ALERT_CLOSED = "alert_offer_closed"
         const val KEY_REVIEW_REQUESTED = "review_requested"
+        const val KEY_PREMIUM_OFFER_DAYS = "premium_offer_days"
+        const val KEY_PREMIUM_OFFER_LAST = "premium_offer_last"
+        const val KEY_PREMIUM_OFFER_CLOSED = "premium_offer_closed"
     }
 }

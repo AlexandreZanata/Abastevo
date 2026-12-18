@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B-BR-STORE-15: Premium offer where its benefit matters. -->
+    <string name="home_premium_offer_title">車両が複数ありますか？</string>
+    <string name="home_premium_offer_body">最初の1台は無料です。Premium なら、この端末で最大3台の車両を管理でき、それぞれの満タン費用がわかります。</string>
+    <string name="home_premium_offer_close">今はしない</string>
+    <string name="premium_offer_try_free">1か月無料で試す</string>
+</resources>

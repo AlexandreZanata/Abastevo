@@ -122,6 +122,70 @@ class VehicleViewModelTest {
         assertFalse(viewModel.uiState.value.showForm)
     }
 
+    private fun withPlans(result: () -> com.anpfuel.application.port.StoreQueryResult<List<com.anpfuel.domain.premium.StorePlan>>): Pair<VehicleViewModel, () -> Int> {
+        var calls = 0
+        val plans = mockk<com.anpfuel.application.usecase.premium.LoadPublicStorePlansUseCase>()
+        coEvery { plans.invoke() } answers { calls++; result() }
+        val vm = VehicleViewModel(
+            listVehiclesUseCase = listVehiclesUseCase,
+            saveVehicleUseCase = saveVehicleUseCase,
+            deleteVehicleUseCase = deleteVehicleUseCase,
+            getStationPricesUseCase = getStationPricesUseCase,
+            configurePriceDropAlertUseCase = configurePriceDropAlertUseCase,
+            getVehicleAdmissionStatusUseCase = admissionStatusUseCase,
+            notificationPermissionHandler = notificationPermissionHandler,
+            vehiclePhotoStore = vehiclePhotoStore,
+            loadPublicStorePlans = plans,
+        )
+        vm.photoIoDispatcher = dispatcher
+        return vm to { calls }
+    }
+
+    private val monthlyTrial = com.anpfuel.domain.premium.StorePlan(
+        "abastevo_premium", "monthly", "token", "R$ 9,90",
+        com.anpfuel.domain.premium.StoreBillingPeriod(com.anpfuel.domain.premium.StoreBillingPeriod.PeriodUnit.MONTH, 1),
+        hasOneMonthFreeTrial = true,
+    )
+
+    /** B-BR-STORE-15: the second-vehicle notice quotes Play's free month and price. */
+    @Test
+    fun premiumNoticeQuotesPlaysFreeMonthAndPrice() = runTest(dispatcher) {
+        coEvery { listVehiclesUseCase.invoke() } returns listOf(sampleVehicle("Gol"))
+        coEvery { admissionStatusUseCase.invoke() } returns VehicleAdmissionStatus(1, AdmissionOutcome.PREMIUM_REQUIRED)
+        val (vm, calls) = withPlans { com.anpfuel.application.port.StoreQueryResult.Ok(listOf(monthlyTrial)) }
+        vm.load()
+        advanceUntilIdle()
+        assertEquals(0, calls(), "plans load only when the notice shows")
+
+        vm.startAddVehicle()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showPremiumRequired)
+        assertEquals(com.anpfuel.app.ui.premium.PremiumTeaser("R$ 9,90", monthlyTrial.billingPeriod, freeMonth = true), vm.uiState.value.premiumTeaser)
+
+        vm.dismissPremiumRequired()
+        vm.startAddVehicle()
+        advanceUntilIdle()
+        assertEquals(1, calls(), "a quoted price is kept for the screen")
+    }
+
+    @Test
+    fun premiumNoticeKeepsItsTextWithoutAPlayPlan() = runTest(dispatcher) {
+        coEvery { listVehiclesUseCase.invoke() } returns listOf(sampleVehicle("Gol"))
+        coEvery { admissionStatusUseCase.invoke() } returns VehicleAdmissionStatus(1, AdmissionOutcome.PREMIUM_REQUIRED)
+        for (result in listOf<() -> com.anpfuel.application.port.StoreQueryResult<List<com.anpfuel.domain.premium.StorePlan>>>(
+            { com.anpfuel.application.port.StoreQueryResult.Unavailable },
+            { throw IOException("offline") },
+        )) {
+            val (vm, _) = withPlans(result)
+            vm.load()
+            advanceUntilIdle()
+            vm.startAddVehicle()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.showPremiumRequired)
+            assertEquals(null, vm.uiState.value.premiumTeaser)
+        }
+    }
+
     @Test
     fun premiumRoundTripRechecksAndOpensTheNewFormOnlyWhenGranted() = runTest(dispatcher) {
         val vehicles = listOf(sampleVehicle("Gol"))
