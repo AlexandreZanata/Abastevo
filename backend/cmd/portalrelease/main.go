@@ -11,7 +11,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: portalrelease <promote|rollback|withdraw|verify> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: portalrelease <promote|rollback|withdraw|retain|prune|verify> [flags]")
 	os.Exit(2)
 }
 
@@ -28,6 +28,8 @@ func main() {
 		withdraw(os.Args[2:])
 	case "retain":
 		retain(os.Args[2:])
+	case "prune":
+		prune(os.Args[2:])
 	case "verify":
 		verify(os.Args[2:])
 	default:
@@ -128,6 +130,29 @@ func retain(args []string) {
 		fatal(err)
 	}
 	fmt.Printf("retained releases=%d files=%d bytes=%d\n", summary.Releases, summary.Files, summary.Bytes)
+}
+
+// prune is a dry run unless --apply is given (B-BR-ESP-REL-01).
+func prune(args []string) {
+	fs := flag.NewFlagSet("prune", flag.ExitOnError)
+	var root string
+	var apply bool
+	var maxReleases int
+	var measure bool
+	fs.StringVar(&root, "root", "", "private release root")
+	fs.BoolVar(&apply, "apply", false, "remove the listed folders (default: dry run, nothing changes)")
+	fs.IntVar(&maxReleases, "max-releases", 0, "remove at most this many folders, oldest first (0: all)")
+	fs.BoolVar(&measure, "measure", true, "count files and bytes of each folder (stats every file; use --measure=false on a slow disk)")
+	fs.Parse(args)
+	report, err := portalgen.PruneReleases(portalgen.PruneOptions{RootDir: root, DryRun: !apply, MaxReleases: maxReleases, SkipMeasure: !measure})
+	// A refusal prints only the error; a partial cleanup still lists what
+	// it attempted.
+	if err == nil || len(report.Removed) > 0 {
+		writePruneReport(os.Stdout, report)
+	}
+	if err != nil {
+		fatal(err)
+	}
 }
 
 func fatal(err error) {
