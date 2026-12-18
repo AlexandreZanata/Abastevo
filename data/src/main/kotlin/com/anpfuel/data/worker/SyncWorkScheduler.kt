@@ -6,10 +6,12 @@ import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.anpfuel.domain.model.UserPreferences
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.rule.AutoSyncOnWifiRule
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,17 +29,8 @@ class SyncWorkScheduler @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
 ) {
 
-    private suspend fun automaticSyncConstraints(): Constraints {
-        val preferences = userPreferencesRepository.getPreferences()
-        val networkType = if (AutoSyncOnWifiRule.requiresUnmeteredNetwork(preferences)) {
-            NetworkType.UNMETERED
-        } else {
-            NetworkType.CONNECTED
-        }
-        return Constraints.Builder()
-            .setRequiredNetworkType(networkType)
-            .build()
-    }
+    private suspend fun automaticSyncConstraints(): Constraints =
+        automaticSyncConstraints(userPreferencesRepository.getPreferences())
 
     suspend fun schedulePeriodicSync() {
         val constraints = automaticSyncConstraints()
@@ -60,16 +53,10 @@ class SyncWorkScheduler @Inject constructor(
      * arrive while one is waiting add nothing.
      */
     suspend fun enqueueWeekNoticeSync(delayMillis: Long) {
-        val request = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setConstraints(automaticSyncConstraints())
-            .setInitialDelay(delayMillis.coerceAtLeast(0L), TimeUnit.MILLISECONDS)
-            .setInputData(scheduledInputData())
-            .build()
-
         WorkManager.getInstance(context).enqueueUniqueWork(
             WEEK_NOTICE_SYNC_WORK_NAME,
-            ExistingWorkPolicy.KEEP,
-            request,
+            WEEK_NOTICE_SYNC_POLICY,
+            weekNoticeSyncRequest(automaticSyncConstraints(), delayMillis),
         )
     }
 
@@ -115,6 +102,23 @@ class SyncWorkScheduler @Inject constructor(
         const val PERIODIC_SYNC_WORK_NAME = "anp_periodic_sync"
         const val MANUAL_SYNC_WORK_NAME = "anp_manual_sync"
         const val WEEK_NOTICE_SYNC_WORK_NAME = "anp_week_notice_sync"
+        // A notice that arrives while one sync is waiting adds nothing.
+        internal val WEEK_NOTICE_SYNC_POLICY = ExistingWorkPolicy.KEEP
+
+        /** BR-014: automatic syncs honour the Wi-Fi-only preference. */
+        internal fun automaticSyncConstraints(preferences: UserPreferences): Constraints =
+            Constraints.Builder()
+                .setRequiredNetworkType(
+                    if (AutoSyncOnWifiRule.requiresUnmeteredNetwork(preferences)) NetworkType.UNMETERED else NetworkType.CONNECTED,
+                )
+                .build()
+
+        internal fun weekNoticeSyncRequest(constraints: Constraints, delayMillis: Long): OneTimeWorkRequest =
+            OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(constraints)
+                .setInitialDelay(delayMillis.coerceAtLeast(0L), TimeUnit.MILLISECONDS)
+                .setInputData(scheduledInputData())
+                .build()
         const val FIRST_LAUNCH_SYNC_WORK_NAME = "anp_first_launch_sync"
         const val RETENTION_CLEANUP_WORK_NAME = "anp_retention_cleanup"
         const val PRICE_DROP_EVALUATION_WORK_NAME = "anp_price_drop_evaluation"

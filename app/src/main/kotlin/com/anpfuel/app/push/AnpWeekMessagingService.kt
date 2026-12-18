@@ -22,17 +22,13 @@ class AnpWeekMessagingService : FirebaseMessagingService() {
     @Inject lateinit var syncWorkScheduler: SyncWorkScheduler
     @Inject lateinit var baseline: LocalAlertBaseline
 
+    private val receiver by lazy {
+        WeekNoticeReceiver(topic, baseline::newestWeekEnd, syncWorkScheduler::enqueueWeekNoticeSync)
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
-        val notice = WeekNotice.parse(message.data) ?: return
-        runBlocking(Dispatchers.IO) {
-            withTimeoutOrNull(CALLBACK_BUDGET_MILLIS) {
-                if (!topic.wanted()) {
-                    topic.reconcile()
-                } else if (notice.isNewerThan(baseline.newestWeekEnd())) {
-                    syncWorkScheduler.enqueueWeekNoticeSync(WeekNotice.jitterMillis())
-                }
-            }
-        }
+        if (WeekNotice.parse(message.data) == null) return
+        runBlocking(Dispatchers.IO) { withTimeoutOrNull(CALLBACK_BUDGET_MILLIS) { receiver.onData(message.data) } }
     }
 
     override fun onNewToken(token: String) {
