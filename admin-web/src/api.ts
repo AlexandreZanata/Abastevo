@@ -296,6 +296,10 @@ export class AdminApi {
     );
   }
 
+  async usage(days: number): Promise<UsageReport> {
+    return this.request<UsageReport>('GET', `/v1/admin/usage?days=${days}`);
+  }
+
   async stationFacts(id: string): Promise<StationFacts> {
     return this.request<StationFacts>('GET', `/v1/stations/${encodeURIComponent(id)}`);
   }
@@ -609,6 +613,21 @@ export interface AuditEvent {
   after?: unknown;
   request_id: string;
   client_ip_hash: string;
+}
+
+export interface UsageDay {
+  day: string;
+  price_reads: number;
+  premium_status_checks: number;
+  premium_catalog_reads: number;
+  purchase_verifications: number;
+  accounts_created: number;
+}
+
+export interface UsageReport {
+  time_zone: string;
+  active_paid_accounts: number;
+  days: UsageDay[];
 }
 
 export interface AuditPage {

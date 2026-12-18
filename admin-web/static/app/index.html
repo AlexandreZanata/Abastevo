@@ -25,6 +25,7 @@
         <a href="/admin/stations/" data-route="/admin/stations/">Postos</a>
         <a href="/admin/support/" data-route="/admin/support/">Suporte</a>
         <a href="/admin/audit/" data-route="/admin/audit/">Auditoria</a>
+        <a href="/admin/usage/" data-route="/admin/usage/">Uso</a>
       </nav>
       <div class="topbar-actions">
         <button class="pill-light" id="logout-button" type="button" hidden>Sair</button>
@@ -466,6 +467,47 @@
         <p id="audit-error" class="error" role="alert"></p>
         <ul class="admin-list" id="audit-list"></ul>
         <button class="admin-secondary" id="audit-more" type="button" hidden>Carregar mais</button>
+      </section>
+    </div>
+    <div class="shell admin-view" id="view-usage" hidden>
+      <div class="admin-view-heading">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
+        <h1 class="lp-title">Uso do app</h1>
+        <p class="lp-lead">Contagens diárias de pedidos que o servidor já atende, no horário de Brasília. São pedidos, não pessoas, e nada identifica quem pediu.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="usage-title">
+        <h2 id="usage-title">Funil por dia</h2>
+        <form class="admin-form admin-filter" id="usage-form" method="get" action="#">
+          <label class="admin-control" for="usage-days">
+            Período
+            <select id="usage-days" name="days">
+              <option value="7">7 dias</option>
+              <option value="30" selected>30 dias</option>
+              <option value="90">90 dias</option>
+              <option value="400">400 dias</option>
+            </select>
+          </label>
+        </form>
+        <dl class="admin-facts">
+          <div><dt>Assinantes pagos ativos agora</dt><dd id="usage-paid">—</dd></div>
+        </dl>
+        <p id="usage-status" role="status"></p>
+        <p id="usage-error" class="error" role="alert"></p>
+        <div class="usage-table-wrap">
+          <table class="usage-table">
+            <thead>
+              <tr>
+                <th scope="col">Dia</th>
+                <th scope="col">Consultas de preço</th>
+                <th scope="col">Telas do Premium</th>
+                <th scope="col">Planos vistos sem conta</th>
+                <th scope="col">Compras verificadas</th>
+                <th scope="col">Contas criadas</th>
+              </tr>
+            </thead>
+            <tbody id="usage-rows"></tbody>
+          </table>
+        </div>
       </section>
     </div>
   </main>

@@ -26,7 +26,7 @@ test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
       assert.match(html, new RegExp(`/assets/${result.cssName.replace('.', '\\.')}`), `${rel} css ref`);
       assert.match(html, new RegExp(`/assets/${result.adminCssName.replace('.', '\\.')}`), `${rel} admin css ref`);
     }
-    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html']) {
+    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html', 'usage/index.html']) {
       const html = fs.readFileSync(path.join(outDir, rel), 'utf8');
       const appJs = result.fingerprinted['app.js'];
       assert.ok(html.includes(`/assets/${appJs}`), `${rel} app js ref`);
@@ -38,6 +38,7 @@ test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
       ['audit/index.html', 'view-audit'],
       ['stations/index.html', 'view-stations'],
       ['support/index.html', 'view-support'],
+      ['usage/index.html', 'view-usage'],
       ['accounts/index.html', 'role-form'],
       ['audit/index.html', 'audit-filter-form'],
     ]) {
