@@ -138,11 +138,13 @@ func prune(args []string) {
 	var root string
 	var apply bool
 	var maxReleases int
+	var measure bool
 	fs.StringVar(&root, "root", "", "private release root")
 	fs.BoolVar(&apply, "apply", false, "remove the listed folders (default: dry run, nothing changes)")
 	fs.IntVar(&maxReleases, "max-releases", 0, "remove at most this many folders, oldest first (0: all)")
+	fs.BoolVar(&measure, "measure", true, "count files and bytes of each folder (stats every file; use --measure=false on a slow disk)")
 	fs.Parse(args)
-	report, err := portalgen.PruneReleases(portalgen.PruneOptions{RootDir: root, DryRun: !apply, MaxReleases: maxReleases})
+	report, err := portalgen.PruneReleases(portalgen.PruneOptions{RootDir: root, DryRun: !apply, MaxReleases: maxReleases, SkipMeasure: !measure})
 	// A refusal prints only the error; a partial cleanup still lists what
 	// it attempted.
 	if err == nil || len(report.Removed) > 0 {

@@ -52,6 +52,10 @@ type PruneOptions struct {
 	// large backlog can be removed in batches; 0 removes everything stale.
 	// Entries of deferred folders stay in the state until their turn.
 	MaxReleases int
+	// SkipMeasure lists folders without counting their files. Counting
+	// stats every file (~180k per national release), which takes hours on
+	// a slow shared disk; the plan itself needs no file reads.
+	SkipMeasure bool
 }
 
 // ReleaseUsage counts what a removal returns to the filesystem. Files and
@@ -96,6 +100,8 @@ type PruneReport struct {
 	Tombstones          int
 	// Deferred counts stale folders left for a later run by MaxReleases.
 	Deferred int
+	// Measured reports whether Usage and Total were counted.
+	Measured bool
 	Total    ReleaseUsage
 }
 
@@ -153,8 +159,10 @@ func PruneReleases(opts PruneOptions) (PruneReport, error) {
 		}
 		report := plan.report
 		report.DryRun = true
-		if err := measurePrune(opts.RootDir, &report); err != nil {
-			return report, err
+		if !opts.SkipMeasure {
+			if err := measurePrune(opts.RootDir, &report); err != nil {
+				return report, err
+			}
 		}
 		return report, nil
 	}
@@ -166,7 +174,7 @@ func PruneReleases(opts PruneOptions) (PruneReport, error) {
 		return PruneReport{}, err
 	}
 	defer unlock()
-	report, _, err := pruneReleasesLocked(opts.RootDir, true, opts.MaxReleases)
+	report, _, err := pruneReleasesLocked(opts.RootDir, !opts.SkipMeasure, opts.MaxReleases)
 	return report, err
 }
 
@@ -286,6 +294,7 @@ func tombstone(state ReleaseState, release Release) bool {
 }
 
 func measurePrune(root string, report *PruneReport) error {
+	report.Measured = true
 	report.Total = ReleaseUsage{}
 	for i := range report.Removed {
 		usage, err := measureTree(filepath.Join(root, ReleaseDir, report.Removed[i].Name))

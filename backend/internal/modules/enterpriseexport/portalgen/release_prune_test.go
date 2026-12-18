@@ -188,8 +188,18 @@ func TestPruneDryRunChangesNothing(t *testing.T) {
 	if len(report.Untouched) != 1 || report.Untouched[0] != "operator-notes.txt" {
 		t.Fatalf("untouched = %v", report.Untouched)
 	}
-	if report.Total.Files == 0 || report.Total.Bytes == 0 || report.Total.FreedInodes == 0 || report.Total.FreedBytes == 0 {
+	if !report.Measured || report.Total.Files == 0 || report.Total.Bytes == 0 || report.Total.FreedInodes == 0 || report.Total.FreedBytes == 0 {
 		t.Fatalf("dry run must measure the stale release: %+v", report.Total)
+	}
+	// Without measuring, the plan is identical and reads no file.
+	quick, err := PruneReleases(PruneOptions{RootDir: root, DryRun: true, SkipMeasure: true})
+	if err != nil || quick.Measured || quick.Total != (ReleaseUsage{}) || len(quick.Removed) != len(report.Removed) || quick.DroppedStateEntries != report.DroppedStateEntries {
+		t.Fatalf("unmeasured dry run = %+v %v", quick, err)
+	}
+	for i := range quick.Removed {
+		if quick.Removed[i].Name != report.Removed[i].Name || quick.Removed[i].Reason != report.Removed[i].Reason {
+			t.Fatalf("unmeasured plan differs: %+v vs %+v", quick.Removed, report.Removed)
+		}
 	}
 	if got := releaseDirs(t, root); strings.Join(got, ",") != strings.Join(beforeDirs, ",") {
 		t.Fatalf("dry run changed folders: %v -> %v", beforeDirs, got)
@@ -211,11 +221,11 @@ func TestPruneRemovesBacklogAndIsIdempotent(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(releases, "operator-notes.txt"), []byte("keep me\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	report, err := PruneReleases(PruneOptions{RootDir: root})
+	report, err := PruneReleases(PruneOptions{RootDir: root, SkipMeasure: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.DryRun || len(report.Removed) != 3 || report.DroppedStateEntries != 1 {
+	if report.DryRun || report.Measured || len(report.Removed) != 3 || report.DroppedStateEntries != 1 {
 		t.Fatalf("report = %+v", report)
 	}
 	want := append(sortedNames(b, c), "operator-notes.txt")

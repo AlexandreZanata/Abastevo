@@ -10,7 +10,8 @@ import (
 
 func TestPruneReportSaysWhatADryRunWouldDo(t *testing.T) {
 	report := portalgen.PruneReport{
-		DryRun: true,
+		DryRun:   true,
+		Measured: true,
 		Kept: []portalgen.KeptRelease{
 			{ContentSHA256: "sha256:cc", Reason: portalgen.KeepCurrent, PromotedAt: "2026-12-15T00:00:00Z"},
 			{ContentSHA256: "sha256:bb", Reason: portalgen.KeepPrevious, PromotedAt: "2026-12-14T00:00:00Z"},
@@ -49,5 +50,13 @@ func TestPruneReportSaysWhatADryRunWouldDo(t *testing.T) {
 	writePruneReport(&out, report)
 	if strings.Contains(out.String(), "dry run") || !strings.Contains(out.String(), "removed superseded aa") {
 		t.Fatalf("applied report:\n%s", out.String())
+	}
+	// Unmeasured reports never print counts that look like zero files.
+	report.DryRun, report.Measured, report.Total, report.Removed[0].Usage = true, false, portalgen.ReleaseUsage{}, portalgen.ReleaseUsage{}
+	out.Reset()
+	writePruneReport(&out, report)
+	if strings.Contains(out.String(), "files=") || !strings.Contains(out.String(), "would-remove superseded aa promoted_at=2026-11-10T00:00:00Z\n") ||
+		!strings.Contains(out.String(), "total: folders=2 (files not measured") {
+		t.Fatalf("unmeasured report:\n%s", out.String())
 	}
 }

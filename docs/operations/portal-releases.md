@@ -62,6 +62,15 @@ The tool is `portalrelease prune`.
   root (the worker's uid, 65532), because a `state.json` rewritten by root
   would lock the worker out.
 - **It is idempotent.** Interrupting it is safe; rerun it to finish.
+- **`--measure=false` skips counting files and bytes.** Counting stats every
+  file (~180k per national release); on the shared host that is hours of
+  reading for the full backlog. The plan, which keep and remove lines it
+  prints, needs no file reads and stays exact. On that host:
+  - list with `--measure=false`;
+  - estimate one folder with `--max-releases 1`, which counts only that
+    folder;
+  - apply with `--measure=false`;
+  - compare `df -i /` before and after.
 - **`--max-releases N` removes at most N folders per run, oldest first.**
   Use it on a shared host so that a large backlog is deleted in batches at
   idle priority. Entries of deferred folders stay in `state.json` until
@@ -89,10 +98,12 @@ How the root is reached depends on whether the new worker image is deployed.
   cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/portalrelease ./cmd/portalrelease
   # copy it to the host, then:
   ROOT=/opt/abastevo-temp/enterprise/portal
-  ./portalrelease prune --root "$ROOT"            # dry run
+  ./portalrelease prune --root "$ROOT" --measure=false     # full plan, seconds
+  nice -n 19 ionice -c 3 ./portalrelease prune --root "$ROOT" --max-releases 1   # size of one folder
+  df -i /; df -h /
   # batches of 5 at idle CPU/IO priority, pausing between them
   while nice -n 19 ionice -c 3 setpriv --reuid=65532 --regid=65532 --clear-groups \
-      ./portalrelease prune --root "$ROOT" --apply --max-releases 5 \
+      ./portalrelease prune --root "$ROOT" --apply --max-releases 5 --measure=false \
       | tee -a prune.log | grep '^deferred:' >/dev/null; do
     uptime; df -i /; sleep 60
   done

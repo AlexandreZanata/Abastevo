@@ -21,6 +21,10 @@ func writePruneReport(w io.Writer, report portalgen.PruneReport) {
 		verb = "would-remove"
 	}
 	for _, entry := range report.Removed {
+		if !report.Measured {
+			fmt.Fprintf(w, "%s %s %s promoted_at=%s\n", verb, entry.Reason, entry.Name, orDash(entry.PromotedAt))
+			continue
+		}
 		fmt.Fprintf(w, "%s %s %s promoted_at=%s files=%d bytes=%d freed_inodes=%d freed_bytes=%d\n",
 			verb, entry.Reason, entry.Name, orDash(entry.PromotedAt),
 			entry.Usage.Files, entry.Usage.Bytes, entry.Usage.FreedInodes, entry.Usage.FreedBytes)
@@ -31,6 +35,10 @@ func writePruneReport(w io.Writer, report portalgen.PruneReport) {
 	fmt.Fprintf(w, "state: drop %d entries, keep %d withdrawn tombstones\n", report.DroppedStateEntries, report.Tombstones)
 	if report.Deferred > 0 {
 		fmt.Fprintf(w, "deferred: %d stale folders left for the next run (--max-releases)\n", report.Deferred)
+	}
+	if !report.Measured {
+		fmt.Fprintf(w, "total: folders=%d (files not measured: --measure=false; compare df -i / before and after)\n", len(report.Removed))
+		return
 	}
 	fmt.Fprintf(w, "total: folders=%d files=%d bytes=%d (%s) freed_inodes=%d freed_bytes=%d (%s)\n",
 		len(report.Removed), report.Total.Files, report.Total.Bytes, gib(report.Total.Bytes),
