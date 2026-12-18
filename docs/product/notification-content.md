@@ -1,5 +1,7 @@
 # Notification content and OneSignal delivery contract
 
+**Provider superseded on 2026-12-18 by [ADR-029](../decisions/029-push-delivery-from-the-vps-through-fcm.md):** delivery goes from our server through Firebase Cloud Messaging, not OneSignal. Read every OneSignal reference below as the FCM sender behind the same provider port; the content, privacy and ownership rules still apply.
+
 State: PLANNED / CONTENT PROPOSAL ONLY, 2026-10-13. User asked to add phases and message bodies now, applying real backend/Android delivery later. No SDK, live account, credential, send, backend runtime or Android change is performed by this document. PRM11–PRM14 own future implementation.
 
 ## Cost and architecture
