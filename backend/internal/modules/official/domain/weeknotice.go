@@ -35,7 +35,11 @@ const (
 )
 
 func (a NoticeAction) String() string {
-	return [...]string{"none", "baseline", "skip", "send"}[a]
+	names := [...]string{"none", "baseline", "skip", "send"}
+	if a < 0 || int(a) >= len(names) {
+		return "unknown"
+	}
+	return names[a]
 }
 
 // DecideWeekNotice compares the latest current published week with the

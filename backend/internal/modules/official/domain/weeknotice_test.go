@@ -68,3 +68,38 @@ func TestWeekNoticeAgeUsesTheBrasiliaDate(t *testing.T) {
 		t.Errorf("after midnight in Brasília: %v", got)
 	}
 }
+
+func TestNoticeActionNames(t *testing.T) {
+	for action, want := range map[NoticeAction]string{
+		NoticeNone: "none", NoticeBaseline: "baseline", NoticeSkip: "skip", NoticeSend: "send",
+		NoticeAction(-1): "unknown", NoticeAction(99): "unknown",
+	} {
+		if got := action.String(); got != want {
+			t.Errorf("%d: %q, want %q", int(action), got, want)
+		}
+	}
+}
+
+func TestWeekNoticeDataCarriesNothingElse(t *testing.T) {
+	data := WeekNoticeData(Week{Start: day("2026-12-07"), End: day("2026-12-13")})
+	if len(data) != 4 {
+		t.Fatalf("data = %v: a notice must carry only kind, version and dates", data)
+	}
+	for key := range data {
+		if key != "kind" && key != "v" && key != "survey_start" && key != "survey_end" {
+			t.Errorf("unexpected key %q", key)
+		}
+	}
+}
+
+func TestDecideWeekNoticeAtTheFourteenDayEdgeFromTheRecordedWeek(t *testing.T) {
+	recorded := Week{Start: day("2026-11-23"), End: day("2026-11-29")}
+	latest := Week{Start: day("2026-11-30"), End: day("2026-12-06")}
+	// 2026-12-20 Brasília is 14 days after the end: still announced.
+	if got := DecideWeekNotice(latest, &recorded, time.Date(2026, 12, 21, 2, 59, 0, 0, time.UTC)); got != NoticeSend {
+		t.Errorf("day 14 = %v", got)
+	}
+	if got := DecideWeekNotice(latest, &recorded, time.Date(2026, 12, 21, 3, 0, 0, 0, time.UTC)); got != NoticeSkip {
+		t.Errorf("day 15 = %v", got)
+	}
+}

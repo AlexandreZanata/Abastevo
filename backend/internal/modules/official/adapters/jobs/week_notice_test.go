@@ -12,6 +12,7 @@ import (
 )
 
 type fakeNoticeStore struct {
+	releaseCtxErr  error
 	action         odomain.NoticeAction
 	claimErr       error
 	sent, released []odomain.Week
@@ -25,7 +26,8 @@ func (f *fakeNoticeStore) MarkSent(_ context.Context, w odomain.Week, _ time.Tim
 	f.sent = append(f.sent, w)
 	return nil
 }
-func (f *fakeNoticeStore) Release(_ context.Context, w odomain.Week, _ time.Time) error {
+func (f *fakeNoticeStore) Release(ctx context.Context, w odomain.Week, _ time.Time) error {
+	f.releaseCtxErr = ctx.Err()
 	f.released = append(f.released, w)
 	return nil
 }
@@ -82,5 +84,32 @@ func TestWeekNoticeReleasesTheWeekWhenTheSendFails(t *testing.T) {
 		if len(store.released) != 1 || len(store.sent) != 0 {
 			t.Errorf("%v: released %d, marked %d", failure, len(store.released), len(store.sent))
 		}
+	}
+}
+
+func TestWeekNoticeIdentity(t *testing.T) {
+	if (WeekNotice{}).Kind() != "anp-week-notice" || (WeekNotice{}).Version() != 1 {
+		t.Fatalf("kind/version = %s/%d", WeekNotice{}.Kind(), WeekNotice{}.Version())
+	}
+}
+
+// cancellingSender fails after the job's context is cancelled, as a worker
+// shutdown would.
+type cancellingSender struct{ cancel context.CancelFunc }
+
+func (c cancellingSender) SendToTopic(context.Context, fcm.TopicMessage) error {
+	c.cancel()
+	return context.Canceled
+}
+
+func TestWeekNoticeReleasesEvenWhenTheJobIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	store := &fakeNoticeStore{action: odomain.NoticeSend, week: noticeWeek}
+	job := WeekNotice{Store: store, Sender: cancellingSender{cancel}, Now: time.Now}
+	if err := job.Handle(ctx, jobs.Job{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+	if len(store.released) != 1 || store.releaseCtxErr != nil {
+		t.Fatalf("released %d with ctx err %v: the week would stay claimed", len(store.released), store.releaseCtxErr)
 	}
 }

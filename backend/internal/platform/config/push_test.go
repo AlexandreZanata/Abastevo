@@ -60,3 +60,21 @@ func TestLoadPushAcceptsABase64KeyButNotBothSources(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadPushRefusesOversizedOrEmptyKeys(t *testing.T) {
+	previous := readSecretFile
+	t.Cleanup(func() { readSecretFile = previous })
+	readSecretFile = func(string) ([]byte, error) { return make([]byte, maxFCMKeyBytes+1), nil }
+	if cfg := loadPush(pushEnv(map[string]string{keyFCMServiceAccountFile: "/run/secrets/huge.json"})); cfg.Configured() || len(cfg.Issues) != 1 {
+		t.Errorf("oversized file: %+v", cfg)
+	}
+	huge := base64.StdEncoding.EncodeToString(make([]byte, maxFCMKeyBytes+1))
+	for name, value := range map[string]string{"oversized": huge, "decodes to nothing": "===="} {
+		if cfg := loadPush(pushEnv(map[string]string{keyFCMServiceAccountBase64: value})); cfg.Configured() || len(cfg.Issues) != 1 {
+			t.Errorf("%s: %+v", name, cfg)
+		}
+	}
+	if cfg := loadPush(pushEnv(map[string]string{keyFCMServiceAccountFile: "   ", keyFCMServiceAccountBase64: " "})); cfg.Configured() || len(cfg.Issues) != 0 {
+		t.Errorf("blank values mean unset: %+v", cfg)
+	}
+}
