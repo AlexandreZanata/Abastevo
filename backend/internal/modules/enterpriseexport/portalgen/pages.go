@@ -146,6 +146,9 @@ func (g *generator) generatePrecos(summaries []analytics.Summary, rankings []ana
 	if g.hasParityPage() {
 		data.ParityHref = parityRoute
 	}
+	if g.hasBulletinPage() {
+		data.BulletinHref = bulletinRoute
+	}
 	codes := make([]string, 0, len(national))
 	for _, row := range national {
 		codes = append(codes, row.Code)

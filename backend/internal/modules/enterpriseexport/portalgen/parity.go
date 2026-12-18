@@ -181,6 +181,7 @@ func (g *generator) generateParity() error {
 	})
 	base.Modules = []linkModule{
 		g.fuelModule("Preço por combustível no Brasil", []string{parityEthanol, parityGasoline}),
+		g.bulletinModule(),
 		g.hubModule(parityRoute),
 	}
 	lead := "Relação entre a média da amostra do etanol hidratado e a da gasolina comum na pesquisa da ANP"

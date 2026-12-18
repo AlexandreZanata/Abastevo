@@ -16,6 +16,7 @@ labelled synthetic data and is not part of the landing build or `dist/`.
 | `/precos/` | National overview and links to fuel, state and municipality summaries | indexable | Official current revisions |
 | `/precos/{fuel-slug}/` | Fuel hub: national summary, table by state, cities with that fuel (SEO-07) | indexable when the current survey has the fuel | Official current revisions |
 | `/precos/etanol-ou-gasolina/` | Ratio between the sample means of hydrous ethanol and regular gasoline for Brazil, each state and each city, beside the general 70% reference (B-BR-SEO-12) | indexable; the page exists only when the national ratio exists | Official current revisions |
+| `/precos/boletim-gasolina/` | Gasoline bulletin for the press: per state, the city with the lowest and the highest regular gasoline sample mean, plus the Brazil lists and how to cite (B-BR-SEO-13) | indexable; the page exists only when Brazil has a mean and at least 2 cities rank | Official current revisions |
 | `/precos/{fuel-slug}/{uf}/` | One fuel in one state: summary, comparison with the previous survey, history by survey week, cities and the state ranking for that fuel (B-BR-SEO-11) | indexable; the page exists only when the state has that fuel in the current survey | Official revisions in the export window |
 | `/precos/{fuel-slug}/{uf}/{cidade-slug}/` | One fuel in one city: summary, comparison, every station with that fuel in the current survey (with its bairro and collection date), history by survey week, and the same fuel in the state and in Brazil (B-BR-SEO-11) | indexable; the page exists only when the city has at least 5 stations with that fuel in the current survey | Official revisions in the export window |
 | `/precos/{uf}/` | State summary and municipalities (lowercase UF, D-SEO-01) | indexable when the state has observations in the current survey; otherwise honest no-data page `noindex,follow` | Official current revisions + Directory geography |
@@ -325,6 +326,26 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   never as a live price or an official statistic. A manual query takes
   precedence and edits stay in the form. The ratio page uses exact sums,
   while the calculator uses the displayed three-decimal prices.
+- **B-BR-SEO-13 Gasoline bulletin for the press.** `/precos/boletim-gasolina/`
+  ranks the cities of the current survey by the sample mean of regular
+  gasoline per litre (B-BR-SEO-10). A city ranks only when that mean exists
+  (at least 5 stations), which is also when its regular gasoline city page
+  exists (B-BR-SEO-11). Ties order by name, then IBGE code. The Brazil block shows the national mean and station count, the
+  5 cities with the lowest mean and the 5 with the highest; the second list
+  never repeats a city of the first. The state table has one row per state
+  with a regular gasoline summary: the state mean (or “—” below 5 stations),
+  the station count, the number of ranked cities and, when at least 2 cities
+  rank, the city with the lowest and the city with the highest mean. Cities
+  link their regular gasoline city page and states their regular gasoline
+  state page. The page exists only when Brazil has a mean and at
+  least 2 cities rank; the slug is reserved and is neither a fuel slug nor a
+  state code. It says “menor média” and “maior média”, never “mais barata”,
+  “mais cara”, “hoje” or “esta semana”, states that the means are an
+  Abastevo calculation and not an ANP statistic, and ends with a “Como
+  citar” line naming the ANP survey and its period. It is Portuguese only
+  and indexable under the global switch. `/precos/`, the regular gasoline
+  hub, the regular gasoline state pages and the ratio page link it. Sending it to newsrooms is a manual owner
+  routine ([press bulletin](../operations/press-bulletin.md)).
 
 ## Page fields (public allowlist)
 
