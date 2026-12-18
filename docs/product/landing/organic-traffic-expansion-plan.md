@@ -82,7 +82,7 @@ defines its current behavior. The ROADMAP tracks public deploy and verification.
 | Discovery | No IndexNow. Whether the sitemaps are submitted in Search Console and Bing is still unconfirmed (SEO-19). |
 | Social preview | One static image (`og-image-v1.png`) for every page. |
 | App | Not on Google Play. The landing builds as `prelaunch` and shows "Em breve". [Play readiness](../../store/play-readiness.md) names two blockers: a signed AAB and the Console declarations. Android builds ship as GitHub prereleases. |
-| App links | No App Links, no `assetlinks.json`. The app shares only the home URL, from Settings. Forum share sends text with no URL. Station and city screens have no share action. |
+| App links | Station pages share `/postos/{id}/`, the Home savings card shares the city page, and `/postos/` links open the app through `assetlinks.json` ([share links](../share-links.md)). Forum share still sends the Play link. |
 | robots.txt | Production serves an inline block from `infra/caddy/staging-web.Caddyfile`. The landing's own `robots.txt`, which names the allowed search agents, never reaches visitors. |
 | Speed | One probe: HTML responses in 0.15 to 0.21 s, zstd-compressed, 6 to 10 KB on the wire. This is not a field measurement. |
 | Index coverage | Unknown. It cannot be read from outside; Search Console is the only source. |

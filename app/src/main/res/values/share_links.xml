@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B-BR-SHARE-02: station share action and the link line of its message. -->
+    <string name="station_share">Share station</string>
+    <string name="station_share_link">See this station’s prices on Abastevo: %1$s</string>
+</resources>

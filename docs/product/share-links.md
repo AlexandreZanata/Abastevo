@@ -1,0 +1,51 @@
+# Share links and App Links
+
+Owner request 2026-12-18 (growth: every share should bring a new user).
+Implements SEO-34 of the [multilingual contract](landing/organic-growth-i18n-plan.md).
+
+A shared link opens the app when it is installed and verified, otherwise a
+public web page with the station or city prices and the Google Play button.
+
+## Rules
+
+- **B-BR-SHARE-01 — Canonical links.** The app shares only canonical web URLs
+  on `https://abastevo.com.br`:
+  - a station: `/postos/{station_id}/`, with the lowercase canonical UUID. A
+    station known only by a legacy CNPJ identity has no share action;
+  - the Home savings card: `/precos/{uf}/{slug}/`, the lowercase UF and the
+    city name slug of D-SEO-01 (NFD, drop combining marks and apostrophes,
+    lowercase, every run outside `[a-z0-9]` becomes one `-`, trim). Without a
+    city, the card keeps the Google Play link.
+
+  Links carry no query string, account, location or tracking parameter. The
+  slug vectors are shared by the portal generator and the app in
+  `contracts/testdata/share-links/slug-v1.psv`.
+- **B-BR-SHARE-02 — Station share text.** Station name, then city and UF when
+  known, then the link. It carries no price: prices change, and the page shows
+  each price with its source and date.
+- **B-BR-SHARE-03 — App Links.** `/.well-known/assetlinks.json` grants
+  `delegate_permission/common.handle_all_urls` to `com.abastevo` (Play app
+  signing certificate) and `com.anpfuel.app` (staging release certificate).
+  The app declares a verified `https` filter for `abastevo.com.br/postos/`.
+  An opened station link shows the app's station page, after the first-open
+  terms gate; an identifier the station page does not accept shows its
+  unavailable state. City links stay on the web.
+- **B-BR-SHARE-04 — Build gate.** The landing build rejects an
+  `assetlinks.json` that is not a JSON array of `android_app` targets with the
+  `handle_all_urls` relation, a known package name and colon-separated
+  uppercase SHA-256 fingerprints.
+
+Every station of the national directory has a portal page, indexed or not
+(300 of 300 sampled in ten cities on 2026-12-18), so a shared station link never
+lands on the not-found page. City pages exist for 389 of the 391 survey cities
+of the week of 2026-12-06; the other two land on the not-found page, which links
+back to the site.
+
+## Use cases
+
+- **BUC-SHARE-01 — Share a station.** The station page offers "Share station"
+  next to its other actions. Android's share sheet receives the text of
+  B-BR-SHARE-02.
+- **BUC-SHARE-02 — Open a shared station.** A recipient with the app opens the
+  station page in the app; without it, the portal station page with the Google
+  Play button.

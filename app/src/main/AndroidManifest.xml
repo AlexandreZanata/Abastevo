@@ -55,6 +55,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="anpfuel" android:host="map" />
             </intent-filter>
+            <!-- B-BR-SHARE-03: shared station links open the station page once assetlinks.json verifies the app. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPrefix="/postos/" />
+            </intent-filter>
         </activity>
 
         <provider

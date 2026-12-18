@@ -56,6 +56,7 @@ import com.anpfuel.app.ui.stations.StationsScreen
 import com.anpfuel.app.ui.vehicle.VehicleScreen
 import com.anpfuel.app.ui.weekpicker.WeekPickerRoute
 import com.anpfuel.app.viewmodel.AppStartViewModel
+import com.anpfuel.domain.share.PublicWebLinks
 
 /** Keep Home under the picker so saving, Back and Explore cannot reveal onboarding. */
 internal fun NavHostController.openFirstCityPicker() {
@@ -335,6 +336,9 @@ fun AnpNavGraph(
             ),
             deepLinks = listOf(
                 navDeepLink { uriPattern = "anpfuel://map/station/{stationKey}?fuelProduct={fuelProduct}" },
+                // B-BR-SHARE-03: the public station page link, with or without its trailing slash.
+                navDeepLink { uriPattern = "${PublicWebLinks.ORIGIN}/postos/{stationKey}/" },
+                navDeepLink { uriPattern = "${PublicWebLinks.ORIGIN}/postos/{stationKey}" },
             ),
         ) {
             com.anpfuel.app.ui.stations.StationPageScreen(
