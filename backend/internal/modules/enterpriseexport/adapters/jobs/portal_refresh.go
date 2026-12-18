@@ -249,6 +249,13 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 		ArtifactDir: candidate, RootDir: r.PortalRoot, SiteURL: r.SiteURL,
 		Fence: true, ExpectedCurrent: current.ContentSHA256, OfficialOnly: r.OfficialOnly,
 	})
+	// A failed cleanup of older releases leaves the new release live; it is
+	// recorded on the receipt and retried by the next promotion.
+	cleanupErr := ""
+	if errors.Is(err, portalgen.ErrReleasePrune) && promoted.Current == generated.ContentSHA256 {
+		cleanupErr = truncateRefreshError(err.Error())
+		err = nil
+	}
 	if err != nil {
 		_ = os.RemoveAll(candidate)
 		return r.fail(refresh, now, payload, state, err)
@@ -262,7 +269,7 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 	refresh.SchemaVersion = RefreshStateSchema
 	refresh.LastAttemptAt = now.UTC().Format(time.RFC3339)
 	refresh.LastOutcome = "released"
-	refresh.LastError = ""
+	refresh.LastError = cleanupErr
 	refresh.Trigger = trigger
 	refresh.ObservedAt = observed
 	refresh.ExportBuiltAt = state.BuiltAt
@@ -335,7 +342,7 @@ func (r Refresh) withdraw(refresh RefreshState, now time.Time, payload RefreshPa
 	// withdrawal removes the pointer (404) instead of serving wider scope.
 	fallback := ""
 	if !r.OfficialOnly {
-		fallback = safeRefreshFallback(releases, current)
+		fallback = portalgen.WithdrawalFallback(releases, current.ContentSHA256)
 	}
 	if _, err := r.withdrawRelease(portalgen.WithdrawOptions{
 		RootDir: r.PortalRoot, Fallback: fallback, SiteURL: r.SiteURL,
@@ -453,17 +460,6 @@ func sameRefreshPin(refresh RefreshState, official *OfficialPin) bool {
 		refresh.SourceLeaseID == official.LeaseID &&
 		refresh.SourceEdition == official.Edition &&
 		refresh.SourceChecksum == official.SourceChecksum
-}
-
-func safeRefreshFallback(state portalgen.ReleaseState, current portalgen.Release) string {
-	for i := len(state.Releases) - 1; i >= 0; i-- {
-		release := state.Releases[i]
-		if release.ContentSHA256 == current.ContentSHA256 || release.Withdrawn || release.OfficialRevisionID != "" {
-			continue
-		}
-		return release.ContentSHA256
-	}
-	return ""
 }
 
 func loadRefreshState(root string) (RefreshState, bool) {

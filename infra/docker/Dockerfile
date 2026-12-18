@@ -45,7 +45,8 @@ RUN go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api \
  && go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate \
  && go build -trimpath -ldflags="-s -w" -o /out/station-load ./cmd/station-load \
  && go build -trimpath -ldflags="-s -w" -o /out/charging-catalog ./cmd/charging-catalog \
- && go build -trimpath -ldflags="-s -w" -o /out/ops ./cmd/ops
+ && go build -trimpath -ldflags="-s -w" -o /out/ops ./cmd/ops \
+ && go build -trimpath -ldflags="-s -w" -o /out/portalrelease ./cmd/portalrelease
 
 FROM ${RUNTIME_IMAGE} AS api
 ARG REVISION
@@ -69,6 +70,9 @@ LABEL org.opencontainers.image.title="anpfuel-worker" \
       org.opencontainers.image.licenses="LicenseRef-Abastevo-Visible-Attribution-1.0"
 COPY --from=builder --chown=65532:65532 /out/worker /worker
 COPY --from=builder --chown=65532:65532 /out/charging-catalog /charging-catalog
+# Portal release tool (docs/operations/portal-releases.md): run only through
+# `kubectl exec … -c worker -- /portalrelease …`, as the worker's uid.
+COPY --from=builder --chown=65532:65532 /out/portalrelease /portalrelease
 # Trusted native quality preparer: immutable image path, mode 755, static
 # musl build, never a hostPath or job-provided executable.
 COPY --from=rust-builder --chown=65532:65532 /src/target/x86_64-unknown-linux-musl/release/prepare_quality /prepare_quality

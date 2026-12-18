@@ -232,7 +232,7 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 				return ReleaseState{}, err
 			}
 		}
-		return state, nil
+		return pruneAfterPromote(opts.RootDir, state)
 	}
 
 	targetName := releaseName(content)
@@ -303,7 +303,9 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 	if err := writeReleaseState(opts.RootDir, state); err != nil {
 		return ReleaseState{}, err
 	}
-	return state, nil
+	// The new release is live. Releases that can no longer be served or
+	// rolled back to leave the disk now (B-BR-ESP-REL-01).
+	return pruneAfterPromote(opts.RootDir, state)
 }
 
 func Rollback(opts RollbackOptions) (ReleaseState, error) {
