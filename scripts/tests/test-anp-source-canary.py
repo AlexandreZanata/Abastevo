@@ -7,6 +7,8 @@ import io
 import json
 import tempfile
 import unittest
+import urllib.error
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -104,6 +106,72 @@ class ListingChecks(unittest.TestCase):
         page = listing(CURRENT).replace("https://www.gov.br" + root, root)
         findings, _ = canary.check(CONTRACT, page, TODAY)
         self.assertEqual(findings, [])
+
+
+class _FakeResponse:
+    def __init__(self, body=b"<html></html>"):
+        self._body = io.BytesIO(body)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self, _limit=-1):
+        return self._body.read()
+
+
+def _http_error(code):
+    return urllib.error.HTTPError(CONTRACT["listing_url"], code, "error", hdrs=None, fp=io.BytesIO(b""))
+
+
+class TransientFetch(unittest.TestCase):
+    """A network blip on the runner must neither fake nor hide a real drift."""
+
+    def no_delays(self):
+        self.enterContext(mock.patch.object(canary, "RETRY_DELAYS_SECONDS", (0, 0)))
+
+    def test_listing_fetch_retries_transient_errors_then_succeeds(self):
+        self.no_delays()
+        calls = []
+
+        def flaky(url, method="GET", headers=None):
+            calls.append(url)
+            if len(calls) < 3:
+                raise urllib.error.URLError(OSError(101, "Network is unreachable"))
+            return _FakeResponse()
+
+        with mock.patch.object(canary, "_open", flaky):
+            self.assertEqual(canary.fetch_listing(CONTRACT["listing_url"]), "<html></html>")
+        self.assertEqual(len(calls), 3)
+
+    def test_persistent_network_unreachable_is_transient_not_drift(self):
+        self.no_delays()
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp, "report.md")
+            out = io.StringIO()
+            with mock.patch.object(canary, "_open",
+                                   side_effect=urllib.error.URLError(OSError(101, "Network is unreachable"))), \
+                 contextlib.redirect_stdout(out):
+                code = canary.main(["--report", str(report)])
+            body = report.read_text(encoding="utf-8")
+        self.assertEqual(code, 3)
+        self.assertIn("LISTING_TRANSIENT", out.getvalue())
+        self.assertTrue(body.startswith("## ANP source transient failure"))
+
+    def test_listing_http_404_stays_drift(self):
+        self.no_delays()
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp, "report.md")
+            out = io.StringIO()
+            with mock.patch.object(canary, "_open", side_effect=_http_error(404)), \
+                 contextlib.redirect_stdout(out):
+                code = canary.main(["--report", str(report)])
+            body = report.read_text(encoding="utf-8")
+        self.assertEqual(code, 1)
+        self.assertIn("LISTING_UNREACHABLE", out.getvalue())
+        self.assertTrue(body.startswith("## ANP source drift"))
 
 
 class CommandLine(unittest.TestCase):
