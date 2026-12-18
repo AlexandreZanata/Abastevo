@@ -48,6 +48,10 @@ type PruneOptions struct {
 	// DryRun measures and reports without taking the release lock or
 	// changing anything on disk.
 	DryRun bool
+	// MaxReleases bounds one run to that many folders, oldest first, so a
+	// large backlog can be removed in batches; 0 removes everything stale.
+	// Entries of deferred folders stay in the state until their turn.
+	MaxReleases int
 }
 
 // ReleaseUsage counts what a removal returns to the filesystem. Files and
@@ -90,7 +94,9 @@ type PruneReport struct {
 	Untouched           []string
 	DroppedStateEntries int
 	Tombstones          int
-	Total               ReleaseUsage
+	// Deferred counts stale folders left for a later run by MaxReleases.
+	Deferred int
+	Total    ReleaseUsage
 }
 
 // WithdrawalFallback is the release a source withdrawal falls back to: the
@@ -137,8 +143,11 @@ func PruneReleases(opts PruneOptions) (PruneReport, error) {
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return PruneReport{DryRun: opts.DryRun}, fmt.Errorf("portal release: root must be a directory, not a symlink")
 	}
+	if opts.MaxReleases < 0 {
+		return PruneReport{DryRun: opts.DryRun}, fmt.Errorf("portal release: max releases must not be negative")
+	}
 	if opts.DryRun {
-		plan, err := planPrune(opts.RootDir)
+		plan, err := planPrune(opts.RootDir, opts.MaxReleases)
 		if err != nil {
 			return PruneReport{DryRun: true}, err
 		}
@@ -157,14 +166,14 @@ func PruneReleases(opts PruneOptions) (PruneReport, error) {
 		return PruneReport{}, err
 	}
 	defer unlock()
-	report, _, err := pruneReleasesLocked(opts.RootDir, true)
+	report, _, err := pruneReleasesLocked(opts.RootDir, true, opts.MaxReleases)
 	return report, err
 }
 
 // pruneAfterPromote runs under the promotion lock once the new state is
 // committed. A failure keeps the committed promotion and says so.
 func pruneAfterPromote(root string, state ReleaseState) (ReleaseState, error) {
-	_, pruned, err := pruneReleasesLocked(root, false)
+	_, pruned, err := pruneReleasesLocked(root, false, 0)
 	if pruned.SchemaVersion != "" {
 		state = pruned
 	}
@@ -184,7 +193,7 @@ type prunePlan struct {
 	next   ReleaseState
 }
 
-func planPrune(root string) (prunePlan, error) {
+func planPrune(root string, limit int) (prunePlan, error) {
 	var plan prunePlan
 	state, ok := LoadReleaseState(root)
 	if !ok {
@@ -237,9 +246,18 @@ func planPrune(root string) (prunePlan, error) {
 			plan.report.Untouched = append(plan.report.Untouched, name)
 		}
 	}
+	// Oldest first; leftovers and untracked folders have no promotion time.
 	sort.SliceStable(plan.report.Removed, func(i, j int) bool {
 		return plan.report.Removed[i].PromotedAt < plan.report.Removed[j].PromotedAt
 	})
+	deferred := map[string]bool{}
+	if limit > 0 && len(plan.report.Removed) > limit {
+		for _, entry := range plan.report.Removed[limit:] {
+			deferred[entry.Name] = true
+		}
+		plan.report.Deferred = len(plan.report.Removed) - limit
+		plan.report.Removed = plan.report.Removed[:limit]
+	}
 	plan.state = state
 	plan.next = state
 	plan.next.Releases = make([]Release, 0, len(state.Releases))
@@ -249,6 +267,8 @@ func planPrune(root string) (prunePlan, error) {
 		case kept:
 		case tombstone(state, release):
 			plan.report.Tombstones++
+		case deferred[releaseName(release.ContentSHA256)]:
+			// Still on disk until a later batch removes it.
 		default:
 			plan.report.DroppedStateEntries++
 			continue
@@ -282,8 +302,8 @@ func measurePrune(root string, report *PruneReport) error {
 // the release namespace by rename (fast and atomic), then the state drops
 // their entries, then the folders are deleted. A crash at any point leaves
 // only .prune- folders that the next run deletes.
-func pruneReleasesLocked(root string, measure bool) (PruneReport, ReleaseState, error) {
-	plan, err := planPrune(root)
+func pruneReleasesLocked(root string, measure bool, limit int) (PruneReport, ReleaseState, error) {
+	plan, err := planPrune(root, limit)
 	if err != nil {
 		return PruneReport{}, ReleaseState{}, err
 	}

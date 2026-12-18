@@ -23,6 +23,7 @@ func TestPruneReportSaysWhatADryRunWouldDo(t *testing.T) {
 		Untouched:           []string{"notes.txt"},
 		DroppedStateEntries: 1,
 		Tombstones:          2,
+		Deferred:            48,
 		Total:               portalgen.ReleaseUsage{Files: 181545, Bytes: 2 << 30, FreedInodes: 190000, FreedBytes: 3 << 30},
 	}
 	var out bytes.Buffer
@@ -36,6 +37,7 @@ func TestPruneReportSaysWhatADryRunWouldDo(t *testing.T) {
 		"would-remove interrupted .tmp-aa-1 promoted_at=-",
 		"untouched notes.txt",
 		"state: drop 1 entries, keep 2 withdrawn tombstones",
+		"deferred: 48 stale folders left for the next run",
 		"total: folders=2 files=181545 bytes=2147483648 (2.0 GiB) freed_inodes=190000 freed_bytes=3221225472 (3.0 GiB)",
 	} {
 		if !strings.Contains(text, want) {

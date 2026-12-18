@@ -402,3 +402,38 @@ func TestPruneApplyRunsOnlyAsTheRootOwner(t *testing.T) {
 		t.Fatalf("own root refused: %v", err)
 	}
 }
+
+func TestPruneInBatchesKeepsStateConsistent(t *testing.T) {
+	root, a, b, c := legacyBacklog(t)
+	leftover := ".tmp-" + releaseName(a) + "-crash"
+	if err := os.MkdirAll(filepath.Join(root, ReleaseDir, leftover), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PruneReleases(PruneOptions{RootDir: root, MaxReleases: -1}); err == nil {
+		t.Fatal("negative batch accepted")
+	}
+	// Oldest first: the leftover has no promotion time, so it goes first and
+	// the stale release, its folder and its state entry wait for the next run.
+	first, err := PruneReleases(PruneOptions{RootDir: root, MaxReleases: 1})
+	if err != nil || len(first.Removed) != 1 || first.Removed[0].Name != leftover || first.Deferred != 1 || first.DroppedStateEntries != 0 {
+		t.Fatalf("first batch = %+v %v", first, err)
+	}
+	state, _ := LoadReleaseState(root)
+	if _, ok := findRelease(state, a); !ok {
+		t.Fatal("deferred release lost its state entry")
+	}
+	if got, want := releaseDirs(t, root), sortedNames(a, b, c); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("folders after first batch = %v, want %v", got, want)
+	}
+	second, err := PruneReleases(PruneOptions{RootDir: root, MaxReleases: 1})
+	if err != nil || len(second.Removed) != 1 || second.Removed[0].Name != releaseName(a) || second.Deferred != 0 || second.DroppedStateEntries != 1 {
+		t.Fatalf("second batch = %+v %v", second, err)
+	}
+	state, _ = LoadReleaseState(root)
+	if got := stateHashes(state); strings.Join(got, ",") != strings.Join(sortedHashes(b, c), ",") {
+		t.Fatalf("state after batches = %v", got)
+	}
+	if got := currentFixture(t, root); got.ContentSHA256 != c {
+		t.Fatalf("current = %s", got.ContentSHA256)
+	}
+}

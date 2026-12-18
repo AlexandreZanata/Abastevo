@@ -29,6 +29,9 @@ func writePruneReport(w io.Writer, report portalgen.PruneReport) {
 		fmt.Fprintf(w, "untouched %s\n", name)
 	}
 	fmt.Fprintf(w, "state: drop %d entries, keep %d withdrawn tombstones\n", report.DroppedStateEntries, report.Tombstones)
+	if report.Deferred > 0 {
+		fmt.Fprintf(w, "deferred: %d stale folders left for the next run (--max-releases)\n", report.Deferred)
+	}
 	fmt.Fprintf(w, "total: folders=%d files=%d bytes=%d (%s) freed_inodes=%d freed_bytes=%d (%s)\n",
 		len(report.Removed), report.Total.Files, report.Total.Bytes, gib(report.Total.Bytes),
 		report.Total.FreedInodes, report.Total.FreedBytes, gib(report.Total.FreedBytes))

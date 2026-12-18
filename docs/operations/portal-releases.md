@@ -62,6 +62,11 @@ The tool is `portalrelease prune`.
   root (the worker's uid, 65532), because a `state.json` rewritten by root
   would lock the worker out.
 - **It is idempotent.** Interrupting it is safe; rerun it to finish.
+- **`--max-releases N` removes at most N folders per run, oldest first.**
+  Use it on a shared host so that a large backlog is deleted in batches at
+  idle priority. Entries of deferred folders stay in `state.json` until
+  their batch runs. Repeat until the report no longer prints a `deferred:`
+  line.
 
 How the root is reached depends on whether the new worker image is deployed.
 
@@ -74,7 +79,7 @@ How the root is reached depends on whether the new worker image is deployed.
     jsonpath='{.spec.template.spec.containers[?(@.name=="worker")].env[?(@.name=="ANPFUEL_ENTERPRISE_PORTAL_ROOT")].value}'; echo
   ROOT=<that value>
   kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c worker -- /portalrelease prune --root "$ROOT"
-  kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c worker -- /portalrelease prune --root "$ROOT" --apply
+  kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c worker -- /portalrelease prune --root "$ROOT" --apply --max-releases 5
   ```
 
 - **Before the deploy**, build the tool from the branch and run it on the
@@ -83,10 +88,20 @@ How the root is reached depends on whether the new worker image is deployed.
   ```sh
   cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/portalrelease ./cmd/portalrelease
   # copy it to the host, then:
-  ./portalrelease prune --root /opt/abastevo-temp/enterprise/portal            # dry run
-  setpriv --reuid=65532 --regid=65532 --clear-groups \
-    ./portalrelease prune --root /opt/abastevo-temp/enterprise/portal --apply
+  ROOT=/opt/abastevo-temp/enterprise/portal
+  ./portalrelease prune --root "$ROOT"            # dry run
+  # batches of 5 at idle CPU/IO priority, pausing between them
+  while nice -n 19 ionice -c 3 setpriv --reuid=65532 --regid=65532 --clear-groups \
+      ./portalrelease prune --root "$ROOT" --apply --max-releases 5 \
+      | tee -a prune.log | grep '^deferred:' >/dev/null; do
+    uptime; df -i /; sleep 60
+  done
+  tail -n 3 prune.log
   ```
+
+  The loop stops after the batch that leaves no `deferred:` line, or after
+  an error (shown at the end of `prune.log`). Stop it with Ctrl-C at any
+  time. Rerunning the loop later continues from where it stopped.
 
 Check the dry run before applying:
 
