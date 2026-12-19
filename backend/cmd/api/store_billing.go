@@ -6,9 +6,9 @@ import (
 
 	subscriptionadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters/admob"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters/googlepush"
 	subscriptionapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/application"
 	subscriptiondomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters/googlepush"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 )
 

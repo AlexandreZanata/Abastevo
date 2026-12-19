@@ -96,8 +96,8 @@ func TestAdCreditStacksClampsAndRefuses(t *testing.T) {
 		t.Fatalf("clamped credit: %s %d %s", until, minutes, reason)
 	}
 	for name, ledger := range map[string]AdLedger{
-		"daily limit": {CreditedToday: 4},
-		"bank full":   {EarnedUntil: adNow.Add(7 * 24 * time.Hour)},
+		"daily limit":              {CreditedToday: 4},
+		"bank full":                {EarnedUntil: adNow.Add(7 * 24 * time.Hour)},
 		"under one minute of room": {EarnedUntil: adNow.Add(7*24*time.Hour - 30*time.Second)},
 	} {
 		until, minutes, reason := p.Credit(ledger, adNow)
