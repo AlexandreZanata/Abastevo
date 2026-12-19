@@ -156,6 +156,22 @@ Use the [photographic kit](README.md#photographic-kit-for-portuguese-brazil) for
 The pt-BR alt text for the phone and tablet screenshots is in `pt-BR.json`, written by the
 renderer next to the images.
 
+## Listing experiments (ready to run)
+
+Play Console › Grow users › Store listing experiments › Create. One
+experiment at a time, default listing (pt-BR), 50 % of visitors on the
+variant, metric "Retained first-time installers", 90 % confidence, at least
+7 days. Variants obey the metadata rules above. Apply a winner by copying it
+into this file and the listing in the same change.
+
+1. **Short description.** Control: the current text. Variant A (76 chars):
+   `Compare o preço do combustível posto a posto na sua cidade, com mapa e rota.`
+   Variant B (74 chars):
+   `Gasolina, etanol e diesel: compare os postos da sua cidade e trace a rota.`
+2. **First screenshot.** Control: the kit order (1 "Abasteça onde custa
+   menos"). Variant: card 2 ("Do menor para o maior preço") first, then 1,
+   3–8. Run it only after the kit is uploaded (see Graphics).
+
 ## Release notes template (pt-BR)
 
 ```
