@@ -59,9 +59,9 @@ The [host check](../../infra/deploy/agent/README.md#host-check) pages
 `backup_job_stale` when the CronJob stops succeeding.
 
 Provisioning, once, as root on the host: `install -d -m 0700
-/opt/abastevo-temp/backups/daily`, add `BACKUP_DAILY_PATH` to the render file
-(`PRIVATE_MEDIA_PATH` is already there), then render and apply only this
-manifest ([render](../../infra/k8s/staging/README.md#render-and-compare)) and
+/opt/abastevo-temp/backups/daily`, put `BACKUP_DAILY_PATH` and
+`PRIVATE_MEDIA_PATH` in a render file outside Git (mode 600), then render and
+apply only this manifest ([render](../../infra/k8s/staging/README.md#render-and-compare)) and
 run it once with `kubectl -n abastevo-temp create job --from=cronjob/abastevo-daily-backup <name>`.
 
 Restore a daily copy: `sha256sum --check SHA256SUMS` in its directory, then

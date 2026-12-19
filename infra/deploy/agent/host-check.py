@@ -228,6 +228,9 @@ class Checker:
             self.add(rule, severity, "stale", f"CronJob {name} {label} {shown} ago")
 
     def backup(self):
+        if not self.s.backup_dir.is_dir():
+            self.add("backup_stale", "critical", "missing", f"backup directory {self.s.backup_dir} is missing")
+            return
         newest = None
         for entry in self.s.backup_dir.iterdir():
             match = DAILY_BACKUP.match(entry.name)

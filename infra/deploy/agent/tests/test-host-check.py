@@ -192,6 +192,15 @@ class Rules(Base):
         self.add_backup(timedelta(hours=2))
         self.assertNotIn("backup_stale", self.rules())
 
+    def test_missing_backup_directory_is_a_stale_backup_not_an_unknown(self):
+        for entry in self.backups.iterdir():
+            (entry / "SHA256SUMS").unlink()
+            entry.rmdir()
+        self.backups.rmdir()
+        rules = self.rules()
+        self.assertEqual(rules["backup_stale"]["key"], "missing")
+        self.assertNotIn("check_failed", rules)
+
     def test_a_check_that_cannot_run_is_reported_and_others_still_run(self):
         self.host.kubectl_code = 1
         self.write("proc/mounts", "/dev/sda1 / ext4 rw,discard 0 0\n")
