@@ -96,6 +96,33 @@ provider API details live in the
   Each plan's action opens sign-in; the purchase starts only after sign-in,
   from the owner's own offer and binding (B-BR-STORE-04). Without a public
   catalog or Play plans, the signed-out card stays as it is.
+- **B-BR-STORE-15 — Offer where the benefit matters.** Android offers Premium
+  at the moment its paid benefit (B-BR-STORE-13) is useful, never as a
+  general interruption.
+  - **Explorar card.** It shows to a driver with exactly one vehicle on the
+    device who cannot add a second without Premium. It appears from the
+    fourth day with a station list visit (the visit days of B-BR-NOTIF-06),
+    and only when the public catalog lists a Play plan (B-BR-STORE-14). It
+    takes the place of the benefit shortcuts; the alert offer goes first.
+  - **How often.** The card shows on one day at most every 30 days and on 3
+    days in all. Closing it, or opening Premium from it, hides it for the rest
+    of that day; the 30-day rest still applies.
+  - **Text.** The card and the second-vehicle notice name the benefit and
+    show Play's price for the first monthly plan of the catalog, or its first
+    plan when none is monthly. When Play returns the free month for this
+    Google account (B-BR-STORE-12), the line reads "1 month free, then {price}
+    with automatic renewal" and the button says "Try 1 month free";
+    otherwise the line shows the price and the button says "View Premium".
+    Without a Play plan, the notice keeps its text and the card does not show.
+  - **Purchase.** The button opens Premium. Checkout starts only there, after
+    sign-in, from the owner's offer (B-BR-STORE-04, B-BR-STORE-14).
+  - **Privacy.** Visit days and offer days stay on the device. For a
+    signed-in driver, checking whether a second vehicle needs Premium asks
+    the server for the Premium status, at most once a day per Explorar screen
+    and only when the card would otherwise show.
+  - **Rating request.** The offer holds the rating request (B-BR-REVIEW-01)
+    back only while its check runs or the card shows. A check that finds
+    Premium or two vehicles leaves the rating request free.
 
 ## Use cases
 

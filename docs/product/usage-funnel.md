@@ -15,7 +15,7 @@ browser: no SDK, event, identifier or header.
   | Step | Requests |
   | --- | --- |
   | `price_reads` | `GET /v1/stations/nearby`, `/v1/stations/{station_id}`, `/v1/stations/{station_id}/prices`, `/v1/stations/{station_id}/official-prices`, `/v1/prices/ranking` |
-  | `premium_status_checks` | `POST /v1/premium/status` (signed-in Premium page and driver hub) |
+  | `premium_status_checks` | `POST /v1/premium/status` (signed-in Premium page, driver hub, extra-vehicle checks and the Explorar offer of B-BR-STORE-15) |
   | `premium_catalog_reads` | `GET /v1/premium/catalog` (signed-out Premium page, [B-BR-STORE-14](payments/store-billing.md)) |
   | `purchase_verifications` | `POST /v1/premium/purchases/verify` |
 

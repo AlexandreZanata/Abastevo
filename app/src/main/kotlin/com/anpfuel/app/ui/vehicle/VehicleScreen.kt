@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import com.anpfuel.data.local.media.VehiclePhotoStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -228,11 +229,22 @@ internal fun VehicleContent(
         AlertDialog(
             onDismissRequest = onDismissPremiumRequired,
             title = { Text(text = stringResource(R.string.vehicle_premium_required_title)) },
-            text = { Text(stringResource(R.string.vehicle_premium_extra_slots)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.vehicle_premium_extra_slots))
+                    uiState.premiumTeaser?.let { teaser ->
+                        Text(
+                            com.anpfuel.app.ui.premium.premiumTeaserLine(teaser),
+                            modifier = Modifier.testTag("vehicle_premium_price"),
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onOpenPremium, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.vehicle_view_premium))
+                        Text(stringResource(com.anpfuel.app.ui.premium.premiumTeaserActionRes(uiState.premiumTeaser)))
                     }
                     OutlinedButton(onClick = onDismissPremiumRequired, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.action_cancel))
