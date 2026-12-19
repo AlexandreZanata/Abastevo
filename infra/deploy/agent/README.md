@@ -168,6 +168,7 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 | `monitoring_stale` | critical | CronJob `abastevo-monitoring` missing, suspended or no completed evaluation for 20 min (age of its ledger: the evaluator exits 1 while an alert fires, so job success is no signal) |
 | `backup_job_stale` | critical | CronJob `abastevo-daily-backup` missing, suspended or no success for 26 h |
 | `backup_stale` | critical | no verified `daily-*` copy younger than 26 h in `/opt/abastevo-temp/backups/daily` |
+| `offsite_stale` | warning | `.offsite-pulled` in that directory exists and is older than 72 h (the [off-host pull](../../../docs/operations/backup.md#off-host-copy) stopped) |
 | `check_failed` | critical | a check could not run (named in the notice); it is unknown, never green |
 
 Thresholds are `HOST_CHECK_*` variables in `host-check.py` (set them in a
