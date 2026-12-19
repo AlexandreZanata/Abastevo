@@ -111,7 +111,8 @@ class StorePurchaseHttpClient internal constructor(
                 proof.post(path, operationId, doc, scope)
             }
 
-        private suspend fun liveSession(auth: AuthFlow, owner: String): PortableAuth.Session =
+        /** A live session of [owner], refreshed when close to expiry; shared with [AdRewardHttpClient]. */
+        internal suspend fun liveSession(auth: AuthFlow, owner: String): PortableAuth.Session =
             withContext(Dispatchers.IO) {
                 val live = when (val result = auth.refreshSession()) {
                     is AuthApiResult.Err -> {

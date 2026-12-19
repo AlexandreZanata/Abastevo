@@ -27,6 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -44,6 +47,7 @@ import com.anpfuel.app.ui.components.ProfileActionRow
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.app.ui.theme.PremiumColors
+import com.anpfuel.application.port.RewardedAdHost
 import com.anpfuel.application.port.StorePurchaseHost
 import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.PremiumStatus
@@ -61,13 +65,27 @@ fun PremiumScreen(
     onManageSubscription: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PremiumViewModel = hiltViewModel(),
+    adViewModel: AdRewardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val adState by adViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             viewModel.refresh()
+        }
+    }
+    // B-BR-ADS-01: the ad offer follows the verified status shown here.
+    LaunchedEffect(adViewModel, state.status, state.signedOut) {
+        adViewModel.onStatus(state.status.takeUnless { state.signedOut })
+    }
+    // A watched ad may have added Premium time: read the status again, once per ad.
+    var handledCredit by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(viewModel, adState.creditVersion) {
+        if (adState.creditVersion > handledCredit) {
+            handledCredit = adState.creditVersion
+            viewModel.forceRefresh()
         }
     }
     PremiumContent(
@@ -90,6 +108,13 @@ fun PremiumScreen(
         onRestore = viewModel::restore,
         onRetryVerification = viewModel::retryVerification,
         modifier = modifier,
+        adState = adState,
+        onWatchAd = {
+            context.findActivity()?.let { adViewModel.watch(RewardedAdHost(it)) }
+        },
+        onAdPrivacyOptions = {
+            context.findActivity()?.let { adViewModel.privacyOptions(RewardedAdHost(it)) }
+        },
     )
 }
 
@@ -114,6 +139,9 @@ internal fun PremiumContent(
     onRetryPlans: () -> Unit = {},
     onRestore: () -> Unit = onRestoreUnavailable,
     onRetryVerification: () -> Unit = {},
+    adState: AdRewardUiState = AdRewardUiState(),
+    onWatchAd: () -> Unit = {},
+    onAdPrivacyOptions: () -> Unit = {},
 ) {
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
@@ -172,6 +200,7 @@ internal fun PremiumContent(
                         )
                     }
                     PremiumStoreSection(state = state, onSubscribe = onSubscribe, onRetryPlans = onRetryPlans)
+                    AdRewardSection(state = adState, onWatch = onWatchAd, onPrivacyOptions = onAdPrivacyOptions)
                     val capabilities = state.status?.takeIf { it.canUsePaidCapabilities }
                         ?.let { premiumCapabilityLabels(it.capabilities) }.orEmpty()
                     if (capabilities.isNotEmpty()) {

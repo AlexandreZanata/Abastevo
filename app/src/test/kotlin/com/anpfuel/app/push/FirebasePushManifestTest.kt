@@ -40,7 +40,18 @@ class FirebasePushManifestTest {
 
     @Test
     fun `no analytics or crash reporting component is declared`() {
-        for (product in listOf("firebase.analytics", "crashlytics", "AD_ID")) assertFalse(manifest.contains(product), product)
+        for (product in listOf("firebase.analytics", "crashlytics")) assertFalse(manifest.contains(product), product)
+    }
+
+    @Test
+    fun `the advertising ID permissions appear only as removals`() {
+        // B-BR-ADS-08: the Mobile Ads SDK declares them; the app removes every one.
+        val permissions = Regex("""<uses-permission android:name="([^"]*AD_ID)"([^>]*)>""").findAll(manifest).toList()
+        assertTrue(permissions.any { it.groupValues[1] == "com.google.android.gms.permission.AD_ID" })
+        for (permission in permissions) {
+            assertTrue(permission.groupValues[2].contains("""tools:node="remove""""), permission.groupValues[1])
+        }
+        assertFalse(Regex("""AD_ID"(?![^>]*tools:node="remove")""").containsMatchIn(manifest))
     }
 
     @Test

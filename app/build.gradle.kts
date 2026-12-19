@@ -68,6 +68,26 @@ require(listOf(firebaseAppId, firebaseProjectId, firebaseApiKey, firebaseSenderI
     "Firebase client values must be supplied together"
 }
 require(firebaseAppId.isEmpty() || firebaseAppId.split(":")[1] == firebaseSenderId) { "Firebase app ID and sender ID disagree" }
+// B-BR-ADS-11: AdMob app and rewarded unit IDs for the Play build. They ship
+// in every APK, so they are not secrets; the Play workflow passes them from
+// repository variables. Both or neither; without them the ad offer is hidden.
+// Debug builds use Google's public sample IDs, which serve only test ads.
+fun adMobValue(property: String, env: String, pattern: Regex): String {
+    val value = providers.gradleProperty(property).orElse(providers.environmentVariable(env)).orElse("").get().trim()
+    require(value.isEmpty() || pattern.matches(value)) { "Invalid $property" }
+    return value
+}
+val adMobAppId = adMobValue("admobAppId", "ANPFUEL_ADMOB_APP_ID", Regex("ca-app-pub-[0-9]{16}~[0-9]{10}"))
+val adMobRewardedUnit = adMobValue("admobRewardedUnit", "ANPFUEL_ADMOB_REWARDED_UNIT", Regex("ca-app-pub-[0-9]{16}/[0-9]{10}"))
+require(adMobAppId.isEmpty() == adMobRewardedUnit.isEmpty()) { "AdMob app ID and rewarded unit must be supplied together" }
+require(adMobAppId.isEmpty() || adMobAppId.substringBefore("~") == adMobRewardedUnit.substringBefore("/")) {
+    "AdMob app ID and rewarded unit belong to different publishers"
+}
+// Real ads only in the Play package the AdMob app is registered for.
+val releaseAdMobAppId = if (androidDistribution == "play") adMobAppId else ""
+val releaseAdMobRewardedUnit = if (androidDistribution == "play") adMobRewardedUnit else ""
+val sampleAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+val sampleAdMobRewardedUnit = "ca-app-pub-3940256099942544/5224354917"
 val automatedVersionCode = providers.gradleProperty("androidReleaseVersionCode").orNull
 // Opt-in physical enterprise validation never installs over an existing app.
 // Its Hilt runner and sources are absent from ordinary instrumentation builds.
@@ -170,6 +190,9 @@ android {
             // The suffixed application id lets the debug build coexist with them.
             applicationIdSuffix = if (enterpriseDeviceValidation) ".enterprisevalidation" else ".debug"
             versionNameSuffix = "-debug"
+            manifestPlaceholders["admobAppId"] = sampleAdMobAppId
+            buildConfigField("String", "ADMOB_APP_ID", "\"$sampleAdMobAppId\"")
+            buildConfigField("String", "ADMOB_REWARDED_UNIT", "\"$sampleAdMobRewardedUnit\"")
         }
         create("mapProbe") {
             initWith(getByName("debug"))
@@ -178,6 +201,9 @@ android {
             matchingFallbacks += listOf("debug")
         }
         release {
+            manifestPlaceholders["admobAppId"] = releaseAdMobAppId
+            buildConfigField("String", "ADMOB_APP_ID", "\"$releaseAdMobAppId\"")
+            buildConfigField("String", "ADMOB_REWARDED_UNIT", "\"$releaseAdMobRewardedUnit\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -270,6 +296,13 @@ dependencies {
     implementation(libs.credentials.core)
     implementation(libs.credentials.play.services)
     implementation(project(":app:credential-google"))
+    // Rewarded ads dependency review: docs/android/rewarded-ads.md
+    implementation(project(":app:ads-admob"))
+    // The ads SDK's Guava wins over CameraX's standalone ListenableFuture at
+    // runtime; the Kotlin compiler needs the same class to see CameraX's and
+    // WorkManager's API, in the app and in its device tests.
+    compileOnly(libs.guava)
+    androidTestCompileOnly(libs.guava)
 
     implementation(project(":domain"))
     implementation(project(":application"))

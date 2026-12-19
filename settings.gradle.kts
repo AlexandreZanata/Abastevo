@@ -24,6 +24,7 @@ rootProject.name = "anp-fuel-prices"
 
 include(":app")
 include(":app:credential-google")
+include(":app:ads-admob")
 include(":domain")
 include(":application")
 include(":data")
