@@ -17,7 +17,7 @@ host_check = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(host_check)
 
 NOW = datetime(2026, 12, 19, 18, 0, 0, tzinfo=timezone.utc)
-HEALTHY_TIMER = "ActiveState=active\nNextElapseUSecRealtime=\nNextElapseUSecMonotonic=1h 2min\n"
+HEALTHY_TIMER = "ActiveState=active\nSubState=waiting\n"
 
 
 def stamp(delta):
@@ -132,17 +132,25 @@ class Rules(Base):
         self.host.fstrim = "UnitFileState=disabled\nActiveState=inactive\n"
         self.assertEqual(self.rules()["fstrim_off"]["severity"], "warning")
 
-    def test_enabled_timer_without_next_run_is_stalled(self):
-        # The state left by a drop-in that reset OnUnitActiveSec= after a reboot.
+    def test_elapsed_timer_is_stalled(self):
+        # "active (elapsed)": the state left by a drop-in that reset
+        # OnUnitActiveSec= (and with it OnBootSec=) after a reboot.
         self.host.timer_props["abastevo-deploy-agent.timer"] = (
-            "ActiveState=active\nNextElapseUSecRealtime=\nNextElapseUSecMonotonic=infinity\n")
+            "ActiveState=active\nSubState=elapsed\nNextElapseUSecMonotonic=infinity\n")
         finding = self.rules()["timer_stalled"]
         self.assertEqual(finding["key"], "abastevo-deploy-agent.timer")
 
+    def test_timer_whose_unit_is_running_is_not_stalled(self):
+        # While its service runs (the host check under its own timer, a long
+        # deploy) a timer has no next elapse yet; that is not a stall.
+        self.host.timer_files["abastevo-host-check.timer"] = "enabled"
+        self.host.timer_props["abastevo-host-check.timer"] = (
+            "ActiveState=active\nSubState=running\nNextElapseUSecRealtime=\nNextElapseUSecMonotonic=infinity\n")
+        self.assertNotIn("timer_stalled", self.rules())
+
     def test_calendar_timer_and_disabled_timer_are_not_stalled(self):
         self.host.timer_files["abastevo-indexnow.timer"] = "enabled"
-        self.host.timer_props["abastevo-indexnow.timer"] = (
-            "ActiveState=active\nNextElapseUSecRealtime=Mon 2026-12-21 00:24:36 UTC\nNextElapseUSecMonotonic=0\n")
+        self.host.timer_props["abastevo-indexnow.timer"] = "ActiveState=active\nSubState=waiting\n"
         self.assertNotIn("timer_stalled", self.rules())
 
     def test_inactive_enabled_timer_is_stalled(self):

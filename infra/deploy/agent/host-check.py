@@ -136,19 +136,18 @@ class Checker:
 
     def timers(self):
         # A drop-in that reset OnUnitActiveSec= also erased OnBootSec=, so the
-        # deploy agent never ran again after a reboot.
+        # deploy agent never ran again after a reboot: "active (elapsed)".
+        # "running" (its service is active, no next elapse yet) is healthy.
         stalled = []
         for unit, state in sorted(self.unit_files("abastevo-*.timer").items()):
             if state != "enabled":
                 continue
-            props = self.systemd_show(unit, "ActiveState", "NextElapseUSecRealtime", "NextElapseUSecMonotonic")
-            no_realtime = props.get("NextElapseUSecRealtime", "") in ("", "n/a")
-            no_monotonic = props.get("NextElapseUSecMonotonic", "") in ("", "infinity", "0")
-            if props.get("ActiveState") != "active" or (no_realtime and no_monotonic):
+            props = self.systemd_show(unit, "ActiveState", "SubState")
+            if props.get("ActiveState") != "active" or props.get("SubState") == "elapsed":
                 stalled.append(unit)
         if stalled:
             self.add("timer_stalled", "critical", ",".join(stalled),
-                     "enabled timers with no next run: " + ", ".join(stalled))
+                     "enabled timers that will never fire again: " + ", ".join(stalled))
 
     def failed_units(self):
         code, out = self.run(["systemctl", "list-units", "--state=failed", "--no-legend", "--plain", "--no-pager"])
