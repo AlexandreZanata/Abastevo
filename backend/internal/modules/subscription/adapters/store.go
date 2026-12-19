@@ -357,12 +357,17 @@ func (s *Store) Status(ctx context.Context, p app.Principal) (*domain.Snapshot, 
 	if err != nil {
 		return nil, domain.ErrUnavailable
 	}
-	if result == nil && len(webCapabilities) == 0 && len(adminCapabilities) == 0 {
+	adUntil, err := adValidUntil(ctx, tx, p.AccountID)
+	if err != nil {
+		return nil, domain.ErrUnavailable
+	}
+	if result == nil && len(webCapabilities) == 0 && len(adminCapabilities) == 0 && !adUntil.After(now) {
 		return nil, nil
 	}
 	if result == nil {
 		result = &domain.Snapshot{}
 	}
+	result.AdValidUntil = adUntil
 	result.WebCapabilities = webCapabilities
 	result.WebValidUntil = webValidUntil
 	result.AdminCapabilities = adminCapabilities

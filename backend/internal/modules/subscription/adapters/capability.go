@@ -35,6 +35,13 @@ func (s *Store) RequireCapability(ctx context.Context, tx pgx.Tx, owner, capabil
 	if slices.Contains(capabilities, capability) {
 		return nil
 	}
+	adUntil, err := adValidUntil(ctx, tx, owner)
+	if err != nil {
+		return domain.ErrUnavailable
+	}
+	if time.Now().Before(adUntil) && slices.Contains(domain.PremiumCapabilities(), capability) {
+		return nil
+	}
 	adminCapabilities, _, _, err := adminGrants(ctx, tx, owner, time.Now())
 	if err != nil {
 		return domain.ErrUnavailable

@@ -925,8 +925,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		logger.Warn(context.Background(), "subscription.store-channel-off", "issue", issue)
 	}
 	premiumService := storefront.Storefront
+	// Rewarded ads (B-BR-ADS-11): off until the ad unit is configured.
+	for _, issue := range cfg.RewardedAds.Issues {
+		logger.Warn(context.Background(), "subscription.rewarded-ads-off", "issue", issue)
+	}
 	premiumHTTP := subscriptionhttp.Handler{
-		Service: premiumService, CursorSecret: cfg.CursorSecret,
+		Service: premiumService, CursorSecret: cfg.CursorSecret, Ads: rewardedAds(cfg.RewardedAds, premiumStore),
 		Sessions: func(ctx context.Context, family, access string) (string, error) {
 			id, err := accountService.ValidateAccess(ctx, family, access)
 			if err != nil {

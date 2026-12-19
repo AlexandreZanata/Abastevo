@@ -88,8 +88,11 @@ func (s *Service) status(ctx context.Context, p Principal, configured bool) (dom
 		!snapshot.WebValidUntil.IsZero() && now.Before(snapshot.WebValidUntil)
 	adminActive := snapshot != nil && len(snapshot.AdminCapabilities) > 0 &&
 		(snapshot.AdminValidUntil.IsZero() || now.Before(snapshot.AdminValidUntil))
+	// Ad-earned time is verified by the server itself (B-BR-ADS-02), like
+	// admin grants, so it does not depend on a configured store channel.
+	adsActive := snapshot != nil && now.Before(snapshot.AdValidUntil)
 	result.PaymentsConfigured = configured || webActive
-	if !result.PaymentsConfigured && !adminActive {
+	if !result.PaymentsConfigured && !adminActive && !adsActive {
 		result.Capabilities = []string{}
 		result.Reason = "payments-disabled"
 	}
