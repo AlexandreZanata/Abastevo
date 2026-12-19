@@ -25,6 +25,9 @@ enum class PremiumSource(val wire: String) {
     APP_STORE("app_store"),
     WEB("web"),
     ADMIN("admin"),
+
+    /** Time earned with verified rewarded ads (B-BR-ADS-06); never a purchase. */
+    ADS("ads"),
     UNKNOWN("unknown"),
     ;
 
@@ -167,6 +170,8 @@ private val playSubscriptionStates = setOf(
 )
 
 fun PremiumStatus.purchaseEligibility(): PurchaseEligibility {
+    // Ad-earned time is not a subscription: the purchase stays open (B-BR-ADS-06).
+    if (onlyAdEarned) return if (playOffer == null) PurchaseEligibility.NO_OFFER else PurchaseEligibility.AVAILABLE
     if (canUsePaidCapabilities) {
         val sources = tiers.map { it.source }.toSet()
         return if (sources.isEmpty() || PremiumSource.PLAY in sources) {

@@ -144,7 +144,11 @@ ad revenue itself and a taste of Premium. For parity-priced ads set
   ticket credited → the app sees the credit and shows the new Premium end →
   the second vehicle can be added.
 - **BUC-ADS-02 — Closed early or no ad.** The user closes the ad early, or no ad
-  loads → nothing is credited; the open ticket expires; the button stays.
+  loads → nothing is credited; the button stays. The app keeps that open
+  ticket and, on the next tap, reuses it when the server still reads it open
+  and at least 5 minutes of its 30 remain, so ads that never played do not
+  fill the 2 open tickets. Otherwise the ticket expires and the app asks for a
+  new one.
 - **BUC-ADS-03 — Limit reached.** The fifth ad of the day is refused before it
   starts; the button says when ads come back (midnight, Brasília time).
 - **BUC-ADS-04 — Late or repeated callback.** AdMob retries a callback or the
@@ -225,7 +229,9 @@ variables (repository variables in CI). Without them it ships no ad offer.
    content → Ads: "Yes, my app contains ads"; Advertising ID: not used; Data
    safety: add the AdMob rows of the
    [Play readiness record](../../store/play-readiness.md#ads-admob-rewarded-video).
-7. Publish the updated privacy policy (section "Anúncios recompensados") with
-   or before that build.
+7. Publish the updated privacy policy (version 1.1, section "Anúncios
+   recompensados") with or before that build. The app carries privacy version
+   `1.1` (B-BR-TA03), so after updating, every user sees the terms screen once
+   more and accepts the new version.
 8. After the release that adds the tables, apply `infra/db/runtime-role.sql`
    by hand as for every schema change.
