@@ -182,9 +182,10 @@ credited.
 `operation_id`, signed by the device key bound to the account (as
 `/v1/premium/purchases/verify`), and returns
 `{"ticket_id": "<uuid>", "expires_at": "<RFC 3339>", "offer": {…}}`.
-Errors: `400` invalid, `401` proof, `409` operation reused with another
-account, `429` limit (`daily-limit`, `bank-full` or `busy`, with `Retry-After`),
-`503` off or unavailable.
+Errors: `400` invalid, `401` or `403` session proof or signature, `429` limit
+(`subscription.ad-daily-limit`, `subscription.ad-bank-full` or
+`subscription.ad-busy`, with `Retry-After`), `503` off or unavailable. An
+`operation_id` is unique per account, so a replay returns the same ticket.
 
 `GET /v1/premium/ad-rewards/verify` is the SSV callback URL entered in AdMob.
 It needs no session: the signature is the authentication (B-BR-ADS-05).
