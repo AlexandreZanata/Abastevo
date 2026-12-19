@@ -46,17 +46,17 @@ APPLE_APP_STORE_ASSETS.md.
 |---|---|---|---|
 | 2.1 | Privacy policy: public, non-PDF, non-geofenced URL in the Console **and** inside the app [S9] | **VALID** | `https://abastevo.com.br/privacidade/` returns HTTP 200 HTML. In-app: Terms gate (`TermsGate.kt`) and Privacy screen (`PrivacyDocumentLinks.kt`). [docs/security/privacy-policy.md](../security/privacy-policy.md) now points at the official domain (it still linked the retired `teste.` host). |
 | 2.2 | Account deletion: in-app path **and** a web resource naming the app, how to request, what is retained [S10] | **VALID** (operational TO CONFIRM) | In app: Perfil → Gerenciar conta → Excluir minha conta → Sim, excluir (`POST /v1/accounts/deletion`). Web: `https://abastevo.com.br/excluir-conta/` (HTTP 200) names Abastevo and the controller (ZAFLAS INOVA SIMPLES), the in-app path, a WhatsApp/phone/post route and retained records. Completed production erasure is still an open obligation in STORE_PRIVACY_READINESS. |
-| 2.3 | Data safety form [S8] | **TO CONFIRM** (Console) | Draft answers in [§5](#5-data-safety-draft). Must be completed by the owner from the final AAB; never declare "no data collected". |
+| 2.3 | Data safety form [S8] | **VALID** | The Console answers follow [§5](#5-data-safety), checked against the Play build; never declare "no data collected". |
 | 2.4 | Government information / misrepresentation: non-government apps showing government data must cite the source and state non-affiliation in the listing; the Government apps declaration is mandatory [S21][S22] | **FIXED** (listing) | The old [listing draft](play-store-listing.md) claimed "no account, no backend, 100% on-device" and linked the privacy policy on GitHub — false for the current app. It is rewritten: the description cites `https://www.gov.br/anp/pt-br` as the source and says the app is not affiliated with ANP or any government body. The app shows the same statement on the first-launch Terms gate. App name "Abastevo" has no "ANP"/"oficial". Declaration answer: **not a government app**. |
 | 2.5 | User-generated content: terms before posting, defined objectionable content, moderation, **in-app reporting of content and users, and blocking of users** for publicly accessible UGC [S19] | **FIXED** (source; live after the next release) | First-launch terms acceptance; [Terms](https://abastevo.com.br/termos/) §2 now lists the forbidden content and behaviour explicitly and §3 describes reporting content and users, blocking users and what moderation does; forum topics and comments are pre-moderated (`PENDING_REVIEW`). Reporting covers forum topics (new menu on the topic), comments and replies, station comments and charging observations. New: **report a user** and **block a user** from any forum topic, comment or reply and any station comment, plus *Profile → Manage account → Blocked users* to unblock ([community safety contract](../product/community/safety.md), B-BR-SAFE-01…09). Blocks are server-side per account (follow the user across devices, hide that author's forum and station content for the blocker only); user reports open a `COMMUNITY_ACCOUNT` moderation case. Public driver photos have their own report action with eight reasons on the public profile. An operator removes the photo without suspending the account ([public drivers contract](../product/community/public-drivers.md), B-BR-DRIVER-PHOTO-02…04; live after the release that carries it). Those profiles offer no block action, because their alias must not reveal a forum identity. Station comments and ratings stay behind the local `feedback_enabled` flag (default off), so production shows no station UGC today. Evidence: [UGC safety evidence](ugc-safety.md). |
-| 2.6 | Location permissions: prefer foreground; background needs a declaration [S12][S13] | **VALID** (TO CONFIRM fine-location form) | Only `ACCESS_COARSE/FINE_LOCATION`; no `ACCESS_BACKGROUND_LOCATION`. Onboarding shows its own prompt ("Encontrar sua cidade automaticamente?") with a manual alternative before the system dialog. Google opened an `ACCESS_FINE_LOCATION` declaration in Nov 2026 — answer it if the Console asks. City detection sends full-precision coordinates to OSM Nominatim; rounding them (or proxying server-side) is recommended and must be reflected in Data safety. |
+| 2.6 | Location permissions: prefer foreground; background needs a declaration [S12][S13] | **VALID** | Only `ACCESS_COARSE/FINE_LOCATION`; no `ACCESS_BACKGROUND_LOCATION`. Onboarding shows its own prompt ("Encontrar sua cidade automaticamente?") with a manual alternative before the system dialog. The `ACCESS_FINE_LOCATION` declaration names navigation and real-time tracking (trip recording, driver shift, organization trip), all user-started foreground services; nearby search works with coarse location. City detection sends OSM Nominatim only a 0.02° grid position (BR-021, [ADR-003](../decisions/003-nominatim-reverse-geocode.md)). |
 | 2.7 | Foreground service types must be declared with description, impact and a video [S14] | **TO CONFIRM** (Console) | Three `foregroundServiceType="location"` services, all user-started with a visible notification and a stop action: `GuidanceService` (turn-by-turn navigation), `TripRecordingService` (record a trip), `DriverGpsService` (driver shift GPS, reachable from Veículos → Central do motorista even with enterprise disabled server-side). Record one short video per use case. |
 | 2.8 | Camera | **VALID** | Used only when the user photographs a price board; OCR runs on-device (ML Kit). No Play declaration; uploaded photos go in Data safety. |
 | 2.9 | Photo and video permissions policy [S11] | **VALID** | No `READ_MEDIA_*`; the vehicle photo uses the system Photo Picker and stays on the device. |
 | 2.10 | Notifications | **VALID** | `POST_NOTIFICATIONS` requested when the user enables a price-drop alert; alerts are decided locally (WorkManager). The Play build may join the FCM topic `anp_week` while notifications are allowed; the data message only schedules the import (B-BR-NOTIF-07, ADR-029). |
 | 2.11 | Exact alarms | **VALID** | Not used. |
 | 2.12 | Ads declaration [S20] | **TO CONFIRM** (owner, before the first build with AdMob IDs) | A Play build made with `ANPFUEL_ADMOB_APP_ID` carries the Google Mobile Ads SDK for opt-in rewarded video that earns Premium time ([rewarded ads](../product/payments/rewarded-ads.md)). A build without it has no ads SDK and still declares **No ads**. Before uploading the first build with the IDs: declare **Contains ads**, Advertising ID **not used** (the manifest removes `AD_ID`), and add the [AdMob Data safety rows](#ads-admob-rewarded-video). |
-| 2.13 | In-app purchases / payments policy | **VALID** (TO CONFIRM before any sale) | No Play Billing and no in-app checkout in the app; the premium screen only shows status. The backend has Stripe/Asaas checkout code: enabling any in-app sale of digital features first needs a Play Payments policy decision. |
+| 2.13 | In-app purchases / payments policy | **VALID** | The app sells Premium only through Google Play Billing; the server verifies and restores each purchase token ([store billing](../product/payments/store-billing.md)). Stripe and Asaas stay web-only and the app shows no web price or link. |
 | 2.14 | Financial features declaration [S23] | **VALID** | Answer "My app doesn't provide any financial features" (the private fuel/expense log is personal record keeping). |
 | 2.15 | Target audience and content [S24] | **TO CONFIRM** (owner) | Recommended: 18+ only (drivers; public forum), which keeps the app out of the Families policy. No age gate exists in the app; the privacy page says the service is not presented as a children's service. |
 | 2.16 | Content rating (IARC; ClassInd in Brazil) [S17][S18] | **TO CONFIRM** (Console) | Answer truthfully: no violence/sexual content/gambling; **users can interact** (forum, comments); no location sharing with other users; no digital purchases. |
@@ -87,30 +87,44 @@ APPLE_APP_STORE_ASSETS.md.
 | 4.8 | Category and tags | **TO CONFIRM** (Console) | Target: Auto & Vehicles. The Console still has Tools. |
 | 4.9 | Promo video (optional) | n/a | Not produced. |
 
-## 5. Data safety draft
+## 5. Data safety
 
-Derived from a source audit of this revision — key files:
-`CaptureOcrViewModel.kt` / `DirectoryStationHttpClient.kt` (nearby lookup),
-`NominatimReverseGeocodeClient.kt`, `AccountHttpApi.kt`,
-`AnonymousProofHttpClient.kt`, `ContributionUploadHttpClient.kt`,
-`AndroidPhotoCodec.kt`, `LedgerSyncFlagStore.kt`, `data/build.gradle.kts` (ML Kit)
-— and the deeper inventory in STORE_PRIVACY_READINESS. Encryption in transit:
-**yes** (HTTPS only). Users can request deletion: **yes** (in-app and web).
-Independent security review: **no**.
+Source audit of the Play build (`-PandroidDistribution=play`) without AdMob or
+Firebase values: it carries no ads SDK, and Firebase never starts
+(`FirebaseSetup.options` is null), so no FCM token or installation ID exists.
+Encryption in transit: **yes**. Account creation: username with other
+authentication (email code, device key) and OAuth (Google). Deletion: the
+account at `https://abastevo.com.br/excluir-conta/`, specific data at
+`https://abastevo.com.br/excluir-conta/#outros-pedidos`; users also remove
+their own topics, comments and public driver photo in the app. Nothing is
+declared ephemeral. Independent security review: **no**.
 
-| Data type (Play category) | Collected? | Shared? | Optional? | Purpose | Notes |
+| Data type (Play category) | Collected | Shared | Optional | Purposes | Source |
 |---|---|---|---|---|---|
-| Location — approximate and precise | Yes (ephemeral) | TO CONFIRM | Optional | App functionality | Price capture sends the last fix to `/v1/stations/nearby` (server logs only the route template). City detection sends coordinates to OSM Nominatim — treat as sharing unless a service-provider exception is confirmed, or round/proxy it first. Navigation/recording stay on the device. |
-| Personal info — user IDs | Yes | No | Optional | App functionality, account management, fraud prevention | Username-only account; pseudonymous contributor key (P-256 public key fingerprint). |
-| Photos | Yes | No | Optional | App functionality, fraud prevention | Price-board photo attached to a contribution; EXIF removed; access window 24 h. Vehicle photo stays on the device. |
-| Other user-generated content | Yes | No (published to other users) | Optional | App functionality | Forum topics/comments, station comments/ratings, price contributions, quality reports, charging observations. |
-| Financial info — other | Yes, only if private sync is enabled | No | Optional (default off) | App functionality | Private fuel/expense log sync (`LedgerSyncFlagStore` default off). |
-| App activity — app interactions | Yes | No | Optional | App functionality, fraud prevention | Votes, reports, confirmations. |
-| App info and performance — diagnostics; Device or other IDs | Yes (Google ML Kit / Play services SDK) | No | Required when OCR is used | Analytics/diagnostics by the SDK | Per the [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure); image content stays on the device. |
-| Device or other IDs — FCM token and Firebase installation ID | Yes, while notifications are allowed (Play build with Firebase values) | No | Optional (notification permission) | App functionality | Google processes them to deliver the new-week notice; the Abastevo server never receives them ([push delivery](../operations/push-delivery.md)). |
+| Location — approximate | Yes | Yes: OSM Nominatim gets the 0.02° grid position when the user asks to find their city (BR-021) | No: the chosen city's IBGE code goes with regional reads | App functionality | Feed, catalog and ranking reads; `NominatimReverseGeocodeClient.kt`. |
+| Location — precise | Yes | No | Yes | App functionality | Device fix to `/v1/stations/nearby` (Explorar city follow once permission is granted, "near me", the price-capture station picker); organization trip tracking batches for company members. Guidance, trip recording and the driver hub stay on the device. |
+| Personal info — name | Yes | No | Yes | App functionality, account management | Profile name at sign-up and edit (`AccountHttpApi.kt`). |
+| Personal info — email address | Yes | No | Yes | Account management | Email-code sign-up and recovery email; the server keeps a hash and a masked hint. |
+| Personal info — user IDs | Yes | No | Yes | App functionality, account management, fraud prevention | Username, account ID, public name, session tokens. |
+| Financial info — purchase history | Yes | No | Yes | App functionality, account management | Play purchase token verified and restored by the server, bound to the account. |
+| Financial info — other | Yes | No | Yes | App functionality | Fuel and expense ledger sync (default off, consent per dataset); company fuelings and expenses for organization members. |
+| Photos | Yes | No | Yes | App functionality, fraud prevention | Price-board photo (EXIF removed, 24-hour window); public driver photo (EXIF removed); company receipt originals, kept byte-exact (EDR-291). The vehicle photo stays on the device. |
+| Files and docs | Yes | No | Yes | App functionality | Signed PDF of a station claim. |
+| App activity — app interactions | Yes | No | Yes | App functionality, fraud prevention | Price contributions, votes, reports, blocks, training-consent choices. |
+| App activity — other user-generated content | Yes | No | Yes | App functionality | Forum, charging observations, quality reports, station corrections, the optional contributor profile. |
+| App info and performance — diagnostics | Yes | No | Yes | Analytics | Google ML Kit through Play services, only when OCR runs ([ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)); image content stays on the device. |
+| Device or other IDs | Yes | No | Yes | App functionality, fraud prevention, analytics | App-generated P-256 device key fingerprint on signed requests; ML Kit diagnostics. |
 
 Not collected: contacts, SMS, call logs, calendar, audio, health, web history,
-payment card data (no in-app sale is enabled).
+installed apps, payment card data (Google Play handles payment).
+
+### Push notices (FCM)
+
+Applies from the first Play build with the `ANPFUEL_FIREBASE_*` values
+([push delivery](../operations/push-delivery.md)): add **Device or other IDs**
+for the FCM token and Firebase installation ID, collected while notifications
+are allowed, not shared, optional, for app functionality. Google processes
+them to deliver the new-week notice; the Abastevo server never receives them.
 
 ### Ads (AdMob rewarded video)
 
@@ -155,11 +169,10 @@ requested non-personalized and rated for teens at most.
 2. ~~**AAB release channel**~~ — workflow `.github/workflows/android-play-deploy.yml`
    and `scripts/android/play_bundle.py` wired for `com.abastevo` (`-PandroidDistribution=play`);
    remaining owner setup is populating the `android-play-release` environment secrets.
-3. **Console declarations** — Data safety (§5), foreground-service videos (2.7),
-   content rating, target audience, government apps, financial features, ads
-   (now "Contains ads" once a build carries AdMob IDs), app access.
+3. ~~**Console declarations**~~ — every App content declaration is answered.
+   Update Data safety and Ads before a build adds AdMob IDs or Firebase values.
 4. **Account path** — developer verification for the GitHub APK channel and the public contact email (the organization account exists).
-5. **Nominatim precision** — round or proxy coordinates before reverse geocoding.
+5. ~~**Nominatim precision**~~ — Nominatim gets only a 0.02° grid position (BR-021).
 6. **AGP upgrade** to a version that supports compileSdk 36 without the warning.
 
 ## Sources
