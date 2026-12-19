@@ -1,0 +1,30 @@
+[Unit]
+Description=Check Abastevo host invariants and push changes to the operator
+After=network-online.target k3s.service
+Wants=network-online.target
+
+# Runs as root: it reads the k3s admin kubeconfig, the root-only daily backup
+# directory and the ntfy topic file. It only reads; its one write is its ledger.
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/abastevo-deploy-agent/host-check.py
+Environment=HOME=/var/lib/abastevo-host-check
+StateDirectory=abastevo-host-check
+StateDirectoryMode=0700
+ProtectSystem=strict
+ReadWritePaths=/var/lib/abastevo-host-check
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+UMask=0077
+MemoryMax=256M
+TimeoutStartSec=5min
+Restart=no

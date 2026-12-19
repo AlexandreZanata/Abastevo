@@ -1,0 +1,14 @@
+[Unit]
+Description=Run the Abastevo host check every ten minutes
+
+# Never override this timer with an empty OnUnitActiveSec= in a drop-in: the
+# empty assignment clears every monotonic trigger, OnBootSec= included, and
+# the timer then never fires again after a reboot.
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+RandomizedDelaySec=30s
+Unit=abastevo-host-check.service
+
+[Install]
+WantedBy=timers.target
