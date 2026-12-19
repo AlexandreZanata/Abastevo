@@ -38,6 +38,42 @@ make test-backup
   plus newest 4 Sunday copies survive; anything older than 35 days
   drops regardless (backup horizon).
 
+## Staging host (k3s)
+
+The staging VPS does not run `backup.sh`. Two pipelines keep copies on the
+host's own disk:
+
+- **Daily:** CronJob [`abastevo-daily-backup`](../../infra/k8s/staging/daily-backup-cronjob.yaml)
+  runs at 02:37 America/Cuiaba, before the registry sync. It writes
+  `pg_dump -Fc` of the database (owner DSN) and a tar of the private media
+  hostPath into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
+  dump with `pg_restore --list` and the tar with `tar -t`, writes and verifies
+  `SHA256SUMS`, and only then renames it to `daily-<ts>`. Retention runs only
+  after a verified copy: newest 7 daily, then 4 Sunday copies, nothing past
+  35 days; unknown names survive. A failed run deletes nothing.
+- **Before each release:** the deploy agent's verified `pre-<sha>-<ts>.dump`
+  in `/opt/abastevo-temp/backups/deploy-agent` (newest 7).
+
+The [host check](../../infra/deploy/agent/README.md#host-check) pages
+`backup_stale` when no verified `daily-*` copy is younger than 26 hours and
+`backup_job_stale` when the CronJob stops succeeding.
+
+Provisioning, once, as root on the host: `install -d -m 0700
+/opt/abastevo-temp/backups/daily`, put `BACKUP_DAILY_PATH` and
+`PRIVATE_MEDIA_PATH` in a render file outside Git (mode 600), then render and
+apply only this manifest ([render](../../infra/k8s/staging/README.md#render-and-compare)) and
+run it once with `kubectl -n abastevo-temp create job --from=cronjob/abastevo-daily-backup <name>`.
+
+Restore a daily copy: `sha256sum --check SHA256SUMS` in its directory, then
+`pg_restore` `db.dump` into an isolated database first
+([recovery.md](recovery.md)); untar `media.tar` into an empty private-media
+directory while the storage pod is stopped (it is a single writer).
+
+These copies share the VPS disk: they cover a bad migration, a deleted row
+or a corrupted volume, not the loss of the VPS. Keep an off-host copy too:
+the provider's VPS backups, or an operator machine that pulls the newest
+`daily-*` directory over SSH (`rsync -a`, then `sha256sum --check`).
+
 ## Credential scope
 
 - Database backup credentials read the database only (dump role);

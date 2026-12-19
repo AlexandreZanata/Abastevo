@@ -16,6 +16,7 @@ only patches images and switches the landing release
 | `db-statefulset.yaml` | StatefulSet `abastevo-temp-db` on the pre-existing PVC `abastevo-temp-postgres-data` (not templated). |
 | `services.yaml`, `resourcequota.yaml` | Services and ResourceQuota `abastevo-temp-quota`. |
 | `registry-sync-cronjob.yaml` | CronJob `abastevo-registry-sync` (daily official registry refresh). |
+| `daily-backup-cronjob.yaml` | CronJob `abastevo-daily-backup`: verified daily database + private media copy with retention ([backup](../../../docs/operations/backup.md#staging-host-k3s)). |
 | `monitoring-cronjob.yaml` | CronJob `abastevo-monitoring`: `ops monitoring eval` every 5 minutes on the read-only monitoring login ([monitoring](../../../docs/operations/monitoring.md#scheduled-evaluator-staging)). |
 | `rbac/deploy-agent-rbac.yaml` | Namespace-scoped ServiceAccount/Role/RoleBinding of the deploy agent. |
 | `render.py`, `normalize-diff.py`, `test-manifests.py` | Placeholder renderer, semantic diff normalizer, structural tests. |

@@ -10,6 +10,9 @@
   disk (it had 8 vCPUs and 32 GB until December 2026). Its root ext4 has no
   online `discard`; the weekly `fstrim.timer` trims it
   ([why](../../infra/deploy/registry/README.md#installation-and-resources)).
+  A [host check](../../infra/deploy/agent/README.md#host-check) pushes host,
+  timer, sync and backup problems to the operator every 10 minutes; daily
+  verified backups stay on the host ([backup](backup.md#staging-host-k3s)).
 - **Edge:** Cloudflare (proxied, Full TLS) → host Caddy, which imports one
   Abastevo site file and serves `abastevo.com.br` (landing, portal, forum),
   `www.` (redirect), `api.` (`/v1`, `/health`) and `admin.` (the admin panel

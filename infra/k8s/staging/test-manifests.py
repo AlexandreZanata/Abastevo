@@ -7,11 +7,15 @@ import tempfile
 import unittest
 import re
 import os
+import datetime
 
 ROOT = Path(__file__).resolve().parent
 
 def obj(name):
     return json.loads((ROOT / name).read_text())
+
+def obj_image(name):
+    return re.search(r"^\s*image: (\S+)$",(ROOT / name).read_text(),re.M).group(1)
 
 class StagingManifests(unittest.TestCase):
     def test_registry_render_requires_offline_source_root(self):
@@ -138,6 +142,108 @@ class StagingManifests(unittest.TestCase):
         grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
         self.assertEqual(grants,["USAGE","SELECT (id, status, lease_token, created_at)","SELECT (job_id, lease_token)"])
         self.assertIn("default_transaction_read_only = on",role)
+
+    def test_daily_backup_cronjob_is_bounded_and_isolated(self):
+        # Daily database + private media copies (operations/backup.md). The job
+        # only reads the media and finishes before the 03:17 registry sync.
+        cron=obj("daily-backup-cronjob.yaml")
+        spec=cron["spec"]
+        self.assertEqual((cron["metadata"]["namespace"],spec["schedule"],spec["timeZone"]),("abastevo-temp","37 2 * * *","America/Cuiaba"))
+        self.assertEqual(spec["concurrencyPolicy"],"Forbid")
+        job=spec["jobTemplate"]["spec"]
+        self.assertEqual(job["backoffLimit"],0)
+        self.assertLessEqual(job["activeDeadlineSeconds"],1800)
+        pod=job["template"]["spec"]
+        self.assertFalse(pod["automountServiceAccountToken"])
+        [container]=pod["containers"]
+        self.assertEqual(container["image"],obj_image("db-statefulset.yaml"))
+        self.assertNotIn("envFrom",container)
+        refs={e["name"]:e["valueFrom"]["secretKeyRef"] for e in container["env"] if "valueFrom" in e}
+        self.assertEqual(refs,{"ANPFUEL_DATABASE_URL":{"name":"abastevo-temp-secrets","key":"ANPFUEL_DATABASE_URL"}})
+        mounts={m["name"]:m for m in container["volumeMounts"]}
+        self.assertTrue(mounts["media"].get("readOnly"))
+        self.assertFalse(mounts["backup"].get("readOnly",False))
+        volumes={v["name"]:v for v in pod["volumes"]}
+        self.assertEqual(volumes["media"]["hostPath"]["path"],"${PRIVATE_MEDIA_PATH}")
+        self.assertEqual(volumes["backup"]["hostPath"]["path"],"${BACKUP_DAILY_PATH}")
+        security=container["securityContext"]
+        self.assertEqual((security["allowPrivilegeEscalation"],security["capabilities"]["drop"],security["readOnlyRootFilesystem"]),(False,["ALL"],True))
+        self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
+
+    def run_daily_backup(self,directory,restore_code=0,media_files=("bucket/photo.jpg",)):
+        root=Path(directory)
+        stubs,backup,media=root/"bin",root/"backup",root/"media"
+        for path in (stubs,backup,media):
+            path.mkdir(exist_ok=True)
+        for name in media_files:
+            (media/name).parent.mkdir(parents=True,exist_ok=True)
+            (media/name).write_text("private bytes "+name)
+        (stubs/"pg_dump").write_text('#!/bin/sh\nwhile [ "$1" != "-f" ]; do shift; done\nprintf "PGDMP fixture" > "$2"\n')
+        (stubs/"pg_restore").write_text(f'#!/bin/sh\ngrep -q PGDMP "$2" || exit 1\nexit {restore_code}\n')
+        for stub in ("pg_dump","pg_restore"):
+            (stubs/stub).chmod(0o755)
+        script=obj("daily-backup-cronjob.yaml")["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["command"][2]
+        env={**os.environ,"PATH":f"{stubs}:{os.environ['PATH']}","BACKUP_DIR":str(backup),"MEDIA_DIR":str(media),
+             "KEEP_DAILY":"7","KEEP_WEEKLY":"4","ANPFUEL_DATABASE_URL":"postgres://fixture.invalid/db"}
+        return subprocess.run(["bash","-c",script],env=env,text=True,capture_output=True),backup
+
+    def seed_daily_copies(self,backup,days):
+        today=datetime.datetime.now(datetime.timezone.utc).date()
+        names=[]
+        for age in days:
+            name="daily-"+(today-datetime.timedelta(days=age)).strftime("%Y%m%d")+"T063700Z"
+            (backup/name).mkdir(parents=True)
+            (backup/name/"SHA256SUMS").write_text("seed\n")
+            names.append((age,name))
+        return names
+
+    def test_daily_backup_verifies_then_keeps_7_daily_and_4_sundays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup=Path(directory)/"backup"
+            seeded=self.seed_daily_copies(backup,range(1,41))
+            (backup/"operator-notes").mkdir()
+            stale=backup/".partial-20261101T063700Z"
+            stale.mkdir()
+            os.utime(stale,(0,0))
+            result,_=self.run_daily_backup(directory)
+            self.assertEqual(result.returncode,0,result.stderr)
+            [new]=[p for p in backup.iterdir() if p.name.startswith("daily-") and p.name.endswith("Z") and (p/"db.dump").exists()]
+            check=subprocess.run(["sha256sum","--check","--quiet","SHA256SUMS"],cwd=new,capture_output=True)
+            self.assertEqual(check.returncode,0)
+            listing=subprocess.check_output(["tar","-tf",str(new/"media.tar")],text=True)
+            self.assertIn("./bucket/photo.jpg",listing)
+            expected,daily,weekly=set(),1,0
+            for age,name in seeded:
+                if age>35:
+                    continue
+                if daily<7:
+                    daily+=1; expected.add(name); continue
+                weekday=datetime.datetime.strptime(name[6:14],"%Y%m%d").isoweekday()
+                if weekday==7 and weekly<4:
+                    weekly+=1; expected.add(name)
+            kept={p.name for p in backup.iterdir()}-{new.name}
+            self.assertEqual(kept,expected|{"operator-notes"})
+            self.assertEqual((daily,weekly),(7,4))  # 40 days hold at least four Sundays past the newest week
+
+    def test_daily_backup_drops_copies_past_the_35_day_horizon(self):
+        # After a long outage the daily count is short, yet nothing older than
+        # 35 days survives a successful run.
+        with tempfile.TemporaryDirectory() as directory:
+            backup=Path(directory)/"backup"
+            seeded=dict(self.seed_daily_copies(backup,[1,2,35,36,40,50]))
+            result,_=self.run_daily_backup(directory)
+            self.assertEqual(result.returncode,0,result.stderr)
+            kept={p.name for p in backup.iterdir() if (p/"SHA256SUMS").read_text()=="seed\n"}
+            self.assertEqual(kept,{seeded[1],seeded[2],seeded[35]})
+
+    def test_daily_backup_failure_keeps_every_existing_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup=Path(directory)/"backup"
+            seeded={name for _,name in self.seed_daily_copies(backup,range(1,41))}
+            result,_=self.run_daily_backup(directory,restore_code=1)
+            self.assertNotEqual(result.returncode,0)
+            daily={p.name for p in backup.iterdir() if p.name.startswith("daily-")}
+            self.assertEqual(daily,seeded)
 
     def test_bucket_lifecycle_never_expires_driver_photos(self):
         # B-BR-DRIVER-PHOTO-06: one-day expiry only for evidence, org and training.
