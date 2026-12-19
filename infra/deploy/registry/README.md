@@ -116,19 +116,18 @@ publication. The systemd updater is a short-lived host process because the
 existing namespace's total memory quota is 8 GiB; this does not expand it.
 
 OpenCNPJ's repository reports 5.95 GB peak RSS and 18.3 GB temporary disk for
-the balanced profile. The updater is limited to one CPU, 8 GiB RAM, no swap,
+the balanced profile. The updater is limited to one CPU, 7 GiB RAM, no swap,
 64 tasks, 110 minutes plus stop grace, and a 64 GiB private tree budget. It
-checks the existing shared-host reserve every five seconds: at least 12 GiB
-available RAM, 50 GiB free disk, load below 0.65 times CPU count and healthy
-staging HTTPS probes. Guard failures cancel only this process and its children.
-A guard refusal is a failed refresh, not a reason to relax host limits.
+checks the existing shared-host reserve every five seconds: at least 3/8 of
+the host's RAM available, 50 GiB free disk, load below 0.65 times CPU count and
+healthy staging HTTPS probes. Guard failures cancel only this process and its
+children. A guard refusal is a failed refresh, not a reason to relax host limits.
 
-These reserves were sized for an 8 vCPU / 32 GB host. On the current 4 vCPU /
-16 GB VPS the updater cannot keep 12 GiB available while it builds, so its
-timer is disabled (owner decision, 2026-12-19) and the daily job keeps using
-the last verified snapshot. Re-enable it with
-`systemctl enable --now abastevo-rfb-refresh.timer` only on a host with room
-for the reserve plus the build.
+The RAM reserve scales with the host: 12 GiB on the 32 GB host it was sized
+for, about 5.9 GiB on the current 4 vCPU / 16 GB VPS. The 7 GiB cap keeps the
+reserve even when the updater reaches it (about 1.7 GiB baseline use + 7 GiB
+leaves about 6.9 GiB available). When a monthly refresh fails, the daily job
+keeps using the last verified snapshot.
 
 The host's root ext4 is mounted without the online `discard` option; the
 weekly `fstrim.timer` trims free space instead. Online discard looped on this
@@ -145,6 +144,11 @@ Minimized caches retain two validated source pairs; frozen daily editions
 retain their own inputs independently. Unknown neighboring paths survive.
 
 ## Monitoring, recovery and evidence
+
+The [host check](../agent/README.md#host-check) pushes `registry_sync_stale`
+when the CronJob has no success for 30 hours, `units_failed` when
+`abastevo-rfb-refresh.service` fails, `sync_user_missing` without UID 1000 and
+`root_discard` / `io_pressure` for the disk condition below.
 
 The guards' load1 also counts tasks waiting on the disk. When a run stops at
 "host load1 exceeds", read `/proc/pressure/io` and the `wa` column of

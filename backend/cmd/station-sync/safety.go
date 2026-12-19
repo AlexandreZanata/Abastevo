@@ -16,9 +16,15 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 )
 
-func budget(availableKiB uint64, load float64, cpus int, freeBytes uint64) error {
-	if availableKiB < 12*1024*1024 {
-		return fmt.Errorf("host available RAM below 12GiB reserve")
+// budget refuses work that would squeeze the shared host. The RAM reserve is
+// 3/8 of the host's memory: the 12 GiB it was sized with on a 32 GiB host,
+// 6 GiB on the current 16 GiB one.
+func budget(availableKiB, totalKiB uint64, load float64, cpus int, freeBytes uint64) error {
+	if totalKiB == 0 || availableKiB > totalKiB {
+		return fmt.Errorf("host memory telemetry invalid")
+	}
+	if availableKiB < totalKiB/8*3 {
+		return fmt.Errorf("host available RAM below 3/8 reserve")
 	}
 	if math.IsNaN(load) || math.IsInf(load, 0) || load < 0 || cpus < 1 || load > float64(cpus)*0.65 {
 		return fmt.Errorf("host load1 exceeds conservative 0.65 x CPU-count reserve")
@@ -34,18 +40,27 @@ func safety(ctx context.Context, root string, client *http.Client) error {
 		return fmt.Errorf("host memory telemetry unavailable")
 	}
 	defer memory.Close()
-	var available uint64
+	var available, total uint64
 	scan := bufio.NewScanner(memory)
 	for scan.Scan() {
 		fields := strings.Fields(scan.Text())
-		if len(fields) == 3 && fields[0] == "MemAvailable:" && fields[2] == "kB" {
-			available, err = strconv.ParseUint(fields[1], 10, 64)
-			if err != nil {
-				return fmt.Errorf("host memory telemetry invalid")
-			}
+		if len(fields) != 3 || fields[2] != "kB" {
+			continue
+		}
+		var target *uint64
+		switch fields[0] {
+		case "MemAvailable:":
+			target = &available
+		case "MemTotal:":
+			target = &total
+		default:
+			continue
+		}
+		if *target, err = strconv.ParseUint(fields[1], 10, 64); err != nil {
+			return fmt.Errorf("host memory telemetry invalid")
 		}
 	}
-	if scan.Err() != nil || available == 0 {
+	if scan.Err() != nil || available == 0 || total == 0 {
 		return fmt.Errorf("host memory telemetry missing")
 	}
 	raw, err := os.ReadFile("/proc/loadavg")
@@ -64,7 +79,7 @@ func safety(ctx context.Context, root string, client *http.Client) error {
 	if err = syscall.Statfs(root, &disk); err != nil {
 		return fmt.Errorf("host disk telemetry unavailable")
 	}
-	if err = budget(available, load, runtime.NumCPU(), disk.Bavail*uint64(disk.Bsize)); err != nil {
+	if err = budget(available, total, load, runtime.NumCPU(), disk.Bavail*uint64(disk.Bsize)); err != nil {
 		return err
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+config.OwnedHost+"/health/ready", nil)

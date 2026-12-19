@@ -10,18 +10,36 @@ import (
 )
 
 func TestSafetyReserveBoundaries(t *testing.T) {
-	if err := budget(12*1024*1024, 5.2, 8, 50*1024*1024*1024); err != nil {
+	const gib = 1024 * 1024 // KiB per GiB
+	if err := budget(12*gib, 32*gib, 5.2, 8, 50*1024*1024*1024); err != nil {
 		t.Fatal(err)
 	}
 	for _, v := range []struct {
-		mem  uint64
-		load float64
-		cpu  int
-		disk uint64
-	}{{1, 0, 8, 1 << 40}, {1 << 30, 5.21, 8, 1 << 40}, {1 << 30, 0, 0, 1 << 40}, {1 << 30, 0, 8, 1}} {
-		if budget(v.mem, v.load, v.cpu, v.disk) == nil {
-			t.Fatal("unsafe budget accepted")
+		mem   uint64
+		total uint64
+		load  float64
+		cpu   int
+		disk  uint64
+	}{{1, 32 * gib, 0, 8, 1 << 40}, {12*gib - 1, 32 * gib, 0, 8, 1 << 40}, {16 * gib, 32 * gib, 5.21, 8, 1 << 40}, {16 * gib, 32 * gib, 0, 0, 1 << 40}, {16 * gib, 32 * gib, 0, 8, 1}, {1, 0, 0, 8, 1 << 40}, {33 * gib, 32 * gib, 0, 8, 1 << 40}} {
+		if budget(v.mem, v.total, v.load, v.cpu, v.disk) == nil {
+			t.Fatalf("unsafe budget accepted: %+v", v)
 		}
+	}
+}
+
+// The RAM reserve keeps the ratio it was sized with (12 GiB of a 32 GiB host),
+// so the same tools run on the 4 vCPU / 16 GB host with a 6 GiB reserve.
+func TestSafetyRAMReserveScalesWithHostMemory(t *testing.T) {
+	const gib = 1024 * 1024
+	if err := budget(6*gib, 16*gib, 2.6, 4, 50*1024*1024*1024); err != nil {
+		t.Fatalf("16 GiB host at its 6 GiB reserve refused: %v", err)
+	}
+	err := budget(6*gib-1, 16*gib, 0, 4, 1<<40)
+	if err == nil || !strings.Contains(err.Error(), "RAM") {
+		t.Fatalf("16 GiB host below its reserve accepted: %v", err)
+	}
+	if err := budget(2*gib, 16*gib, 2.61, 4, 1<<40); err == nil {
+		t.Fatal("load above 0.65 x 4 CPUs accepted")
 	}
 }
 func TestChildFailureRedactsSecretAndSourceText(t *testing.T) {
