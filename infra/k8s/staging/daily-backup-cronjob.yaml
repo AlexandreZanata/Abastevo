@@ -1,0 +1,149 @@
+{
+  "apiVersion": "batch/v1",
+  "kind": "CronJob",
+  "metadata": {
+    "labels": {
+      "app": "abastevo-daily-backup"
+    },
+    "name": "abastevo-daily-backup",
+    "namespace": "abastevo-temp"
+  },
+  "spec": {
+    "schedule": "37 2 * * *",
+    "timeZone": "America/Cuiaba",
+    "concurrencyPolicy": "Forbid",
+    "startingDeadlineSeconds": 3600,
+    "successfulJobsHistoryLimit": 1,
+    "failedJobsHistoryLimit": 2,
+    "suspend": false,
+    "jobTemplate": {
+      "metadata": {
+        "labels": {
+          "app": "abastevo-daily-backup"
+        }
+      },
+      "spec": {
+        "activeDeadlineSeconds": 1800,
+        "backoffLimit": 0,
+        "ttlSecondsAfterFinished": 172800,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "abastevo-daily-backup"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "enableServiceLinks": false,
+            "restartPolicy": "Never",
+            "securityContext": {
+              "runAsUser": 0,
+              "runAsGroup": 0,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "terminationGracePeriodSeconds": 30,
+            "containers": [
+              {
+                "name": "backup",
+                "image": "postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677",
+                "imagePullPolicy": "IfNotPresent",
+                "command": [
+                  "bash",
+                  "-c",
+                  "set -euo pipefail\numask 077\nout=\"${BACKUP_DIR:?}\"\nmedia=\"${MEDIA_DIR:?}\"\nstamp=\"$(date -u +%Y%m%dT%H%M%SZ)\"\nwork=\"$out/.partial-$stamp\"\nfind \"$out\" -mindepth 1 -maxdepth 1 -type d -name '.partial-*' -mmin +720 -exec rm -rf -- {} +\nmkdir \"$work\"\npg_dump \"$ANPFUEL_DATABASE_URL\" -Fc -f \"$work/db.dump\"\npg_restore --list \"$work/db.dump\" > /dev/null\nrc=0\ntar --warning=no-file-changed -C \"$media\" -cf \"$work/media.tar\" . || rc=$?\nif [ \"$rc\" -gt 1 ]; then exit \"$rc\"; fi\ntar -tf \"$work/media.tar\" > /dev/null\n(cd \"$work\" && sha256sum db.dump media.tar > SHA256SUMS && sha256sum --check --quiet SHA256SUMS)\nmv \"$work\" \"$out/daily-$stamp\"\necho \"backup verified: daily-$stamp\"\nnow=\"$(date -u +%s)\"\ndaily=0\nweekly=0\nwhile IFS= read -r name; do\n  [[ \"$name\" =~ ^daily-[0-9]{8}T[0-9]{6}Z$ ]] || continue\n  day=\"${name:6:8}\"\n  if (( (now - $(date -u -d \"$day\" +%s)) / 86400 <= 35 )); then\n    if (( daily < KEEP_DAILY )); then daily=$((daily + 1)); continue; fi\n    if [[ \"$(date -u -d \"$day\" +%u)\" == 7 ]] && (( weekly < KEEP_WEEKLY )); then weekly=$((weekly + 1)); continue; fi\n  fi\n  rm -rf -- \"${out:?}/$name\"\n  echo \"pruned: $name\"\ndone < <(find \"$out\" -mindepth 1 -maxdepth 1 -type d -name 'daily-*' -printf '%f\\n' | sort -r)\n"
+                ],
+                "env": [
+                  {
+                    "name": "ANPFUEL_DATABASE_URL",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "abastevo-temp-secrets",
+                        "key": "ANPFUEL_DATABASE_URL"
+                      }
+                    }
+                  },
+                  {
+                    "name": "BACKUP_DIR",
+                    "value": "/backup"
+                  },
+                  {
+                    "name": "MEDIA_DIR",
+                    "value": "/media"
+                  },
+                  {
+                    "name": "KEEP_DAILY",
+                    "value": "7"
+                  },
+                  {
+                    "name": "KEEP_WEEKLY",
+                    "value": "4"
+                  }
+                ],
+                "resources": {
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "512Mi"
+                  },
+                  "requests": {
+                    "cpu": "25m",
+                    "memory": "64Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/backup",
+                    "name": "backup"
+                  },
+                  {
+                    "mountPath": "/media",
+                    "name": "media",
+                    "readOnly": true
+                  },
+                  {
+                    "mountPath": "/tmp",
+                    "name": "tmp"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "backup",
+                "hostPath": {
+                  "path": "${BACKUP_DAILY_PATH}",
+                  "type": "Directory"
+                }
+              },
+              {
+                "name": "media",
+                "hostPath": {
+                  "path": "${PRIVATE_MEDIA_PATH}",
+                  "type": "Directory"
+                }
+              },
+              {
+                "name": "tmp",
+                "emptyDir": {
+                  "sizeLimit": "64Mi"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
