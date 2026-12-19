@@ -5,7 +5,10 @@ import (
 	"time"
 
 	subscriptionadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters/admob"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters/googlepush"
+	subscriptionapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/application"
+	subscriptiondomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 )
 
@@ -40,4 +43,26 @@ func playPushVerifier(cfg config.StoreBillingConfig) *googlepush.Verifier {
 	}
 	keys := &googlepush.HTTPKeys{Client: &http.Client{Timeout: 5 * time.Second}}
 	return &googlepush.Verifier{Audience: cfg.Play.PushAudience, ServiceAccount: cfg.Play.PushServiceAccount, Keys: keys.Key}
+}
+
+// rewardedAds composes the rewarded-ad channel (B-BR-ADS-01..11). An
+// unconfigured channel keeps the offer readable ("off") and answers 503 to
+// tickets and callbacks.
+func rewardedAds(cfg config.RewardedAdsConfig, store *subscriptionadapters.Store) *subscriptionapp.AdRewards {
+	ads := &subscriptionapp.AdRewards{
+		Store: store, Clock: time.Now,
+		Policy: subscriptiondomain.AdRewardPolicy{RewardMinutes: cfg.RewardMinutes, DailyLimit: cfg.DailyLimit, BankDays: cfg.BankDays},
+		NewID: func() string {
+			id, err := newUUID()
+			if err != nil {
+				return ""
+			}
+			return id
+		},
+	}
+	if cfg.Configured {
+		ads.AdUnit = cfg.AdUnit
+		ads.Verifier = admob.Verifier{Keys: &admob.HTTPKeys{URL: cfg.KeysURL, Client: &http.Client{Timeout: 5 * time.Second}}}
+	}
+	return ads
 }

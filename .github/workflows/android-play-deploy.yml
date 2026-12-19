@@ -135,7 +135,9 @@ jobs:
             -PfirebaseAppId="${{ vars.ANPFUEL_FIREBASE_APP_ID }}" \
             -PfirebaseProjectId="${{ vars.ANPFUEL_FIREBASE_PROJECT_ID }}" \
             -PfirebaseApiKey="${{ vars.ANPFUEL_FIREBASE_API_KEY }}" \
-            -PfirebaseSenderId="${{ vars.ANPFUEL_FIREBASE_SENDER_ID }}"
+            -PfirebaseSenderId="${{ vars.ANPFUEL_FIREBASE_SENDER_ID }}" \
+            -PadmobAppId="${{ vars.ANPFUEL_ADMOB_APP_ID }}" \
+            -PadmobRewardedUnit="${{ vars.ANPFUEL_ADMOB_REWARDED_UNIT }}"
       - name: Verify signed Play AAB bundle
         run: |
           python3 scripts/android/play_bundle.py \

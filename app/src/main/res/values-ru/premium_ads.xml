@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rewarded ads that earn Premium time (B-BR-ADS-07, docs/android/rewarded-ads.md). -->
+<resources>
+    <string name="premium_ads_section_title">Premium за просмотр рекламы</string>
+    <plurals name="premium_ads_offer_hours">
+        <item quantity="one">Посмотрите короткую рекламу и получите %d час Premium.</item>
+        <item quantity="few">Посмотрите короткую рекламу и получите %d часа Premium.</item>
+        <item quantity="many">Посмотрите короткую рекламу и получите %d часов Premium.</item>
+        <item quantity="other">Посмотрите короткую рекламу и получите %d часа Premium.</item>
+    </plurals>
+    <plurals name="premium_ads_offer_minutes">
+        <item quantity="one">Посмотрите короткую рекламу и получите %d минуту Premium.</item>
+        <item quantity="few">Посмотрите короткую рекламу и получите %d минуты Premium.</item>
+        <item quantity="many">Посмотрите короткую рекламу и получите %d минут Premium.</item>
+        <item quantity="other">Посмотрите короткую рекламу и получите %d минуты Premium.</item>
+    </plurals>
+    <string name="premium_ads_left_today">Осталось сегодня: %1$d из %2$d</string>
+    <string name="premium_ads_earned_until">Получено за рекламу, до %1$s</string>
+    <string name="premium_ads_watch">Смотреть рекламу</string>
+    <string name="premium_ads_loading">Загрузка рекламы…</string>
+    <string name="premium_ads_confirming">Подтверждаем награду…</string>
+    <string name="premium_ads_credited">Награда подтверждена. Premium до %1$s.</string>
+    <string name="premium_ads_credited_no_date">Награда подтверждена. Время Premium добавлено.</string>
+    <string name="premium_ads_confirming_later">Награда ещё подтверждается. Новое время появится здесь сразу после подтверждения.</string>
+    <string name="premium_ads_closed_early">Реклама закрыта до конца. Время не начислено.</string>
+    <string name="premium_ads_no_ad">Сейчас нет доступной рекламы. Ничего не потеряно; попробуйте позже.</string>
+    <string name="premium_ads_not_credited">Эта реклама не засчитана. В вашем аккаунте ничего не изменилось.</string>
+    <string name="premium_ads_sign_in">Войдите снова, чтобы получать Premium за рекламу.</string>
+    <string name="premium_ads_error">Не удалось связаться с Abastevo. Проверьте подключение и повторите попытку.</string>
+    <string name="premium_ads_daily_limit">Вы посмотрели всю рекламу на сегодня. Новая — с %1$s.</string>
+    <string name="premium_ads_daily_limit_tomorrow">Вы посмотрели всю рекламу на сегодня. Возвращайтесь завтра.</string>
+    <string name="premium_ads_bank_full">Время, полученное за рекламу, на максимуме. Смотрите ещё, когда его станет меньше.</string>
+    <string name="premium_ads_busy">Реклама уже показывается. Повторите попытку через несколько минут.</string>
+    <string name="premium_ads_off">Реклама сейчас недоступна.</string>
+    <string name="premium_ads_privacy_note">Реклама запускается только по вашему нажатию. Реклама не персонализирована, и Abastevo не передаёт данные аккаунта рекламной сети.</string>
+    <string name="premium_ads_privacy_options">Настройки конфиденциальности рекламы</string>
+</resources>

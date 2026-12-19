@@ -31,6 +31,8 @@ import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.theme.PremiumColors
 import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.PremiumStatus
+import com.anpfuel.domain.premium.adEarnedUntil
+import com.anpfuel.domain.premium.onlyAdEarned
 
 @Composable
 internal fun PremiumSignedOutCard(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
@@ -235,12 +237,23 @@ internal fun PremiumStatusCard(status: PremiumStatus?, modifier: Modifier = Modi
                     text = stringResource(premiumStateLabelRes(status?.state)),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                val date = if (status != null && premiumShowsAccessUntil(status.state, status.validUntil)) {
-                    premiumAccessDate(status.validUntil, LocalConfiguration.current.locales[0])
+                val locale = LocalConfiguration.current.locales[0]
+                // Ad-only access shows its own line with the time, not a second date.
+                val date = if (
+                    status != null && !status.onlyAdEarned && premiumShowsAccessUntil(status.state, status.validUntil)
+                ) {
+                    premiumAccessDate(status.validUntil, locale)
                 } else null
                 if (date != null) {
                     Text(
                         text = stringResource(R.string.premium_valid_until, date),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                status?.adEarnedUntil?.let { until ->
+                    Text(
+                        text = stringResource(R.string.premium_ads_earned_until, adRewardDateTime(until, locale)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

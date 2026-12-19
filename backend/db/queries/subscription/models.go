@@ -115,6 +115,25 @@ type JobQueue struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type PremiumAdBalance struct {
+	AccountID  pgtype.UUID        `json:"account_id"`
+	ValidUntil pgtype.Timestamptz `json:"valid_until"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
+type PremiumAdTicket struct {
+	ID                pgtype.UUID        `json:"id"`
+	AccountID         pgtype.UUID        `json:"account_id"`
+	OperationID       pgtype.UUID        `json:"operation_id"`
+	IssuedAt          pgtype.Timestamptz `json:"issued_at"`
+	ExpiresAt         pgtype.Timestamptz `json:"expires_at"`
+	State             string             `json:"state"`
+	TransactionDigest pgtype.Text        `json:"transaction_digest"`
+	SettledAt         pgtype.Timestamptz `json:"settled_at"`
+	CreditedDay       pgtype.Date        `json:"credited_day"`
+	CreditedMinutes   int32              `json:"credited_minutes"`
+}
+
 type SubscriptionOperation struct {
 	AccountID   pgtype.UUID        `json:"account_id"`
 	OperationID pgtype.UUID        `json:"operation_id"`

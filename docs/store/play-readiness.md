@@ -55,7 +55,7 @@ APPLE_APP_STORE_ASSETS.md.
 | 2.9 | Photo and video permissions policy [S11] | **VALID** | No `READ_MEDIA_*`; the vehicle photo uses the system Photo Picker and stays on the device. |
 | 2.10 | Notifications | **VALID** | `POST_NOTIFICATIONS` requested when the user enables a price-drop alert; alerts are decided locally (WorkManager). The Play build may join the FCM topic `anp_week` while notifications are allowed; the data message only schedules the import (B-BR-NOTIF-07, ADR-029). |
 | 2.11 | Exact alarms | **VALID** | Not used. |
-| 2.12 | Ads declaration [S20] | **VALID** | No ads SDK, no house ads → declare **No ads**. |
+| 2.12 | Ads declaration [S20] | **TO CONFIRM** (owner, before the first build with AdMob IDs) | A Play build made with `ANPFUEL_ADMOB_APP_ID` carries the Google Mobile Ads SDK for opt-in rewarded video that earns Premium time ([rewarded ads](../product/payments/rewarded-ads.md)). A build without it has no ads SDK and still declares **No ads**. Before uploading the first build with the IDs: declare **Contains ads**, Advertising ID **not used** (the manifest removes `AD_ID`), and add the [AdMob Data safety rows](#ads-admob-rewarded-video). |
 | 2.13 | In-app purchases / payments policy | **VALID** (TO CONFIRM before any sale) | No Play Billing and no in-app checkout in the app; the premium screen only shows status. The backend has Stripe/Asaas checkout code: enabling any in-app sale of digital features first needs a Play Payments policy decision. |
 | 2.14 | Financial features declaration [S23] | **VALID** | Answer "My app doesn't provide any financial features" (the private fuel/expense log is personal record keeping). |
 | 2.15 | Target audience and content [S24] | **TO CONFIRM** (owner) | Recommended: 18+ only (drivers; public forum), which keeps the app out of the Families policy. No age gate exists in the app; the privacy page says the service is not presented as a children's service. |
@@ -110,7 +110,30 @@ Independent security review: **no**.
 | Device or other IDs — FCM token and Firebase installation ID | Yes, while notifications are allowed (Play build with Firebase values) | No | Optional (notification permission) | App functionality | Google processes them to deliver the new-week notice; the Abastevo server never receives them ([push delivery](../operations/push-delivery.md)). |
 
 Not collected: contacts, SMS, call logs, calendar, audio, health, web history,
-advertising ID, payment card data (no in-app sale is enabled).
+payment card data (no in-app sale is enabled).
+
+### Ads (AdMob rewarded video)
+
+Applies from the first Play build that carries `ANPFUEL_ADMOB_APP_ID` and
+`ANPFUEL_ADMOB_REWARDED_UNIT` ([rewarded ads](../product/payments/rewarded-ads.md),
+B-BR-ADS-08). The rows follow Google's
+[Mobile Ads SDK Play data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure)
+(read 2026-12-19, SDK 25.6.0): the SDK collects and shares these types with
+Google for advertising, analytics and fraud prevention, encrypted in transit.
+The SDK starts only after the user taps to watch an ad and UMP allows ads, so
+the rows are optional for the user.
+
+| Data type (Play category) | Collected? | Shared? | Optional? | Purpose | Notes |
+|---|---|---|---|---|---|
+| Location — approximate | Yes (AdMob SDK) | Yes (Google) | Optional | Advertising or marketing, Analytics, Fraud prevention | Google may estimate a general area from the IP address. Abastevo sends AdMob no location. |
+| App activity — app interactions | Yes (AdMob SDK) | Yes (Google) | Optional | Advertising or marketing, Analytics, Fraud prevention | Ad views and taps. |
+| App info and performance — crash logs, diagnostics | Yes (AdMob SDK) | Yes (Google) | Optional | Analytics, Fraud prevention | SDK diagnostics. |
+| Device or other IDs | Yes (AdMob SDK) | Yes (Google) | Optional | Advertising or marketing, Analytics, Fraud prevention | App set ID and other device identifiers. The manifest removes `AD_ID`, so on Android 13+ the advertising ID reaches the SDK as zeros; declare the type anyway, because older Android versions and the app set ID still apply. |
+
+Abastevo gives AdMob only a random ticket ID as server-side verification
+custom data: no account ID, name, e-mail, vehicle or location. The server
+keeps a SHA-256 digest of the AdMob transaction ID, never the ID. Ads are
+requested non-personalized and rated for teens at most.
 
 ## 6. Changes made in this branch
 
@@ -133,8 +156,8 @@ advertising ID, payment card data (no in-app sale is enabled).
    and `scripts/android/play_bundle.py` wired for `com.abastevo` (`-PandroidDistribution=play`);
    remaining owner setup is populating the `android-play-release` environment secrets.
 3. **Console declarations** — Data safety (§5), foreground-service videos (2.7),
-   content rating, target audience, government apps, financial features, ads,
-   app access.
+   content rating, target audience, government apps, financial features, ads
+   (now "Contains ads" once a build carries AdMob IDs), app access.
 4. **Account path** — developer verification for the GitHub APK channel and the public contact email (the organization account exists).
 5. **Nominatim precision** — round or proxy coordinates before reverse geocoding.
 6. **AGP upgrade** to a version that supports compileSdk 36 without the warning.

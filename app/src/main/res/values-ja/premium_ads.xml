@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rewarded ads that earn Premium time (B-BR-ADS-07, docs/android/rewarded-ads.md). -->
+<resources>
+    <string name="premium_ads_section_title">広告を見て Premium を獲得</string>
+    <plurals name="premium_ads_offer_hours">
+        <item quantity="other">短い広告を見ると Premium を %d 時間獲得できます。</item>
+    </plurals>
+    <plurals name="premium_ads_offer_minutes">
+        <item quantity="other">短い広告を見ると Premium を %d 分獲得できます。</item>
+    </plurals>
+    <string name="premium_ads_left_today">本日の残り広告: %2$d 本中 %1$d 本</string>
+    <string name="premium_ads_earned_until">広告で獲得、%1$s まで</string>
+    <string name="premium_ads_watch">広告を見る</string>
+    <string name="premium_ads_loading">広告を読み込んでいます…</string>
+    <string name="premium_ads_confirming">特典を確認しています…</string>
+    <string name="premium_ads_credited">特典を確認しました。Premium は %1$s まで。</string>
+    <string name="premium_ads_credited_no_date">特典を確認しました。Premium の時間が追加されました。</string>
+    <string name="premium_ads_confirming_later">特典はまだ確認中です。確認され次第、新しい時間がここに表示されます。</string>
+    <string name="premium_ads_closed_early">広告が最後まで再生される前に閉じられました。時間は獲得されていません。</string>
+    <string name="premium_ads_no_ad">現在利用できる広告がありません。失われたものはありません。後でもう一度お試しください。</string>
+    <string name="premium_ads_not_credited">この広告は付与されませんでした。アカウントに変更はありません。</string>
+    <string name="premium_ads_sign_in">広告で Premium を獲得するには、もう一度ログインしてください。</string>
+    <string name="premium_ads_error">Abastevo に接続できません。接続を確認して、もう一度お試しください。</string>
+    <string name="premium_ads_daily_limit">本日の広告はすべて視聴しました。%1$s から再び視聴できます。</string>
+    <string name="premium_ads_daily_limit_tomorrow">本日の広告はすべて視聴しました。明日またお越しください。</string>
+    <string name="premium_ads_bank_full">広告で獲得した時間が上限に達しています。残りが減ったらまた視聴してください。</string>
+    <string name="premium_ads_busy">すでに広告を再生中です。数分後にもう一度お試しください。</string>
+    <string name="premium_ads_off">現在、広告は利用できません。</string>
+    <string name="premium_ads_privacy_note">広告はタップしたときだけ始まります。広告はパーソナライズされず、Abastevo はアカウントのデータを広告ネットワークに送信しません。</string>
+    <string name="premium_ads_privacy_options">広告のプライバシー設定</string>
+</resources>

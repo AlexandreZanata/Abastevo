@@ -28,6 +28,14 @@ playBilling = "9.1.0"
 playReview = "2.0.2"
 # Reviewed in docs/android/anp-week-push.md (Apache-2.0; messaging only, no other Firebase product).
 firebaseMessaging = "25.0.1"
+# Reviewed in docs/android/rewarded-ads.md (Google Mobile Ads SDK and UMP SDK terms;
+# Java artifacts, called only from the Java module :app:ads-admob).
+playServicesAds = "25.6.0"
+userMessagingPlatform = "4.0.0"
+# Compile-time view of the Guava the Mobile Ads SDK already ships (through
+# androidx.privacysandbox ads-adservices-java). It replaces the standalone
+# ListenableFuture that CameraX's API exposes. Review: docs/android/rewarded-ads.md
+guava = "31.1-android"
 # Reviewed in docs/android/sign-in.md.
 credentials = "1.6.0"
 googleId = "1.2.1"
@@ -61,6 +69,9 @@ camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "
 play-billing = { group = "com.android.billingclient", name = "billing", version.ref = "playBilling" }
 play-review = { group = "com.google.android.play", name = "review", version.ref = "playReview" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging", version.ref = "firebaseMessaging" }
+play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAds" }
+user-messaging-platform = { group = "com.google.android.ump", name = "user-messaging-platform", version.ref = "userMessagingPlatform" }
+guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 credentials-core = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
 credentials-play-services = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
 google-identity = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleId" }

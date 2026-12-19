@@ -32,7 +32,8 @@ its confirmation step is refined here.
   on the public documents: the Terms of Use "Última atualização" month
   (`2026-11` since the 2026-11-15 objectionable-content and report/block
   update, B-BR-SAFE-09; `2026-10` before) and the Privacy Policy version
-  (`1.0`). When either public
+  (`1.1` since the 2026-12-19 rewarded-ads disclosure, B-BR-ADS-08; `1.0`
+  before). When either public
   document changes, the constant changes with it and every earlier record stops
   being current: the terms screen returns and says the documents changed. A
   unit test compares the constants with `landing/static/termos/index.html` and

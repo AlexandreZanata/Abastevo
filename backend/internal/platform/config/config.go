@@ -246,6 +246,9 @@ type Config struct {
 	// StoreBilling holds the Google Play and App Store channels; LogValue
 	// exposes readiness only, never key material.
 	StoreBilling StoreBillingConfig
+	// RewardedAds holds the AdMob rewarded ad unit and reward rule
+	// (B-BR-ADS-11); every value is public.
+	RewardedAds RewardedAdsConfig
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
 	Push PushConfig
@@ -295,6 +298,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Any("r2", c.R2.r2LogValue()),
 		slog.Any("payments", c.Payments.logValue()),
 		slog.Any("store_billing", c.StoreBilling.logValue()),
+		slog.Any("rewarded_ads", c.RewardedAds.logValue()),
 		slog.Bool("push_configured", c.Push.Configured()),
 	)
 }
@@ -701,6 +705,7 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.R2 = r2
 	cfg.Payments = loadPayments(getenv, cfg.Env)
 	cfg.StoreBilling = loadStoreBilling(getenv)
+	cfg.RewardedAds = loadRewardedAds(getenv)
 	cfg.Push = loadPush(getenv)
 	adminHashes, adminOrigin, adminCIDRs, err := loadAdmin(getenv)
 	if err != nil {

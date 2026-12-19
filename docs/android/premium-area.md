@@ -3,7 +3,8 @@
 Parent: `b90a0cd1` (maintained dev). Date: 2026-10-24.
 Scope: Android Premium pages, navigation and the Google Play purchase flow
 ([Google Play purchases](#google-play-purchases)). The server alone grants
-access; the app never creates a local entitlement.
+access; the app never creates a local entitlement. The rewarded-ad offer card
+in the same screen is described in [rewarded ads](rewarded-ads.md).
 
 ## Before behavior
 

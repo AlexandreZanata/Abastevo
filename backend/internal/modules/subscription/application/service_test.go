@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
 	"testing"
+	"time"
 )
 
 type probeStore struct{ called bool }
@@ -33,5 +34,32 @@ func TestUnconfiguredPaymentsCannotPersistOrGrant(t *testing.T) {
 	got, err := svc.Status(context.Background(), p)
 	if err != nil || got.PaymentsConfigured || len(got.Capabilities) != 0 || !got.RetainedDataAccess {
 		t.Fatal("disabled/free-exit status invalid")
+	}
+}
+
+type snapshotStore struct {
+	probeStore
+	snapshot *domain.Snapshot
+}
+
+func (s *snapshotStore) Status(context.Context, Principal) (*domain.Snapshot, error) {
+	return s.snapshot, nil
+}
+
+// B-BR-ADS-06: ad-earned time is server-verified, so it unlocks even while no
+// store channel is configured, and only until its own end.
+func TestAdEarnedTimeUnlocksWithoutStoreChannel(t *testing.T) {
+	now := time.Date(2026, 12, 19, 15, 0, 0, 0, time.UTC)
+	p := Principal{AccountID: "11111111-1111-4111-8111-111111111111", FamilyID: "22222222-2222-4222-8222-222222222222"}
+	store := &snapshotStore{snapshot: &domain.Snapshot{AdValidUntil: now.Add(time.Hour)}}
+	svc := &Service{Store: store, Clock: func() time.Time { return now }}
+	got, err := svc.Status(context.Background(), p)
+	if err != nil || got.PaymentsConfigured || got.Reason != "verified-ads" || len(got.Capabilities) != len(domain.PremiumCapabilities()) {
+		t.Fatalf("ad-earned status: %+v %v", got, err)
+	}
+	store.snapshot.AdValidUntil = now
+	got, err = svc.Status(context.Background(), p)
+	if err != nil || len(got.Capabilities) != 0 || got.Reason != "payments-disabled" {
+		t.Fatalf("ended ad-earned time kept rights: %+v %v", got, err)
 	}
 }

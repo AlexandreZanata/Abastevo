@@ -85,6 +85,8 @@ type Snapshot struct {
 	// AdminCapabilities/AdminValidUntil are projected from admin grants.
 	AdminCapabilities []string
 	AdminValidUntil   time.Time
+	// AdValidUntil is the ad-earned end (B-BR-ADS-06); zero when none.
+	AdValidUntil time.Time
 	// Tiers carries admin grant tier metadata (source "admin").
 	Tiers []TierStatus
 }
@@ -132,15 +134,15 @@ func Evaluate(s *Snapshot, now time.Time, live bool) Status {
 	}
 	if s.Retired {
 		result.Reason = "purchase-retired"
-		return mergeAdmin(mergeWeb(result, s, now), s, now)
+		return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
 	}
 	if s.VerifiedAt.IsZero() || now.Before(s.VerifiedAt) || now.Sub(s.VerifiedAt) >= ProofFreshness {
 		result.Reason = "proof-stale"
-		return mergeAdmin(mergeWeb(result, s, now), s, now)
+		return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
 	}
 	if !now.Before(s.ValidUntil) {
 		result.Reason = "access-expired"
-		return mergeAdmin(mergeWeb(result, s, now), s, now)
+		return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
 	}
 	switch s.State {
 	case Active, Canceled, Grace:
@@ -155,7 +157,7 @@ func Evaluate(s *Snapshot, now time.Time, live bool) Status {
 	default:
 		result.Reason = "state-ineligible"
 	}
-	return mergeAdmin(mergeWeb(result, s, now), s, now)
+	return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
 }
 
 func mergeWeb(result Status, s *Snapshot, now time.Time) Status {
