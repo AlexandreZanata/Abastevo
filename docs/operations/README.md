@@ -6,7 +6,10 @@
   touched, including their share of the host's anonymous GitHub API quota;
   see the [deploy agent](../../infra/deploy/agent/README.md#github-api-quota)).
   Abastevo runs isolated in k3s, namespace `abastevo-temp`, with NodePorts
-  bound to `127.0.0.1` only.
+  bound to `127.0.0.1` only. The VPS has 4 vCPUs, 16 GB of RAM and a 200 GB
+  disk (it had 8 vCPUs and 32 GB until December 2026). Its root ext4 has no
+  online `discard`; the weekly `fstrim.timer` trims it
+  ([why](../../infra/deploy/registry/README.md#installation-and-resources)).
 - **Edge:** Cloudflare (proxied, Full TLS) → host Caddy, which imports one
   Abastevo site file and serves `abastevo.com.br` (landing, portal, forum),
   `www.` (redirect), `api.` (`/v1`, `/health`) and `admin.` (the admin panel

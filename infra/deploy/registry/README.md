@@ -92,7 +92,10 @@ Install tested immutable tools (`station-sync`, `station-load`,
 `prepare_registry`, `opencnpj`, license notice and checksums) under
 `/opt/abastevo-temp/registry-sync/releases/REVISION`. Never replace a running
 release directory. Render `__REVISION__` in the service with that exact tested
-revision and verify the unit before enabling the timer. Provision a mode-700
+revision and verify the unit before enabling the timer. The host needs a
+UID/GID 1000 account (`abastevo-sync`, no login shell, no home): systemd
+resolves `User=1000` through the account database, and without the account the
+oneshot fails with status 217/USER before it starts. Provision a mode-700
 `/opt/abastevo-temp/opencnpj` owned by UID/GID 1000. An initial verified snapshot
 may be bootstrapped there with the same independent copy/hash/source receipt
 rules; an incomplete upload must not create `current`. A first minimized
@@ -120,6 +123,18 @@ available RAM, 50 GiB free disk, load below 0.65 times CPU count and healthy
 staging HTTPS probes. Guard failures cancel only this process and its children.
 A guard refusal is a failed refresh, not a reason to relax host limits.
 
+These reserves were sized for an 8 vCPU / 32 GB host. On the current 4 vCPU /
+16 GB VPS the updater cannot keep 12 GiB available while it builds, so its
+timer is disabled (owner decision, 2026-12-19) and the daily job keeps using
+the last verified snapshot. Re-enable it with
+`systemctl enable --now abastevo-rfb-refresh.timer` only on a host with room
+for the reserve plus the build.
+
+The host's root ext4 is mounted without the online `discard` option; the
+weekly `fstrim.timer` trims free space instead. Online discard looped on this
+virtual disk (kernel 6.12): it kept the disk about 94% busy and the I/O
+pressure near 50%, so every daily run stopped at the load guard.
+
 Keep the current and immediately previous immutable source, one CLI workspace
 snapshot and the current month's raw ZIP directory. Independent published
 copies retain rollback; duplicated older build inputs are retired to reserve
@@ -130,6 +145,10 @@ Minimized caches retain two validated source pairs; frozen daily editions
 retain their own inputs independently. Unknown neighboring paths survive.
 
 ## Monitoring, recovery and evidence
+
+The guards' load1 also counts tasks waiting on the disk. When a run stops at
+"host load1 exceeds", read `/proc/pressure/io` and the `wa` column of
+`vmstat` before blaming CPU use.
 
 Inspect `systemctl status abastevo-rfb-refresh.timer` and the oneshot result;
 `journalctl -u abastevo-rfb-refresh.service` exposes aggregate stage/count
