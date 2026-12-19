@@ -34,7 +34,7 @@ sources, dependencies, fonts and other third-party material.
   and its Firebase dependencies) uses Apache 2.0; its `play-services-*`
   dependencies use the Android Software Development Kit License. Review:
   [New ANP week push](docs/android/anp-week-push.md#dependency-review-firebase-cloud-messaging).
-- Google Mobile Ads SDK (`com.google.android.gms:play-services-ads` 25.6.0
+- Play and debug builds only: Google Mobile Ads SDK (`com.google.android.gms:play-services-ads` 25.6.0
   and its `play-services-ads-*`, `-appset`, `-measurement-*` and
   `com.google.android.play:hsdp` dependencies) and the User Messaging Platform
   SDK (`com.google.android.ump:user-messaging-platform` 4.0.0) are governed by

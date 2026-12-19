@@ -54,7 +54,7 @@ the limit and its reset time. An account switch at any step drops the result.
 | domain | `premium/AdReward.kt` (offer, ticket, reasons, rules, poll policy, `hasPaidSource`, `onlyAdEarned`, `adEarnedUntil`), `repository/AdRewardGateway.kt`, `PremiumSource.ADS` |
 | application | `port/RewardedAdPlayer.kt`, `usecase/premium/EarnPremiumWithAdUseCase.kt` |
 | data | `remote/premium/AdRewardHttpClient.kt` (strict JSON, signed tickets through `PhotoProofTransport`), wired in `di/PremiumModule.kt` |
-| app | `ads/AdMobRewardedAdPlayer.kt`, `di/AdsModule.kt`, `ui/premium/AdRewardViewModel.kt`, `ui/premium/AdRewardComponents.kt`, `res/values*/premium_ads.xml` |
+| app | `src/ads` (`AdMobRewardedAdPlayer.kt`, `RewardedAdPlayerModule.kt`) or `src/noAds` (no-ads player), `di/AdsModule.kt`, `ui/premium/AdRewardViewModel.kt`, `ui/premium/AdRewardComponents.kt`, `res/values*/premium_ads.xml` |
 | `:app:ads-admob` | `AdMobRewardedBridge.java`, the only code that touches the Mobile Ads and UMP SDKs |
 
 Ad-earned Premium is not a subscription: `purchaseEligibility()` keeps the
@@ -104,7 +104,14 @@ are public client IDs, not secrets. The release build uses them only with
 `androidDistribution=play` (the `com.abastevo` package the AdMob app is
 registered for); `android-play-deploy.yml` passes them from the repository
 variables of the same names. A release without them has empty IDs and no ad
-offer (B-BR-ADS-11). Debug and `mapProbe` builds use Google's sample app
+offer (B-BR-ADS-11).
+
+The SDK ships only where an ad can play: debug and `mapProbe` (sample IDs)
+and the Play release compile `src/ads` and depend on `:app:ads-admob`. The
+GitHub release APK (`android-release.yml`, staging distribution) compiles
+`src/noAds` instead: no SDK, no ad offer, and it stays inside its 80 MiB
+budget (`verifyReleaseApkSize`), which the SDK would break (80.70 MB with it).
+The Play release is an AAB, split per ABI by Play. Debug and `mapProbe` builds use Google's sample app
 `ca-app-pub-3940256099942544~3347511713` and rewarded unit
 `ca-app-pub-3940256099942544/5224354917`: test ads that pay nothing and send
 no SSV callback, so a debug flow ends in "still being confirmed".

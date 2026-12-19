@@ -83,9 +83,12 @@ require(adMobAppId.isEmpty() == adMobRewardedUnit.isEmpty()) { "AdMob app ID and
 require(adMobAppId.isEmpty() || adMobAppId.substringBefore("~") == adMobRewardedUnit.substringBefore("/")) {
     "AdMob app ID and rewarded unit belong to different publishers"
 }
-// Real ads only in the Play package the AdMob app is registered for.
-val releaseAdMobAppId = if (androidDistribution == "play") adMobAppId else ""
-val releaseAdMobRewardedUnit = if (androidDistribution == "play") adMobRewardedUnit else ""
+// Real ads only in the Play package the AdMob app is registered for. The
+// GitHub release APK carries no ads SDK at all (src/noAds): it would never
+// show an ad and the SDK would break its 80 MiB budget.
+val releaseShipsAds = androidDistribution == "play"
+val releaseAdMobAppId = if (releaseShipsAds) adMobAppId else ""
+val releaseAdMobRewardedUnit = if (releaseShipsAds) adMobRewardedUnit else ""
 val sampleAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
 val sampleAdMobRewardedUnit = "ca-app-pub-3940256099942544/5224354917"
 val automatedVersionCode = providers.gradleProperty("androidReleaseVersionCode").orNull
@@ -245,12 +248,15 @@ android {
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/projectLicenses"))
     sourceSets.getByName("debug") {
         kotlin.srcDir("src/comapsProbe/kotlin")
+        kotlin.srcDir("src/ads/kotlin")
         manifest.srcFile("src/comapsProbe/AndroidManifest.xml")
     }
     sourceSets.getByName("mapProbe") {
         kotlin.srcDir("src/comapsProbe/kotlin")
+        kotlin.srcDir("src/ads/kotlin")
         manifest.srcFile("src/mapProbe/AndroidManifest.xml")
     }
+    sourceSets.getByName("release").kotlin.srcDir(if (releaseShipsAds) "src/ads/kotlin" else "src/noAds/kotlin")
     if (enterpriseDeviceValidation) {
         sourceSets.getByName("androidTest") {
             java.setSrcDirs(listOf("src/enterpriseDeviceTest/kotlin"))
@@ -296,12 +302,15 @@ dependencies {
     implementation(libs.credentials.core)
     implementation(libs.credentials.play.services)
     implementation(project(":app:credential-google"))
-    // Rewarded ads dependency review: docs/android/rewarded-ads.md
-    implementation(project(":app:ads-admob"))
-    // The ads SDK's Guava wins over CameraX's standalone ListenableFuture at
-    // runtime; the Kotlin compiler needs the same class to see CameraX's and
-    // WorkManager's API, in the app and in its device tests.
-    compileOnly(libs.guava)
+    // Rewarded ads dependency review: docs/android/rewarded-ads.md. The SDK
+    // ships in debug and mapProbe (Google's sample IDs) and in the Play release.
+    // Where it ships, its Guava wins over CameraX's standalone ListenableFuture
+    // at runtime, so the Kotlin compiler needs the same class to see CameraX's
+    // and WorkManager's API, in the app and in its device tests.
+    for (buildType in listOfNotNull("debug", "mapProbe", "release".takeIf { releaseShipsAds })) {
+        add("${buildType}Implementation", project(":app:ads-admob"))
+        addProvider("${buildType}CompileOnly", libs.guava)
+    }
     androidTestCompileOnly(libs.guava)
 
     implementation(project(":domain"))
