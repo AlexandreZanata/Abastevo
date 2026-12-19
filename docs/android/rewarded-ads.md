@@ -107,11 +107,14 @@ variables of the same names. A release without them has empty IDs and no ad
 offer (B-BR-ADS-11).
 
 The SDK ships only where an ad can play: debug and `mapProbe` (sample IDs)
-and the Play release compile `src/ads` and depend on `:app:ads-admob`. The
-GitHub release APK (`android-release.yml`, staging distribution) compiles
-`src/noAds` instead: no SDK, no ad offer, and it stays inside its 80 MiB
-budget (`verifyReleaseApkSize`), which the SDK would break (80.70 MB with it).
-The Play release is an AAB, split per ABI by Play. Debug and `mapProbe` builds use Google's sample app
+and a Play release built with the AdMob IDs compile `src/ads` and depend on
+`:app:ads-admob`. Every other release compiles `src/noAds`: no SDK and no ad
+offer. That covers the GitHub APK (`android-release.yml`, staging
+distribution), which stays inside its 80 MiB budget (`verifyReleaseApkSize`,
+80.70 MB with the SDK), and Play releases before the owner sets the
+repository variables, so the Play Ads declaration and the AdMob Data safety
+rows apply only from the first build with the IDs. The Play release is an
+AAB, split per ABI by Play. Debug and `mapProbe` builds use Google's sample app
 `ca-app-pub-3940256099942544~3347511713` and rewarded unit
 `ca-app-pub-3940256099942544/5224354917`: test ads that pay nothing and send
 no SSV callback, so a debug flow ends in "still being confirmed".

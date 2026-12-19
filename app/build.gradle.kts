@@ -83,10 +83,11 @@ require(adMobAppId.isEmpty() == adMobRewardedUnit.isEmpty()) { "AdMob app ID and
 require(adMobAppId.isEmpty() || adMobAppId.substringBefore("~") == adMobRewardedUnit.substringBefore("/")) {
     "AdMob app ID and rewarded unit belong to different publishers"
 }
-// Real ads only in the Play package the AdMob app is registered for. The
-// GitHub release APK carries no ads SDK at all (src/noAds): it would never
-// show an ad and the SDK would break its 80 MiB budget.
-val releaseShipsAds = androidDistribution == "play"
+// Real ads only in the Play package the AdMob app is registered for, and
+// only once its IDs exist: until then the Play release, like the GitHub APK,
+// carries no ads SDK at all (src/noAds), so no ads declaration or Data
+// safety rows apply. The SDK would also break the GitHub APK's 80 MiB budget.
+val releaseShipsAds = androidDistribution == "play" && adMobAppId.isNotEmpty()
 val releaseAdMobAppId = if (releaseShipsAds) adMobAppId else ""
 val releaseAdMobRewardedUnit = if (releaseShipsAds) adMobRewardedUnit else ""
 val sampleAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
