@@ -3,6 +3,8 @@ Description=Run the Abastevo staging release planner every four minutes
 
 # The host IP shares GitHub's anonymous REST quota (60 requests/hour) with
 # other projects; Abastevo's share is 15/hour, one run every four minutes.
+# Change the interval here, never with an empty OnUnitActiveSec= in a
+# drop-in: that clears OnBootSec= too, and the agent stops after a reboot.
 [Timer]
 OnBootSec=2min
 OnUnitActiveSec=4min

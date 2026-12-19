@@ -14,7 +14,9 @@ TimeoutStartSec=115min
 TimeoutStopSec=30
 KillMode=control-group
 CPUQuota=100%
-MemoryMax=8G
+# 16 GB host: OpenCNPJ peaks near 5.6 GiB; 7 GiB keeps the guard's 3/8
+# available-RAM reserve (about 5.9 GiB) intact even at the cap.
+MemoryMax=7G
 MemorySwapMax=0
 TasksMax=64
 Nice=10

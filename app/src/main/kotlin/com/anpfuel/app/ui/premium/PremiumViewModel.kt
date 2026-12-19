@@ -28,6 +28,7 @@ import com.anpfuel.domain.premium.StorePurchase
 import com.anpfuel.domain.premium.StorePurchaseOutcome
 import com.anpfuel.domain.premium.StorePurchaseState
 import com.anpfuel.domain.premium.StoreVerification
+import com.anpfuel.domain.premium.hasPaidSource
 import com.anpfuel.domain.premium.purchaseEligibility
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
@@ -245,8 +246,9 @@ class PremiumViewModel @Inject constructor(
         other != null && provider == other.provider && accountBinding == other.accountBinding &&
             products.map { it.productId }.toSet() == other.products.map { it.productId }.toSet()
 
+    /** Ad-earned time is not a subscription (B-BR-ADS-06): a pending purchase stays pending. */
     private fun PremiumStatus.hasSubscription(): Boolean =
-        canUsePaidCapabilities || purchaseEligibility() == PurchaseEligibility.MANAGED_IN_STORE
+        hasPaidSource || purchaseEligibility() == PurchaseEligibility.MANAGED_IN_STORE
 
     /** Preserve even unfamiliar products: a filtered list cannot prove that Play is empty. */
     private suspend fun ownedSubscriptions(): List<StorePurchase>? {

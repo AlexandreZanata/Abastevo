@@ -40,6 +40,8 @@ test-deploy-agent:
 	python3 infra/scripts/test-rollout-probe.py
 	python3 infra/deploy/agent/tests/test-surge-capacity.py
 	python3 infra/deploy/agent/tests/test-indexnow.py
+	python3 infra/deploy/agent/tests/test-host-check.py
+	python3 infra/deploy/offsite-backup/tests/test-pull-daily-backup.py
 	bash infra/deploy/agent/tests/test-agent.sh
 
 test-seo:

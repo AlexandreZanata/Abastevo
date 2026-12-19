@@ -66,7 +66,8 @@ Tested binaries are mounted read-only from an immutable revision directory,
 with hashes recorded; this is explicit artifact provenance, not a claim that the
 runtime image tag embeds the current application source. No new dependency.
 
-The worker independently checks available host RAM>=12GiB, disk>=50GiB,
+The worker independently checks available host RAM>=3/8 of MemTotal (12GiB on
+32GB, about 5.9GiB on 16GB), disk>=50GiB,
 load1<=0.65 times host CPU count and actual Abastevo HTTPS readiness every5s.
 It cancels its child on failure. This load proxy is not CPU-utilization percent.
 Container limits and a Job deadline remain hard fences. Logs contain only

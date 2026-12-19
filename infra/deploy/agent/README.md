@@ -113,10 +113,12 @@ Host tools: `cosign` v3.1.x, `oras` v1.3.x, `curl`, `jq`, `flock`, `tar`,
 ## Install and RBAC
 
 Files: `abastevo-deploy-agent` → `/usr/local/bin/`; `apply.sh`, `baseline.sh`,
-`safety.sh`, `status.sh`, `surge-capacity.py`, `indexnow.py` and `runtime/k8s.sh` →
-`/usr/local/lib/abastevo-deploy-agent/`. Install `abastevo-deploy-agent.service`,
-`abastevo-deploy-agent.timer`, `abastevo-indexnow.service` and
-`abastevo-indexnow.timer` from `systemd/` into `/etc/systemd/system/`.
+`safety.sh`, `status.sh`, `surge-capacity.py`, `indexnow.py`, `host-check.py` and
+`runtime/k8s.sh` → `/usr/local/lib/abastevo-deploy-agent/`. Install the
+`abastevo-deploy-agent`, `abastevo-indexnow` and `abastevo-host-check` services
+and timers from `systemd/` into `/etc/systemd/system/`. Change a timer's
+interval in its unit file: an empty `OnUnitActiveSec=` in a drop-in clears
+`OnBootSec=` as well, and the timer never fires again after a reboot.
 The service runs as the `abastevo-deploy` system user with
 `ProtectSystem=strict`, `NoNewPrivileges=yes` and a 20-minute bound; a drop-in
 adds `ReadWritePaths=` for the landing and backup roots. Upgrade an active host
@@ -144,10 +146,41 @@ file is served. Reload systemd and enable the timer with
 to disable requests. The [IndexNow runbook](../../../docs/operations/deploy-agent.md#indexnow-submitter)
 lists all environment variables and the timer commands.
 
+## Host check
+
+`abastevo-host-check.timer` runs `host-check.py` as root every 10 minutes
+(read-only apart from its ledger in `/var/lib/abastevo-host-check`). It pushes
+to the operator's ntfy topic (`/etc/abastevo-monitoring/ntfy-topic`, never in
+Git) when a rule starts firing, when what fires changes (for example another
+unit fails), every 4 hours while it keeps firing, and once when it resolves.
+
+| Rule | Severity | Fires when |
+|---|---|---|
+| `root_discard` | critical | `/` is mounted, or listed in `/etc/fstab`, with online `discard` |
+| `fstrim_off` | warning | `fstrim.timer` is not enabled and active |
+| `timer_stalled` | critical | an enabled `abastevo-*.timer` is inactive or `elapsed` (will never fire again); `running` while its service runs is healthy |
+| `units_failed` | critical | an `abastevo-*` or `k3s*` unit is failed |
+| `sync_user_missing` | critical | `abastevo-rfb-refresh.service` is installed and UID 1000 is missing |
+| `memory_low` | warning | available RAM below 15% |
+| `io_pressure` | warning | `/proc/pressure/io` full avg300 above 10% |
+| `disk_low` | warning | root has under 60 GiB free (the registry sync needs 50 GiB) |
+| `registry_sync_stale` | warning | CronJob `abastevo-registry-sync` missing, suspended or no success for 30 h |
+| `monitoring_stale` | critical | CronJob `abastevo-monitoring` missing, suspended or no completed evaluation for 20 min (age of its ledger: the evaluator exits 1 while an alert fires, so job success is no signal) |
+| `backup_job_stale` | critical | CronJob `abastevo-daily-backup` missing, suspended or no success for 26 h |
+| `backup_stale` | critical | no verified `daily-*` copy younger than 26 h in `/opt/abastevo-temp/backups/daily` |
+| `offsite_stale` | warning | `.offsite-pulled` in that directory exists and is older than 72 h (the [off-host pull](../../../docs/operations/backup.md#off-host-copy) stopped) |
+| `check_failed` | critical | a check could not run (named in the notice); it is unknown, never green |
+
+Thresholds are `HOST_CHECK_*` variables in `host-check.py` (set them in a
+service drop-in). The unit fails only when a notice could not be sent or the
+ledger could not be written; findings themselves keep it green. Run it by
+hand with `systemctl start abastevo-host-check.service` and read
+`journalctl -u abastevo-host-check.service -n 5`.
+
 ## Tests
 
 ```sh
-make test-deploy-agent      # agent, status, surge capacity, IndexNow and rollout-probe harnesses
+make test-deploy-agent      # agent, status, surge capacity, IndexNow, host check and rollout-probe harnesses
 cd backend && go test -tags=integration -count=1 ./cmd/worker -run TestOverlappingWorkersDoNotDuplicateEffects
 ```
 

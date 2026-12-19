@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rewarded ads that earn Premium time (B-BR-ADS-07, docs/android/rewarded-ads.md). -->
+<resources>
+    <string name="premium_ads_section_title">Earn Premium with ads</string>
+    <plurals name="premium_ads_offer_hours">
+        <item quantity="one">Watch a short ad to get %d hour of Premium.</item>
+        <item quantity="other">Watch a short ad to get %d hours of Premium.</item>
+    </plurals>
+    <plurals name="premium_ads_offer_minutes">
+        <item quantity="one">Watch a short ad to get %d minute of Premium.</item>
+        <item quantity="other">Watch a short ad to get %d minutes of Premium.</item>
+    </plurals>
+    <string name="premium_ads_left_today">Ads left today: %1$d of %2$d</string>
+    <string name="premium_ads_earned_until">Earned with ads, until %1$s</string>
+    <string name="premium_ads_watch">Watch an ad</string>
+    <string name="premium_ads_loading">Loading the ad…</string>
+    <string name="premium_ads_confirming">Confirming your reward…</string>
+    <string name="premium_ads_credited">Reward confirmed. Premium until %1$s.</string>
+    <string name="premium_ads_credited_no_date">Reward confirmed. Your Premium time was added.</string>
+    <string name="premium_ads_confirming_later">Your reward is still being confirmed. The new time appears here as soon as it is confirmed.</string>
+    <string name="premium_ads_closed_early">The ad closed before the end. No time was earned.</string>
+    <string name="premium_ads_no_ad">No ad is available right now. Nothing was lost; try again later.</string>
+    <string name="premium_ads_not_credited">This ad was not credited. Nothing changed in your account.</string>
+    <string name="premium_ads_sign_in">Sign in again to earn Premium with ads.</string>
+    <string name="premium_ads_error">Could not reach Abastevo. Check your connection and try again.</string>
+    <string name="premium_ads_daily_limit">You watched all of today’s ads. More from %1$s.</string>
+    <string name="premium_ads_daily_limit_tomorrow">You watched all of today’s ads. Come back tomorrow.</string>
+    <string name="premium_ads_bank_full">Your ad-earned time is at its maximum. Watch more when it runs lower.</string>
+    <string name="premium_ads_busy">An ad is already in progress. Try again in a few minutes.</string>
+    <string name="premium_ads_off">Ads are not available right now.</string>
+    <string name="premium_ads_privacy_note">The ad starts only when you tap. Ads are not personalized, and Abastevo sends no account data to the ad network.</string>
+    <string name="premium_ads_privacy_options">Ad privacy choices</string>
+</resources>

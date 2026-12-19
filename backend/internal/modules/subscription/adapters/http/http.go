@@ -44,6 +44,8 @@ type Handler struct {
 	Sessions     func(context.Context, string, string) (string, error)
 	SignedOwner  func(*http.Request, string) (string, string, error)
 	CursorSecret []byte
+	// Ads earns Premium time from rewarded ads; nil answers 503.
+	Ads AdService
 }
 type sessionRequest struct {
 	FamilyID    string `json:"family_id"`
@@ -63,6 +65,7 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/v1/premium/purchases/verify", func(w http.ResponseWriter, r *http.Request) { h.purchase(w, r, "verify") })
 	r.Post("/v1/premium/purchases/restore", func(w http.ResponseWriter, r *http.Request) { h.purchase(w, r, "restore") })
 	r.Post("/v1/premium/export", h.export)
+	h.registerAdRoutes(r)
 }
 func premiumError(w http.ResponseWriter, r *http.Request, err error) {
 	status, code := 503, "unavailable"

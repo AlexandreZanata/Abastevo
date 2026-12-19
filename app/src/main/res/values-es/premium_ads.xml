@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rewarded ads that earn Premium time (B-BR-ADS-07, docs/android/rewarded-ads.md). -->
+<resources>
+    <string name="premium_ads_section_title">Gana Premium con anuncios</string>
+    <plurals name="premium_ads_offer_hours">
+        <item quantity="one">Mira un anuncio corto y obtén %d hora de Premium.</item>
+        <item quantity="many">Mira un anuncio corto y obtén %d horas de Premium.</item>
+        <item quantity="other">Mira un anuncio corto y obtén %d horas de Premium.</item>
+    </plurals>
+    <plurals name="premium_ads_offer_minutes">
+        <item quantity="one">Mira un anuncio corto y obtén %d minuto de Premium.</item>
+        <item quantity="many">Mira un anuncio corto y obtén %d minutos de Premium.</item>
+        <item quantity="other">Mira un anuncio corto y obtén %d minutos de Premium.</item>
+    </plurals>
+    <string name="premium_ads_left_today">Anuncios restantes hoy: %1$d de %2$d</string>
+    <string name="premium_ads_earned_until">Ganado con anuncios, hasta %1$s</string>
+    <string name="premium_ads_watch">Ver un anuncio</string>
+    <string name="premium_ads_loading">Cargando el anuncio…</string>
+    <string name="premium_ads_confirming">Confirmando tu recompensa…</string>
+    <string name="premium_ads_credited">Recompensa confirmada. Premium hasta %1$s.</string>
+    <string name="premium_ads_credited_no_date">Recompensa confirmada. Se añadió tu tiempo de Premium.</string>
+    <string name="premium_ads_confirming_later">Tu recompensa aún se está confirmando. El nuevo tiempo aparecerá aquí en cuanto se confirme.</string>
+    <string name="premium_ads_closed_early">El anuncio se cerró antes del final. No se ganó tiempo.</string>
+    <string name="premium_ads_no_ad">No hay ningún anuncio disponible ahora. No se perdió nada; inténtalo más tarde.</string>
+    <string name="premium_ads_not_credited">Este anuncio no se acreditó. Nada cambió en tu cuenta.</string>
+    <string name="premium_ads_sign_in">Inicia sesión de nuevo para ganar Premium con anuncios.</string>
+    <string name="premium_ads_error">No se pudo conectar con Abastevo. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="premium_ads_daily_limit">Viste todos los anuncios de hoy. Más a partir de %1$s.</string>
+    <string name="premium_ads_daily_limit_tomorrow">Viste todos los anuncios de hoy. Vuelve mañana.</string>
+    <string name="premium_ads_bank_full">Tu tiempo ganado con anuncios está al máximo. Mira más cuando disminuya.</string>
+    <string name="premium_ads_busy">Ya hay un anuncio en curso. Inténtalo de nuevo en unos minutos.</string>
+    <string name="premium_ads_off">Los anuncios no están disponibles ahora.</string>
+    <string name="premium_ads_privacy_note">El anuncio solo empieza cuando tocas. Los anuncios no son personalizados y Abastevo no envía datos de tu cuenta a la red publicitaria.</string>
+    <string name="premium_ads_privacy_options">Opciones de privacidad de anuncios</string>
+</resources>

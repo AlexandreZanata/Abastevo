@@ -457,6 +457,7 @@ sql:
       - db/migrations/000077_subscription_reconcile.sql
       - db/migrations/000141_entitlement_grants.sql
       - db/migrations/000300_subscription_store_provider.sql
+      - db/migrations/000322_premium_ad_rewards.sql
     gen:
       go:
         package: subscription

@@ -18,7 +18,10 @@ test('privacy remains public static HTML with controller identity, actual rights
  assert.match(body,/9631-4240/);
  assert.match(body,/href="https:\/\/wa\.me\/556696314240(?:\?[^"<>]*)?"/);
  assert.match(body,/href="tel:\+556696314240"/);
- assert.match(body,/data-policy-version="2026-11-05-v1"/);
+ assert.match(body,/data-policy-version="2026-12-19-v1.1"/);
+ assert.match(body,/id="anuncios-recompensados"/);
+ assert.match(body,/AdMob/);
+ assert.match(body,/não personalizados/);
  for(const id of ['controlador','dados','localizacao','fotos','bases-legais','compartilhamento','transferencias','retencao','direitos','exclusao','seguranca','criancas','alteracoes']) assert.ok(body.includes(`id="${id}"`),id);
  for(const [,anchor] of body.matchAll(/href="#([^"]+)"/g)) assert.ok(body.includes(`id="${anchor}"`),anchor);
  assert.doesNotMatch(body,/<form\b|<iframe\b|<script\b|type="password"/);

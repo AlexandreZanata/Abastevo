@@ -10320,6 +10320,134 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/premium/ad-rewards/offer:
+    post:
+      tags:
+      - premium
+      summary: Rewarded-ad offer
+      description: B-BR-ADS-01..09 (docs/product/payments/rewarded-ads.md). The owner's
+        rewarded-ad state for the Brasilia day, and optionally one of the owner's tickets
+        after an ad closes. Owner session proof; no request signature. Private/no-store.
+        Another account's ticket is reported as not found.
+      operationId: premiumAdOffer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PremiumAdOfferRequest'
+      responses:
+        '200':
+          description: Owner-only rewarded-ad state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PremiumAdOffer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/premium/ad-rewards/tickets:
+    post:
+      tags:
+      - premium
+      summary: Issue a rewarded-ad ticket
+      description: B-BR-ADS-03/04. Signed owner command that issues a one-time ticket
+        before an ad is shown; the app passes its ID to AdMob as server-side verification
+        custom data. Replaying the same operation_id returns the same ticket. 429 with
+        subscription.ad-daily-limit, subscription.ad-bank-full or subscription.ad-busy
+        and Retry-After when no ad may earn time now. Private/no-store.
+      operationId: premiumAdTicket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PremiumAdTicketRequest'
+      responses:
+        '200':
+          description: Ticket issued or replayed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PremiumAdTicket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/premium/ad-rewards/verify:
+    get:
+      tags:
+      - premium
+      summary: AdMob rewarded-ad server-side verification callback
+      description: B-BR-ADS-05. Called only by AdMob. The ECDSA signature over the
+        raw query string, checked against Google's published verifier keys, is the
+        authentication. Every verified callback answers 200, credited or not, so AdMob
+        stops retrying; the outcome never reveals an account. 400 for a bad signature
+        or shape; 503 while the channel is off or a dependency failed, so AdMob retries.
+      operationId: premiumAdVerify
+      security: []
+      parameters:
+      - name: ad_network
+        in: query
+        schema: {type: string, maxLength: 64}
+      - name: ad_unit
+        in: query
+        required: true
+        schema: {type: string, maxLength: 64}
+      - name: custom_data
+        in: query
+        schema: {type: string, maxLength: 256}
+      - name: reward_amount
+        in: query
+        schema: {type: string, maxLength: 32}
+      - name: reward_item
+        in: query
+        schema: {type: string, maxLength: 64}
+      - name: timestamp
+        in: query
+        schema: {type: string, maxLength: 32}
+      - name: transaction_id
+        in: query
+        schema: {type: string, maxLength: 256}
+      - name: user_id
+        in: query
+        schema: {type: string, maxLength: 256}
+      - name: signature
+        in: query
+        required: true
+        schema: {type: string, maxLength: 512}
+      - name: key_id
+        in: query
+        required: true
+        schema: {type: string, pattern: '^[0-9]{1,20}$'}
+      responses:
+        '200':
+          description: Verified callback; outcome of the credit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PremiumAdVerifyResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/premium/export:
     post:
       tags:
@@ -47184,6 +47312,110 @@ components:
           type: string
           minLength: 10
           maxLength: 500
+    PremiumAdOfferRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token]
+      properties:
+        family_id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+          minLength: 1
+          maxLength: 512
+        ticket_id:
+          type: string
+          format: uuid
+    PremiumAdTicketRequest:
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, operation_id]
+      properties:
+        family_id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+          minLength: 1
+          maxLength: 512
+        operation_id:
+          type: string
+          format: uuid
+    PremiumAdTicketView:
+      type: object
+      additionalProperties: false
+      required: [ticket_id, state, credited_minutes]
+      properties:
+        ticket_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [open, credited, refused, expired]
+        credited_minutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+    PremiumAdOffer:
+      type: object
+      additionalProperties: false
+      required: [enabled, minutes_per_ad, daily_limit, credited_today, open_tickets,
+        can_request, reason, earned_until, day_resets_at, ticket]
+      properties:
+        enabled:
+          type: boolean
+        minutes_per_ad:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        daily_limit:
+          type: integer
+          minimum: 0
+          maximum: 48
+        credited_today:
+          type: integer
+          minimum: 0
+        open_tickets:
+          type: integer
+          minimum: 0
+        can_request:
+          type: boolean
+        reason:
+          type: string
+          enum: [ok, daily-limit, bank-full, busy, 'off']
+        earned_until:
+          type: [string, 'null']
+          format: date-time
+        day_resets_at:
+          type: string
+          format: date-time
+        ticket:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/PremiumAdTicketView'
+    PremiumAdTicket:
+      type: object
+      additionalProperties: false
+      required: [ticket_id, expires_at, offer]
+      properties:
+        ticket_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+        offer:
+          $ref: '#/components/schemas/PremiumAdOffer'
+    PremiumAdVerifyResult:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [credited, duplicate, ticket-used, unknown-ticket, expired, account-inactive,
+            no-ticket, wrong-unit]
     TierStatus:
       type: object
       additionalProperties: false
@@ -47194,7 +47426,7 @@ components:
           enum: [PRO, CONTRIBUTOR, ENTERPRISE]
         source:
           type: string
-          enum: [play, app_store, web, admin]
+          enum: [play, app_store, web, ads, admin]
         valid_until:
           type: [string, 'null']
           format: date-time

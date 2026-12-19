@@ -92,7 +92,10 @@ Install tested immutable tools (`station-sync`, `station-load`,
 `prepare_registry`, `opencnpj`, license notice and checksums) under
 `/opt/abastevo-temp/registry-sync/releases/REVISION`. Never replace a running
 release directory. Render `__REVISION__` in the service with that exact tested
-revision and verify the unit before enabling the timer. Provision a mode-700
+revision and verify the unit before enabling the timer. The host needs a
+UID/GID 1000 account (`abastevo-sync`, no login shell, no home): systemd
+resolves `User=1000` through the account database, and without the account the
+oneshot fails with status 217/USER before it starts. Provision a mode-700
 `/opt/abastevo-temp/opencnpj` owned by UID/GID 1000. An initial verified snapshot
 may be bootstrapped there with the same independent copy/hash/source receipt
 rules; an incomplete upload must not create `current`. A first minimized
@@ -113,12 +116,23 @@ publication. The systemd updater is a short-lived host process because the
 existing namespace's total memory quota is 8 GiB; this does not expand it.
 
 OpenCNPJ's repository reports 5.95 GB peak RSS and 18.3 GB temporary disk for
-the balanced profile. The updater is limited to one CPU, 8 GiB RAM, no swap,
+the balanced profile. The updater is limited to one CPU, 7 GiB RAM, no swap,
 64 tasks, 110 minutes plus stop grace, and a 64 GiB private tree budget. It
-checks the existing shared-host reserve every five seconds: at least 12 GiB
-available RAM, 50 GiB free disk, load below 0.65 times CPU count and healthy
-staging HTTPS probes. Guard failures cancel only this process and its children.
-A guard refusal is a failed refresh, not a reason to relax host limits.
+checks the existing shared-host reserve every five seconds: at least 3/8 of
+the host's RAM available, 50 GiB free disk, load below 0.65 times CPU count and
+healthy staging HTTPS probes. Guard failures cancel only this process and its
+children. A guard refusal is a failed refresh, not a reason to relax host limits.
+
+The RAM reserve scales with the host: 12 GiB on the 32 GB host it was sized
+for, about 5.9 GiB on the current 4 vCPU / 16 GB VPS. The 7 GiB cap keeps the
+reserve even when the updater reaches it (about 1.7 GiB baseline use + 7 GiB
+leaves about 6.9 GiB available). When a monthly refresh fails, the daily job
+keeps using the last verified snapshot.
+
+The host's root ext4 is mounted without the online `discard` option; the
+weekly `fstrim.timer` trims free space instead. Online discard looped on this
+virtual disk (kernel 6.12): it kept the disk about 94% busy and the I/O
+pressure near 50%, so every daily run stopped at the load guard.
 
 Keep the current and immediately previous immutable source, one CLI workspace
 snapshot and the current month's raw ZIP directory. Independent published
@@ -130,6 +144,15 @@ Minimized caches retain two validated source pairs; frozen daily editions
 retain their own inputs independently. Unknown neighboring paths survive.
 
 ## Monitoring, recovery and evidence
+
+The [host check](../agent/README.md#host-check) pushes `registry_sync_stale`
+when the CronJob has no success for 30 hours, `units_failed` when
+`abastevo-rfb-refresh.service` fails, `sync_user_missing` without UID 1000 and
+`root_discard` / `io_pressure` for the disk condition below.
+
+The guards' load1 also counts tasks waiting on the disk. When a run stops at
+"host load1 exceeds", read `/proc/pressure/io` and the `wa` column of
+`vmstat` before blaming CPU use.
 
 Inspect `systemctl status abastevo-rfb-refresh.timer` and the oneshot result;
 `journalctl -u abastevo-rfb-refresh.service` exposes aggregate stage/count

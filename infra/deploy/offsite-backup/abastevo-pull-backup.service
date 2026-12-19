@@ -1,0 +1,16 @@
+[Unit]
+Description=Pull the newest verified Abastevo VPS backup to this machine
+After=network-online.target
+
+# User unit on an operator machine. The copies hold personal data: the
+# default lives under the home directory, which must be on an encrypted disk.
+# Override ABASTEVO_BACKUP_* in the optional environment file.
+[Service]
+Type=oneshot
+Environment=ABASTEVO_BACKUP_LOCAL=%h/.local/share/abastevo/vps-backups
+EnvironmentFile=-%h/.config/abastevo/pull-backup.env
+ExecStart=%h/.local/lib/abastevo/pull-daily-backup.sh
+NoNewPrivileges=yes
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=1h

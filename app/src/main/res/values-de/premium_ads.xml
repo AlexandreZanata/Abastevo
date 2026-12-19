@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rewarded ads that earn Premium time (B-BR-ADS-07, docs/android/rewarded-ads.md). -->
+<resources>
+    <string name="premium_ads_section_title">Premium mit Werbung verdienen</string>
+    <plurals name="premium_ads_offer_hours">
+        <item quantity="one">Sieh dir eine kurze Werbung an und erhalte %d Stunde Premium.</item>
+        <item quantity="other">Sieh dir eine kurze Werbung an und erhalte %d Stunden Premium.</item>
+    </plurals>
+    <plurals name="premium_ads_offer_minutes">
+        <item quantity="one">Sieh dir eine kurze Werbung an und erhalte %d Minute Premium.</item>
+        <item quantity="other">Sieh dir eine kurze Werbung an und erhalte %d Minuten Premium.</item>
+    </plurals>
+    <string name="premium_ads_left_today">Heute noch verfügbar: %1$d von %2$d</string>
+    <string name="premium_ads_earned_until">Mit Werbung verdient, bis %1$s</string>
+    <string name="premium_ads_watch">Werbung ansehen</string>
+    <string name="premium_ads_loading">Werbung wird geladen…</string>
+    <string name="premium_ads_confirming">Belohnung wird bestätigt…</string>
+    <string name="premium_ads_credited">Belohnung bestätigt. Premium bis %1$s.</string>
+    <string name="premium_ads_credited_no_date">Belohnung bestätigt. Deine Premium-Zeit wurde hinzugefügt.</string>
+    <string name="premium_ads_confirming_later">Deine Belohnung wird noch bestätigt. Die neue Zeit erscheint hier, sobald sie bestätigt ist.</string>
+    <string name="premium_ads_closed_early">Die Werbung wurde vor dem Ende geschlossen. Es wurde keine Zeit verdient.</string>
+    <string name="premium_ads_no_ad">Gerade ist keine Werbung verfügbar. Nichts ist verloren; versuche es später erneut.</string>
+    <string name="premium_ads_not_credited">Diese Werbung wurde nicht gutgeschrieben. An deinem Konto hat sich nichts geändert.</string>
+    <string name="premium_ads_sign_in">Melde dich erneut an, um Premium mit Werbung zu verdienen.</string>
+    <string name="premium_ads_error">Abastevo ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="premium_ads_daily_limit">Du hast alle Werbungen für heute angesehen. Weitere ab %1$s.</string>
+    <string name="premium_ads_daily_limit_tomorrow">Du hast alle Werbungen für heute angesehen. Komm morgen wieder.</string>
+    <string name="premium_ads_bank_full">Deine mit Werbung verdiente Zeit ist am Maximum. Sieh dir mehr an, wenn sie abnimmt.</string>
+    <string name="premium_ads_busy">Eine Werbung läuft bereits. Versuche es in ein paar Minuten erneut.</string>
+    <string name="premium_ads_off">Werbung ist gerade nicht verfügbar.</string>
+    <string name="premium_ads_privacy_note">Die Werbung startet nur, wenn du tippst. Werbung wird nicht personalisiert, und Abastevo sendet keine Kontodaten an das Werbenetzwerk.</string>
+    <string name="premium_ads_privacy_options">Datenschutzoptionen für Werbung</string>
+</resources>

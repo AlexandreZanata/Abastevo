@@ -38,6 +38,74 @@ make test-backup
   plus newest 4 Sunday copies survive; anything older than 35 days
   drops regardless (backup horizon).
 
+## Staging host (k3s)
+
+The staging VPS does not run `backup.sh`. Two pipelines keep copies on the
+host's own disk:
+
+- **Daily:** CronJob [`abastevo-daily-backup`](../../infra/k8s/staging/daily-backup-cronjob.yaml)
+  runs at 02:37 America/Cuiaba, before the registry sync. It writes
+  `pg_dump -Fc` of the database (owner DSN) and a tar of the private media
+  hostPath into `/opt/abastevo-temp/backups/daily/.partial-<ts>`, checks the
+  dump with `pg_restore --list` and the tar with `tar -t`, writes and verifies
+  `SHA256SUMS`, and only then renames it to `daily-<ts>`. Retention runs only
+  after a verified copy: newest 7 daily, then 4 Sunday copies, nothing past
+  35 days; unknown names survive. A failed run deletes nothing.
+- **Before each release:** the deploy agent's verified `pre-<sha>-<ts>.dump`
+  in `/opt/abastevo-temp/backups/deploy-agent` (newest 7).
+
+The [host check](../../infra/deploy/agent/README.md#host-check) pages
+`backup_stale` when no verified `daily-*` copy is younger than 26 hours,
+`backup_job_stale` when the CronJob stops succeeding and `offsite_stale` when
+the off-host pull below stops.
+
+Provisioning, once, as root on the host: `install -d -m 0700
+/opt/abastevo-temp/backups/daily`, put `BACKUP_DAILY_PATH` and
+`PRIVATE_MEDIA_PATH` in a render file outside Git (mode 600), then render and
+apply only this manifest ([render](../../infra/k8s/staging/README.md#render-and-compare)) and
+run it once with `kubectl -n abastevo-temp create job --from=cronjob/abastevo-daily-backup <name>`.
+
+Restore a daily copy: `sha256sum --check SHA256SUMS` in its directory, then
+`pg_restore` `db.dump` into an isolated database first
+([recovery.md](recovery.md)); untar `media.tar` into an empty private-media
+directory while the storage pod is stopped (it is a single writer).
+
+These copies share the VPS disk: they cover a bad migration, a deleted row
+or a corrupted volume, not the loss of the VPS.
+
+### Off-host copy
+
+An operator machine with SSH access to the VPS pulls the newest verified
+copy every morning with
+[`pull-daily-backup.sh`](../../infra/deploy/offsite-backup/pull-daily-backup.sh)
+(user systemd timer, 09:00 local time, catches up after the machine was off).
+It streams `daily-<ts>` over SSH into a local `.partial-*` directory, checks
+`SHA256SUMS` before the copy counts, then touches
+`/opt/abastevo-temp/backups/daily/.offsite-pulled` on the VPS and prunes
+local copies with the same 7 daily / 4 Sunday / 35-day policy. A failed pull
+deletes nothing and leaves the marker alone. Once the marker exists, the host
+check pages `offsite_stale` when no pull has succeeded for 72 hours.
+
+Set up, once, as the operator on that machine:
+
+```sh
+install -D -m 755 infra/deploy/offsite-backup/pull-daily-backup.sh ~/.local/lib/abastevo/pull-daily-backup.sh
+install -D -m 644 infra/deploy/offsite-backup/abastevo-pull-backup.service infra/deploy/offsite-backup/abastevo-pull-backup.timer -t ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user start abastevo-pull-backup.service    # first pull, watch it succeed
+systemctl --user enable --now abastevo-pull-backup.timer
+```
+
+Copies land in `~/.local/share/abastevo/vps-backups` (about 2.5 GB at full
+retention). They hold personal data: the home directory must be on an
+encrypted disk of a machine only the operator uses; to put them elsewhere,
+set `ABASTEVO_BACKUP_LOCAL` in `~/.config/abastevo/pull-backup.env` (mode 600).
+`ABASTEVO_BACKUP_HOST` defaults to the `tupibg-vps` SSH alias, which must
+authenticate without an agent prompt (the timer runs unattended).
+
+Restore from a pulled copy exactly as from the VPS: `sha256sum --check
+SHA256SUMS` in its directory, then `pg_restore` into an isolated database.
+
 ## Credential scope
 
 - Database backup credentials read the database only (dump role);

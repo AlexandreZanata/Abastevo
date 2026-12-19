@@ -1,0 +1,13 @@
+[Unit]
+Description=Pull the Abastevo VPS backup every morning
+
+# The VPS takes its daily copy at 02:37 America/Cuiaba. Persistent= runs a
+# missed pull at the next start of the user's session.
+[Timer]
+OnCalendar=*-*-* 09:00
+Persistent=true
+RandomizedDelaySec=10min
+Unit=abastevo-pull-backup.service
+
+[Install]
+WantedBy=timers.target

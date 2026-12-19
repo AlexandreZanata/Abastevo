@@ -99,8 +99,8 @@ On the staging host (namespace `abastevo-temp`) the CronJob
 runs `/ops monitoring eval --state /state/alerts-ledger.json` every
 5 minutes from a pinned API image. Recipient: the owner's private ntfy
 topic, pushed to the ntfy phone app; its URL exists only in the Secret.
-`backup_stale` is off there: the host has no daily backup, only the deploy
-agent's pre-release dumps (see [gaps](#known-gaps)).
+`backup_stale` stays off in this evaluator: the pod cannot see the host's
+daily copies, so the host check below watches them.
 
 | Piece | Where |
 |---|---|
@@ -195,15 +195,24 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
 - Re-running `ack-dead` on an acknowledged death is a no-op (`already
   acknowledged`); a job that is not dead is reported and fails the command.
 
-## Known gaps
+## Host check (staging)
 
-- `backup_stale` needs a daily backup manifest; staging has only the
-  deploy agent's pre-release dumps, so the rule stays off there.
+The evaluator sees only the database. On the same host,
+[`abastevo-host-check.timer`](../../infra/deploy/agent/README.md#host-check)
+checks every 10 minutes what lives outside it: online `discard` on `/`,
+`fstrim.timer`, enabled timers that will never fire again, failed `abastevo-*`/`k3s*`
+units, UID 1000 for the monthly updater, available RAM, I/O pressure, free
+disk, the freshness of the registry, monitoring and daily backup CronJobs,
+the newest verified daily backup and the last off-host pull. It pushes to the same ntfy topic, so it also
+notices when this evaluator stops (`monitoring_stale`).
+
+## Known gaps
 - `enterprise-portal-refresh` jobs that lose the refresh lock
   (`ErrRefreshBusy`) still end dead; each pages. Acknowledge one after the
   next scheduled refresh succeeded.
-- Nothing watches the evaluator itself: if k3s or the CronJob stops, no
-  notice arrives.
+- The evaluator and the host check watch each other only on the same host:
+  if the whole VPS is down, no notice arrives. An external uptime check of
+  `https://api.abastevo.com.br/health/ready` would close that.
 
 ## Label leak response
 
