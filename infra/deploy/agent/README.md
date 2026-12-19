@@ -158,7 +158,7 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 |---|---|---|
 | `root_discard` | critical | `/` is mounted, or listed in `/etc/fstab`, with online `discard` |
 | `fstrim_off` | warning | `fstrim.timer` is not enabled and active |
-| `timer_stalled` | critical | an enabled `abastevo-*.timer` is inactive or has no next run |
+| `timer_stalled` | critical | an enabled `abastevo-*.timer` is inactive or `elapsed` (will never fire again); `running` while its service runs is healthy |
 | `units_failed` | critical | an `abastevo-*` or `k3s*` unit is failed |
 | `sync_user_missing` | critical | `abastevo-rfb-refresh.service` is installed and UID 1000 is missing |
 | `memory_low` | warning | available RAM below 15% |
