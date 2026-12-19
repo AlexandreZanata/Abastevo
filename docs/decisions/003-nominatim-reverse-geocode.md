@@ -23,10 +23,11 @@ Use the **public Nominatim reverse geocode API** at `nominatim.openstreetmap.org
 
 1. **Custom `User-Agent`** identifying app name and version (contact email in UA string).
 2. **Rate limit:** max 1 request per second; single-threaded client.
-3. **Cache:** persist successful `(lat, lon)` rounded to 3 decimal places → `ReverseGeocodeResult` in local DataStore.
-4. **Scope:** only user-triggered onboarding flow — no background periodic geocoding.
-5. **Privacy:** do not persist raw GPS coordinates; only resolved municipality + state via UC-003.
-6. **Attribution:** display OSM/Nominatim attribution on location prompt and in settings.
+3. **Approximate position only:** the request carries the coordinates snapped to a 0.02° grid (`NominatimCoordinateGrid`), never the device fix. The point moves by at most 0.01° on each axis (about 1.1 km) and each cell covers at least 3 km² anywhere in Brazil, so Nominatim only learns an approximate location. A user within about 1.5 km of a municipal border can get the neighbouring city and corrects it in the manual picker.
+4. **Cache:** persist successful results keyed by that grid cell → `ReverseGeocodeResult` in local DataStore.
+5. **Scope:** only user-triggered onboarding flow — no background periodic geocoding.
+6. **Privacy:** do not persist raw GPS coordinates; only resolved municipality + state via UC-003.
+7. **Attribution:** display OSM/Nominatim attribution on location prompt and in settings.
 
 Fallback: UC-003 manual picker on any failure.
 
