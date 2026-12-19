@@ -216,8 +216,11 @@ variables (repository variables in CI). Without them it ships no ad offer.
    ID `ca-app-pub-…/…`: both are public and may live in repository variables.
 2. In the ad unit, turn on **server-side verification** with the callback URL
    `https://abastevo.com.br/v1/premium/ad-rewards/verify` (the API host of
-   production) and use AdMob's "Verify URL" test. There is no SSV secret: the
-   signature uses Google's public keys.
+   production) and use AdMob's "Verify URL" test once step 4 is live: until
+   the server has the ad unit ID the callback answers `503`. There is no SSV
+   secret: the signature uses Google's public keys. The edge (Cloudflare)
+   refuses some automated agents; if the test gets `403` or a challenge page,
+   let that path through the WAF for AdMob's requests.
 3. In AdMob → Privacy & messaging, publish the consent message (GDPR and US
    state regulations) for the app, so UMP has a form where the law needs one.
 4. Set `ANPFUEL_ADS_REWARDED_AD_UNIT` on the VPS (Secret `abastevo-temp-secrets`)
