@@ -15,7 +15,7 @@ Server side: [Push delivery](../operations/push-delivery.md).
   When notifications stop, it unsubscribes, deletes the token and turns
   auto-init off again. The join time lives in SharedPreferences, which OS
   backup excludes.
-- `AnpWeekMessagingService` reads the data message. A valid notice for a week
+- `AnpWeekMessagingService` hands the data message to `WeekNoticeReceiver`. A valid notice for a week
   newer than the local alert baseline schedules the automatic sync after a
   random 0–30 minute wait, with the same network rule as the daily sync. The
   import then runs the B-BR-NOTIF-05 evaluation, which posts the alert.

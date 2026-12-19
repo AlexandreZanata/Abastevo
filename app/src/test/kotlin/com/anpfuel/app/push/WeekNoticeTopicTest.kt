@@ -1,6 +1,8 @@
 package com.anpfuel.app.push
 
 import java.io.IOException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -14,7 +16,8 @@ class WeekNoticeTopicTest {
         var joins = 0
         var leaves = 0
         var failure: Exception? = null
-        override suspend fun join() { failure?.let { throw it }; joins++ }
+        var joinDelayMillis = 0L
+        override suspend fun join() { failure?.let { throw it }; delay(joinDelayMillis); joins++ }
         override suspend fun leave() { failure?.let { throw it }; leaves++ }
     }
 
@@ -96,5 +99,23 @@ class WeekNoticeTopicTest {
         topic.tokenChanged()
         assertEquals(1, client.leaves)
         assertNull(state.value)
+    }
+
+    @Test
+    fun `checks at the same time join once`() = runTest {
+        val topic = topic()
+        client.joinDelayMillis = 1_000
+        repeat(5) { launch { topic.reconcile() } }
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, client.joins)
+    }
+
+    @Test
+    fun `wanted follows the notification permission`() {
+        val topic = topic()
+        assertTrue(topic.wanted())
+        canPost = false
+        assertFalse(topic.wanted())
+        assertFalse(topic(configured = false).wanted())
     }
 }

@@ -2,7 +2,11 @@ package fcm
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -101,5 +105,73 @@ func TestSendToTopicRefusesInvalidMessagesBeforeSending(t *testing.T) {
 		if err := client(server, "synthetic-token").SendToTopic(context.Background(), m); !errors.Is(err, ErrInvalid) {
 			t.Errorf("case %d: err = %v", i, err)
 		}
+	}
+}
+
+func syntheticKey(t *testing.T, project string) []byte {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, _ := x509.MarshalPKCS8PrivateKey(key)
+	raw, _ := json.Marshal(map[string]string{
+		"type": "service_account", "project_id": project,
+		"client_email":   "push@synthetic-project.iam.gserviceaccount.com",
+		"private_key_id": "synthetic-key-id",
+		"private_key":    string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})),
+	})
+	return raw
+}
+
+func TestNewClientSendsToTheKeysProject(t *testing.T) {
+	c, err := NewClient(syntheticKey(t, "abastevo-push"), 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Project != "abastevo-push" || c.Endpoint != endpointFormat || c.Tokens == nil || c.HTTP == nil {
+		t.Fatalf("client = %+v", c)
+	}
+	if c.HTTP.CheckRedirect == nil || c.HTTP.Timeout <= 0 {
+		t.Error("the sender must refuse redirects and bound each call")
+	}
+}
+
+func TestNewClientRefusesKeysItCannotSendWith(t *testing.T) {
+	for name, key := range map[string][]byte{
+		"no project":  syntheticKey(t, ""),
+		"bad project": syntheticKey(t, "Not A Project"),
+		"not json":    []byte("not json"),
+		"empty":       nil,
+	} {
+		if _, err := NewClient(key, 5*time.Second); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestSendToTopicLeavesOptionalAndroidFieldsOut(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Message map[string]json.RawMessage `json:"message"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if got := string(body.Message["android"]); got != `{"ttl":"90s"}` {
+			t.Errorf("android = %s", got)
+		}
+	}))
+	defer server.Close()
+	m := TopicMessage{Topic: "anp_week", Data: map[string]string{"kind": "anp_week"}, TTL: 90*time.Second + 400*time.Millisecond}
+	if err := client(server, "synthetic-token").SendToTopic(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSendToTopicTreatsATransportFailureAsRetryable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	c := client(server, "synthetic-token")
+	server.Close()
+	if err := c.SendToTopic(context.Background(), notice); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("err = %v", err)
 	}
 }
