@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B-BR-STORE-15: Premium offer where its benefit matters. -->
+    <string name="home_premium_offer_title">More than one vehicle?</string>
+    <string name="home_premium_offer_body">Your first vehicle is free. With Premium you can manage up to 3 vehicles on this device, each with its own fill-up cost.</string>
+    <string name="home_premium_offer_close">Not now</string>
+    <string name="premium_offer_try_free">Try 1 month free</string>
+</resources>

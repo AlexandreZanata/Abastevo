@@ -90,6 +90,8 @@ data class VehicleUiState(
     val deleteBlockedByShift: Boolean = false,
     val vehicleToDelete: DomainId? = null,
     val showPremiumRequired: Boolean = false,
+    /** B-BR-STORE-15: Play's price and free month for the second-vehicle notice. */
+    val premiumTeaser: com.anpfuel.app.ui.premium.PremiumTeaser? = null,
     val canAddVehicle: Boolean = true,
     val isSaving: Boolean = false,
     val showNotificationPermissionHint: Boolean = false,
@@ -107,6 +109,7 @@ class VehicleViewModel @Inject constructor(
     private val getVehicleAdmissionStatusUseCase: GetVehicleAdmissionStatusUseCase,
     private val notificationPermissionHandler: NotificationPermissionHandler,
     private val vehiclePhotoStore: VehiclePhotoStore,
+    private val loadPublicStorePlans: com.anpfuel.application.usecase.premium.LoadPublicStorePlansUseCase? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VehicleUiState())
@@ -183,7 +186,10 @@ class VehicleViewModel @Inject constructor(
             when (outcome) {
                 AdmissionOutcome.ACCEPT -> if (!_uiState.value.showForm) openNewVehicleForm()
                 AdmissionOutcome.CAPACITY_EXCEEDED -> _uiState.update { it.copy(canAddVehicle = false) }
-                else -> _uiState.update { it.copy(showPremiumRequired = !returning) }
+                else -> {
+                    _uiState.update { it.copy(showPremiumRequired = !returning) }
+                    if (!returning) loadPremiumTeaser()
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -207,6 +213,25 @@ class VehicleViewModel @Inject constructor(
                 error = null,
                 errorMessage = null,
             )
+        }
+    }
+
+    private var premiumTeaserJob: kotlinx.coroutines.Job? = null
+
+    /** Without a Play plan the notice keeps its text; a failure changes nothing. */
+    private fun loadPremiumTeaser() {
+        val plans = loadPublicStorePlans ?: return
+        if (_uiState.value.premiumTeaser != null || premiumTeaserJob?.isActive == true) return
+        premiumTeaserJob = viewModelScope.launch {
+            val teaser = try {
+                (plans() as? com.anpfuel.application.port.StoreQueryResult.Ok)?.value
+                    ?.let(com.anpfuel.app.ui.premium.PremiumTeaser::from)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            if (teaser != null) _uiState.update { it.copy(premiumTeaser = teaser) }
         }
     }
 
@@ -583,6 +608,7 @@ class VehicleViewModel @Inject constructor(
                     error.outcome == AdmissionOutcome.PREMIUM_REQUIRED
                 ) {
                     _uiState.update { it.copy(isSaving = false, showPremiumRequired = true) }
+                    loadPremiumTeaser()
                     return@onFailure
                 }
                 val appError = if (error is DomainException &&

@@ -14,6 +14,8 @@ backend/internal/platform/apicontract
 backend/internal/platform/database
 backend/internal/platform/migrate
 backend/internal/platform/anpfixture
+backend/internal/platform/googleauth
+backend/internal/platform/fcm
 backend/internal/modules/kernel
 backend/internal/modules/orgvalue/domain
 backend/internal/modules/orgtime/domain

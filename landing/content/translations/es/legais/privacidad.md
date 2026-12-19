@@ -57,6 +57,8 @@ Los nombres, CNPJ, domicilios y coordenadas de las estaciones pueden proceder de
 
 **Notificaciones.** Sirven para los avisos elegidos y las actividades en curso, como la navegación. Puedes cambiar los permisos en la configuración del dispositivo. Algunas funciones dejan de operar si rechazas un permiso necesario. La consulta pública y la selección manual de ciudad siguen disponibles.
 
+**Aviso de nueva semana de la ANP.** En la aplicación de Play Store, mientras las notificaciones estén permitidas, el dispositivo se une a un canal de Firebase Cloud Messaging (Google) que solo informa que salió una nueva semana de precios. La aplicación descarga entonces los precios y decide en el dispositivo si hay una alerta que mostrar. Para entregar el aviso, Google asigna al dispositivo un identificador de mensajería y un identificador de instalación de Firebase. Quedan entre el dispositivo y Google: Abastevo no los recibe ni los vincula a tu cuenta, ciudad o vehículo. Cuando las notificaciones dejan de estar permitidas, la aplicación sale del canal y borra el identificador de mensajería.
+
 ## 4. Fotos, OCR y entrenamiento de modelos
 
 Abastevo puede procesar una foto enviada como comprobación para extraer y verificar el precio y permitir la revisión por personas autorizadas. No fotografíes personas, matrículas, documentos ni otros datos innecesarios. Quitar metadatos EXIF, incluso el GPS incrustado, no elimina información que se vea en la imagen.
@@ -81,7 +83,7 @@ La base depende de la operación. Puedes consultar la finalidad y la base legal 
 ## 6. Quién puede recibir información
 
 - **Proveedores de infraestructura y seguridad.** Alojamiento, base de datos, almacenamiento y recuperación, con acceso restringido a la finalidad del servicio y protección conforme a la ley y esta política. Personal autorizado puede revisar los datos necesarios para atención, verificación y moderación.
-- **Google.** Los componentes de Android y Play Services y ML Kit pueden recibir los datos técnicos ya descritos. Si se usa la autenticación de Google, se limita a su finalidad específica.
+- **Google.** Los componentes de Android y Play Services y ML Kit pueden recibir los datos técnicos ya descritos. Firebase Cloud Messaging recibe los identificadores del aviso de nueva semana descritos en la sección 3. Si se usa la autenticación de Google, se limita a su finalidad específica.
 - **OpenStreetMap Foundation y Nominatim.** Coordenadas o direcciones consultadas y datos de conexión necesarios para geocodificar. Consulta [la política de la OpenStreetMap Foundation](https://osmfoundation.org/wiki/Privacy_Policy).
 - **Procesadores de pago.** Stripe para tarjeta y Asaas para Pix, cuando se ofrezcan, reciben lo necesario para contratar y prevenir fraudes. Consulta las políticas de [Stripe](https://stripe.com/br/privacy) y [Asaas](https://central.ajuda.asaas.com/hc/pt-br/articles/32098003163035-Pol%C3%ADtica-de-Privacidade). Esto no activa cobros ni significa que todos los medios estén disponibles en tu versión.
 - **WhatsApp/Meta y otros destinos que elijas.** Al abrir un canal de atención o un enlace externo, su proveedor recibe los datos necesarios para el uso. Abrir esta página no inicia una conversación ni envía una solicitud. Consulta [la política de WhatsApp](https://www.whatsapp.com/legal/privacy-policy).

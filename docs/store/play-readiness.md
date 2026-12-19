@@ -53,7 +53,7 @@ APPLE_APP_STORE_ASSETS.md.
 | 2.7 | Foreground service types must be declared with description, impact and a video [S14] | **TO CONFIRM** (Console) | Three `foregroundServiceType="location"` services, all user-started with a visible notification and a stop action: `GuidanceService` (turn-by-turn navigation), `TripRecordingService` (record a trip), `DriverGpsService` (driver shift GPS, reachable from Veículos → Central do motorista even with enterprise disabled server-side). Record one short video per use case. |
 | 2.8 | Camera | **VALID** | Used only when the user photographs a price board; OCR runs on-device (ML Kit). No Play declaration; uploaded photos go in Data safety. |
 | 2.9 | Photo and video permissions policy [S11] | **VALID** | No `READ_MEDIA_*`; the vehicle photo uses the system Photo Picker and stays on the device. |
-| 2.10 | Notifications | **VALID** | `POST_NOTIFICATIONS` requested when the user enables a price-drop alert; alerts are local (WorkManager); no push/FCM. |
+| 2.10 | Notifications | **VALID** | `POST_NOTIFICATIONS` requested when the user enables a price-drop alert; alerts are decided locally (WorkManager). The Play build may join the FCM topic `anp_week` while notifications are allowed; the data message only schedules the import (B-BR-NOTIF-07, ADR-029). |
 | 2.11 | Exact alarms | **VALID** | Not used. |
 | 2.12 | Ads declaration [S20] | **VALID** | No ads SDK, no house ads → declare **No ads**. |
 | 2.13 | In-app purchases / payments policy | **VALID** (TO CONFIRM before any sale) | No Play Billing and no in-app checkout in the app; the premium screen only shows status. The backend has Stripe/Asaas checkout code: enabling any in-app sale of digital features first needs a Play Payments policy decision. |
@@ -107,6 +107,7 @@ Independent security review: **no**.
 | Financial info — other | Yes, only if private sync is enabled | No | Optional (default off) | App functionality | Private fuel/expense log sync (`LedgerSyncFlagStore` default off). |
 | App activity — app interactions | Yes | No | Optional | App functionality, fraud prevention | Votes, reports, confirmations. |
 | App info and performance — diagnostics; Device or other IDs | Yes (Google ML Kit / Play services SDK) | No | Required when OCR is used | Analytics/diagnostics by the SDK | Per the [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure); image content stays on the device. |
+| Device or other IDs — FCM token and Firebase installation ID | Yes, while notifications are allowed (Play build with Firebase values) | No | Optional (notification permission) | App functionality | Google processes them to deliver the new-week notice; the Abastevo server never receives them ([push delivery](../operations/push-delivery.md)). |
 
 Not collected: contacts, SMS, call logs, calendar, audio, health, web history,
 advertising ID, payment card data (no in-app sale is enabled).

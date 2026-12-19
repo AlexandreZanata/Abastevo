@@ -140,7 +140,9 @@ fun HomeScreen(
             if (asksLocation) requestLocationPermission() else viewModel.followDeviceCity(locale)
             viewModel.refreshAlertOffer()
             val offersAlert = viewModel.uiState.value.alertOfferDue && canAskForAlerts
-            if (viewModel.claimReviewMoment(anotherQuestion = asksLocation || offersAlert) && PlayReviewRequest.isAvailable) {
+            if (!offersAlert) viewModel.refreshPremiumOffer()
+            val anotherQuestion = asksLocation || offersAlert || viewModel.premiumOfferPending()
+            if (viewModel.claimReviewMoment(anotherQuestion = anotherQuestion) && PlayReviewRequest.isAvailable) {
                 PlayReviewRequest.launch(context, onRequested = viewModel::onReviewRequested)
             }
         }
@@ -184,6 +186,7 @@ fun HomeScreen(
         canAskForAlerts = alertPermission.canAsk,
         onEnableAlerts = alertPermission.ask,
         onCloseAlertOffer = viewModel::closeAlertOffer,
+        onClosePremiumOffer = viewModel::closePremiumOffer,
         onAlertNoticeShown = viewModel::onAlertNoticeShown,
         onPriceSourceChanged = { viewModel.selectPriceSource(it, locale) },
         onSyncNoticeShown = viewModel::onSyncNoticeShown,
@@ -211,6 +214,7 @@ internal fun HomeContent(
     canAskForAlerts: Boolean = false,
     onEnableAlerts: () -> Unit = {},
     onCloseAlertOffer: () -> Unit = {},
+    onClosePremiumOffer: () -> Unit = {},
     onAlertNoticeShown: () -> Unit = {},
     onPriceSourceChanged: (HomePriceSource) -> Unit = {},
     onSyncNoticeShown: () -> Unit = {},
@@ -376,8 +380,18 @@ internal fun HomeContent(
                 uiState.alertOfferDue && canAskForAlerts && uiState.priceSource == HomePriceSource.ANP &&
                     !uiState.isLoading && uiState.error == null && uiState.prices.isNotEmpty()
             }
+            val premiumOffer = uiState.premiumOffer?.takeIf { !needsSurveySetup && uiState.hasVehicle }
             if (alertCity != null) {
                 HomeAlertOfferCard(savingsCityLabel(alertCity, null), onEnable = onEnableAlerts, onDismiss = onCloseAlertOffer)
+            } else if (premiumOffer != null) {
+                HomePremiumOfferCard(
+                    premiumOffer,
+                    onOpen = {
+                        onClosePremiumOffer()
+                        onNavigate(Routes.PREMIUM)
+                    },
+                    onDismiss = onClosePremiumOffer,
+                )
             } else if (uiState.showBenefits && !needsSurveySetup) {
                 HomeBenefits(onDismiss = onDismissBenefits)
             }

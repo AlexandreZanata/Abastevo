@@ -1163,11 +1163,16 @@ func run() error {
 		handlers[handler.Kind()] = handler
 		nativeKinds = append(nativeKinds, handler.Kind())
 	}
+	weekNotice, weekNoticeSchedule := weekNoticeSetup(cfg, raw, logger)
+	if weekNotice != nil {
+		handlers[weekNotice.Kind()] = weekNotice
+	}
 	dispatchers, err := workerDispatchers(queue, handlers, nativeKinds...)
 	if err != nil {
 		return err
 	}
 	scheduler := jobs.NewScheduler(raw, []jobs.Schedule{
+		weekNoticeSchedule,
 		{
 			Name: "anp-discovery-daily", Kind: "anp-discovery", Version: 1,
 			Interval: 24 * time.Hour, Enabled: cfg.ANPDiscoveryEnabled, Reason: "disabled by configuration",

@@ -11,9 +11,11 @@ their data:
   (a fuel got cheaper in your city after a new ANP week, a tracked vehicle
   price dropped, a new ANP week arrived). They are never sent to the server.
 
-Push delivery through a provider (OneSignal, see
-[notification content](notification-content.md)) stays future work; this
-contract does not need any push SDK.
+Push goes from our server through Firebase Cloud Messaging
+([ADR-029](../decisions/029-push-delivery-from-the-vps-through-fcm.md)). Its
+first use only wakes the device for a new ANP week (B-BR-NOTIF-07). The
+alert itself is still created locally. Account push remains future work
+([notification content](notification-content.md)).
 
 ## B-BR-NOTIF-01 Notifications screen
 
@@ -133,7 +135,37 @@ contract does not need any push SDK.
   unanswered on three days with a station visit; the inbox keeps the same
   choice.
 - It takes the place of the three benefit shortcuts while it shows, so
-  Explorar never grows by a card.
+  Explorar never grows by a card. The Premium offer of B-BR-STORE-15 uses the
+  same place and waits while this offer shows.
+
+## B-BR-NOTIF-07 New ANP week notice
+
+- Every 15 minutes the worker compares the latest current published ANP
+  survey week with the last week it recorded. A week whose end date is later
+  sends one FCM message to the topic `anp_week`. The message carries only the
+  kind `anp_week`, the version `1` and the survey start and end dates
+  (`YYYY-MM-DD`). It has high priority, collapses with the previous notice
+  and expires after 3 days.
+- Each week is recorded once and sent once. A send that fails is retried by
+  the next check. A send Google accepted but that was not recorded may repeat
+  once, and the device ignores a week it already has. A republished or older
+  week sends nothing. The first check records the current week without
+  sending. A week that ended more than 14 days before today's Brasília date
+  is recorded as skipped.
+  Without a configured server key the check does not run.
+- Only a Play build with Firebase client settings joins the topic. It joins
+  while Android lets the app post notifications, which is what turns the
+  local alerts of B-BR-NOTIF-05 on. It leaves the topic and deletes its
+  token when that stops. The app rechecks at every start and whenever it
+  returns to the foreground, and joins again every 7 days in case Google
+  replaced its token. No token, city, fuel or account is sent to our server.
+- A valid notice schedules the normal weekly import after a random wait of
+  up to 30 minutes, under the network rule of the daily sync (Wi-Fi only when
+  the driver chose it). The wait spreads the downloads. A malformed notice, an unknown kind or a week the device
+  already has does nothing. The import then runs the local evaluation of
+  B-BR-NOTIF-05, so the alert, its text, the inbox and the one-per-city-and-week
+  limit stay exactly as they are. The periodic sync keeps working without
+  push.
 
 ## B-BR-REVIEW-01 Google Play rating request
 
@@ -143,8 +175,8 @@ contract does not need any push SDK.
 - The app asks Google at most once every 120 days. Google decides whether the
   card appears and does not tell the app; the app never shows a message, a
   question, a button or a reward around it, and a failure stays silent.
-- It never competes with another question: skip it while the alert offer or a
-  location request is pending.
+- It never competes with another question: skip it while the alert offer, the
+  Premium offer (B-BR-STORE-15) or a location request is pending.
 - Visit days and the last request stay on the device and are never sent.
 
 Code: backend module `notifications` (`backend/internal/modules/notifications`),
