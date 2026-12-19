@@ -24,8 +24,11 @@ public web page with the station or city prices and the Google Play button.
   known, then the link. It carries no price: prices change, and the page shows
   each price with its source and date.
 - **B-BR-SHARE-03 — App Links.** `/.well-known/assetlinks.json` grants
-  `delegate_permission/common.handle_all_urls` to `com.abastevo` (Play app
-  signing certificate) and `com.anpfuel.app` (staging release certificate).
+  `delegate_permission/common.handle_all_urls` to `com.abastevo` (every Play
+  app signing certificate of its lineage: the current key, its post-quantum
+  companion and the key from before the 2026-11-17 upgrade, which older
+  Android versions still see) and `com.anpfuel.app` (staging release
+  certificate).
   The app declares a verified `https` filter for `abastevo.com.br/postos/`.
   An opened station link shows the app's station page, after the first-open
   terms gate; an identifier the station page does not accept shows its
