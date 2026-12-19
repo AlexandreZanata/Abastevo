@@ -202,8 +202,8 @@ The evaluator sees only the database. On the same host,
 checks every 10 minutes what lives outside it: online `discard` on `/`,
 `fstrim.timer`, enabled timers that will never fire again, failed `abastevo-*`/`k3s*`
 units, UID 1000 for the monthly updater, available RAM, I/O pressure, free
-disk, the freshness of the registry, monitoring and daily backup CronJobs, and
-the newest verified daily backup. It pushes to the same ntfy topic, so it also
+disk, the freshness of the registry, monitoring and daily backup CronJobs,
+the newest verified daily backup and the last off-host pull. It pushes to the same ntfy topic, so it also
 notices when this evaluator stops (`monitoring_stale`).
 
 ## Known gaps

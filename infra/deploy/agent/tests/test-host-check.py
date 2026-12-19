@@ -227,6 +227,19 @@ class Rules(Base):
         self.assertEqual(rules["backup_stale"]["key"], "missing")
         self.assertNotIn("check_failed", rules)
 
+    def test_off_host_pull_age_pages_only_once_set_up(self):
+        self.assertNotIn("offsite_stale", self.rules())  # no marker: not set up
+        marker = self.backups / ".offsite-pulled"
+        marker.write_text("")
+        moment = (NOW - timedelta(hours=20)).timestamp()
+        os.utime(marker, (moment, moment))
+        self.assertNotIn("offsite_stale", self.rules())
+        moment = (NOW - timedelta(hours=80)).timestamp()
+        os.utime(marker, (moment, moment))
+        finding = self.rules()["offsite_stale"]
+        self.assertEqual((finding["severity"], finding["key"]), ("warning", "stale"))
+        self.assertIn("80.0 h", finding["detail"])
+
     def test_a_check_that_cannot_run_is_reported_and_others_still_run(self):
         self.host.kubectl_code = 1
         self.write("proc/mounts", "/dev/sda1 / ext4 rw,discard 0 0\n")

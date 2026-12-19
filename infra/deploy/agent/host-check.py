@@ -52,6 +52,7 @@ class Settings:
         self.backup_max_hours = env_number("HOST_CHECK_BACKUP_MAX_AGE_HOURS", 26)
         self.registry_max_hours = env_number("HOST_CHECK_REGISTRY_MAX_AGE_HOURS", 30)
         self.monitoring_max_minutes = env_number("HOST_CHECK_MONITORING_MAX_AGE_MINUTES", 20)
+        self.offsite_max_hours = env_number("HOST_CHECK_OFFSITE_MAX_AGE_HOURS", 72)
         self.repeat_hours = env_number("HOST_CHECK_REPEAT_HOURS", 4)
 
 
@@ -252,6 +253,15 @@ class Checker:
         elif hours_since(self.now, newest) > self.s.backup_max_hours:
             self.add("backup_stale", "critical", "stale",
                      f"newest verified daily backup is {hours_since(self.now, newest):.1f} h old")
+        # An operator machine touches this marker after each verified pull
+        # (infra/deploy/offsite-backup); without it, no off-host copy is set up.
+        marker = self.s.backup_dir / ".offsite-pulled"
+        if marker.is_file():
+            pulled = datetime.fromtimestamp(marker.stat().st_mtime, timezone.utc)
+            age = hours_since(self.now, pulled)
+            if age > self.s.offsite_max_hours:
+                self.add("offsite_stale", "warning", "stale",
+                         f"last verified off-host pull was {age:.1f} h ago")
 
 
 def ntfy_sender(settings):
