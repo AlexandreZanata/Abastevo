@@ -4,7 +4,8 @@ After=network-online.target k3s.service
 Wants=network-online.target
 
 # Runs as root: it reads the k3s admin kubeconfig, the root-only daily backup
-# directory and the ntfy topic file. It only reads; its one write is its ledger.
+# directory, the ntfy topic file and the evaluator's ledger (owned by 65532,
+# hence CAP_DAC_READ_SEARCH). It only reads; its one write is its own ledger.
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 /usr/local/lib/abastevo-deploy-agent/host-check.py
@@ -16,7 +17,7 @@ ReadWritePaths=/var/lib/abastevo-host-check
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
-CapabilityBoundingSet=
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes

@@ -44,6 +44,8 @@ class Settings:
         self.kubectl = os.environ.get("HOST_CHECK_KUBECTL", "k3s kubectl").split()
         self.namespace = os.environ.get("HOST_CHECK_NAMESPACE", "abastevo-temp")
         self.backup_dir = Path(os.environ.get("HOST_CHECK_BACKUP_DIR", "/opt/abastevo-temp/backups/daily"))
+        self.monitoring_ledger = Path(os.environ.get("HOST_CHECK_MONITORING_LEDGER",
+                                                     "/var/lib/abastevo-monitoring/alerts-ledger.json"))
         self.min_free_gib = env_number("HOST_CHECK_MIN_FREE_GIB", 60)
         self.min_available_pct = env_number("HOST_CHECK_MIN_AVAILABLE_PCT", 15)
         self.max_io_full = env_number("HOST_CHECK_MAX_IO_FULL_AVG300", 10)
@@ -206,12 +208,20 @@ class Checker:
         jobs = {item["metadata"]["name"]: item for item in json.loads(out)["items"]}
         self.cronjob_age(jobs, "abastevo-registry-sync", "registry_sync_stale", "warning",
                          self.s.registry_max_hours, "h")
+        # The evaluator exits 1 while any alert fires, so its CronJob may never
+        # record a success; each completed evaluation rewrites its ledger.
+        try:
+            evaluated = datetime.fromtimestamp(self.s.monitoring_ledger.stat().st_mtime, timezone.utc)
+        except FileNotFoundError:
+            evaluated = None
         self.cronjob_age(jobs, "abastevo-monitoring", "monitoring_stale", "critical",
-                         self.s.monitoring_max_minutes / 60, "min")
+                         self.s.monitoring_max_minutes / 60, "min",
+                         last=evaluated, what="last completed evaluation", never="never completed")
         self.cronjob_age(jobs, "abastevo-daily-backup", "backup_job_stale", "critical",
                          self.s.backup_max_hours, "h")
 
-    def cronjob_age(self, jobs, name, rule, severity, limit_hours, unit):
+    def cronjob_age(self, jobs, name, rule, severity, limit_hours, unit,
+                    last=None, what="last success", never="never succeeded"):
         job = jobs.get(name)
         if job is None:
             self.add(rule, severity, "missing", f"CronJob {name} is missing")
@@ -219,12 +229,13 @@ class Checker:
         if job["spec"].get("suspend"):
             self.add(rule, severity, "suspended", f"CronJob {name} is suspended")
             return
-        status = job.get("status", {})
-        since = status.get("lastSuccessfulTime") or job["metadata"]["creationTimestamp"]
-        age = hours_since(self.now, parse_time(since))
+        if last is None and job.get("status", {}).get("lastSuccessfulTime"):
+            last = parse_time(job["status"]["lastSuccessfulTime"])
+        since = last or parse_time(job["metadata"]["creationTimestamp"])
+        age = hours_since(self.now, since)
         if age > limit_hours:
             shown = f"{age:.1f} h" if unit == "h" else f"{age * 60:.0f} min"
-            label = "last success" if status.get("lastSuccessfulTime") else "created, never succeeded,"
+            label = what if last else f"created, {never},"
             self.add(rule, severity, "stale", f"CronJob {name} {label} {shown} ago")
 
     def backup(self):

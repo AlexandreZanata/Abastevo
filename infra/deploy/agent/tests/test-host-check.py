@@ -43,7 +43,7 @@ class FakeHost:
         self.fstrim = "UnitFileState=enabled\nActiveState=active\n"
         self.getent = 0
         self.cronjobs = [cronjob("abastevo-registry-sync", timedelta(hours=3)),
-                         cronjob("abastevo-monitoring", timedelta(minutes=4)),
+                         cronjob("abastevo-monitoring"),  # exits 1 while an alert fires: never "successful"
                          cronjob("abastevo-daily-backup", timedelta(hours=10))]
         self.kubectl_code = 0
         self.calls = []
@@ -82,11 +82,13 @@ class Base(unittest.TestCase):
         self.backups.mkdir()
         self.add_backup(timedelta(hours=10))
         self.topic = self.write("topic", "abastevo-fixture-topic\n")
+        self.ledger = self.write("alerts-ledger.json", "{}\n")
+        self.touch_ledger(timedelta(minutes=4))
         self.env = mock.patch.dict(os.environ, {
             "HOST_CHECK_PROC": str(self.tmp / "proc"), "HOST_CHECK_FSTAB": str(self.tmp / "fstab"),
             "HOST_CHECK_ROOT": str(self.tmp), "HOST_CHECK_STATE": str(self.tmp / "state" / "ledger.json"),
             "HOST_CHECK_TOPIC_FILE": str(self.topic), "HOST_CHECK_BACKUP_DIR": str(self.backups),
-            "HOST_CHECK_MIN_FREE_GIB": "0"})
+            "HOST_CHECK_MONITORING_LEDGER": str(self.ledger), "HOST_CHECK_MIN_FREE_GIB": "0"})
         self.env.start()
         self.addCleanup(self.env.stop)
         self.host = FakeHost()
@@ -95,6 +97,10 @@ class Base(unittest.TestCase):
         path = self.tmp / relative
         path.write_text(text)
         return path
+
+    def touch_ledger(self, age):
+        moment = (NOW - age).timestamp()
+        os.utime(self.ledger, (moment, moment))
 
     def add_backup(self, age, verified=True):
         directory = self.backups / ("daily-" + (NOW - age).strftime("%Y%m%dT%H%M%SZ"))
@@ -176,11 +182,23 @@ class Rules(Base):
         self.assertEqual(rules["monitoring_stale"]["severity"], "critical")
         self.assertEqual(rules["backup_job_stale"]["key"], "suspended")
 
+    def test_monitoring_freshness_is_its_ledger_not_job_success(self):
+        # The evaluator exits 1 whenever an alert fires, so its CronJob has no
+        # lastSuccessfulTime; every completed run rewrites the ledger.
+        self.assertNotIn("monitoring_stale", self.rules())
+        self.touch_ledger(timedelta(minutes=30))
+        finding = self.rules()["monitoring_stale"]
+        self.assertEqual(finding["key"], "stale")
+        self.assertIn("last completed evaluation 30 min ago", finding["detail"])
+
     def test_new_cronjob_gets_a_grace_period_then_fires(self):
+        self.ledger.unlink()
         self.host.cronjobs[1] = cronjob("abastevo-monitoring", created=timedelta(minutes=5))
         self.assertNotIn("monitoring_stale", self.rules())
         self.host.cronjobs[1] = cronjob("abastevo-monitoring", created=timedelta(minutes=30))
-        self.assertIn("never succeeded", self.rules()["monitoring_stale"]["detail"])
+        self.assertIn("never completed", self.rules()["monitoring_stale"]["detail"])
+        self.host.cronjobs[0] = cronjob("abastevo-registry-sync", created=timedelta(hours=40))
+        self.assertIn("never succeeded", self.rules()["registry_sync_stale"]["detail"])
 
     def test_backup_freshness_counts_only_verified_copies(self):
         for entry in self.backups.iterdir():
