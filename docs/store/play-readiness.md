@@ -108,7 +108,7 @@ declared ephemeral. Independent security review: **no**.
 | Personal info — user IDs | Yes | No | Yes | App functionality, account management, fraud prevention | Username, account ID, public name, session tokens. |
 | Financial info — purchase history | Yes | No | Yes | App functionality, account management | Play purchase token verified and restored by the server, bound to the account. |
 | Financial info — other | Yes | No | Yes | App functionality | Fuel and expense ledger sync (default off, consent per dataset); company fuelings and expenses for organization members. |
-| Photos | Yes | No | Yes | App functionality, fraud prevention | Price-board photo (EXIF removed, 24-hour window); public driver photo (EXIF removed); company receipt originals, kept byte-exact (EDR-291). The vehicle photo stays on the device. |
+| Photos | Yes | No | Yes | App functionality, fraud prevention | Price-board photo (EXIF removed, 24-hour window); public driver photo (EXIF removed); company receipt originals, image kept and metadata removed on the device (EDR-407). The vehicle photo stays on the device. |
 | Files and docs | Yes | No | Yes | App functionality | Signed PDF of a station claim. |
 | App activity — app interactions | Yes | No | Yes | App functionality, fraud prevention | Price contributions, votes, reports, blocks, training-consent choices. |
 | App activity — other user-generated content | Yes | No | Yes | App functionality | Forum, charging observations, quality reports, station corrections, the optional contributor profile. |

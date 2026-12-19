@@ -115,7 +115,7 @@ class TripViewModelTest {
 
     @Test fun `a photo save is forwarded only for the current gesture and works offline`(): Unit = runTest(dispatcher) {
         val model = model(); advanceUntilIdle(); clearMocks(flow, answers = false)
-        val bytes = ByteArray(32) { 7 }.also { it[0] = 0xff.toByte(); it[1] = 0xd8.toByte(); it[2] = 0xff.toByte(); it[30] = 0xff.toByte(); it[31] = 0xd9.toByte() }
+        val bytes = ByteArray(32) { 7 }.also { it[0] = 0xff.toByte(); it[1] = 0xd8.toByte(); it[2] = 0xff.toByte(); it[3] = 0xda.toByte(); it[4] = 0; it[5] = 2; it[30] = 0xff.toByte(); it[31] = 0xd9.toByte() }
         val original = (com.anpfuel.domain.enterprise.attachment.ReceiptIntake.inspect(bytes, com.anpfuel.domain.enterprise.attachment.ReceiptSource.CAMERA)
             as com.anpfuel.domain.enterprise.attachment.ReceiptInspection.Accepted).original
         val draft = com.anpfuel.application.enterprise.attachment.ReceiptDraft(original, com.anpfuel.domain.enterprise.attachment.LegibilityHint.NOT_CHECKED)
