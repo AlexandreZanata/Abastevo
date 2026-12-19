@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
@@ -82,7 +83,11 @@ internal fun HomePremiumOfferCard(offer: PremiumTeaser, onOpen: () -> Unit, onDi
                     fontWeight = FontWeight.SemiBold,
                 )
                 Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("home_premium_offer_open")) {
-                    Text(stringResource(premiumTeaserActionRes(offer)))
+                    Text(
+                        stringResource(premiumTeaserActionRes(offer)),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }
