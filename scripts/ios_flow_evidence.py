@@ -45,7 +45,7 @@ Home|ExploreTabViews HomeSavingsCard DriverEngagementViews|CitySavingsRule Detou
 LedgerEntries|LedgerViews|LedgerModels LedgerMath|Cadastro, edição e exclusão sem perder centavos
 LedgerSync|LedgerViews VehicleBackupSection|LedgerSync VehicleBackup DriverCloudVehicle|Duas contas e aparelhos, expiração, revogação e conflito
 LocationPicker|ExploreTabViews|PortableLocation LocationSignals|Cidade manual, localização negada e mudança de cidade
-Map|MapTabViews ActiveNavigationViews|MapSearch NavigationGuidance|MapKit, pino ativo, combustível, recarga, desvio e voz
+Map|MapTabViews ActiveNavigationViews NavigationCoordinator|MapSearch NavigationGuidance GuidanceRecovery SavedMapStore|MapKit, pino ativo, recarga, desvio, retomada e voz
 MapDownloads|OfflineNavigationViews|NavigationGuidance|Apple Maps com região baixada, em modo avião
 MasterExplore|ExploreQuestionsViews|ExploreQuestions|Dúvidas com e sem semana ou cidade disponível
 MonthlyIndicators|LedgerViews LedgerMonthlyExportViews|LedgerLocalAnalysis LedgerServerAnalysis|Mês local, CSV individual e consolidado com expiração

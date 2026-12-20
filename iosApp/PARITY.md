@@ -216,6 +216,12 @@ Android references: `TrainingConsentHttpClient`, `TrainingConsentViewModel`, `Tr
 
 Android references: `MapDiscoveryViewModel`, `SavedViewModel`, `GeoExchange`, `KmzReader`, `TripRecordingService`, `TrackRecordingPolicy`, `StrictXml`, `NativeRouteViewModel`, `GuidanceViewModel`, `GuidanceService`, `GuidancePolicy` and `LocalGuidanceVoice`. Acceptance needs station and Apple search, safe GPX, KML and KMZ import/export, a route with stops saved and reopened, a recording with the screen locked, a good driving fix, a deliberate deviation, GPS loss, permission denial, lock-screen voice and background updates, provider error and explicit end. Verify offline download and routing in Apple Maps on the physical device.
 
+### B-BR-MAP23-03 / BUC-MAP23 — Interrupted guidance on iOS
+
+After an explicit start and precise permission, retain only a personal planning request in the current saved-map owner and API origin. A protected local file, excluded from backups and exports, may contain an explicit manual origin, the remaining stops, destination and road choices. Never persist an automatic position, trace, preview geometry, session token or company destination. Drop a manual origin once a stop is passed or the driver has deviated and replanned.
+
+A cold launch may offer the request on Map. It must never restart location, speech or MapKit directions for that request. Let the driver discard it or explicitly reopen a preview and start guidance again. Recheck the current owner and origin on each action. End, arrival, lost permission, terms withdrawal, identity change, deletion and origin changes retire the request. Refuse malformed or foreign requests and surface storage failures. Check the cold start and dismissal on a simulator and actual process termination and lock-screen cleanup during an authorized drive.
+
 ## B-BR-IOS-CTB / BUC-IOS-CTB — Project contributors
 
 - Follow CTB-02–04, CTB-07–10, CTB-12 and CTB-14 in docs/product/admin-tiers.md and Android ContributorsScreen, ClaimScreen and ProfileEditScreen. Offer Profile and Community entry points to the anonymous project list. Keep the server order, opaque cursor, public role labels, month and verified GitHub login. Open only the server-provided HTTPS link matching its allowed platform and handle. No public account IDs or ranking effects.

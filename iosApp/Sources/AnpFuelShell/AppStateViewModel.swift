@@ -201,10 +201,10 @@ public final class AppStateViewModel: ObservableObject {
         self.acceptedTerms = record?.isCurrent(nowMillis: now) == true ? record : nil
         self.termsDocumentsChanged = record?.documentsChanged == true
         let continuousLocation = ActiveNavigationLocation()
-        self.navigation = NavigationCoordinator(location: continuousLocation)
         self.driverGPS = DriverGpsCoordinator(location: continuousLocation)
         let savedMapStore = SavedMapStore(directory: store.savedMapDirectory)
         self.savedMapStore = savedMapStore
+        self.navigation = NavigationCoordinator(location: continuousLocation, store: savedMapStore)
         self.tripRecording = TripRecordingCoordinator(location: continuousLocation, store: savedMapStore)
         self.municipalityCatalog = (try? MunicipalityCatalog(bundle: .main)) ?? .empty
         let loaded = store.load()
@@ -435,6 +435,7 @@ public final class AppStateViewModel: ObservableObject {
         activeSheet = nil
         selectedStation = nil
         navigation.stop()
+        navigation.refreshRecovery(in: nil)
         driverGPS.stop()
         navigationDestination = nil
         directoryRead?.cancel()
@@ -1752,6 +1753,7 @@ public final class AppStateViewModel: ObservableObject {
         presentedSavedMapScope = nil
         savedMapInventory = SavedMapInventory()
         savedMapMessage = nil
+        navigation.refreshRecovery(in: savedMapOwner)
         tripRecording.refresh(in: savedMapOwner)
         guard migrateSavedMapIfNeeded(), let scope = currentSavedMapScope else { return }
         do {

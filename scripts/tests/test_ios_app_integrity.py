@@ -595,7 +595,7 @@ class IosAppIntegrityTests(unittest.TestCase):
     def test_driver_gps_uses_shared_location_and_only_persists_aggregate(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
-        self.assertIn("NavigationCoordinator(location: continuousLocation)", state)
+        self.assertIn("NavigationCoordinator(location: continuousLocation, store: savedMapStore)", state)
         self.assertIn("DriverGpsCoordinator(location: continuousLocation)", state)
         # Logout and account deletion purge the departing owner; an origin switch every owner there.
         for function, call in (

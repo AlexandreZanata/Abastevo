@@ -269,7 +269,7 @@ public struct MapRootView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "android.map_filter_source"))
-                ActiveNavigationResumeButton(navigation: viewModel.navigation) {
+                ActiveNavigationResumeButton(navigation: viewModel.navigation, scope: viewModel.currentSavedMapScope) {
                     viewModel.navigationDestination = $0
                 }
                 if viewModel.tripRecording.isCollecting {

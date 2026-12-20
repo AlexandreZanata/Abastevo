@@ -165,6 +165,53 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
     }
 
+    /// Launch with a protected personal plan and then reopen without the seeding flags.
+    @MainActor
+    func testInterruptedGuidanceNeedsExplicitChoiceAndDiscardSurvivesRelaunch() throws {
+        let app = try launch(language: "pt-BR", prefix: "retomada", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData", "-AbastevoInterruptedDrive"])
+        let explore = app.buttons[text("android.detour_stations")].firstMatch
+        XCTAssertTrue(explore.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons[text("map.active.stop")].firstMatch.exists)
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
+        tabButton("map", in: app).tap()
+        let recovery = app.buttons["map.guidance.recovery"].firstMatch
+        XCTAssertTrue(recovery.waitForExistence(timeout: 30))
+        XCTAssertEqual(recovery.label, text("android.map23_resume"))
+        XCTAssertFalse(app.buttons[text("map.active.open")].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Destino de teste"].firstMatch.exists)
+        capture(app, "mapa")
+        recovery.tap()
+        let calculate = app.buttons[text("map.route.calculate")].firstMatch
+        let discard = app.buttons[text("android.map25_record_discard")].firstMatch
+        XCTAssertTrue(calculate.waitForExistence(timeout: 10))
+        XCTAssertTrue(discard.waitForExistence(timeout: 10))
+        capture(app, "escolha")
+        calculate.tap()
+        let target = app.staticTexts["Destino de teste"].firstMatch
+        XCTAssertTrue(app.buttons[text("android.action_back")].firstMatch.waitForExistence(timeout: 25))
+        XCTAssertTrue(target.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons[text("map.active.stop")].firstMatch.exists)
+        let stop = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Parada exemplo")).firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        capture(app, "previa")
+        back(in: app)
+        XCTAssertTrue(recovery.waitForExistence(timeout: 15))
+        recovery.tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 10))
+        discard.tap()
+        XCTAssertTrue(recovery.waitForNonExistence(timeout: 10))
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-AbastevoInterfaceTestData" || $0 == "-AbastevoInterruptedDrive" }
+        app.launch()
+        XCTAssertTrue(explore.waitForExistence(timeout: 30))
+        tabButton("map", in: app).tap()
+        XCTAssertTrue(app.buttons[text("android.map_search")].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(recovery.exists)
+        XCTAssertFalse(app.buttons[text("map.active.open")].firstMatch.exists)
+        capture(app, "descartada")
+    }
+
     @MainActor
     func testNativeMapOffersSeparateStationAndChargerPanels() throws {
         let app = try launch(language: "pt-BR", prefix: "mapa", textSize: "UICTContentSizeCategoryL",

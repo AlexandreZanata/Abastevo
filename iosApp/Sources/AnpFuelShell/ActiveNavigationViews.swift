@@ -192,6 +192,9 @@ struct ActiveNavigationSheetView: View {
             case .arrived: Text(String(localized: "android.map_route_arrived")).font(.titleMedium)
             }
         }
+        if coordinator.recoveryFailed, !shownDestination.staysInApp {
+            Text(String(localized: "map.active.recovery_failed")).foregroundStyle(.secondary)
+        }
         if coordinator.voiceFailed {
             Text(String(localized: "map.active.voice_unavailable"))
                 .foregroundStyle(.secondary)
@@ -251,8 +254,11 @@ struct ActiveNavigationSheetView: View {
                 Text(String(localized: "map.active.background_notice"))
                     .font(.bodySmall)
                     .foregroundStyle(.secondary)
-                Button(String(localized: "map.active.start")) { coordinator.start() }
-                    .buttonStyle(.abastevoWideFilled)
+                Button(String(localized: "map.active.start")) {
+                    if let scope = viewModel.currentSavedMapScope { coordinator.start(in: scope) }
+                }
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(viewModel.currentSavedMapScope == nil)
             }
         }
     }
@@ -387,7 +393,9 @@ struct ActiveNavigationSheetView: View {
 @MainActor
 struct ActiveNavigationResumeButton: View {
     @ObservedObject var navigation: NavigationCoordinator
+    let scope: SavedMapScope?
     let resume: (NavigationDestination) -> Void
+    @State private var deciding = false
 
     var body: some View {
         if navigation.hasSession, let destination = navigation.destination {
@@ -397,6 +405,31 @@ struct ActiveNavigationResumeButton: View {
                 Label(String(localized: "map.active.open"), systemImage: "location.north.line.fill")
             }
             .buttonStyle(.abastevoOutlined)
+        } else if let scope, navigation.recovery != nil || navigation.recoveryFailed {
+            Button { deciding = true } label: {
+                if navigation.recoveryFailed {
+                    Label(String(localized: "map.active.recovery_failed"), systemImage: "exclamationmark.triangle")
+                } else {
+                    Label(String(localized: "android.map23_resume"), systemImage: "arrow.clockwise.circle")
+                }
+            }
+            .buttonStyle(.abastevoOutlined)
+            .accessibilityIdentifier("map.guidance.recovery")
+            .confirmationDialog(
+                Text(navigation.recovery?.destination.label ?? String(localized: "map.active.recovery_failed")),
+                isPresented: $deciding, titleVisibility: .visible
+            ) {
+                if navigation.recovery != nil {
+                    Button(String(localized: "map.route.calculate")) {
+                        if let target = navigation.resumeDestination(in: scope) { resume(target) }
+                    }
+                }
+                Button(String(localized: "android.map25_record_discard"), role: .destructive) {
+                    navigation.discardRecovery(in: scope)
+                }
+                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            }
+            .onChange(of: scope) { _, _ in deciding = false }
         }
     }
 }
