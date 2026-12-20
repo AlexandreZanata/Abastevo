@@ -249,7 +249,7 @@ async function loadPublic() {
     }
   }
   if (!touched) fill(shared?.comparison ?? sample);
-  show('work', true);
+  fields.inert = false;
   if (payment) el('account').scrollIntoView();
 }
 

@@ -10,7 +10,9 @@ For the landing, use **Manrope** for headings, CTAs, navigation, cards, prices a
 emphasis (700/800 for headings and 700 for prices); use **Source Sans 3** for
 long text, descriptions, FAQ answers, legal copy and informational subtitles
 (400/500). This supersedes the system-only family row below. Self-host official
-variable WOFF2 Latin/Latin Extended subsets, with `font-display: swap`, system
+variable WOFF2 subsets. Preload the Latin faces with `font-display: optional`
+so a slow connection cannot shift an already visible page. Retain
+`font-display: swap` on the less common Latin Extended faces, system
 fallbacks, content-hash filenames and original SIL OFL 1.1 notices. Preserve the
 approved vector wordmark; this does not authorize changing mobile typography.
 Need/license/security provenance: `landing/static/assets/fonts/provenance.json`.
@@ -88,11 +90,11 @@ Public wording follows the class of each capability. Classes are checked against
 
 Frozen strings for the home page. Section order matches the [wireframes](#visual-contract). Brackets show the store state.
 
-**Title** (50 characters): `abastevo | Preços de combustíveis com a comunidade`
-**Meta description** (146 characters): `Projeto de código aberto para consultar preços de combustíveis com fonte e data visíveis, separando observações da comunidade e referências da ANP.`
+**Title** `Preços de combustíveis no Brasil por cidade | Abastevo`
+**Meta description** `Compare preços de gasolina, etanol e diesel no Brasil por cidade e posto, em reais por litro. Confira a data da pesquisa da ANP e os relatos da comunidade.`
 **H1 (owner-approved):** `Mais informação para quem vive na estrada.` The visible heading comes from `home.hero.title` in each locale dictionary. The page title metadata retains the descriptive fuel-price wording.
 **Language picker:** The shared header marks the current language and offers plain links to published translations, falling back to the corresponding locale home. Draft languages are omitted.
-**Lead:** `Encontre preços de combustíveis, veja dados da ANP e conte com a comunidade de motoristas.`
+**Lead:** `Compare gasolina, etanol e diesel na sua cidade. Veja a data da pesquisa da ANP e confira, em separado, os preços informados por motoristas.`
 **Android installation and guest search.** The shared home template places the
 app actions before a separate, account-free price search. The form keeps its
 native state picker, optional station query and localized search destination.

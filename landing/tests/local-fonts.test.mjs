@@ -25,6 +25,15 @@ test('emitted typography loads genuine local WOFF2 with licenses and no remote f
     assert.match(css, /font-family:\s*'Manrope'/);
     assert.match(css, /font-family:\s*'Source Sans 3'/);
     assert.match(css, /font-display:\s*swap/);
+    for (const name of ['manrope', 'source-sans-3']) {
+      const file = references.find(([, url]) => url.includes(name + '-latin-wght.'))[1];
+      const face = css.split('@font-face').find(block => block.includes(file));
+      assert.match(face, /font-display:\s*optional/);
+      for (const route of ['index.html', 'en/index.html', 'es/index.html', 'revendas/index.html']) {
+        const html = fs.readFileSync(path.join(outDir, route), 'utf8');
+        assert.ok(html.includes('<link rel="preload" as="font" type="font/woff2" href="' + file + '" crossorigin>'), route);
+      }
+    }
     assert.doesNotMatch(css, /https?:\/\/(?:fonts\.googleapis|fonts\.gstatic)/);
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });

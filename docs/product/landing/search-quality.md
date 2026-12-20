@@ -1,0 +1,9 @@
+# International search quality
+
+B-BR-SEO-61. Every public sitemap entry must resolve to one indexable page in the matching language. Check the actual exported documents for a descriptive title and description, mobile viewport, one main heading, self canonical, accessible images and reciprocal language alternatives. A translation set must point to its Portuguese original as the default. Preserve the existing policy for private routes, unlisted proposals, translated legal notices and incomplete translations. Private content must never be made public to satisfy an audit.
+
+B-BR-SEO-62. Public HTML must reach readers without an intermediary adding an external analytics script blocked by the origin policy. Preserve revalidation, transfer compression, static asset caching, and the script policy. Content visible on first paint must remain readable while local fonts and scripts load. A dealership example remains useful without JavaScript. Its controls cannot submit until interactive. A shared proposal must never identify example values as the seller's.
+
+B-BR-SEO-63. Keep the approved slogan in each language. Search snippets should explain where to find Brazilian prices, the survey date and currency per litre. State breakdowns must differ from municipal results. Preserve language and place when shortening a station name. Reserve space for a distinguishing address or public registry reference when stations would otherwise share a result.
+
+BUC-SEO-61. Audit the landing and portal maps at a fixed published revision, including their Portuguese, English and Spanish groups. Check both mobile and desktop in Lighthouse using the normal public URLs, report scores by category, resolve actionable failures and repeat. A lab result describes one test run. It cannot predict ranking, acquisition or field performance.

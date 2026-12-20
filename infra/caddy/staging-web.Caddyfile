@@ -45,6 +45,14 @@
 	@ordinarySecurity not path /empresas/*
 	# gzip only: zstd encoders hold large windows per concurrent response and
 	# OOM-killed a 128 MiB tier under load; the edge caches compressed bodies.
+	# Prevent intermediary script injection on public HTML. Apply after the
+	# origin encoder so visitors still receive compressed documents.
+	header {
+		Cache-Control "^public, max-age=(0|3600), must-revalidate$" "public, max-age=$1, must-revalidate, no-transform"
+		match {
+			header Content-Type text/html*
+		}
+	}
 	encode gzip
 
 	import security_headers

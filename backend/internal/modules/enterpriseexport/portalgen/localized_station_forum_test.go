@@ -27,6 +27,16 @@ func TestLocalizedStationPagesPreserveSurveyHistoryAndSourceFacts(t *testing.T) 
 					t.Errorf("%s is absent from %s", want, path)
 				}
 			}
+			head := parseHead(html)
+			if strings.Contains(head.Description, id) || !strings.Contains(head.Description, "Cuiabá") {
+				t.Errorf("Expected readable station metadata, got %q", head.Description)
+			}
+			for n, street := range map[int]string{2: "Rua A", 3: "Rua B"} {
+				result := parseHead(readPortal(t, out, check.prefix+seoID(n)+"/index.html"))
+				if !strings.Contains(result.Title, street) || !strings.Contains(result.Description, street) {
+					t.Errorf("Missing address in search result %q / %q", result.Title, result.Description)
+				}
+			}
 			for _, unwanted := range []string{"Histórico por pesquisa", "Identidade e endereço", "À vista", "latitude", "longitude"} {
 				if strings.Contains(html, unwanted) {
 					t.Errorf("%s is present in %s", unwanted, path)

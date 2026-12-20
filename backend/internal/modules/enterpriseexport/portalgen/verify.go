@@ -80,7 +80,9 @@ var (
 // root-relatively when the landing shares the portal origin. Any other
 // root-relative link must resolve to an artifact file.
 var LandingRoutes = map[string]bool{
-	"/assets/language-picker.0b779891.css": true, "/assets/language-picker.0a6803bb.js": true,
+	"/assets/fonts/manrope-latin-wght.a30ddcd3.woff2":       true,
+	"/assets/fonts/source-sans-3-latin-wght.19143dca.woff2": true,
+	"/assets/language-picker.0b779891.css":                  true, "/assets/language-picker.0a6803bb.js": true,
 	"/favicon.ico": true, "/assets/brand/favicon.svg": true, "/assets/brand/favicon-dark.svg": true,
 	"/": true, "/en/": true, "/es/": true, "/en/guides/": true, "/es/guias/": true, "/en/tools/": true, "/es/herramientas/": true,
 	"/en/about/": true, "/es/sobre/": true, "/en/editorial-policy/": true, "/es/politica-editorial/": true, "/como-usar/": true, "/guias/": true, "/privacidade/": true,

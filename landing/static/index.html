@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Abastevo | Preços de combustíveis com a comunidade</title>
-  <meta name="description" content="Consulte preços de combustíveis com fonte, data e condição à vista. ANP e comunidade em fontes separadas. Código com atribuição visível.">
+  <title>{{HOME_META:title}}</title>
+  <meta name="description" content="{{HOME_META:description}}">
   <link rel="canonical" href="{{CANONICAL_ORIGIN}}/">
 
   <!-- Open Graph / Facebook -->
@@ -12,8 +12,8 @@
   <meta property="og:site_name" content="abastevo">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:url" content="{{CANONICAL_ORIGIN}}/">
-  <meta property="og:title" content="abastevo | Preços de combustíveis com a comunidade">
-  <meta property="og:description" content="Consulte preços de combustíveis com fonte, data e condição à vista. ANP e comunidade em fontes separadas. Código com atribuição visível.">
+  <meta property="og:title" content="{{HOME_META:title}}">
+  <meta property="og:description" content="{{HOME_META:description}}">
   <meta property="og:image" content="{{CANONICAL_ORIGIN}}/assets/brand/og-image-v1.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -21,8 +21,8 @@
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="abastevo | Preços de combustíveis com a comunidade">
-  <meta name="twitter:description" content="Consulte preços de combustíveis com fonte, data e condição à vista. ANP e comunidade em fontes separadas. Código com atribuição visível.">
+  <meta name="twitter:title" content="{{HOME_META:title}}">
+  <meta name="twitter:description" content="{{HOME_META:description}}">
   <meta name="twitter:image" content="{{CANONICAL_ORIGIN}}/assets/brand/og-image-v1.png">
   <meta name="twitter:image:alt" content="abastevo — Preços de combustíveis com a comunidade">
 
@@ -42,7 +42,7 @@
         "@id": "{{CANONICAL_ORIGIN}}/#website",
         "name": "abastevo",
         "url": "{{CANONICAL_ORIGIN}}/",
-        "description": "Preços de combustíveis com fonte, data e condição à vista.",
+        "description": {{HOME_JSON:description}},
         "inLanguage": "pt-BR",
         "publisher": {
           "@id": "{{CANONICAL_ORIGIN}}/#organization"
@@ -70,7 +70,8 @@
         "@type": "WebPage",
         "@id": "{{CANONICAL_ORIGIN}}/#webpage",
         "url": "{{CANONICAL_ORIGIN}}/",
-        "name": "abastevo | Preços de combustíveis com a comunidade",
+        "name": {{HOME_JSON:title}},
+        "description": {{HOME_JSON:description}},
         "isPartOf": {
           "@id": "{{CANONICAL_ORIGIN}}/#website"
         },

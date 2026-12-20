@@ -51,7 +51,7 @@ func TestFuelByStatePageShowsOneFuelInOneState(t *testing.T) {
 		t.Fatal("the gasoline page of Mato Grosso was not generated")
 	}
 	head := parseHead(page)
-	if head.Title != "Preço da gasolina comum em Mato Grosso (MT) – ANP 17/10/2026" || head.Robots != robotsIndexable ||
+	if head.Title != "Preço da gasolina comum em Mato Grosso por cidade – 17/10/2026" || head.Robots != robotsIndexable ||
 		head.Canonical != seoSite+"/precos/gasolina-comum/mt/" {
 		t.Errorf("head = %+v", head)
 	}
@@ -60,7 +60,7 @@ func TestFuelByStatePageShowsOneFuelInOneState(t *testing.T) {
 		t.Errorf("description = %q", head.Description)
 	}
 	for _, want := range []string{
-		"<h1>Preço da gasolina comum em Mato Grosso (MT)</h1>",
+		"<h1>Preço da gasolina comum em Mato Grosso (MT) por cidade</h1>",
 		"em Mato Grosso, em R$ por litro. Não é preço ao vivo nem estatística oficial da ANP.",
 		`<a href="/precos/gasolina-comum/">Gasolina comum</a> · <span aria-current="page">Mato Grosso</span>`,
 		`href="/precos/gasolina-comum/sp/">Preço da gasolina comum em São Paulo</a>`,

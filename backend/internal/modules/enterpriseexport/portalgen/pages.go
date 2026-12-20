@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/analytics"
@@ -413,6 +414,16 @@ func (g *generator) stationDescription(entry stationEntry, items []observation, 
 	if street := stationStreet(entry.station); street != "" {
 		address = "Endereço: " + stationDisplayTitle(street) + "."
 	}
+	// Keep the date and disambiguator even for very long registered names.
+	if extra != "" {
+		tail := strings.TrimPrefix(lead, entry.name)
+		limit := descriptionMax - utf8.RuneCountInString(tail+" "+extra)
+		if limit > 1 && utf8.RuneCountInString(entry.name) > limit {
+			lead = truncateWords(entry.name, limit-1) + "…" + tail
+		} else if limit <= 1 {
+			return composeDescription(extra+" "+lead, prices, address)
+		}
+	}
 	return composeDescription(lead, extra, prices, address)
 }
 
@@ -459,7 +470,7 @@ func (g *generator) prepareStations(ordered []enterpriseexport.Station, prices m
 			return "CNPJ " + cnpjBR(e.station.CNPJ) + "."
 		},
 		func(e stationEntry) string {
-			return "CNPJ " + cnpjBR(e.station.CNPJ) + ", identificador " + e.station.StationID[:8] + "."
+			return "Identificador " + e.station.StationID[len(e.station.StationID)-12:] + "."
 		},
 	}
 	for _, extra := range extras {

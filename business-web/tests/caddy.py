@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the actual static web Caddyfile in an isolated loopback container."""
+import gzip
 import json
 import os
 from pathlib import Path
@@ -53,7 +54,7 @@ def run():
         association.parent.mkdir()
         association.write_text('{"applinks":{"details":[]}}')
         (tree / "revendas").mkdir()
-        (tree / "revendas/index.html").write_text("Comparison sentinel")
+        (tree / "revendas/index.html").write_text("Comparison sentinel" * 100)
         (tree / "404.html").write_text("Synthetic public 404 sentinel")
         (tree / "sitemap.xml").write_text("Synthetic landing sitemap sentinel")
         (tree / "admin/login").mkdir(parents=True)
@@ -135,6 +136,14 @@ def run():
                 code, headers, raw = request("/empresas/assets/fonts/" + licence.name)
                 assert code == 200 and raw == licence.read_bytes(), "Font licence notice not served"
                 assert headers["Cache-Control"] == "public, max-age=3600, must-revalidate", "Unhashed licence cached as immutable"
+            for public in ["/", "/revendas/", *landing_pages]:
+                code, headers, _ = request(public)
+                assert code == 200 and headers["Cache-Control"] == "public, max-age=3600, must-revalidate, no-transform", public
+                assert "script-src 'self';" in headers["Content-Security-Policy"]
+            status, headers, body = request("/revendas/", {"Accept-Encoding": "gzip"})
+            assert status == 200 and headers.get("Content-Encoding") == "gzip"
+            assert headers["Cache-Control"].endswith(", no-transform")
+            assert gzip.decompress(body) == b"Comparison sentinel" * 100
             assert request("/")[2] == b"Synthetic landing sentinel"
             code, headers, raw = request("/.well-known/apple-app-site-association")
             assert code == 200 and raw == association.read_bytes()
@@ -172,7 +181,7 @@ def run():
             for route in portal_pages:
                 code, headers, raw = request(route)
                 assert code == 200 and raw.decode() == f"Synthetic portal page for {route}", route
-                assert headers["Cache-Control"] == "public, max-age=0, must-revalidate", route
+                assert headers["Cache-Control"] == "public, max-age=0, must-revalidate, no-transform", route
             for route in landing_pages:
                 assert request(route)[:3:2] == (200, f"Synthetic landing page for {route}".encode()), route
             for route in ["/en/fuel-prices/missing/", "/es/precios/missing/", "/en/stations/", "/es/fiscalizacion/missing/", "/es/forum/", "/en/consultar/"]:
