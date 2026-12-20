@@ -488,3 +488,7 @@ Show the server-confirmed public name on rows and profiles. Older or null names 
 ### B-BR-NOTIF-06, B-BR-REVIEW-01, B-BR-STORE-14/15
 
 Count distinct local days with a visible station price, storing only local day counters and dismissals. Offer notification permission on visits one through three if undecided. On return to Explore, avoid stacking questions. Request a native rating only after at least two visit days and at least 120 days after the previous request. From day four, show a dismissible Premium offer only for a single vehicle when adding another needs Premium. Limit to three display days at least 30 days apart. Never use a server price or Play eligibility. The guest overview, Explore and second-vehicle notice may quote StoreKit prices for the public Apple catalog, with a month free only for eligible accounts. The purchase path always rechecks signed ownership and terms.
+
+### App privacy and release evidence
+
+Match the bundled manifest to the shipped iOS data paths and review the corresponding App Store Connect answers before distribution. Apply Apple's collection definition to retention and to third parties. Recheck the release archive, provider configuration, network traces and reviewer access before declaring readiness. The [store preparation notes](APP_STORE.md) distinguish device-only values and data retained by the service.

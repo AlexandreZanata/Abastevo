@@ -66,3 +66,5 @@ the expected JSON as HTTP 200 without redirects. Check device installation,
 Safari handoff from another domain, refusal of unrelated links, and the
 terms and city confirmation gates. Follow
 [Apple's Universal Links diagnostics](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links).
+
+[App Store preparation](APP_STORE.md) covers the listing, privacy categories, hardware checks and review access.

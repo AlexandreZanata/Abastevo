@@ -660,6 +660,18 @@ class IosAppIntegrityTests(unittest.TestCase):
             privacy = plistlib.load(fh)
         self.assertFalse(privacy["NSPrivacyTracking"])
         self.assertEqual(privacy["NSPrivacyTrackingDomains"], [])
+        collected = privacy["NSPrivacyCollectedDataTypes"]
+        names = {item["NSPrivacyCollectedDataType"] for item in collected}
+        self.assertEqual(len(names), len(collected))
+        self.assertEqual(names, {"NSPrivacyCollectedDataType" + field for field in [
+            "Name", "EmailAddress", "UserID", "DeviceID", "CoarseLocation", "PhotosorVideos",
+            "OtherUserContent", "CustomerSupport", "PurchaseHistory", "OtherFinancialInfo",
+        ]})
+        for item in collected:
+            self.assertIs(item["NSPrivacyCollectedDataTypeTracking"], False)
+            self.assertIs(item["NSPrivacyCollectedDataTypeLinked"], True)
+            self.assertEqual(item["NSPrivacyCollectedDataTypePurposes"],
+                             ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
         reasons = {entry["NSPrivacyAccessedAPIType"]: entry["NSPrivacyAccessedAPITypeReasons"] for entry in privacy["NSPrivacyAccessedAPITypes"]}
         self.assertEqual(reasons["NSPrivacyAccessedAPICategoryUserDefaults"], ["CA92.1"])
         self.assertEqual(reasons["NSPrivacyAccessedAPICategoryFileTimestamp"], ["C617.1"])
