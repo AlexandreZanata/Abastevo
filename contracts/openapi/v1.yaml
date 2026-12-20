@@ -47771,6 +47771,10 @@ components:
       required: [enabled, minutes_per_ad, daily_limit, credited_today, open_tickets,
         can_request, reason, earned_until, day_resets_at, ticket]
       properties:
+        ios_ad_unit:
+          description: Optional public iOS unit. Never present an ad unless this matches the iOS build.
+          type: string
+          pattern: '^ca-app-pub-[0-9]{16}/[0-9]{10}$'
         enabled:
           type: boolean
         minutes_per_ad:

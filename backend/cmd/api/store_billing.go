@@ -62,6 +62,7 @@ func rewardedAds(cfg config.RewardedAdsConfig, store *subscriptionadapters.Store
 	}
 	if cfg.Configured {
 		ads.AdUnit = cfg.AdUnit
+		ads.IOSAdUnit = cfg.IOSAdUnit
 		ads.Verifier = admob.Verifier{Keys: &admob.HTTPKeys{URL: cfg.KeysURL, Client: &http.Client{Timeout: 5 * time.Second}}}
 	}
 	return ads
