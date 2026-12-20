@@ -404,23 +404,7 @@ final class FirstLaunchUITests: XCTestCase {
 
     /// The company and signed-in pages with an invented account, company and records, to compare with the Android captures.
     @MainActor
-    func testCompanyPagesForVisualReview() throws {
-        continueAfterFailure = true
-        let app = try launch(
-            language: "pt-BR", prefix: "empresa", textSize: "UICTContentSizeCategoryL",
-            extra: ["-AbastevoInterfaceTestData", "-AbastevoInterfaceTestCompany"]
-        )
-        XCTAssertTrue(app.buttons[text("android.detour_stations")].waitForExistence(timeout: 30))
-        dismissSystemAlert()
-        openProfile(in: app)
-        captureWithScroll(app, "profile", parts: 2)
-        page("account", tab: "profile", ["android.profile_action_manage_account"], in: app, parts: 3)
-        page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
-
-        let hub = "android.enterprise_invitation_entry"
-        let vehicle = "Caminhão exemplo"
-        page("chooser", tab: "profile", [hub], in: app, parts: 2)
-        page("home", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app, parts: 4)
+    private func verifyTrackingPages(in app: XCUIApplication, hub: String) {
         page("tracking", tab: "profile", [hub, "android.enterprise_tracking_indicator_open"], in: app)
         XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_mine_now_inactive")].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_policy_expected")].firstMatch.waitForExistence(timeout: 10))
@@ -438,6 +422,27 @@ final class FirstLaunchUITests: XCTestCase {
         for _ in 0..<3 where !retention.exists { app.swipeUp() }
         XCTAssertTrue(retention.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons[text("android.enterprise_tracking_policy_refresh")].firstMatch.exists)
+    }
+
+    @MainActor
+    func testCompanyPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launch(
+            language: "pt-BR", prefix: "empresa", textSize: "UICTContentSizeCategoryL",
+            extra: ["-AbastevoInterfaceTestData", "-AbastevoInterfaceTestCompany"]
+        )
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        openProfile(in: app)
+        captureWithScroll(app, "profile", parts: 2)
+        page("account", tab: "profile", ["android.profile_action_manage_account"], in: app, parts: 3)
+        page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
+
+        let hub = "android.enterprise_invitation_entry"
+        let vehicle = "Caminhão exemplo"
+        page("chooser", tab: "profile", [hub], in: app, parts: 2)
+        page("home", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app, parts: 4)
+        verifyTrackingPages(in: app, hub: hub)
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
         let trip = [hub, "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
         page("trip", tab: "profile", trip, in: app, parts: 6)
