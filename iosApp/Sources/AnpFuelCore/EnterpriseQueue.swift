@@ -26,6 +26,9 @@ public enum EnterpriseQueueStatus: String, Codable, Sendable {
 public enum EnterpriseCommandKind: String, Codable, Sendable {
     case tripStart = "TRIP_START"
     case trackingSession = "TRACKING_SESSION"
+    case trackingBatch = "TRACKING_BATCH"
+
+    var isTracking: Bool { self == .trackingSession || self == .trackingBatch }
     case missionResponse = "MISSION_RESPONSE"
     case tripLifecycle = "TRIP_LIFECYCLE"
     case tripFinish = "TRIP_FINISH"
@@ -348,7 +351,7 @@ public enum EnterpriseQueue {
         if snapshot.retainedCommandCount >= maxItems { throw EnterpriseQueueError.full }
         if snapshot.queue.contains(where: { $0.id == item.id }) { throw EnterpriseQueueError.duplicate }
         // Only the typed producers may commit a tracking operation together with its trip.
-        guard item.kind != .trackingSession, !item.operation.type.hasPrefix("gps."),
+        guard !item.kind.isTracking, !item.operation.type.hasPrefix("gps."),
               item.operation.entityType != "tracking_session" else { throw EnterpriseQueueError.recordUnavailable }
         try validateCost(item, in: snapshot, employeeId: employeeId)
         try validateRecord(item, in: snapshot, employeeId: employeeId)
@@ -410,8 +413,8 @@ public enum EnterpriseQueue {
         let readyTracking = snapshot.readyTrackingCommands(status: status)
         return snapshot.queue.compactMap { item in
             guard item.status == .pending else { return nil }
-            if item.kind == .trackingSession || item.operation.type.hasPrefix("gps.") || item.operation.entityType == "tracking_session" {
-                guard item.kind == .trackingSession, readyTracking.contains(item.id) else { return nil }
+            if item.kind.isTracking || item.operation.type.hasPrefix("gps.") || item.operation.entityType == "tracking_session" {
+                guard item.kind.isTracking, readyTracking.contains(item.id) else { return nil }
             }
             // A predecessor still held on this device (pending, even when due in the same pass, or
             // paused) holds its dependent. A final or dismissed predecessor releases it: the server
@@ -429,7 +432,7 @@ public enum EnterpriseQueue {
                 continue
             }
             var item = snapshot.queue[index]
-            if (item.kind == .tripSubmission || item.kind == .trackingSession) && item.status.isFinal { continue }
+            if (item.kind == .tripSubmission || item.kind.isTracking) && item.status.isFinal { continue }
             if ack.result != .retry { item.clockSkew = ack.warnings.contains("CLOCK_SKEW") ? true : nil }
             switch ack.result {
             case .accepted:
@@ -471,6 +474,7 @@ public enum EnterpriseQueue {
             dependents.formUnion((trip.events ?? []).map { $0.operationId })
             dependents.formUnion(trip.submissionOperationIds ?? [])
             dependents.formUnion(trip.trackingJournal?.operations.map(\.operationId) ?? [])
+            dependents.formUnion(trip.trackingJournal?.buffer?.batchOperationIds ?? [])
             for index in snapshot.queue.indices where dependents.contains(snapshot.queue[index].id) {
                 let status = snapshot.queue[index].status
                 guard status == .pending || status == .exhausted else { continue }
@@ -541,7 +545,7 @@ public enum EnterpriseQueue {
             }
             let isOwnRecord: Bool
             switch snapshot.queue[index].kind {
-            case .fueling, .tripSubmission, .incident, .meterReading, .fuelingChange, .trackingSession:
+            case .fueling, .tripSubmission, .incident, .meterReading, .fuelingChange, .trackingSession, .trackingBatch:
                 isOwnRecord = true
             default:
                 isOwnRecord = false

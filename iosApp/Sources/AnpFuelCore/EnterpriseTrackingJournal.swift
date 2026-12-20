@@ -24,7 +24,7 @@ extension EnterpriseTrackingSession {
     }
 }
 
-/// The protected trip keeps its own command receipts. No coordinates or personal navigation state are stored here.
+/// The protected trip keeps its own command receipts. The private buffer never feeds personal navigation.
 struct EnterpriseTrackingJournal: Codable, Equatable, Sendable, CustomStringConvertible {
     private typealias Session = EnterpriseTrackingSession
 
@@ -39,6 +39,7 @@ struct EnterpriseTrackingJournal: Codable, Equatable, Sendable, CustomStringConv
     private let membershipId: String
     private let enrollmentId: String
     private let policy: EnterpriseTrackingPolicy
+    var buffer: EnterpriseTrackingSampler?
     private var entries: [Entry] = []
     var operations: [EnterpriseSealedOperation] { entries.map(\.operation) }
     var description: String { "EnterpriseTrackingJournal(redacted)" }

@@ -48,7 +48,7 @@ public struct EnterpriseTrackingSession: Equatable, Sendable, CustomStringConver
         case paused = "PAUSED", completed = "COMPLETED", cancelled = "CANCELLED"
     }
 
-    public struct Reference: Equatable, Sendable, CustomStringConvertible {
+    public struct Reference: Codable, Equatable, Sendable, CustomStringConvertible {
         public let organization: String
         public let id: String
         public var description: String { "EnterpriseTrackingSession.Reference(redacted)" }

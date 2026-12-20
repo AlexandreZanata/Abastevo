@@ -1,14 +1,14 @@
 import Foundation
 
 /// Pure company sampling-v1. A location adapter must first establish authority to supply a report.
-struct EnterpriseTrackingSampler: Equatable, Sendable, CustomStringConvertible {
+struct EnterpriseTrackingSampler: Codable, Equatable, Sendable, CustomStringConvertible {
     typealias Session = EnterpriseTrackingSession
     typealias Batch = EnterpriseTrackingBatch
 
     enum Outcome: Equatable, Sendable { case recorded, accepted, dropped, overflow, ignored }
-    enum GapReason: Equatable, Sendable { case signalLost, providerDisabled, mockLocation }
+    enum GapReason: String, Codable, Equatable, Sendable { case signalLost, providerDisabled, mockLocation }
 
-    struct Gap: Equatable, Sendable {
+    struct Gap: Codable, Equatable, Sendable {
         let reason: GapReason
         let start: Int64
         let end: Int64?
@@ -25,7 +25,7 @@ struct EnterpriseTrackingSampler: Equatable, Sendable, CustomStringConvertible {
         var description: String { "Observation(redacted)" }
     }
 
-    struct Fix: Equatable, Sendable, CustomStringConvertible {
+    struct Fix: Codable, Equatable, Sendable, CustomStringConvertible {
         let at: Int64
         let elapsed: Int64
         let latE7: Int64
@@ -34,6 +34,7 @@ struct EnterpriseTrackingSampler: Equatable, Sendable, CustomStringConvertible {
         let speed: Int64?
         let bearing: Int64?
         let coarse: Bool
+        let openingId: String?
         var description: String { "Fix(redacted)" }
 
         func metres(from other: Fix) -> Double {
@@ -70,6 +71,7 @@ struct EnterpriseTrackingSampler: Equatable, Sendable, CustomStringConvertible {
     private(set) var recorded: Int64 = 0
     private var lastAccepted: Fix?
     private var lastRecorded: Fix?
+    var checkpoint: Int64? { lastAccepted?.at ?? lastRecorded?.at }
     private var mockSinceAccepted = false
     var description: String { "EnterpriseTrackingSampler(redacted)" }
 
@@ -79,6 +81,56 @@ struct EnterpriseTrackingSampler: Equatable, Sendable, CustomStringConvertible {
         reference = session.reference
         trip = session.trip
         owner = session.owner
+    }
+
+    private(set) var currentOpening: String?
+
+    mutating func enter(opening: String, boot: String) throws {
+        guard Batch.validBoot(boot), EnterpriseValues.isId(opening),
+              boot == bootId || (opening != currentOpening && pending.isEmpty) else { throw Session.Failure.invalid }
+        guard currentOpening != opening else { return }
+        bootId = boot
+        currentOpening = opening
+        lastRecorded = nil
+        lastAccepted = nil
+        mockSinceAccepted = false
+    }
+
+    /// A decoded snapshot must not supply arbitrary integers to the sampling arithmetic.
+    func validated(for session: Session, openings: [String]) throws {
+        let wall = Int64(0)...253_402_300_799_999
+        // Permission can only be reduced once within a run. A later resume owns a different opening.
+        var windows: [String: [Session.Permission: ClosedRange<Int64>]] = [:]
+        var run = -1
+        for (index, step) in session.history.enumerated() where step.state == .recording {
+            if step.cause == nil { run += 1 }
+            guard openings.indices.contains(run), let permission = step.permission,
+                  let start = EnterpriseValues.parseInstantMillis(step.at) else { throw Session.Failure.invalid }
+            let next = session.history.indices.contains(index + 1) ? session.history[index + 1] : nil
+            let end = next.flatMap { EnterpriseValues.parseInstantMillis($0.at) } ?? wall.upperBound
+            guard start <= end else { throw Session.Failure.invalid }
+            windows[openings[run], default: [:]][permission] = start...end
+        }
+        func valid(_ fix: Fix) -> Bool {
+            let precision: Session.Permission = fix.coarse ? .approximate : .precise
+            guard let opening = fix.openingId, let window = windows[opening]?[precision], window.contains(fix.at),
+                  fix.coarse || windows[opening]?[.approximate]?.contains(fix.at) != true else { return false }
+            return wall.contains(fix.at) && (0...9_007_199_254_740_992).contains(fix.elapsed) &&
+                (-900_000_000...900_000_000).contains(fix.latE7) && (-1_800_000_000...1_800_000_000).contains(fix.lonE7) &&
+                (0...10_000).contains(fix.accuracy) && (0...100_000).contains(fix.speed ?? 0) && (0...359).contains(fix.bearing ?? 0)
+        }
+        let ids = batchOperationIds
+        guard session.reference == reference, session.owner == owner, session.trip == trip,
+              let currentOpening, openings.contains(currentOpening), Batch.validBoot(bootId), dropped.valid,
+              (0...Int64.max / 2).contains(overflow), (Int64(pending.count)...Int64.max / 2).contains(recorded),
+              pending.count <= 2_000, pending.allSatisfy(valid),
+              zip(pending, pending.dropFirst()).allSatisfy({ $0.at < $1.at || ($0.at == $1.at && $0.openingId != $1.openingId) }),
+              [lastRecorded, lastAccepted].compactMap({ $0 }).allSatisfy({ valid($0) && $0.openingId == currentOpening }),
+              gaps.count <= 500, gaps.allSatisfy({ wall.contains($0.start) && ($0.start...wall.upperBound).contains($0.end ?? $0.start) }),
+              gaps.dropLast().allSatisfy({ $0.end != nil }),
+              nextSequence == Int64(ids.count) + 1, nextSequence <= 2_147_483_647,
+              ids.allSatisfy(EnterpriseValues.isId), Set(ids).count == ids.count, Set(openings).isDisjoint(with: ids)
+        else { throw Session.Failure.invalid }
     }
 
     private mutating func drop(accuracy: Int64 = 0, stale: Int64 = 0, jump: Int64 = 0, mock: Int64 = 0) -> Outcome {
@@ -116,7 +168,7 @@ struct EnterpriseTrackingSampler: Equatable, Sendable, CustomStringConvertible {
         }
         let fix = Fix(at: at, elapsed: report.elapsedMillis, latE7: Int64(floor(report.latitude * 1e7 + 0.5)),
                       lonE7: Int64(floor(report.longitude * 1e7 + 0.5)), accuracy: Int64(min(10_000, ceil(accuracy))),
-                      speed: speed, bearing: bearing, coarse: coarse)
+                      speed: speed, bearing: bearing, coarse: coarse, openingId: currentOpening)
         if let last = lastAccepted {
             guard at > last.at else { return .ignored }
             if !coarse, fix.metres(from: last) > Double(at - last.at) * 0.07 { return drop(jump: 1) }
@@ -157,11 +209,19 @@ struct EnterpriseTrackingSampler: Equatable, Sendable, CustomStringConvertible {
         guard let first = pending.first else { return [] }
         // If the very first pending point was the last fix before loss of signal, seal it on its own.
         let boundary = gaps.lazy.filter { $0.start >= first.at && ($0.end ?? Int64.max) > first.at }.map(\.start).min() ?? Int64.max
-        return Array(pending.prefix(200).prefix { $0.at <= boundary && $0.at - first.at <= 86_400_000 })
+        return Array(pending.prefix(200).prefix { $0.openingId == first.openingId && $0.at <= boundary && $0.at - first.at <= 86_400_000 })
     }
 
     private(set) var nextSequence: Int64 = 1
-    private(set) var batchOperationIds: [String] = []
+    struct ReceiptKey: Codable, Equatable, Sendable {
+        let id: String
+        let dependency: String
+        let digest: String
+        let declared: EnterpriseTimeDeclaration
+    }
+
+    private(set) var sealed: [ReceiptKey] = []
+    var batchOperationIds: [String] { sealed.map(\.id) }
 
     /// Return a proposal only. The caller must persist the operation and new buffer in the same protected write.
     func preparing(envelope: EnterpriseEnvelope, dependency: String) throws -> (operation: EnterpriseSealedOperation, updated: Self) {
@@ -203,7 +263,8 @@ struct EnterpriseTrackingSampler: Equatable, Sendable, CustomStringConvertible {
         updated.pending.removeFirst(count)
         updated.dropped = Batch.Dropped(accuracy: 0, stale: 0, jump: 0, mock: 0)
         updated.nextSequence += 1
-        updated.batchOperationIds.append(operation.operationId)
+        updated.sealed.append(ReceiptKey(id: operation.operationId, dependency: dependency, digest: operation.payloadDigest,
+                                         declared: envelope.declared))
         return (operation, updated)
     }
 }

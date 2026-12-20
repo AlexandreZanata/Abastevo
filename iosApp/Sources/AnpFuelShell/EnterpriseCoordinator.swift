@@ -475,6 +475,19 @@ public final class EnterpriseCoordinator: ObservableObject {
         return true
     }
 
+    /// A trip may outlive the process. Closing a stale recording never starts a location manager.
+    func recoverTracking(_ tripId: String, partition: EnterprisePartition, membershipId: String) throws {
+        guard let selected = active, selected.partition == partition, selected.summary.membershipId == membershipId,
+              canShowTrackingPolicy(for: selected), let expected = heldSnapshot(partition, membershipId: membershipId),
+              expected.trips.first(where: { $0.id == tripId }) != nil else { return }
+        var current = expected
+        guard try current.recoverUncollectedTracking(tripId: tripId, summary: String(localized: "android.enterprise_tracking_title"))
+        else { return }
+        guard store.save(current, replacing: expected) else { throw AppValidationError(Self.accessMessage(.unavailable)) }
+        snapshot = current
+        deliverNow()
+    }
+
     func trackingPolicy(for selected: EnterpriseActiveCompany) -> EnterpriseTrackingPolicy? {
         guard canShowTrackingPolicy(for: selected), let policy = snapshot?.trackingPolicy,
               policy.matches(membershipId: selected.summary.membershipId,

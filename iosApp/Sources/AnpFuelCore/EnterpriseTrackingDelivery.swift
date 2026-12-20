@@ -24,7 +24,7 @@ extension EnterprisePartitionSnapshot {
     }
 
     /// A new tracking command must name the protected start for this exact device.
-    private func trackingTrip(_ tripId: String, envelope: EnterpriseEnvelope) throws -> Int {
+    func trackingTrip(_ tripId: String, envelope: EnterpriseEnvelope) throws -> Int {
         guard !locked else { throw EnterpriseQueueError.locked }
         guard retainedCommandCount < EnterpriseQueue.maxItems else { throw EnterpriseQueueError.full }
         guard partition == envelope.partition, membershipId == envelope.membershipId,
@@ -87,6 +87,12 @@ extension EnterprisePartitionSnapshot {
             throw EnterpriseQueueError.recordUnavailable
         }
         let item = EnterpriseQueueItem(operation: operation, kind: .trackingSession, summary: summary, createdAtMillis: created)
+        guard created >= (trip.trackingJournal?.buffer?.checkpoint ?? 0) else {
+            throw EnterpriseTrackingSession.Failure.outOfOrder
+        }
+        if case let .event(event, _) = command, event != .reduce {
+            trip.trackingJournal?.buffer?.close(at: created)
+        }
         trips[index] = trip
         queue.append(item)
         return item
@@ -110,20 +116,30 @@ extension EnterprisePartitionSnapshot {
         case .cancelled: command = .event(.end, .tripCancelled)
         case .finished: command = .event(.end, .tripCompleted)
         }
-        return try queueTracking(command, tripId: tripId, envelope: envelope, summary: summary)
+        var proposed = self
+        let item = try proposed.queueTracking(command, tripId: tripId, envelope: envelope, summary: summary)
+        try proposed.flushTracking(tripId: tripId, now: item.createdAtMillis, force: true, summary: summary)
+        self = proposed
+        return item
     }
 
     /// Recheck the journal once per affected trip before crossing the signed transport boundary.
     /// A second dependency (finish, pause or cancellation) does not replace the prior session command.
     func readyTrackingCommands(status: [String: EnterpriseQueueStatus]) -> Set<String> {
-        let pending = queue.filter { $0.kind == .trackingSession && $0.status == .pending }
+        let pending = queue.filter { $0.kind.isTracking && $0.status == .pending }
         guard let enrollment, enrollment.membershipId == membershipId, !pending.isEmpty else { return [] }
-        let waiting = Dictionary(pending.map { ($0.id, $0.operation) }, uniquingKeysWith: { first, _ in first })
+        let waiting = Dictionary(pending.filter { $0.kind == .trackingSession }.map { ($0.id, $0.operation) }, uniquingKeysWith: { first, _ in first })
         var result = Set<String>()
+        let batches = Dictionary(queue.filter { $0.kind == .trackingBatch }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for trip in trips {
-            guard let journal = trip.trackingJournal, journal.operations.contains(where: { waiting[$0.operationId] != nil }),
-                  trip.trackingHistory(partition: partition, membershipId: membershipId, enrollmentId: enrollment.enrollmentId) != nil
+            guard let journal = trip.trackingJournal,
+                  journal.operations.contains(where: { waiting[$0.operationId] != nil }) ||
+                    journal.buffer?.sealed.contains(where: { status[$0.id] == .pending }) == true,
+                  let session = trip.trackingHistory(partition: partition, membershipId: membershipId, enrollmentId: enrollment.enrollmentId)
             else { continue }
+            if let batch = readyTrackingBatch(journal: journal, session: session, enrollment: enrollment, batches: batches) {
+                result.insert(batch)
+            }
             for operation in journal.operations where waiting[operation.operationId] == operation {
                 guard let fields = try? EnterpriseTrackingWire.read(operation.canonical),
                       fields.dependsOn.allSatisfy({ status[$0]?.isFinal == true }) else { continue }

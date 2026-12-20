@@ -135,6 +135,9 @@ struct EnterpriseTripDetailView: View {
                 let tracking = held.trackingRecords(tripId: trip.id)
                 if !tracking.isEmpty, let selected = enterprise.active, enterprise.canShowTrackingPolicy(for: selected) {
                     PageSection(String(localized: "android.enterprise_tracking_title")) {
+                        if let stats = held.trackingBufferStats(tripId: trip.id) {
+                            EnterpriseTrackingStatsView(stats: stats)
+                        }
                         EnterpriseTrackingReceipts(records: tracking)
                     }
                 }
@@ -153,6 +156,10 @@ struct EnterpriseTripDetailView: View {
             }
         }
         .pageTitle(String(localized: "android.enterprise_trips_title"))
+        .onAppear {
+            do { try enterprise.recoverTracking(tripId, partition: partition, membershipId: membershipId) }
+            catch { self.error = EnterpriseCoordinator.accessMessage(.unavailable) }
+        }
         .sheet(item: $photo) { request in
             EnterpriseTripPhotoSheet(enterprise: enterprise, partition: partition, membershipId: membershipId,
                                      operationId: request.id, title: request.title)

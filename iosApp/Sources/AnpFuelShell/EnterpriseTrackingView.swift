@@ -105,6 +105,9 @@ struct EnterpriseTrackingView: View {
                     Text(cause(stop.cause))
                     interval(stop.at, stop.end)
                 }
+                if let stats = enterprise.snapshot?.trackingBufferStats(tripId: row.id) {
+                    EnterpriseTrackingStatsView(stats: stats)
+                }
                 EnterpriseTrackingReceipts(records: enterprise.snapshot?.trackingRecords(tripId: row.id) ?? [])
             }
         }
@@ -214,5 +217,51 @@ struct EnterpriseTrackingReceipts: View {
         case "gps.session.end": return String(localized: "enterprise.tracking.step.end")
         default: return String(localized: "android.enterprise_tracking_title")
         }
+    }
+}
+
+/// Only counts and the times of interruptions leave the protected buffer for presentation.
+@MainActor
+struct EnterpriseTrackingStatsView: View {
+    let stats: EnterpriseTrackingBufferStats
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if stats.coarse {
+                Text(String(localized: "android.enterprise_tracking_coarse_parts"))
+            }
+            if stats.pending > 0 || stats.totalBatches > 0 {
+                Text(String(format: String(localized: "android.enterprise_tracking_pending"),
+                            locale: Locale.current, Int64(stats.pending)))
+                    .accessibilityIdentifier("company.tracking.fixes.pending")
+                Text(String(format: String(localized: "android.enterprise_tracking_batches"), locale: Locale.current,
+                            Int64(stats.acceptedBatches), Int64(stats.totalBatches - stats.acceptedBatches)))
+                    .accessibilityIdentifier("company.tracking.batches")
+            }
+            ForEach(Array(stats.gaps.enumerated()), id: \.offset) { _, gap in
+                Text(summary(gap))
+            }
+        }
+        .font(.bodySmall)
+        .privacySensitive()
+    }
+
+    private func summary(_ gap: EnterpriseTrackingBufferStats.Gap) -> String {
+        let start = EnterpriseLabels.dateTime(millis: gap.start)
+        let pattern: String
+        if let end = gap.end {
+            switch gap.reason {
+            case .signalLost: pattern = String(localized: "android.enterprise_tracking_mine_gap_signal")
+            case .providerDisabled: pattern = String(localized: "android.enterprise_tracking_mine_gap_provider")
+            case .mockLocation: pattern = String(localized: "android.enterprise_tracking_mine_gap_mock")
+            }
+            return String(format: pattern, locale: Locale.current, start, EnterpriseLabels.dateTime(millis: end))
+        }
+        switch gap.reason {
+        case .signalLost: pattern = String(localized: "android.enterprise_tracking_gap_signal_lost")
+        case .providerDisabled: pattern = String(localized: "android.enterprise_tracking_gap_provider_disabled")
+        case .mockLocation: pattern = String(localized: "android.enterprise_tracking_gap_mock_location")
+        }
+        return String(format: pattern, locale: Locale.current, start)
     }
 }

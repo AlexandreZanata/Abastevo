@@ -415,6 +415,11 @@ final class FirstLaunchUITests: XCTestCase {
         reach(history, in: app)
         XCTAssertTrue(history.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_indicator_approximate")].firstMatch.exists)
+        let positions = app.staticTexts["company.tracking.fixes.pending"].firstMatch
+        let batches = app.staticTexts["company.tracking.batches"].firstMatch
+        reach(batches, in: app)
+        XCTAssertEqual(positions.label, String(format: text("android.enterprise_tracking_pending"), Int64(0)))
+        XCTAssertEqual(batches.label, String(format: text("android.enterprise_tracking_batches"), Int64(1), Int64(0)))
         let savedEnd = app.staticTexts["company.tracking.status.gps.session.end"].firstMatch
         reach(savedEnd, in: app)
         XCTAssertEqual(savedEnd.label, text("android.enterprise_sync_saved"))

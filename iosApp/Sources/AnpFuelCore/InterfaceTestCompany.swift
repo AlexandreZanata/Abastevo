@@ -179,12 +179,20 @@ public extension InterfaceTestData {
                 .action(resume: false, origin: .tripScreen, permission: .approximate, visible: true),
                 tripId: trip.id, envelope: envelope(at: trip.startedAtMillis), summary: "Rastreamento de exemplo"
             )
+            guard let run = result.trackingRun(tripId: trip.id) else { return held }
+            let point = EnterpriseTrackingSampler.Observation(latitude: 0, longitude: 0, accuracy: 800, speed: nil,
+                                                               bearing: nil, mock: false, elapsedMillis: 1_000)
+            try result.sampleTracking(run: run, bootId: "simulator", report: point, nowElapsed: 1_000,
+                                      nowWall: trip.startedAtMillis, granted: .approximate, visible: true,
+                                      economy: false, summary: "Exemplo")
+            guard let batch = try result.sealTracking(tripId: trip.id, now: end, force: true, summary: "Lote de exemplo")
+            else { return held }
             let stop = try result.queueTracking(.event(.interrupt, .permissionRevoked), tripId: trip.id,
                                                 envelope: envelope(at: end), summary: "Interrupção de exemplo")
             result.trips[index].finishOperationId = finishId
             result.trips[index].finishedAtMillis = end
             try result.followTracking(tripId: trip.id, envelope: envelope(at: end), summary: "Encerramento de exemplo")
-            let receipts = [first, stop].map { row in
+            let receipts = [first, batch, stop].map { row in
                 EnterpriseAcknowledgement(operationId: row.id, payloadDigest: row.operation.payloadDigest, result: .accepted,
                                           code: nil, entityRevision: 1, receivedAt: EnterpriseValues.formatInstant(epochMillis: end),
                                           reviewItemId: nil, warnings: [])

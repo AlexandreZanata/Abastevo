@@ -20,7 +20,7 @@ struct EnterpriseTrackingBatch: Equatable, Sendable, CustomStringConvertible {
         }
     }
 
-    struct Dropped: Equatable, Sendable {
+    struct Dropped: Codable, Equatable, Sendable {
         let accuracy: Int64
         let stale: Int64
         let jump: Int64
