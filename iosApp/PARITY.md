@@ -172,6 +172,10 @@ Encode and read the six schema 1 session commands using the current enterprise e
 
 Encode the first synthetic position as the base and use integer deltas for subsequent fixes. Limit a batch to 200 ordered entries and 8 KiB including its digest. Require the original company envelope, paired monotonic clock fields, valid counters, flags, coordinates and timing on both paths. Never describe points or identifiers in diagnostics. These tests only exercise the wire contract. Reading an envelope does not grant collection or transmission rights.
 
+### B-BR-EMP-501–505 / BUC-IOS-EMP-SAMPLE — Sampling and gaps
+
+Apply sampling-v1 to a company session only when the active trip, driver, visible indicator and permission still allow collection. Use the lesser precision of the session and current grant. Filter stale, mock, imprecise and impossible reports before moving the last accepted point. Retain the 5 s turn, 10 s moving, 30 s economy, 50 m slow and 120 s heartbeat rules. Distinguish a disabled provider, mock input and over 180 s of silence. Split pending runs at gaps and never interpolate. This pure buffer does not authorize device access, durable storage or transmission.
+
 ## B-BR-IOS-EMP-TRIPS / BUC-IOS-EMP-TRIPS — Missions, trip transitions, fueling and return
 
 - The selected company's mission inbox uses `POST /v1/orgs/{org_id}/missions/mine/list` with the account cookie, origin and CSRF proof. The protected copy belongs to the verified employee, membership and enrollment and states its age and first-page limit. The driver answers through signed `trip.mission.respond` at the mission revision. The app starts a confirmed mission with the assigned asset or an eligible choice and the mission soft reference. Offline answers and trip state stay in the authenticated company partition.
