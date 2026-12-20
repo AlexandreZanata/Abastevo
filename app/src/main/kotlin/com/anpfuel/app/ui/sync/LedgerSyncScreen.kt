@@ -73,6 +73,7 @@ fun LedgerSyncScreen(onNavigateBack: () -> Unit, viewModel: LedgerSyncViewModel 
                 }), color = MaterialTheme.colorScheme.primary)
             } }
             val status = state.status
+            status?.accountId?.let { owner -> item { CloudVehicleActions(owner) } }
             if (status != null && status.accountId == null) item { Text(stringResource(R.string.ledger_sync_sign_in)) }
             status?.let {
                 item { SyncToggle(stringResource(R.string.ledger_sync_master), it.masterEnabled, !state.busy && (it.accountId != null || it.masterEnabled), viewModel::setMasterEnabled) }

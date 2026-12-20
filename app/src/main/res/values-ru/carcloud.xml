@@ -1,0 +1,12 @@
+<resources>
+    <string name="carcloud_title">Копия автомобилей</string>
+    <string name="carcloud_review">Проверить авто · Premium</string>
+    <string name="carcloud_scope">Загрузка включает копирование и регистрирует устройство. Включает имя, ёмкость, топливо, АЗС и уведомления. Фото и разъёмы остаются на устройстве. Добавляются только отсутствующие авто. Расходы синхронизируются отдельно.</string>
+    <string name="carcloud_send">Загрузить %1$s</string>
+    <string name="carcloud_restore">Восстановить %1$s</string>
+    <string name="carcloud_stop">Отозвать согласие на копирование</string>
+    <string name="carcloud_keep">Существующие копии сохранятся.</string>
+    <string name="carcloud_empty">Нет новых авто.</string>
+    <string name="carcloud_done">Подтверждено.</string>
+    <string name="carcloud_failed">Не подтверждено. Проверьте аккаунт, Premium, лимит и сеть.</string>
+</resources>

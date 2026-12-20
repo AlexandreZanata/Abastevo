@@ -1,0 +1,12 @@
+<resources>
+    <string name="carcloud_title">车辆备份</string>
+    <string name="carcloud_review">检查车辆 · Premium</string>
+    <string name="carcloud_scope">上传会为此账户启用备份并注册设备。包括名称、容量、燃料、加油站和提醒设置。照片和接口保留在设备上。仅添加缺少的车辆。费用另行同步。</string>
+    <string name="carcloud_send">上传 %1$s</string>
+    <string name="carcloud_restore">恢复 %1$s</string>
+    <string name="carcloud_stop">撤回车辆备份许可</string>
+    <string name="carcloud_keep">现有副本将保留。</string>
+    <string name="carcloud_empty">没有需要传输的新车辆。</string>
+    <string name="carcloud_done">操作已确认。</string>
+    <string name="carcloud_failed">未确认。请检查账户、Premium、车辆上限和网络。</string>
+</resources>

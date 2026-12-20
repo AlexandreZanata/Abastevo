@@ -1,0 +1,12 @@
+<resources>
+    <string name="carcloud_title">Backup de veículos</string>
+    <string name="carcloud_review">Revisar veículos · Premium</string>
+    <string name="carcloud_scope">Enviar ativa o backup de veículos nesta conta e registra o aparelho. Inclui nome, capacidade, combustível, posto e preferência de alerta. Fotos e conectores ficam no aparelho. Só inclui veículos ausentes. Sincronize os gastos separadamente.</string>
+    <string name="carcloud_send">Enviar %1$s</string>
+    <string name="carcloud_restore">Restaurar %1$s</string>
+    <string name="carcloud_stop">Revogar permissão de backup de veículos</string>
+    <string name="carcloud_keep">As cópias existentes serão mantidas.</string>
+    <string name="carcloud_empty">Nenhum veículo novo para transferir.</string>
+    <string name="carcloud_done">Operação confirmada.</string>
+    <string name="carcloud_failed">Sem confirmação. Confira a conta, o Premium, o limite de veículos e a conexão antes de revisar novamente.</string>
+</resources>

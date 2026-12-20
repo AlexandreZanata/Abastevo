@@ -1,0 +1,12 @@
+<resources>
+    <string name="carcloud_title">Vehicle backup</string>
+    <string name="carcloud_review">Review vehicles · Premium</string>
+    <string name="carcloud_scope">Upload enables vehicle backup for this account and registers the device. Includes name, capacity, fuel, station and alert preference. Photos and connectors stay local. Only missing vehicles are added. Sync spending separately.</string>
+    <string name="carcloud_send">Upload %1$s</string>
+    <string name="carcloud_restore">Restore %1$s</string>
+    <string name="carcloud_stop">Withdraw vehicle backup consent</string>
+    <string name="carcloud_keep">Existing copies will be kept.</string>
+    <string name="carcloud_empty">No missing vehicles.</string>
+    <string name="carcloud_done">Confirmed.</string>
+    <string name="carcloud_failed">Unconfirmed. Check account, Premium, vehicle limit and network before reviewing again.</string>
+</resources>

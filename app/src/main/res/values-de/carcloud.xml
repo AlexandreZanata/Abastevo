@@ -1,0 +1,12 @@
+<resources>
+    <string name="carcloud_title">Fahrzeugsicherung</string>
+    <string name="carcloud_review">Fahrzeuge prüfen · Premium</string>
+    <string name="carcloud_scope">Senden aktiviert die Sicherung im Konto und registriert das Gerät. Enthält Name, Kapazität, Kraftstoff, Station und Alarm. Fotos und Anschlüsse bleiben lokal. Nur fehlende Fahrzeuge werden ergänzt. Ausgaben separat synchronisieren.</string>
+    <string name="carcloud_send">%1$s hochladen</string>
+    <string name="carcloud_restore">%1$s wiederherstellen</string>
+    <string name="carcloud_stop">Einwilligung zur Sicherung widerrufen</string>
+    <string name="carcloud_keep">Bestehende Kopien bleiben erhalten.</string>
+    <string name="carcloud_empty">Keine neuen Fahrzeuge.</string>
+    <string name="carcloud_done">Bestätigt.</string>
+    <string name="carcloud_failed">Unbestätigt. Konto, Premium, Fahrzeuglimit und Netz prüfen.</string>
+</resources>

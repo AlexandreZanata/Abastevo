@@ -1,0 +1,12 @@
+<resources>
+    <string name="carcloud_title">Sauvegarde des véhicules</string>
+    <string name="carcloud_review">Vérifier les véhicules · Premium</string>
+    <string name="carcloud_scope">Envoi avec activation du compte et enregistrement de cet appareil. Nom, capacité, carburant, station et alerte inclus. Photos et connecteurs restent locaux. Seuls les véhicules absents sont ajoutés. Synchronisez les dépenses séparément.</string>
+    <string name="carcloud_send">Envoyer %1$s</string>
+    <string name="carcloud_restore">Restaurer %1$s</string>
+    <string name="carcloud_stop">Retirer le consentement de sauvegarde</string>
+    <string name="carcloud_keep">Les copies existantes seront conservées.</string>
+    <string name="carcloud_empty">Aucun véhicule à ajouter.</string>
+    <string name="carcloud_done">Opération confirmée.</string>
+    <string name="carcloud_failed">Sans confirmation. Vérifiez le compte, Premium, la limite et le réseau.</string>
+</resources>

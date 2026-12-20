@@ -1,0 +1,12 @@
+<resources>
+    <string name="carcloud_title">Copia de vehículos</string>
+    <string name="carcloud_review">Revisar vehículos · Premium</string>
+    <string name="carcloud_scope">Enviar activa la copia en esta cuenta y registra el dispositivo. Incluye nombre, capacidad, combustible, estación y alerta. Fotos y conectores quedan en el dispositivo. Solo añade vehículos ausentes. Sincroniza los gastos aparte.</string>
+    <string name="carcloud_send">Enviar %1$s</string>
+    <string name="carcloud_restore">Restaurar %1$s</string>
+    <string name="carcloud_stop">Revocar el permiso de copia</string>
+    <string name="carcloud_keep">Se conservan las copias existentes.</string>
+    <string name="carcloud_empty">No hay vehículos nuevos.</string>
+    <string name="carcloud_done">Operación confirmada.</string>
+    <string name="carcloud_failed">Sin confirmar. Revisa cuenta, Premium, límite y red.</string>
+</resources>
