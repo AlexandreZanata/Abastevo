@@ -447,3 +447,10 @@ extension AbastevoHttpClient {
         return data
     }
 }
+
+public extension AbastevoHttpClient {
+    func publicApplePlanIds() async throws -> [String] {
+        let data = try await publicRead(path: "/v1/premium/catalog", maxBytes: 64 * 1024)
+        return try PublicApplePlans.identifiers(data)
+    }
+}

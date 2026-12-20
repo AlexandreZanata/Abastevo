@@ -562,6 +562,7 @@ struct PremiumEntryButton: View {
 }
 
 struct PremiumGuestOverview: View {
+    @ObservedObject var host: AppStateViewModel
     @Environment(\.dismiss) private var dismiss
     let signIn: () -> Void
 
@@ -578,6 +579,7 @@ struct PremiumGuestOverview: View {
                         .accessibilityAddTraits(.isHeader)
                         Text(String(localized: "android.premium_vehicle_benefit_detail")).font(.bodyMedium)
                         RowDivider()
+                        StorePricePreview(host: host, all: true)
                         Text(String(localized: "android.premium_signed_out_title")).font(.titleMedium)
                         Text(String(localized: "android.premium_signed_out_message")).font(.bodyMedium)
                         Button(action: signIn) {

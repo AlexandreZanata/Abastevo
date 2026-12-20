@@ -85446,49 +85446,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium status is shown only for the signed-in account."
+            "value": "Premium belongs to your Abastevo account, which is free. Sign in or create one to continue."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O status do Premium é mostrado apenas para a conta conectada."
+            "value": "O Premium fica ligado à sua conta Abastevo, que é gratuita. Entre ou crie a sua para continuar."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El estado de Premium solo se muestra para la cuenta conectada."
+            "value": "Premium está vinculado a tu cuenta Abastevo, que es gratuita. Inicia sesión o crea una para continuar."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Premium-Status wird nur für das angemeldete Konto angezeigt."
+            "value": "Premium gehört zu Ihrem Abastevo-Konto, das kostenlos ist. Melden Sie sich an oder erstellen Sie eines, um fortzufahren."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le statut Premium est affiché uniquement pour le compte connecté."
+            "value": "Premium est lié à votre compte Abastevo, qui est gratuit. Connectez-vous ou créez-en un pour continuer."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium のステータスはサインイン中のアカウントにのみ表示されます。"
+            "value": "Premium は無料の Abastevo アカウントに紐づきます。続けるには、サインインするかアカウントを作成してください。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Статус Premium отображается только для учётной записи, в которой выполнен вход."
+            "value": "Premium привязан к вашей бесплатной учётной записи Abastevo. Войдите или создайте её, чтобы продолжить."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium 状态仅对已登录账户显示。"
+            "value": "Premium 与您的免费 Abastevo 账户绑定。请登录或创建账户以继续。"
           }
         }
       },
@@ -168435,6 +168435,546 @@
         }
       },
       "comment": "Android resource: drivers_photo_entry_account"
+    },
+    "android.home_alert_offer_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Want to know when it drops in %1$@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quer saber quando baixar em %1$@?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quieres saber cuándo baja en %1$@?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Möchtest du wissen, wenn es in %1$@ günstiger wird?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Être prévenu d’une baisse à %1$@ ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@で値下がりしたらお知らせしますか？"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщить, когда в городе %1$@ подешевеет?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 降价时要提醒你吗？"
+          }
+        }
+      },
+      "comment": "Android resource: home_alert_offer_title"
+    },
+    "android.home_alert_offer_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht jetzt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas maintenant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今はしない"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сейчас"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不"
+          }
+        }
+      },
+      "comment": "Android resource: home_alert_offer_later"
+    },
+    "android.home_premium_offer_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More than one vehicle?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem mais de um veículo?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Tienes más de un vehículo?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr als ein Fahrzeug?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus d’un véhicule ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "車両が複数ありますか？"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Больше одного автомобиля?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不止一辆车？"
+          }
+        }
+      },
+      "comment": "Android resource: home_premium_offer_title"
+    },
+    "android.home_premium_offer_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your first vehicle is free. With Premium you can manage up to 3 vehicles on this device, each with its own fill-up cost."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu primeiro veículo é grátis. Com o Premium, você gerencia até 3 veículos neste aparelho, cada um com o custo de encher o tanque."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu primer vehículo es gratis. Con Premium gestionas hasta 3 vehículos en este dispositivo, cada uno con el costo de llenar el tanque."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das erste Fahrzeug ist kostenlos. Mit Premium verwaltest du auf diesem Gerät bis zu 3 Fahrzeuge, jedes mit seinen eigenen Tankkosten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le premier véhicule est gratuit. Avec Premium, gérez jusqu’à 3 véhicules sur cet appareil, chacun avec le coût de son plein."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初の1台は無料です。Premium なら、この端末で最大3台の車両を管理でき、それぞれの満タン費用がわかります。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Первый автомобиль можно добавить бесплатно. С Premium вы можете вести до трёх автомобилей на этом устройстве, у каждого — своя стоимость полного бака."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首辆车可免费添加。使用 Premium，您可以在此设备上管理最多 3 辆车，并分别查看每辆车加满油的费用。"
+          }
+        }
+      },
+      "comment": "Android resource: home_premium_offer_body"
+    },
+    "android.home_premium_offer_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht jetzt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas maintenant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今はしない"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сейчас"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不"
+          }
+        }
+      },
+      "comment": "Android resource: home_premium_offer_close"
+    },
+    "android.premium_offer_try_free": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try 1 month free"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testar 1 mês grátis"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probar 1 mes gratis"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Monat kostenlos testen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essayer 1 mois gratuit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1か月無料で試す"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попробовать 1 месяц бесплатно"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费试用 1 个月"
+          }
+        }
+      },
+      "comment": "Android resource: premium_offer_try_free"
+    },
+    "android.weekly_alert_intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get an alert when an ANP update shows a drop in the average price of a fuel in your city. This permission also covers account notifications."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saiba quando a pesquisa da ANP mostrar queda no preço médio de um combustível na sua cidade. A permissão também vale para avisos da conta."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibe un aviso si los datos actualizados de la ANP muestran una bajada en el precio medio de un combustible en tu ciudad. El permiso también cubre los avisos de tu cuenta."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du erhältst eine Nachricht, wenn laut neuen ANP-Daten der Durchschnittspreis für einen Kraftstoff in deiner Stadt sinkt. Die Erlaubnis gilt auch für Kontobenachrichtigungen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recevez une alerte si les nouvelles données de l’ANP indiquent une baisse du prix moyen d’un carburant dans votre ville. Cette autorisation couvre aussi les notifications du compte."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANPの最新データで、選択した都市の燃料の平均価格が下がると通知します。この許可はアカウントの通知にも適用されます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если по новым данным ANP в вашем городе снизится средняя цена на какой-либо вид топлива, вы получите уведомление. Разрешение также действует для уведомлений аккаунта."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ANP 数据更新后，如果你所在城市的某种燃油均价下降，你会收到提醒。此权限也适用于账号通知。"
+          }
+        }
+      },
+      "comment": "Android resource: weekly_alert_intro"
+    },
+    "android.weekly_alert_allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable notifications"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar notificações"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar notificaciones"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigungen aktivieren"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer les notifications"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知をオンにする"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить уведомления"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启通知"
+          }
+        }
+      },
+      "comment": "Android resource: weekly_alert_allow"
+    },
+    "android.vehicle_view_premium": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View Premium"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver Premium"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver Premium"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium ansehen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir Premium"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium を見る"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть Premium"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Premium"
+          }
+        }
+      },
+      "comment": "Android resource: vehicle_view_premium"
+    },
+    "android.premium_store_trial_then": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 month free, then %1$@ with automatic renewal"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 mês grátis, depois %1$@ com renovação automática"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 mes gratis, luego %1$@ con renovación automática"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Monat kostenlos, danach %1$@ mit automatischer Verlängerung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 mois gratuit, puis %1$@ avec renouvellement automatique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1か月無料。その後は%1$@で自動更新"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 месяц бесплатно, затем %1$@ с автоматическим продлением"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费试用 1 个月，之后按%1$@自动续订"
+          }
+        }
+      },
+      "comment": "Android resource: premium_store_trial_then"
     }
   },
   "version": "1.0"

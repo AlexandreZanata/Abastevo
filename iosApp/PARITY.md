@@ -484,3 +484,7 @@ B-BR-DRV-17/18 and BUC-DRV-06/09/10. In ledger sync, preview only missing vehicl
 ### B-BR-DRIVER-PROFILE-01, ranking and contribution actions
 
 Show the server-confirmed public name on rows and profiles. Older or null names fall back to the alias. Aliases remain the only identifiers for ordering, links, photo access and reports. A display name never enters the route. Render helpfulness, confirmation and dispute as a single native row when they fit. A second tap on the same vote removes it. Preserve owner and guest restrictions, separate the confirmation dialog and reasons, and retain the signed retry operation. Verify VoiceOver selected state, targets and Dynamic Type.
+
+### B-BR-NOTIF-06, B-BR-REVIEW-01, B-BR-STORE-14/15
+
+Count distinct local days with a visible station price, storing only local day counters and dismissals. Offer notification permission on visits one through three if undecided. On return to Explore, avoid stacking questions. Request a native rating only after at least two visit days and at least 120 days after the previous request. From day four, show a dismissible Premium offer only for a single vehicle when adding another needs Premium. Limit to three display days at least 30 days apart. Never use a server price or Play eligibility. The guest overview, Explore and second-vehicle notice may quote StoreKit prices for the public Apple catalog, with a month free only for eligible accounts. The purchase path always rechecks signed ownership and terms.

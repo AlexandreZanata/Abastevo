@@ -58,6 +58,7 @@ private struct ExploreHome: View {
                             viewModel.activeSheet = .stations
                         }
                     }
+                    if !needsSetup { ExploreDriverPrompt(host: viewModel, engagement: viewModel.engagement) }
                     if !hasVehicle, !needsSetup {
                         CommunityHeroCard { viewModel.activeSheet = .capturePrice }
                     }

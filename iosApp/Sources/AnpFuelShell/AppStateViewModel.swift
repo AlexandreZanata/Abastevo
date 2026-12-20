@@ -133,6 +133,7 @@ public final class AppStateViewModel: ObservableObject {
     public var communityGateway: CommunityWriteClient { identity.communityGateway }
     let advancedAlerts = AdvancedAlertsModel()
     let personalInbox = PersonalInboxModel()
+    let engagement = DriverEngagementModel()
     var accountDataExportScope: AccountDataExportScope? {
         isOfflineSimulation ? nil : advancedAlertScope
     }

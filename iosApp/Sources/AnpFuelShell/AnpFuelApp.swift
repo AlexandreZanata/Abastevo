@@ -269,7 +269,7 @@ public struct AbastevoRootView: View {
             AccountManagementSheetView(viewModel: viewModel)
         case .premium:
             if viewModel.currentAccountIdOrNil == nil {
-                PremiumGuestOverview { viewModel.activeSheet = .auth }
+                PremiumGuestOverview(host: viewModel) { viewModel.activeSheet = .auth }
             } else {
                 PremiumStoreSheetView(model: viewModel.premiumStore)
             }

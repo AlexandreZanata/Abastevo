@@ -267,6 +267,7 @@ struct LedgerHomeView: View {
             Text(LedgerCoordinator.admissionMessage(admission))
                 .font(.bodyMedium)
                 .foregroundStyle(AbastevoTheme.muted(scheme))
+            if admission == .premiumRequired { StorePricePreview(host: viewModel, all: false) }
             if admission != .capacityExceeded {
                 FlowRow {
                     if viewModel.currentAccountIdOrNil == nil {
