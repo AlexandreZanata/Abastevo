@@ -1,5 +1,5 @@
 import { ApiError, type CompanyTransport } from './api.js';
-import { type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, day, instant, known } from './reviewqueue.js';
 
 const closure = 'org.lifecycle.closure_requested';
@@ -41,7 +41,7 @@ interface State {
 }
 const fresh = (): State => ({ authority: null, busy: false, message: '', unread: true, items: [], cursor: '', preferences: [] });
 function receipt(v: Json, id: string) {
-  check(v.data_mode === 'SYNTHETIC' && v.operation_id === id && typeof v.replayed === 'boolean');
+  check(isDataMode(v.data_mode) && v.operation_id === id && typeof v.replayed === 'boolean');
 }
 
 export class Inbox {
@@ -97,7 +97,7 @@ export class Inbox {
     await this.#run(async (base, signal) => {
       const body = { limit: 20, unread_only: unread, ...(append ? { cursor } : {}) };
       const raw = await this.api.privatePost(base + 'notifications/self/list', body, signal);
-      check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.notices) && raw.notices.length <= 20 &&
+      check(isDataMode(raw.data_mode) && Array.isArray(raw.notices) && raw.notices.length <= 20 &&
         typeof raw.next_cursor === 'string' && /^[a-zA-Z0-9_-]{0,2048}$/.test(raw.next_cursor));
       const rows = [...(append ? items : []), ...raw.notices.map(notice)];
       check(new Set(rows.map(n => n.id)).size === rows.length && (!unread || rows.every(n => n.read === null)));
@@ -120,7 +120,7 @@ export class Inbox {
   }
   async #read(base: string, signal: AbortSignal) {
     const raw = await this.api.privatePost(base + 'notification-preferences/self/read', {}, signal);
-    check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.preferences));
+    check(isDataMode(raw.data_mode) && Array.isArray(raw.preferences));
     const choices = raw.preferences.map(preference);
     check(new Set(choices.map(p => p.kind)).size === choices.length);
     return choices;

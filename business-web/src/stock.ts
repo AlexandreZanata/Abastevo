@@ -1,6 +1,6 @@
 import {ApiError} from './api.js';
 import {dateTime, money, quantity, product} from './format.js';
-import {isUuid, record} from './model.js';
+import { isDataMode, isUuid, record } from './model.js';
 import type {IntelligenceSource, IntelligenceState, StockTankItem} from './intelligence.js';
 
 const actions = { RECEIPT:'Receber combustível', DISPENSE:'Abastecer veículo ou máquina', TRANSFER:'Transferir entre tanques',
@@ -21,7 +21,7 @@ export function scaledStock(text:string, precision:2|3, signed = false):number {
 }
 
 export function stockTanks(res:Row):StockTankItem[] {
-  ensure(res.data_mode === 'SYNTHETIC' && Array.isArray(res.tanks));
+  ensure(isDataMode(res.data_mode) && Array.isArray(res.tanks));
   const seen = new Set<string>();
   return res.tanks.map(value => {
     const r = record(value);
@@ -82,7 +82,7 @@ function measurement(row:Row,id:unknown,unit:string):string {
     'Diferença '+quantity(row.variance_milli,unit)].join(' · ');
 }
 export function stockHistory(tank:StockTankItem, raw:Row):string[] {
-  ensure(raw.data_mode === 'SYNTHETIC');
+  ensure(isDataMode(raw.data_mode));
   // The Go reader serializes a nil slice as null. A missing field is not an empty list.
   const read = (value:unknown, limit:number, line:(r:Row)=>string) => {
     if (value === null) return [];
@@ -100,7 +100,7 @@ export function stockHistory(tank:StockTankItem, raw:Row):string[] {
 }
 export function verifiedStockResult(command:Row, raw:Row):void {
   const result = record(raw.result);
-  ensure(raw.data_mode === 'SYNTHETIC' && typeof raw.replayed === 'boolean');
+  ensure(isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean');
   if (command.kind === 'TRANSFER') {
     ensure([result.transfer_centavos,result.source_after_milli,result.destination_after_milli].every(Number.isSafeInteger));
   } else if (command.kind === 'ADJUST') {

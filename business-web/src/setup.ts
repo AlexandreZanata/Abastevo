@@ -1,7 +1,9 @@
 import { ApiError, type CompanyTransport } from './api.js';
-import { isUuid, record } from './model.js';
+import { isDataMode, isUuid, record } from './model.js';
 
 export const SYNTHETIC_TERMS = Object.freeze({ version: 'enterprise-synthetic-dpa-v1', digest: '590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3', kind: 'SYNTHETIC' as const });
+export const PILOT_TERMS = Object.freeze({ version: 'enterprise-free-pilot-v1', digest: '0597f572941e5079298a99bcf170329a67a51335c4194679e1612ace6254fe78', kind: 'PILOT' as const });
+export const PILOT_CONSENT = 'Piloto gratuito do Abastevo Empresas. Solicito a ativação por um administrador e confirmo que posso representar a empresa. Até a aprovação, usarei apenas dados de demonstração. Após a aprovação, usarei identificadores internos para equipe e frota. Não enviarei documentos pessoais, dados sensíveis, fotos ou localização de colaboradores. A empresa responde pelas permissões e pelos dados que registrar. O acesso pode ser suspenso pelo administrador e não gera cobrança.';
 export const ORGANIZATION_KINDS = ['DELIVERY', 'CARRIER', 'SERVICES', 'FARM', 'OTHER'] as const;
 export interface SetupDraft { name: string; time_zone: string; kinds: string[]; unit_name: string; acceptedTerms: boolean }
 export interface ResponsibilityPair { primary: string; substitute: string }
@@ -18,7 +20,7 @@ export interface SetupMember { membership_id: string; display_name: string; prof
 export interface ResponsibilityMember extends SetupMember { eligible: boolean }
 export interface SetupSnapshot {
   settings: SettingsVersion; root_revision: number; organization: SetupOrganization;
-  setup: { ready: boolean; missing: string[]; terms: { version: string; digest: string; kind: 'SYNTHETIC'; recorded: boolean } };
+  setup: { ready: boolean; missing: string[]; terms: { version: string; digest: string; kind: 'SYNTHETIC' | 'PILOT'; recorded: boolean } };
   context: { account_id: string; membership_id: string; permissions: string[]; fresh: boolean; capability_enabled: boolean };
   responsibility_members: ResponsibilityMember[];
 }
@@ -72,7 +74,7 @@ function parseValues(raw: unknown): SettingsValues {
 }
 function parseVersion(raw: unknown): SettingsVersion {
   const v = record(raw);
-  if (!positive(v.revision) || !instant(v.effective_at) || !['ONBOARDING', 'BOOTSTRAP', 'COMMAND', 'MEMBERSHIP_REDUCTION'].includes(String(v.source)) || !metadata(v.reason, true) || v.data_mode !== 'SYNTHETIC') throw invalid();
+  if (!positive(v.revision) || !instant(v.effective_at) || !['ONBOARDING', 'BOOTSTRAP', 'COMMAND', 'MEMBERSHIP_REDUCTION'].includes(String(v.source)) || !metadata(v.reason, true) || !isDataMode(v.data_mode)) throw invalid();
   const result: SettingsVersion = { revision: v.revision, effective_at: v.effective_at, values: parseValues(v.values), source: String(v.source), reason: v.reason, data_mode: v.data_mode };
   if (v.author !== undefined) { const author = record(v.author); if (!isUuid(author.account_id) || !isUuid(author.membership_id)) throw invalid(); result.author = { account_id: author.account_id, membership_id: author.membership_id }; }
   if (v.operation_id !== undefined) { if (!isUuid(v.operation_id)) throw invalid(); result.operation_id = v.operation_id; }
@@ -85,9 +87,10 @@ function parseMember(raw: unknown): SetupMember {
 }
 function parseSnapshot(raw: unknown, account: string, org: string): SetupSnapshot {
   const root = record(raw), organization = record(root.organization), setup = record(root.setup), terms = record(setup.terms), context = record(root.context);
+  const contract = root.data_mode === 'PILOT' ? PILOT_TERMS : SYNTHETIC_TERMS;
   if (context.account_id !== account || organization.id !== org || !isUuid(context.membership_id)) throw new ApiError('denied');
   if (!positive(root.root_revision) || !positive(organization.revision) || root.root_revision !== organization.revision || !metadata(organization.name) || organization.time_zone !== '' && !zone(organization.time_zone) || !Array.isArray(organization.kinds) || organization.kinds.length > 5 || !organization.kinds.every(k => ORGANIZATION_KINDS.includes(k)) || new Set(organization.kinds).size !== organization.kinds.length || !states.includes(String(organization.state)) || typeof organization.suspension_reason !== 'string' || organization.suspension_reason.length > 120 ||
-      typeof setup.ready !== 'boolean' || !Array.isArray(setup.missing) || setup.missing.length > 5 || !setup.missing.every(k => missingKeys.includes(k)) || new Set(setup.missing).size !== setup.missing.length || setup.ready !== (setup.missing.length === 0) || terms.version !== SYNTHETIC_TERMS.version || terms.digest !== SYNTHETIC_TERMS.digest || terms.kind !== 'SYNTHETIC' || typeof terms.recorded !== 'boolean' ||
+      typeof setup.ready !== 'boolean' || !Array.isArray(setup.missing) || setup.missing.length > 5 || !setup.missing.every(k => missingKeys.includes(k)) || new Set(setup.missing).size !== setup.missing.length || setup.ready !== (setup.missing.length === 0) || terms.version !== contract.version || terms.digest !== contract.digest || terms.kind !== contract.kind || typeof terms.recorded !== 'boolean' ||
       !Array.isArray(context.permissions) || context.permissions.length > 3 || !context.permissions.every(k => permissionKeys.includes(k)) || new Set(context.permissions).size !== context.permissions.length || typeof context.fresh !== 'boolean' || typeof context.capability_enabled !== 'boolean' || !Array.isArray(root.responsibility_members) || root.responsibility_members.length > 8) throw invalid();
   const contextPermissions = context.permissions;
   const settings = parseVersion(root);
@@ -95,7 +98,7 @@ function parseSnapshot(raw: unknown, account: string, org: string): SetupSnapsho
   members.sort((a, b) => a.membership_id.localeCompare(b.membership_id));
   const selected = new Set(responsibilityKeys.flatMap(k => Object.values(settings.values.responsibilities[k])).filter(Boolean));
   if (new Set(members.map(m => m.membership_id)).size !== members.length || members.length !== selected.size || members.some(m => !selected.has(m.membership_id))) throw invalid();
-  return { settings, root_revision: root.root_revision, organization: { id: org, name: organization.name, time_zone: organization.time_zone, kinds: [...organization.kinds], state: String(organization.state), revision: organization.revision, suspension_reason: organization.suspension_reason }, setup: { ready: setup.ready, missing: [...setup.missing], terms: { ...SYNTHETIC_TERMS, recorded: terms.recorded } }, context: { account_id: account, membership_id: context.membership_id, permissions: permissionKeys.filter(key => contextPermissions.includes(key)), fresh: context.fresh, capability_enabled: context.capability_enabled }, responsibility_members: members };
+  return { settings, root_revision: root.root_revision, organization: { id: org, name: organization.name, time_zone: organization.time_zone, kinds: [...organization.kinds], state: String(organization.state), revision: organization.revision, suspension_reason: organization.suspension_reason }, setup: { ready: setup.ready, missing: [...setup.missing], terms: { ...contract, recorded: terms.recorded } }, context: { account_id: account, membership_id: context.membership_id, permissions: permissionKeys.filter(key => contextPermissions.includes(key)), fresh: context.fresh, capability_enabled: context.capability_enabled }, responsibility_members: members };
 }
 function nextId(value: unknown): string { if (!identifier(value)) throw invalid(); return value; }
 function pageOrder(ids: string[], after: string, next: string): void {
@@ -120,17 +123,17 @@ export class OrganizationSetupApi implements SetupSource {
   }
   async create(_account: string, body: unknown, signal: AbortSignal): Promise<Record<string, unknown>> {
     const result = await this.api.privatePost('/v1/org-access/organizations/create', body, signal);
-    if (!isUuid(result.organization_id) || !isUuid(result.membership_id) || result.state !== 'PENDING_SETUP' || !positive(result.revision) || result.data_mode !== 'SYNTHETIC' || typeof result.replayed !== 'boolean') throw invalid();
+    if (!isUuid(result.organization_id) || !isUuid(result.membership_id) || result.state !== 'PENDING_SETUP' || !positive(result.revision) || !isDataMode(result.data_mode) || typeof result.replayed !== 'boolean') throw invalid();
     return result;
   }
   async activate(org: string, body: unknown, signal: AbortSignal): Promise<Record<string, unknown>> {
     const result = await this.api.privatePost(`/v1/orgs/${org}/organization/activate`, body, signal);
-    if (result.organization_id !== org || result.state !== 'ACTIVE' || !positive(result.revision) || result.data_mode !== 'SYNTHETIC' || typeof result.replayed !== 'boolean') throw invalid();
+    if (result.organization_id !== org || result.state !== 'ACTIVE' || !positive(result.revision) || !isDataMode(result.data_mode) || typeof result.replayed !== 'boolean') throw invalid();
     return result;
   }
   async change(org: string, body: unknown, signal: AbortSignal): Promise<Record<string, unknown>> {
     const result = await this.api.privatePost(`/v1/orgs/${org}/settings/change`, body, signal);
-    if (!positive(result.revision) || !positive(result.root_revision) || !instant(result.effective_at) || result.data_mode !== 'SYNTHETIC' || typeof result.replayed !== 'boolean') throw invalid();
+    if (!positive(result.revision) || !positive(result.root_revision) || !instant(result.effective_at) || !isDataMode(result.data_mode) || typeof result.replayed !== 'boolean') throw invalid();
     return result;
   }
   async history(org: string, cursor: string, signal: AbortSignal): Promise<{ items: SettingsVersion[]; next: string }> {
@@ -252,8 +255,8 @@ export class OrganizationSetupController {
   async create(draft: SetupDraft): Promise<void> {
     if (this.#retry) { this.#show({ message: 'Uma criação anterior ainda não foi confirmada. Consulte a mesma tentativa ou os cadastros salvos.' }); return; }
     const account = this.state.accountId; if (!isUuid(account)) return;
-    if (!metadata(draft.name, true) || !metadata(draft.unit_name, true) || !zone(draft.time_zone) || !draft.acceptedTerms || draft.kinds.length < 1 || draft.kinds.length > 5 || !draft.kinds.every(k => ORGANIZATION_KINDS.includes(k as typeof ORGANIZATION_KINDS[number])) || new Set(draft.kinds).size !== draft.kinds.length) { this.#show({ phase: 'failed', message: 'Confira nome, tipo, fuso, unidade e aceite dos termos de teste.' }); return; }
-    const body = clone({ schema_version: 1, operation_id: crypto.randomUUID(), name: draft.name.trim(), time_zone: draft.time_zone, kinds: draft.kinds, unit_name: draft.unit_name.trim(), terms: { version: SYNTHETIC_TERMS.version, digest: SYNTHETIC_TERMS.digest, accepted: true } });
+    if (!metadata(draft.name, true) || !metadata(draft.unit_name, true) || !zone(draft.time_zone) || !draft.acceptedTerms || draft.kinds.length < 1 || draft.kinds.length > 5 || !draft.kinds.every(k => ORGANIZATION_KINDS.includes(k as typeof ORGANIZATION_KINDS[number])) || new Set(draft.kinds).size !== draft.kinds.length) { this.#show({ phase: 'failed', message: 'Confira nome, tipo, fuso, unidade e aceite dos termos do piloto.' }); return; }
+    const body = clone({ schema_version: 1, operation_id: crypto.randomUUID(), name: draft.name.trim(), time_zone: draft.time_zone, kinds: draft.kinds, unit_name: draft.unit_name.trim(), terms: { version: PILOT_TERMS.version, digest: PILOT_TERMS.digest, accepted: true } });
     await this.#run(async (epoch, signal) => { const result = await this.source.create(account, clone(body), signal); if (!this.#current(epoch)) return; if (!isUuid(result.organization_id)) throw invalid(); await this.#recover(account, result.organization_id, epoch, signal, 'Empresa salva no servidor. A situação atual está confirmada abaixo.'); }, true);
   }
   async save(values: SettingsValues, reason: string): Promise<void> {

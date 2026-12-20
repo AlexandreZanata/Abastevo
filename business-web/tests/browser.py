@@ -95,6 +95,8 @@ def ordinary_runtime(dsn):
             assert properties == (role, False, False, True), "Browser API requires an ordinary non-bypass runtime login"
         yield runtime
     finally:
+        # Failed schema gates can leave the script's explicit transaction aborted.
+        connection.rollback()
         connection.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
         connection.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role)))
         connection.close()
@@ -767,8 +769,12 @@ def setup_checks(browser, origin, dsn):
     expect(page.locator("#setup-organization-name")).to_have_text(name_a)
     assert read(org_a)["organization"]["state"] == "PENDING_SETUP"
     assert read(org_a)["context"]["capability_enabled"] is False
-    expect(page.locator("#setup-capability-note")).to_be_visible()
+    expect(page.locator("#setup-capability-note")).to_contain_text("aprovação")
+    assert read(org_a)["data_mode"] == "PILOT"
+    expect(page.locator("#setup-reference")).to_contain_text(org_a)
+    expect(page.locator("#setup-reference")).not_to_contain_text(owner_key)
     expect(page.locator("#setup-activate")).to_be_disabled()
+    expect(page.locator("#setup-open-workspace")).to_be_hidden()
     native = post("/v1/org-access/contexts/list", {"limit": 100})
     assert all(item["id"] != org_a for item in native["organizations"]), "Setup changed operational context eligibility"
     no_private_storage()
@@ -811,10 +817,17 @@ def setup_checks(browser, origin, dsn):
         "schema_version": 1, "operation_id": str(uuid.uuid4()), "revision": read(org_b)["root_revision"]}, 409)
     assert incomplete["error"]["code"] == "ORG_SETUP_INCOMPLETE"
     assert read(org_b)["organization"]["state"] == "PENDING_SETUP", "Incomplete source activated early"
+    # Repair only the synthetic corruption above before reading the directory.
+    # A membership directory with an unnamed company is rejected as a whole.
+    change_fixture("UPDATE organizations SET display_name=%s,revision=revision+1 WHERE org_id=%s AND state='PENDING_SETUP'", (name_b, org_b), org_b)
+    assert read(org_b)["organization"]["name"] == name_b
 
     page.evaluate("path => {history.pushState({},'',path); dispatchEvent(new PopStateEvent('popstate'));}", "/empresas/organizacoes/" + org_a + "/configuracao/")
     expect(page.locator("#setup-organization-name")).to_have_text(name_a)
     expect(page.locator("#setup-activate")).to_be_enabled()
+    expect(page.locator("#setup-reference")).to_be_hidden()
+    expect(page.locator("#setup-reference")).to_be_empty()
+    expect(page.locator("#setup-open-workspace")).to_be_hidden()
     activation_requests = []
     def activation_reply(route):
         activation_requests.append(route.request.post_data)
@@ -833,6 +846,70 @@ def setup_checks(browser, origin, dsn):
     assert len(activation_requests) == 2 and activation_requests[0] == activation_requests[1], "Activation retry changed identity or root revision"
     assert read(org_a)["organization"]["state"] == "ACTIVE"
     assert database_value("SELECT count(*) FROM org_onboarding_commands WHERE org_id=%s AND kind='ACTIVATED'", (org_a,)) == 1
+
+    # A fresh membership read must succeed before entering a newly activated company.
+    page.locator("#setup-open-workspace").press("Enter")
+    expect(page.locator("#selected-company")).to_have_text(name_a)
+    expect(page.locator("#scope-note")).to_contain_text("Piloto gratuito")
+    expect(page.locator("#ops-panel")).to_be_hidden()
+    page.locator("#employee-create > summary").click()
+    expect(page.locator("#employee-email")).to_be_hidden()
+    expect(page.locator("#employee-phone")).to_be_hidden()
+    page.locator("#employee-name").fill("EQUIPE-001")
+    page.locator("#employee-registration").fill("ID-001")
+    page.locator("#employee-review").click()
+    expect(page.locator("#employee-status")).to_have_text("Nenhum possível duplicado encontrado. Confirme para salvar.")
+    page.locator("#employee-save").click()
+    expect(page.locator("#employee-detail-name")).to_have_text("EQUIPE-001")
+    expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    # Exercise the manager-to-driver handoff with an independent account and cookie.
+    page.locator("#invitation-role").select_option("DRIVER:SELF")
+    page.locator("#invitation-issue").click()
+    expect(page.locator("#invitation-delivery")).to_be_visible()
+    code = page.locator("#delivery-code").input_value()
+    assert code.startswith("AIN1.") and code not in page.url
+    page.locator("#delivery-close").click()
+    expect(page.locator("#delivery-code")).to_have_value("")
+    with browser.new_context(ignore_https_errors=True) as recipient:
+        user = create_account("pilotdrv")
+        proof = recipient.request.post(origin + "/v1/accounts/keys/login", data={"account_key": user["account_key"], "purpose": "company_web"})
+        assert proof.status == 200
+        session = proof.json()["session"]
+        signed_in = recipient.request.post(origin + "/v1/org-access/session/login", headers={"Origin": origin},
+            data={"family_id": session["family_id"], "access_token": session["access_token"]})
+        assert signed_in.status == 200
+        headers = {"Origin": origin, "X-CSRF": signed_in.json()["csrf_token"]}
+        def employee(path, payload):
+            return recipient.request.post(origin + "/v1/org-access/" + path, headers=headers, data=payload)
+        preview = employee("invitations/preview", {"code": code})
+        assert preview.status == 200
+        receipt = employee("invitations/accept", {"schema_version": 1, "operation_id": str(uuid.uuid4()),
+                          "code": code, "consent": True, "consent_digest": preview.json()["consent_digest"]})
+        assert receipt.status == 200 and receipt.json()["membership_state"] == "ACTIVE"
+        companies = employee("contexts/list", {"limit": 100}).json()["organizations"]
+        assert len(companies) == 1 and companies[0]["id"] == org_a and companies[0]["data_mode"] == "PILOT"
+        membership = companies[0]["membership_id"]
+        assert membership != creator_member
+        current = employee("contexts/read", {"organization_id": org_a, "membership_id": membership})
+        assert current.status == 200 and "idn.employee.manage" not in current.json()["permissions"]
+        assert employee("invitations/preview", {"code": code}).status != 200
+    print("PASS: approved PILOT owner creates an internal employee and issues a single-use driver invitation with isolated recipient context")
+    page.locator("#fleet-load").click()
+    page.locator("#fleet-new").click()
+    expect(page.locator("#fleet-plate")).to_be_hidden()
+    expect(page.locator("#fleet-serial")).to_be_hidden()
+    page.locator("#fleet-name").fill("FROTA-001")
+    page.locator("#fleet-category").fill("Transporte")
+    page.locator("#fleet-unit").select_option(index=1)
+    page.locator("#fleet-product").select_option("DIESEL_S10")
+    page.locator("#fleet-capacity").fill("180,5")
+    page.locator("#fleet-number").fill("F-001")
+    page.locator("#fleet-save").click()
+    expect(page.locator("#fleet-heading")).to_have_text("FROTA-001")
+    page.locator("#overview-load").click()
+    expect(page.locator("#overview-next")).to_contain_text("veículo")
+    page.locator("#company-settings-link").click()
+    expect(page.locator("#setup-organization-name")).to_have_text(name_a)
 
     def named_member(account_id, label, role):
         employee, member, assignment = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())

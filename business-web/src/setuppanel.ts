@@ -1,17 +1,19 @@
-import { OrganizationSetupApi, OrganizationSetupController, type SetupDraft, type SetupState, type SettingsValues, type ResponsibilityMember, type SettingsVersion } from './setup.js';
+import { PILOT_CONSENT, OrganizationSetupApi, OrganizationSetupController, type SetupDraft, type SetupState, type SettingsValues, type ResponsibilityMember, type SettingsVersion } from './setup.js';
 
 const KINDS: Record<string, string> = { DELIVERY: 'Entregas', CARRIER: 'Transportadora', SERVICES: 'Serviços', FARM: 'Fazenda', OTHER: 'Outras atividades' };
 const STATES: Record<string, string> = { PENDING_SETUP: 'Configuração pendente', ACTIVE: 'Ativa', SUSPENDED: 'Suspensa', ARCHIVED: 'Arquivada' };
-const CHECKLIST: Record<string, string> = { name: 'Nome da empresa', time_zone: 'Fuso horário válido', active_unit: 'Unidade ativa', active_owner: 'Proprietário com acesso ativo', terms: 'Termos de demonstração registrados' };
+const CHECKLIST: Record<string, string> = { name: 'Nome da empresa', time_zone: 'Fuso horário válido', active_unit: 'Unidade ativa', active_owner: 'Proprietário com acesso ativo', terms: 'Termos do cadastro registrados' };
 const SOURCES: Record<string, string> = { ONBOARDING: 'Padrões do cadastro', BOOTSTRAP: 'Padrões iniciais', COMMAND: 'Alteração confirmada', MEMBERSHIP_REDUCTION: 'Responsabilidade atualizada por mudança de vínculo' };
 const AUTOMATIC_REASONS: Record<string, string> = { ONBOARDING: 'Configurações do cadastro inicial.', BOOTSTRAP: 'Padrões iniciais da empresa.', MEMBERSHIP_REDUCTION: 'Responsabilidade removida após mudança no vínculo.' };
 const RESPONSIBILITIES = ['review_fallback', 'platform_notices', 'data_protection', 'billing'] as const;
 const RESPONSIBILITY_LABELS = ['Revisão de registros', 'Avisos da empresa', 'Proteção de dados', 'Cobrança'];
 const SCALAR_FIELDS = ['setup-name', 'setup-unit-name', 'setup-reason'];
 
-export function mountOrganizationSetup(doc: Document, browser: Window, source: OrganizationSetupApi, sessionLost: (message: string) => void, selected: (organizationId: string) => void): { select(accountId: string, organizationId?: string): void; clear(): void; revalidate(): void } {
+export function mountOrganizationSetup(doc: Document, browser: Window, source: OrganizationSetupApi, sessionLost: (message: string) => void, selected: (organizationId: string) => void, openWorkspace: (organizationId: string) => void): { select(accountId: string, organizationId?: string): void; clear(): void; revalidate(): void } {
   const el = <T extends HTMLElement>(id: string): T => { const node = doc.getElementById(id); if (!node) throw new Error('Company setup panel is incomplete'); return node as T; };
   const input = (id: string): HTMLInputElement => el<HTMLInputElement>(id);
+  el('pilot-consent').textContent = PILOT_CONSENT;
+  const open = el<HTMLButtonElement>('setup-open-workspace');
   const createForm = el<HTMLFormElement>('setup-create-form');
   const settingsForm = el<HTMLFormElement>('setup-settings-form');
   let identity = '', formScope = '', formRevision = 0, dirty = false, staleDraft = false, lastHeading = '', lastErrors = '', lastHistorical = 0;
@@ -101,6 +103,20 @@ export function mountOrganizationSetup(doc: Document, browser: Window, source: O
     el('setup-directory-more').hidden = !state.nextSetupCursor; el<HTMLButtonElement>('setup-directory-more').disabled = busy || pending;
     el('setup-create').hidden = state.organizationId !== '' || state.phase === 'denied'; el<HTMLFieldSetElement>('setup-draft-fields').disabled = busy || pending || !state.accountId; el<HTMLButtonElement>('setup-create-submit').disabled = busy || pending || !state.accountId;
     const snapshot = state.snapshot; el('setup-detail').hidden = snapshot === null;
+    const reference = el('setup-reference');
+    reference.replaceChildren(); reference.hidden = true;
+    if (snapshot?.settings.data_mode === 'PILOT' && !snapshot.context.capability_enabled && snapshot.organization.state === 'PENDING_SETUP') {
+      reference.hidden = false;
+      reference.append(node('strong','Protocolo de aprovação'), node('code', snapshot.organization.id),
+        node('span','Se precisar de ajuda, informe este protocolo ao suporte. Nunca envie a sua chave de acesso.'));
+    }
+    open.hidden = !(snapshot?.context.capability_enabled && snapshot.organization.state === 'ACTIVE');
+    open.disabled = open.hidden || busy || pending || dirty || staleDraft;
+    el('setup-mode').textContent = snapshot?.settings.data_mode === 'SYNTHETIC'
+      ? 'Demonstração. Use somente dados fictícios.'
+      : snapshot?.context.capability_enabled && snapshot.organization.state === 'ACTIVE'
+        ? 'Piloto gratuito. Use identificadores internos. Fotos, documentos pessoais e localização ficam fora do piloto.'
+        : 'Piloto gratuito sujeito à aprovação do administrador. Use apenas dados de demonstração até a liberação.';
     if (!snapshot) {
       if (formScope) { formScope = ''; formRevision = 0; dirty = false; staleDraft = false; settingsForm.reset(); el('setup-profile').replaceChildren(); el('setup-checklist').replaceChildren(); el('setup-history-list').replaceChildren(); el('setup-history-values').replaceChildren(); for (const kind of RESPONSIBILITIES) for (const part of ['primary', 'substitute']) el<HTMLSelectElement>(`setup-${kind}-${part}`).replaceChildren(); }
       return;
@@ -115,7 +131,7 @@ export function mountOrganizationSetup(doc: Document, browser: Window, source: O
     el('setup-organization-state').classList.toggle('state-marker-neutral', org.state === 'PENDING_SETUP');
     el('setup-organization-state').classList.toggle('state-marker-warning', org.state !== 'ACTIVE' && org.state !== 'PENDING_SETUP');
     textFields(el('setup-profile'), [['Atividades', org.kinds.map(k => KINDS[k]).join(', ') || 'Não informadas'], ['Fuso atual', org.time_zone], ['Revisão do cadastro', String(snapshot.root_revision)], ['Revisão das configurações', String(snapshot.settings.revision)], ['Padrões em vigor desde', date(snapshot.settings.effective_at, snapshot.settings.values.time_zone)]]);
-    el('setup-capability-note').textContent = !snapshot.context.capability_enabled ? 'O cadastro está salvo. A habilitação da empresa ainda depende do responsável pelo ambiente; até lá, você pode consultar esta configuração.' : org.state === 'ACTIVE' ? 'A configuração está concluída. O acesso às operações segue as permissões e habilitações da empresa.' : org.state === 'SUSPENDED' ? 'Empresa suspensa. As configurações podem ser consultadas; alterações estão indisponíveis.' : org.state === 'ARCHIVED' ? 'Empresa arquivada. As configurações podem ser consultadas; alterações estão indisponíveis.' : 'Confira os itens abaixo antes de concluir a configuração.';
+    el('setup-capability-note').textContent = !snapshot.context.capability_enabled ? 'Cadastro salvo. Aguarde a aprovação do administrador. Use “Atualizar cadastro” para conferir a liberação.' : org.state === 'ACTIVE' ? 'A configuração está concluída. O acesso às operações segue as permissões e habilitações da empresa.' : org.state === 'SUSPENDED' ? 'Empresa suspensa. As configurações podem ser consultadas; alterações estão indisponíveis.' : org.state === 'ARCHIVED' ? 'Empresa arquivada. As configurações podem ser consultadas; alterações estão indisponíveis.' : 'Confira os itens abaixo antes de concluir a configuração.';
     const checklist = el('setup-checklist'); checklist.replaceChildren(); for (const [key, label] of Object.entries(CHECKLIST)) checklist.append(node('li', `${snapshot.setup.missing.includes(key) ? 'Pendente' : 'Concluído'} — ${label}`));
     el<HTMLButtonElement>('setup-activate').disabled = !controller.canActivate || dirty || staleDraft; el('setup-activate').hidden = org.state !== 'PENDING_SETUP';
     el<HTMLFieldSetElement>('setup-settings-fields').disabled = !controller.canEdit;
@@ -147,6 +163,10 @@ export function mountOrganizationSetup(doc: Document, browser: Window, source: O
   });
   for (const item of doc.querySelectorAll<HTMLInputElement>('[data-setup-kind]')) item.addEventListener('change', () => { input('setup-kind-delivery').setCustomValidity(''); });
   settingsForm.addEventListener('submit', event => { event.preventDefault(); scalarValidity(); if (!controller.canEdit || staleDraft || !settingsForm.reportValidity()) return; void controller.save(values(controller.state), el<HTMLTextAreaElement>('setup-reason').value); });
+  open.onclick = () => {
+    const current = controller.state.snapshot;
+    if (!open.disabled && current?.context.capability_enabled && current.organization.state === 'ACTIVE') openWorkspace(current.organization.id);
+  };
   el('setup-activate').addEventListener('click', () => { if (controller.canActivate && !dirty && browser.confirm('Concluir a configuração com os dados confirmados pelo servidor?')) void controller.activate(); });
   el('setup-retry').addEventListener('click', () => { void controller.retry(); });
   const refresh = (): void => { if (dirty && !browser.confirm('Descartar as alterações não salvas e carregar os valores atuais do servidor?')) return; dirty = false; staleDraft = false; void controller.refresh(); };

@@ -49,6 +49,8 @@ def run():
         portal = Path(portal_directory)
         shutil.copytree(ROOT / "business-web/dist", tree / "empresas")
         (tree / "index.html").write_text("Synthetic landing sentinel")
+        (tree / "revendas").mkdir()
+        (tree / "revendas/index.html").write_text("Comparison sentinel")
         (tree / "404.html").write_text("Synthetic public 404 sentinel")
         (tree / "sitemap.xml").write_text("Synthetic landing sitemap sentinel")
         (tree / "admin/login").mkdir(parents=True)
@@ -93,6 +95,11 @@ def run():
                 if time.monotonic() > deadline:
                     raise AssertionError("Disposable Caddy did not become ready")
                 time.sleep(.1)
+            status, headers, _ = request("/revendas/?p=00000000-0000-4000-8000-000000000001")
+            assert status == 200 and headers.get("X-Robots-Tag") == "noindex, nofollow"
+            assert headers.get("Cache-Control") == "private, no-store" and headers.get("Referrer-Policy") == "no-referrer"
+            status, headers, _ = request("/revendas/")
+            assert status == 200 and not headers.get("X-Robots-Tag")
             code, headers, _ = request("/empresas")
             assert code == 308 and headers["Location"] == "/empresas/"
             for path in ["/empresas/", "/empresas/entrar/", "/empresas/criar/",

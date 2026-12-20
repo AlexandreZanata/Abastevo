@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <title>Abastevo Empresas · Seu espaço de trabalho</title>
+  <title>Abastevo Empresas · Gestão de frotas</title>
   <link rel="icon" href="/empresas/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/empresas/assets/tokens.css">
   <link rel="stylesheet" href="/empresas/assets/business.css">
@@ -19,7 +19,7 @@
   </header>
   <div class="shell-layout">
     <aside id="workspace-nav" class="workspace-nav" aria-label="Navegação da empresa" hidden>
-      <p class="eyebrow">ESPAÇO DE TRABALHO</p>
+      <p class="eyebrow">MEU PAINEL</p>
       <form id="organization-form" class="organization-form">
         <label for="organization-select">Empresa atual</label>
         <select id="organization-select" aria-describedby="organization-help" disabled><option value="">Selecione uma empresa</option></select>
@@ -27,8 +27,13 @@
       </form>
       <p id="organization-help" class="field-help">Seus acessos aparecerão aqui.</p>
       <p id="suspended-access" class="field-help" role="status" hidden></p>
-      <nav aria-label="Painel"><a id="overview-link" class="nav-item" href="/empresas/" aria-current="page"><span aria-hidden="true">⌂</span> Visão geral</a><a id="create-company-link" class="nav-item" href="/empresas/criar/">Cadastrar ou retomar empresa</a><a id="company-settings-link" class="nav-item" href="/empresas/" hidden>Configurações da empresa</a></nav>
-      <p class="nav-note">Cada empresa tem seu próprio espaço. Você escolhe onde trabalhar.</p>
+      <nav aria-label="Painel"><a id="overview-link" class="nav-item" href="/empresas/" aria-current="page">Minhas empresas</a><a id="create-company-link" class="nav-item" href="/empresas/criar/">Cadastrar ou retomar empresa</a><a id="company-settings-link" class="nav-item" href="/empresas/" hidden>Configurações da empresa</a></nav>
+      <nav id="section-directory" aria-label="Atalhos do painel" hidden>
+        <label for="section-search">Buscar seção</label>
+        <input id="section-search" type="search" placeholder="Ex.: frota" autocomplete="off" maxlength="60" aria-controls="section-results">
+        <p id="section-feedback" role="status" class="field-help"></p>
+        <div id="section-results"></div>
+      </nav>
     </aside>
     <main id="main-content" tabindex="-1">
       <section id="invitation-card" class="invitation-card" aria-labelledby="invitation-title" hidden>
@@ -46,24 +51,23 @@
       </section>
       <section id="login-view" class="login-layout" aria-labelledby="login-title">
         <div class="welcome-copy">
-          <p class="eyebrow">ABASTEVO EMPRESAS</p>
-          <h1>Um espaço para<br>seguir em frente.</h1>
-          <p class="welcome-description">Acesse o ambiente da sua empresa com a conta que você já usa no Abastevo.</p>
-          <div class="welcome-detail"><span class="detail-line" aria-hidden="true"></span><p>Sua conta.<br><strong>As empresas às quais você tem acesso.</strong></p></div>
-          <span class="welcome-number" aria-hidden="true">→</span>
+          <p class="eyebrow">GESTÃO DE FROTAS</p>
+          <h1>Da saída à prestação de contas.</h1>
+          <p class="welcome-description">Planeje viagens, acompanhe abastecimentos e confira os gastos da equipe em um só painel.</p>
+          <ol class="welcome-steps"><li>Convide motoristas para a equipe</li><li>Organize veículos e missões</li><li>Revise despesas e abastecimentos</li></ol>
         </div>
         <div class="login-card">
-          <div class="small-mark" aria-hidden="true">↗</div>
-          <h2 id="login-title">Entre na sua conta</h2>
-          <p>Use sua chave de acesso para continuar.</p>
+          <h2 id="login-title">Entre no painel</h2>
+          <p id="login-instructions">Entre com sua conta Abastevo para gerenciar sua empresa.</p>
           <form id="login-form" method="post" autocomplete="off">
             <label for="account-key">Chave da conta Abastevo</label>
             <input id="account-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="256" required aria-describedby="key-help login-error">
-            <p id="key-help" class="field-help">É a chave que você guardou ao criar sua conta.</p>
+            <p id="key-help" class="field-help">Cole a chave que você salvou. No aplicativo, procure “Chave da sua conta” no perfil.</p>
             <p id="login-error" role="alert" class="form-error"></p>
             <button id="login-button" class="button-primary" type="submit" disabled>Entrar no painel</button>
           </form>
-          <p class="login-note">Sua chave é pessoal. Não a compartilhe com sua empresa ou equipe.</p>
+          <p class="login-note">Sua chave é pessoal. Nunca a envie a outra pessoa.</p>
+          <a id="request-pilot" class="button-quiet" href="/empresas/criar/">Solicitar piloto gratuito</a>
         </div>
       </section>
       <section id="workspace" class="workspace" aria-labelledby="page-title" hidden>
@@ -72,14 +76,16 @@
           <p id="selected-company" class="company-name" hidden></p>
           <button id="workspace-sections" type="button" class="button-quiet" aria-controls="workspace-destination" hidden>Seções</button>
         </div>
-        <div id="workspace-state-card" class="state-card">
+        <div id="workspace-state-card" class="state-card" aria-labelledby="page-title">
           <span id="state-marker" class="state-marker">Seu acesso</span>
-          <div class="state-icon" aria-hidden="true">↗</div>
           <h1 id="page-title" tabindex="-1">Abastevo Empresas</h1>
           <p id="page-description"></p>
           <p id="scope-note" role="status" class="setup-notice" hidden></p>
+          <button id="finish-setup" type="button" class="button-primary" hidden>Conferir configuração</button>
+          <div id="company-choices"></div>
           <div id="overview-progress" hidden>
             <dl id="overview-summary"></dl>
+            <ul id="overview-agenda"></ul>
             <p id="overview-status" role="status" class="field-help"></p>
             <div class="state-actions">
               <button id="overview-next" type="button" class="button-primary" hidden></button>
@@ -87,7 +93,8 @@
             </div>
           </div>
           <div class="state-actions">
-            <button id="retry-button" class="button-primary" type="button" hidden>Atualizar acessos</button>
+            <button id="start-setup" class="button-primary" type="button" hidden>Cadastrar ou retomar empresa</button>
+            <button id="retry-button" class="button-quiet" type="button" hidden>Atualizar acessos</button>
             <a id="home-link" class="button-quiet" href="/empresas/" hidden>Voltar ao início</a>
           </div>
         </div>
@@ -98,7 +105,7 @@
         </nav>
         <section id="setup-panel" class="setup-panel" aria-labelledby="setup-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">CADASTRO E CONFIGURAÇÕES</p><h1 id="setup-title" tabindex="-1">Prepare sua empresa</h1></div><button id="setup-refresh" class="button-quiet" type="button" disabled>Atualizar cadastro</button></div>
-          <p class="setup-demo-note">Ambiente de demonstração. Use somente nomes e dados fictícios.</p>
+          <p class="setup-demo-note" id="setup-mode"></p>
           <p id="setup-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <ul id="setup-errors" class="form-error" role="alert"></ul>
           <button id="setup-retry" class="button-quiet" type="button" hidden>Tentar a mesma operação novamente</button>
@@ -108,13 +115,15 @@
               <div class="field-grid"><div><label for="setup-name">Nome da empresa</label><input id="setup-name" maxlength="240" required></div><div><label for="setup-time-zone">Fuso da empresa</label><input id="setup-time-zone" list="setup-time-zones" maxlength="100" required aria-describedby="setup-zone-help"></div><div><label for="setup-unit-name">Nome da primeira unidade</label><input id="setup-unit-name" maxlength="240" required></div></div>
               <p id="setup-zone-help" class="field-help">Escolha a região que define as datas e os horários dos registros da empresa.</p>
               <fieldset class="setup-kinds"><legend>Atividades da empresa</legend><div class="setup-kind-grid"><label class="check-label"><input id="setup-kind-delivery" type="checkbox" data-setup-kind="DELIVERY">Entregas</label><label class="check-label"><input id="setup-kind-carrier" type="checkbox" data-setup-kind="CARRIER">Transportadora</label><label class="check-label"><input id="setup-kind-services" type="checkbox" data-setup-kind="SERVICES">Serviços</label><label class="check-label"><input id="setup-kind-farm" type="checkbox" data-setup-kind="FARM">Fazenda</label><label class="check-label"><input id="setup-kind-other" type="checkbox" data-setup-kind="OTHER">Outras atividades</label></div></fieldset>
-              <label class="check-label"><input id="setup-terms" type="checkbox" required>Conferi e aceito os termos de demonstração para este cadastro fictício.</label><p class="field-help">Este cadastro usa termos sintéticos de teste e não libera o uso de dados reais.</p>
-              <button id="setup-create-submit" class="button-primary" type="submit" disabled>Salvar cadastro da empresa</button>
+              <p id="pilot-consent" class="terms"></p><label class="check-label"><input id="setup-terms" type="checkbox" aria-describedby="pilot-consent" required>Li e aceito os termos do piloto gratuito.</label>
+              <button id="setup-create-submit" class="button-primary" type="submit" disabled>Solicitar acesso ao piloto</button>
             </fieldset></form>
           </section>
           <section id="setup-detail" aria-labelledby="setup-organization-name" hidden>
             <div class="section-heading"><h3 id="setup-organization-name" tabindex="-1"></h3><span id="setup-organization-state" class="state-marker"></span></div>
             <dl id="setup-profile" class="record-fields"></dl><p id="setup-capability-note" class="setup-notice"></p>
+            <p id="setup-reference" hidden></p>
+            <button id="setup-open-workspace" type="button" class="button-primary" hidden>Abrir painel da empresa</button>
             <section aria-labelledby="setup-checklist-title"><h4 id="setup-checklist-title">O que falta para concluir</h4><ul id="setup-checklist" class="setup-checklist"></ul><button id="setup-activate" class="button-primary" type="button" disabled>Concluir configuração</button></section>
             <form id="setup-settings-form" autocomplete="off"><fieldset id="setup-settings-fields" disabled><legend>Configurações e padrões</legend><p id="setup-settings-access" class="field-help"></p>
               <div class="field-grid"><div><label for="setup-settings-time-zone">Fuso dos registros</label><input id="setup-settings-time-zone" list="setup-time-zones" maxlength="100" required></div></div>
@@ -269,7 +278,7 @@
           </section>
           <fieldset id="fleet-controls" hidden>
             <legend class="sr-only">Gerenciar frota</legend>
-            <p class="field-help">Ambiente de testes. Use apenas dados fictícios.</p>
+            <p id="fleet-mode" class="field-help"></p>
             <form id="fleet-filter" class="inline-form">
               <label for="fleet-state">Situação</label>
               <select id="fleet-state"><option value="">Todas</option><option value="DRAFT">Rascunhos</option><option value="ACTIVE">Ativos</option><option value="INACTIVE">Inativos</option><option value="DISPOSED">Baixados</option><option value="ARCHIVED">Arquivados</option></select>
@@ -533,7 +542,7 @@
               <button id="fuels-all" class="button-quiet" type="button">Incluir os já analisados</button>
             </div>
           </div>
-          <p>Confira o valor pago, o volume e as pendências antes de decidir. Os comprovantes têm acesso separado.</p>
+          <p>Confira o valor pago, o volume e as pendências antes de decidir.</p>
           <p id="fuels-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <button id="fuels-retry" class="button-quiet" type="button" hidden>Tentar novamente</button>
           <p id="fuels-stamp" class="field-help"></p>
@@ -582,7 +591,7 @@
               <button id="expenses-submitted" class="button-quiet" type="button">Minhas despesas</button>
             </div>
           </div>
-          <p id="expenses-intro">Consulte as despesas avulsas registradas nesta empresa. Os comprovantes têm acesso separado.</p>
+          <p id="expenses-intro">Consulte as despesas avulsas registradas nesta empresa.</p>
           <p id="expenses-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <button id="expenses-retry" class="button-quiet" type="button" hidden>Tentar novamente</button>
           <p id="expenses-stamp" class="field-help"></p>
@@ -801,6 +810,6 @@
       <noscript>Ative o JavaScript para entrar no painel com segurança.</noscript>
     </main>
   </div>
-  <footer class="company-footer"><span>Abastevo Empresas</span><span>Sua operação começa com acesso seguro.</span></footer>
+  <footer class="company-footer"><span>Abastevo Empresas</span><span>Piloto para empresas autorizadas</span></footer>
 </body>
 </html>

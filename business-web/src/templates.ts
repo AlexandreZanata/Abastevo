@@ -1,6 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { FleetApi } from './fleet.js';
-import { type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, instant, known, positive } from './reviewqueue.js';
 
 export const CONTEXTS = { DEPARTURE: 'Saída', RETURN: 'Retorno', AD_HOC: 'Avulso' };
@@ -54,12 +54,12 @@ function summary(value: unknown) {
 }
 export function parseTemplate(raw: Json, id: string, version?: number) {
   const current = head(raw), v = record(raw.selected_version), rule = parsePolicy(raw.policy);
-  check(raw.data_mode === 'SYNTHETIC' && current.id === id && positive(v.version) && v.version === (version ?? current.version) &&
+  check(isDataMode(raw.data_mode) && current.id === id && positive(v.version) && v.version === (version ?? current.version) &&
     v.version <= current.version && instant(v.published_at) && rule.revision === current.policy_revision);
   return { ...current, policy: rule, selected_version: { ...definition(v, true), version: v.version, published_at: v.published_at } };
 }
 function applicable(v: Json, asset: string, context: keyof typeof CONTEXTS) {
-  check(v.asset_id === asset && v.context === context && known(MATCHES, v.match) && v.data_mode === 'SYNTHETIC' &&
+  check(v.asset_id === asset && v.context === context && known(MATCHES, v.match) && isDataMode(v.data_mode) &&
     v.required === (v.match !== 'NONE') && instant(v.evaluated_at));
   const result = { asset, context, match: v.match, evaluated: v.evaluated_at };
   if (!v.required) {
@@ -210,7 +210,7 @@ export class Templates {
       try {
         const ack = await this.#post(org, path, body, signal);
         if (signal.aborted) return;
-        check(ack.data_mode === 'SYNTHETIC' && typeof ack.replayed === 'boolean' && isUuid(ack.template_id) &&
+        check(isDataMode(ack.data_mode) && typeof ack.replayed === 'boolean' && isUuid(ack.template_id) &&
           (!current || current.id === ack.template_id) && ack.revision === (current?.revision ?? 0) + 1 &&
           ack.version === (current?.version ?? 1) + Number(action === 'publish') &&
           ack.policy_revision === (current?.policy_revision ?? 1) + Number(action === 'policy') &&

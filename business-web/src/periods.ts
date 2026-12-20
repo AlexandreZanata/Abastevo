@@ -1,5 +1,5 @@
 import { ApiError, type CompanyTransport } from './api.js';
-import { isUuid, record } from './model.js';
+import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, positive, validReason } from './reviewqueue.js';
 
@@ -15,7 +15,7 @@ function next(month: string) {
 }
 function head(raw: unknown) {
   const v = record(raw);
-  check(v.time_basis === 'REPORTING_DAY' && v.data_mode === 'SYNTHETIC' && validMonth(v.period) &&
+  check(v.time_basis === 'REPORTING_DAY' && isDataMode(v.data_mode) && validMonth(v.period) &&
     v.start_day === v.period + '-01' && v.end_day === next(v.period) && positive(v.revision) &&
     v.state === state(v.revision) && (v.state === 'OPEN' ? v.period_id === null : isUuid(v.period_id)));
   return { month: v.period, id: v.period_id, revision: v.revision, state: state(v.revision) };
@@ -82,7 +82,7 @@ export class Periods extends CompanyPanel<PeriodState> {
       try {
         const ack = await this.api.privatePost(path + (reopening ? 'reopen' : 'close'), body, signal);
         check(ack.period === month && isUuid(ack.period_id) && (!periodID || periodID === ack.period_id) &&
-          ack.data_mode === 'SYNTHETIC' && typeof ack.replayed === 'boolean' && ack.revision === revision &&
+          isDataMode(ack.data_mode) && typeof ack.replayed === 'boolean' && ack.revision === revision &&
           ack.kind === kind(revision) && ack.state === state(revision) && instant(ack.recorded_at));
         periodID = ack.period_id;
       } catch (error) {

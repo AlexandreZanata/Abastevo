@@ -1,6 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { KINDS, MeterSession, readingData } from './meters.js';
-import { type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 
 export const HELD = { OPEN: 'Aguardando decisão', EXPIRED_UNRESOLVED: 'Prazo vencido, sem decisão', RESOLVED_ACCEPTED: 'Aceita', RESOLVED_REFUSED: 'Recusada' };
@@ -86,7 +86,7 @@ export class HeldReadings extends MeterSession<View> {
     if (!validReason(reason, decision === 'REFUSE')) { this.show({ message: 'Confira o motivo. Para recusar, informe até 280 caracteres.' }); return; }
     await this.write(route + item.id + '/resolve', { revision: item.revision, decision, reason }, (raw, operation) => {
       const answer = resolution(raw.resolution, item);
-      check(raw.data_mode === 'SYNTHETIC' && answer.id === operation && answer.reason === reason &&
+      check(isDataMode(raw.data_mode) && answer.id === operation && answer.reason === reason &&
         answer.outcome === (decision === 'ACCEPT' ? 'ACCEPTED' : 'REFUSED'));
       return decision === 'ACCEPT' ? 'Leitura aceita pelo servidor. Atualize o histórico do medidor.' : 'Recusa registrada pelo servidor.';
     }, message => this.open(item.id, message));

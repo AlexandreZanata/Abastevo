@@ -15,7 +15,7 @@ const PLAN: MissionState[] = ['DRAFT', 'PLANNED', 'ASSIGNED', 'DECLINED'];
 const ASSIGN: MissionState[] = ['DRAFT', 'PLANNED', 'ASSIGNED', 'ACCEPTED', 'DECLINED'];
 const VEHICLE: MissionState[] = ['PLANNED', 'ASSIGNED', 'ACCEPTED', 'DECLINED'];
 
-export function mountMissionBoard(doc: Document, browser: Window, source: MissionSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void; planFor(id: string): Promise<void> } {
+export function mountMissionBoard(doc: Document, browser: Window, source: MissionSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void; inspect(id: string): Promise<void>; planFor(id: string): Promise<void> } {
   const el = <T extends HTMLElement>(id: string): T => { const node = doc.getElementById(id); if (!node) throw new Error('Mission board is incomplete'); return node as T; };
   const input = (id: string): HTMLInputElement => el<HTMLInputElement>(id);
   const select = (id: string): HTMLSelectElement => el<HTMLSelectElement>(id);
@@ -73,10 +73,14 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     const list = el('mission-list'); list.replaceChildren();
     if (state.listedAt && state.missions.length === 0) list.append(node('li', 'Nenhuma missão nesta empresa. Crie uma missão para planejar a operação.'));
     for (const m of state.missions) {
-      const item = node('li', ''), open = node('button', 'Abrir ' + m.title);
+      const item = node('li', ''), open = node('button', 'Abrir missão');
+      open.setAttribute('aria-label','Abrir ' + m.title);
       open.type = 'button'; open.className = 'button-quiet'; open.addEventListener('click', () => { void controller.select(m.id); });
       if (detail?.id === m.id) item.setAttribute('aria-current', 'true');
-      item.append(node('p', `${m.title} · ${when(m.startsAt)} até ${when(m.endsAt)} · ${missionStateLabel(m)} · Revisão ${m.revision} · Veículo: ${assetLabel(state, m.assetId)}`), open);
+      const summary = node('div','');
+      summary.append(node('strong',m.title), node('p',`${when(m.startsAt)} até ${when(m.endsAt)}`),
+        node('p',`${missionStateLabel(m)} · Revisão ${m.revision} · Veículo: ${assetLabel(state, m.assetId)}`));
+      item.append(summary, open);
       list.append(item);
     }
     el('missions-next').hidden = state.cursor === '';
@@ -168,6 +172,18 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
   }
   return {
     clear,
+    async inspect(id: string): Promise<void> {
+      const owner = controller.state.authority;
+      el('missions-title').focus();
+      if (!owner || controller.pendingWrite || controller.state.phase === 'loading') return;
+      await controller.load();
+      if (controller.state.authority !== owner || controller.state.phase !== 'ready' || controller.pendingWrite) return;
+      await controller.select(id);
+      if (controller.state.authority === owner && controller.state.selected?.id === id) {
+        el('mission-detail-title').focus({ preventScroll: true });
+        el('mission-detail-title').scrollIntoView({ block: 'start' });
+      }
+    },
     async planFor(id: string): Promise<void> {
       if (controller.pendingWrite || controller.state.phase === 'loading') {
         el('mission-status').focus();

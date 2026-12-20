@@ -1,5 +1,5 @@
 import { type CompanyTransport } from './api.js';
-import { isUuid, record } from './model.js';
+import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, known } from './reviewqueue.js';
 
@@ -32,7 +32,7 @@ export class Support extends CompanyPanel<Page> {
   }
   async #read(base: string, signal: AbortSignal) {
     const raw = await this.api.privatePost(base + 'support/list', {}, signal);
-    check(raw.data_mode === 'SYNTHETIC' && raw.category === 'FUEL_CARD_IMPORT' && raw.duration_minutes === 120 &&
+    check(isDataMode(raw.data_mode) && raw.category === 'FUEL_CARD_IMPORT' && raw.duration_minutes === 120 &&
       Array.isArray(raw.items) && Array.isArray(raw.batches) && raw.items.length <= 100 && raw.batches.length <= 100);
     const items = raw.items.map(session), batches = raw.batches.map(batch);
     check(new Set(items.map(i => i.id)).size === items.length && new Set(batches.map(i => i.id)).size === batches.length);
@@ -53,7 +53,7 @@ export class Support extends CompanyPanel<Page> {
     const body = { schema_version: 1, operation_id: operation, request_id: id, decision, revision: current.revision, ...(batch && { batch_id: batch }) };
     await this.run(async (base, signal, received) => {
       const ack = await this.api.privatePost(base + 'support/decide', body, signal);
-      check(ack.data_mode === 'SYNTHETIC' && ack.request_id === id && ack.decision === decision &&
+      check(isDataMode(ack.data_mode) && ack.request_id === id && ack.decision === decision &&
         ack.revision === current.revision + 1 && typeof ack.replayed === 'boolean');
       received();
       return { ...await this.#read(base, signal), message: 'Decisão registrada. Confira o estado atual do pedido.' };

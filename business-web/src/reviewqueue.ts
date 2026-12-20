@@ -1,7 +1,7 @@
 import { dateTime } from './format.js';
 import { ApiError, type CompanyTransport, type ContentTransport } from './api.js';
 import { CheckPanelApi, type ContentFile } from './checks.js';
-import { type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 
 export const REVIEW = { DRAFT: 'Rascunho', SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovada', REJECTED: 'Rejeitada', RETURNED: 'Devolvida para correção' };
 export const RESULT = { OPEN: 'IN_REVIEW', APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
@@ -129,7 +129,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
       const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + this.audience + '/list',
         { limit: 20, ...(cursor && { cursor }), ...(history && { history }) }, signal);
       if (signal.aborted) return;
-      check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.items) && raw.items.length <= 20 &&
+      check(isDataMode(raw.data_mode) && Array.isArray(raw.items) && raw.items.length <= 20 &&
         typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 8192 && (!raw.next_cursor || raw.next_cursor !== cursor));
       const items = raw.items.map(item => this.parseRow(item));
       check(new Set(items.map(i => i.id)).size === items.length && (history || items.every(i => this.relevant(i.review))));

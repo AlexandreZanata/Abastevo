@@ -24,3 +24,26 @@ test('a suspended access is named once from the first page and is never selectab
  for(const bad of ['x',[{name:''}],[{name:7}],Array(21).fill({name:'a'})]){const source=new CurrentMemberships({async privatePost(){return {account_id:account,organizations:[],next_after_org_id:'',suspended_memberships:bad};}});await assert.rejects(source.list(account,signal()));}
  assert.equal(suspendedNotice([]),'');assert.match(suspendedNotice(['A']),/acesso a A está suspenso/);assert.match(suspendedNotice(['A','B']),/A, B/);
 });
+
+test('Pilot mode strips tracking, document and route access before rendering, and rejects unknown modes',async()=>{
+ const company={...org,data_mode:'PILOT',state:'ACTIVE'};
+ const source=new CurrentMemberships({privatePost:async path=>path.endsWith('/list')?
+  {account_id:account,organizations:[company],next_after_org_id:''}:
+  {account_id:account,organization:company,permissions:['idn.employee.read','gps.track.read','route.plan.manage','doc.document.view_content'],invitation_grants:[],invitation_validity_days:7}});
+ await source.list(account,signal());
+ const access=await source.authorize(account,org.id,signal());
+ assert.equal(access.organization.dataMode,'PILOT');
+ assert.deepEqual(access.permissions,['idn.employee.read']);
+ company.data_mode='REAL';
+ await assert.rejects(source.list(account,signal()));
+});
+
+test('A pilot directory entry cannot silently lose its restrictions during authorization',async()=>{
+ for (const mode of ['SYNTHETIC', undefined]) {
+  const source=new CurrentMemberships({privatePost:async path=>path.endsWith('/list')?
+   {account_id:account,organizations:[{...org,data_mode:'PILOT'}],next_after_org_id:''}:
+   {account_id:account,organization:{...org,data_mode:mode},permissions:['gps.track.read'],invitation_grants:[],invitation_validity_days:7}});
+  await source.list(account,signal());
+  await assert.rejects(source.authorize(account,org.id,signal()));
+ }
+});
