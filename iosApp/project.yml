@@ -225,6 +225,8 @@ targets:
         buildPhase: resources
       - path: ../contracts/testdata/enterprise/meter/meter-reading-record-v1.psv
         buildPhase: resources
+      - path: ../contracts/testdata/enterprise/tracking/session-v1.psv
+        buildPhase: resources
       - path: ../contracts/testdata/enterprise/agreement/voucher-limits-v1.psv
         buildPhase: resources
       - path: ../contracts/testdata/api/driver-report-request-valid.json
