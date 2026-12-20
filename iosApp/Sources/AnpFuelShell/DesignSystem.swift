@@ -261,9 +261,15 @@ public struct AbastevoTopChromeBar: View {
             .padding(.trailing, -4)
 
             if showsCity {
-                ChromeRow(spacing: 0, selection: nil) {
-                    cityButton
-                    weekButton
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        cityButton
+                        weekButton(showDate: true)
+                    }
+                    HStack(spacing: 0) {
+                        cityButton
+                        weekButton(showDate: false)
+                    }
                 }
                 .background(AbastevoTheme.chromeControl, in: Capsule())
                 .clipShape(Capsule())
@@ -315,11 +321,11 @@ public struct AbastevoTopChromeBar: View {
         .accessibilityLabel(Text(locationLabel))
     }
 
-    private var weekButton: some View {
+    private func weekButton(showDate: Bool) -> some View {
         Button(action: onWeekTap) {
             HStack(spacing: 6) {
                 AbIcon("calendar_month_outlined", size: 18)
-                Text(anp.weekLabel).font(.labelLarge).lineLimit(1)
+                if showDate { Text(anp.weekLabel).font(.labelLarge).lineLimit(1) }
             }
             .foregroundStyle(AbastevoTheme.ink)
             .padding(.horizontal, 12)
@@ -332,6 +338,7 @@ public struct AbastevoTopChromeBar: View {
         .buttonStyle(.plain)
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityLabel(anp.weekAccessibilityLabel)
+        .accessibilityIdentifier("explore.surveyWeek")
     }
 }
 

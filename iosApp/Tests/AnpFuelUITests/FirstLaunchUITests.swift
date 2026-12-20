@@ -67,7 +67,11 @@ final class FirstLaunchUITests: XCTestCase {
         dismissSystemAlert()
         reach(stations, in: app)
         XCTAssertTrue(simulate.waitForExistence(timeout: 10))
-        for element in [stations, simulate] {
+        let week = app.buttons["explore.surveyWeek"].firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
+        XCTAssertTrue(week.isHittable)
+        XCTAssertFalse(week.label.isEmpty)
+        for element in [stations, simulate, week] {
             let frame = element.frame
             XCTAssertGreaterThanOrEqual(frame.height, 44)
             XCTAssertGreaterThanOrEqual(frame.minX, app.frame.minX)
@@ -479,7 +483,7 @@ final class FirstLaunchUITests: XCTestCase {
                 capture(app, "\(name)-missing")
                 return
             }
-            button.tap()
+            guard tapDestination(key, button: button, in: app) else { return }
         }
         let bar = app.navigationBars.firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), name)
@@ -600,13 +604,38 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(close.waitForNonExistence(timeout: 10), title)
     }
 
+    /// XCUITest can report a shortcut as hittable when only the edge above a tab is visible.
+    @MainActor
+    private func tapDestination(_ key: String, button: XCUIElement, in app: XCUIApplication) -> Bool {
+        let shortcuts = ["android.nav_location", "android.nav_history", "android.nav_stations",
+                         "android.nav_vehicles", "android.nav_settings"]
+        guard shortcuts.contains(key) else {
+            button.tap()
+            return true
+        }
+        let tab = tabButton("explore", in: app)
+        for attempt in 0...4 {
+            if tab.exists, button.exists, button.isHittable {
+                let frame = button.frame
+                if !frame.isEmpty, frame.maxY < tab.frame.minY, app.frame.contains(frame) {
+                    button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    return true
+                }
+            }
+            if attempt < 4 { app.swipeUp(velocity: .slow) }
+        }
+        capture(app, "covered-\(key)")
+        XCTFail("Could not reveal \(key) above the tab bar")
+        return false
+    }
+
     /// Opens a page, records it from the top, runs the extra steps and returns.
     @MainActor
     private func visit(_ key: String, name: String, in app: XCUIApplication, parts: Int = 1, then steps: () -> Void = {}) {
         let title = text(key)
         let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         reach(button, in: app)
-        button.tap()
+        guard tapDestination(key, button: button, in: app) else { return }
         XCTAssertTrue(app.buttons[text("android.action_back")].firstMatch.waitForExistence(timeout: 10), title)
         captureWithScroll(app, name, parts: parts)
         steps()
