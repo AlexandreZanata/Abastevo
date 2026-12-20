@@ -236,7 +236,7 @@ function fakeDom(slug) {
   })[s] ?? null });
   const listeners = {};
   const form = el({
-    hidden: true,
+    hidden: true, inert: true,
     dataset: { tool: slug },
     elements: { namedItem: (n) => fields[n] || null },
     querySelector: (s) => errors[/data-error-for="([^"]+)"/.exec(s)?.[1]] || null,
@@ -293,6 +293,7 @@ test('enhancement: reveals the form, applies prefill, renders text-only results 
   const dom = fakeDom('etanol-ou-gasolina');
   tools.setupTools(dom.doc, '?gasolina=6,29&etanol=4,19');
   assert.equal(dom.form.hidden, false, 'form revealed');
+  assert.equal(dom.form.inert, false, 'form enabled after setup');
   assert.equal(dom.fallback.hidden, true, 'no-JS fallback hidden');
   assert.equal(dom.fields.gasolina.value, '6,29');
   assert.match(dom.result.children[0].textContent, /etanol tende a sair mais barato/);
@@ -317,7 +318,7 @@ test('built tool pages: no-JS explanation, accessible form, JSON-LD, links and C
     const route = `/ferramentas/${slug}/`;
     assert.ok(hub.includes(`href="${route}"`), `hub links ${route}`);
     assert.ok(html.includes(`<link rel="canonical" href="${ORIGIN}${route}">`), `${slug} canonical is the clean URL`);
-    assert.match(html, new RegExp(`<form class="tool-form" data-tool="${slug}" novalidate hidden>`), 'form hidden until enhanced');
+    assert.match(html, new RegExp(`<form class="tool-form" data-tool="${slug}" novalidate hidden inert>`), 'form non-interactive before enhancement and hidden without scripting');
     assert.match(html, /data-tool-fallback>A calculadora interativa precisa de JavaScript/);
     assert.match(html, /<h2 id="como-o-calculo-funciona">/, 'formula explained in HTML');
     assert.match(html, /<h2 id="exemplo-resolvido">/, 'worked example in HTML');

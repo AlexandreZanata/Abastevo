@@ -688,8 +688,6 @@ export function setupTools(doc: Document, search: string, hash = ''): void {
     const panel = form.closest<HTMLElement>('[data-tool-panel]');
     const result = panel?.querySelector<HTMLElement>('[data-tool-result]');
     if (!spec || !panel || !result) continue;
-    panel.querySelector<HTMLElement>('[data-tool-fallback]')?.setAttribute('hidden', '');
-    form.hidden = false;
     const prefill = readPrefill(search, spec);
     const detour = spec.id === 'encher-o-tanque';
     if ((detour || spec.id === 'etanol-ou-gasolina') && Object.keys(prefill).length === 0) {
@@ -721,6 +719,9 @@ export function setupTools(doc: Document, search: string, hash = ''): void {
       renderOutcome(form, result, spec, true, locale);
     });
     form.addEventListener('input', () => result.replaceChildren());
+    panel.querySelector<HTMLElement>('[data-tool-fallback]')?.setAttribute('hidden', '');
+    form.hidden = false;
+    form.inert = false;
     if (Object.keys(prefill).length > 0 && !(detour && prefill.alternativo && !prefill.desvio)) renderOutcome(form, result, spec, false, locale);
   }
 }
