@@ -87,8 +87,17 @@ final class FirstLaunchUITests: XCTestCase {
             reach(savings, in: app)
             XCTAssertTrue(vehicle.isHittable)
             XCTAssertLessThanOrEqual(vehicle.frame.maxX, savings.frame.minX)
-            XCTAssertTrue(app.buttons["explore.surveyWeek"].firstMatch.isHittable)
-            capture(app, "landscape")
+            let week = app.buttons["explore.surveyWeek"].firstMatch
+            let simulator = app.buttons[text("android.detour_short")].firstMatch
+            for control in [week, vehicle, savings, simulator] {
+                XCTAssertTrue(control.isHittable)
+                XCTAssertGreaterThanOrEqual(control.frame.minX, app.frame.minX)
+                XCTAssertLessThanOrEqual(control.frame.maxX, app.frame.maxX)
+            }
+            XCTAssertFalse(savings.frame.intersects(simulator.frame))
+            // XCUIApplication crops to the pre-rotation window on this iPad simulator.
+            // Use the complete physical display, as for the portrait originals.
+            listingImage("landscape")
         }
         XCTAssertEqual(app.state, .runningForeground)
     }
