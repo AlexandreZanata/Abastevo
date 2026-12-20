@@ -410,6 +410,9 @@
 		DCA3F42C1A6CA463029E88C9 /* EnterpriseTrackingOperation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BBE12ED8C0B8958F6825864 /* EnterpriseTrackingOperation.swift */; };
 		86344BD846E5B3569E3E538C /* EnterpriseTrackingOperationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 223903E0CEE200539F635E23 /* EnterpriseTrackingOperationTests.swift */; };
 		6FF829DD2FAD50C54D3ECECC /* session-operations-v1.psv in Resources */ = {isa = PBXBuildFile; fileRef = 553C7027757DD610857BFFFC /* session-operations-v1.psv */; };
+		4AA6AE836FD5A4D228910BD6 /* EnterpriseTrackingBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3C10CF033D0AC74AB57C4B6 /* EnterpriseTrackingBatch.swift */; };
+		A17926AE185493715F98B103 /* EnterpriseTrackingBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7E599D70F1850F26333272 /* EnterpriseTrackingBatchTests.swift */; };
+		D3DA8038BB8EC287851A53BF /* track-batch-v1.psv in Resources */ = {isa = PBXBuildFile; fileRef = F14A6BFEF881B50B73FA925B /* track-batch-v1.psv */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -856,6 +859,9 @@
 		1BBE12ED8C0B8958F6825864 /* EnterpriseTrackingOperation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterpriseTrackingOperation.swift; sourceTree = "<group>"; };
 		223903E0CEE200539F635E23 /* EnterpriseTrackingOperationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterpriseTrackingOperationTests.swift; sourceTree = "<group>"; };
 		553C7027757DD610857BFFFC /* session-operations-v1.psv */ = {isa = PBXFileReference; lastKnownFileType = text; name = "session-operations-v1.psv"; path = "../contracts/testdata/enterprise/tracking/session-operations-v1.psv"; sourceTree = SOURCE_ROOT; };
+		A3C10CF033D0AC74AB57C4B6 /* EnterpriseTrackingBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterpriseTrackingBatch.swift; sourceTree = "<group>"; };
+		BB7E599D70F1850F26333272 /* EnterpriseTrackingBatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterpriseTrackingBatchTests.swift; sourceTree = "<group>"; };
+		F14A6BFEF881B50B73FA925B /* track-batch-v1.psv */ = {isa = PBXFileReference; lastKnownFileType = text; name = "track-batch-v1.psv"; path = "../contracts/testdata/enterprise/tracking/track-batch-v1.psv"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1026,6 +1032,7 @@
 			954DD18429C0D7F52BDE6C3D,
 			6BE297150587EDE0929A98EC,
 			1BBE12ED8C0B8958F6825864,
+			A3C10CF033D0AC74AB57C4B6,
 		); path = AnpFuelCore; sourceTree = "<group>"; };
 		75554FF80EAC9DF02D5876DB /* AnpFuelShell */ = {isa = PBXGroup; children = (
 			912F4E40081F5007CF1C6D59,
@@ -1300,6 +1307,8 @@
 			7DC558A2F5EB9153F0742FCE /* session-v1.psv */,
 			223903E0CEE200539F635E23,
 			553C7027757DD610857BFFFC /* session-operations-v1.psv */,
+			BB7E599D70F1850F26333272,
+			F14A6BFEF881B50B73FA925B /* track-batch-v1.psv */,
 		); path = AnpFuelCoreTests; sourceTree = "<group>"; };
 		36346FB9597BEF1B90036200 /* AnpFuelUITests */ = {isa = PBXGroup; children = (
 			507C1D680D5BB702445FED4F,
@@ -1483,6 +1492,7 @@
 			3F898AAECCD29BA96289C4C5 /* review-v1.psv in Resources */,
 			93DD12CD0144EF1A83DCB1BF /* session-v1.psv in Resources */,
 			6FF829DD2FAD50C54D3ECECC /* session-operations-v1.psv in Resources */,
+			D3DA8038BB8EC287851A53BF /* track-batch-v1.psv in Resources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		81B4DC0F6E7E97037B63B86E /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 			1228440DDBCFF603473E79E6 /* Assets.xcassets in Resources */,
@@ -1630,6 +1640,7 @@
 			D2A2C1EE1ACACA34649DDDD5,
 			4BA0E0B4E11D1978B5C87875,
 			DCA3F42C1A6CA463029E88C9,
+			4AA6AE836FD5A4D228910BD6,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		AD6DDB77B0D78A2D25806034 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			B7D2E2DD83BFFC27B6409CDC,
@@ -1817,6 +1828,7 @@
 			BF4C971106FB0845F5897EFC,
 			A95DBF566FE9BE68963D5F7F,
 			86344BD846E5B3569E3E538C,
+			A17926AE185493715F98B103,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4376DFC8685B1B5EC6348672 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			0AE9EBC38AC06CE3B4916B93,

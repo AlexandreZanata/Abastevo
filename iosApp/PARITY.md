@@ -168,6 +168,10 @@ Use the same immutable transitions and failure ordering as the Android and Go tr
 
 Encode and read the six schema 1 session commands using the current enterprise envelope and exact canonical bytes. Accept only a bound organization, membership, enrollment, operation and declaration, whole microseconds, the approved payload fields and at most two dependencies. A structurally valid command still needs the session rules, including driver intent, before any collection. Keep these bytes out of personal guidance and out of live delivery until the protected company queue owns the complete session lifecycle.
 
+### B-BR-EMP-504 / BUC-IOS-EMP-BATCH — Bounded company batches
+
+Encode the first synthetic position as the base and use integer deltas for subsequent fixes. Limit a batch to 200 ordered entries and 8 KiB including its digest. Require the original company envelope, paired monotonic clock fields, valid counters, flags, coordinates and timing on both paths. Never describe points or identifiers in diagnostics. These tests only exercise the wire contract. Reading an envelope does not grant collection or transmission rights.
+
 ## B-BR-IOS-EMP-TRIPS / BUC-IOS-EMP-TRIPS — Missions, trip transitions, fueling and return
 
 - The selected company's mission inbox uses `POST /v1/orgs/{org_id}/missions/mine/list` with the account cookie, origin and CSRF proof. The protected copy belongs to the verified employee, membership and enrollment and states its age and first-page limit. The driver answers through signed `trip.mission.respond` at the mission revision. The app starts a confirmed mission with the assigned asset or an eligible choice and the mission soft reference. Offline answers and trip state stay in the authenticated company partition.
