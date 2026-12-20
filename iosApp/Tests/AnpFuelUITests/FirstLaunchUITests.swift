@@ -77,8 +77,20 @@ final class FirstLaunchUITests: XCTestCase {
         reach(simulate, in: app)
         capture(app, "economia")
         simulate.tap()
-        XCTAssertTrue(app.textFields["detour.near"].waitForExistence(timeout: 10))
-        app.buttons["detour.close"].tap()
+        let close = app.buttons["detour.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 15))
+        let near = app.textFields["detour.near"].firstMatch
+        // Form instantiates rows as they scroll into view at large Dynamic Type sizes.
+        for _ in 0..<4 where !(near.exists && near.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(near.waitForExistence(timeout: 10))
+        XCTAssertTrue(near.isHittable)
+        capture(app, "preco")
+        let initial = near.value as? String
+        XCTAssertNotNil(initial)
+        near.tap()
+        near.typeText("1")
+        XCTAssertNotEqual(near.value as? String, initial)
+        close.tap()
         XCTAssertTrue(stations.waitForExistence(timeout: 10))
     }
 

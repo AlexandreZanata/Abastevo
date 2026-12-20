@@ -135,6 +135,7 @@ private struct SurveyShareSheet: UIViewControllerRepresentable {
 
 private struct DetourSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let survey: PublicSurvey
     private let parity: EthanolParity?
     private let vehicles: [VehicleRecord]
@@ -166,13 +167,19 @@ private struct DetourSheet: View {
                 Section {
                     Text(survey.city.displayTitle).font(.headline)
                     Text(survey.saving.product.localizedName)
-                    Text(survey.detail)
+                    if !typeSize.isAccessibilitySize { Text(survey.detail) }
                     Text(survey.source).font(.footnote).foregroundStyle(.secondary)
                 }
                 Section {
-                    Text(String(localized: "android.detour_hint")).font(.subheadline)
+                    if !typeSize.isAccessibilitySize {
+                        Text(String(localized: "android.detour_hint")).font(.subheadline)
+                    }
                     field(String(localized: "android.detour_near"), $near, "near")
                     field(String(localized: "android.detour_other"), $other, "other")
+                    if typeSize.isAccessibilitySize {
+                        Text(survey.detail)
+                        Text(String(localized: "android.detour_hint")).font(.subheadline)
+                    }
                     ForEach(vehicles) { vehicle in
                         Button { volume = Self.input(vehicle.tankCapacityMilliLiters) } label: {
                             Label {
@@ -224,6 +231,7 @@ private struct DetourSheet: View {
             TextField(label, text: value)
                 .keyboardType(.decimalPad)
                 .textFieldStyle(.roundedBorder)
+                .accessibilityLabel(Text(label))
                 .accessibilityIdentifier("detour." + id)
         }
     }
