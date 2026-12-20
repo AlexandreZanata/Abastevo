@@ -294,14 +294,14 @@ extension DomainAndFeaturesTests {
     private var termsNow: Int64 { 1_800_000_000_000 }
 
     func testFirstUseRequiresExplicitAcceptanceOfBothPublishedDocuments() throws {
-        XCTAssertEqual(TermsAcceptance.currentTerms, "2026-11")
-        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.1")
+        XCTAssertEqual(TermsAcceptance.currentTerms, "2026-12")
+        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.2")
         #if SWIFT_PACKAGE
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { root.deleteLastPathComponent() }
         let terms = try String(contentsOf: root.appendingPathComponent("landing/static/termos/index.html"), encoding: .utf8)
         let privacy = try String(contentsOf: root.appendingPathComponent("landing/static/privacidade/index.html"), encoding: .utf8)
-        XCTAssertTrue(terms.contains("Última atualização:</strong> Novembro de 2026."))
+        XCTAssertTrue(terms.contains("Última atualização:</strong> Dezembro de 2026"))
         XCTAssertTrue(privacy.contains("Versão \(TermsAcceptance.currentPrivacy)</strong>"))
         #endif
         XCTAssertNil(TermsAcceptance.record(ticked: false, nowMillis: termsNow))
@@ -325,7 +325,7 @@ extension DomainAndFeaturesTests {
         ] {
             XCTAssertNil(TermsAcceptance.decode(Data(invalid.utf8)))
         }
-        for (terms, privacy) in [("2026-10", "1.1"), ("2026-11", "1.0"), ("2026-11", "0.9")] {
+        for (terms, privacy) in [("2026-12", "1.1"), ("2026-11", "1.2"), ("2026-11", "1.1"), ("2026-10", "1.1"), ("2026-11", "1.0"), ("2026-11", "0.9")] {
             let old = Data(#"{"terms_version":"\#(terms)","privacy_version":"\#(privacy)","accepted_at":100}"#.utf8)
             let record = try XCTUnwrap(TermsAcceptance.decode(old))
             XCTAssertFalse(record.isCurrent(nowMillis: termsNow))

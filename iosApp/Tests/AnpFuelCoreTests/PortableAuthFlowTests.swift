@@ -246,6 +246,20 @@ final class PortableAuthFlowTests: XCTestCase {
         XCTAssertEqual(store.loadKey(), backup)
     }
 
+    func testRevendasConflictLeavesSessionAndRecoveryKeyIntact() throws {
+        let store = IosKeychainSecretStore(useMemoryOnly: true)
+        let api = StubAuthApi()
+        let flow = AuthFlow(ports: AuthPorts(store: store, keys: store, clock: StubClock(), nonces: StubNonce(), api: api))
+        guard case .ok(let login) = flow.loginWithKey(rawKey: "abv-secret-key") else { return XCTFail("Expected login") }
+        api.deleteResult = .err("revendas_renewal")
+        let backup = store.loadKey()
+        XCTAssertNotNil(backup)
+        XCTAssertEqual(flow.deleteAccount(), .err("revendas_renewal"))
+        XCTAssertEqual(store.load(), login.session)
+        XCTAssertEqual(store.loadKey(), backup)
+        XCTAssertEqual(api.deletedSessions, [login.session])
+    }
+
     func testTemporaryDeletionFailureKeepsSessionAndBackupForRetry() throws {
         let store = IosKeychainSecretStore(useMemoryOnly: true)
         let api = StubAuthApi()

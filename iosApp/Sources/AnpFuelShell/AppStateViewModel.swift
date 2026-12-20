@@ -1102,9 +1102,11 @@ public final class AppStateViewModel: ObservableObject {
             switch result {
             case .ok:
                 viewModel.finishAccountDeletion(ownerId: ownerId)
-            case .err:
+            case .err(let verdict):
                 viewModel.rehydrateAuth()
-                viewModel.authStatusMessage = String(localized: "auth.delete.failed")
+                guard viewModel.currentAccountIdOrNil == ownerId else { return }
+                viewModel.authStatusMessage = verdict == "revendas_renewal"
+                    ? String(localized: "android.auth_error_revendas_renewal") : String(localized: "auth.delete.failed")
             }
         }
     }

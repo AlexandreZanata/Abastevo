@@ -172861,6 +172861,59 @@
           }
         }
       }
+    },
+    "android.auth_error_revendas_renewal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account is still active. In the Abastevo Revendas store area, go to Manage subscription and choose Cancel subscription. Once cancellation is scheduled, try deleting your account again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua conta continua ativa. Na área da loja do Abastevo Revendas, abra Gerenciar assinatura e escolha Cancelar assinatura. Após a confirmação do agendamento, tente excluir sua conta de novo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu cuenta sigue activa. En el área de la tienda de Abastevo Revendas, abre Gestionar suscripción y elige Cancelar suscripción. Cuando se confirme la cancelación programada, intenta eliminar tu cuenta de nuevo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto bleibt aktiv. Öffne im Shopbereich von Abastevo Revendas „Abo verwalten“ und wähle „Abo kündigen“. Sobald die Kündigung vorgemerkt ist, kannst du erneut versuchen, dein Konto zu löschen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre compte est toujours actif. Dans la boutique Abastevo Revendas, ouvrez Gérer l’abonnement et choisissez Annuler l’abonnement. Une fois la résiliation programmée confirmée, réessayez de supprimer votre compte."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントは有効なままです。Abastevo Revendas の店舗画面で「サブスクリプションの管理」を開き、「サブスクリプションを解約」を選択してください。解約の予約が確認できたら、もう一度アカウントを削除してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш аккаунт остаётся активным. В разделе магазина Abastevo Revendas откройте «Управление подпиской» и выберите «Отменить подписку». После подтверждения запланированной отмены попробуйте удалить аккаунт ещё раз."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的账户仍然有效。在 Abastevo Revendas 的商店页面打开“管理订阅”，然后选择“取消订阅”。确认取消安排后，请再次尝试删除账户。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
