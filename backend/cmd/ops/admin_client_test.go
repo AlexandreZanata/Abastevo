@@ -150,3 +150,37 @@ func TestAdminCLIRefusesUntrustedOriginRedirectAndSensitiveError(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminCLIAffiliateSetRequiresExplicitFields(t *testing.T) {
+	base := []string{"affiliate-set", "--account", adminTarget, "--code", "local-7", "--bps", "0750", "--status", "suspended", "--revision", "0", "--reason", "synthetic review"}
+	reject := func(args []string) {
+		t.Helper()
+		if _, err := parseAdminCommand(args); err == nil {
+			t.Fatal("invalid affiliate decision accepted")
+		}
+	}
+	for i := 1; i < len(base); i += 2 {
+		reject(append(append([]string{}, base[:i]...), base[i+2:]...))
+		reject(append(append([]string{}, base...), base[i:i+2]...))
+	}
+	for i, invalid := range map[int][]string{
+		2:  {"invalid", "00000000-0000-0000-0000-000000000000"},
+		4:  {"short!", "AB", "-PRE", "CODE-"},
+		6:  {"0", "-1", "10001", "4294967297", "0x10", "1.0"},
+		8:  {"true", "enabled", "inactive", ""},
+		10: {"-1", "9223372036854775808", "1.2", "0x10"},
+		12: {"short", "invalid\nreason", strings.Repeat("x", 501)},
+	} {
+		for _, v := range invalid {
+			args := append([]string{}, base...)
+			args[i] = v
+			reject(args)
+		}
+	}
+	reject(append(base, "--enabled"))
+	reject(append(base, "--live=false"))
+	cmd, err := parseAdminCommand(base)
+	if err != nil || cmd.path != "/v1/admin/pauta/affiliates" || string(cmd.body) != `{"active":false,"bps":750,"code":"LOCAL-7","partner_id":"`+adminTarget+`","reason":"synthetic review","revision":0}` {
+		t.Fatal("affiliate suspension must include false and revision zero", err)
+	}
+}

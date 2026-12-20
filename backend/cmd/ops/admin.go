@@ -22,6 +22,8 @@ const adminUsage = `ops admin commands
   overview [--days <1..400>]
   usage [--days <1..400>]
   affiliates [--live=false] [--after <code>]
+  affiliate-set --account <uuid> --code <code> --bps <1..10000> --status active|suspended
+      --revision <expected, 0 for create> --reason <reference> (requires enabled program)
 
 accounts, grants and audit accept --limit <1..100> and --cursor <token>.
 Supply the admin key on stdin through a pipe inside the API container.

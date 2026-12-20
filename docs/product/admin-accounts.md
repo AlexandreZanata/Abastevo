@@ -38,8 +38,22 @@ abastevo_admin affiliates --live=false
 unset -f abastevo_admin
 ```
 
-Replace the placeholders before running. Run `/ops admin help` without a key for flags. Search by alias or UUID in the CLI. Exact email lookup remains available in the protected web interface to keep addresses out of shell history. For accounts, grants and audit repeat the same filters with `--cursor` set to `next_cursor`. For affiliates pass `next` to `--after` and keep the same live/test selection. The affiliate command only reads summaries.
+Replace the placeholders before running. Run `/ops admin help` without a key for flags. Search by alias or UUID in the CLI. Exact email lookup remains available in the protected web interface to keep addresses out of shell history. For accounts, grants and audit repeat the same filters with `--cursor` set to `next_cursor`. For affiliates pass `next` to `--after` and keep the same live/test selection. The `affiliates` command only reads summaries.
 
 By default the client connects to the API on 127.0.0.1 at the configured HTTP port inside its network namespace. With `--via-origin` the client uses only the configured HTTPS admin origin with normal certificate validation. Both routes respect the server's IP restrictions. The CLI sends no forwarded-address headers and follows no redirects. If a route is denied use an approved administrative network. Never widen the fence as a troubleshooting shortcut.
 
 Each invocation uses a new session and mutation key. After any timeout, transport failure or uncertain result, inspect account detail and grant audit before trying again. Repeat creation conflicts with an active PRO grant. Replacements compare the current grant ID under the account lock. A stale replacement or a repeated revocation fails without changing the new grant. Login and logout are audited. Reads use the authenticated session and preserve the existing access controls. Grant creation, replacement and revocation record the reason and grant IDs in the append-only ledger. For timed-out sign-out follow the existing admin session revocation procedure if necessary.
+
+## Affiliate administration
+
+B-BR-ADM-16 / BUC-ADM-16. Authorized operators can create, change or suspend a partner through the same authenticated and audited API as the admin panel. The affiliate program remains disabled. The CLI cannot enable it. While the server flag is off, the mutation returns HTTP 404 and leaves partners unchanged.
+
+Use `abastevo affiliates` to inspect codes and revisions. Once the program is authorized and enabled on the server, the wrapper accepts the following form.
+
+```bash
+abastevo affiliate-set --account "${PARTNER_ID:?set PARTNER_ID}" --code "${CODE:?set CODE}" \
+    --bps "${RATE:?set RATE}" --status "${STATUS:?set STATUS}" \
+    --revision "${EXPECTED_REVISION:?set EXPECTED_REVISION}" --reason "${REFERENCE:?set REFERENCE}"
+```
+
+The container command is `/ops admin affiliate-set` with the same flags. Use the partner account UUID and the code, which is normalized to uppercase. Every flag is required. Supply the commission in basis points from 1 through 10,000 (750 means 7.5%). Set the partner status to `active` or `suspended`. Use revision 0 only for creation. For updates and suspensions use the current revision and the original owner. Pass the existing rate when only the status changes. A stale revision or owner mismatch returns HTTP 409. After an uncertain result, recheck the listing and `admin.pauta.affiliate` audit events for the account before retrying. The live/test filter applies only to the summary figures. Partner configuration is shared.

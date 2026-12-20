@@ -16,6 +16,8 @@ abastevo grant --account ID --days N --reason TEXT [--replace GRANT_ID]
 abastevo revoke --grant ID --reason TEXT
 abastevo audit [filters]        Review operations
 abastevo affiliates [filters]   Referral ledger
+abastevo affiliate-set --account ID --code CODE --bps N --status active|suspended
+    --revision N --reason TEXT  Requires enabled program, revision 0 creates a partner
 abastevo admin-help             Detailed options for authenticated commands
 abastevo play-sync [YYYYMM]     Import official Google Play overview
 abastevo play-import YYYYMM     Read one Play overview CSV from stdin
@@ -47,7 +49,7 @@ case "$cmd" in
         ops overview show --operator "$actor" --days 1 </dev/null
         ;;
     admin-help) ops admin help </dev/null ;;
-    accounts|account|grants|grant|revoke|audit|affiliates|usage)
+    accounts|account|grants|grant|revoke|audit|affiliates|affiliate-set|usage)
         if [[ -t 0 ]]; then
             IFS= read -rs -p 'Admin key: ' private_key
             printf '\n' >&2

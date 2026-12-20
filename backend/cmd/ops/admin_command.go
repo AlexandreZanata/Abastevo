@@ -32,6 +32,7 @@ func parseAdminCommand(args []string) (adminCommand, error) {
 	flags.SetOutput(io.Discard)
 	flags.BoolVar(&cmd.viaOrigin, "via-origin", false, "use the configured HTTPS origin")
 	var accountID, grantID, reason, replaceID string
+	var code, rate, status, revision string
 	var days int
 	parseDays := func(raw string) error {
 		n, err := strconv.Atoi(raw)
@@ -68,6 +69,13 @@ func parseAdminCommand(args []string) (adminCommand, error) {
 		flags.Func("days", "reporting period", parseDays)
 	case "affiliates":
 		add("after", "live")
+	case "affiliate-set":
+		flags.StringVar(&accountID, "account", "", "partner account UUID")
+		flags.StringVar(&code, "code", "", "partner code")
+		flags.StringVar(&rate, "bps", "", "commission basis points")
+		flags.StringVar(&status, "status", "", "active or suspended")
+		flags.StringVar(&revision, "revision", "", "expected revision")
+		flags.StringVar(&reason, "reason", "", "reference")
 	case "grant":
 		flags.StringVar(&accountID, "account", "", "account UUID")
 		flags.StringVar(&replaceID, "replace", "", "current grant UUID")
@@ -99,7 +107,7 @@ func parseAdminCommand(args []string) (adminCommand, error) {
 			return cmd, invalid
 		}
 	}
-	if args[0] == "grant" || args[0] == "revoke" {
+	if args[0] == "grant" || args[0] == "revoke" || args[0] == "affiliate-set" {
 		reason = strings.TrimSpace(reason)
 		if !admin.ValidReason(reason) || !utf8.ValidString(reason) || strings.ContainsFunc(reason, unicode.IsControl) || strings.Contains(reason, admin.KeyPrefix) {
 			return cmd, invalid
@@ -148,6 +156,19 @@ func parseAdminCommand(args []string) (adminCommand, error) {
 			}
 		}
 		cmd.path = "/v1/admin/pauta/affiliates"
+	case "affiliate-set":
+		normalized, err := affiliate.Code(code)
+		bps, rateErr := strconv.ParseUint(rate, 10, 31)
+		expected, revErr := strconv.ParseUint(revision, 10, 63)
+		if err != nil || !validPautaUUID(accountID) || rateErr != nil || !affiliate.ValidRate(int32(bps)) ||
+			revErr != nil || (status != "active" && status != "suspended") {
+			return cmd, invalid
+		}
+		cmd.path = "/v1/admin/pauta/affiliates"
+		cmd.body, _ = json.Marshal(map[string]any{
+			"code": normalized, "partner_id": accountID, "bps": bps, "active": status == "active",
+			"revision": expected, "reason": reason,
+		})
 	case "grant":
 		if !admin.ValidUUID(accountID) || days < 1 || days > 1825 || (seen["replace"] && !admin.ValidUUID(replaceID)) {
 			return cmd, invalid
