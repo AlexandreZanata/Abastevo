@@ -41,6 +41,14 @@ public final class PremiumStoreModel: ObservableObject {
     @Published private(set) var needsVerification = false
     @Published public var showManageSheet = false
 
+    @Published private(set) var adOffer: AdRewardOffer?
+    @Published private(set) var adMessage: String?
+    @Published private(set) var needsAdPrivacy = false
+    @Published private(set) var watching = false
+    private var rewardFlow = AdRewardFlow()
+    private let rewardPlayer = RewardedAdPlayer()
+    private var rewardSheet: UUID?
+
     private struct Owner: Equatable {
         let account: String
         let family: String
@@ -109,6 +117,10 @@ public final class PremiumStoreModel: ObservableObject {
     /// Logout, deletion or an origin switch immediately retires every pending callback for that session.
     func invalidate() {
         generation = UUID()
+        rewardFlow = AdRewardFlow()
+        adOffer = nil
+        adMessage = nil
+        watching = false
         tail?.cancel()
         tail = nil
         attempts = PremiumPurchaseAttempts()
@@ -211,9 +223,116 @@ public final class PremiumStoreModel: ObservableObject {
         await perform { [self] context in await reload(context, withPlans: withPlans) }
     }
 
+    func openRewards(_ id: UUID) {
+        if rewardSheet != id {
+            rewardSheet = id
+            if !watching { adMessage = nil }
+        }
+    }
+
+    func closeRewards(_ id: UUID) {
+        if rewardSheet == id {
+            rewardSheet = nil
+            adOffer = nil
+        }
+    }
+
+    private func canPlay(_ context: Owner) -> Bool {
+        owner == context && displayOwner == context && !isOffline() && !needsVerification
+            && approval == nil && !showManageSheet && status?.allowsAdOffer == true
+    }
+
+    private func rewardOffer(_ context: Owner, ticket: String?) async throws -> AdRewardOffer {
+        let live = try await liveSession(context)
+        guard owner == context, let environment = ApiEnvironment(rawValue: context.origin) else {
+            throw PremiumApiError.authRequired
+        }
+        return try await client.fetchAdRewardOffer(
+            familyId: live.familyId, accessToken: live.accessToken, ticket: ticket, environment: environment
+        )
+    }
+
+    private func updateOffer(_ context: Owner) async {
+        guard let sheet = rewardSheet, let placement = RewardedAdPlayer.placement, canPlay(context) else {
+            adOffer = nil
+            return
+        }
+        do {
+            let offer = try await rewardOffer(context, ticket: nil)
+            guard rewardSheet == sheet, canPlay(context) else { return }
+            adOffer = offer.matches(placement.unit) ? offer : nil
+        } catch {
+            guard owner == context, rewardSheet == sheet else { return }
+            if adOffer != nil { adMessage = String(localized: "android.premium_ads_error") }
+            adOffer = nil
+        }
+    }
+
+    func watchAd() async {
+        guard let sheet = rewardSheet, !watching, !isWorking, let expected = owner,
+              let displayed = adOffer, displayed.mayRequest, let placement = RewardedAdPlayer.placement,
+              displayed.matches(placement.unit), canPlay(expected) else { return }
+        watching = true
+        adMessage = String(localized: "android.premium_ads_loading")
+        await perform { [self] context in
+            guard expected == context, sheet == rewardSheet else { return }
+            guard await readStatus(context) != nil, canPlay(context), rewardSheet == sheet else {
+                if owner == context { adOffer = nil; adMessage = nil }
+                return
+            }
+            phase = .idle
+            let flow = rewardFlow
+            let result = await flow.watch(
+                unit: placement.unit, offer: displayed,
+                current: { self.owner == context && self.rewardFlow === flow },
+                read: { try await self.rewardOffer(context, ticket: $0) },
+                issue: { operation in
+                    let live = try await self.liveSession(context)
+                    guard self.rewardSheet == sheet, self.canPlay(context), let signer = self.signer() else {
+                        throw PremiumApiError.authRequired
+                    }
+                    return try await AdRewardRequest.signedIssue(owner: context.account, family: live.familyId,
+                        access: live.accessToken, operation: operation, signer: signer)
+                },
+                play: { id in
+                    await self.rewardPlayer.play(ticket: id, unit: placement.unit) { [weak self] in
+                        self?.rewardSheet == sheet && self?.canPlay(context) == true && self?.rewardFlow === flow
+                    }
+                },
+                confirming: { self.adMessage = String(localized: "android.premium_ads_confirming") }
+            )
+            needsAdPrivacy = rewardPlayer.privacyRequired
+            guard owner == context, flow === rewardFlow else { return }
+            if let updated = flow.lastOffer, rewardSheet == sheet { adOffer = updated }
+            adMessage = RewardOfferCard.message(result)
+            switch result {
+            case .credited, .confirming:
+                await reload(context, withPlans: true)
+            case .refused, .unavailable:
+                await updateOffer(context)
+            case .signIn:
+                adOffer = nil
+            default: break
+            }
+        }
+        if owner == expected { watching = false }
+    }
+
+    func openAdPrivacy() async {
+        guard !isWorking, !watching, needsAdPrivacy else { return }
+        do {
+            try await rewardPlayer.privacyOptions()
+            needsAdPrivacy = rewardPlayer.privacyRequired
+        } catch { adMessage = String(localized: "android.premium_ads_error") }
+    }
+
     private func reload(_ context: Owner, withPlans: Bool) async {
         guard await readStatus(context) != nil else { return }
         phase = .idle
+        if withPlans, rewardSheet != nil {
+            await updateOffer(context)
+            guard owner == context else { return }
+        }
         guard withPlans, AppStore.canMakePayments,
               case .available(let ids, _) = availability else { return }
         phase = .loading
@@ -272,6 +391,7 @@ public final class PremiumStoreModel: ObservableObject {
             if status?.appStoreOffer != fresh.appStoreOffer { plans = [] }
             displayOwner = context
             status = fresh
+            if !canPlay(context) { adOffer = nil }
             if fresh.hasPaidSource { approval = nil }
             verifiedAt = fresh.state == "PENDING" || approval != nil ? nil : Date()
             if fresh.state == "PENDING" || approval != nil { plans = [] }
@@ -280,6 +400,7 @@ public final class PremiumStoreModel: ObservableObject {
         } catch {
             guard owner == context else { return nil }
             status = nil
+            adOffer = nil
             plans = []
             switch error as? PremiumApiError {
             case .invalid, .denied, .authRequired:
@@ -516,6 +637,7 @@ public final class PremiumStoreModel: ObservableObject {
                 if receipt.status.hasPaidSource { approval = nil }
                 verifiedAt = receipt.status.state == "PENDING" || approval != nil ? nil : Date()
                 status = receipt.status
+                if !canPlay(context) { adOffer = nil }
                 plans = []
                 onStatus(receipt.status, context.account, context.origin)
             case .failure(let error):
@@ -606,6 +728,7 @@ public struct PremiumStoreSheetView: View {
     @ObservedObject var model: PremiumStoreModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @State private var rewardSheet = UUID()
     @State private var confirmingApproval: PremiumApprovalRequest?
 
     public init(model: PremiumStoreModel) {
@@ -616,6 +739,7 @@ public struct PremiumStoreSheetView: View {
         NavigationStack {
             CardPage {
                 statusSection
+                RewardOfferCard(model: model)
                 purchaseSection
                 capabilitiesSection
                 GroupTitle(text: String(localized: "android.premium_actions_section_title"))
@@ -660,7 +784,11 @@ public struct PremiumStoreSheetView: View {
                 Text(String(localized: "premium.recheck_detail"))
             }
             .onChange(of: model.approval?.id) { _, _ in confirmingApproval = nil }
-            .task { await model.refresh() }
+            .task {
+                model.openRewards(rewardSheet)
+                if !model.watching { await model.refresh() }
+            }
+            .onDisappear { model.closeRewards(rewardSheet) }
             .refreshable { await model.refresh() }
             .onChange(of: model.showManageSheet) { _, shown in
                 if !shown { Task { await model.refresh() } }

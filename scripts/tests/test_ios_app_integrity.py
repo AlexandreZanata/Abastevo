@@ -14,6 +14,37 @@ IOS_ROOT = ROOT / "iosApp"
 
 
 class IosAppIntegrityTests(unittest.TestCase):
+    def test_optional_ads_project_does_not_change_the_default_target(self):
+        from scripts.ios_ads import BASE, SAMPLE_APP, SAMPLE_UNIT, generate
+        import shutil
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(IOS_ROOT / BASE, root / BASE)
+            (root / "App").mkdir()
+            shutil.copyfile(IOS_ROOT / "App/Info.plist", root / "App/Info.plist")
+            for invalid in ["", SAMPLE_APP, SAMPLE_UNIT + "/x", SAMPLE_UNIT.replace("394025", "194025")]:
+                with self.assertRaises(ValueError):
+                    generate(SAMPLE_APP, invalid, root)
+            ordinary = (root / BASE / "project.pbxproj").read_bytes()
+            self.assertNotIn(b"GoogleMobileAds", ordinary)
+            self.assertNotIn(b"GADApplicationIdentifier", (root / "App/Info.plist").read_bytes())
+            variant = generate(SAMPLE_APP, SAMPLE_UNIT, root)
+            ads = (variant / "project.pbxproj").read_text()
+            self.assertEqual(ads.count("isa = XCRemoteSwiftPackageReference"), 2)
+            self.assertEqual(ads.count("kind = exactVersion"), 2)
+            self.assertIn("version = 13.13.0", ads)
+            self.assertIn("version = 3.1.0", ads)
+            self.assertEqual(ads.count("ABASTEVO_ADS"), 2)
+            info = plistlib.loads((variant / "Info.plist").read_bytes())
+            self.assertIs(info["GADDelayAppMeasurementInit"], True)
+            self.assertEqual(info["AbastevoRewardedUnit"], SAMPLE_UNIT)
+            self.assertNotIn(BASE, (variant / "xcshareddata/xcschemes/AnpFuel.xcscheme").read_text())
+            with self.assertRaises(FileExistsError):
+                generate(SAMPLE_APP, SAMPLE_UNIT, root)
+            self.assertEqual(ordinary, (root / BASE / "project.pbxproj").read_bytes())
+
     def test_bundled_legal_articles_match_the_current_website_sources(self):
         from scripts.ios_legal_copy import generate
 

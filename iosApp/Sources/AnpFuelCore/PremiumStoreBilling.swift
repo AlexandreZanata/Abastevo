@@ -90,6 +90,12 @@ public struct PremiumStatusWire: Decodable, Equatable, Sendable {
 
     public var hasPaidSource: Bool { isPremiumActive && !onlyAdEarned }
 
+    public var allowsAdOffer: Bool {
+        guard reason != "account-inactive", !hasPaidSource else { return false }
+        if onlyAdEarned { return true }
+        return capabilities.isEmpty && tiers.isEmpty && ["NONE", "EXPIRED", "REVOKED"].contains(state)
+    }
+
     /// A current server reply is still bounded by its paid-through date.
     public func permits(_ required: Set<String>, at nowMillis: Int64) -> Bool {
         guard nowMillis > 0, isPremiumActive, !required.isEmpty,
@@ -423,6 +429,14 @@ extension AbastevoHttpClient {
             throw PremiumApiError.unavailable
         }
         return try PremiumStoreBilling.receipt(data, operationId: operationId.lowercased())
+    }
+
+    public func fetchAdRewardOffer(
+        familyId: String, accessToken: String, ticket: String?, environment: ApiEnvironment
+    ) async throws -> AdRewardOffer {
+        let body = try AdRewardRequest.offer(family: familyId, access: accessToken, ticket: ticket)
+        let data = try await premiumPost(path: AdRewardRequest.offerPath, body: body, environment: environment)
+        return try AdRewardOffer.decode(data)
     }
 
     private func premiumPost(path: String, body: Data, environment: ApiEnvironment) async throws -> Data {
