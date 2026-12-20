@@ -893,6 +893,17 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertNotIn("saveStationCommentDraft", state)
         self.assertNotIn("saveForumTopicDraft", state)
 
+    def test_savings_actions_fill_their_visible_touch_targets(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        view = (shell / "HomeSavingsCard.swift").read_text(encoding="utf-8")
+        action = view.split("Button { simulating = true }", 1)[1].split(".foregroundStyle(.white)", 1)[0]
+        self.assertIn(".buttonStyle(.abastevoOutlinedOnHero)", action)
+        design = (shell / "DesignSystem.swift").read_text(encoding="utf-8")
+        self.assertIn("AbastevoButtonStyle(kind: .outlinedOnHero, wide: true)", design)
+        self.assertIn(".frame(maxWidth: wide ? .infinity : nil, minHeight: 48)", design)
+        self.assertIn(".contentShape(shape)", design)
+
+
     def test_active_drive_uses_only_admitted_positions_and_test_drive_is_simulator_only(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         drive = (shell / "ActiveDriveView.swift").read_text(encoding="utf-8")

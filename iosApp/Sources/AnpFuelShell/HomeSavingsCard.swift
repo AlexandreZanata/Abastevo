@@ -77,12 +77,9 @@ struct HomeSavingsCard: View {
                 .buttonStyle(.abastevoOnHero)
                 .accessibilityHint(String(localized: "android.home_savings_action"))
                 Button { simulating = true } label: {
-                    Text(String(localized: "android.detour_short")).font(.labelLarge)
-                        .padding(.horizontal, 8).padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(AbastevoTheme.chromeMuted) }
+                    Text(String(localized: "android.detour_short"))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.abastevoOutlinedOnHero)
             }
         }
         .foregroundStyle(.white)

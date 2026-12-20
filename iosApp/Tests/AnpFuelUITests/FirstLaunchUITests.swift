@@ -142,6 +142,17 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertNotEqual(near.value as? String, initial)
         close.tap()
         XCTAssertTrue(stations.waitForExistence(timeout: 10))
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        reach(simulate, in: app)
+        let area = simulate.frame
+        XCTAssertGreaterThanOrEqual(area.width, 100)
+        XCTAssertGreaterThanOrEqual(area.height, 48)
+        // Far enough from the corner and outside the text: the whole outlined action is interactive.
+        simulate.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 15))
+        capture(app, "toque-lateral")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
     }
 
     @MainActor
