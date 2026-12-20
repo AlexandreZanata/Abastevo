@@ -58,6 +58,16 @@ class TripTrackingViewModelTest {
     private fun model() = TripViewModel(flow, object : NetworkConnectivityGateway { override fun observeIsConnected() = online },
         fence, EnterpriseDeliveryActivity(), launcher).also { holder.put("tracking", it) }
 
+    @Test fun `a stale tracking gesture cannot start recording against a pilot membership`(): Unit = runTest(dispatcher) {
+        val model = model()
+        advanceUntilIdle()
+        states.value = states.value.copy(context = context.copy(dataMode = com.anpfuel.domain.enterprise.EnterpriseDataMode.PILOT))
+        model.startTracking(trip, TrackingDevice(LocationPermission.PRECISE, true), 0, 7)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { flow.startTracking(any(), any(), any(), any(), any()) }
+        assertTrue(launched.isEmpty())
+    }
+
     @Test fun `only a session recording after the tap launches the service, and an attempt launches nothing`(): Unit = runTest(dispatcher) {
         val model = model(); advanceUntilIdle()
         val device = TrackingDevice(LocationPermission.NONE, true)

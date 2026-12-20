@@ -1,6 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { FleetApi, type Asset } from './fleet.js';
-import { isUuid, record } from './model.js';
+import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, day, known, positive } from './reviewqueue.js';
 
@@ -133,7 +133,7 @@ export class Maintenance extends CompanyPanel<State> {
   }
   async #read(base: string, tab: Tab, signal: AbortSignal) {
     const raw = await this.api.privatePost(base + route(tab) + 'list', {}, signal);
-    check(raw.data_mode === 'SYNTHETIC');
+    check(isDataMode(raw.data_mode));
     const rows = tab === 'plans' ? raw.plans ?? [] : raw.work_orders;
     check(Array.isArray(rows));
     const plans = tab === 'plans' ? rows.map(parsePlan) : [];
@@ -227,7 +227,7 @@ export class Maintenance extends CompanyPanel<State> {
     await this.run(async (base, signal, received) => {
       const path = base + route(tab) + (tab === 'review' ? 'decide' : 'save');
       const raw = await this.api.privatePost(path, body, signal);
-      check(raw.data_mode === 'SYNTHETIC' && typeof raw.replayed === 'boolean');
+      check(isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean');
       const result = record(tab === 'review' ? raw.work_order : raw.result);
       const id = tab === 'plans' ? result.plan_id ?? fields.plan_id : tab === 'review' ? result.id : result.work_order_id;
       check(isUuid(id) && (!fields.work_order_id || fields.work_order_id === id) && (!fields.plan_id || fields.plan_id === id));

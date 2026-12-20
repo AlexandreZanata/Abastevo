@@ -83,6 +83,24 @@ class EnterpriseDeviceContactClientTest {
         }, { operation })
     }
 
+    @Test fun `device enrollment only accepts a matching known mode`() = runBlocking {
+        for (mode in listOf("PILOT", "SYNTHETIC", "pilot", "FUTURE")) {
+            val fixture = Fixture { sent, _ -> when {
+                sent.url.encodedPath.endsWith("/check") -> response(sent, "{}", 404)
+                sent.url.encodedPath.endsWith("/enroll") -> response(sent, JSONObject()
+                    .put("device", device().put("data_mode", mode)).put("operation_id", operation)
+                    .put("reason", "").put("replayed", false).put("data_mode", if (mode == "SYNTHETIC") "PILOT" else mode).toString())
+                else -> response(sent, active().toString())
+            } }
+            if (mode == "PILOT") {
+                assertTrue(fixture.client.confirm(request(known = false)) is EnterpriseContactReply.Active)
+            } else {
+                assertThrows(EnterpriseProtectionRefused::class.java) { runBlocking { fixture.client.confirm(request(known = false)) } }
+                assertEquals(2, fixture.requests.size)
+            }
+        }
+    }
+
     @Test fun `known encrypted enrollment contacts only its exact retained tuple without cookies`() = runBlocking {
         val fixture = Fixture { sent, _ -> response(sent, active().toString()) }
         val result = fixture.client.confirm(request()) as EnterpriseContactReply.Active

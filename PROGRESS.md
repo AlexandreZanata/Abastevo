@@ -1,5 +1,7 @@
 # Current delivery
 
+- [Revendas and the approved company pilot](docs/operations/revendas-pilot.md) on `codex/phase-329-revendas-empresas` from `f4312242a`. Local browser, payment sandbox and PostGIS validation are separate from integration. Publication requires the isolated protected PR, signed release, matching runtime grants, web header rollout and Stripe activation. The existing editorial PR remains paused.
+
 - iOS parity (PR #250, baseline `9c7752dd`): follow the [journey contracts](iosApp/PARITY.md). The public-data, route and misleading-success corrections await native verification. The PR remains open and Android feature parity remains pending.
 
 - English municipality summaries cover the Portuguese portal census, and the public contributors page has an English edition. The home language menu is the single header control for landing and portal pages. Verify the route pairs, contributor privacy surface and protected release before recording public readiness.

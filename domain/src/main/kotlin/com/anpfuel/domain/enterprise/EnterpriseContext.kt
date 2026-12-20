@@ -2,6 +2,25 @@ package com.anpfuel.domain.enterprise
 
 import java.time.Instant
 
+/** The organization chooses the data restriction. It never authorizes a member. */
+enum class EnterpriseDataMode { SYNTHETIC, PILOT }
+
+/** Presentation only. Keep one destination hint in memory, never the raw permissions. */
+enum class EnterprisePanelGuide {
+    TEAM, FLEET, REVIEW;
+
+    companion object {
+        fun fromHints(hints: Set<String>): EnterprisePanelGuide? = when {
+            "idn.invitation.manage" in hints || "idn.employee.manage" in hints -> TEAM
+            "fleet.asset.manage" in hints || "fleet.asset.assign" in hints || "trip.mission.manage" in hints -> FLEET
+            hints.any { it in reviewHints } -> REVIEW
+            else -> null
+        }
+
+        private val reviewHints = setOf("trip.trip.review", "fuel.fueling.review", "exp.expense.review", "kpi.dashboard.read")
+    }
+}
+
 enum class EnterpriseOrganizationState { PENDING_SETUP, ACTIVE, SUSPENDED, ARCHIVED }
 enum class EnterpriseSuspensionReason { BILLING, TERMS, SECURITY, LEGAL, OWNER_REQUEST }
 
@@ -34,6 +53,8 @@ data class EnterpriseContextSummary(
     val employeeId: String? = null,
     /** Absent on servers predating the optional lifecycle fields. Never an authorization grant. */
     val status: EnterpriseOrganizationStatus? = null,
+    val dataMode: EnterpriseDataMode = EnterpriseDataMode.SYNTHETIC,
+    val panelGuide: EnterprisePanelGuide? = null,
 ) {
     init {
         EnterprisePartition.requireId(membershipId)

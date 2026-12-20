@@ -22,7 +22,7 @@ SELECT set_config('anpfuel.creation_account',@account_id::text,true);
 
 -- name: CreationReceipt :one
 SELECT org_id::text AS org_id,unit_id::text AS unit_id,employee_id::text AS employee_id,
- membership_id::text AS membership_id,assignment_id::text AS assignment_id,request_hash,result_revision
+ membership_id::text AS membership_id,assignment_id::text AS assignment_id,request_hash,result_revision,terms_kind::text AS mode
 FROM org_onboarding_commands WHERE actor_id=CAST(@account_id::text AS uuid) AND operation_id=CAST(@operation_id::text AS uuid) AND kind='CREATED';
 
 -- name: InsertDefaultUnit :exec
@@ -31,7 +31,7 @@ INSERT INTO org_units(org_id,id,name,code,time_zone,state) VALUES(CAST(@org_id::
 -- name: InsertCreationReceipt :exec
 INSERT INTO org_onboarding_commands(org_id,operation_id,kind,actor_id,request_hash,unit_id,employee_id,membership_id,assignment_id,terms_version,terms_digest,terms_kind,result_revision)
 VALUES(CAST(@org_id::text AS uuid),CAST(@operation_id::text AS uuid),'CREATED',CAST(@actor_id::text AS uuid),@request_hash::text,
- CAST(@unit_id::text AS uuid),CAST(@employee_id::text AS uuid),CAST(@membership_id::text AS uuid),CAST(@assignment_id::text AS uuid),@terms_version::text,@terms_digest::text,'SYNTHETIC',1);
+ CAST(@unit_id::text AS uuid),CAST(@employee_id::text AS uuid),CAST(@membership_id::text AS uuid),CAST(@assignment_id::text AS uuid),@terms_version::text,@terms_digest::text,@terms_kind::text,1);
 
 -- name: ActivationReceipt :one
 SELECT actor_id::text AS actor_id,request_hash,result_revision FROM org_onboarding_commands
@@ -48,7 +48,11 @@ SELECT (SELECT count(*) FROM org_units WHERE org_id=CAST(@org_id::text AS uuid) 
    AND r.valid_from<=clock_timestamp() AND (r.valid_to IS NULL OR r.valid_to>clock_timestamp()) AND r.ended_at IS NULL
    AND NOT EXISTS(SELECT 1 FROM payment_billing_exits x WHERE x.account_id=m.account_id AND x.reason='ACCOUNT_DELETION'))::bigint AS owners,
  EXISTS(SELECT 1 FROM org_onboarding_commands WHERE org_id=CAST(@org_id::text AS uuid) AND kind='CREATED'
-  AND terms_version = @terms_version::text AND terms_digest = @terms_digest::text AND terms_kind='SYNTHETIC') AS terms;
+  AND ((terms_version = @terms_version::text AND terms_digest = @terms_digest::text AND terms_kind='SYNTHETIC') OR terms_kind='PILOT')) AS terms,
+ EXISTS(SELECT 1 FROM org_onboarding_commands WHERE org_id=CAST(@org_id::text AS uuid) AND kind='CREATED' AND terms_kind='PILOT') AS pilot;
+
+-- name: IsPilot :one
+SELECT EXISTS(SELECT 1 FROM org_onboarding_commands WHERE org_id=CAST(@org_id::text AS uuid) AND kind='CREATED' AND terms_kind='PILOT') AS pilot;
 
 -- name: InsertActivationReceipt :exec
 INSERT INTO org_onboarding_commands(org_id,operation_id,kind,actor_id,request_hash,result_revision)

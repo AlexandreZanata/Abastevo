@@ -43,6 +43,14 @@ test('tutorial hub covers all 30 chapters with journeys and no dead links', () =
           assert.ok(fs.existsSync(path.join(root, 'prototype', href, 'index.html')), `missing portal route ${href}`);
           continue;
         }
+        // The release mounts the separately built private company portal here.
+        if (href === '/empresas/') {
+          const entry = fs.readFileSync(path.join(root, '..', 'business-web', 'static', 'index.html'), 'utf8');
+          assert.ok(entry.includes('<title>Abastevo Empresas'));
+          assert.ok(entry.includes('name="robots" content="noindex, nofollow"'));
+          assert.ok(entry.includes('src="/empresas/assets/main.js"'));
+          continue;
+        }
         // State hubs are portal routes too (SEO-15 footer): only known lowercase UFs.
         if (/^\/precos\/[a-z]{2}\/$/.test(href)) {
           assert.ok(portalRouteLabel(href), `unknown portal state route ${href}`);

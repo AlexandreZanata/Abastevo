@@ -156,6 +156,7 @@ func (s *RedemptionStore) Redeem(ctx context.Context, actor app.EmployeeActor, c
 	}
 	id, secret, validCode := invitationCode(c.Code)
 	var out app.RedemptionResult
+	var pilot bool
 	var refused error
 	e := database.WithOrgBootstrapTx(ctx, s.Pool, func(tx pgx.Tx) error {
 		if e := s.Authority.CheckPersonalTx(ctx, tx, actor); e != nil {
@@ -191,6 +192,9 @@ func (s *RedemptionStore) Redeem(ctx context.Context, actor app.EmployeeActor, c
 		}
 		if e := s.Authority.LockRedemptionTx(ctx, tx, scope, actor, id, "", true); e != nil {
 			return e
+		}
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_onboarding_commands WHERE org_id=$1 AND kind='CREATED' AND terms_kind='PILOT')`, org).Scan(&pilot); err != nil {
+			return err
 		}
 		stored, e := queries.RedemptionVerifier(ctx, q.RedemptionVerifierParams{OrgID: org, ID: id})
 		if e != nil {
@@ -364,6 +368,7 @@ func (s *RedemptionStore) Redeem(ctx context.Context, actor app.EmployeeActor, c
 	if refused != nil {
 		return app.RedemptionResult{}, refused
 	}
+	out.Pilot = pilot
 	return out, nil
 }
 func sha256Sum(v []byte) []byte { h := sha256.Sum256(v); return h[:] }

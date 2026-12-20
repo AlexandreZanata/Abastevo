@@ -100,6 +100,12 @@ func lockPersonal(ctx context.Context, queries *q.Queries, account string) error
 	}
 	return nil
 }
+func dataMode(pilot bool) string {
+	if pilot {
+		return "PILOT"
+	}
+	return "SYNTHETIC"
+}
 func creationResult(row q.CreationReceiptRow) (app.CreationResult, error) {
 	id, err := kernel.ParseOrgID(row.OrgID)
 	if err != nil || row.ResultRevision != 1 {
@@ -113,7 +119,7 @@ func creationResult(row q.CreationReceiptRow) (app.CreationResult, error) {
 	if plan.Validate() != nil {
 		return app.CreationResult{}, app.ErrUnavailable
 	}
-	return app.CreationResult{OrgID: id, UnitID: row.UnitID, EmployeeID: row.EmployeeID, MembershipID: row.MembershipID, AssignmentID: row.AssignmentID, State: d.PendingSetup, Revision: 1, DataMode: "SYNTHETIC"}, nil
+	return app.CreationResult{OrgID: id, UnitID: row.UnitID, EmployeeID: row.EmployeeID, MembershipID: row.MembershipID, AssignmentID: row.AssignmentID, State: d.PendingSetup, Revision: 1, DataMode: row.Mode}, nil
 }
 func (s *OnboardingStore) CreateOrganization(ctx context.Context, actor app.CreationActor, plan app.Genesis, command d.Creation) (app.CreationResult, bool, error) {
 	if err := actor.Validate(); err != nil {
@@ -234,10 +240,10 @@ func (s *OnboardingStore) CreateOrganization(ctx context.Context, actor app.Crea
 				return d.ErrConflict
 			}
 			terms := command.Terms()
-			if err := queries.InsertCreationReceipt(ctx, q.InsertCreationReceiptParams{OrgID: plan.Scope.OrgID().String(), OperationID: command.OperationID(), ActorID: actor.AccountID, RequestHash: command.Digest(), UnitID: plan.UnitID, EmployeeID: plan.EmployeeID, MembershipID: plan.MembershipID, AssignmentID: plan.AssignmentID, TermsVersion: terms.Version, TermsDigest: terms.Digest}); err != nil {
+			if err := queries.InsertCreationReceipt(ctx, q.InsertCreationReceiptParams{OrgID: plan.Scope.OrgID().String(), OperationID: command.OperationID(), ActorID: actor.AccountID, RequestHash: command.Digest(), UnitID: plan.UnitID, EmployeeID: plan.EmployeeID, MembershipID: plan.MembershipID, AssignmentID: plan.AssignmentID, TermsVersion: terms.Version, TermsDigest: terms.Digest, TermsKind: terms.Mode()}); err != nil {
 				return err
 			}
-			result = app.CreationResult{OrgID: plan.Scope.OrgID(), UnitID: plan.UnitID, EmployeeID: plan.EmployeeID, MembershipID: plan.MembershipID, AssignmentID: plan.AssignmentID, State: d.PendingSetup, Revision: 1, DataMode: "SYNTHETIC"}
+			result = app.CreationResult{OrgID: plan.Scope.OrgID(), UnitID: plan.UnitID, EmployeeID: plan.EmployeeID, MembershipID: plan.MembershipID, AssignmentID: plan.AssignmentID, State: d.PendingSetup, Revision: 1, DataMode: terms.Mode()}
 			return nil
 		})
 		if err != nil {
@@ -317,12 +323,16 @@ func (s *OnboardingStore) ActivateOrganization(ctx context.Context, scope kernel
 		if _, err := access.CoveringRules(scope, memberID, roles, "org.settings.manage", access.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}, now.Time); err != nil {
 			return err
 		}
+		pilot, err := queries.IsPilot(ctx, scope.OrgID().String())
+		if err != nil {
+			return err
+		}
 		previous, err := queries.ActivationReceipt(ctx, q.ActivationReceiptParams{OrgID: scope.OrgID().String(), OperationID: operation})
 		if err == nil {
 			if previous.ActorID != account || previous.RequestHash != digest {
 				return app.ErrOperationReused
 			}
-			result = app.ActivationResult{OrgID: scope.OrgID(), State: d.Active, Revision: previous.ResultRevision, DataMode: "SYNTHETIC"}
+			result = app.ActivationResult{OrgID: scope.OrgID(), State: d.Active, Revision: previous.ResultRevision, DataMode: dataMode(pilot)}
 			replay = true
 			return nil
 		}
@@ -350,7 +360,7 @@ func (s *OnboardingStore) ActivateOrganization(ctx context.Context, scope kernel
 			if err := queries.InsertActivationReceipt(ctx, q.InsertActivationReceiptParams{OrgID: scope.OrgID().String(), OperationID: operation, ActorID: account, RequestHash: digest, Revision: expected + 1}); err != nil {
 				return err
 			}
-			result = app.ActivationResult{OrgID: scope.OrgID(), State: d.Active, Revision: expected + 1, DataMode: "SYNTHETIC"}
+			result = app.ActivationResult{OrgID: scope.OrgID(), State: d.Active, Revision: expected + 1, DataMode: dataMode(pilot)}
 			return nil
 		})
 		if err != nil {

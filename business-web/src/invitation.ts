@@ -21,9 +21,10 @@ export function mountInvitation(doc: Document, browser: Window): void {
     if (code) el('title').focus();
   }
   el('copy').onclick = () => {
-    const manual = () => { field.select(); status.textContent = 'Selecione e copie o código acima.'; };
+    const value = field.value;
+    const manual = () => { if (!value || field.value !== value) return; field.select(); status.textContent = 'Selecione e copie o código acima.'; };
     if (!browser.navigator.clipboard) { manual(); return; }
-    void browser.navigator.clipboard.writeText(field.value).then(() => { status.textContent = 'Código copiado.'; }, manual);
+    void browser.navigator.clipboard.writeText(value).then(() => { if (value && field.value === value) status.textContent = 'Código copiado.'; }, manual);
   };
   // Opening another link in this tab only changes the fragment.
   browser.addEventListener('hashchange', show);

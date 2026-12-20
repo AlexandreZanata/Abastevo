@@ -54,6 +54,8 @@ func run(args []string, getenv func(string) string) error {
 		return runAdmin(args[1:], os.Stdout)
 	case "meter":
 		return runMeter(args[1:], getenv)
+	case "revendas":
+		return runRevendas(args[1:], getenv, os.Stdin, os.Stdout)
 	case "enterprise":
 		return runEnterprise(args[1:], getenv, os.Stdout)
 	case "-h", "-help", "--help", "help":
@@ -85,6 +87,9 @@ const usage = `usage:
   ops evidence-url --case <id> --evidence-id <id> [--operator <id>]
   ops admin keygen
   ops meter rebuild-projection --org <uuid> [--operator <id>]
+  ops revendas health [--operator <id>]
+  ops revendas queue [--after <case-uuid>] [--operator <id>]
+  ops revendas match --case <case-uuid> [--operator <id>] (private session input on stdin)
   ops enterprise capability show --org <uuid> --capability organizations [--operator <uuid>]
   ops enterprise capability set --org <uuid> --capability organizations --enabled|--disabled
       --operation-id <uuid> --expected-revision <n> [--operator <uuid>]

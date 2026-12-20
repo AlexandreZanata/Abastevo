@@ -1,5 +1,5 @@
 import { ApiError, type CompanyTransport, type ExportTransport } from './api.js';
-import { type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, day, instant, known, positive } from './reviewqueue.js';
 import { PRODUCTS } from './format.js';
 import { KINDS, STATES } from './fleet.js';
@@ -120,7 +120,7 @@ function canonical(params: Json): string {
 }
 async function job(raw: unknown, org: string) {
   const v = record(raw);
-  check(isUuid(v.export_id) && known(FORMATS, v.kind) && known(JOBS, v.state) && v.data_mode === 'SYNTHETIC' &&
+  check(isUuid(v.export_id) && known(FORMATS, v.kind) && known(JOBS, v.state) && isDataMode(v.data_mode) &&
     instant(v.requested_at) && v.as_of === v.requested_at && positive(v.max_attempts) && (v.attempts === 0 || positive(v.attempts)) &&
     v.attempts <= v.max_attempts && hash(v.parameters_digest) && record(v.parameters) === v.parameters &&
     !['url','href','capability','download_url','org_id','organization_id','content_base64'].some(k => Object.hasOwn(v, k)));
@@ -289,7 +289,7 @@ export class Reports {
     const fields = { ...input };
     await this.#run('audit', async (org, signal) => {
       const res = await this.api.privatePost('/v1/orgs/' + org + '/audit/events/list', auditFilters(fields), signal);
-      check(res.data_mode === 'SYNTHETIC' && Array.isArray(res.events) && res.events.length <= Number(fields.limit));
+      check(isDataMode(res.data_mode) && Array.isArray(res.events) && res.events.length <= Number(fields.limit));
       const events = res.events.map(raw => event(raw, fields));
       check(new Set(events.map(v => v.id)).size === events.length);
       return { events, auditMessage: events.length ? 'Eventos encontrados nesta consulta — ' + events.length + '.' : 'Nenhum evento encontrado.' };

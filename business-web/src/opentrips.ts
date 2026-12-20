@@ -1,5 +1,5 @@
 import { type ApiError, type CompanyTransport } from './api.js';
-import { isUuid, record } from './model.js';
+import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, day, instant, known, positive, validReason } from './reviewqueue.js';
 
@@ -42,7 +42,7 @@ export class OpenTrips extends CompanyPanel<State> {
   }
   async #read(base: string, signal: AbortSignal, cursor = ''): Promise<Partial<State>> {
     const raw = await this.api.privatePost(base + 'trips/open/list', { limit: 20, ...(cursor && { cursor }) }, signal);
-    check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.items) && raw.items.length <= 20 && label(raw.next_cursor, 8192) &&
+    check(isDataMode(raw.data_mode) && Array.isArray(raw.items) && raw.items.length <= 20 && label(raw.next_cursor, 8192) &&
       (!raw.next_cursor || raw.next_cursor !== cursor && raw.items.length > 0));
     const trips = [...(cursor ? this.state.trips : []), ...raw.items.map(trip)];
     check(new Set(trips.map(item => item.id)).size === trips.length);
@@ -71,7 +71,7 @@ export class OpenTrips extends CompanyPanel<State> {
       let cursor = append ? more : '';
       for (let page = 0; page < 5; page++) {
         const raw = await this.api.privatePost(base + 'trips/' + item.id + '/handover/receivers/list', { limit: 50, ...(cursor && { cursor }) }, signal);
-        check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.items) && raw.items.length <= 50 && label(raw.next_cursor, 8192) &&
+        check(isDataMode(raw.data_mode) && Array.isArray(raw.items) && raw.items.length <= 50 && label(raw.next_cursor, 8192) &&
           (!raw.next_cursor || raw.next_cursor !== cursor));
         found.push(...raw.items.map(receiver)); cursor = raw.next_cursor;
         if (!cursor || raw.items.length) break;
@@ -87,7 +87,7 @@ export class OpenTrips extends CompanyPanel<State> {
     const body = { schema_version: 1, operation_id: crypto.randomUUID(), revision: item.revision, ...fields };
     await this.run(async (base, signal, received) => {
       const ack = await this.api.privatePost(base + 'trips/' + item.id + '/' + tail, body, signal);
-      check(ack.data_mode === 'SYNTHETIC' && ack.trip_id === item.id && ack.revision === item.revision + 1 && typeof ack.replayed === 'boolean' && valid(ack));
+      check(isDataMode(ack.data_mode) && ack.trip_id === item.id && ack.revision === item.revision + 1 && typeof ack.replayed === 'boolean' && valid(ack));
       received(); check(!signal.aborted);
       return { ...await this.#read(base, signal), message: done };
     }, true);

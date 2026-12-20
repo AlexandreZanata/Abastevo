@@ -150,6 +150,9 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 			if errors.Is(err, permissions.ErrPermissionDenied) || errors.Is(err, review.ErrForbidden) {
 				return nil, orgapi.MissingPermission("fuel.fueling.read")
 			}
+			if orgapi.InPilot(ctx) {
+				view.DataMode = "PILOT"
+			}
 			if !input.IncludeValues {
 				view.Values = nil
 			}

@@ -1,6 +1,10 @@
 // Company UI values carry account and membership identity explicitly.
+export type DataMode = 'SYNTHETIC' | 'PILOT';
+export function isDataMode(value: unknown): value is DataMode {
+  return value === 'SYNTHETIC' || value === 'PILOT';
+}
 export type OrganizationState = 'ACTIVE' | 'PENDING_SETUP' | 'SUSPENDED' | 'ARCHIVED';
-export interface Organization { id: string; name: string; membershipId: string; state?: OrganizationState; reason?: string }
+export interface Organization { id: string; name: string; membershipId: string; state?: OrganizationState; reason?: string; dataMode?: DataMode }
 export interface MembershipSnapshot { accountId: string; organizations: Organization[]; suspended?: string[] }
 export interface InvitationGrant { role: string; scope: 'ORG' | 'SELF' }
 export interface Authority { accountId: string; organization: Organization; permissions?: string[]; invitationGrants?: InvitationGrant[]; invitationValidityDays?: number }
@@ -34,7 +38,7 @@ export function record(value: unknown): Record<string, unknown> {
 }
 export function validOrganization(value: unknown): value is Organization {
   const v = record(value);
-  return isUuid(v.id) && isUuid(v.membershipId) && typeof v.name === 'string' && v.name.trim().length > 0 && v.name.length <= 200;
+  return (v.dataMode === undefined || isDataMode(v.dataMode)) && isUuid(v.id) && isUuid(v.membershipId) && typeof v.name === 'string' && v.name.trim().length > 0 && v.name.length <= 200;
 }
 export function validSnapshot(value: unknown, accountId: string): value is MembershipSnapshot {
   const v = record(value);

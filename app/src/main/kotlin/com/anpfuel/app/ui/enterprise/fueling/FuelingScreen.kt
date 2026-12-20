@@ -1,5 +1,8 @@
 package com.anpfuel.app.ui.enterprise.fueling
 
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.Icons
+import com.anpfuel.app.ui.enterprise.EnterpriseShortcut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,12 +13,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import com.anpfuel.app.ui.designsystem.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -41,6 +44,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.enterprise.EnterpriseDataNotice
 import com.anpfuel.app.ui.enterprise.CostTripPicker
 import com.anpfuel.app.ui.enterprise.rememberStepListState
 import com.anpfuel.application.enterprise.trip.TripCostOption
@@ -198,7 +202,7 @@ internal fun FuelingPanel(
                     }, modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-back")) {
                         Text(stringResource(if (open == null && current is FuelingMode.Home) R.string.enterprise_fuelings_back_home else R.string.enterprise_fuelings_back_list))
                     }
-                    Text(stringResource(R.string.enterprise_fuelings_synthetic_notice), style = MaterialTheme.typography.bodySmall)
+                    state.context?.let { EnterpriseDataNotice(it.dataMode, R.string.enterprise_fuelings_synthetic_notice) }
                     if (current is FuelingMode.Home || current is FuelingMode.Receipt) Feedback(state, connected)
                 }
             }
@@ -595,11 +599,11 @@ private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCost
 /** Home entry card; it opens the protected fuelings, never a server read by itself. */
 @Composable
 internal fun FuelingsHomeCard(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    FuelingCard(modifier.testTag("enterprise-fuelings-home")) {
-        Text(stringResource(R.string.enterprise_fuelings_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.enterprise_fuelings_home_copy))
-        Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("enterprise-fuelings-open")) { Text(stringResource(R.string.enterprise_fuelings_open_list)) }
-    }
+    EnterpriseShortcut(
+        label = R.string.enterprise_fuelings_open_list, icon = Icons.Default.LocalGasStation,
+        actionTag = "enterprise-fuelings-open", onOpen = onOpen,
+        modifier = modifier.testTag("enterprise-fuelings-home"),
+    )
 }
 
 @Composable

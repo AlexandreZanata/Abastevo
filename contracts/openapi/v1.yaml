@@ -25,7 +25,7 @@ tags:
   - name: enterprise-access
     description: Private organization role assignments and permissions management.
   - name: enterprise-organizations
-    description: Private synthetic organization setup, structure and legal declarations.
+    description: Private organization setup, structure and declarations for synthetic workspaces and approved pilots.
   - name: company-session
     description: Separate account-owned company web sessions; disabled by default.
   - name: health
@@ -64,6 +64,8 @@ tags:
     description: Private organization exports; asynchronous jobs with private files and short audited requester-bound capabilities.
   - name: feedback
     description: Authenticated station/fuel ratings and comments plus anonymous reads.
+  - name: revendas
+    description: Unlisted vehicle comparisons and the optional monthly dealer subscription.
   - name: premium
     description: Private optional Premium subscription infrastructure; real payments OFF.
   - name: admin
@@ -9211,7 +9213,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
-          description: LAST_OWNER; transfer organization ownership before deleting the account.
+          description: LAST_OWNER requires an ownership transfer. account.revendas_renewal requires cancelling the renewal in the Revendas portal before account deletion.
           content:
             application/json:
               schema:
@@ -10123,6 +10125,228 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /v1/revendas/catalog:
+    get:
+      tags: [revendas]
+      summary: Read the monthly dealer price and availability of new sales
+      operationId: revendasCatalog
+      security: []
+      responses:
+        '200':
+          description: Free vehicle comparison does not depend on the sales flag.
+          content:
+            application/json:
+              schema:
+                type: object
+                example: {sales: false, amount_centavos: 7990}
+                required: [sales, amount_centavos]
+                properties:
+                  sales: {type: boolean, example: false}
+                  amount_centavos: {type: integer, enum: [7990], example: 7990, description: Monthly recurring price in BRL centavos.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/revendas/proposals/{id}:
+    get:
+      tags: [revendas]
+      summary: Open an unlisted comparison without an account
+      description: No-store. Returns only the proposal and its public sharing metadata.
+      operationId: revendasPublicProposal
+      security: []
+      parameters:
+      - name: id
+        in: path
+        description: Opaque identifier from the buyer link.
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Published vehicle comparison.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RevendasProposal'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/revendas/status:
+    post:
+      tags: [revendas]
+      summary: Read the account subscription and recent proposals
+      description: >-
+        Same-origin account proof in the JSON body. No-store.
+        The active flag controls publishing. Existing unlisted links remain manageable without paid access.
+      operationId: revendasStatus
+      parameters:
+      - $ref: '#/components/parameters/RevendasOrigin'
+      requestBody:
+        description: Current account proof used to list dealer proposals.
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevendasProof'}
+      responses:
+        '200':
+          description: Current subscription and up to thirty recent proposals.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RevendasStatus'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: Revendas status request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/revendas/proposals:
+    post:
+      tags: [revendas]
+      summary: Publish a branded comparison for a buyer
+      description: >-
+        Same-origin account proof in the JSON body. No-store.
+        Requires a paid term and explicit sharing consent. The first proposal fixes the store name until the term ends. The link lasts up to 90 days including after subscription expiry.
+      operationId: revendasProposals
+      parameters:
+      - $ref: '#/components/parameters/RevendasOrigin'
+      requestBody:
+        description: Store name, explicit publication consent and both vehicle inputs.
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevendasDraft'}
+      responses:
+        '200':
+          description: Created proposal with the approved brand and share link.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RevendasProposal'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: The store name is already fixed for this billing period.}
+        '413': {description: Revendas proposals request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/revendas/revoke:
+    post:
+      tags: [revendas]
+      summary: Remove an unlisted proposal owned by this account
+      description: >-
+        Same-origin account proof in the JSON body. No-store.
+        Idempotent and owner scoped. No active subscription is required. Does not reveal whether a different account owns the identifier.
+      operationId: revendasRevoke
+      parameters:
+      - $ref: '#/components/parameters/RevendasOrigin'
+      requestBody:
+        description: Owner proof and the proposal identifier to withdraw.
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevendasRevoke'}
+      responses:
+        '204': {description: The specified link is no longer associated with this account.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: Revendas revoke request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/revendas/checkout:
+    post:
+      tags: [revendas]
+      summary: Obtain a scoped Stripe Payment Link
+      description: >-
+        Same-origin account proof in the JSON body. No-store.
+        Requires enabled sales and an eligible account. Reuses a pending checkout. The link and browser redirect do not grant paid access.
+      operationId: revendasCheckout
+      parameters:
+      - $ref: '#/components/parameters/RevendasOrigin'
+      requestBody:
+        description: Account proof for reserving or resuming the payment.
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevendasProof'}
+      responses:
+        '200':
+          description: Scoped hosted checkout for this dealer account.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RevendasCheckoutLink'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: A pending or existing contract prevents a new checkout.}
+        '413': {description: Revendas checkout request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/revendas/portal:
+    post:
+      tags: [revendas]
+      summary: Obtain the Stripe customer portal login link
+      description: >-
+        Same-origin account proof in the JSON body. No-store.
+        A bound Stripe subscription can be managed independently of the paid term.
+      operationId: revendasPortal
+      parameters:
+      - $ref: '#/components/parameters/RevendasOrigin'
+      requestBody:
+        description: Account proof associated with the existing subscription.
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevendasProof'}
+      responses:
+        '200':
+          description: Hosted portal sign-in for subscription management.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RevendasPortalLink'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: The account has no bound subscription to manage.}
+        '413': {description: Revendas portal request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/revendas/logout:
+    post:
+      tags: [revendas]
+      summary: Revoke the current account session family
+      description: >-
+        Same-origin account proof in the JSON body. No-store.
+        Ends only the authenticated session family. Does not cancel billing.
+      operationId: revendasLogout
+      parameters:
+      - $ref: '#/components/parameters/RevendasOrigin'
+      requestBody:
+        description: Session proof identifying the family to revoke.
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevendasProof'}
+      responses:
+        '204': {description: The current session family was revoked.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: Revendas logout request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/revendas/webhook:
+    post:
+      tags: [revendas]
+      summary: Receive signed Stripe events for Revendas
+      description: The signature covers the raw request body. The event must match the configured mode and Stripe API version.
+      operationId: revendasWebhook
+      parameters:
+      - name: Stripe-Signature
+        in: header
+        description: Signature for this raw event and timestamp.
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 4096}
+      requestBody:
+        description: Raw JSON snapshot emitted by the configured Stripe endpoint.
+        required: true
+        content:
+          application/json:
+            example: {id: evt_example, type: checkout.session.completed, livemode: false, data: {object: {}}}
+            schema: {type: object, description: Signed Stripe event snapshot.}
+      responses:
+        '200': {description: Processed or safely ignored.}
+        '400': {description: Invalid event or signature.}
+        '409': {description: Conflicting payment evidence.}
+        '413': {description: Event exceeds one MiB.}
+        '503': {description: Intake unavailable.}
   /v1/premium/catalog:
     get:
       tags:
@@ -30383,6 +30607,12 @@ components:
       description: Private organization responses are never cacheable.
       schema: {type: string, enum: [no-store]}
   parameters:
+    RevendasOrigin:
+      name: Origin
+      description: Only the Revendas public HTTPS origin may perform account actions.
+      in: header
+      required: true
+      schema: {type: string, format: uri, enum: ['https://abastevo.com.br']}
     CompanySessionOrigin:
       name: Origin
       in: header
@@ -30421,6 +30651,112 @@ components:
         type: string
         format: uuid
   schemas:
+    RevendasProof:
+      description: Account session proof created for the current short-lived browser session.
+      example: {family_id: '00000000-0000-4000-8000-000000000002', access_token: 'example-only'}
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token]
+      properties:
+        family_id: {type: string, format: uuid, example: '00000000-0000-4000-8000-000000000002'}
+        access_token: {type: string, minLength: 1, writeOnly: true, example: 'example-only'}
+    RevendasVehicle:
+      description: Distance per fuel or energy unit and the corresponding price.
+      example: {name: 'Hatch 1.0', fuel: gasolina, price: 640, efficiency: 1250}
+      type: object
+      additionalProperties: false
+      required: [name, fuel, price, efficiency]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Vehicle display name only. No customer data or plates.
+        fuel: {type: string, enum: [gasolina, etanol, diesel, eletrico]}
+        price: {type: integer, minimum: 1, maximum: 9999, description: BRL centavos per liter or kWh.}
+        efficiency: {type: integer, minimum: 1, maximum: 30000, description: Hundredths of km per liter or km per kWh.}
+    RevendasComparison:
+      description: Two vehicles compared at the same monthly distance and horizon.
+      example: {km: 1000, years: 3, a: {name: 'Hatch 1.0', fuel: gasolina, price: 640, efficiency: 1250}, b: {name: 'Hatch elétrico', fuel: eletrico, price: 100, efficiency: 625}}
+      type: object
+      additionalProperties: false
+      required: [km, years, a, b]
+      properties:
+        km: {type: integer, minimum: 1, maximum: 30000, description: Monthly kilometers.}
+        years: {type: integer, minimum: 1, maximum: 10, description: Projection horizon in years.}
+        a: {$ref: '#/components/schemas/RevendasVehicle'}
+        b: {$ref: '#/components/schemas/RevendasVehicle'}
+    RevendasBrand:
+      type: string
+      minLength: 2
+      maxLength: 50
+      description: Store display name with letters or digits. No leading, trailing or repeated spaces.
+    RevendasDraft:
+      description: Store proposal ready for deliberate sharing.
+      example: {family_id: '00000000-0000-4000-8000-000000000002', access_token: 'example-only', brand: 'Loja Central', comparison: {km: 1000, years: 3, a: {name: 'Hatch 1.0', fuel: gasolina, price: 640, efficiency: 1250}, b: {name: 'Hatch elétrico', fuel: eletrico, price: 100, efficiency: 625}}, consent: true}
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, brand, comparison, consent]
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, writeOnly: true}
+        brand: {$ref: '#/components/schemas/RevendasBrand'}
+        comparison: {$ref: '#/components/schemas/RevendasComparison'}
+        consent: {type: boolean, enum: [true], description: Explicit permission to share the store name and vehicle comparison by link.}
+    RevendasRevoke:
+      description: A link withdrawal request restricted to its owner.
+      example: {family_id: '00000000-0000-4000-8000-000000000002', access_token: 'example-only', id: '00000000-0000-4000-8000-000000000001'}
+      type: object
+      additionalProperties: false
+      required: [family_id, access_token, id]
+      properties:
+        family_id: {type: string, format: uuid}
+        access_token: {type: string, minLength: 1, writeOnly: true}
+        id: {type: string, format: uuid}
+    RevendasProposal:
+      description: Published simulation payload without private account or buyer fields.
+      example: {id: '00000000-0000-4000-8000-000000000001', url: 'https://abastevo.com.br/revendas/?p=00000000-0000-4000-8000-000000000001', brand: 'Loja Central', comparison: {km: 1000, years: 3, a: {name: 'Hatch 1.0', fuel: gasolina, price: 640, efficiency: 1250}, b: {name: 'Hatch elétrico', fuel: eletrico, price: 100, efficiency: 625}}, created_at: '2026-12-20T16:00:00Z', expires_at: '2027-03-20T16:00:00Z'}
+      type: object
+      additionalProperties: false
+      required: [id, url, comparison, brand, created_at, expires_at]
+      properties:
+        id: {type: string, format: uuid}
+        url: {type: string, format: uri, description: Unlisted buyer link on the public Revendas page.}
+        brand: {$ref: '#/components/schemas/RevendasBrand'}
+        comparison: {$ref: '#/components/schemas/RevendasComparison'}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+    RevendasStatus:
+      description: Paid access and current proposal history.
+      example: {state: none, active: false, cancelling: false, can_manage: false, start: '', end: '', brand: '', proposals: []}
+      type: object
+      required: [active, cancelling, can_manage, state, start, end, brand, proposals]
+      properties:
+        active: {type: boolean, description: Whether the current paid term authorizes publishing.}
+        cancelling: {type: boolean}
+        can_manage: {type: boolean}
+        state: {type: string, enum: [none, pending, processing, active, past_due, cancelled, reversed]}
+        start: {type: string, description: RFC3339 or empty without a paid term.}
+        end: {type: string, description: Exclusive end in RFC3339 or empty without a paid term.}
+        brand: {type: string, maxLength: 50, description: Empty before the first proposal of the active term or when inactive.}
+        proposals:
+          type: array
+          maxItems: 30
+          items: {$ref: '#/components/schemas/RevendasProposal'}
+    RevendasCheckoutLink:
+      description: Hosted purchasing link scoped to a specific Revendas checkout.
+      example: {url: 'https://buy.stripe.com/test_example?client_reference_id=revendas_00000000-0000-4000-8000-000000000001'}
+      type: object
+      required: [url]
+      properties:
+        url: {type: string, format: uri, description: Stripe Payment Link with the Revendas checkout reference.}
+    RevendasPortalLink:
+      description: Hosted sign-in for managing an existing Revendas subscription.
+      example: {url: 'https://billing.stripe.com/p/login/test_example'}
+      type: object
+      required: [url]
+      properties:
+        url: {type: string, format: uri, description: Hosted Stripe billing portal login URL.}
     EnterpriseStandaloneMeterReadingPayload:
       type: object
       additionalProperties: false
@@ -30897,6 +31233,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -30991,6 +31328,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -31128,6 +31466,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - report_id
       - report_type
@@ -31296,6 +31635,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -31392,6 +31732,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - trip_id
       - decision
@@ -31508,6 +31849,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - trip_id
       - asset_id
@@ -31637,6 +31979,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -31763,6 +32106,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - trip_id
       - operational_state
@@ -31880,6 +32224,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - trip_id
       - operational_state
@@ -31929,6 +32274,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -31972,6 +32318,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -32040,6 +32387,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -32266,6 +32614,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - trip_id
       - revision
@@ -32864,6 +33213,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - trip_id
       - asset_id
@@ -33133,6 +33483,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -33211,6 +33562,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - mission_id
       - revision
@@ -33302,6 +33654,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -33362,6 +33715,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - mission_id
       - unit_id
@@ -33857,6 +34211,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - trip_id
       - session
@@ -33994,6 +34349,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - revision
       - policy
@@ -34059,6 +34415,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - revision
       - policy
@@ -34223,6 +34580,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - revision
       - policy
@@ -35045,6 +35403,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - resolution
       - replayed
@@ -35312,6 +35671,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - review_item_id
       - operation_id
@@ -35346,6 +35706,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -35574,6 +35935,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - review_item_id
       - operation_id
@@ -35612,6 +35974,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -35893,6 +36256,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - template_id
       - revision
@@ -36134,6 +36498,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - template_id
       - context
@@ -36241,6 +36606,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - asset_id
       - context
@@ -36401,6 +36767,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -36532,6 +36899,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - run_id
       - asset_id
@@ -36649,6 +37017,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         replayed:
           type: boolean
       required:
@@ -36814,6 +37183,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - period
       - period_id
@@ -36933,6 +37303,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         history:
           type: array
           description: Present on read only; the complete append-only transition chain.
@@ -37953,6 +38324,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - asset_id
       - meter_id
@@ -38241,6 +38613,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - items
       - next_cursor
@@ -38548,6 +38921,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - asset_id
       - change
@@ -38645,6 +39019,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - asset_id
       - meter_id
@@ -38724,6 +39099,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - id
       - asset_id
@@ -39219,6 +39595,7 @@ components:
             type: string
             enum:
             - SYNTHETIC
+            - PILOT
         required:
         - asset_id
         - state
@@ -39252,6 +39629,7 @@ components:
             type: string
             enum:
             - SYNTHETIC
+            - PILOT
         required:
         - asset_id
         - revision
@@ -39471,6 +39849,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - id
       - kind
@@ -39980,6 +40359,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - asset_id
       - assignment_ids
@@ -40201,6 +40581,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - asset_id
       - reservation_id
@@ -40391,6 +40772,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - asset_id
       - block_id
@@ -40661,6 +41043,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - asset_id
       - attachment_id
@@ -40944,6 +41327,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       example:
         source:
           id: 7b0e2a54-0000-4000-8000-000000001061
@@ -41044,6 +41428,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       example:
         source_id: 7b0e2a54-0000-4000-8000-000000001061
         survivor_id: 7b0e2a54-0000-4000-8000-000000001062
@@ -41085,6 +41470,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       example:
         source:
           id: 7b0e2a54-0000-4000-8000-000000001061
@@ -41191,6 +41577,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       example:
         employee_id: 7b0e2a54-0000-4000-8000-000000001043
         state: ACTIVE
@@ -41390,6 +41777,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         employee_state:
           type: string
           enum:
@@ -41504,6 +41892,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         employee_state:
           type: string
           enum:
@@ -41676,6 +42065,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         observed_at:
           type: string
           format: date-time
@@ -41747,6 +42137,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         operation_id:
           $ref: '#/components/schemas/EnterpriseUUID'
         reason:
@@ -41923,6 +42314,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       example:
         organization:
           name: Synthetic carrier
@@ -41989,6 +42381,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       example:
         organization_id: 7b0e2a54-0000-4000-8000-000000000901
         invitation_id: 7b0e2a54-0000-4000-8000-000000001010
@@ -42050,6 +42443,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       example:
         invitation_id: 7b0e2a54-0000-4000-8000-000000001010
         membership_id: 7b0e2a54-0000-4000-8000-000000001011
@@ -42275,7 +42669,7 @@ components:
           example: 1
         data_mode:
           type: string
-          enum: [SYNTHETIC]
+          enum: [SYNTHETIC, PILOT]
           description: Synthetic isolation mode.
           example: SYNTHETIC
       example:
@@ -42348,7 +42742,7 @@ components:
           example: 1
         data_mode:
           type: string
-          enum: [SYNTHETIC]
+          enum: [SYNTHETIC, PILOT]
           description: Synthetic isolation mode.
           example: SYNTHETIC
         replayed:
@@ -42387,7 +42781,7 @@ components:
           example: false
         data_mode:
           type: string
-          enum: [SYNTHETIC]
+          enum: [SYNTHETIC, PILOT]
           description: Synthetic isolation mode.
           example: SYNTHETIC
       example:
@@ -42740,6 +43134,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         source:
           $ref: '#/components/schemas/EnterpriseInvitationSource'
       example:
@@ -43177,6 +43572,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
           description: Real employee data remains separately gated.
         replayed:
           type: boolean
@@ -43272,6 +43668,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
           description: Real employee data remains separately gated.
       required:
       - id
@@ -43527,6 +43924,7 @@ components:
           example: SYNTHETIC
           enum:
           - SYNTHETIC
+          - PILOT
         cost_centre_id:
           $ref: '#/components/schemas/EnterpriseUUID'
       required:
@@ -43585,6 +43983,7 @@ components:
           example: SYNTHETIC
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - id
       - name
@@ -43851,6 +44250,7 @@ components:
           example: SYNTHETIC
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - unit_id
       - state
@@ -43923,6 +44323,7 @@ components:
           example: SYNTHETIC
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - id
       - name
@@ -44304,6 +44705,7 @@ components:
           example: SYNTHETIC
           enum:
           - SYNTHETIC
+          - PILOT
         replayed:
           type: boolean
           description: Whether this is the original committed acknowledgement returned for the same operation.
@@ -44383,6 +44785,7 @@ components:
           example: SYNTHETIC
           enum:
           - SYNTHETIC
+          - PILOT
       example:
         id: 7b0e2a54-0000-4000-8000-000000000401
         kind: COMPANY
@@ -44427,6 +44830,7 @@ components:
           example: SYNTHETIC
           enum:
           - SYNTHETIC
+          - PILOT
       example:
         legal_entity_id: 7b0e2a54-0000-4000-8000-000000000401
         kind: COMPANY
@@ -44573,8 +44977,8 @@ components:
           additionalProperties: false
           required: [version, digest, accepted]
           properties:
-            version: {type: string, enum: [enterprise-synthetic-dpa-v1], example: enterprise-synthetic-dpa-v1}
-            digest: {type: string, enum: ['590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3'], example: '590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3'}
+            version: {type: string, enum: [enterprise-synthetic-dpa-v1, enterprise-free-pilot-v1], example: enterprise-synthetic-dpa-v1}
+            digest: {type: string, enum: ['590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3', '0597f572941e5079298a99bcf170329a67a51335c4194679e1612ace6254fe78'], example: '590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3'}
             accepted: {type: boolean, enum: [true], example: true}
     EnterpriseOrganizationActivationRequest:
       example: {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000001002","revision":1}
@@ -44600,7 +45004,7 @@ components:
         assignment_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         state: {type: string, enum: [PENDING_SETUP], example: PENDING_SETUP}
         revision: {type: integer, enum: [1], example: 1}
-        data_mode: {type: string, enum: [SYNTHETIC], example: SYNTHETIC}
+        data_mode: {type: string, enum: [SYNTHETIC, PILOT], example: SYNTHETIC}
         replayed: {type: boolean, example: false}
     EnterpriseOrganizationActivationResult:
       example: {"organization_id":"7b0e2a54-0000-4000-8000-000000000301","state":"ACTIVE","revision":2,"data_mode":"SYNTHETIC","replayed":false}
@@ -44612,7 +45016,7 @@ components:
         organization_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         state: {type: string, enum: [ACTIVE], example: ACTIVE}
         revision: {type: integer, minimum: 2, example: 2}
-        data_mode: {type: string, enum: [SYNTHETIC], example: SYNTHETIC}
+        data_mode: {type: string, enum: [SYNTHETIC, PILOT], example: SYNTHETIC}
         replayed: {type: boolean, example: false}
     CompanySessionLoginRequest:
       type: object
@@ -44728,6 +45132,10 @@ components:
       - name
       - membership_id
       properties:
+        data_mode:
+          type: string
+          description: Immutable declaration type. Legacy responses without this field are synthetic.
+          enum: [SYNTHETIC, PILOT]
         id:
           $ref: '#/components/schemas/EnterpriseUUID'
         name:
@@ -52236,6 +52644,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
           description: Source-pinned synthetic configuration; real-data gates remain separate.
         replayed:
           type: boolean
@@ -52292,6 +52701,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
           description: Source-pinned synthetic configuration; real-data gates remain separate.
       required:
       - id
@@ -53057,7 +53467,7 @@ components:
       additionalProperties: false
       required: [items, batches, category, duration_minutes, data_mode]
       properties:
-        data_mode: {type: string, enum: [SYNTHETIC]}
+        data_mode: {type: string, enum: [SYNTHETIC, PILOT]}
         category: {type: string, enum: [FUEL_CARD_IMPORT]}
         duration_minutes: {type: integer, enum: [120]}
         items:
@@ -53113,7 +53523,7 @@ components:
         revision: {type: integer, minimum: 2, maximum: 3}
         decision: {type: string, enum: [APPROVE, DENY, END]}
         replayed: {type: boolean}
-        data_mode: {type: string, enum: [SYNTHETIC]}
+        data_mode: {type: string, enum: [SYNTHETIC, PILOT]}
     AdminSupportRequest:
       type: object
       additionalProperties: false
@@ -53182,7 +53592,7 @@ components:
           maxLength: 2048
         data_mode:
           type: string
-          enum: [SYNTHETIC]
+          enum: [SYNTHETIC, PILOT]
     EnterpriseBudgetLineCreateRequest:
       type: object
       additionalProperties: false
@@ -53222,7 +53632,7 @@ components:
           type: boolean
         data_mode:
           type: string
-          enum: [SYNTHETIC]
+          enum: [SYNTHETIC, PILOT]
     EnterpriseBudgetLine:
       type: object
       additionalProperties: false
@@ -53292,7 +53702,7 @@ components:
           maxLength: 2048
         data_mode:
           type: string
-          enum: [SYNTHETIC]
+          enum: [SYNTHETIC, PILOT]
     EnterpriseExpenseReviewItem:
       type: object
       additionalProperties: false
@@ -53511,7 +53921,7 @@ components:
           maxLength: 2048
         data_mode:
           type: string
-          enum: [SYNTHETIC]
+          enum: [SYNTHETIC, PILOT]
     EnterpriseFuelingReviewItem:
       type: object
       additionalProperties: false
@@ -53566,7 +53976,7 @@ components:
         state: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, REJECTED, RETURNED, CANCELLED]}
         reason: {type: string}
         recorded_at: {type: string, format: date-time}
-        data_mode: {type: string, enum: [SYNTHETIC]}
+        data_mode: {type: string, enum: [SYNTHETIC, PILOT]}
     EnterpriseFuelingReviewView:
       type: object
       additionalProperties: false
@@ -54165,6 +54575,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - revision
       - effective_at
@@ -54283,6 +54694,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         root_revision:
           type: integer
           minimum: 1
@@ -54402,6 +54814,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         replayed:
           type: boolean
       required:
@@ -54671,6 +55084,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
         operation_id:
           $ref: '#/components/schemas/EnterpriseUUID'
       required:
@@ -54762,6 +55176,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - id
       - membership_id
@@ -54803,6 +55218,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - device
       - operation_id
@@ -54843,6 +55259,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - devices
       - next_cursor
@@ -55605,14 +56022,17 @@ components:
               type: string
               enum:
               - enterprise-synthetic-dpa-v1
+              - enterprise-free-pilot-v1
             digest:
               type: string
               enum:
               - 590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3
+              - 0597f572941e5079298a99bcf170329a67a51335c4194679e1612ace6254fe78
             kind:
               type: string
               enum:
               - SYNTHETIC
+              - PILOT
             recorded:
               type: boolean
           required:
@@ -55910,6 +56330,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - notices
       - next_cursor
@@ -55958,6 +56379,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - notice
       - operation_id
@@ -56023,6 +56445,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - preferences
       - data_mode
@@ -56080,6 +56503,7 @@ components:
           type: string
           enum:
           - SYNTHETIC
+          - PILOT
       required:
       - preference
       - operation_id
@@ -56190,7 +56614,7 @@ components:
           enum: [RECEIPT]
         data_mode:
           type: string
-          enum: [SYNTHETIC]
+          enum: [SYNTHETIC, PILOT]
         original:
           $ref: '#/components/schemas/EnterpriseDocumentOriginal'
         statuses:
@@ -56313,7 +56737,7 @@ components:
           $ref: '#/components/schemas/EnterpriseUUID'
         data_mode:
           type: string
-          enum: [SYNTHETIC]
+          enum: [SYNTHETIC, PILOT]
         media_type:
           type: string
           enum: [image/jpeg]
@@ -56633,7 +57057,7 @@ components:
       additionalProperties: false
       required: [work_orders, data_mode]
       properties:
-        data_mode: {type: string, enum: [SYNTHETIC]}
+        data_mode: {type: string, enum: [SYNTHETIC, PILOT]}
         work_orders:
           type: array
           maxItems: 200

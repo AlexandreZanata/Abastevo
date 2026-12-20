@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -38,5 +39,18 @@ func TestSelfDeleteInternalFailuresAreUnavailableNotUnauthenticated(t *testing.T
 	}
 	if rec := f.call(t, "POST", "/v1/accounts/deletion", `{"family_id":"missing","access_token":"bad"}`); rec.Code != 401 {
 		t.Fatal("invalid proof no longer 401", rec.Code)
+	}
+}
+
+func TestRevendasCancelBeforeAccountErasure(t *testing.T) {
+	f := newProviderHandler(t)
+	sess := f.signup(t, "renewal@example.invalid", "482916")
+	svcOf(t, f).RequestBillingExit = func(context.Context, string) error { return domain.ErrRevendasRenewal }
+	rec := f.call(t, "POST", "/v1/accounts/deletion", deleteBody(sess))
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "account.revendas_renewal") {
+		t.Fatal(rec.Code)
+	}
+	if response := f.call(t, "POST", "/v1/accounts/providers/list", deleteBody(sess)); response.Code != 200 {
+		t.Fatal("lost session")
 	}
 }

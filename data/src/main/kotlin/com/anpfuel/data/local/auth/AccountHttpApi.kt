@@ -187,7 +187,7 @@ class AccountHttpApi(
 
     override fun deleteAccount(session: PortableAuth.Session): AuthApiResult<Unit> {
         val res = post(
-            "/v1/accounts/deletion",
+            DELETE_PATH,
             JSONObject()
                 .put("family_id", session.familyId)
                 .put("access_token", session.accessToken),
@@ -280,7 +280,12 @@ class AccountHttpApi(
                 return HttpResult.Err(PortableAuth.UNAVAILABLE)
             }
             if (!it.isSuccessful) {
-                return HttpResult.Err(parseVerdict(raw))
+                val verdict = parseVerdict(raw)
+                // The cancellation guidance is specific to an authenticated deletion conflict.
+                if (verdict == "revendas_renewal" && (path != DELETE_PATH || it.code != 409)) {
+                    return HttpResult.Err(PortableAuth.UNAVAILABLE)
+                }
+                return HttpResult.Err(verdict)
             }
             val doc = try {
                 JSONObject(raw)
@@ -327,6 +332,7 @@ class AccountHttpApi(
     }
 
     companion object {
+        private const val DELETE_PATH = "/v1/accounts/deletion"
         private const val MAX_RESPONSE_BYTES = 64L * 1024L
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }

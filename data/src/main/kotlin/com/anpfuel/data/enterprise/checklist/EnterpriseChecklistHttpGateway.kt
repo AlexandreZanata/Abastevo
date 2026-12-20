@@ -61,7 +61,7 @@ class EnterpriseChecklistHttpGateway(private val client: CompanyAccessClient) : 
         return decode(post(context, path, JSONObject().put("context", checklistContext.name))) { root ->
             keys(root, APPLICABLE_KEYS, setOf("template", "policy"))
             if (root.strictString("asset_id") != assetId || root.strictString("context") != checklistContext.name) throw BindingDenied()
-            require(root.strictString("data_mode") == DATA_MODE)
+            require(root.strictString("data_mode") == context.dataMode.name)
             val match = ChecklistMatch.entries.first { it.name == root.strictString("match") }
             val required = root.strictBoolean("required")
             require(required == (match != ChecklistMatch.NONE) && root.has("template") == required && root.has("policy") == required)
@@ -76,7 +76,7 @@ class EnterpriseChecklistHttpGateway(private val client: CompanyAccessClient) : 
         return decode(post(context, path, JSONObject())) { root ->
             keys(root, RUN_KEYS, setOf("released_at"))
             if (root.strictString("run_id") != runId || root.strictString("asset_id") != assetId) throw BindingDenied()
-            require(root.strictString("data_mode") == DATA_MODE)
+            require(root.strictString("data_mode") == context.dataMode.name)
             val templateId = root.strictString("template_id").also { require(Checklist.canonicalId(it)) }
             val differs = root.strictBoolean("outcome_differs")
             require(root.strictBoolean("review_required") == differs)
@@ -125,7 +125,6 @@ class EnterpriseChecklistHttpGateway(private val client: CompanyAccessClient) : 
     override fun toString(): String = "EnterpriseChecklistHttpGateway(redacted)"
 
     private companion object {
-        const val DATA_MODE = "SYNTHETIC"
         val APPLICABLE_KEYS = setOf("asset_id", "context", "required", "match", "evaluated_at", "data_mode")
         val RUN_KEYS = setOf("run_id", "asset_id", "template_id", "context", "template_version", "policy_revision", "server_policy_revision", "revision",
             "started_at", "completed_at", "received_at", "device_outcome", "recheck_outcome", "outcome", "outcome_differs", "review_required",

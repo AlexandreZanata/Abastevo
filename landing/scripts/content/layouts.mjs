@@ -766,6 +766,8 @@ export function renderFooterColumns(site, locale) {
         <nav aria-label="${esc(chrome('tools'))}">
           <h2>${esc(chrome('tools'))}</h2>
           ${link('/ferramentas/', 'footerAllTools')}
+          ${link('/revendas/', 'footerRevendas')}
+          <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
           ${tools}
         </nav>
         <nav aria-label="${esc(chrome('project'))}">
@@ -931,7 +933,7 @@ export function renderLocalizedHeader(site, locale, languagePicker) {
   const link = (source, key, options) => localizedNavigationLink(site, locale, source, chrome(key), options);
   const sectionLink = (section, label) => `<a href="${homeHref}#${section}">${esc(label)}</a>`;
   const appLink = sectionLink('aplicativo', chrome('footerApp'));
-  const hubs = [link('/como-usar/', 'footerHowTo'), link('/guias/', 'guides'), link('/ferramentas/', 'tools')];
+  const hubs = [link('/como-usar/', 'footerHowTo'), link('/guias/', 'guides'), link('/ferramentas/', 'tools'), link('/revendas/', 'revendas')];
   const portal = localizedPortalLinks(locale);
   const nav = [
     portal[0],

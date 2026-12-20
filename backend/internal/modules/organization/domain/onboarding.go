@@ -14,6 +14,21 @@ import (
 const SyntheticTermsVersion = "enterprise-synthetic-dpa-v1"
 const SyntheticTermsDigest = "590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3"
 
+const PilotTermsVersion = "enterprise-free-pilot-v1"
+const PilotTermsDigest = "0597f572941e5079298a99bcf170329a67a51335c4194679e1612ace6254fe78"
+
+func (t TermsAcceptance) Mode() string {
+	if t.Accepted {
+		switch {
+		case t.Version == SyntheticTermsVersion && t.Digest == SyntheticTermsDigest:
+			return "SYNTHETIC"
+		case t.Version == PilotTermsVersion && t.Digest == PilotTermsDigest:
+			return "PILOT"
+		}
+	}
+	return ""
+}
+
 var ErrTerms = errors.New("organization: configured terms acceptance required")
 
 type privateSetup struct{}
@@ -23,7 +38,7 @@ func (privateSetup) MarshalJSON() ([]byte, error) { return json.Marshal("Organiz
 func (privateSetup) LogValue() slog.Value         { return slog.StringValue("OrganizationSetup(redacted)") }
 
 // TermsAcceptance is a declaration to record, not legal/provider approval.
-// Only the explicitly synthetic source fixture is available in this task.
+// The two declarations have independent immutable digests.
 type TermsAcceptance struct {
 	privateSetup
 	Version, Digest string
@@ -56,7 +71,7 @@ func NewCreation(v CreationInput) (Creation, error) {
 	if _, err := structureText(v.UnitName); err != nil {
 		return Creation{}, ErrInvalid
 	}
-	if !v.Terms.Accepted || v.Terms.Version != SyntheticTermsVersion || v.Terms.Digest != SyntheticTermsDigest {
+	if v.Terms.Mode() == "" {
 		return Creation{}, ErrTerms
 	}
 	v.Profile = profile

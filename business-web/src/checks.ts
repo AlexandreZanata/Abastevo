@@ -1,5 +1,5 @@
 import { ApiError, type CompanyTransport, type ContentTransport } from './api.js';
-import { type Authority, isUuid, record } from './model.js';
+import { isDataMode, type Authority, isUuid, record } from './model.js';
 
 // EMP-CHECK-004 checklist and incident panel (B-BR-EMP-506..510): the
 // read/command port over the existing company routes, strict parsers and a
@@ -61,7 +61,7 @@ export function parseRun(raw: unknown): Run {
       !count(v.policy_revision, 1) || !count(v.server_policy_revision, 1) || !instant(v.started_at) || !instant(v.completed_at) || !instant(v.received_at) ||
       !OUTCOMES.includes(device) || !OUTCOMES.includes(recheck) || !OUTCOMES.includes(outcome) || typeof v.outcome_differs !== 'boolean' || v.review_required !== v.outcome_differs ||
       v.outcome_differs !== (device !== recheck) || typeof v.template_superseded !== 'boolean' || typeof v.acknowledged !== 'boolean' || !positions(v.issues) || !positions(v.critical_issues) ||
-      !(v.critical_issues as number[]).every(p => (v.issues as number[]).includes(p)) || ((v.issues as number[]).length === 0) !== (recheck === 'COMPLETED_OK') || v.data_mode !== 'SYNTHETIC') bad();
+      !(v.critical_issues as number[]).every(p => (v.issues as number[]).includes(p)) || ((v.issues as number[]).length === 0) !== (recheck === 'COMPLETED_OK') || !isDataMode(v.data_mode)) bad();
   const released = v.revision === 2 && recheck === 'BLOCKING' && outcome === 'COMPLETED_WITH_ISSUES' && instant(v.released_at);
   const current = v.revision === 1 && outcome === recheck && v.released_at === undefined;
   if (!released && !current) bad();
@@ -82,7 +82,7 @@ function parseSummary(raw: unknown): ReportSummary {
 // The history must lead from REPORTED to the current state and revision.
 export function parseReport(raw: unknown): Report {
   const v = record(raw), summary = parseSummary(raw);
-  if (!text(v.description, MAX_TEXT) || !optional(v.location, l => text(l, MAX_TEXT)) || !Array.isArray(v.history) || v.history.length > 3 || !Array.isArray(v.attachments) || v.attachments.length > 50 || v.data_mode !== 'SYNTHETIC') bad();
+  if (!text(v.description, MAX_TEXT) || !optional(v.location, l => text(l, MAX_TEXT)) || !Array.isArray(v.history) || v.history.length > 3 || !Array.isArray(v.attachments) || v.attachments.length > 50 || !isDataMode(v.data_mode)) bad();
   let state: ReportState = 'REPORTED', revision = 1;
   const history = (v.history as unknown[]).map(item => {
     const h = record(item), action = h.action as ReportAction;
@@ -198,7 +198,7 @@ export class CheckPanelApi implements CheckSource {
     const grant = await this.api.privateContent(this.#path(org, `documents/${this.#id(document)}/content/access`), {}, signal);
     if (grant.document_id !== document || typeof grant.capability !== 'string' || grant.capability.length === 0 || grant.capability.length > 2048 || !instant(grant.expires_at)) bad();
     const v = await this.api.privateContent(this.#path(org, `documents/${document}/content/read`), { capability: grant.capability }, signal);
-    if (v.document_id !== document || v.data_mode !== 'SYNTHETIC' || v.media_type !== 'image/jpeg' || !Number.isInteger(v.bytes) || Number(v.bytes) < 1 || Number(v.bytes) > 5_242_880) bad();
+    if (v.document_id !== document || !isDataMode(v.data_mode) || v.media_type !== 'image/jpeg' || !Number.isInteger(v.bytes) || Number(v.bytes) < 1 || Number(v.bytes) > 5_242_880) bad();
     return { documentId: document, mediaType: 'image/jpeg', bytes: base64(v.content_base64, Number(v.bytes)) };
   }
 }

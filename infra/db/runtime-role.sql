@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000322. Relations: 456 granted, 6 without access.
+-- Schema version: 000325. Relations: 466 granted, 6 without access.
 -- Sequences: 7. Explicit functions: 3.
 
 BEGIN;
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000322' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000322 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000325' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000325 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -511,6 +511,16 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_assertions TO :"runtime_ro
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_run_assertions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_source_runs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.representation_grants TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.revendas_brands TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_checkouts TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_contracts TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_intents TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_invoices TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.revendas_link_exceptions TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_paid_terms TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.revendas_proposals TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_reversals TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.revendas_stripe_events TO :"runtime_role";
 GRANT SELECT ON TABLE public.schema_migrations TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.staff_assignments TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_announced_prices TO :"runtime_role";

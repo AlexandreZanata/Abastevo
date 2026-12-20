@@ -82,6 +82,12 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     if (!next) return;
     held.select(next);
     authority = next; commands.select(next.organization.id); root.hidden = false;
+    const pilot = next.organization.dataMode === 'PILOT';
+    input('plate').parentElement!.hidden = input('serial').parentElement!.hidden = pilot;
+    input('number').required = pilot;
+    input('search').placeholder = pilot ? 'Identificador ou número de frota' : 'Nome, placa ou número de frota';
+    el('mode').textContent = pilot ? 'Use apenas códigos internos da frota.' : 'Ambiente de testes. Use apenas dados fictícios.';
+    el('identity-help').textContent = pilot ? 'Identifique o veículo pelo número interno de frota.' : 'Informe pelo menos um identificador. A placa deve ter sete letras ou números.';
     el('load').hidden = !can('fleet.asset.read');
     status(can('fleet.asset.read') ? 'Consulte a frota para cadastrar um veículo ou retomar um rascunho.' : 'Você não tem acesso à frota desta empresa.');
   }
@@ -103,7 +109,8 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       if (commands.pending) status('Sem confirmação. Reenvie a mesma operação para evitar duplicidade.');
       else if (problem.code === 'ASSET_IDENTIFIER_TAKEN') {
         status('Já existe um veículo com esse identificador.');
-        error(input('number').value ? 'number' : 'plate','Confira a placa e o número de frota. O identificador já está em uso.');
+        if (authority?.organization.dataMode === 'PILOT') error('number','Este número de frota já está em uso.');
+        else error(input('number').value ? 'number' : 'plate','Confira a placa e o número de frota. O identificador já está em uso.');
       } else if (problem.code === 'ASSIGNMENT_OVERLAP') {
         el('replace-label').hidden = false;
         status('Já existe um condutor principal nesse período. Confira o vínculo antes de substituí-lo.');
@@ -302,7 +309,9 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   };
   form('form').onsubmit = event => {
     event.preventDefault();
-    const fleet_number = input('number').value, plate = input('plate').value, serial_number = input('serial').value;
+    const pilot = authority?.organization.dataMode === 'PILOT';
+    const fleet_number = input('number').value, plate = pilot ? '' : input('plate').value, serial_number = pilot ? '' : input('serial').value;
+    if (pilot && !fleet_number.trim()) return error('number','Informe o número interno de frota.');
     if (![fleet_number,plate,serial_number].some(x=>x.trim())) return error('number','Informe o número de frota, a placa ou o número de série.');
     if (plate && !/^[a-zA-Z0-9]{7}$/.test(plate.replace(/[ -]/g,''))) return error('plate','Use sete letras ou números na placa.');
     const category = input('category').value;

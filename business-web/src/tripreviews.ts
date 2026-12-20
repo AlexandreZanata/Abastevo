@@ -1,4 +1,4 @@
-import { type Authority, isUuid, record } from './model.js';
+import { isDataMode, type Authority, isUuid, record } from './model.js';
 import { check, day, instant, known, pending, positive, RESULT, REVIEW, ReviewQueue, STEP, validReason, type Decision } from './reviewqueue.js';
 
 export const OPERATION = { IN_PROGRESS: 'Em andamento', PAUSED: 'Pausada', COMPLETED: 'Concluída', CANCELLED: 'Cancelada' };
@@ -40,7 +40,7 @@ function closure(raw: unknown) {
 }
 export function parseTrip(raw: unknown, id: string) {
   const v = record(raw), base = summary(v);
-  check(v.data_mode === 'SYNTHETIC' && base.id === id && known(OPERATION, v.operational_state) && instant(v.started_at) &&
+  check(isDataMode(v.data_mode) && base.id === id && known(OPERATION, v.operational_state) && instant(v.started_at) &&
     (v.finished_at === null || instant(v.finished_at)) && Array.isArray(v.history) && Array.isArray(v.amendments));
   const closed = closure(v.closure);
   check(!(closed && v.finished_at) && (v.operational_state === 'COMPLETED') === Boolean(closed || v.finished_at) &&
@@ -99,7 +99,7 @@ export class TripReviews extends ReviewQueue<ReturnType<typeof row>, Trip> {
       this.show({ message: 'Informe o motivo em uma linha de até 280 caracteres.' }); return;
     }
     await this.send('review/decide', { decision, reason }, ack =>
-      ack.data_mode === 'SYNTHETIC' && ack.trip_id === detail.id && ack.revision === detail.revision && ack.decision === decision &&
+      isDataMode(ack.data_mode) && ack.trip_id === detail.id && ack.revision === detail.revision && ack.decision === decision &&
         ack.reason === reason && ack.review_state === RESULT[decision] && instant(ack.recorded_at),
     'Decisão registrada no servidor.');
   }
@@ -113,7 +113,7 @@ export class TripReviews extends ReviewQueue<ReturnType<typeof row>, Trip> {
       if (start) fields.start_reading = reading(kind, start);
       if (end) fields.end_reading = reading(kind, end);
     } catch { this.show({ message: 'Confira a leitura inicial ou final e a unidade escolhida.' }); return; }
-    await this.send('amendments/propose', fields, ack => ack.data_mode === 'SYNTHETIC' && ack.trip_id === detail.id &&
+    await this.send('amendments/propose', fields, ack => isDataMode(ack.data_mode) && ack.trip_id === detail.id &&
       ack.revision === detail.revision + 1 && ack.review_state === 'SUBMITTED' && instant(ack.recorded_at) &&
       ack.intent === (detail.review === 'RETURNED' ? 'EDIT' : 'AMEND') &&
       ack.base_revision === (detail.review === 'RETURNED' ? detail.revision : detail.effective?.revision),

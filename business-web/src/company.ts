@@ -1,6 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { type MembershipSource } from './controller.js';
-import { type Authority, type InvitationGrant, type MembershipSnapshot, type Organization, type OrganizationState, isUuid, record, validOrganization } from './model.js';
+import { type Authority, type InvitationGrant, type MembershipSnapshot, type Organization, type OrganizationState, isDataMode, isUuid, record, validOrganization } from './model.js';
 
 export const ROLES: Record<string, string> = {
   OWNER: 'Proprietário — administração e responsabilidade pela empresa',
@@ -30,7 +30,8 @@ export function orgNotice(org: Organization): string {
 }
 function organization(raw: unknown): Organization {
   const v = record(raw);
-  const result = { id: v.id, membershipId: v.membership_id, name: v.name };
+  if (v.data_mode !== undefined && !isDataMode(v.data_mode)) throw new ApiError('denied');
+  const result = { id: v.id, membershipId: v.membership_id, name: v.name, ...(v.data_mode ? { dataMode: v.data_mode } : {}) };
   if (!validOrganization(result)) throw new ApiError('unavailable');
   if (v.state === undefined && v.suspension_reason === undefined) return result;
   const reason = v.suspension_reason ?? '';
@@ -50,7 +51,7 @@ export function suspendedNotice(names: string[]): string {
     'Seu acesso está suspenso em: '+names.join(', ')+'. Fale com o responsável por cada empresa.';
 }
 export class CurrentMemberships implements MembershipSource {
-  #memberships = new Map<string, string>();
+  #memberships = new Map<string, Organization>();
   #account = '';
   constructor(private readonly api: CompanyTransport) {}
   clear(): void { this.#memberships.clear(); this.#account = ''; }
@@ -72,7 +73,7 @@ export class CurrentMemberships implements MembershipSource {
       if (next === '') {
         if (signal.aborted) throw new ApiError('cancelled');
         this.#account = accountId;
-        this.#memberships = new Map(organizations.map(o => [o.id, o.membershipId]));
+        this.#memberships = new Map(organizations.map(o => [o.id, { ...o }]));
         return { accountId, organizations, suspended };
       }
       if (!isUuid(next) || next <= after || raw.organizations.some(o => String(record(o).id) > next)) throw new ApiError('denied');
@@ -81,14 +82,19 @@ export class CurrentMemberships implements MembershipSource {
     throw new ApiError('unavailable');
   }
   async authorize(accountId: string, orgId: string, signal: AbortSignal): Promise<Authority> {
-    const membershipId = this.#memberships.get(orgId);
-    if (accountId !== this.#account || !membershipId) throw new ApiError('denied');
+    const entry = this.#memberships.get(orgId);
+    if (accountId !== this.#account || !entry) throw new ApiError('denied');
+    const membershipId = entry.membershipId;
     const raw = await this.api.privatePost('/v1/org-access/contexts/read', { organization_id: orgId, membership_id: membershipId }, signal);
     const selected = organization(raw.organization);
-    if (raw.account_id !== accountId || selected.id !== orgId || selected.membershipId !== membershipId ||
+    if (raw.account_id !== accountId || selected.id !== orgId || selected.membershipId !== membershipId || selected.dataMode !== entry.dataMode ||
         !Array.isArray(raw.permissions) || raw.permissions.length > 500 || !raw.permissions.every(p => typeof p === 'string' && /^[a-z][a-z0-9_.]{1,99}$/.test(p)) ||
         !Array.isArray(raw.invitation_grants) || raw.invitation_grants.length > 20 || !raw.invitation_grants.every(validGrant) ||
         !Number.isInteger(raw.invitation_validity_days) || Number(raw.invitation_validity_days) < 0 || Number(raw.invitation_validity_days) > 365) throw new ApiError('denied');
-    return { accountId, organization: selected, permissions: [...raw.permissions] as string[], invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
+    // Restrict pilot UI even if a role normally grants wider rights.
+    // The company API rechecks every private read and command independently.
+    const permissions = (raw.permissions as string[]).filter(key =>
+      selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key));
+    return { accountId, organization: selected, permissions, invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
   }
 }

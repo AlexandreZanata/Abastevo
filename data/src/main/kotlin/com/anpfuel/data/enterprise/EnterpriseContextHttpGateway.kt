@@ -1,6 +1,8 @@
 package com.anpfuel.data.enterprise
 
 import com.anpfuel.application.enterprise.*
+import com.anpfuel.domain.enterprise.EnterpriseDataMode
+import com.anpfuel.domain.enterprise.EnterprisePanelGuide
 import com.anpfuel.domain.enterprise.EnterpriseOrganizationState
 import com.anpfuel.domain.enterprise.EnterpriseOrganizationStatus
 import com.anpfuel.domain.enterprise.EnterprisePartition
@@ -48,8 +50,8 @@ class EnterpriseContextHttpGateway(
         return decode(client.post(owner, binding, PREFIX + "read", JSONObject().put("organization_id", context.partition.organizationId)
             .put("membership_id", context.membershipId)), binding) { root ->
             summary(root.getJSONObject("organization"), binding, now()).also {
-                if (it.partition != context.partition || it.membershipId != context.membershipId) throw BindingDenied()
-            }.copy(employeeId = employee(root))
+                if (it.partition != context.partition || it.membershipId != context.membershipId || it.dataMode != context.dataMode) throw BindingDenied()
+            }.copy(employeeId = employee(root), panelGuide = panelGuide(root))
         }
     }
 
@@ -57,7 +59,18 @@ class EnterpriseContextHttpGateway(
         EnterprisePartition.of(binding.accountId, binding.origin, value.strictString("id")),
         value.strictString("membership_id"), value.strictString("name"),
         status = status(value, observedAt),
+        dataMode = try {
+            if (value.has("data_mode")) EnterpriseDataMode.valueOf(value.strictString("data_mode"))
+            else EnterpriseDataMode.SYNTHETIC
+        } catch (_: Exception) { throw BindingDenied() },
     )
+
+    private fun panelGuide(root: JSONObject): EnterprisePanelGuide? {
+        val hints = root.optJSONArray("permissions") ?: return null
+        val values = mutableSetOf<String>()
+        for (index in 0 until hints.length()) values.add(hints.opt(index) as? String ?: return null)
+        return EnterprisePanelGuide.fromHints(values)
+    }
 
     private fun status(value: JSONObject, observedAt: Instant): EnterpriseOrganizationStatus? {
         if (!value.has("state") && !value.has("suspension_reason")) return null

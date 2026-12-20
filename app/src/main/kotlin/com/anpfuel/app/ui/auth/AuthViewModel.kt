@@ -54,6 +54,7 @@ sealed interface AuthUiError {
     data object SessionExpired : AuthUiError
     data object Suspended : AuthUiError
     data object Deleted : AuthUiError
+    data object RevendasRenewal : AuthUiError
     data object Offline : AuthUiError
     data object ProviderDenied : AuthUiError
     data object SecureStorage : AuthUiError
@@ -580,6 +581,7 @@ class AuthViewModel @Inject constructor(
             PortableAuth.Verdict.SESSION_INVALID, PortableAuth.Verdict.SESSION_EXPIRED -> AuthUiError.SessionExpired
             PortableAuth.Verdict.ACCOUNT_SUSPENDED -> AuthUiError.Suspended
             PortableAuth.Verdict.ACCOUNT_DELETED -> AuthUiError.Deleted
+            "revendas_renewal" -> AuthUiError.RevendasRenewal
             PortableAuth.Verdict.NAME_INVALID -> AuthUiError.InvalidName
             PortableAuth.Verdict.ADDRESS_LINKED -> AuthUiError.AddressLinked
             PortableAuth.Verdict.RECOVERY_NO_ACCOUNT -> AuthUiError.RecoveryNoAccount

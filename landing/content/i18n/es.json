@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-14"
+    "reviewedAt": "2026-12-20"
   },
   "share": {
     "guide": "Compartir guía",
@@ -29,6 +29,15 @@
     }
   },
   "home": {
+    "empresas": {
+      "body": "Organiza la flota, invita a conductores y consulta los viajes. El piloto gratuito requiere aprobación de Abastevo.",
+      "action": "Abrir Empresas (PT-BR)"
+    },
+    "revendas": {
+      "title": "¿Qué coche gasta menos?",
+      "body": "Compara gratis el gasto de combustible o recarga de dos vehículos. Por 79,90 BRL al mes, los concesionarios pueden generar propuestas con su marca en PDF e imagen con código QR.",
+      "action": "Comparar coches gratis"
+    },
     "title": "Precios de combustibles en Brasil por estado y ciudad",
     "description": "Consulta precios de gasolina (nafta), etanol y diésel (gasoil) en Brasil por estado y ciudad, con fuente y fecha: encuesta semanal de la ANP y calculadoras.",
     "hero": {
@@ -290,6 +299,9 @@
     "footerAllGuides": "Todas las guías",
     "footerHowTo": "Cómo usar la app",
     "footerApp": "Aplicación",
+    "revendas": "Concesionarios",
+    "footerEmpresas": "Empresas y gestión de flotas (PT-BR)",
+    "footerRevendas": "Comparador y plan para concesionarios",
     "footerAllTools": "Todas las herramientas",
     "footerAbout": "Sobre abastevo",
     "footerEditorial": "Política editorial",

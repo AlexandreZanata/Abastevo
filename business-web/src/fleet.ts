@@ -1,5 +1,5 @@
 import {ApiError, type CompanyTransport} from './api.js';
-import {isUuid, record} from './model.js';
+import { isDataMode, isUuid, record } from './model.js';
 import {type Page} from './employees.js';
 
 export const STATES = { DRAFT: 'Rascunho', ACTIVE: 'Ativo', INACTIVE: 'Inativo', DISPOSED: 'Baixado', ARCHIVED: 'Arquivado' };
@@ -58,7 +58,7 @@ export function nextStep(asset: Asset, meters: Meter[], assignments: Assignment[
 }
 function parseAsset(v: Row): Asset {
   const category = record(v.category);
-  requireValid(isUuid(v.id) && revision(v.revision) && v.data_mode === 'SYNTHETIC' && label(v.name) &&
+  requireValid(isUuid(v.id) && revision(v.revision) && isDataMode(v.data_mode) && label(v.name) &&
     code(STATES,v.state) && code(KINDS,v.kind) && label(v.usage_basis) && isUuid(category.id) && label(category.label) &&
     (isUuid(v.unit_id) || v.unit_id === '' && v.state !== 'ACTIVE') &&
     [v.plate,v.serial_number,v.fleet_number].every(x => typeof x === 'string') &&
@@ -120,7 +120,7 @@ export class FleetApi {
   async send(org:string, action:Action, operation:string, signal?:AbortSignal):Promise<string> {
     const write = async (path:string, body:Row) => {
       const raw = await this.#post(org,path,{...body, schema_version:1, operation_id:identifier(operation)},signal);
-      requireValid(raw.data_mode === 'SYNTHETIC' && typeof raw.replayed === 'boolean');
+      requireValid(isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean');
       return raw;
     };
     if (action.type === 'unit') {

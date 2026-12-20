@@ -40,8 +40,8 @@ import { mountDataPanel } from './datapanel.js';
 
 const COPY: Partial<Record<Phase, [string, string]>> = {
   loading: ['Carregando seu espaço', 'Verificando seu acesso. Aguarde um instante.'],
-  choose: ['Escolha sua empresa', 'Use o seletor para abrir uma das empresas às quais você tem acesso.'],
-  empty: ['Nenhuma empresa por aqui ainda', 'Você pode cadastrar uma empresa ou retomar um cadastro salvo pelo menu. Se recebeu um convite, confirme com quem o enviou.'],
+  choose: ['Escolha sua empresa', 'Abra uma empresa para consultar os dados e as ações permitidas para sua conta.'],
+  empty: ['Nenhuma empresa por aqui ainda', 'Solicite acesso ao piloto gratuito ou retome um cadastro para conferir a aprovação. Se recebeu um convite, aceite pelo aplicativo.'],
   ready: ['Visão geral da operação', 'Consulte a equipe, prepare a frota e acompanhe as missões da empresa.'],
   denied: ['Acesso não disponível', 'Não foi possível confirmar seu acesso a esta empresa. Volte ao início ou atualize seus acessos.'],
   unavailable: ['Suas empresas estão indisponíveis', 'Não foi possível carregar seus acessos agora. Tente novamente em instantes.'],
@@ -68,6 +68,9 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     const picker = el<HTMLSelectElement>('workspace-destination');
     const go = el<HTMLButtonElement>('workspace-go');
     const back = el<HTMLButtonElement>('workspace-sections');
+    const directory = el('section-directory'), results = el('section-results'), feedback = el('section-feedback');
+    const search = el<HTMLInputElement>('section-search');
+    search.value = ''; results.replaceChildren(); feedback.textContent = '';
     const placeholder = doc.createElement('option');
     placeholder.value = '';
     placeholder.textContent = 'Selecione uma seção';
@@ -102,15 +105,44 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     };
     for (const [label, keys] of Object.entries(groups)) addGroup(label,keys.map(key=>key+'-title'));
     addGroup('Outras seções',[...pending]);
-    jumps.hidden = back.hidden = targets.size === 0;
+    directory.hidden = jumps.hidden = back.hidden = targets.size === 0;
     picker.onchange = () => { go.disabled = !targets.has(picker.value); };
-    go.onclick = () => {
-      const title = targets.get(picker.value);
+    function jump(id:string) {
+      const title = targets.get(id);
       if (!title || title.closest('[hidden]')) return;
+      picker.value = id; go.disabled = false;
       title.tabIndex = -1;
       title.focus({preventScroll:true});
       title.scrollIntoView({block:'start'});
+    }
+    go.onclick = () => jump(picker.value);
+    const normalize = (value:string) => value.trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+    function filter() {
+      const needle = normalize(search.value);
+      results.replaceChildren();
+      let count = 0;
+      for (const group of picker.querySelectorAll('optgroup')) {
+        const heading = doc.createElement('p');
+        heading.textContent = group.label;
+        for (const option of group.querySelectorAll('option')) {
+          if (!normalize(option.text).includes(needle) || targets.get(option.value)?.closest('[hidden]')) continue;
+          if (!heading.parentNode) results.append(heading);
+          const item = doc.createElement('button');
+          item.type = 'button'; item.textContent = option.text;
+          item.setAttribute('aria-controls', option.value);
+          item.onclick = () => jump(option.value);
+          results.append(item); count++;
+        }
+      }
+      feedback.textContent = !needle ? '' : count === 0 ? 'Nenhuma seção encontrada.' : count === 1 ? 'Uma seção encontrada.' : count+' seções encontradas.';
+    }
+    search.oninput = filter;
+    search.onkeydown = event => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape') { event.preventDefault(); search.value = ''; filter(); }
+      if (event.key === 'Enter') { event.preventDefault(); results.querySelector('button')?.click(); }
     };
+    if (ready) filter();
     back.onclick = () => { picker.focus({preventScroll:true}); jumps.scrollIntoView({block:'center'}); };
   }
 
@@ -120,7 +152,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   let lastPhase: Phase | null = null;
   let expiryTimer = 0;
   const api = session instanceof CompanyApi ? session : null;
-  const overview = api ? mountOverview(doc, api, message => controller.reset(message)) : null;
+  const overview = api ? mountOverview(doc, api, message => controller.reset(message), id => { void missions?.inspect(id); }) : null;
   const panel = api ? mountEmployeeAccess(doc, browser, new EmployeeAccessApi(api), message => controller.reset(message)) : null;
   const roles = api ? mountRolePanel(doc, browser, api, message => controller.reset(message)) : null;
   const fleet = api ? mountFleet(doc, browser, api, message => controller.reset(message), id => { void missions?.planFor(id); }) : null;
@@ -151,7 +183,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     const path = setupPath(id);
     if (browser.location.pathname !== path) browser.history.replaceState({}, '', path);
     target = { kind: 'setup', id };
-  }) : null;
+  }, id => navigate(organizationPath(id))) : null;
   const controller = new CompanyController(session, source ?? (api ? new CurrentMemberships(api) : unavailableMemberships), render);
   function scheduleExpiry(): void {
     browser.clearTimeout(expiryTimer);
@@ -170,8 +202,13 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     // An unchanged tab-return recheck keeps focus, the pending choice and the
     // live region as they are; only the refreshed expiry deadline applies.
     if (unchanged) return;
+    const pendingSetup = state.phase === 'ready' && state.selected?.state === 'PENDING_SETUP';
+    const operational = state.phase === 'ready' && !pendingSetup;
+    el('finish-setup').hidden = !pendingSetup;
+    el<HTMLInputElement>('invitation-code').value = '';
+    el('invitation-status').textContent = ''; el('invitation-card').hidden = true;
     for (const feature of panels) {
-      if (state.phase === 'ready') feature?.select(state.authority);
+      if (operational) feature?.select(state.authority);
       else feature?.clear();
     }
     if (state.phase === 'setup' && state.setupAccountId && (target.kind === 'create' || target.kind === 'setup')) setup?.select(state.setupAccountId, target.kind === 'setup' ? target.id : undefined);
@@ -179,6 +216,12 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     const busy = state.phase === 'loading' || state.phase === 'signing-out';
     const guest = !session.authenticated && state.phase !== 'not-found' && state.phase !== 'signing-out';
     el('login-view').hidden = !guest;
+    const register = target.kind === 'create';
+    el('request-pilot').hidden = register || busy;
+    el('login-title').textContent = register ? 'Solicite o piloto gratuito' : 'Entre no painel';
+    el('login-instructions').textContent = register
+      ? 'Entre com sua conta para solicitar a aprovação da empresa. Se ainda não tem conta, crie uma no aplicativo Abastevo.'
+      : 'Entre com sua conta Abastevo para gerenciar sua empresa.';
     el('workspace').hidden = guest;
     el('workspace-nav').hidden = !session.authenticated;
     el('logout-button').hidden = !session.authenticated;
@@ -190,8 +233,12 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     el('login-error').textContent = state.message;
     el('page-title').textContent = COPY[state.phase]?.[0] ?? 'Abastevo Empresas';
     el('page-description').textContent = COPY[state.phase]?.[1] ?? '';
+    if (pendingSetup) {
+      el('page-title').textContent = 'Finalize a configuração';
+      el('page-description').textContent = 'Confira os dados da empresa e conclua as etapas pendentes para abrir a operação.';
+    }
     el('workspace').setAttribute('aria-busy', String(busy));
-    el('live-status').textContent = guest ? '' : (COPY[state.phase]?.[0] ?? '');
+    el('live-status').textContent = guest ? '' : el('page-title').textContent;
     el('selected-company').textContent = state.selected?.name ?? 'Seu ambiente empresarial';
     el('selected-company').hidden = state.selected === null;
     select.replaceChildren();
@@ -204,6 +251,26 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
         organization.state === 'ARCHIVED' ? ' (arquivada)' : organization.state === 'PENDING_SETUP' ? ' (configuração pendente)' : '');
       select.appendChild(option);
     }
+    const choices = el('company-choices');
+    choices.replaceChildren();
+    if (state.phase === 'choose') {
+      for (const organization of state.organizations.slice(0,6)) {
+        const open = doc.createElement('button');
+        open.type = 'button'; open.className = 'button-quiet';
+        const label = doc.createElement('strong'), status = doc.createElement('span');
+        label.textContent = organization.name;
+        status.textContent = organization.state === 'PENDING_SETUP' ? 'Configuração pendente' :
+          organization.state === 'SUSPENDED' ? 'Suspensa' : organization.state === 'ARCHIVED' ? 'Arquivada' : 'Abrir painel';
+        open.append(label,status);
+        open.onclick = () => { if (open.isConnected) navigate(organizationPath(organization.id)); };
+        choices.append(open);
+      }
+      if (state.organizations.length > 6) {
+        const hint = doc.createElement('p'); hint.textContent = 'Use o seletor para ver todas as empresas.';
+        choices.append(hint);
+      }
+    }
+    el('start-setup').hidden = state.phase !== 'empty';
     select.value = state.selected?.id ?? '';
     select.disabled = busy || state.organizations.length === 0;
     el<HTMLButtonElement>('organization-open').disabled = select.disabled;
@@ -213,13 +280,19 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     el('suspended-access').textContent = suspended;
     el('retry-button').hidden = !['empty', 'denied', 'unavailable'].includes(state.phase);
     el('home-link').hidden = !['not-found', 'denied'].includes(state.phase);
-    const notice = state.selected ? orgNotice(state.selected) : '';
+    const mode = state.selected?.dataMode;
+    for (const prefix of ['checks', 'expenses', 'fuels']) {
+      for (const suffix of ['attachments-title', 'attachments', 'content-help']) el(prefix+'-'+suffix).hidden = mode === 'PILOT';
+    }
+    const guidance = mode === 'PILOT' ? 'Piloto gratuito. Use apenas identificadores internos para a equipe e a frota. Não envie documentos pessoais, dados sensíveis, fotos ou localização.' :
+      mode === 'SYNTHETIC' ? 'Demonstração. Use apenas dados fictícios.' : '';
+    const notice = state.selected ? [orgNotice(state.selected),guidance].filter(Boolean).join(' ') : '';
     el('scope-note').hidden = !notice;
     el('scope-note').textContent = notice;
     el('workspace-state-card').classList.toggle('active-overview',state.phase === 'ready');
-    if (state.phase === 'ready') overview?.select(state.authority);
+    if (operational) overview?.select(state.authority);
     else overview?.clear();
-    sections(state.phase === 'ready');
+    sections(operational);
     el('workspace-state-card').hidden = state.phase === 'setup';
     const settingsLink = el<HTMLAnchorElement>('company-settings-link');
     settingsLink.hidden = state.selected === null;
@@ -263,6 +336,11 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     browser.history.replaceState({}, '', LOGIN);
     void controller.signOut();
   });
+  el('finish-setup').addEventListener('click', () => {
+    const company = controller.state.selected;
+    if (company?.state === 'PENDING_SETUP') navigate(setupPath(company.id));
+  });
+  el('start-setup').addEventListener('click', () => { if (controller.state.phase === 'empty') navigate(CREATE); });
   el('retry-button').addEventListener('click', () => { void controller.navigate(target); });
   el('create-company-link').addEventListener('click', event => { event.preventDefault(); navigate(CREATE); });
   el('company-settings-link').addEventListener('click', event => { event.preventDefault(); if (controller.state.selected) navigate(setupPath(controller.state.selected.id)); });

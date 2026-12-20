@@ -124,6 +124,10 @@ export function mountTemplatePanel(doc: Document, browser: Window, api: CompanyT
       limit.id = photo.id + '-limit'; limit.className = 'field-help'; limit.hidden = !photo.checked;
       photo.setAttribute('aria-describedby', limit.id);
       photo.onchange = () => { limit.hidden = !photo.checked; };
+      if (c.state.authority?.organization.dataMode === 'PILOT') {
+        photoLabel.hidden = limit.hidden = true;
+        photo.checked = false;
+      }
       group.append(label, name, kindLabel, kind, photoLabel, limit);
       const controls = node('div', ''); controls.className = 'state-actions';
       function move(destination: number) {
@@ -144,7 +148,7 @@ export function mountTemplatePanel(doc: Document, browser: Window, api: CompanyT
     return Array.from(el('rows').children, (_, i) => {
       const n = i + 1, kind = select('level-' + n).value;
       return { label: input('item-' + n).value, critical: kind === 'CRITICAL', optional: kind === 'OPTIONAL',
-        photo_on_not_ok: input('photo-' + n).checked };
+        photo_on_not_ok: c.state.authority?.organization.dataMode !== 'PILOT' && input('photo-' + n).checked };
     });
   }
   const checked = () => Array.from(el('targets').querySelectorAll<HTMLInputElement>('input:checked'), n => n.value);

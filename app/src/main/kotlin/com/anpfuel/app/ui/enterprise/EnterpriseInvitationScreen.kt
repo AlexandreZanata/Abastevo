@@ -12,14 +12,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.anpfuel.app.ui.designsystem.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import com.anpfuel.app.ui.designsystem.TextButton
@@ -103,7 +103,7 @@ fun EnterpriseInvitationScreen(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(R.string.enterprise_test_environment), style = MaterialTheme.typography.labelLarge)
+            (state.preview?.dataMode ?: state.acknowledgement?.dataMode)?.let { EnterpriseDataNotice(it) }
             if (!connected) Text(
                 stringResource(R.string.enterprise_invitation_offline),
                 modifier = Modifier.testTag("enterprise-invitation-offline").semantics { liveRegion = LiveRegionMode.Polite },
@@ -118,6 +118,10 @@ fun EnterpriseInvitationScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     when (state.stage) {
                         EnterpriseInvitationStage.ENTRY -> {
+                            if (CompanyModeEntryRule.canCheckCompanies(state)) OutlinedButton(
+                                onClick = checkCompanies, enabled = connected,
+                                modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-check-access"),
+                            ) { Text(stringResource(R.string.enterprise_context_my_companies)) }
                             Text(stringResource(R.string.enterprise_invitation_intro))
                             if (!state.signedIn) Text(stringResource(R.string.enterprise_invitation_account_required))
                             OutlinedTextField(
@@ -135,10 +139,6 @@ fun EnterpriseInvitationScreen(
                                 enabled = connected && state.signedIn && !state.busy && code.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-preview"),
                             ) { Text(stringResource(R.string.enterprise_invitation_preview)) }
-                            if (CompanyModeEntryRule.canCheckCompanies(state)) OutlinedButton(
-                                onClick = checkCompanies, enabled = connected,
-                                modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-check-access"),
-                            ) { Text(stringResource(R.string.enterprise_context_my_companies)) }
                         }
                         EnterpriseInvitationStage.PREVIEW -> state.preview?.let { preview ->
                             Text(preview.organizationName, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
@@ -206,11 +206,18 @@ fun EnterpriseInvitationScreen(
                             modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-sign-in"),
                         ) { Text(stringResource(R.string.enterprise_invitation_sign_in)) }
                     }
-                    if (state.stage != EnterpriseInvitationStage.RESULT) TextButton(
+                    if (state.stage == EnterpriseInvitationStage.PREVIEW || (state.stage == EnterpriseInvitationStage.ENTRY && (code.isNotEmpty() || state.error != null))) TextButton(
                         onClick = { code = ""; consent = false; viewModel.restart() },
                         enabled = !state.busy && state.retryDecision == null,
                         modifier = Modifier.fillMaxWidth().testTag("enterprise-invitation-restart"),
                     ) { Text(stringResource(R.string.enterprise_invitation_restart)) }
+                }
+            }
+            if (state.stage == EnterpriseInvitationStage.ENTRY && !state.busy && code.isEmpty()) {
+                EnterprisePanelCard(guide = null, enabled = connected) {
+                    val current = viewModel.state.value
+                    current.stage == EnterpriseInvitationStage.ENTRY && !current.busy && code.isEmpty() &&
+                        inputEpoch == viewModel.epochs.value && viewModel.connected.value
                 }
             }
         }

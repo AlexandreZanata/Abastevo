@@ -3,15 +3,15 @@ title: "Terms of Use and Moderation"
 description: "Read Abastevo’s purpose, contribution and community standards, human moderation, reporting and blocking options, and software and trademark terms."
 slug: terms
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-20
 translationOf: /termos/
-sourceRevision: 2026-11-15
+sourceRevision: 2026-12-20
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedAt: 2026-12-20
 ---
 
-**Last updated:** November 2026.
+**Version 1.2 · December 20, 2026**
 
 ## 1. Purpose of the project
 
@@ -50,3 +50,21 @@ Forum topics and comments are reviewed before publication. People on the moderat
 ## 4. Software license and trademarks
 
 The application's source code is distributed under the terms of the Abastevo visible-attribution license. The Abastevo trade name, logo, visual mark and graphic identity are reserved and protected.
+
+## 5. Abastevo Revendas subscription
+
+Anyone can use the [vehicle cost comparison](/revendas/) free without an account. It estimates only fuel or electricity costs from the mileage, efficiency and prices entered. Check the inputs before sharing or buying. No savings or performance are guaranteed.
+
+The dealer plan costs **BRL 79.90 per month**. Stripe charges your card at purchase and renews monthly until cancelled. Access starts when payment is confirmed. Keep your account key safe. The first proposal fixes your dealership name for the paid monthly period. The plan includes PDF and PNG proposals with a link and QR code. App Premium and the free fleet pilot, which requires approval, are separate.
+
+Only use a brand you can represent. Never include personal data, plates, contacts or customer information. With your permission, anyone with the link can view the proposal for up to 90 days even if the plan ends. Remove it earlier under recent proposals even without an active subscription. Account deletion disables links. Downloads and copies already sent cannot be recalled.
+
+To stop renewal, sign in to the [dealer area](/revendas/#account), select “Gerenciar assinatura” and use your payment email in the Stripe portal. Confirm the product is Abastevo Revendas before cancelling. Access continues until the end of the paid term. Cancel before deleting the account.
+
+For discrepancies, duplicate charges, lost access, withdrawal or refunds, contact support at +55 66 9631-4240. Have your receipt ready. Never send your key or card details. All applicable rights, including withdrawal rights, are preserved.
+
+## 6. Free Abastevo Empresas pilot
+
+An authorized representative can apply through the Abastevo Empresas portal. An Abastevo administrator must approve the application. The pilot is free, may be suspended and never initiates billing.
+
+Use demonstration data only until approval. Then use internal codes for staff and fleet. Invite authorized people only, review permissions and withdraw access when someone leaves the team. Do not upload personal documents, sensitive information, photos or employee locations.

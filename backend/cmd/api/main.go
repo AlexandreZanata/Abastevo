@@ -555,6 +555,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		IDGen:           newUUID,
 	}
 	accountService.RequestBillingExit = billingExit.RequestAccountExit
+	if err := registerRevendas(router, pool.Underlying(), cfg.Revendas, accountService); err != nil {
+		return err
+	}
 	// Sign in with Apple grant capture (P13-T05, App Store 5.1.1(v)):
 	// with revocation credentials configured, a native sign-in's
 	// authorization code is redeemed into a sealed refresh token that

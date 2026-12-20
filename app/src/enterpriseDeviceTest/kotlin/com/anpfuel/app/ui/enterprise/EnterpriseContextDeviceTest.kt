@@ -81,8 +81,12 @@ class EnterpriseContextDeviceTest {
     @get:Rule(order = 1) val seed = object : TestWatcher() {
         override fun starting(description: Description) {
             hilt.inject()
-            val context = InstrumentationRegistry.getInstrumentation().targetContext
-            check(context.packageName == "com.anpfuel.app.enterprisevalidation")
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val context = instrumentation.targetContext
+            check(
+                context.packageName in setOf("com.anpfuel.app.enterprisevalidation", "com.abastevo.enterprisevalidation") &&
+                    instrumentation.context.packageName == "${context.packageName}.test"
+            )
             AppLocaleHolder.localeTag = "pt-BR"
             if (description.getAnnotation(EnterpriseRetainSyntheticSession::class.java) != null) {
                 // A fresh process must use the existing Keystore/session, not a fixture login.
@@ -158,6 +162,28 @@ class EnterpriseContextDeviceTest {
     private fun reconfirm() {
         compose.onNodeWithTag("enterprise-context-reconfirm").performScrollTo().assertIsEnabled().performClick()
         awaitAbsent("enterprise-context-unconfirmed")
+    }
+
+    @Test
+    fun approvedPilotSeparatesManagerAndDriverActions() {
+        contexts.mode = com.anpfuel.domain.enterprise.EnterpriseDataMode.PILOT
+        contexts.managesFirstCompany = true
+        enter()
+        select(EnterpriseContextDeviceScenario.ORGANIZATION_A, EnterpriseContextDeviceScenario.COMPANY_A)
+        compose.onNodeWithTag("enterprise-data-mode").assertTextContains(compose.activity.getString(R.string.enterprise_pilot_notice))
+        compose.onNodeWithTag("enterprise-panel-open").performScrollTo().assertIsEnabled().assertIsDisplayed()
+        assertSecureWindow()
+        switcher()
+        select(EnterpriseContextDeviceScenario.ORGANIZATION_B, EnterpriseContextDeviceScenario.COMPANY_B)
+        compose.onNodeWithTag("enterprise-panel-open").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-my-tracking-open").assertDoesNotExist()
+        for (section in listOf("assets", "checklists", "fuelings", "expenses", "sync", "trips")) {
+            compose.onNodeWithTag("enterprise-$section-open").performScrollTo().assertIsEnabled().assertIsDisplayed()
+        }
+        compose.onNodeWithTag("enterprise-trips-open").performClick()
+        await("enterprise-trip-panel")
+        compose.onNodeWithTag("enterprise-receipt-capture").assertDoesNotExist()
+        assertSecureWindow()
     }
 
     @Test

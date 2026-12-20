@@ -3,15 +3,15 @@ title: "Abastevo Privacy Policy"
 description: "Learn what Abastevo processes on the site and in the app, how permissions and retention work, and how to request access, correction or deletion in private."
 slug: privacy
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-20
 translationOf: /privacidade/
-sourceRevision: 2026-11-05
+sourceRevision: 2026-12-20
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedAt: 2026-12-20
 ---
 
-**Version 1.0 · Updated November 5, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Version 1.2 · Updated December 20, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 This policy explains what data the site and app use, what stays on your device, when information is sent to the service, and how to exercise your rights.
 
@@ -41,6 +41,9 @@ Processing depends on what you do and which features your version offers. Techni
 - **Community participation.** We use the station, fuel, price, terms, date, corrections, comments, confirmations, ratings and reports you submit, plus data needed to establish authorship, prevent abuse and review disputes. Community content and aggregate counts may be public. Individual votes, reporters' identities, credentials and contributors' precise coordinates are not presented as public data.
 - **Vehicles and financial records.** Vehicle name and characteristics, chosen photo, odometer, fueling and charging records, expenses, maintenance, shifts, earnings, tips and fees you enter serve your calculations and private history. They are kept on the device. Eligible entries are sent to the Abastevo service only after you enable their private sync. That choice does not sync the local vehicle photo or your saved trips. Do not enter card details, security codes or banking passwords in expense fields.
 - **Purchases and subscriptions, when available.** Account ID, offer, order, amount, payment status, subscription, cancellation and refund data help complete purchases and meet tax and security duties. With Pix, the provider may receive your name, CPF or CNPJ and email. With card checkout, you give the payment details directly to the processor. Do not put card numbers or security codes in contributions or support messages. The payment method and provider are disclosed before purchase. Public search and free participation do not depend on buying a plan.
+- **Abastevo Empresas pilot.** We record the representative’s acceptance, the access request and approval decisions. Accepting an invitation links your account to that company. The company can see your public alias and, subject to permissions, staff, fleet, trip, fueling, expense and activity records within that company. This gives it no access to your key, personal vehicles or other organizations. Withdrawing access preserves operational and audit history. For corrections, contact the company manager or the privacy team.
+- **Abastevo Revendas.** Free edits stay in your browser. The dealer uses the Abastevo API to sign in, manage the subscription and authorize publication of the store name, vehicles, mileage, term, efficiency and prices. The store name is saved for reuse in the paid period. Anyone with the link or QR code can view a proposal for up to 90 days even after the plan ends. Dealers can revoke links earlier, even after expiry. Account deletion removes proposals. External copies shared over WhatsApp or elsewhere remain with the recipients. Do not include personal data, contact details or license plates. Stripe receives checkout contact and payment information and a purchase reference. We associate the subscription with your account and keep status, terms, amounts and billing records with hashed identifiers for reconciliation, fraud prevention and financial recordkeeping.
+- **Optional rewarded ads in the Play Store app.** When you choose to watch a video for Premium time, the app requests a single-use code and gives it to Google AdMob. Google shows a consent screen before the first ad where required. The app requests non-personalized ads without asking for advertising ID permission. Abastevo sends this code, never your account, email, vehicle or location. To deliver and measure the ad and prevent fraud, AdMob may collect your IP address and approximate location, device identifiers, interactions, diagnostics and performance data. Google must confirm the view to the server before credit is issued. We keep the account, operation, timestamps, status, a hash of the AdMob transaction identifier and the expiry of earned time. Ads never affect trust, moderation, ranking or votes. See the [Google advertising policy](https://policies.google.com/technologies/ads?hl=pt-BR).
 - **Maps, saved items and preferences.** These include your selected city and language, settings, downloaded maps, favorites, route plans and trips you save, record, import or export. Local routes and recordings can reveal places you visited. If you export a file or open it in another app, you control where that copy goes.
 - **Reports and representing a business.** We use a report's description, evidence and handling status. A request to represent a station can include identification and authorization documents or a power of attorney. A signed PDF can contain the signer's name, CPF and certificate information. These documents are private and used to review the request. Never send PFX/P12 files, passwords or private keys.
 - **Support and privacy choices.** We use what you provide to support, the account or content reference, your request, proportionate identity checks and records of consent, withdrawal and deletion. When you use WhatsApp or call, the channel may disclose your number and what you choose to share.
@@ -83,7 +86,7 @@ The applicable basis depends on the operation. You can ask about the purpose and
 ## 6. Who may receive information
 
 - **Infrastructure and security providers.** Hosting, database, storage and recovery services, with access limited to the service purpose and protection consistent with law and this policy. Authorized staff can review data needed for support, verification and moderation.
-- **Google.** Android and Play Services components and ML Kit can receive the technical data described above. Firebase Cloud Messaging receives the new-week notice identifiers described in section 3. When used, Google sign-in follows its own authentication purpose.
+- **Google.** Android and Play Services components and ML Kit can receive the technical data described above. Firebase Cloud Messaging receives the new-week notice identifiers described in section 3. When used, Google sign-in follows its own authentication purpose. Google AdMob receives the data described above only when you request a rewarded ad.
 - **OpenStreetMap Foundation and Nominatim.** Coordinates or addresses queried and connection data required for geocoding. See the [OpenStreetMap Foundation policy](https://osmfoundation.org/wiki/Privacy_Policy).
 - **Payment processors.** Depending on the method offered, Stripe for card checkout and Asaas for Pix can receive the data needed for purchase and fraud prevention, when available. See the [Stripe policy](https://stripe.com/br/privacy) and [Asaas policy](https://central.ajuda.asaas.com/hc/pt-br/articles/32098003163035-Pol%C3%ADtica-de-Privacidade). This description does not enable charges or say that every method is available in your version.
 - **WhatsApp/Meta and other destinations you choose.** Opening support channels or an external link lets the provider receive the data needed for its service. Opening this page does not start a conversation or send a request for you. See the [WhatsApp policy](https://www.whatsapp.com/legal/privacy-policy).
@@ -91,7 +94,7 @@ The applicable basis depends on the operation. You can ask about the purpose and
 
 We do not sell personal data. Private financial records, evidence photos, representation documents, precise contributor coordinates and reporters' identities are not published in portal datasets. Necessary sharing does not give a provider unrestricted permission to reuse the data.
 
-The site is static and uses no advertising cookies or third-party tracking scripts. Public search uses static pages and files instead of a search API. Connection data are still processed as described here. App SDKs may still collect the information described above.
+The site uses no advertising cookies or third-party tracking scripts. Public search uses static pages and files instead of a search API. Connection data are still processed as described here. App SDKs may still collect the information described above.
 
 ## 7. Hosting in Brazil and international transfers
 

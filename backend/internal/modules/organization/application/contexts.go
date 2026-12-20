@@ -11,8 +11,8 @@ import (
 // SUSPENDED/ARCHIVED organizations (BR-ORG-030/033); CLOSED is never a context.
 type AccountContext struct {
 	privateOnboarding
-	ID, Name, MembershipID  string
-	State, SuspensionReason string
+	ID, Name, MembershipID, DataMode string
+	State, SuspensionReason          string
 }
 type AccountContextPage struct {
 	privateOnboarding

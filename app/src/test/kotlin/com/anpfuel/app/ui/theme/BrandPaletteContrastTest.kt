@@ -56,8 +56,9 @@ class BrandPaletteContrastTest {
     }
 
     @Test
-    fun `business navy card keeps readable text and action in both themes`() {
+    fun `monochrome business cards keep readable text and actions in both themes`() {
         listOf(AbastevoBusiness.Light, AbastevoBusiness.Dark).forEach { tones ->
+            listOf(tones.container, tones.content, tones.contentMuted, tones.action, tones.onAction).forEach(::assertNeutral)
             assertTrue(ColorContrast.contrastRatio(tones.content, tones.container) >= 4.5)
             assertTrue(ColorContrast.contrastRatio(tones.contentMuted, tones.container) >= 4.5)
             assertTrue(ColorContrast.contrastRatio(tones.onAction, tones.action) >= 4.5)
