@@ -147,6 +147,17 @@ test('place suggestions rank states and cities and respect a state scope', async
   assert.deepEqual(sorriso.map((s) => s.label), ['Sorriso/MT']);
 });
 
+test('initial price list skips text search and sorts a copy with deterministic ties', async () => {
+  const { filterPrices } = await searchModule();
+  const rows = [
+    { i: 'c', n: 'Zeta', v: 5500, get ln() { throw new Error('unexpected search'); } },
+    { i: 'b', n: 'Água', v: 5500 },
+    { i: 'a', n: 'Água', v: 5500 },
+  ];
+  assert.deepEqual(filterPrices(rows, '', null, 'asc').map((r) => r.i), ['a', 'b', 'c']);
+  assert.deepEqual(rows.map((r) => r.i), ['c', 'b', 'a']);
+});
+
 test('price filters sort cheapest or most expensive within a place', async () => {
   const { filterPrices, formatMilliBRL, formatDateBR } = await searchModule();
   const rows = [
@@ -396,6 +407,7 @@ test('localized explorers use published survey data with translated price contro
       '[data-prices-order]': 'select',
       '[data-prices-status]': 'p',
       '[data-prices-table]': 'table',
+      '[data-prices-results]': 'div',
       '[data-prices-body]': 'tbody',
     });
     const messages = JSON.parse(fs.readFileSync(path.join(root, '../backend/internal/modules/enterpriseexport/portalgen/assets/messages', fixture.locale + '.json'), 'utf8')).messages;
@@ -422,8 +434,11 @@ test('localized explorers use published survey data with translated price contro
     });
     const status = page.el['[data-prices-status]'];
     assert.equal(status.textContent, messages['explorer.loading']);
+    assert.equal(page.root.dataset.pricesState, 'loading');
     await wait();
     assert.match(status.textContent, fixture.status);
+    assert.equal(page.root.dataset.pricesState, 'ready');
+    assert.equal(page.el['[data-prices-results]'].tabIndex, 0);
     assert.ok(status.textContent.startsWith(fixture.label));
     assert.doesNotMatch(status.textContent, /Gasolina comum/);
     const firstRow = page.el['[data-prices-body]'].children[0];
@@ -446,8 +461,30 @@ test('localized explorers use published survey data with translated price contro
     await wait();
     assert.match(status.textContent, fixture.empty);
     assert.equal(page.el['[data-prices-table]'].hidden, true);
+    assert.equal(page.root.dataset.pricesState, 'empty');
+    assert.equal(page.el['[data-prices-results]'].tabIndex, -1);
     assert.ok(urls.every((url) => url.startsWith('/dados/busca/rel/')));
   }
+});
+
+test('failed price requests release the placeholder and leave the static summary accessible', async () => {
+  const { setupPortalSearch } = await searchModule();
+  const page = fakePage('[data-portal-prices]', {
+    ...FINDER,
+    '[data-prices-fuel]': 'select',
+    '[data-prices-order]': 'select',
+    '[data-prices-status]': 'p',
+    '[data-prices-table]': 'table',
+    '[data-prices-results]': 'div',
+    '[data-prices-body]': 'tbody',
+  });
+  page.el['[data-prices-fuel]'].value = 'GASOLINE_REGULAR';
+  setupPortalSearch({ document: page.doc, fetch: async () => { throw new Error('offline'); } });
+  await wait();
+  assert.equal(page.root.dataset.pricesState, 'empty');
+  assert.equal(page.el['[data-prices-table]'].hidden, true);
+  assert.equal(page.el['[data-prices-results]'].tabIndex, -1);
+  assert.match(page.el['[data-prices-status]'].textContent, /indisponíveis/);
 });
 
 test('search asset is fingerprintable and contains no unsafe HTML injection', async () => {
