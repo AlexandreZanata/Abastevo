@@ -52,8 +52,8 @@ func SandboxStations() []SandboxStation {
 		{
 			ID: "00000000-0000-4000-8000-000000000101", CNPJ: strPtr("00000000000191"),
 			DisplayName: "Posto Exemplo Avenida Paulista", LegalName: strPtr("POSTO EXEMPLO LTDA (SANDBOX)"),
-			AddressSource: strPtr("SANDBOX"),
-			Address:       map[string]any{"street": "Av. Exemplo", "number": "100", "neighborhood": "Centro", "city": "São Paulo", "state": "SP"},
+			AddressSource:    strPtr("SANDBOX"),
+			Address:          map[string]any{"street": "Av. Exemplo", "number": "100", "neighborhood": "Centro", "city": "São Paulo", "state": "SP"},
 			MunicipalityCode: strPtr("3550308"), State: strPtr("SP"), Status: "active",
 			LocationQuality: "reviewed", Coordinates: &SandboxCoords{Lat: -23.5614, Lon: -46.6559},
 			Attribution: "Fonte: ANP (dados sintéticos de sandbox)",
@@ -61,8 +61,8 @@ func SandboxStations() []SandboxStation {
 		{
 			ID: "00000000-0000-4000-8000-000000000102", CNPJ: strPtr("00000000000272"),
 			DisplayName: "Posto Modelo Rodovia Sul", LegalName: strPtr("POSTO MODELO LTDA (SANDBOX)"),
-			AddressSource: strPtr("SANDBOX"),
-			Address:       map[string]any{"street": "Rod. Modelo km 12", "number": "S/N", "neighborhood": "Distrito Industrial", "city": "Curitiba", "state": "PR"},
+			AddressSource:    strPtr("SANDBOX"),
+			Address:          map[string]any{"street": "Rod. Modelo km 12", "number": "S/N", "neighborhood": "Distrito Industrial", "city": "Curitiba", "state": "PR"},
 			MunicipalityCode: strPtr("4106902"), State: strPtr("PR"), Status: "active",
 			LocationQuality: "reviewed", Coordinates: &SandboxCoords{Lat: -25.4284, Lon: -49.2733},
 			Attribution: "Fonte: ANP (dados sintéticos de sandbox)",

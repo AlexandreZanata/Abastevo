@@ -33,8 +33,8 @@ type CommercialAPIConfig struct {
 
 // CommercialStripeOffer identifies one Stripe Payment Link subscription tier.
 type CommercialStripeOffer struct {
-	PriceID       string
-	PaymentLinkID string
+	PriceID        string
+	PaymentLinkID  string
 	PaymentLinkURL string
 }
 

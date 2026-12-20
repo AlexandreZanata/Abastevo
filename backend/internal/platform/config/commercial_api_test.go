@@ -24,16 +24,16 @@ func TestLoadCommercialAPIValidation(t *testing.T) {
 	}
 	secret := strings.Repeat("k", 32)
 	cfg, err := loadCommercialAPI(base(map[string]string{
-		"ANPFUEL_DATA_API_ENABLED":            "true",
-		"ANPFUEL_DATA_KEY_VERIFIER_SECRET":    secret,
+		"ANPFUEL_DATA_API_ENABLED":             "true",
+		"ANPFUEL_DATA_KEY_VERIFIER_SECRET":     secret,
 		"ANPFUEL_DATA_API_FREE_SIGNUP_ENABLED": "true",
 	}), EnvDevelopment)
 	if err != nil || !cfg.Enabled || !cfg.FreeSignupEnabled {
 		t.Fatalf("valid config failed: cfg=%+v err=%v", cfg, err)
 	}
 	if _, err := loadCommercialAPI(base(map[string]string{
-		"ANPFUEL_DATA_API_ENABLED":            "true",
-		"ANPFUEL_DATA_KEY_VERIFIER_SECRET":    secret,
+		"ANPFUEL_DATA_API_ENABLED":                "true",
+		"ANPFUEL_DATA_KEY_VERIFIER_SECRET":        secret,
 		"ANPFUEL_DATA_API_AUTH_CACHE_TTL_SECONDS": "120",
 	}), EnvDevelopment); err == nil {
 		t.Fatal("auth cache ttl above 30s must be refused")

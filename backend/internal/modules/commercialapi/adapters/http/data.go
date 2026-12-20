@@ -21,13 +21,13 @@ import (
 
 // DataHandler serves every endpoint defined in contracts/openapi/commercial-v1.yaml.
 type DataHandler struct {
-	Store        *adapters.Store
-	Reader       *adapters.DataReader
-	Limiter      *adapters.TokenBucket
-	CursorSecret []byte
+	Store         *adapters.Store
+	Reader        *adapters.DataReader
+	Limiter       *adapters.TokenBucket
+	CursorSecret  []byte
 	SandboxPerMin int
-	ClientIP     func(*http.Request) netip.Addr
-	Now          func() time.Time
+	ClientIP      func(*http.Request) netip.Addr
+	Now           func() time.Time
 }
 
 func (h DataHandler) now() time.Time {

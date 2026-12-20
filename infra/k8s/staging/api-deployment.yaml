@@ -156,6 +156,70 @@
                     "optional": true
                   }
                 }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_ENABLED",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_ENABLED", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_FREE_SIGNUP_ENABLED",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_FREE_SIGNUP_ENABLED", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_KEY_VERIFIER_SECRET",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_KEY_VERIFIER_SECRET", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_BILLING_MODE",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_BILLING_MODE", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_SALES",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_SALES", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_STRIPE_WEBHOOK_SECRET",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_STRIPE_WEBHOOK_SECRET", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_STRIPE_PORTAL_URL",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_STRIPE_PORTAL_URL", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_STARTER_PRICE_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_STARTER_PRICE_ID", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_STARTER_LINK_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_STARTER_LINK_ID", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_STARTER_LINK_URL",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_STARTER_LINK_URL", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_BUSINESS_PRICE_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_BUSINESS_PRICE_ID", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_BUSINESS_LINK_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_BUSINESS_LINK_ID", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_BUSINESS_LINK_URL",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_BUSINESS_LINK_URL", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_SCALE_PRICE_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_SCALE_PRICE_ID", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_SCALE_LINK_ID",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_SCALE_LINK_ID", "optional": true } }
+              },
+              {
+                "name": "ANPFUEL_DATA_API_SCALE_LINK_URL",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_SCALE_LINK_URL", "optional": true } }
               }
             ],
             "envFrom": [

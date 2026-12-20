@@ -157,9 +157,9 @@ type RankingItem struct {
 }
 
 type DataReader struct {
-	Pool        *pgxpool.Pool
-	Cache       *ResponseCache
-	Now         func() time.Time
+	Pool         *pgxpool.Pool
+	Cache        *ResponseCache
+	Now          func() time.Time
 	StrictRights bool
 }
 

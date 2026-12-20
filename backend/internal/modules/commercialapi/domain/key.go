@@ -18,11 +18,11 @@ import (
 )
 
 const (
-	ScopeStations  = "stations.read"
-	ScopePrices    = "prices.read"
-	ScopeHistory   = "history.read"
-	ScopeUsage     = "usage.read"
-	ScopeRegional  = "regional.read"
+	ScopeStations = "stations.read"
+	ScopePrices   = "prices.read"
+	ScopeHistory  = "history.read"
+	ScopeUsage    = "usage.read"
+	ScopeRegional = "regional.read"
 
 	KeyActive   = "ACTIVE"
 	KeyRotating = "ROTATING"
@@ -79,9 +79,11 @@ type KeyVerifier struct {
 	next    []byte
 }
 
-func (KeyVerifier) String() string       { return "[redacted commercial API verifier]" }
-func (KeyVerifier) GoString() string     { return "[redacted commercial API verifier]" }
-func (KeyVerifier) LogValue() slog.Value { return slog.StringValue("[redacted commercial API verifier]") }
+func (KeyVerifier) String() string   { return "[redacted commercial API verifier]" }
+func (KeyVerifier) GoString() string { return "[redacted commercial API verifier]" }
+func (KeyVerifier) LogValue() slog.Value {
+	return slog.StringValue("[redacted commercial API verifier]")
+}
 
 func derivePepper(base []byte) []byte {
 	mac := hmac.New(sha256.New, base)

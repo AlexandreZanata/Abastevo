@@ -7,7 +7,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -25,14 +24,14 @@ import (
 const usageShards = 16
 
 var (
-	ErrWorkspaceExists   = errors.New("commercialapi: workspace already exists for account")
-	ErrWorkspaceNotFound = errors.New("commercialapi: workspace not found")
-	ErrWorkspaceClosed   = errors.New("commercialapi: workspace suspended or closed")
-	ErrKeyLimitReached   = errors.New("commercialapi: active key ceiling reached")
+	ErrWorkspaceExists    = errors.New("commercialapi: workspace already exists for account")
+	ErrWorkspaceNotFound  = errors.New("commercialapi: workspace not found")
+	ErrWorkspaceClosed    = errors.New("commercialapi: workspace suspended or closed")
+	ErrKeyLimitReached    = errors.New("commercialapi: active key ceiling reached")
 	ErrAllowlistNotInPlan = errors.New("commercialapi: ip allowlist requires Business or Scale plan")
-	ErrRightsWithdrawn   = errors.New("commercialapi: source rights withdrawn")
-	ErrBillingConflict   = errors.New("commercialapi: billing conflict")
-	ErrUnavailable       = errors.New("commercialapi: unavailable")
+	ErrRightsWithdrawn    = errors.New("commercialapi: source rights withdrawn")
+	ErrBillingConflict    = errors.New("commercialapi: billing conflict")
+	ErrUnavailable        = errors.New("commercialapi: unavailable")
 )
 
 type Workspace struct {
@@ -861,8 +860,4 @@ func (s *Store) Usage(ctx context.Context, workspaceID string) (UsageSummary, er
 // ValidateActiveScope is exported for tests ensuring scope lists match domain.
 func ValidateActiveScope(scopes []string) bool {
 	return len(scopes) > 0 && slices.ContainsFunc(scopes, func(s string) bool { return s != "" })
-}
-
-func fmtErrCode(err error) string {
-	return fmt.Sprintf("%v", err)
 }

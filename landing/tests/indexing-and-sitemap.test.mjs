@@ -172,7 +172,7 @@ test('robots: allows crawling and references canonical sitemap', () => {
     for (const [, agent, rules] of groups) {
       const trainingCrawler = agent === 'GPTBot' || agent === 'ClaudeBot';
       const expected = trainingCrawler ? 'Disallow: /\n'
-        : 'Allow: /\nDisallow: /admin/\nDisallow: /empresas/\nDisallow: /dados/busca/\n';
+        : 'Allow: /\nDisallow: /admin/\nDisallow: /empresas/\nDisallow: /developers/console/\nDisallow: /dados/busca/\n';
       assert.equal(rules, expected, agent + ' must follow the crawler policy');
     }
 
