@@ -55,7 +55,10 @@ struct CommunityDriverRankingView: View {
             } label: {
                 HStack(spacing: 8) {
                     AbIcon("account_circle_outlined", size: 20)
-                    Text(String(localized: "android.drivers_mine"))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(String(localized: "android.drivers_mine"))
+                        Text(String(localized: "android.drivers_photo_entry_hint")).font(.bodySmall).foregroundStyle(.secondary)
+                    }
                 }
             }
             FlowRow { filters }
@@ -84,7 +87,7 @@ struct CommunityDriverRankingView: View {
                                 Text((index + 1).formatted()).font(.titleMedium.monospacedDigit())
                                 DriverPortrait(driver: driver, environment: query.environment, small: true)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(driver.alias).font(.titleMedium)
+                                    Text(driver.shownName).font(.titleMedium)
                                     Text(String(localized: "android.drivers_count", defaultValue: "Verified prices · \(driver.contributions.formatted())"))
                                         .font(.bodyMedium).foregroundStyle(.secondary)
                                 }
@@ -201,7 +204,7 @@ private struct SelectedDriverPhoto: Transferable {
 }
 
 @MainActor
-private struct CommunityDriverProfileView: View {
+struct CommunityDriverProfileView: View {
     @ObservedObject var host: AppStateViewModel
     let selected: CommunityDriver?
     @State private var loaded: Context?
@@ -262,7 +265,7 @@ private struct CommunityDriverProfileView: View {
                 VStack(spacing: 12) {
                     DriverPortrait(driver: driver, environment: context.environment, small: false)
                         .id(generation)
-                    Text(driver.alias).font(.titleMedium)
+                    Text(driver.shownName).font(.titleMedium)
                     Text(driver.contributions.formatted()).font(.largeTitle.monospacedDigit())
                     Text(String(localized: "android.drivers_total"))
                 }

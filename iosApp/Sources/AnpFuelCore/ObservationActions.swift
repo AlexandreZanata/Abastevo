@@ -23,6 +23,10 @@ public struct CommunityContributionReference: Codable, Equatable, Hashable, Send
 public enum CommunityHelpfulnessChoice: String, Codable, CaseIterable, Sendable {
     case helpful = "HELPFUL"
     case notHelpful = "NOT_HELPFUL"
+
+    public func tap(current: Self?) -> CommunityObservationAction {
+        current == self ? .removeHelpfulness : .helpfulness(self)
+    }
 }
 
 public enum CommunityDisputeReason: String, Codable, CaseIterable, Identifiable, Sendable {

@@ -23239,49 +23239,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anyone can see this entire photo with your alias and contribution count. Avoid personal information. You can remove the photo from your public profile at any time."
+            "value": "Anyone can see this entire photo with your public name, or your alias if you have none, and your contribution count. Avoid personal information. You can remove the photo from your public profile at any time."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qualquer pessoa poderá ver a foto inteira junto ao seu apelido e total de contribuições. Evite dados pessoais. Você pode remover a foto a qualquer momento no seu perfil público."
+            "value": "Qualquer pessoa poderá ver a foto inteira junto ao seu nome público (ou apelido, se não tiver um) e total de contribuições. Evite dados pessoais. Você pode remover a foto a qualquer momento no seu perfil público."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cualquier persona podrá ver la foto completa con tu alias y tu total de aportes. Evita los datos personales. Puedes quitar la foto en cualquier momento desde tu perfil público."
+            "value": "Cualquier persona podrá ver la foto completa con tu nombre público (o tu alias, si no tienes uno) y tu total de aportes. Evita los datos personales. Puedes quitar la foto en cualquier momento desde tu perfil público."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle können dieses Foto vollständig mit deinem Alias und der Anzahl deiner Beiträge sehen. Vermeide persönliche Daten. Du kannst das Foto jederzeit aus deinem öffentlichen Profil entfernen."
+            "value": "Alle können dieses Foto vollständig mit deinem öffentlichen Namen (oder deinem Alias, falls du keinen hast) und der Anzahl deiner Beiträge sehen. Vermeide persönliche Daten. Du kannst das Foto jederzeit aus deinem öffentlichen Profil entfernen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tout le monde pourra voir la photo entière avec votre pseudo et votre nombre de contributions. Évitez les données personnelles. Vous pouvez retirer la photo de votre profil public à tout moment."
+            "value": "Tout le monde pourra voir la photo entière avec votre nom public (ou votre pseudo si vous n’en avez pas) et votre nombre de contributions. Évitez les données personnelles. Vous pouvez retirer la photo de votre profil public à tout moment."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "写真全体がニックネームや投稿数とともに一般公開されます。個人情報が写らないようにしてください。公開プロフィールからいつでも写真を削除できます。"
+            "value": "写真全体が公開名（未設定の場合はニックネーム）や投稿数とともに一般公開されます。個人情報が写らないようにしてください。公開プロフィールからいつでも写真を削除できます。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Все увидят фото целиком вместе с вашим псевдонимом и количеством публикаций. Избегайте личных данных. Вы можете в любой момент удалить фото из открытого профиля."
+            "value": "Все увидят фото целиком вместе с вашим публичным именем (или псевдонимом, если имени нет) и количеством публикаций. Избегайте личных данных. Вы можете в любой момент удалить фото из открытого профиля."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有人都可看到这张完整照片、您的昵称和贡献次数。请避免透露个人信息。您可以随时从公开资料中移除照片。"
+            "value": "所有人都可看到这张完整照片、您的公开名称（未设置时显示昵称）和贡献次数。请避免透露个人信息。您可以随时从公开资料中移除照片。"
           }
         }
       }
@@ -168273,6 +168273,168 @@
         }
       },
       "comment": "Android resource: carcloud_failed"
+    },
+    "android.drivers_photo_entry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public profile photo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto do perfil público"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto del perfil público"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto des öffentlichen Profils"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo du profil public"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開プロフィールの写真"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото открытого профиля"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公开资料照片"
+          }
+        }
+      },
+      "comment": "Android resource: drivers_photo_entry"
+    },
+    "android.drivers_photo_entry_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown with your public name in the contributor ranking"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparece com o seu nome público no ranking de contribuições"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparece con tu nombre público en la clasificación de colaboradores"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird mit deinem öffentlichen Namen in der Rangliste der Beitragenden angezeigt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichée avec votre nom public dans le classement des contributeurs"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "投稿者ランキングで公開名とともに表示されます"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывается с вашим публичным именем в рейтинге участников"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在贡献者排名中与您的公开名称一起显示"
+          }
+        }
+      },
+      "comment": "Android resource: drivers_photo_entry_hint"
+    },
+    "android.drivers_photo_entry_account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown with your public name in the contributor ranking."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparece com o seu nome público no ranking de contribuições."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparece con tu nombre público en la clasificación de colaboradores."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird mit deinem öffentlichen Namen in der Rangliste der Beitragenden angezeigt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichée avec votre nom public dans le classement des contributeurs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "投稿者ランキングで公開名とともに表示されます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывается с вашим публичным именем в рейтинге участников."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在贡献者排名中与您的公开名称一起显示。"
+          }
+        }
+      },
+      "comment": "Android resource: drivers_photo_entry_account"
     }
   },
   "version": "1.0"

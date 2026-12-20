@@ -18,6 +18,19 @@ public struct ProfileRootView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let alias = viewModel.signedInAlias { memberCard(alias) } else { guestCard }
+                    if signedIn {
+                        NavigationLink {
+                            CommunityDriverProfileView(host: viewModel, selected: nil)
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(String(localized: "android.drivers_photo_entry")).font(.titleSmall)
+                                    Text(String(localized: "android.drivers_photo_entry_account")).font(.bodySmall).foregroundStyle(.secondary)
+                                }
+                            } icon: { Image(systemName: "person.crop.circle") }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         Text(String(localized: "android.premium_section_title"))
                             .font(.titleSmall)

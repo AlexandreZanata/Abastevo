@@ -480,3 +480,7 @@ For each saved station, bind a single litre target to the saved item and account
 ### Per-vehicle backup and restore
 
 B-BR-DRV-17/18 and BUC-DRV-06/09/10. In ledger sync, preview only missing vehicles. Bind a single choice in memory to the account, origin, session family, epoch, consent revision, live record revision, direction and exact contents. Repeat the comparison before committing. A tombstone reserves its ID. Require fresh cloud.sync and direction-specific access, admission on restore, explicit consent on upload, create-only commands and an exact receipt. Keep photos and connectors local. A signed-in owner can withdraw vehicle consent without a paid plan or deleting existing copies. Verify concurrent changes, consent withdrawal, lost replies and cross-device recovery with two staging devices.
+
+### B-BR-DRIVER-PROFILE-01, ranking and contribution actions
+
+Show the server-confirmed public name on rows and profiles. Older or null names fall back to the alias. Aliases remain the only identifiers for ordering, links, photo access and reports. A display name never enters the route. Render helpfulness, confirmation and dispute as a single native row when they fit. A second tap on the same vote removes it. Preserve owner and guest restrictions, separate the confirmation dialog and reasons, and retain the signed retry operation. Verify VoiceOver selected state, targets and Dynamic Type.
