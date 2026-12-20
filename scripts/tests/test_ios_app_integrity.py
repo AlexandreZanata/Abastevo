@@ -37,7 +37,13 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("finish(openPicker: true)", onboarding)
         self.assertIn("if openPicker { activeSheet = .locationPicker }", state)
         self.assertIn("case .locationPicker:", root)
-        self.assertIn("LocationPickerSheetView(viewModel: viewModel)", root)
+        self.assertIn("LocationPickerSheetView(viewModel: viewModel, linkedCity: linkedCity)", root)
+        self.assertIn("viewModel.municipalityCatalog.linkedCity(state: state, slug: slug)", root)
+        self.assertIn("query = linkedCity.name", explore)
+        self.assertIn("viewModel.selectMunicipality(city)", explore)
+        link_handler = root[root.index("private func openPublicLink"):root.index("public init(viewModel:")]
+        self.assertNotIn("selectMunicipality(", link_handler)
+        self.assertIn("viewModel.hasAcceptedTerms", root[root.index("private var readyLink"):root.index("private func openPublicLink")])
         self.assertIn("viewModel.municipalityCatalog.search(query: query, state: selectedState)", explore)
         self.assertIn("municipalityCatalog.municipality(code: code)", state)
         for source in (explore, onboarding, state):

@@ -27,9 +27,16 @@ final class FirstLaunchUITests: XCTestCase {
         // One unreachable page fails the test but still lets the others be captured.
         continueAfterFailure = true
         let app = try launch(language: "pt-BR", prefix: "dados", textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"])
-        let savings = app.buttons[text("android.home_savings_action")]
+        let savings = app.buttons[text("android.detour_stations")]
         XCTAssertTrue(savings.waitForExistence(timeout: 30), "Terms and setup are already done with the invented data")
         dismissSystemAlert()
+        let compare = app.buttons[text("android.detour_short")].firstMatch
+        reach(compare, in: app)
+        compare.tap()
+        XCTAssertTrue(app.textFields["detour.near"].waitForExistence(timeout: 10))
+        captureWithScroll(app, "detour", parts: 2)
+        app.buttons["detour.close"].tap()
+        XCTAssertTrue(savings.waitForExistence(timeout: 10))
         captureWithScroll(app, "explore", parts: 3)
         visit("android.nav_stations", name: "stations", in: app) {
             let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "POSTO EXEMPLO CENTRO")).firstMatch
@@ -117,7 +124,7 @@ final class FirstLaunchUITests: XCTestCase {
     func testInnerPagesForVisualReview() throws {
         continueAfterFailure = true
         let app = try launch(language: "pt-BR", prefix: "interna", textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"])
-        XCTAssertTrue(app.buttons[text("android.home_savings_action")].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].waitForExistence(timeout: 30))
         dismissSystemAlert()
 
         page("notifications", tab: "explore", ["android.notifications_screen_title"], in: app)
@@ -170,7 +177,7 @@ final class FirstLaunchUITests: XCTestCase {
             language: "pt-BR", prefix: "empresa", textSize: "UICTContentSizeCategoryL",
             extra: ["-AbastevoInterfaceTestData", "-AbastevoInterfaceTestCompany"]
         )
-        XCTAssertTrue(app.buttons[text("android.home_savings_action")].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].waitForExistence(timeout: 30))
         dismissSystemAlert()
         openProfile(in: app)
         captureWithScroll(app, "profile", parts: 2)

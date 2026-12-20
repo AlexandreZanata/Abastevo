@@ -424,3 +424,23 @@ Apple review remains pending. Exercise CNPJ resolution, stale/absent identities,
 - Known difference: a record opens as a page instead of a dialog.
 - Without a pin to frame, the map shows Brazil. Without a city, Community asks for one instead of reporting a failure.
 - The interface tests can launch a debug build on a simulator with `-AbastevoInterfaceTestData`. It writes an invented survey, stations, prices and vehicle under the offline origin, answers the forum reads with invented posts, replaces that simulator's local state and is absent from release builds.
+
+## B-BR-HOME-SAVINGS-02 / BUC-HOME-SAVINGS-02 — Compare a detour
+
+Explore presents the city difference over 50 L, fuel, ANP week and basis
+with stations, simulation and sharing reachable directly. Move details and
+the ethanol comparison into an accessible native sheet. Let a matching
+vehicle supply just its tank volume. Keep all five editable inputs local
+and transient. Use the Android precision, ranges and rounding for prices,
+litres, km/L and total extra km. A zero distance is valid. Invalid inputs
+remove the estimate. Announce savings, ties and losses distinctly. The only
+shareable values here are the public city figures, source, week and city URL.
+
+## B-BR-SHARE-01–06 / BUC-SHARE-01–04 — Public web links
+
+Use the same public city and station paths and slug vectors as Android.
+Only the canonical HTTPS origin may trigger a navigation. Keep the terms
+gate in front of any incoming link. Present a unique city match for
+confirmation by the driver. Never write a location just by opening a link.
+Station sharing requires a canonical UUID. Exclude coordinates, credentials,
+traces, vehicle and personal simulation inputs from all shared content.

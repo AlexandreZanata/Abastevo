@@ -1325,3 +1325,12 @@ Declaração opcional: “Li este documento e autorizo, de forma livre e especí
         return computed == digestSha256
     }
 }
+
+public extension MunicipalityCatalog {
+    /// The public slug is a suggestion, not authority to change saved preferences.
+    func linkedCity(state: String, slug: String) -> Municipality? {
+        guard let uf = BrazilianState(rawValue: state), !slug.isEmpty else { return nil }
+        let matches = search(query: "", state: uf).filter { PublicWebLinks.slug($0.name) == slug }
+        return matches.count == 1 ? matches.first : nil
+    }
+}

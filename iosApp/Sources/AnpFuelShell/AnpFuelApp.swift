@@ -1,7 +1,7 @@
 import SwiftUI
 import AnpFuelCore
 
-/// Main Abastevo iPhone/iPad application shell synchronized with `main` (v3.1.18).
+/// Main Abastevo iPhone/iPad application shell.
 /// Preserves `TankFillViewModel` and `TankFillView` for P12 contract tests.
 @main
 struct AnpFuelApp: App {
@@ -32,6 +32,43 @@ public struct AbastevoRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsWeeks = false
+    @State private var pendingLink: PublicWebLinks.Destination?
+    @State private var linkedCity: Municipality?
+
+    // Wait through setup, terms and active sheets. A link cannot interrupt a trip or discard an edit.
+    private var readyLink: PublicWebLinks.Destination? {
+        guard viewModel.hasAcceptedTerms, viewModel.snapshot.onboardingCompleted || viewModel.skippedSetup,
+              scenePhase == .active, !showsWeeks, viewModel.activeSheet == nil,
+              viewModel.navigationDestination == nil, viewModel.selectedStation == nil else { return nil }
+        return pendingLink
+    }
+
+    @MainActor
+    private func openPublicLink(_ link: PublicWebLinks.Destination) async {
+        guard readyLink == link else { return }
+        switch link {
+        case .city(let state, let slug):
+            linkedCity = viewModel.municipalityCatalog.linkedCity(state: state, slug: slug)
+            pendingLink = nil
+            viewModel.activeSheet = .locationPicker
+        case .station(let id):
+            let context = viewModel.officialQualityScope
+            guard !viewModel.isOfflineSimulation, viewModel.snapshot.apiEnvironment == .staging else {
+                pendingLink = nil
+                viewModel.bannerMessage = String(localized: "alerts.station_unavailable")
+                return
+            }
+            let resolved = try? await viewModel.socialReadClient().fetchStationDossier(.canonical(id))
+            guard !Task.isCancelled, readyLink == link else { return }
+            pendingLink = nil
+            guard !viewModel.isOfflineSimulation, context == viewModel.officialQualityScope,
+                  let station = resolved?.station, station.id.lowercased() == id else {
+                viewModel.bannerMessage = String(localized: "alerts.station_unavailable")
+                return
+            }
+            viewModel.selectedStation = station
+        }
+    }
 
     public init(viewModel: AppStateViewModel) {
         self.viewModel = viewModel
@@ -67,6 +104,18 @@ public struct AbastevoRootView: View {
                     ActiveNavigationSheetView(viewModel: viewModel, destination: destination).abastevoDefaults()
                 }
             }
+        }
+        .onOpenURL { url in
+            if let link = PublicWebLinks.destination(url) { pendingLink = link }
+        }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            if let url = activity.webpageURL, let link = PublicWebLinks.destination(url) { pendingLink = link }
+        }
+        .task(id: readyLink) {
+            if let link = readyLink { await openPublicLink(link) }
+        }
+        .onChange(of: viewModel.activeSheet) { _, sheet in
+            if sheet != .locationPicker { linkedCity = nil }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -159,7 +208,7 @@ public struct AbastevoRootView: View {
         case .stations:
             StationsPageView(app: viewModel, anp: viewModel.anpSurvey)
         case .locationPicker:
-            LocationPickerSheetView(viewModel: viewModel)
+            LocationPickerSheetView(viewModel: viewModel, linkedCity: linkedCity)
         case .weekPicker:
             WeekPickerSheetView(viewModel: viewModel)
         case .priceHistory:

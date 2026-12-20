@@ -222,6 +222,11 @@ final class DomainAndFeaturesTests: XCTestCase {
         let catalog = try MunicipalityCatalog(bundle: Bundle(for: DomainAndFeaturesTests.self))
         #endif
         XCTAssertGreaterThanOrEqual(catalog.count, 5_570)
+        XCTAssertEqual(catalog.linkedCity(state: "MT", slug: "cuiaba")?.ibgeCode, "5103403")
+        XCTAssertEqual(catalog.linkedCity(state: "MT", slug: "varzea-grande")?.ibgeCode, "5108402")
+        XCTAssertNil(catalog.linkedCity(state: "SP", slug: "cuiaba"))
+        XCTAssertNil(catalog.linkedCity(state: "MT", slug: "cuiab"))
+        XCTAssertNil(catalog.linkedCity(state: "ZZ", slug: "cuiaba"))
         XCTAssertEqual(Set(catalog.search(query: "").map(\.state)).count, 27)
         XCTAssertEqual(catalog.search(query: "sao paulo").first?.ibgeCode, "3550308")
         XCTAssertEqual(catalog.search(query: "sorriso", state: .MT).first?.ibgeCode, "5107925")
