@@ -842,7 +842,7 @@ private struct StationMapPanel: View {
                 Capsule()
                     .fill(AbastevoTheme.muted(scheme))
                     .frame(width: 32, height: 4)
-                    .frame(maxWidth: .infinity, minHeight: 28)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

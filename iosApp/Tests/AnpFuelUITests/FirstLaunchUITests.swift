@@ -138,6 +138,43 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
     }
 
+    @MainActor
+    func testNativeMapOffersSeparateStationAndChargerPanels() throws {
+        let app = try launch(language: "pt-BR", prefix: "mapa", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData"])
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].firstMatch.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        tabButton("map", in: app).tap()
+        dismissSystemAlert()
+        for (place, kind) in [("POSTO EXEMPLO NORTE", "station"), ("ELETROPOSTO EXEMPLO CENTRO", "charger")] {
+            let search = app.buttons[text("android.map_search")].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 30))
+            search.tap()
+            let input = app.searchFields.firstMatch
+            XCTAssertTrue(input.waitForExistence(timeout: 15))
+            input.tap()
+            input.typeText(place + "\n")
+            let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", place)).firstMatch
+            XCTAssertTrue(result.waitForExistence(timeout: 15))
+            reach(result, in: app)
+            result.tap()
+            let expand = app.buttons[text("android.station_expand")].firstMatch
+            XCTAssertTrue(expand.waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts[place].firstMatch.waitForExistence(timeout: 10))
+            XCTAssertTrue(search.isHittable)
+            capture(app, kind)
+            expand.tap()
+            let collapse = app.buttons[text("android.station_collapse")].firstMatch
+            XCTAssertTrue(collapse.waitForExistence(timeout: 10))
+            capture(app, kind + "-expanded")
+            collapse.tap()
+            XCTAssertTrue(expand.waitForExistence(timeout: 10))
+            app.buttons[text("android.feed_close")].firstMatch.tap()
+            XCTAssertTrue(expand.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(app.buttons[text("android.map_filters")].firstMatch.waitForExistence(timeout: 10))
+        }
+    }
+
     /// Every main screen with an invented survey, stations and prices, to compare with the Android captures.
     @MainActor
     func testMainScreensWithPricesForVisualReview() throws {

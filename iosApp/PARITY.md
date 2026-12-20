@@ -506,3 +506,7 @@ Use Android SyncWorkScheduler's 24-hour cadence to check the weekly publication,
 ### B-BR-IOS-ANP-XML / BUC-IOS-ANP-XML
 
 Read a full weekly worksheet, including station sheets larger than 10 MiB, through a bounded XML stream. Keep the ZIP size, CRC, row, external entity, cell and week restrictions. Never return a partial import when parsing fails. Exercise the compressed public sample in data/samples in the iOS simulator. Cross-check Cuiabá's regular gasoline summary against the state-scoped station rows.
+
+### B-BR-IOS-PANEL / BUC-IOS-PANEL
+
+Choose a city station or a charging site through the native MapKit search sheet. The result stays on the map in a panel with an accessible expand control, distinct collapsed and expanded states, and a way back to the map controls. The offline preview must not submit searches to Apple. Real Apple local search requires connectivity. Test both public place types independently of navigation permission.
