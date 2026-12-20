@@ -40802,49 +40802,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use an invite with your Abastevo account."
+            "value": "Check your companies, use an invite or apply for the free pilot."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use um convite na sua conta Abastevo."
+            "value": "Veja suas empresas, use um convite ou solicite o piloto gratuito."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa una invitación en tu cuenta de Abastevo."
+            "value": "Consulta tus empresas, usa una invitación o solicita el piloto gratuito."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verwenden Sie eine Einladung mit Ihrem Abastevo-Konto."
+            "value": "Firmen ansehen, Einladung nutzen oder für den kostenlosen Pilotbetrieb anmelden."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilisez une invitation avec votre compte Abastevo."
+            "value": "Consultez vos entreprises, utilisez une invitation ou demandez un essai gratuit."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abastevoアカウントで招待を利用します。"
+            "value": "所属企業の確認、招待の利用、無料パイロットへの申し込みができます。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Используйте приглашение в своём аккаунте Abastevo."
+            "value": "Список компаний, приглашения и заявка на бесплатный пилот."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在您的Abastevo账户中使用邀请。"
+            "value": "查看所属企业、使用邀请或申请免费试点。"
           }
         }
       }
@@ -41557,49 +41557,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Company invite"
+            "value": "Abastevo Empresas"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Convite da empresa"
+            "value": "Abastevo Empresas"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invitación de la empresa"
+            "value": "Abastevo Empresas"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einladung des Unternehmens"
+            "value": "Abastevo Empresas"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invitation de l’entreprise"
+            "value": "Abastevo Empresas"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "企業からの招待"
+            "value": "Abastevo Empresas"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Приглашение организации"
+            "value": "Abastevo Empresas"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "企业邀请"
+            "value": "Abastevo Empresas"
           }
         }
       },
@@ -171861,31 +171861,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position batches: %1$lld accepted by the company, %2$lld on this device"
+            "value": "Batches accepted by the company: %1$lld · On device: %2$lld"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lotes de posições: %1$lld aceitos pela empresa, %2$lld no aparelho"
+            "value": "Lotes aceitos pela empresa: %1$lld · No celular: %2$lld"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lotes de posiciones: %1$lld aceptados por la empresa, %2$lld en el dispositivo"
+            "value": "Lotes aceptados por la empresa: %1$lld · En el teléfono: %2$lld"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Positionspakete: %1$lld vom Unternehmen angenommen, %2$lld auf dem Gerät"
+            "value": "Akzeptierte Pakete: %1$lld · Auf dem Gerät: %2$lld"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lots de positions : %1$lld acceptés par l’entreprise, %2$lld sur l’appareil"
+            "value": "Lots acceptés par l’entreprise : %1$lld · Sur le téléphone : %2$lld"
           }
         },
         "ja": {
@@ -171897,7 +171897,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пакеты позиций: %1$lld принято компанией, %2$lld на устройстве"
+            "value": "Пакетов принято компанией: %1$lld · На телефоне: %2$lld"
           }
         },
         "zh-Hans": {
@@ -172328,6 +172328,536 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待发送的位置：%1$lld"
+          }
+        }
+      }
+    },
+    "android.enterprise_pilot_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free pilot. Use internal references only. Leave out personal documents, photos, sensitive data and employee location."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piloto gratuito. Use apenas referências internas. Não inclua documentos pessoais, fotos, dados sensíveis ou a localização de colaboradores."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piloto gratuito. Usa solo referencias internas. Omite documentos personales, fotos, datos sensibles y la ubicación del personal."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kostenloser Pilotbetrieb. Nur interne Kennungen verwenden. Keine persönlichen Dokumente, Fotos, sensiblen Daten oder Standorte von Beschäftigten eingeben."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilote gratuit. Utilisez uniquement des références internes. Excluez les documents personnels, les photos, les données sensibles et la position des employés."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無料パイロットです。社内の識別子のみを使用し、個人の書類、写真、機密情報、従業員の位置情報は入力しないでください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бесплатный пилот. Используйте только внутренние обозначения. Не добавляйте личные документы, фото, конфиденциальные данные и местоположение сотрудников."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费试点。只使用内部编号。请勿添加个人证件、照片、敏感数据或员工位置。"
+          }
+        }
+      }
+    },
+    "android.enterprise_pilot_apply_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage a fleet?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você gerencia uma frota?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Gestionas una flota?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie verwalten einen Fuhrpark?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous gérez une flotte ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "車両を管理していますか？"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управляете автопарком?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您在管理车队吗？"
+          }
+        }
+      }
+    },
+    "android.enterprise_pilot_apply_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organize vehicles, trips and expenses with your team. Apply on the website. An administrator reviews each request."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organize veículos, viagens e despesas com sua equipe. Faça o pedido no site para análise de um administrador."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organiza vehículos, viajes y gastos con tu equipo. Envía tu solicitud en la web para que la revise un administrador."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organisieren Sie Fahrzeuge, Fahrten und Ausgaben im Team. Beantragen Sie den Zugang auf der Website. Die Verwaltung prüft jede Anfrage."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organisez les véhicules, les trajets et les dépenses avec votre équipe. Envoyez votre demande sur le site pour examen par un administrateur."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チームで車両、運行、経費を管理できます。サイトから申請すると管理者が審査します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ведите учёт транспорта, поездок и расходов вместе с командой. Подайте заявку на сайте. Её рассмотрит администратор."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与团队一起管理车辆、行程和费用。在网站上提交申请，由管理员审核。"
+          }
+        }
+      }
+    },
+    "android.enterprise_pilot_apply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply for the free pilot"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitar piloto gratuito"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitar el piloto gratuito"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kostenlosen Pilotzugang beantragen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demander le pilote gratuit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無料パイロットに申し込む"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подать заявку на бесплатный пилот"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请免费试点"
+          }
+        }
+      }
+    },
+    "android.enterprise_panel_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Company dashboard"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Painel da empresa"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Panel de la empresa"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firmenübersicht"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tableau de bord de l’entreprise"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "企業の管理画面"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Панель компании"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "企业管理面板"
+          }
+        }
+      }
+    },
+    "android.enterprise_panel_team": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in on the website to manage your team and invitations."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entre no site para gerenciar a equipe e os convites."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión en la web para gestionar el equipo y las invitaciones."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melden Sie sich auf der Website an, um Team und Einladungen zu verwalten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connectez-vous sur le site pour gérer l’équipe et les invitations."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイトにログインしてチームと招待を管理します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войдите на сайт для управления командой и приглашениями."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录网站以管理团队和邀请。"
+          }
+        }
+      }
+    },
+    "android.enterprise_panel_fleet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in on the website to organize vehicles and assignments."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entre no site para organizar os veículos e as missões."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión en la web para organizar vehículos y misiones."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melden Sie sich auf der Website an, um Fahrzeuge und Aufträge zu organisieren."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connectez-vous sur le site pour organiser les véhicules et les missions."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイトにログインして車両と任務を管理します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войдите на сайт для управления транспортом и заданиями."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录网站以安排车辆和任务。"
+          }
+        }
+      }
+    },
+    "android.enterprise_panel_review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in on the website to review company records."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entre no site para revisar os registros da empresa."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión en la web para revisar los registros de la empresa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melden Sie sich auf der Website an, um die Einträge der Firma zu prüfen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connectez-vous sur le site pour examiner les dossiers de l’entreprise."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイトにログインして企業の記録を確認します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войдите на сайт для проверки записей компании."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录网站以审核企业记录。"
+          }
+        }
+      }
+    },
+    "android.enterprise_panel_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open dashboard in browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir painel no navegador"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir el panel en el navegador"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übersicht im Browser öffnen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir le tableau dans le navigateur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラウザで管理画面を開く"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть панель в браузере"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在浏览器中打开面板"
+          }
+        }
+      }
+    },
+    "android.enterprise_panel_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not open the browser. Visit %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir o navegador. Acesse %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo abrir el navegador. Visita %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browser konnte nicht geöffnet werden. Besuchen Sie %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’ouvrir le navigateur. Consultez %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラウザを開けません。%1$@ にアクセスしてください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть браузер. Перейдите на %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开浏览器。请访问 %1$@"
           }
         }
       }

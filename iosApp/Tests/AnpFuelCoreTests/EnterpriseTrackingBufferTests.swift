@@ -254,4 +254,17 @@ extension EnterpriseTrackingDeliveryTests {
         XCTAssertEqual(held.trackingBufferStats(tripId: id(1))?.pending, 0)
         XCTAssertEqual(held.trackingBufferStats(tripId: id(1))?.totalBatches, 1)
     }
+
+    func testEvenAStaleSyntheticPolicyCannotStartOrResumeAnApprovedPilot() throws {
+        var initial = try fixture()
+        initial.companyMode = .pilot
+        let original = initial
+        XCTAssertThrowsError(try initial.queueTracking(start, tripId: id(1), envelope: envelope(11), summary: "Wrong mode"))
+        XCTAssertEqual(initial, original)
+        var held = try running()
+        let run = try XCTUnwrap(held.trackingRun(tripId: id(1)))
+        held.companyMode = .pilot
+        XCTAssertNil(held.trackingRun(tripId: id(1)))
+        XCTAssertThrowsError(try report(&held, run, 5_000))
+    }
 }

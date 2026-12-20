@@ -554,3 +554,9 @@ Read a full weekly worksheet, including station sheets larger than 10 MiB, throu
 ### B-BR-IOS-PANEL / BUC-IOS-PANEL
 
 Choose a city station or a charging site through the native MapKit search sheet. The result stays on the map in a panel with an accessible expand control, distinct collapsed and expanded states, and a way back to the map controls. The offline preview must not submit searches to Apple. Real Apple local search requires connectivity. Test both public place types independently of navigation permission.
+
+### B-BR-EMP-ANDROID-HOME-01–04 / BUC-EMP-01–02 — Approved pilot on iOS
+
+Keep the server's data mode separate from authorization. Only a missing selector mode may default to synthetic. Validate invitation decisions, device enrollment, the protected copy and signed field reads against the selected mode. A pilot uses internal references only. No employee location or company photo capture in distribution. Do not change the eligibility of personal features or silently discard held deliveries.
+
+An approved account can request its company list even after an empty lookup. Show the fixed browser entry from an empty invitation or a confirmed current management context. A well-formed permissions array supplies at most one ephemeral hint, prioritizing team, fleet and review. Check identity, enrollment and connectivity again at the gesture. Never include an identifier, invitation, permission or credential in the browser URL. A browser return does not authorize work.

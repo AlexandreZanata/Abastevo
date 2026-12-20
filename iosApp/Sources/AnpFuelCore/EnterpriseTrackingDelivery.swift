@@ -57,7 +57,7 @@ extension EnterprisePartitionSnapshot {
         var payload: [String: EnterpriseJson] = ["trip_id": .text(tripId)]
         switch command {
         case .action(let resume, let origin, let permission, let visible):
-            guard origin == .tripScreen, openTrip?.id == tripId, trip.localState == .running else {
+            guard companyMode != .pilot, origin == .tripScreen, openTrip?.id == tripId, trip.localState == .running else {
                 throw EnterpriseQueueError.tripUnavailable
             }
             type = resume ? "gps.session.resume" : "gps.session.start"

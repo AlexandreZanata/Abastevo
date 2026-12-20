@@ -195,7 +195,7 @@ struct EnterpriseTripDetailView: View {
 
     /// Only a reading or a problem the company did not refuse takes a photo.
     private func photoTitle(_ entry: EnterpriseTripTimelineEntry, in held: EnterprisePartitionSnapshot) -> String? {
-        guard enterprise.offersNewWork else { return nil }
+        guard enterprise.allowsCompanyPhotos else { return nil }
         if held.readingPhotoTarget(entry.id) != nil { return String(localized: "android.enterprise_receipts_add_reading_photo") }
         if held.admitsIncidentPhoto(entry.id) { return String(localized: "android.enterprise_incident_photo") }
         return nil

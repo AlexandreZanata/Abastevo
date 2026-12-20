@@ -20,6 +20,7 @@ public struct EnterpriseActiveCompany: Equatable {
     public internal(set) var summary: EnterpriseContextSummary
     public let employeeId: String?
     public let enrollment: EnterpriseEnrollment
+    var panelGuide: EnterprisePanelGuide? = nil
     public let confirmedAtMillis: Int64
     /// When the server last told this device the company status above.
     public internal(set) var statusObservedAtMillis: Int64
@@ -204,7 +205,15 @@ public final class EnterpriseCoordinator: ObservableObject {
     private func applyListedRestriction(_ listed: [EnterpriseContextSummary]) {
         guard var current = active, let summary = listed.first(where: {
             $0.organizationId == current.summary.organizationId && $0.membershipId == current.summary.membershipId
-        }), !summary.offersNewWork else { return }
+        }) else { return }
+        guard current.summary.dataMode == summary.dataMode else {
+            leaveCompany()
+            clearContexts()
+            accessError = .accessDenied
+            return
+        }
+        guard !summary.offersNewWork else { return }
+        current.panelGuide = nil
         current.summary = summary
         current.statusObservedAtMillis = Self.nowMillis()
         active = current
@@ -240,8 +249,10 @@ public final class EnterpriseCoordinator: ObservableObject {
             let result: Result<(EnterpriseContextDetail, EnterpriseContactOutcome, EnterprisePartitionSnapshot), Error>
             do {
                 let detail = try await client.readContext(summary)
+                guard self?.generation == token, self?.accountId == account, self?.origin == partition.origin else { return }
                 store.purgeAccounts(except: account)
                 var held = store.load(partition) ?? EnterprisePartitionSnapshot(partition: partition, membershipId: summary.membershipId)
+                try held.bindDataMode(detail.summary.dataMode)
                 if held.membershipId != summary.membershipId {
                     held.membershipId = summary.membershipId
                     held.enrollment = nil
@@ -253,9 +264,11 @@ public final class EnterpriseCoordinator: ObservableObject {
                 let known = held.enrollment
                 let outcome: EnterpriseContactOutcome
                 do {
-                    outcome = try await sync.confirmDevice(partition: partition, membershipId: summary.membershipId, known: known)
+                    outcome = try await sync.confirmDevice(partition: partition, membershipId: summary.membershipId, known: known,
+                                                           mode: detail.summary.dataMode)
                 } catch EnterpriseSyncError.refused(let status, _, _) where (status == 403 || status == 404) && known != nil {
-                    outcome = try await sync.confirmDevice(partition: partition, membershipId: summary.membershipId, known: nil)
+                    outcome = try await sync.confirmDevice(partition: partition, membershipId: summary.membershipId, known: nil,
+                                                           mode: detail.summary.dataMode)
                 }
                 result = .success((detail, outcome, held))
             } catch {
@@ -290,7 +303,11 @@ public final class EnterpriseCoordinator: ObservableObject {
             snapshot.locked = false
             snapshot.enrollment = outcome.enrollment
         }
-        store.save(snapshot)
+        guard accountId == snapshot.partition.accountId, origin == snapshot.partition.origin,
+              store.save(snapshot) else {
+            accessError = .unavailable
+            return
+        }
         self.snapshot = snapshot
         let confirmed = Self.nowMillis()
         active = EnterpriseActiveCompany(
@@ -298,6 +315,7 @@ public final class EnterpriseCoordinator: ObservableObject {
             summary: detail.summary,
             employeeId: detail.employeeId,
             enrollment: outcome.enrollment,
+            panelGuide: snapshot.locked ? nil : detail.panelGuide,
             confirmedAtMillis: confirmed,
             statusObservedAtMillis: confirmed,
             locked: snapshot.locked
@@ -320,13 +338,14 @@ public final class EnterpriseCoordinator: ObservableObject {
     /// Enters the invented company and records one of each kind with the same calls the pages make.
     private func enterInterfaceTestCompany(_ summary: EnterpriseContextSummary, partition: EnterprisePartition) {
         let now = Self.nowMillis()
-        let held = InterfaceTestData.company(partition, received: Self.missionClock())
+        var held = InterfaceTestData.company(partition, received: Self.missionClock())
+        do { try held.bindDataMode(summary.dataMode) } catch { return }
         guard let enrollment = held.enrollment, store.save(held) else { return }
         accessError = nil
         snapshot = held
         active = EnterpriseActiveCompany(
             partition: partition, summary: summary, employeeId: InterfaceTestData.employeeId, enrollment: enrollment,
-            confirmedAtMillis: now, statusObservedAtMillis: now, locked: false
+            panelGuide: summary.dataMode == .synthetic ? .team : nil, confirmedAtMillis: now, statusObservedAtMillis: now, locked: false
         )
         recordInterfaceTestTrip(partition, membershipId: enrollment.membershipId, kilometres: "125430", finishes: true)
         if var past = snapshot {
@@ -335,7 +354,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                 past.queue[index].entityRevision = 1
                 past.queue[index].receivedAt = EnterpriseValues.formatInstant(epochMillis: now)
             }
-            past = InterfaceTestData.withTrackingHistory(past)
+            if summary.dataMode == .synthetic { past = InterfaceTestData.withTrackingHistory(past) }
             if store.save(past) { snapshot = past }
         }
         recordInterfaceTestTrip(partition, membershipId: enrollment.membershipId, kilometres: "125610", finishes: false)
@@ -465,11 +484,52 @@ public final class EnterpriseCoordinator: ObservableObject {
         return current
     }
 
+    /// Distribution never offers company capture or employee tracking. Held deliveries keep their original scope.
+    func canUseCompanyDemoTools(_ selected: EnterpriseActiveCompany) -> Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        guard InterfaceTestData.showsCompany, selected.summary.dataMode == .synthetic,
+              selected.partition == active?.partition, selected.enrollment == active?.enrollment,
+              active?.summary.dataMode == .synthetic, !selected.locked, active?.locked == false else { return false }
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    var allowsCompanyPhotos: Bool {
+        guard let active, active.summary.offersNewWork else { return false }
+        return canUseCompanyDemoTools(active)
+    }
+
+    private func confirmedMode(_ partition: EnterprisePartition) throws -> EnterpriseDataMode {
+        guard let active, active.partition == partition, !active.locked,
+              let held = heldSnapshot(partition, membershipId: active.summary.membershipId), !held.locked,
+              held.companyMode == active.summary.dataMode else { throw EnterpriseAccessError.stale }
+        return active.summary.dataMode
+    }
+
+    var panelGeneration: UUID { generation }
+
+    var currentPanelGuide: EnterprisePanelGuide? {
+        guard !isBusy, accessError == nil, !invitationBusy, !isOfflineProbe(), let active, !active.locked,
+              active.summary.offersNewWork, let held = heldSnapshot(active.partition, membershipId: active.summary.membershipId),
+              !held.locked, held.companyMode == active.summary.dataMode else { return nil }
+        return active.panelGuide
+    }
+
+    func panelDestination(_ link: EnterprisePanelLink, generation rendered: UUID, online: Bool, emptyInput: Bool) -> URL? {
+        let guide = currentPanelGuide
+        return link.destination(generation: rendered, current: generation, guide: guide, connected: online && !isOfflineProbe(),
+                                signedIn: accountId != nil && isOriginSupported, busy: isBusy || invitationBusy,
+                                confirmed: guide != nil, emptyInvitation: emptyInput && invitationPreview == nil &&
+                                    invitationResult == nil && active == nil)
+    }
+
     // MARK: - Member tracking policy
 
     /// A locked device or a changed enrollment no longer owns the answer or the screen.
     func canShowTrackingPolicy(for selected: EnterpriseActiveCompany) -> Bool {
-        guard !selected.locked, let active, !active.locked, active.enrollment == selected.enrollment,
+        guard canUseCompanyDemoTools(selected), let active, !active.locked, active.enrollment == selected.enrollment,
               let held = heldSnapshot(selected.partition, membershipId: selected.summary.membershipId),
               !held.locked, held.enrollment == selected.enrollment else { return false }
         return true
@@ -579,7 +639,8 @@ public final class EnterpriseCoordinator: ObservableObject {
         missionTask = Task { [weak self] in
             let result: Result<EnterpriseMissionPage, Error>
             do {
-                result = .success(try await selected.missions(partition: current.partition, employeeId: employee))
+                result = .success(try await selected.missions(partition: current.partition, employeeId: employee,
+                                                              mode: current.summary.dataMode))
             } catch {
                 result = .failure(error)
             }
@@ -942,6 +1003,7 @@ public final class EnterpriseCoordinator: ObservableObject {
             let operation = try EnterpriseFuelingOperations.build(
                 envelope: makeEnvelope(current, now: now), fuelingId: id, input: input, linkedTripId: linkedTripId
             )
+            guard receipt == nil || allowsCompanyPhotos else { throw EnterpriseAccessError.accessDenied }
             let attachment = try receipt.map {
                 try prepareReceipt($0, partition: partition, operation: operation, targetKind: "FUELING", targetId: operation.entityId)
             }
@@ -1011,7 +1073,7 @@ public final class EnterpriseCoordinator: ObservableObject {
     private func photoSnapshot(
         _ current: EnterpriseActiveCompany, partition: EnterprisePartition, membershipId: String
     ) throws -> EnterprisePartitionSnapshot {
-        guard current.partition == partition, current.summary.membershipId == membershipId,
+        guard allowsCompanyPhotos, current.partition == partition, current.summary.membershipId == membershipId,
               partition.accountId == accountId, partition.origin == origin, current.enrollment.membershipId == membershipId,
               let held = snapshot, !held.locked, held.partition == partition,
               held.membershipId == membershipId, held.enrollment == current.enrollment else {
@@ -1079,7 +1141,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         #endif
         do {
             let applicable = try await companyClient().applicableChecklist(
-                organizationId: current.partition.organizationId, assetId: assetId, context: context
+                organizationId: current.partition.organizationId, assetId: assetId, context: context, mode: current.summary.dataMode
             )
             return .success(applicable)
         } catch {
@@ -1158,7 +1220,8 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
         do {
             let applicable = try await companyClient().applicableChecklist(organizationId: binding.partition.organizationId,
-                                                                           assetId: binding.assetId, context: "RETURN")
+                                                                           assetId: binding.assetId, context: "RETURN",
+                                                                           mode: confirmedMode(binding.partition))
             guard !Task.isCancelled else { return .success(()) }
             try changeReturnChecklist(binding) { book, _ in try book.remember(applicable) }
             return .success(())
@@ -1250,7 +1313,8 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
         do {
             let run = try await companyClient().returnChecklistRun(organizationId: binding.partition.organizationId,
-                                                                  assetId: binding.assetId, runId: completion.runId)
+                                                                  assetId: binding.assetId, runId: completion.runId,
+                                                                  mode: confirmedMode(binding.partition))
             guard !Task.isCancelled else { return .success(()) }
             try changeReturnChecklist(binding) { book, _ in try book.rememberRun(run) }
             return .success(())
@@ -1557,7 +1621,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         guard deliveryToken == token else { return }
         do {
             let outcome = try await syncClient.confirmDevice(partition: current.partition, membershipId: current.summary.membershipId,
-                                                             known: current.enrollment)
+                                                             known: current.enrollment, mode: current.summary.dataMode)
             guard deliveryToken == token, active?.partition == current.partition else { return }
             switch outcome.verdict {
             case .active:
@@ -1668,6 +1732,10 @@ public final class EnterpriseCoordinator: ObservableObject {
             self.invitationBusy = false
             switch result {
             case .success(let ack):
+                guard ack.matches(preview: preview, accepting: accept) else {
+                    self.invitationError = .accessDenied
+                    return
+                }
                 self.invitationResult = ack
                 self.invitationDecision = nil
                 self.invitationRetryAccept = nil
@@ -1896,7 +1964,8 @@ extension EnterpriseCoordinator {
               !resubmit || (allowsTripResubmission && previous?.state == .returned && previous?.revision == revision &&
                             previous?.tripId == binding.tripId) else { throw EnterpriseAccessError.stale }
         let decision = try await companyClient().tripAuthorReview(
-            partition: binding.partition, tripId: binding.tripId, familyId: binding.familyId
+            partition: binding.partition, tripId: binding.tripId, familyId: binding.familyId,
+            mode: confirmedMode(binding.partition)
         )
         try Task.checkCancellation()
         guard !isOfflineProbe(), tripReviewBinding(binding.tripId) == binding,
@@ -1985,7 +2054,8 @@ extension EnterpriseCoordinator {
         }
         #endif
         let decision = try await companyClient().fuelingAuthorReview(
-            partition: binding.partition, fuelingId: binding.fuelingId, familyId: binding.familyId
+            partition: binding.partition, fuelingId: binding.fuelingId, familyId: binding.familyId,
+            mode: confirmedMode(binding.partition)
         )
         try Task.checkCancellation()
         guard !isOfflineProbe(), fuelingReviewBinding(binding.operationId) == binding else { throw EnterpriseAccessError.stale }

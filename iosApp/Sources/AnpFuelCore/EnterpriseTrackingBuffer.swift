@@ -63,7 +63,7 @@ extension EnterprisePartitionSnapshot {
     private func activeRun(_ context: TrackingContext) -> EnterpriseTrackingRun? {
         let trip = trips[context.index]
         let enrollmentId = context.enrollment.enrollmentId
-        guard let policy = trackingPolicy, policy.mode != .off,
+        guard companyMode != .pilot, let policy = trackingPolicy, policy.mode != .off,
               policy.matches(membershipId: membershipId, enrollmentId: enrollmentId),
               context.session.state == .recording, let opening = context.openings.last,
               openTrip?.id == trip.id, trip.localState == .running, trackingRefusal(tripId: trip.id) == nil,

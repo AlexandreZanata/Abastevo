@@ -200,7 +200,7 @@ public struct EnterpriseFuelingAuthorReview: Equatable, Sendable, CustomStringCo
     public var description: String { "EnterpriseFuelingAuthorReview(redacted)" }
     public var debugDescription: String { description }
 
-    static func read(_ body: [String: Any], fuelingId: String) throws -> Self {
+    static func read(_ body: [String: Any], fuelingId: String, mode: EnterpriseDataMode = .synthetic) throws -> Self {
         func counter(_ field: String) -> Int64? {
             guard let number = body[field] as? NSNumber, !["f", "d"].contains(String(cString: number.objCType)) else {
                 return nil
@@ -211,7 +211,7 @@ public struct EnterpriseFuelingAuthorReview: Equatable, Sendable, CustomStringCo
             throw EnterpriseAccessError.unavailable
         }
         guard EnterpriseValues.isId(fuelingId), body["fueling_id"] as? String == fuelingId,
-              body["data_mode"] as? String == "SYNTHETIC" else { throw EnterpriseAccessError.accessDenied }
+              body["data_mode"] as? String == mode.rawValue else { throw EnterpriseAccessError.accessDenied }
         guard let raw = body["state"] as? String, let state = State(rawValue: raw),
               let revision = counter("revision"), revision > 0,
               let sequence = counter("sequence"), sequence >= revision,

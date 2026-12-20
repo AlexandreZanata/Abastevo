@@ -49,7 +49,6 @@ struct EnterpriseHubContent: View {
 
     var body: some View {
         CardPage {
-            Text(String(localized: "android.enterprise_test_environment")).font(.labelLarge)
             if !signedIn {
                 EmptyStateCard(
                     icon: "business", message: String(localized: "enterprise.context.sign_in"),
@@ -134,6 +133,7 @@ struct EnterpriseContextSections: View {
     private func option(_ context: EnterpriseContextSummary) -> some View {
         FormCard {
             Text(context.name).font(.titleMedium)
+            EnterpriseModeNotice(mode: context.dataMode)
             if let status = context.status, !context.offersNewWork {
                 Text(EnterpriseStatusLabels.title(status)).font(.labelLarge)
                 EnterpriseStatusNotice(status: status, observedAtMillis: enterprise.contextsObservedAtMillis)
@@ -168,11 +168,16 @@ struct EnterpriseCompanySections: View {
                 EnterpriseStatusNotice(status: status, observedAtMillis: active.statusObservedAtMillis)
             }
         }
-        Text(String(localized: "android.enterprise_context_ownership")).font(.bodyMedium)
+        EnterpriseModeNotice(mode: active.summary.dataMode)
+        if let guide = enterprise.currentPanelGuide {
+            EnterprisePanelCard(enterprise: enterprise, link: .management(guide),
+                                generation: enterprise.panelGeneration, code: .constant(""))
+        }
+        EnterpriseSyncHomeCard(enterprise: enterprise)
         if !active.locked {
             areas
         }
-        EnterpriseSyncHomeCard(enterprise: enterprise)
+        Text(String(localized: "android.enterprise_context_ownership")).font(.bodySmall)
         Button(String(localized: "android.enterprise_context_switch")) {
             enterprise.leaveCompany()
             enterprise.refreshContexts()
@@ -214,13 +219,15 @@ struct EnterpriseCompanySections: View {
         ) {
             EnterpriseAssetsView(enterprise: enterprise, partition: partition, membershipId: membership)
         }
-        FormCard {
-            Text(String(localized: "android.enterprise_tracking_mine_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
-            Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
-            NavigationLink(String(localized: "android.enterprise_tracking_indicator_open")) {
-                EnterpriseTrackingView(enterprise: enterprise, company: active)
+        if enterprise.canShowTrackingPolicy(for: active) {
+            FormCard {
+                Text(String(localized: "android.enterprise_tracking_mine_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+                Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
+                NavigationLink(String(localized: "android.enterprise_tracking_indicator_open")) {
+                    EnterpriseTrackingView(enterprise: enterprise, company: active)
+                }
+                .buttonStyle(.abastevoWideFilled)
             }
-            .buttonStyle(.abastevoWideFilled)
         }
     }
 
@@ -247,6 +254,7 @@ struct EnterpriseInvitationView: View {
     var body: some View {
         CardPage {
             if let result = enterprise.invitationResult {
+                EnterpriseModeNotice(mode: result.dataMode)
                 PageSection {
                     if result.isActive {
                         Text(String(localized: "android.enterprise_invitation_active"))
@@ -267,6 +275,7 @@ struct EnterpriseInvitationView: View {
                     }
                 }
             } else if let preview = enterprise.invitationPreview {
+                EnterpriseModeNotice(mode: preview.dataMode)
                 PageSection {
                     Text(preview.organizationName).font(.titleLarge)
                     Text(preview.legalEntityVerified ? String(localized: "android.enterprise_invitation_verified") : String(localized: "android.enterprise_invitation_unverified"))
@@ -307,6 +316,18 @@ struct EnterpriseInvitationView: View {
                     .disabled(enterprise.invitationBusy)
                 }
             } else {
+                if code.isEmpty && !enterprise.invitationBusy {
+                    Button(String(localized: "android.enterprise_context_my_companies")) {
+                        guard code.isEmpty, !enterprise.invitationBusy, enterprise.accountId != nil,
+                              !enterprise.isOfflineProbe(), !enterprise.isBusy else { return }
+                        enterprise.restartInvitation()
+                        enterprise.refreshContexts()
+                        dismiss()
+                    }
+                    .buttonStyle(.abastevoWideOutlined)
+                    .accessibilityIdentifier("company.pilot.lookup")
+                    .disabled(enterprise.isOfflineProbe() || enterprise.isBusy)
+                }
                 PageSection {
                     Text(String(localized: "android.enterprise_invitation_intro"))
                     FormField(String(localized: "android.enterprise_invitation_code_label"), text: $code)
@@ -319,6 +340,9 @@ struct EnterpriseInvitationView: View {
                     .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || enterprise.invitationBusy)
                 } footer: {
                     Text(String(localized: "android.enterprise_invitation_offline"))
+                }
+                if code.isEmpty && !enterprise.invitationBusy {
+                    EnterprisePanelCard(enterprise: enterprise, link: .application, generation: enterprise.panelGeneration, code: $code)
                 }
             }
             if enterprise.invitationBusy {

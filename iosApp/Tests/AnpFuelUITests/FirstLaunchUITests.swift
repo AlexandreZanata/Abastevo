@@ -404,6 +404,20 @@ final class FirstLaunchUITests: XCTestCase {
 
     /// The company and signed-in pages with an invented account, company and records, to compare with the Android captures.
     @MainActor
+    private func verifyCompanyInvitation(in app: XCUIApplication, hub: String) {
+        page("pilot", tab: "profile", [hub, "android.enterprise_context_invitation"], in: app)
+        let apply = app.buttons["company.pilot.apply"].firstMatch
+        reach(apply, in: app)
+        XCTAssertTrue(app.buttons["company.pilot.lookup"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_pilot_apply_title")].firstMatch.exists)
+        let entry = app.textFields.firstMatch
+        reach(entry, in: app)
+        entry.tap()
+        entry.typeText("X")
+        XCTAssertTrue(app.buttons["company.pilot.apply"].firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     private func verifyTrackingPages(in app: XCUIApplication, hub: String) {
         page("tracking", tab: "profile", [hub, "android.enterprise_tracking_indicator_open"], in: app)
         XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_mine_now_inactive")].firstMatch.waitForExistence(timeout: 10))
@@ -438,6 +452,31 @@ final class FirstLaunchUITests: XCTestCase {
     }
 
     @MainActor
+    func testApprovedPilotKeepsManualEntryAndOmitsCompanyMediaAndTracking() throws {
+        let app = try launch(
+            language: "pt-BR", prefix: "piloto", textSize: "UICTContentSizeCategoryL",
+            extra: ["-AbastevoInterfaceTestData", "-AbastevoInterfaceTestCompany", "-AbastevoInterfaceTestPilot"]
+        )
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        let hub = "android.enterprise_invitation_entry"
+        page("inicio", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app)
+        let notice = app.descendants(matching: .any)["company.mode.PILOT"].firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["company.panel.open"].firstMatch.exists)
+        let assets = app.buttons[text("android.enterprise_assets_open")].firstMatch
+        reach(assets, in: app)
+        XCTAssertFalse(app.buttons[text("android.enterprise_tracking_indicator_open")].firstMatch.exists)
+        page("abastecimento", tab: "profile",
+             [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new", "Caminhão exemplo"], in: app)
+        let save = app.buttons["enterprise-fueling-save"].firstMatch
+        reach(save, in: app)
+        XCTAssertFalse(app.buttons[text("enterprise.receipt.take_photo")].firstMatch.exists)
+        XCTAssertFalse(app.buttons[text("enterprise.receipt.choose_photo")].firstMatch.exists)
+        capture(app, "manual")
+    }
+
+    @MainActor
     func testCompanyPagesForVisualReview() throws {
         continueAfterFailure = true
         let app = try launch(
@@ -454,7 +493,10 @@ final class FirstLaunchUITests: XCTestCase {
         let hub = "android.enterprise_invitation_entry"
         let vehicle = "Caminhão exemplo"
         page("chooser", tab: "profile", [hub], in: app, parts: 2)
+        verifyCompanyInvitation(in: app, hub: hub)
         page("home", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app, parts: 4)
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_panel_team")].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["company.panel.open"].firstMatch.exists)
         verifyTrackingPages(in: app, hub: hub)
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
         let trip = [hub, "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
