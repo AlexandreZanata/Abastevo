@@ -67,3 +67,26 @@ func TestPlayImportCheckPreservesOverviewMetrics(t *testing.T) {
 		t.Fatalf("unexpected check result: %s", got)
 	}
 }
+
+// The unsegmented export currently spells the package column "Package name".
+// Accept that spelling and the older title case, never two package columns.
+func TestPlayImportCurrentExportHeader(t *testing.T) {
+	data := "Date,Package name,Daily Device Installs,Daily Device Uninstalls,Daily Device Upgrades,Total User Installs,Daily User Installs,Daily User Uninstalls,Active Device Installs,Install events,Update events,Uninstall events\r\n" +
+		"2026-01-03,com.abastevo,2,0,1,5,1,0,4,3,1,0\r\n"
+	encoded, err := unicode.UTF16(unicode.LittleEndian, unicode.UseBOM).NewEncoder().Bytes([]byte(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	observed, err := playDays(encoded, "202601")
+	if err != nil || len(observed) != 1 || observed["2026-01-03"] != 2 {
+		t.Fatal(err, observed)
+	}
+	for _, invalid := range []string{
+		strings.Replace(data, "com.abastevo", "other", 1),
+		strings.Replace(data, "Install events", "Package Name", 1),
+	} {
+		if _, err := playDays([]byte(invalid), "202601"); err == nil {
+			t.Fatal("ambiguous or foreign package accepted")
+		}
+	}
+}

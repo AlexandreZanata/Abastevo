@@ -54,6 +54,9 @@ func playDays(raw []byte, month string) (map[string]int64, error) {
 		case "app version code", "carrier", "country", "country/region", "device", "language", "android os version", "os version":
 			return nil, errReport
 		}
+		if h == "Package name" {
+			h = "Package Name"
+		}
 		if _, ok := idx[h]; ok {
 			return nil, errReport
 		}
