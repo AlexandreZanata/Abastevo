@@ -418,7 +418,9 @@ final class FirstLaunchUITests: XCTestCase {
         capture(app, "tracking-history")
         page("tracking-privacy", tab: "profile", [hub, "android.enterprise_tracking_indicator_open",
                                                   "enterprise.tracking.privacy"], in: app, parts: 2)
-        let retention = app.staticTexts[text("enterprise.tracking.retention.body")].firstMatch
+        // The full localized paragraph can exceed XCTest's 128-character identifier limit.
+        let expectedRetention = text("enterprise.tracking.retention.body")
+        let retention = app.staticTexts.matching(NSPredicate(format: "label == %@", expectedRetention)).firstMatch
         for _ in 0..<3 where !retention.exists { app.swipeUp() }
         XCTAssertTrue(retention.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons[text("android.enterprise_tracking_policy_refresh")].firstMatch.exists)
