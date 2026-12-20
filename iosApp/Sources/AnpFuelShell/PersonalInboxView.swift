@@ -329,10 +329,10 @@ extension PersonalInboxModel {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshIdentifier)
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { requests in
-            center.removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier).filter { $0.hasPrefix("personal-inbox.") })
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier).filter { $0.hasPrefix("personal-inbox.") })
         }
         center.getDeliveredNotifications { notices in
-            center.removeDeliveredNotifications(withIdentifiers: notices.map { $0.request.identifier }.filter { $0.hasPrefix("personal-inbox.") })
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: notices.map { $0.request.identifier }.filter { $0.hasPrefix("personal-inbox.") })
         }
     }
 }

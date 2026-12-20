@@ -161,7 +161,7 @@ private struct PageTitle: ViewModifier {
 }
 
 /// Android's outlined field. Fields with their own frame, such as the searches, ask for `.plain`.
-struct AbastevoFieldStyle: TextFieldStyle {
+struct AbastevoFieldStyle: @MainActor TextFieldStyle {
     @MainActor
     func _body(configuration: TextField<Self._Label>) -> some View {
         configuration.modifier(OutlinedField())

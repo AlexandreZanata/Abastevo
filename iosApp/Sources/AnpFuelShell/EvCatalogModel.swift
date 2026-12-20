@@ -39,6 +39,8 @@ public final class EvCatalogModel: ObservableObject {
     let service: EvCatalogService
     private weak var host: AppStateViewModel?
     private var refreshTask: Task<Void, Never>?
+    private var activeRefresh: UUID?
+    private var activeLoad: UUID?
     private var loaded = false
 
     init(service: EvCatalogService = EvCatalogService()) {
@@ -67,10 +69,13 @@ public final class EvCatalogModel: ObservableObject {
     func loadIfNeeded() {
         guard !loaded, !isLoading else { return }
         isLoading = true
+        let read = UUID()
+        activeLoad = read
         let store = service.store
         Task { [weak self] in
             let stored = await Task.detached(priority: .utility) { store.load() }.value
-            guard let self else { return }
+            guard let self, self.activeLoad == read else { return }
+            self.activeLoad = nil
             self.loaded = true
             self.isLoading = false
             self.apply(stored)
@@ -80,6 +85,9 @@ public final class EvCatalogModel: ObservableObject {
     /// A snapshot pulled from another API origin is never shown as this origin's catalog.
     func originChanged() {
         refreshTask?.cancel()
+        activeRefresh = nil
+        isLoading = false
+        errorMessage = nil
         loaded = false
         snapshot = nil
         host?.evMapPoints = []
@@ -107,23 +115,30 @@ public final class EvCatalogModel: ObservableObject {
         refreshProgress = EvRefreshProgress(pages: 0, expectedPages: nil)
         let client = AbastevoHttpClient(environment: host.snapshot.apiEnvironment)
         let service = self.service
+        let transfer = UUID()
+        activeRefresh = transfer
+        let update: @Sendable (Int, Int?) -> Void = { [weak self] pages, expected in
+            Task { @MainActor [weak self] in
+                guard let self, self.activeRefresh == transfer else { return }
+                self.refreshProgress = EvRefreshProgress(pages: pages, expectedPages: expected)
+            }
+        }
         refreshTask = Task { [weak self] in
+            defer {
+                self?.activeRefresh = nil
+                self?.refreshTask = nil
+                self?.refreshProgress = nil
+            }
             do {
-                let fresh = try await service.refresh(client: client) { pages, expected in
-                    Task { @MainActor [weak self] in
-                        guard let self, self.refreshTask != nil else { return }
-                        self.refreshProgress = EvRefreshProgress(pages: pages, expectedPages: expected)
-                    }
-                }
-                guard let self else { return }
-                self.refreshTask = nil
-                self.refreshProgress = nil
+                let fresh = try await service.refresh(client: client, progress: update)
+                guard let self, self.activeRefresh == transfer, !Task.isCancelled else { return }
+                // A slow disk read started before this refresh must not replace the new catalog.
+                self.activeLoad = nil
+                self.isLoading = false
                 self.loaded = true
                 self.apply(fresh)
             } catch {
-                guard let self else { return }
-                self.refreshTask = nil
-                self.refreshProgress = nil
+                guard let self, self.activeRefresh == transfer, !Task.isCancelled else { return }
                 if !(error is CancellationError) {
                     self.errorMessage = String(localized: "ev.catalog.refresh_failed")
                 }

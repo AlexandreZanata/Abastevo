@@ -270,11 +270,11 @@ final class AdvancedAlertsModel: ObservableObject {
     private static func removeNotices(prefix: String) {
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { requests in
-            center.removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier).filter { $0.hasPrefix(prefix) })
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier).filter { $0.hasPrefix(prefix) })
         }
         center.getDeliveredNotifications { notifications in
             let ids = notifications.map { $0.request.identifier }.filter { $0.hasPrefix(prefix) }
-            center.removeDeliveredNotifications(withIdentifiers: ids)
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
     }
 

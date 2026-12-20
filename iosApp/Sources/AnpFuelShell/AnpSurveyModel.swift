@@ -39,6 +39,7 @@ public final class AnpSurveyModel: ObservableObject {
     private weak var host: AppStateViewModel?
     private var pendingDetail: (week: AnpSurveyWeekRef, city: Municipality, explicit: Bool)?
     private var syncTask: Task<Bool, Never>?
+    private var activeSync: UUID?
     private var noticeExpiry: Task<Void, Never>?
     @Published private(set) var readingStations = false
     private var stationsLoad: Task<Void, Never>?
@@ -430,15 +431,18 @@ public final class AnpSurveyModel: ObservableObject {
         syncError = nil
         progress = AnpDownloadProgress(stage: .summary)
         let service = transferService(automatic: automatic)
+        let transfer = UUID()
+        activeSync = transfer
+        let update: @Sendable (AnpDownloadProgress) -> Void = { [weak self] value in
+            Task { @MainActor [weak self] in
+                guard let self, self.activeSync == transfer else { return }
+                self.progress = value
+            }
+        }
         syncTask = Task { [weak self] in
             do {
                 let outcome = try await service.sync(entry: entry, scope: scope, automatic: automatic,
-                                                     manualLatest: manualLatest) { value in
-                    Task { @MainActor [weak self] in
-                        guard let self, self.syncingWeekId == entry.week.id else { return }
-                        self.progress = value
-                    }
-                }
+                                                     manualLatest: manualLatest, progress: update)
                 try Task.checkCancellation()
                 guard let self else { return false }
                 self.finishSync()
@@ -474,6 +478,7 @@ public final class AnpSurveyModel: ObservableObject {
     }
 
     private func finishSync() {
+        activeSync = nil
         syncingWeekId = nil
         progress = nil
     }
