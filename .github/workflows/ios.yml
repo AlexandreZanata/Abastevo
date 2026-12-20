@@ -101,4 +101,4 @@ jobs:
           for field in CFBundleShortVersionString CFBundleVersion; do
             test "$(plutil -extract "$field" raw "$app/Info.plist")" = "$(plutil -extract "$field" raw App/Info.plist)"
           done
-          xcrun lipo -verify_arch arm64 "$app/AnpFuel"
+          xcrun lipo "$app/AnpFuel" -verify_arch arm64
