@@ -248,7 +248,7 @@ type Config struct {
 	StoreBilling StoreBillingConfig
 	// RewardedAds holds the AdMob rewarded ad unit and reward rule
 	// (B-BR-ADS-11); every value is public.
-	RewardedAds RewardedAdsConfig
+	RewardedAds   RewardedAdsConfig
 	Revendas      RevendasConfig
 	CommercialAPI CommercialAPIConfig
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
