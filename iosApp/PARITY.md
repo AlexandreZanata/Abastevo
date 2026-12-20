@@ -479,6 +479,8 @@ content, query strings and fragments. Android App Links stay independent.
 
 ### Driver reminders and favorite prices
 
+B-BR-NOTIF-08/09 / BUC-IOS-REMINDERS. The comparison switch requires two valid consumption values before saving. A missing value must never turn an attempted opt-in into an opt-out. Freeze the displayed choices before a permission request. Saving with both switches off neither prompts for access nor preserves hidden mileage values.
+
 B-BR-NOTIF-08/09. In Notifications, opt in to last month's positive fuel purchases or to a lower ethanol cost per km. Use the previous local calendar month and the most recent imported ANP week ending zero to six days ago, even while viewing a historical week. Require one municipal row per fuel and at least five stations in each. A tie never qualifies. Send once per period, with no vehicle, amount, city or mileage in the banner.
 
 For each saved station, bind a single litre target to the saved item and account. Only a fresh STANDARD community observation in BRL, received by now and unexpired, may match at or below the target. Recheck permission, ownership, favorite, target and alerts.advanced access at delivery. Never require a purchase, permission or connectivity to disable. Verify edits, denied access, expiry, deletion and re-adding, concurrent refresh, logout during a fetch, notification opening and background refresh on a device. iOS chooses background execution times.

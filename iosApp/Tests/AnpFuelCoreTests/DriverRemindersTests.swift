@@ -2,6 +2,21 @@ import XCTest
 @testable import AnpFuelCore
 
 final class DriverRemindersTests: XCTestCase {
+    func testInvalidOptInCannotSilentlyDisableAnExistingReminder() throws {
+        typealias Selection = DriverReminders.Selection
+        for pair in [("", ""), ("", "10"), ("7", ""), ("7", "0"), ("7", "not a number")] {
+            XCTAssertNil(Selection(monthly: true, compare: true, ethanol: pair.0, gasoline: pair.1))
+        }
+        let on = try XCTUnwrap(Selection(monthly: true, compare: true, ethanol: "7,5", gasoline: "10"))
+        XCTAssertTrue(on.monthly)
+        XCTAssertEqual(on.mileage?.ethanol, "7,5")
+        XCTAssertEqual(on.mileage?.gasoline, "10")
+        let off = try XCTUnwrap(Selection(monthly: false, compare: false, ethanol: "7,5", gasoline: "10"))
+        XCTAssertFalse(off.monthly)
+        XCTAssertNil(off.mileage)
+        XCTAssertNotNil(Selection(monthly: false, compare: false, ethanol: "", gasoline: ""))
+    }
+
     func testWeeklyThresholdUsesExactRatiosAndUniqueMunicipalSamples() throws {
         var state = DriverReminders()
         XCTAssertFalse(state.enabled)

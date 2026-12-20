@@ -126,14 +126,25 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(monthly.value as? String, "0")
         let compare = app.switches["reminders.compare"].firstMatch
         XCTAssertEqual(compare.value as? String, "0")
-        compare.tap()
+        // A native Form switch can report the entire labeled row as its frame.
+        let switchPoint = CGVector(dx: 0.93, dy: 0.5)
+        compare.coordinate(withNormalizedOffset: switchPoint).tap()
+        XCTAssertEqual(compare.value as? String, "1")
+        let ethanol = app.textFields[text("android.reminder_ethanol")].firstMatch
+        let gasoline = app.textFields[text("android.reminder_gasoline")].firstMatch
+        XCTAssertTrue(ethanol.waitForExistence(timeout: 10))
+        XCTAssertTrue(gasoline.waitForExistence(timeout: 10))
         let save = app.buttons[text("android.reminder_save")].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         XCTAssertFalse(save.isEnabled)
         capture(app, "reminders-no-consent")
-        compare.tap()
+        compare.coordinate(withNormalizedOffset: switchPoint).tap()
+        XCTAssertEqual(compare.value as? String, "0")
+        XCTAssertTrue(ethanol.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(gasoline.waitForNonExistence(timeout: 10))
         XCTAssertTrue(save.isEnabled)
         save.tap()
+        XCTAssertTrue(monthly.waitForNonExistence(timeout: 10))
         XCTAssertTrue(reminders.waitForExistence(timeout: 10))
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
     }

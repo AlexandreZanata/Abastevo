@@ -15,8 +15,8 @@ struct ReminderControls: View {
     @State private var failed = false
     @State private var saving = false
 
-    private var mileage: DriverReminders.Mileage? {
-        compare ? DriverReminders.Mileage(ethanol, gasoline) : nil
+    private var selection: DriverReminders.Selection? {
+        DriverReminders.Selection(monthly: monthly, compare: compare, ethanol: ethanol, gasoline: gasoline)
     }
 
     var body: some View {
@@ -38,8 +38,8 @@ struct ReminderControls: View {
                     Toggle(String(localized: "android.reminder_monthly"), isOn: $monthly)
                         .accessibilityIdentifier("reminders.monthly")
                     Section {
-                            Toggle(String(localized: "android.reminder_compare"), isOn: $compare)
-                        .accessibilityIdentifier("reminders.compare")
+                        Toggle(String(localized: "android.reminder_compare"), isOn: $compare)
+                            .accessibilityIdentifier("reminders.compare")
                         if compare {
                             ReminderInput(label: String(localized: "android.reminder_ethanol"), amount: $ethanol)
                             ReminderInput(label: String(localized: "android.reminder_gasoline"), amount: $gasoline)
@@ -53,17 +53,20 @@ struct ReminderControls: View {
                     }
                     if model.storageError { Text(String(localized: "inbox.storage_error")) }
                     Button(String(localized: "android.reminder_save")) {
+                        guard !saving, let choice = selection else { return }
                         saving = true
                         Task {
-                            let saved = await model.save(on: host, input: input, monthly: monthly, mileage: mileage)
+                            let saved = await model.save(on: host, input: input, monthly: choice.monthly, mileage: choice.mileage)
                             saving = false
                             failed = !saved
                             if saved { editing = false }
                         }
                     }
-                    .disabled(compare && mileage == nil)
+                    .buttonStyle(.abastevoWideFilled)
+                    .disabled(selection == nil || saving)
                     if saving { ProgressView() }
                 }
+                .toggleStyle(.switch)
                 .disabled(saving)
                 .interactiveDismissDisabled(saving)
                 .navigationTitle(String(localized: "android.reminder_title"))

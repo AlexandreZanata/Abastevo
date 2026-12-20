@@ -17,6 +17,22 @@ public struct DriverReminders: Codable, Equatable, Sendable {
         }
     }
 
+    /// A failed comparison edit must not be mistaken for switching the reminder off.
+    public struct Selection: Equatable, Sendable {
+        public let monthly: Bool
+        public let mileage: Mileage?
+
+        public init?(monthly: Bool, compare: Bool, ethanol: String, gasoline: String) {
+            self.monthly = monthly
+            if compare {
+                guard let values = Mileage(ethanol, gasoline) else { return nil }
+                mileage = values
+            } else {
+                mileage = nil
+            }
+        }
+    }
+
     public struct Sample: Sendable {
         let fuel: FuelProduct
         let stations: Int?
