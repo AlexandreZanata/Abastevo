@@ -513,7 +513,11 @@ struct EvPlannerContent: View {
         }
         .onAppear {
             ev.loadIfNeeded()
-            if vehicleId.isEmpty { vehicleId = electricVehicles.first?.id ?? "" }
+            let ids = electricVehicles.map(\.id)
+            if !ids.contains(vehicleId) { vehicleId = ids.first ?? "" }
+        }
+        .onChange(of: electricVehicles.map(\.id)) { _, ids in
+            if !ids.contains(vehicleId) { vehicleId = ids.first ?? "" }
         }
         .onChange(of: [vehicleId, manualBatteryText, connectorRaw, socText, reserveText, targetText,
                        consumptionText, phevShareText, originText, destinationText]) { _, _ in invalidate() }

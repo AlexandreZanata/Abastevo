@@ -215,6 +215,7 @@ private struct DetourSheet: View {
                     Button { dismiss() } label: {
                         Label(String(localized: "android.feed_close"), systemImage: "xmark")
                     }
+                    .tint(.white)
                     .accessibilityIdentifier("detour.close")
                 }
             }
