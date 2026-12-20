@@ -1,6 +1,8 @@
 # Current delivery
 
-- iOS parity (PR #250, baseline `9c7752dd`): follow the [journey contracts](iosApp/PARITY.md). The public-data, route and misleading-success corrections await native verification. The PR remains open and Android feature parity remains pending.
+- iOS parity, [PR #314](https://github.com/AlexandreZanata/Abastevo/pull/314), protected dev → main, Android 3.1.68 (72) at `f4312242a`. The prior PR #250 note below predates this baseline. **INTEGRATION_PENDING**. Xcode verified the `778f59c4d` simulator and unsigned archive checkpoint. [MapKit recovery](https://github.com/AlexandreZanata/Abastevo/actions/runs/50607614205) and the next company changes need independent Xcode evidence on the current head. The company source through `63de3ecbc` passed portable Swift checks against all 424 shared session, operation and batch vectors, the Go tracking domain and shared application race tests, and 447 Kotlin tracking cases. See the [journey contracts](iosApp/PARITY.md). Verify Quick verification, archive, simulator screens and protected history before integration. Employee collection and transmission remain off pending full device integration and B-BR-EMP-554. Physical device and distribution checks remain open. No App Store submission.
+
+- Historical iOS checkpoint (PR #250 at `9c7752dd`) recorded the public-data, route and misleading-success changes pending native verification.
 
 - English municipality summaries cover the Portuguese portal census, and the public contributors page has an English edition. The home language menu is the single header control for landing and portal pages. Verify the route pairs, contributor privacy surface and protected release before recording public readiness.
 
