@@ -16,6 +16,9 @@ station lookups). It is not the company app
 | `src/support.ts` | Support request and read state: one reference at a time, cleared when the view closes or the consent ends. |
 | `src/validators.ts` | Form validation (DOM-free, unit-tested). |
 | `src/affiliates.ts` | Pauta partner management and calculated commissions, separated by billing mode. Read-only while disabled. |
+| `src/overview.ts` | Overview graphs, page and state breakdowns, product metrics and service health. |
+| `src/accounts.ts` | Filtered cursor navigation, account details, grant history and staff roles. |
+| `src/dom.ts` | Shared safe text and DOM helpers. |
 | `src/usage.ts` | Usage funnel view: window choice, daily rows and the live paid count. |
 | `src/app.ts` | Page wiring and rendering. |
 | `static/app/index.html` | Single shell served for every admin route. |
@@ -55,3 +58,18 @@ comes from `ops admin keygen` and never enters Git.
 
 See [security and privacy](../docs/security/security-privacy.md) and the
 [operations runbooks](../docs/operations/).
+
+## Overview and account operations
+
+- The authenticated overview combines the day ranges returned by the usage
+  and overview endpoints. Counters describe events. Play clicks, reported
+  installations and first app activity are distinct. Missing measurements
+  stay unknown, including partial Play windows. The geographic breakdown is
+  aggregate and approximate. Never infer a person's location from it.
+- Account listing is deliberate. An empty query lists all accounts. A search
+  or status/access filter starts a new cursor chain. Account details and
+  actions belong to the last selected account only. Leaving discards them.
+- A Premium grant by duration sends 1–1825 whole days for the server to date.
+  Replacing an active grant requires an explicit choice. Each change has
+  a reason, confirmation and history. Revocation affects the selected admin
+  grant only. Store subscriptions and Pauta subscriptions stay independent.

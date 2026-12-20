@@ -54,6 +54,14 @@ func (r *Recorder) Observe(method, route string, status int) {
 	if !ok {
 		return
 	}
+	r.Count(step)
+}
+
+// Count accepts only the closed, bounded vocabulary of daily counters.
+func (r *Recorder) Count(step domain.Step) {
+	if !step.Valid() {
+		return
+	}
 	key := Key{Day: domain.Day(r.Now()), Step: step}
 	r.mu.Lock()
 	if r.pending == nil {

@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh Abastevo daily Play install aggregates
+After=k3s.service network-online.target
+
+[Service]
+Type=oneshot
+Environment=ANPFUEL_OPERATOR_ID=play-report
+ExecStart=/usr/local/bin/abastevo play-sync
+ExecStart=/bin/bash -ec 'if (( 10#$(date -u +%%d) <= 10 )); then /usr/local/bin/abastevo play-sync "$(date -u -d "$(date -u +%%Y-%%m-01) -1 day" +%%Y%%m)"; fi'
+PrivateTmp=true
+NoNewPrivileges=true
+TimeoutStartSec=140

@@ -11932,14 +11932,26 @@ paths:
     get:
       tags:
       - admin
-      summary: Search accounts (max 20)
-      description: Exact UUID, exact alias, alias prefix of at least 3 characters or exact e-mail hashed server-side. Parameters are never interpolated as wildcards.
+      summary: List accounts or search with a bound cursor
+      description: No query lists all accounts. Otherwise exact UUID, exact alias, alias prefix of at least 3 characters or exact e-mail hashed server-side. Parameters are never interpolated as wildcards.
       operationId: adminSearchAccounts
       parameters:
       - name: q
         in: query
-        required: true
-        schema: {type: string, minLength: 3, maxLength: 254}
+        required: false
+        schema: {type: string, maxLength: 254}
+      - name: status
+        in: query
+        schema: {type: string, enum: [active, suspended, deleted]}
+      - name: access
+        in: query
+        schema: {type: string, enum: [granted, paid, none]}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      - name: cursor
+        in: query
+        schema: {type: string}
       responses:
         '200':
           description: Bounded search result.
@@ -12433,6 +12445,50 @@ paths:
           $ref: '#/components/responses/Conflict'
         '413':
           description: Body exceeds the administrative 16 KiB cap.
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/usage/web:
+    post:
+      tags: [usage]
+      summary: Count one anonymous website action
+      operationId: recordWebUsage
+      description: B-BR-USAGE-06. First-party aggregate only. Requires the website origin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [page, event]
+              additionalProperties: false
+              properties:
+                page: {type: string, enum: [home, pauta, prices, guide, other]}
+                event: {type: string, enum: [visit, play_click]}
+      responses:
+        '204': {description: Accepted or opted out.}
+        '400': {description: Invalid category or payload.}
+        '403': {description: Invalid origin.}
+  /v1/admin/overview:
+    get:
+      tags: [admin]
+      summary: Read aggregate traffic, subscriptions, installations and operational health
+      operationId: adminOwnerOverview
+      description: B-BR-USAGE-06..08. Daily indicators and approximate regional totals behind the admin session.
+      parameters:
+      - name: days
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 400, default: 30}
+      responses:
+        '200':
+          description: Owner overview. Missing Play days are null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOverview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/admin/usage:
@@ -47863,14 +47919,17 @@ components:
         display_name: {type: string}
         status: {type: string, enum: [active, suspended, deleted]}
         created_at: {type: string, format: date-time}
+        granted: {type: boolean}
+        paid: {type: boolean}
     AdminAccountList:
       type: object
       additionalProperties: false
-      required: [items]
+      required: [items, next_cursor]
       properties:
+        next_cursor: {type: string}
         items:
           type: array
-          maxItems: 20
+          maxItems: 100
           items:
             $ref: '#/components/schemas/AdminAccountSummary'
     AdminPaidSummary:
@@ -47929,6 +47988,15 @@ components:
           format: date-time
         reason: {type: string, minLength: 10, maxLength: 500}
         replace: {type: boolean, default: false}
+        days:
+          description: Whole days for PRO only, mutually exclusive with end_at.
+          type: integer
+          minimum: 1
+          maximum: 1825
+        replace_id:
+          description: Only replace this active grant. Requires replace to be true.
+          type: string
+          format: uuid
     AdminGrantResponse:
       type: object
       additionalProperties: false
@@ -47940,6 +48008,63 @@ components:
           oneOf:
           - $ref: '#/components/schemas/AdminGrant'
           - type: 'null'
+    AdminOverview:
+      type: object
+      additionalProperties: false
+      required: [generated_at, accounts_total, pauta_active, play_last_day, health, days, pages, regions]
+      properties:
+        generated_at: {type: string, format: date-time}
+        accounts_total: {type: integer, minimum: 0}
+        pauta_active: {type: integer, minimum: 0}
+        play_last_day: {type: string}
+        health:
+          type: object
+          additionalProperties: false
+          required: [database, schema, pool_total, pool_busy, survey_end, pending_jobs, failed_jobs]
+          properties:
+            database: {type: boolean}
+            schema: {type: boolean}
+            pool_total: {type: integer, minimum: 0}
+            pool_busy: {type: integer, minimum: 0}
+            survey_end: {type: string}
+            pending_jobs: {type: integer, minimum: 0}
+            failed_jobs: {type: integer, minimum: 0}
+        days:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [day, visits, play_clicks, play_installs, requests, errors_5xx, checkouts, editions]
+            properties:
+              day: {type: string}
+              visits: {type: integer, minimum: 0}
+              play_clicks: {type: integer, minimum: 0}
+              play_installs: {type: [integer, 'null'], minimum: 0}
+              requests: {type: integer, minimum: 0}
+              errors_5xx: {type: integer, minimum: 0}
+              checkouts: {type: integer, minimum: 0}
+              editions: {type: integer, minimum: 0}
+        pages:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [page, visits, play_clicks]
+            properties:
+              page: {type: string}
+              visits: {type: integer, minimum: 0}
+              play_clicks: {type: integer, minimum: 0}
+        regions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [region, visits, accounts, requests]
+            properties:
+              region: {type: string}
+              visits: {type: integer, minimum: 0}
+              accounts: {type: integer, minimum: 0}
+              requests: {type: integer, minimum: 0}
     AdminUsageReport:
       type: object
       additionalProperties: false

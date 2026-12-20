@@ -14,6 +14,7 @@ import (
 	"mime"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -272,6 +273,8 @@ func (h Handler) FinishMutation(w http.ResponseWriter, r *http.Request, result a
 }
 
 type accountView struct {
+	Granted     bool      `json:"granted"`
+	Paid        bool      `json:"paid"`
 	AccountID   string    `json:"account_id"`
 	Alias       string    `json:"alias"`
 	DisplayName string    `json:"display_name,omitempty"`
@@ -285,16 +288,58 @@ type paidView struct {
 }
 
 func (h Handler) searchAccounts(w http.ResponseWriter, r *http.Request) {
-	items, err := h.Service.SearchAccounts(r.Context(), r.URL.Query().Get("q"))
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
+	for key, values := range query {
+		if len(values) != 1 || (key != "q" && key != "status" && key != "access" && key != "cursor" && key != "limit") {
+			writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+			return
+		}
+	}
+	limit, err := httpapi.ParseLimit(query.Get("limit"))
+	if err != nil {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
+	filter := app.AccountFilter{Query: strings.TrimSpace(query.Get("q")), Status: query.Get("status"), Access: query.Get("access"), Limit: limit + 1}
+	hash := httpapi.FilterHash("admin-accounts-v1", filter.Query, filter.Status, filter.Access)
+	if token := query.Get("cursor"); token != "" {
+		if len(h.CursorSecret) < 32 {
+			writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
+			return
+		}
+		position, err := httpapi.Open(h.CursorSecret, token, hash, time.Now())
+		stamp, id, ok := strings.Cut(position, ",")
+		created, parseErr := time.Parse(time.RFC3339Nano, stamp)
+		if err != nil || !ok || parseErr != nil || !domain.ValidUUID(id) {
+			writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+			return
+		}
+		filter.BeforeCreated, filter.BeforeID = created, id
+	}
+	items, err := h.Service.ListAccounts(r.Context(), filter)
 	if err != nil {
 		writeAdminServiceError(w, r, err)
 		return
 	}
+	next := ""
+	if len(items) > limit {
+		if len(h.CursorSecret) < 32 {
+			writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
+			return
+		}
+		items = items[:limit]
+		last := items[limit-1]
+		next = httpapi.Seal(h.CursorSecret, hash, last.CreatedAt.UTC().Format(time.RFC3339Nano)+","+last.ID, time.Now())
+	}
 	out := make([]accountView, 0, len(items))
 	for _, item := range items {
-		out = append(out, accountView{AccountID: item.ID, Alias: item.Alias, DisplayName: item.DisplayName, Status: item.Status, CreatedAt: item.CreatedAt})
+		out = append(out, accountView{AccountID: item.ID, Alias: item.Alias, DisplayName: item.DisplayName, Status: item.Status, CreatedAt: item.CreatedAt, Granted: item.Granted, Paid: item.Paid})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+	writeJSON(w, http.StatusOK, map[string]any{"items": out, "next_cursor": next})
 }
 
 func (h Handler) accountDetail(w http.ResponseWriter, r *http.Request) {
@@ -320,10 +365,12 @@ func (h Handler) accountDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 type createGrantDTO struct {
-	Tier    string     `json:"tier"`
-	EndAt   *time.Time `json:"end_at"`
-	Reason  string     `json:"reason"`
-	Replace bool       `json:"replace"`
+	Tier      string          `json:"tier"`
+	EndAt     json.RawMessage `json:"end_at"`
+	Days      json.RawMessage `json:"days"`
+	ReplaceID json.RawMessage `json:"replace_id"`
+	Reason    string          `json:"reason"`
+	Replace   bool            `json:"replace"`
 }
 
 func (h Handler) createGrant(w http.ResponseWriter, r *http.Request) {
@@ -343,9 +390,18 @@ func (h Handler) createGrant(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 		return
 	}
+	var days *int
+	var endAt *time.Time
+	var replaceID string
+	if (dto.Days != nil && (dto.EndAt != nil || json.Unmarshal(dto.Days, &days) != nil || days == nil)) ||
+		(dto.EndAt != nil && json.Unmarshal(dto.EndAt, &endAt) != nil) ||
+		(dto.ReplaceID != nil && (json.Unmarshal(dto.ReplaceID, &replaceID) != nil || !domain.ValidUUID(replaceID) || !dto.Replace)) {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
 	m.Reason = reason
 	result, err := h.Service.CreateGrant(r.Context(), session, app.CreateGrantInput{
-		AccountID: accountID, Tier: dto.Tier, EndAt: dto.EndAt, Reason: reason, Replace: dto.Replace,
+		AccountID: accountID, Tier: dto.Tier, EndAt: endAt, Days: days, Reason: reason, Replace: dto.Replace, ReplaceID: replaceID,
 		Key: m.Key, RequestHash: m.RequestHash, RequestID: m.RequestID, ClientIPHash: m.ClientIPHash,
 	})
 	if err != nil {

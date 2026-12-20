@@ -29,6 +29,8 @@ type CreateGrantInput struct {
 	AccountID    string
 	Tier         string
 	EndAt        *time.Time
+	Days         *int
+	ReplaceID    string
 	Reason       string
 	Replace      bool
 	Key          string
@@ -66,6 +68,22 @@ func mustJSON(value any) []byte {
 	return raw
 }
 
+// grantWindow resolves relative periods on the server before persistence. Check
+// the bound before converting to a duration, including for large JSON integers.
+func grantWindow(now time.Time, tier entdomain.Tier, days *int, end *time.Time) (*time.Time, error) {
+	if days != nil {
+		if tier != entdomain.TierPRO || end != nil || *days < 1 || *days > int(entdomain.MaxGrantDuration/(24*time.Hour)) {
+			return nil, domain.ErrInvalid
+		}
+		until := now.UTC().Add(time.Duration(*days) * 24 * time.Hour)
+		end = &until
+	}
+	if !entdomain.ValidEndAt(now, end) {
+		return nil, domain.ErrInvalid
+	}
+	return end, nil
+}
+
 // CreateGrant validates, optionally replaces and inserts one admin grant. The
 // account lock, old revoke, new insert and both audit rows share one
 // transaction (ENT-01/03/05).
@@ -81,7 +99,8 @@ func (s *Service) CreateGrant(ctx context.Context, session Session, in CreateGra
 		return CreateGrantResult{}, domain.ErrInvalid
 	}
 	now := s.now()
-	if !entdomain.ValidEndAt(now, in.EndAt) {
+	endAt, err := grantWindow(now, tier, in.Days, in.EndAt)
+	if err != nil || (in.ReplaceID != "" && (!in.Replace || !domain.ValidUUID(in.ReplaceID))) {
 		return CreateGrantResult{}, domain.ErrInvalid
 	}
 	m := Mutation{
@@ -115,6 +134,9 @@ func (s *Service) CreateGrant(ctx context.Context, session Session, in CreateGra
 				break
 			}
 		}
+		if in.ReplaceID != "" && (existing == nil || existing.ID != in.ReplaceID) {
+			return MutationResult{}, nil, domain.ErrConflict
+		}
 		var replaced *entdomain.Grant
 		if existing != nil {
 			if !in.Replace {
@@ -135,7 +157,7 @@ func (s *Service) CreateGrant(ctx context.Context, session Session, in CreateGra
 			return MutationResult{}, nil, domain.ErrUnavailable
 		}
 		grant, err := s.Grants.CreateTx(ctx, tx, entdomain.NewGrant{
-			ID: id, AccountID: in.AccountID, Tier: tier, EndAt: in.EndAt,
+			ID: id, AccountID: in.AccountID, Tier: tier, EndAt: endAt,
 			Reason: in.Reason, CreatedSessionID: session.ID, Now: now,
 		})
 		if err != nil {

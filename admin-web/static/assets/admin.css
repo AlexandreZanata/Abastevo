@@ -376,3 +376,185 @@
   white-space: normal;
   vertical-align: bottom;
 }
+
+/* The overview and account directory share the existing landing palette. */
+.admin-view .lp-title {
+  font-size: clamp(2rem, 3vw + 0.5rem, 3.125rem);
+  line-height: 1.08;
+}
+
+.admin-topbar .admin-nav a {
+  padding-inline: clamp(0.5rem, 0.8vw, 0.875rem);
+}
+
+.account-panel {
+  display: grid;
+  min-width: 0;
+  gap: 1.25rem;
+}
+
+.account-filters,
+.overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.account-directory .admin-list button {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.account-directory .admin-list button span {
+  color: var(--muted);
+  font: 400 0.9rem var(--font-sans);
+}
+
+.account-directory .admin-list button span + span,
+#grant-success {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.account-directory .admin-list {
+  max-height: 50rem;
+  overflow-y: auto;
+  padding-inline: 0.375rem;
+  margin-inline: -0.375rem;
+}
+
+#detail-panel:focus {
+  outline: none;
+  scroll-margin-top: 6rem;
+}
+
+.admin-view .admin-card,
+.overview-metrics > div {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--page);
+  padding: clamp(1rem, 1.9vw, 1.5rem);
+}
+
+.overview-metrics {
+  margin-block: 1.25rem;
+}
+
+.overview-metrics > div {
+  display: grid;
+  align-content: start;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+
+.overview-metrics > div:first-child {
+  color: var(--on-btn);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.overview-metrics dt {
+  font: 700 1rem var(--display);
+}
+
+.overview-metrics dt + dd {
+  font: 800 clamp(1.6rem, 3vw, 2.625rem)/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  margin-block: 0.625rem;
+}
+
+.overview-metrics dd + dd,
+.overview-bounds,
+#overview-updated,
+#overview-range {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.overview-heading,
+.overview-bounds,
+.overview-control,
+#overview-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+#overview-form {
+  align-items: end;
+}
+
+#overview-form > button {
+  margin: 0;
+  min-height: 52px;
+}
+
+.overview-control select {
+  color: var(--ink);
+  background: var(--page);
+  padding: 0.5rem;
+  border: 1px solid var(--line-interactive);
+  border-radius: 10px;
+  min-height: 44px;
+  font: inherit;
+}
+
+.overview-span {
+  grid-column: 1 / -1;
+}
+
+.overview-chart {
+  display: flex;
+  height: 9rem;
+  align-items: end;
+  justify-content: space-around;
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%);
+  overflow-x: auto;
+}
+
+.overview-chart progress {
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  background: transparent;
+  color: var(--accent);
+  border: none;
+  flex: 1 0 1px;
+  width: auto;
+  height: 100%;
+  max-width: 3rem;
+  margin-inline: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.overview-chart:not(:has(progress:nth-child(100))) { gap: 0.25rem; }
+.overview-chart progress::-webkit-progress-bar { background: transparent; }
+.overview-chart progress::-webkit-progress-value { background: var(--accent); }
+.overview-chart progress::-moz-progress-bar { background: var(--accent); }
+.overview-chart progress:hover { background: var(--tint-green); }
+.overview-chart .overview-missing { background: var(--surface); }
+
+.overview-table { max-height: 27rem; }
+.overview-table thead { position: sticky; top: 0; background: var(--surface); }
+#view-overview .admin-facts > div { grid-template-columns: 1fr auto; }
+#view-overview .admin-facts dd { text-align: end; font-variant-numeric: tabular-nums; }
+#view-overview .admin-card a { text-decoration: underline; }
+#view-overview .admin-grid { align-items: stretch; }
+.overview-ok { color: var(--accent); }
+.overview-warning { background: var(--tint-amber); color: var(--badge-text); padding-inline: 0.5rem; }
+
+@media (min-width: 52rem) {
+  .overview-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 35rem) {
+  .account-filters { grid-template-columns: 1fr; }
+  .admin-view .admin-actions > button { flex: auto; }
+  .overview-metrics { gap: 0.5rem; }
+  .overview-metrics > div { padding: 0.75rem; }
+  .account-directory .admin-list { max-height: 20rem; }
+}

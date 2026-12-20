@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Restricted VPS convenience wrapper. Never put a key in argv, the journal
+# or a local configuration file. Requires existing cluster operator access.
+set +x
+set -euo pipefail
+umask 077
+
+help_text() {
+    cat <<'USAGE'
+abastevo overview [days]        Daily site, Play, account, Pauta and API totals
+abastevo health                 Workload readiness, storage and service checks
+abastevo accounts [filters]     List accounts (--q, --access, --status, --limit, --cursor)
+abastevo account --account ID   Inspect one account
+abastevo grants [filters]       List entitlement grants
+abastevo grant --account ID --days N --reason TEXT [--replace GRANT_ID]
+abastevo revoke --grant ID --reason TEXT
+abastevo audit [filters]        Review operations
+abastevo affiliates [filters]   Referral ledger
+abastevo admin-help             Detailed options for authenticated commands
+abastevo play-sync [YYYYMM]     Import official Google Play overview
+abastevo play-import YYYYMM     Read one Play overview CSV from stdin
+abastevo pauta-queue            Unresolved Stripe link cases
+Administrative actions read the key from the hidden prompt or stdin.
+USAGE
+}
+
+cluster=(kubectl -n abastevo-temp)
+ops() { "${cluster[@]}" exec -i deployment/abastevo-temp-api -c api -- /ops "$@"; }
+
+cmd="${1:-help}"
+if (( $# > 0 )); then shift; fi
+case "$cmd" in
+    help|--help|-h) help_text; exit 0 ;;
+esac
+actor="${ANPFUEL_OPERATOR_ID:-$(id -un)}"
+case "$cmd" in
+    overview)
+        (( $# <= 1 )) || exit 2
+        ops overview show --operator "$actor" --days "${1:-30}" </dev/null
+        ;;
+    health)
+        "${cluster[@]}" get deploy abastevo-temp-api abastevo-temp-web
+        "${cluster[@]}" get pods -o custom-columns='NAME:.metadata.name,STATE:.status.phase,READY:.status.containerStatuses[*].ready,RESTARTS:.status.containerStatuses[*].restartCount'
+        df -h /var/lib
+        curl --silent --show-error --fail --max-time 8 --output /dev/null --write-out 'public readiness %{response_code}\n' https://api.abastevo.com.br/health/ready
+        ops overview show --operator "$actor" --days 1 </dev/null
+        ;;
+    admin-help) ops admin help </dev/null ;;
+    accounts|account|grants|grant|revoke|audit|affiliates|usage)
+        if [[ -t 0 ]]; then
+            IFS= read -rs -p 'Admin key: ' private_key
+            printf '\n' >&2
+            printf '%s\n' "$private_key" | ops admin "$cmd" "$@"
+            unset private_key
+        else
+            ops admin "$cmd" "$@"
+        fi
+        ;;
+    play-sync)
+        (( $# <= 1 )) || exit 2
+        bucket="$(cat /etc/abastevo/play-report-bucket)"
+        ops overview play-sync --operator "$actor" --bucket "$bucket" --month "${1:-$(date -u +%Y%m)}" </dev/null
+        ;;
+    play-import)
+        (( $# == 1 )) || exit 2
+        ops overview play-import --operator "$actor" --month "$1"
+        ;;
+    pauta-queue) ops pauta queue --operator "$actor" "$@" </dev/null ;;
+    *) help_text >&2; exit 2 ;;
+esac

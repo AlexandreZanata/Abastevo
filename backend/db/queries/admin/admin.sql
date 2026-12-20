@@ -128,3 +128,49 @@ WHERE id=sqlc.arg('session_id')::uuid AND revoked_at IS NULL
  AND created_at<=clock_timestamp() AND created_at>clock_timestamp()-interval '15 minutes'
  AND last_seen_at>clock_timestamp()-interval '30 minutes' AND expires_at>clock_timestamp()
 FOR UPDATE;
+
+-- name: ListAccounts :many
+WITH directory AS (
+    SELECT a.id, a.alias, a.display_name, a.status, a.created_at,
+           (a.status = 'active' AND EXISTS (
+               SELECT 1 FROM entitlement_grants g
+               WHERE g.account_id = a.id AND g.state = 'ACTIVE'
+                 AND g.policy_version = sqlc.arg('policy_version')::integer
+                 AND g.start_at <= statement_timestamp()
+                 AND (g.end_at IS NULL OR g.end_at > statement_timestamp())
+           ))::boolean AS granted,
+           (a.status = 'active' AND EXISTS (
+               SELECT 1 FROM subscription_purchases p
+               WHERE p.account_id = a.id
+                 AND NOT p.retired AND NOT p.refresh_required
+                 AND p.state IN ('ACTIVE', 'CANCELED', 'GRACE')
+                 AND isfinite(p.valid_until) AND p.valid_until > statement_timestamp()
+                 AND p.verified_at <= statement_timestamp()
+                 AND p.verified_at > statement_timestamp() - interval '15 minutes'
+           ))::boolean AS paid
+    FROM accounts a
+    WHERE (sqlc.arg('status')::text = '' OR a.status = sqlc.arg('status')::text)
+      AND (sqlc.narg('before_created')::timestamptz IS NULL OR
+           (a.created_at, a.id) < (sqlc.narg('before_created')::timestamptz, sqlc.narg('before_id')::uuid))
+      AND (sqlc.arg('query')::text = ''
+           OR a.id = sqlc.narg('id')::uuid
+           OR a.alias ILIKE sqlc.arg('prefix')::text ESCAPE '\'
+           OR a.display_name ILIKE sqlc.arg('prefix')::text ESCAPE '\'
+           OR a.id IN (SELECT ad.account_id FROM account_addresses ad
+                       WHERE ad.address_hash = sqlc.arg('address_hash')::text))
+)
+SELECT id, alias, display_name, status, created_at, granted, paid
+FROM directory
+WHERE sqlc.arg('access')::text = ''
+   OR (sqlc.arg('access')::text = 'paid' AND paid)
+   OR (sqlc.arg('access')::text = 'granted' AND granted)
+   OR (sqlc.arg('access')::text = 'none' AND NOT paid AND NOT granted)
+ORDER BY created_at DESC, id DESC
+LIMIT @row_limit;
+
+-- name: LockGrantOperator :one
+SELECT id FROM admin_sessions
+WHERE id = sqlc.arg('session_id')::uuid AND revoked_at IS NULL
+  AND created_at <= clock_timestamp() AND expires_at > clock_timestamp()
+  AND last_seen_at > clock_timestamp() - interval '30 minutes'
+FOR UPDATE;

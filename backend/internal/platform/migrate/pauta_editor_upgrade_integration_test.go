@@ -58,3 +58,7 @@ func pautaMigrationRecovery(t *testing.T, name, absent string) {
 		t.Fatal(v, e)
 	}
 }
+
+func TestOverviewMigrationRollbackAndRetry(t *testing.T) {
+	pautaMigrationRecovery(t, "000328_owner_overview.sql", "SELECT to_regclass('usage_play_installs') IS NULL AND to_regclass('accounts_created_id_idx') IS NULL")
+}

@@ -227,6 +227,26 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	usageRecorder := &usageapp.Recorder{Now: time.Now, OnError: func(error) {
 		logger.Warn(context.Background(), "usage.flush_failed", "usage counts kept for the next write")
 	}}
+	// SEC02-B: bill the proxy-observed forwarding address only from
+	// explicitly trusted immediate proxies (ANPFUEL_TRUSTED_PROXIES);
+	// validated at startup, empty trusts nothing (peer-only billing).
+	trustedProxies, err := identityhttp.ParseTrustedProxies(cfg.TrustedProxies)
+	if err != nil {
+		return err
+	}
+	regions, err := usageadapters.LoadRegions("/var/run/abastevo-regions/uf.gz")
+	if err != nil {
+		logger.Warn(context.Background(), "usage.regions_invalid", "regional attribution unavailable")
+	}
+	resolver := identityhttp.Resolver{TrustedProxies: trustedProxies}
+	traffic := usagehttp.Traffic{Recorder: usageRecorder, Region: func(r *http.Request) string {
+		ip, err := resolver.ClientIP(r)
+		if err != nil {
+			return "unknown"
+		}
+		return regions.Lookup(ip)
+	}}
+	router.Use(traffic.Measure)
 	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
 	organizationTelemetry, err := orgapi.Observe(metricsReg)
 	if err != nil {
@@ -257,6 +277,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	rawPool := pool.Underlying()
 	usageStore := usageadapters.Store{Pool: rawPool}
 	usageRecorder.Store = usageStore
+	router.Post("/v1/usage/web", traffic.Web)
 	jobQueue := platformjobs.NewQueue(rawPool)
 	scrapeCtx := func() (context.Context, context.CancelFunc) {
 		return context.WithTimeout(context.Background(), 2*time.Second)
@@ -476,13 +497,6 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	identityRegistrar := identityadapters.NewRegistrar(pool.Underlying())
 	identityRunner := identityadapters.NewRunner(pool.Underlying())
 	identityLimiter := identityadapters.NewLimiter(pool.Underlying(), identitydomain.DefaultQuotaPolicy())
-	// SEC02-B: bill the proxy-observed forwarding address only from
-	// explicitly trusted immediate proxies (ANPFUEL_TRUSTED_PROXIES);
-	// validated at startup, empty trusts nothing (peer-only billing).
-	trustedProxies, err := identityhttp.ParseTrustedProxies(cfg.TrustedProxies)
-	if err != nil {
-		return err
-	}
 	// SEC02-C: deliberate global ceilings, separate from per-client/key
 	// fairness; zero disables an operation (no global cap).
 	globalBreaker := identityhttp.NewGlobalBreaker(cfg.GlobalQuotaChallenge, cfg.GlobalQuotaRegister, cfg.GlobalQuotaWrite)
@@ -586,7 +600,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	accounthttp.Handler{
-		Service: accountService, Audience: "anpfuel-backend",
+		Created: traffic.AccountCreated, Service: accountService, Audience: "anpfuel-backend",
 		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
 	}.RegisterRoutes(router)
 	// Export files use the existing private bucket when configured; without it
@@ -1139,6 +1153,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			g.Use(adminSurface.AdminMiddleware()...)
 			pautaadmin.Admin{Guard: adminSurface, Enabled: cfg.Pauta.Affiliates}.RegisterRoutes(g)
 			usagehttp.AdminHandler{Service: &usageapp.Service{Store: usageStore, Now: time.Now}}.RegisterRoutes(g)
+			g.Get("/v1/admin/overview", usagehttp.Overview(usageapp.Dashboard{Store: usageStore, Now: time.Now, Schema: func(ctx context.Context) bool { return schemaChecker.Check(ctx, rawPool) == nil }}))
 			contributorAdmin.RegisterRoutes(g)
 			staffAdmin.RegisterRoutes(g)
 			if cfg.ForumEnabled {

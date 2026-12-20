@@ -28,7 +28,15 @@ func TestPlayInviteRequiresPublicPriceOrStationOnSharedSite(t *testing.T) {
 			if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out, Indexable: tc.indexable, SiteURL: tc.site, LandingURL: tc.landing}); err != nil {
 				t.Fatal(err)
 			}
-			checkPlayInvites(t, portalPages(t, out), tc.enabled)
+			pages := portalPages(t, out)
+			checkPlayInvites(t, pages, tc.enabled)
+			for path, body := range pages {
+				for _, asset := range []string{"/assets/navigation.20813bbe.css", "/assets/navigation.04319bdd.js"} {
+					if shared := tc.site == tc.landing; shared != strings.Contains(body, asset) {
+						t.Fatalf("unexpected navigation assets for %s", path)
+					}
+				}
+			}
 			if tc.enabled {
 				if _, err := Verify(out, VerifyOptions{SiteURL: site}); err != nil {
 					t.Fatal(err)

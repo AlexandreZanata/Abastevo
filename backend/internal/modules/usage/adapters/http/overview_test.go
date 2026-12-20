@@ -1,0 +1,265 @@
+package http
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	admin "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/domain"
+	"github.com/go-chi/chi/v5"
+)
+
+func overviewTime() time.Time { return time.Date(2026, 12, 19, 2, 59, 0, 0, time.UTC) }
+
+type overviewSource struct {
+	store
+	summaryError error
+}
+
+func (s overviewSource) Summary(context.Context, string, string) (application.Overview, map[string]int64, error) {
+	return application.Overview{Health: application.Health{Database: true}, Accounts: 3, LastPlay: "2026-12-17"}, map[string]int64{"2026-12-17": 0}, s.summaryError
+}
+
+func TestOverviewReportLimitsMethodsHeadersAndNoRawErrors(t *testing.T) {
+	for _, tt := range []struct {
+		method, query string
+		source        overviewSource
+		code, size    int
+	}{
+		{"GET", "", overviewSource{}, 200, 30}, {"GET", "?days=2", overviewSource{}, 200, 2},
+		{"GET", "?days=1", overviewSource{}, 200, 1}, {"GET", "?days=400", overviewSource{}, 200, 400},
+		{"POST", "", overviewSource{}, 405, 0},
+		{"GET", "?days=0", overviewSource{}, 400, 0}, {"GET", "?days=401", overviewSource{}, 400, 0},
+		{"GET", "?days=-1", overviewSource{}, 400, 0}, {"GET", "?days=", overviewSource{}, 400, 0},
+		{"GET", "?days=1.5", overviewSource{}, 400, 0}, {"GET", "?days=7&days=7", overviewSource{}, 400, 0},
+		{"GET", "?days=2", overviewSource{summaryError: errors.New("synthetic private database error")}, 503, 0},
+		{"GET", "?days=2", overviewSource{store: store{fail: errors.New("synthetic private count error")}}, 503, 0},
+	} {
+		r := chi.NewRouter()
+		r.Get("/v1/admin/overview", Overview(application.Dashboard{Store: tt.source, Now: overviewTime, Schema: func(context.Context) bool { return true }}))
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(tt.method, "/v1/admin/overview"+tt.query, nil))
+		if w.Code != tt.code || strings.Contains(w.Body.String(), "synthetic") {
+			t.Fatalf("%s %s: %d", tt.method, tt.query, w.Code)
+		}
+		if tt.code == 405 {
+			continue
+		}
+		if w.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") {
+			t.Fatalf("unsafe report headers: %v", w.Header())
+		}
+		if tt.code != 200 {
+			code := "usage.invalid"
+			if tt.code == 503 {
+				code = "usage.unavailable"
+			}
+			if !strings.Contains(w.Body.String(), code) {
+				t.Fatalf("wrong error body %s", w.Body)
+			}
+			continue
+		}
+		var v application.Overview
+		if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil || len(v.Days) != tt.size || v.Days[0].Day != "2026-12-18" || v.Accounts != 3 || !v.Health.Schema || !v.GeneratedAt.Equal(overviewTime()) {
+			t.Fatalf("%s bad report: %v", tt.query, err)
+		}
+		if !strings.Contains(w.Body.String(), `"play_installs":null`) || (tt.size > 1 && !strings.Contains(w.Body.String(), `"play_installs":0`)) {
+			t.Fatal("unknown and zero installs must remain distinct")
+		}
+	}
+}
+
+func TestOverviewBehindAdminFenceAndSession(t *testing.T) {
+	for _, tt := range []struct {
+		peer   string
+		status int
+	}{{"192.0.2.9", 401}, {"198.51.100.42", 404}} {
+		guard := admin.Handler{AllowedCIDRs: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, ClientIP: func(*http.Request) (string, error) { return tt.peer, nil }}
+		r := chi.NewRouter()
+		r.With(guard.AdminMiddleware()...).Get("/v1/admin/overview", Overview(application.Dashboard{Store: overviewSource{}, Now: overviewTime}))
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", "/v1/admin/overview", nil))
+		if w.Code != tt.status || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Robots-Tag") != "noindex, nofollow" || w.Header().Get("Referrer-Policy") != "no-referrer" || strings.Contains(w.Body.String(), "accounts_total") {
+			t.Fatalf("missing admin fence: %d %v %s", w.Code, w.Header(), w.Body)
+		}
+	}
+}
+
+type savedTraffic struct {
+	store
+	counts map[application.Key]int64
+}
+
+func (s *savedTraffic) Add(_ context.Context, counts map[application.Key]int64, _ string) error {
+	s.counts = counts
+	return nil
+}
+
+func testTraffic(region func(*http.Request) string) (Traffic, *savedTraffic) {
+	s := &savedTraffic{}
+	return Traffic{Recorder: &application.Recorder{Store: s, Now: overviewTime}, Region: region}, s
+}
+
+func (s *savedTraffic) verify(t *testing.T, traffic Traffic, steps map[domain.Step]int64) {
+	t.Helper()
+	if err := traffic.Recorder.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	want := map[application.Key]int64{}
+	for k, v := range steps {
+		want[application.Key{Day: "2026-12-18", Step: k}] = v
+	}
+	if !reflect.DeepEqual(s.counts, want) {
+		t.Fatalf("stored counts = %v, want %v", s.counts, want)
+	}
+}
+
+func TestTrafficWebStrictSameOriginBoundedPayloadsAndPrivacyOptOut(t *testing.T) {
+	const origin = "https://abastevo.com.br"
+	const visit = `{"event":"visit","page":"guide"}`
+	const click = `{"event":"play_click","page":"home"}`
+	lookups := 0
+	traffic, stored := testTraffic(func(*http.Request) string { lookups++; return "MT" })
+	r := chi.NewRouter()
+	r.Use(traffic.Measure)
+	r.Post("/v1/usage/web", traffic.Web)
+	for _, tt := range []struct {
+		body, origin, typ, query, extra string
+		code                            int
+	}{
+		{visit, origin, "application/json; charset=utf-8", "", "", 204},
+		{click, origin, "application/json", "", "", 204},
+		{visit, origin, "application/json", "", "DNT", 204},
+		{click, origin, "application/json", "", "Sec-GPC", 204},
+		{visit, origin, "application/json", "", "Sec-GPC", 204},
+		{visit, "", "application/json", "", "", 403},
+		{visit, origin + ".invalid", "application/json", "", "", 403},
+		{visit, origin, "application/json", "", "Origin", 403},
+		{visit, origin, "text/plain", "", "", 400},
+		{visit, origin, "bad type", "", "", 400},
+		{visit, origin, "application/json", "?user=synthetic", "", 400},
+		{visit + strings.Repeat(" ", 257), origin, "application/json", "", "", 400},
+		{visit + visit, origin, "application/json", "", "", 400},
+		{`{"event":"visit","page":"prices","url":"private"}`, origin, "application/json", "", "", 400},
+		{`{"event":"visit","page":"guide","PAGE":"home"}`, origin, "application/json", "", "", 400},
+		{`{"event":"purchase","page":"pauta"}`, origin, "application/json", "", "", 400},
+		{`{"event":"visit","page":"private"}`, origin, "application/json", "", "", 400},
+		{"null", origin, "application/json", "", "", 400},
+	} {
+		req := httptest.NewRequest("POST", "/v1/usage/web"+tt.query, strings.NewReader(tt.body))
+		if tt.origin != "" {
+			req.Header.Set("Origin", tt.origin)
+		}
+		req.Header.Set("Content-Type", tt.typ)
+		req.Header.Set("Cookie", "session=synthetic-test")
+		req.Header.Set("Referer", origin+"/private")
+		if tt.extra != "" {
+			req.Header.Add(tt.extra, "1")
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != tt.code || w.Body.Len() != 0 || w.Header().Get("Cache-Control") != "no-store" || len(w.Header().Values("Set-Cookie")) > 0 {
+			t.Errorf("web event %+v got %d %v %s", tt, w.Code, w.Header(), w.Body)
+		}
+	}
+	if lookups != 1 {
+		t.Fatalf("region looked up for refused event, opt-out or click: %d", lookups)
+	}
+	stored.verify(t, traffic, map[domain.Step]int64{"visit:guide": 1, "visits:MT": 1, "play_click:home": 1})
+}
+
+func TestTrafficMeasurePreservesResponsesAndExcludesAdminAndProviderCallbacks(t *testing.T) {
+	traffic, stored := testTraffic(func(r *http.Request) string {
+		if r.Header.Get("DNT") != "" || r.Header.Get("Sec-GPC") != "" {
+			t.Error("region lookup despite privacy signal")
+		}
+		if r.Method == "GET" {
+			return "private-city"
+		}
+		return "SP"
+	})
+	r := chi.NewRouter()
+	r.Use(traffic.Measure)
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		status := 200
+		switch r.URL.Query().Get("test") {
+		case "bad":
+			status = 400
+		case "failure":
+			status = 502
+		case "created":
+			status = 201
+		}
+		w.Header().Set("X-Result", "ok")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte("payload"))
+	}
+	for _, path := range []string{"/v1/pauta/checkout", "/v1/pauta/edition", "/v1/admin/overview", "/v1/pauta/webhook", "/v1/payments/stripe/webhook", "/v1/payments/asaas/webhook", "/v1/premium/ad-rewards/verify", "/v1/premium/provider-notifications", "/health/ready", "/metrics", "/v1/stations/{id}"} {
+		r.HandleFunc(path, handler)
+	}
+	for _, tt := range []struct {
+		method, path, privacy string
+		status                int
+	}{
+		{"POST", "/v1/pauta/checkout?test=created", "", 201},
+		{"POST", "/v1/pauta/checkout?test=bad", "", 400},
+		{"POST", "/v1/pauta/edition", "", 200},
+		{"POST", "/v1/pauta/edition?test=failure", "", 502},
+		{"GET", "/v1/pauta/edition", "", 200},
+		{"GET", "/v1/stations/private?test=failure", "", 502},
+		{"POST", "/v1/stations/private", "Sec-GPC", 200},
+		{"GET", "/v1/admin/overview?test=failure", "", 502},
+		{"POST", "/v1/pauta/webhook", "", 200},
+		{"POST", "/v1/payments/stripe/webhook", "", 200},
+		{"POST", "/v1/payments/asaas/webhook", "", 200},
+		{"POST", "/v1/premium/provider-notifications", "", 200},
+		{"GET", "/v1/premium/ad-rewards/verify", "", 200},
+		{"GET", "/health/ready?test=failure", "", 502},
+		{"GET", "/metrics", "", 200},
+	} {
+		req := httptest.NewRequest(tt.method, tt.path, nil)
+		if tt.privacy != "" {
+			req.Header.Set(tt.privacy, "1")
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != tt.status || w.Body.String() != "payload" || w.Header().Get("X-Result") != "ok" {
+			t.Fatalf("middleware changed %s", tt.path)
+		}
+	}
+	req := httptest.NewRequest("POST", "/v1/accounts", nil)
+	traffic.AccountCreated(req)
+	req.Header.Set("DNT", "1")
+	traffic.AccountCreated(req)
+	stored.verify(t, traffic, map[domain.Step]int64{"requests:SP": 4, "requests:unknown": 3, "errors_5xx": 2, "editions": 1, "checkouts": 1, "accounts:unknown": 1, "accounts:SP": 1})
+}
+
+func TestTrafficConcurrentVisitsKeepOnlyAggregates(t *testing.T) {
+	traffic, stored := testTraffic(nil)
+	r := chi.NewRouter()
+	r.Post("/v1/usage/web", traffic.Web)
+	var wg sync.WaitGroup
+	for range 64 {
+		wg.Go(func() {
+			req := httptest.NewRequest("POST", "/v1/usage/web", strings.NewReader(`{"event":"visit","page":"prices"}`))
+			req.Header.Set("Origin", "https://abastevo.com.br")
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != 204 {
+				t.Errorf("status = %d", w.Code)
+			}
+		})
+	}
+	wg.Wait()
+	stored.verify(t, traffic, map[domain.Step]int64{"visit:prices": 64, "visits:unknown": 64})
+}

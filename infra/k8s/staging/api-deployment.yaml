@@ -213,6 +213,11 @@
                 "mountPath": "${RST_TOOLS_MOUNT}",
                 "name": "rst-compatible-binaries",
                 "readOnly": true
+              },
+              {
+                "name": "regions",
+                "mountPath": "/var/run/abastevo-regions",
+                "readOnly": true
               }
             ],
             "startupProbe": {
@@ -366,6 +371,13 @@
               "type": "Directory"
             },
             "name": "landing-web"
+          },
+          {
+            "name": "regions",
+            "configMap": {
+              "name": "abastevo-regions",
+              "optional": true
+            }
           }
         ]
       }

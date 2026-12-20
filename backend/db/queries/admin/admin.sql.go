@@ -213,6 +213,108 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 	return err
 }
 
+const listAccounts = `-- name: ListAccounts :many
+WITH directory AS (
+    SELECT a.id, a.alias, a.display_name, a.status, a.created_at,
+           (a.status = 'active' AND EXISTS (
+               SELECT 1 FROM entitlement_grants g
+               WHERE g.account_id = a.id AND g.state = 'ACTIVE'
+                 AND g.policy_version = $3::integer
+                 AND g.start_at <= statement_timestamp()
+                 AND (g.end_at IS NULL OR g.end_at > statement_timestamp())
+           ))::boolean AS granted,
+           (a.status = 'active' AND EXISTS (
+               SELECT 1 FROM subscription_purchases p
+               WHERE p.account_id = a.id
+                 AND NOT p.retired AND NOT p.refresh_required
+                 AND p.state IN ('ACTIVE', 'CANCELED', 'GRACE')
+                 AND isfinite(p.valid_until) AND p.valid_until > statement_timestamp()
+                 AND p.verified_at <= statement_timestamp()
+                 AND p.verified_at > statement_timestamp() - interval '15 minutes'
+           ))::boolean AS paid
+    FROM accounts a
+    WHERE ($4::text = '' OR a.status = $4::text)
+      AND ($5::timestamptz IS NULL OR
+           (a.created_at, a.id) < ($5::timestamptz, $6::uuid))
+      AND ($7::text = ''
+           OR a.id = $8::uuid
+           OR a.alias ILIKE $9::text ESCAPE '\'
+           OR a.display_name ILIKE $9::text ESCAPE '\'
+           OR a.id IN (SELECT ad.account_id FROM account_addresses ad
+                       WHERE ad.address_hash = $10::text))
+)
+SELECT id, alias, display_name, status, created_at, granted, paid
+FROM directory
+WHERE $1::text = ''
+   OR ($1::text = 'paid' AND paid)
+   OR ($1::text = 'granted' AND granted)
+   OR ($1::text = 'none' AND NOT paid AND NOT granted)
+ORDER BY created_at DESC, id DESC
+LIMIT $2
+`
+
+type ListAccountsParams struct {
+	Access        string             `json:"access"`
+	RowLimit      int32              `json:"row_limit"`
+	PolicyVersion int32              `json:"policy_version"`
+	Status        string             `json:"status"`
+	BeforeCreated pgtype.Timestamptz `json:"before_created"`
+	BeforeID      pgtype.UUID        `json:"before_id"`
+	Query         string             `json:"query"`
+	ID            pgtype.UUID        `json:"id"`
+	Prefix        string             `json:"prefix"`
+	AddressHash   string             `json:"address_hash"`
+}
+
+type ListAccountsRow struct {
+	ID          pgtype.UUID        `json:"id"`
+	Alias       string             `json:"alias"`
+	DisplayName pgtype.Text        `json:"display_name"`
+	Status      string             `json:"status"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	Granted     bool               `json:"granted"`
+	Paid        bool               `json:"paid"`
+}
+
+func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listAccounts,
+		arg.Access,
+		arg.RowLimit,
+		arg.PolicyVersion,
+		arg.Status,
+		arg.BeforeCreated,
+		arg.BeforeID,
+		arg.Query,
+		arg.ID,
+		arg.Prefix,
+		arg.AddressHash,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAccountsRow
+	for rows.Next() {
+		var i ListAccountsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Alias,
+			&i.DisplayName,
+			&i.Status,
+			&i.CreatedAt,
+			&i.Granted,
+			&i.Paid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAuditEvents = `-- name: ListAuditEvents :many
 SELECT id, at, session_id, action, target_type, target_id, reason, before, after,
     request_id, client_ip_hash
@@ -305,6 +407,21 @@ FOR UPDATE
 
 func (q *Queries) LockFreshOperatorSession(ctx context.Context, sessionID pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, lockFreshOperatorSession, sessionID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockGrantOperator = `-- name: LockGrantOperator :one
+SELECT id FROM admin_sessions
+WHERE id = $1::uuid AND revoked_at IS NULL
+  AND created_at <= clock_timestamp() AND expires_at > clock_timestamp()
+  AND last_seen_at > clock_timestamp() - interval '30 minutes'
+FOR UPDATE
+`
+
+func (q *Queries) LockGrantOperator(ctx context.Context, sessionID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockGrantOperator, sessionID)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
