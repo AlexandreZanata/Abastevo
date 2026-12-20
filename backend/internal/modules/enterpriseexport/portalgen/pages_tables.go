@@ -196,3 +196,21 @@ func stationPlace(station enterpriseexport.Station) string {
 	}
 	return "localização não informada"
 }
+
+// City comparisons use only the current survey, in litres, on the same host.
+// Neither a route nor a consumption estimate can be inferred from this sample.
+func (g *generator) detourLink(rows []summaryRow, fuel string) *moduleLink {
+	if g.opts.LandingURL == "" || g.opts.LandingURL != g.siteURL || g.latest == nil {
+		return nil
+	}
+	for _, row := range rows {
+		if row.Code == fuel && row.Unit == "L" && row.HasMean && !row.Insufficient &&
+			row.Stations >= minMunicipality && row.Min > 0 && row.Min < row.Mean && row.Mean <= 30000 {
+			return &moduleLink{
+				Label: row.Fuel + ": simular se o desvio compensa com a média e o menor preço da pesquisa",
+				Href:  fmt.Sprintf("/ferramentas/encher-o-tanque/#desvio=%d,%d,%s", row.Mean, row.Min, g.latest.SurveyEnd),
+			}
+		}
+	}
+	return nil
+}

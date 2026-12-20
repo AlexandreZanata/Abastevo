@@ -408,3 +408,32 @@ test('localized tool page: strings travel as JSON data and inputs never leave th
     fs.rmSync(i18nOut, { recursive: true, force: true });
   }
 });
+
+test('detour uses the filled volume, includes the return, and fails closed on partial input', () => {
+  const base = { capacidade: '50', nivel: '0', preco: '6,77', consumo: '10', alternativo: '6,59', desvio: '8' };
+  const compare = patch => tools.runTool('encher-o-tanque', { ...base, ...patch });
+  assert.match(compare({}).lines.join(' '), /economia.*3,73/i);
+  assert.match(compare({ capacidade: '20' }).lines.join(' '), /1,67.*mais caro/);
+  assert.match(compare({ alternativo: '6,77', desvio: '0' }).lines.join(' '), /mesmo custo/i);
+  for (const patch of [{ desvio: '' }, { consumo: '' }, { alternativo: '' }, { consumo: '0' }, { desvio: '-1' }, { consumo: '0,0001' }, { alternativo: '6,0004' }]) {
+    assert.equal(compare(patch).ok, false);
+  }
+});
+
+test('detour link uses dated editable survey prices, never assumes route or consumption', () => {
+  const dom = fakeDom('encher-o-tanque');
+  tools.setupTools(dom.doc, '', '#desvio=6770,6590,2026-12-19');
+  assert.equal(dom.fields.preco.value, '6,770');
+  assert.equal(dom.fields.alternativo.value, '6,590');
+  assert.equal(dom.fields.consumo.value, '');
+  assert.equal(dom.fields.desvio.value, '');
+  assert.equal(dom.sampleDate.dateTime, '2026-12-19');
+  assert.equal(dom.sample.hidden, false);
+  dom.listeners.input({ target: dom.fields.alternativo });
+  assert.equal(dom.sample.hidden, true);
+  for (const fragment of ['#desvio=6770,6590,2026-02-30', '#desvio=6700,7000,2026-12-19', '#desvio=6000,0,2026-12-19']) {
+    const invalid = fakeDom('encher-o-tanque');
+    tools.setupTools(invalid.doc, '', fragment);
+    assert.equal(invalid.fields.preco.value, '');
+  }
+});
