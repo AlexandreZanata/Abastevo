@@ -427,6 +427,12 @@ final class FirstLaunchUITests: XCTestCase {
         let refresh = app.buttons[text("android.enterprise_tracking_policy_refresh")].firstMatch
         XCTAssertTrue(refresh.waitForExistence(timeout: 10))
         XCTAssertFalse(refresh.isEnabled, "A simulator fixture must not contact a real company")
+        page("tracking-privacy", tab: "profile", [hub, "android.enterprise_tracking_indicator_open",
+                                                  "enterprise.tracking.privacy"], in: app, parts: 2)
+        let retention = app.staticTexts[text("enterprise.tracking.retention.body")].firstMatch
+        for _ in 0..<3 where !retention.exists { app.swipeUp() }
+        XCTAssertTrue(retention.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons[text("android.enterprise_tracking_policy_refresh")].firstMatch.exists)
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
         let trip = [hub, "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
         page("trip", tab: "profile", trip, in: app, parts: 6)

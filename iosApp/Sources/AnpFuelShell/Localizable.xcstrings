@@ -133247,55 +133247,532 @@
         }
       }
     },
+    "enterprise.tracking.access": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who can see the data"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem pode ver os dados"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién puede ver los datos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer die Daten sehen kann"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui peut consulter les données"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データを閲覧できる人"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кому доступны данные"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "谁能查看数据"
+          }
+        }
+      }
+    },
+    "enterprise.tracking.access.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording stops when you stop tracking or end the trip. There is no company tracking in personal mode. Only authorized staff can view trips in their scope. Each access is logged."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A gravação para quando você interrompe o rastreamento ou encerra a viagem. A empresa não rastreia no modo pessoal. Só pessoas autorizadas podem ver as viagens sob sua responsabilidade. Cada acesso fica registrado."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación se detiene cuando paras el seguimiento o terminas el viaje. La empresa no rastrea en modo personal. Solo el personal autorizado puede ver los viajes a su cargo. Cada acceso queda registrado."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufzeichnung endet, wenn du die Ortung oder die Fahrt beendest. Im privaten Modus gibt es keine Firmenortung. Nur berechtigte Personen sehen die Fahrten ihres Bereichs. Jeder Zugriff wird protokolliert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement s’arrête dès que vous arrêtez le suivi ou terminez le trajet. Aucun suivi d’entreprise en mode personnel. Seules les personnes habilitées voient les trajets de leur périmètre. Chaque accès est enregistré."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録を停止するか走行を終了すると記録が止まります。個人モードでは会社の記録は行われません。権限のある担当者だけが担当範囲の走行を閲覧でき、閲覧履歴が残ります。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись прекращается при остановке отслеживания или завершении поездки. В личном режиме компания не ведёт отслеживание. Доступ к поездкам есть только у уполномоченных сотрудников в пределах их полномочий. Каждый просмотр регистрируется."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止跟踪或结束行程时，记录随即停止。个人模式下不会进行企业跟踪。只有获授权人员可以查看其负责的行程，每次访问均会记录。"
+          }
+        }
+      }
+    },
+    "enterprise.tracking.local": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the recording device"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No aparelho que fez a gravação"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En el dispositivo de grabación"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf dem aufzeichnenden Gerät"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur l’appareil qui enregistre"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録した端末"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На устройстве записи"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在记录行程的设备上"
+          }
+        }
+      }
+    },
+    "enterprise.tracking.local.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Positions are protected until sent. If you leave the company or it revokes the device, the local copy is removed when the app next connects to the server. A device that stays offline cannot be erased remotely. The company’s retention period still applies to data already received."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As posições ficam protegidas até o envio. Se você sair da empresa ou ela revogar o aparelho, a cópia local será apagada quando o app voltar a se conectar ao servidor. Sem conexão, não há exclusão remota. Os dados já recebidos pela empresa seguem o prazo dela."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las posiciones se protegen hasta el envío. Si dejas la empresa o esta revoca el dispositivo, se borra la copia local al volver a conectar la app con el servidor. Sin conexión no hay borrado remoto. El plazo de la empresa se aplica a los datos ya recibidos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Positionen bleiben bis zum Versand geschützt. Bei Austritt oder Gerätesperre löscht die App die lokale Kopie beim nächsten Serverkontakt. Offline ist keine Fernlöschung möglich. Für bereits empfangene Daten gilt weiterhin die Speicherfrist der Firma."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les positions restent protégées jusqu’à l’envoi. Si vous quittez l’entreprise ou si elle révoque l’appareil, la copie locale est effacée à la prochaine connexion de l’app au serveur. Aucun effacement à distance hors ligne. La durée prévue par l’entreprise reste applicable aux données reçues."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置情報は送信まで保護されます。退職や端末の承認取り消しの後、アプリが次にサーバーに接続した時に端末上のコピーを削除します。オフラインでは遠隔削除できません。受信済みのデータには会社の保存期間が適用されます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Координаты защищены до отправки. Если вы покинете компанию или она отзовёт доступ устройства, локальная копия удалится при следующем подключении к серверу. Без сети удалённое стирание невозможно. Срок хранения компании действует для уже полученных данных."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置信息在发送前会受到保护。如果你离开企业或企业撤销设备权限，应用下次连接服务器时会删除本地副本。设备离线时无法远程删除。已接收的数据仍按企业的保留期限处理。"
+          }
+        }
+      }
+    },
+    "enterprise.tracking.privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How company tracking works"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como funciona o rastreamento da empresa"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo funciona el seguimiento de la empresa"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So funktioniert die Firmenortung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment fonctionne le suivi de l’entreprise"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会社の位置情報記録の仕組み"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как работает отслеживание для компании"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "企业行程跟踪的工作方式"
+          }
+        }
+      }
+    },
+    "enterprise.tracking.retention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How long data is kept"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por quanto tempo os dados ficam guardados"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuánto tiempo se conservan los datos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicherdauer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durée de conservation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データの保存期間"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Срок хранения данных"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据保留时间"
+          }
+        }
+      }
+    },
+    "enterprise.tracking.retention.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The company keeps received positions for 90 days after a trip by default. It can set a period of 30 to 365 days. The summary stays with the trip."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A empresa guarda as posições recebidas por 90 dias após a viagem, por padrão. Ela pode definir um prazo de 30 a 365 dias. O resumo fica com a viagem."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La empresa guarda las posiciones recibidas durante 90 días tras el viaje de forma predeterminada. Puede elegir un plazo de 30 a 365 días. El resumen se conserva con el viaje."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Firma speichert empfangene Positionen standardmäßig bis 90 Tage nach der Fahrt. Sie kann 30 bis 365 Tage festlegen. Die Zusammenfassung bleibt bei der Fahrt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’entreprise conserve par défaut les positions reçues pendant 90 jours après le trajet. Elle peut choisir une durée de 30 à 365 jours. Le résumé reste associé au trajet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会社は受信した位置情報を走行後、標準で90日間保存します。保存期間は30〜365日に設定できます。概要は走行記録とともに残ります。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию компания хранит полученные координаты 90 дней после поездки. Она может установить срок от 30 до 365 дней. Сводка хранится вместе с поездкой."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "企业默认在行程结束后保留收到的位置信息 90 天，可设置为 30 至 365 天。摘要随行程记录保留。"
+          }
+        }
+      }
+    },
+    "enterprise.tracking.when": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What a tracked trip records"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dados de uma viagem rastreada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos de un viaje con seguimiento"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daten einer erfassten Fahrt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données d’un trajet suivi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録される走行データ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные отслеживаемой поездки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟踪行程记录的数据"
+          }
+        }
+      }
+    },
+    "enterprise.tracking.when.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On supported devices, only you can start tracking during a company trip. It records the phone’s position, accuracy, speed, direction and time, usually every 10 seconds in motion or every 2 minutes at rest. It also records the start, interruptions and end."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em aparelhos compatíveis, só você pode iniciar o rastreamento durante uma viagem da empresa. Ele registra posição do celular, precisão, velocidade, direção e horário, em geral a cada 10 segundos em movimento ou a cada 2 minutos parado. Também registra o início, as interrupções e o fim."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En dispositivos compatibles, solo tú puedes iniciar el seguimiento en un viaje de la empresa. Se registran la posición del teléfono, precisión, velocidad, dirección y hora, normalmente cada 10 segundos en movimiento o cada 2 minutos en reposo. También se guardan el inicio, las interrupciones y el fin."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf unterstützten Geräten kannst nur du die Ortung auf einer Firmenfahrt starten. Erfasst werden Position des Telefons, Genauigkeit, Geschwindigkeit, Richtung und Uhrzeit, meist alle 10 Sekunden in Bewegung und alle 2 Minuten im Stand. Beginn, Unterbrechungen und Ende werden ebenfalls erfasst."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur un appareil compatible, vous seul pouvez lancer le suivi pendant un trajet professionnel. Il enregistre la position du téléphone, la précision, la vitesse, la direction et l’heure, en général toutes les 10 secondes en mouvement ou toutes les 2 minutes à l’arrêt. Le début, les interruptions et la fin sont aussi enregistrés."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対応端末では、業務走行中に本人だけが記録を開始できます。スマートフォンの位置、精度、速度、方向、時刻を通常は走行中に10秒ごと、停止中に2分ごとに記録します。開始、中断、終了も記録します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На поддерживаемых устройствах только вы можете начать отслеживание служебной поездки. Положение телефона, точность, скорость, направление и время обычно записываются каждые 10 секунд в движении или каждые 2 минуты на стоянке. Начало, перерывы и окончание тоже фиксируются."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在支持的设备上，只有你可以在企业行程中启动跟踪。通常在移动时每 10 秒、静止时每 2 分钟记录一次手机的位置、精度、速度、方向和时间。也会记录开始、中断和结束时间。"
+          }
+        }
+      }
+    },
     "enterprise.tracking_off": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tracking is off on iOS. The app does not record your route or location during a trip."
+            "value": "Company tracking is off on iOS. Your personal routes are never shared with the company."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rastreamento desligado no iOS: o aplicativo não registra trajeto nem localização durante a viagem."
+            "value": "O rastreamento da empresa está desligado no iOS. Seus percursos pessoais não são enviados à empresa."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El seguimiento está desactivado en iOS. La app no registra la ruta ni la ubicación durante el viaje."
+            "value": "El seguimiento de la empresa está desactivado en iOS. Tus rutas personales no se envían a la empresa."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Ortung ist unter iOS deaktiviert. Die App zeichnet während der Fahrt weder Strecke noch Standort auf."
+            "value": "Die Firmenortung ist unter iOS deaktiviert. Persönliche Routen werden nicht an die Firma gesendet."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le suivi est désactivé sur iOS. L’app n’enregistre ni le trajet ni la localisation pendant le déplacement."
+            "value": "Le suivi de l’entreprise est désactivé sur iOS. Vos trajets personnels ne sont pas transmis à l’entreprise."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS では追跡が無効です。走行中の経路や位置情報は記録されません。"
+            "value": "iOSでは会社による位置情報の記録はオフです。個人の経路が会社に送信されることはありません。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отслеживание на iOS отключено. Приложение не записывает маршрут или местоположение во время поездки."
+            "value": "Отслеживание для компании отключено в iOS. Личные маршруты не передаются компании."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS 已关闭追踪。应用不会在行程中记录路线或位置。"
+            "value": "iOS 上已关闭企业行程跟踪。个人路线不会发送给企业。"
           }
         }
       }

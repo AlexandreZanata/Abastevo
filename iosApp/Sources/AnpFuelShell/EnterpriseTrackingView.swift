@@ -15,8 +15,10 @@ struct EnterpriseTrackingView: View {
             if scene == .active, enterprise.canShowTrackingPolicy(for: company) {
                 EnterpriseCompanyHeader(summary: company.summary)
                 PageSection(String(localized: "android.enterprise_tracking_title")) {
-                    Label(String(localized: "android.enterprise_tracking_mine_now_inactive"), systemImage: "location.slash")
-                        .font(.titleSmall)
+                    HStack(alignment: .firstTextBaseline) {
+                        Image(systemName: "location.slash").accessibilityHidden(true)
+                        Text(String(localized: "android.enterprise_tracking_mine_now_inactive")).font(.titleSmall)
+                    }
                     Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
                 }
                 PageSection(String(localized: "enterprise.tracking.policy")) {
@@ -35,6 +37,9 @@ struct EnterpriseTrackingView: View {
                     }
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(request != nil || !enterprise.canReadTrackingPolicy)
+                }
+                NavigationLink(String(localized: "enterprise.tracking.privacy")) {
+                    EnterpriseTrackingPrivacyView(enterprise: enterprise, company: company)
                 }
             } else {
                 Text(String(localized: "android.enterprise_trips_unavailable"))
@@ -74,5 +79,37 @@ struct EnterpriseTrackingView: View {
 
     private func localTime(_ milliseconds: Int64) -> String {
         Date(timeIntervalSince1970: Double(milliseconds) / 1_000).formatted(date: .abbreviated, time: .shortened)
+    }
+}
+
+/// The read-only explanation is available offline even before the first policy read.
+@MainActor
+private struct EnterpriseTrackingPrivacyView: View {
+    @ObservedObject var enterprise: EnterpriseCoordinator
+    let company: EnterpriseActiveCompany
+    @Environment(\.scenePhase) private var scene
+
+    var body: some View {
+        CardPage {
+            if scene == .active, enterprise.canShowTrackingPolicy(for: company) {
+                EnterpriseCompanyHeader(summary: company.summary)
+                Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
+                PageSection(String(localized: "enterprise.tracking.when")) {
+                    Text(String(localized: "enterprise.tracking.when.body"))
+                }
+                PageSection(String(localized: "enterprise.tracking.access")) {
+                    Text(String(localized: "enterprise.tracking.access.body"))
+                }
+                PageSection(String(localized: "enterprise.tracking.retention")) {
+                    Text(String(localized: "enterprise.tracking.retention.body"))
+                }
+                PageSection(String(localized: "enterprise.tracking.local")) {
+                    Text(String(localized: "enterprise.tracking.local.body"))
+                }
+            } else {
+                Text(String(localized: "android.enterprise_trips_unavailable"))
+            }
+        }
+        .pageTitle(String(localized: "enterprise.tracking.privacy"))
     }
 }

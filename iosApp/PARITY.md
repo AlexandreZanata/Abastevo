@@ -176,6 +176,10 @@ Encode the first synthetic position as the base and use integer deltas for subse
 
 Apply sampling-v1 to a company session only when the active trip, driver, visible indicator and permission still allow collection. Use the lesser precision of the session and current grant. Filter stale, mock, imprecise and impossible reports before moving the last accepted point. Retain the 5 s turn, 10 s moving, 30 s economy, 50 m slow and 120 s heartbeat rules. Distinguish a disabled provider, mock input and over 180 s of silence. Split pending runs at gaps and never interpolate. This pure buffer does not authorize device access, durable storage or transmission.
 
+### B-BR-EMP-549–551 / BUC-IOS-EMP-TRANSPARENCY — Driver information
+
+Keep current collection status separate from the organization's expectations. From My tracking, open an offline native page describing the supported recording devices, explicit activation and stop, personal separation, accuracy and timing, access, retention and offline revocation limits. Keep the same membership and scene checks on the detail page. The page never triggers a location prompt or a policy request. No history or activation is implied by a policy read.
+
 ## B-BR-IOS-EMP-TRIPS / BUC-IOS-EMP-TRIPS — Missions, trip transitions, fueling and return
 
 - The selected company's mission inbox uses `POST /v1/orgs/{org_id}/missions/mine/list` with the account cookie, origin and CSRF proof. The protected copy belongs to the verified employee, membership and enrollment and states its age and first-page limit. The driver answers through signed `trip.mission.respond` at the mission revision. The app starts a confirmed mission with the assigned asset or an eligible choice and the mission soft reference. Offline answers and trip state stay in the authenticated company partition.
