@@ -100,6 +100,7 @@ import (
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	orgaudit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	orgexportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
+	pautaadmin "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/pautaaffiliate/adapters/http"
 	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
@@ -555,6 +556,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		IDGen:           newUUID,
 	}
 	accountService.RequestBillingExit = billingExit.RequestAccountExit
+	if err := registerPauta(router, pool.Underlying(), cfg.Pauta, accountService); err != nil {
+		return err
+	}
 	// Sign in with Apple grant capture (P13-T05, App Store 5.1.1(v)):
 	// with revocation credentials configured, a native sign-in's
 	// authorization code is redeemed into a sealed refresh token that
@@ -1133,6 +1137,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 		router.Group(func(g chi.Router) {
 			g.Use(adminSurface.AdminMiddleware()...)
+			pautaadmin.Admin{Guard: adminSurface, Enabled: cfg.Pauta.Affiliates}.RegisterRoutes(g)
 			usagehttp.AdminHandler{Service: &usageapp.Service{Store: usageStore, Now: time.Now}}.RegisterRoutes(g)
 			contributorAdmin.RegisterRoutes(g)
 			staffAdmin.RegisterRoutes(g)

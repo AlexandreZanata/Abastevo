@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000322. Relations: 456 granted, 6 without access.
+-- Schema version: 000327. Relations: 469 granted, 6 without access.
 -- Sequences: 7. Explicit functions: 3.
 
 BEGIN;
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000322' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000322 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000327' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000327 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -447,6 +447,19 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_webhook_deliveries TO :"runtime
 GRANT SELECT ON TABLE public.org_webhook_endpoints TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_work_orders TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.organizations TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_affiliate_attributions TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_affiliate_credits TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_affiliate_reversals TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_affiliates TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_checkouts TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_contracts TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_intents TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_invoices TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_link_exceptions TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_paid_terms TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_reversals TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.pauta_selections TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_stripe_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.payment_attempts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.payment_billing_exit_sources TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.payment_billing_exits TO :"runtime_role";

@@ -12,6 +12,9 @@ import (
 
 func requestBodyLimit(cfg config.Config) func(*http.Request) int64 {
 	return func(r *http.Request) int64 {
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/pauta/webhook" {
+			return 1 << 20
+		}
 		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 		if r.Method == http.MethodPut && len(parts) == 4 && parts[0] == "v1" && parts[1] == "uploads" && parts[3] == "bytes" {
 			return evidencedomain.MaxUploadBytes + 1

@@ -249,6 +249,7 @@ type Config struct {
 	// RewardedAds holds the AdMob rewarded ad unit and reward rule
 	// (B-BR-ADS-11); every value is public.
 	RewardedAds RewardedAdsConfig
+	Pauta       PautaConfig
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
 	Push PushConfig
@@ -706,6 +707,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.Payments = loadPayments(getenv, cfg.Env)
 	cfg.StoreBilling = loadStoreBilling(getenv)
 	cfg.RewardedAds = loadRewardedAds(getenv)
+	cfg.Pauta, err = loadPauta(getenv)
+	if err != nil {
+		return Config{}, err
+	}
 	cfg.Push = loadPush(getenv)
 	adminHashes, adminOrigin, adminCIDRs, err := loadAdmin(getenv)
 	if err != nil {

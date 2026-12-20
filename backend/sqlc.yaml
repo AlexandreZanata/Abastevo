@@ -1195,3 +1195,41 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/pautabilling
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000323_pauta_billing.sql
+      - db/migrations/000326_pauta_link_exceptions.sql
+    gen:
+      go:
+        package: pautabilling
+        out: db/queries/pautabilling
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/pautaaffiliate
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000323_pauta_billing.sql
+      - db/migrations/000324_pauta_affiliates.sql
+    gen:
+      go:
+        package: pautaaffiliate
+        out: db/queries/pautaaffiliate
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/pauta
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000325_pauta_editor.sql
+    gen:
+      go:
+        package: pauta
+        out: db/queries/pauta
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true

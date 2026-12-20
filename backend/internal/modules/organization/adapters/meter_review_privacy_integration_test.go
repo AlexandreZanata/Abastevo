@@ -47,6 +47,8 @@ func TestMeterReviewPersonalErasurePreservesHeldEvidenceAndAllowsRealReviewer(t 
 	// The caller and the SECURITY DEFINER owner are both ordinary NOBYPASSRLS
 	// roles; the new history tables are deliberately absent from erasure grants.
 	for _, grant := range []string{
+		"GRANT SELECT ON pauta_checkouts,pauta_contracts TO ",
+		"GRANT SELECT,DELETE ON pauta_selections TO ",
 		"GRANT SELECT,INSERT,UPDATE ON cloud_state,driver_earning_owner_state TO ",
 		"GRANT SELECT,INSERT ON cloud_erased_ids,cloud_device_revocations,subscription_retired_tokens,account_provider_revocations TO ",
 		"GRANT SELECT,UPDATE ON cloud_records,cloud_changes,cloud_devices,entitlement_grants,contributor_github_links,staff_assignments,subscription_purchases,subscription_operations,subscription_verification_slots,community_driver_photos TO ",
