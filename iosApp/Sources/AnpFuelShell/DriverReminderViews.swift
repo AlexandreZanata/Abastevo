@@ -36,8 +36,10 @@ struct ReminderControls: View {
             NavigationStack {
                 Form {
                     Toggle(String(localized: "android.reminder_monthly"), isOn: $monthly)
+                        .accessibilityIdentifier("reminders.monthly")
                     Section {
-                        Toggle(String(localized: "android.reminder_compare"), isOn: $compare)
+                            Toggle(String(localized: "android.reminder_compare"), isOn: $compare)
+                        .accessibilityIdentifier("reminders.compare")
                         if compare {
                             ReminderInput(label: String(localized: "android.reminder_ethanol"), amount: $ethanol)
                             ReminderInput(label: String(localized: "android.reminder_gasoline"), amount: $gasoline)

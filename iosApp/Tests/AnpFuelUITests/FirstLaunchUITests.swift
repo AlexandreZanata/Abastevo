@@ -21,6 +21,54 @@ final class FirstLaunchUITests: XCTestCase {
         try walk(language: "en", dark: true, textSize: "UICTContentSizeCategoryAccessibilityL")
     }
 
+    @MainActor
+    func testDriverCostAndReminderOptIn() throws {
+        let app = try launch(language: "pt-BR", prefix: "motorista", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData"])
+        let open = app.buttons[text("android.detour_short")].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        reach(open, in: app)
+        open.tap()
+        XCTAssertTrue(app.textFields["detour.near"].waitForExistence(timeout: 10))
+        let efficiency = app.textFields["detour.efficiency"]
+        reach(efficiency, in: app)
+        efficiency.tap()
+        efficiency.typeText("10")
+        let distance = app.textFields["detour.distance"]
+        reach(distance, in: app)
+        distance.tap()
+        distance.typeText("8")
+        // The synthetic regular gasoline week has a 6.32 mean and a 6.19 low.
+        // 50 L saves 6.50. The additional 0.8 L costs 4.95.
+        let result = app.descendants(matching: .any).matching(identifier: "detour.result").firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        reach(result, in: app)
+        XCTAssertTrue(result.label.contains("1,55"), result.label)
+        capture(app, "detour-net")
+        app.buttons["detour.close"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        page("driver-inbox", tab: "explore", ["android.notifications_screen_title"], in: app)
+        let reminders = app.buttons[text("android.reminder_title")].firstMatch
+        reach(reminders, in: app)
+        reminders.tap()
+        let monthly = app.switches["reminders.monthly"].firstMatch
+        XCTAssertTrue(monthly.waitForExistence(timeout: 10))
+        XCTAssertEqual(monthly.value as? String, "0")
+        let compare = app.switches["reminders.compare"].firstMatch
+        XCTAssertEqual(compare.value as? String, "0")
+        compare.tap()
+        let save = app.buttons[text("android.reminder_save")].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertFalse(save.isEnabled)
+        capture(app, "reminders-no-consent")
+        compare.tap()
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(reminders.waitForExistence(timeout: 10))
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
+    }
+
     /// Every main screen with an invented survey, stations and prices, to compare with the Android captures.
     @MainActor
     func testMainScreensWithPricesForVisualReview() throws {
