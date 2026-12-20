@@ -27,13 +27,13 @@ Run the app build and XCTest on macOS with Xcode 26.4.1 and an iOS 26.4.1 simula
 ```sh
 cd iosApp
 xcodebuild test -project AnpFuel.xcodeproj -scheme AnpFuel \
-  -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
   CODE_SIGNING_ALLOWED=NO
 ```
 
 The [iOS workflow](../.github/workflows/ios.yml) runs these checks for ready pull requests targeting `main` and pushes to `main` that affect iOS inputs. The project takes the Android municipality catalog and shared fixtures from their repository paths.
 
-`AnpFuelUITests` opens the app in Portuguese and in English with accessibility text and the dark theme, then visits the first run, the four tabs and a few inner screens. CI keeps those screens for seven days in the `ios-screens` artifact of the iOS run. Look at them when a change affects a view.
+`AnpFuelUITests` opens the app in Portuguese and in English with accessibility text and the dark theme, then visits the first run, the four tabs and a few inner screens. It also checks refusal and review in all eight languages, reading both Portuguese editions offline and rotating the price screen on iPad. CI keeps those screens for seven days in the `ios-screens` artifact of the iOS run. Look at them when a change affects a view.
 
 ## Running on a simulator or device
 

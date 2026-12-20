@@ -576,3 +576,7 @@ Follow [rewarded ads](../docs/product/payments/rewarded-ads.md) and the [Android
 ### B-BR-ADS-02–11 / BUC-ADS-01–04 — Optional iOS playback
 
 In an ad-enabled build only, read the owner's offer with fresh session proof after a successful Premium status check on the Premium sheet. Require the exact public iOS unit in the offer. A separate, explicit tap requests one signed ticket. Ask for consent before initializing the ad provider. Give the provider the ticket ID only. Neither watching nor closing an ad grants anything. Poll only a completed ad for the matching owner's server receipt, up to ten times two seconds apart, then refresh Premium. Reuse a ticket only for an unplayed ad while the server still reports it open with more than five minutes left. Serialize taps and drop responses on sign-out, family, origin or account changes. Keep the default archive free of the ads SDK. Verify real payment, consent, tracking disclosures and production unit setup separately.
+
+### BUC-IOS-TERMS / BUC-IOS-WIDTH — Apple device checks
+
+Launch all eight localizations with empty app storage before requesting permissions. Verify the localized title, refuse, check that onboarding remains closed, and review again with acceptance still disabled. Retain the initial screen for each language. On a full-width iPad, return from the price history and rotate to landscape. The tank, savings and survey week must remain reachable, with the two cards still separated. Keep the original portrait captures for the listing.

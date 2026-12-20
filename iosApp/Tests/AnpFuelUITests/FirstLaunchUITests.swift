@@ -21,6 +21,32 @@ final class FirstLaunchUITests: XCTestCase {
         try walk(language: "en", dark: true, textSize: "UICTContentSizeCategoryAccessibilityL")
     }
 
+    /// Refusal must be available before sign-in in every Android language.
+    @MainActor
+    func testEveryLanguageCanDeclineAndReviewWithoutAccepting() throws {
+        for language in ["pt-BR", "en", "es", "fr", "de", "ja", "ru", "zh-Hans"] {
+            let app = try launch(language: language, prefix: "consent-\(language)", textSize: "UICTContentSizeCategoryL",
+                                 extra: ["-AbastevoInterfaceTestFirstRun"])
+            let title = app.staticTexts[text("android.terms_gate_title")].firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 25), language)
+            let accept = app.buttons[text("android.terms_gate_accept")].firstMatch
+            let decline = app.buttons[text("terms.decline")].firstMatch
+            capture(app, "initial")
+            reach(decline, in: app)
+            XCTAssertFalse(accept.isEnabled, language)
+            decline.tap()
+            let review = app.buttons[text("terms.review_again")].firstMatch
+            XCTAssertTrue(review.waitForExistence(timeout: 10), language)
+            XCTAssertFalse(accept.exists, language)
+            XCTAssertFalse(app.buttons[text("android.onboarding_view_prices")].firstMatch.exists, language)
+            reach(review, in: app)
+            review.tap()
+            XCTAssertTrue(accept.waitForExistence(timeout: 10), language)
+            XCTAssertFalse(accept.isEnabled, language)
+            app.terminate()
+        }
+    }
+
     /// Candidate listing images, made from the real application with a synthetic survey.
     @MainActor
     func testStoreDeviceScreens() throws {
@@ -52,6 +78,17 @@ final class FirstLaunchUITests: XCTestCase {
         back(in: app)
         visit("android.nav_history", name: "chart", in: app) {
             listingImage("03-history")
+        }
+        if app.frame.width >= 760 {
+            defer { XCUIDevice.shared.orientation = .portrait }
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertGreaterThan(app.frame.width, app.frame.height)
+            reach(vehicle, in: app)
+            reach(savings, in: app)
+            XCTAssertTrue(vehicle.isHittable)
+            XCTAssertLessThanOrEqual(vehicle.frame.maxX, savings.frame.minX)
+            XCTAssertTrue(app.buttons["explore.surveyWeek"].firstMatch.isHittable)
+            capture(app, "landscape")
         }
         XCTAssertEqual(app.state, .runningForeground)
     }
