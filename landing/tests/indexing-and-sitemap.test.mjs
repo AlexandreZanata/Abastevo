@@ -12,6 +12,43 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const root = path.resolve(__dirname, '..');
 
+test('published sitemap pages have a single heading, mobile viewport and matching previews in every language', () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-published-search-'));
+  const origin = 'https://abastevo.com.br';
+  try {
+    buildSite({
+      projectRoot: root,
+      outDir: out,
+      canonicalOrigin: origin,
+      storeState: 'published',
+      storeUrl: 'https://play.google.com/store/apps/details?id=com.abastevo',
+    });
+    const xml = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
+    const languages = new Set();
+    for (const [, url] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+      const { origin: host, pathname } = new URL(url);
+      assert.equal(host, origin);
+      const html = fs.readFileSync(path.join(out, pathname, 'index.html'), 'utf8');
+      const language = pathname.match(/^\/(en|es)\//)?.[1] ?? 'pt-BR';
+      languages.add(language);
+      assert.ok(html.includes('<html lang="' + language + '">'), pathname);
+      assert.equal(html.match(/<h1\b/gi)?.length, 1, pathname);
+      assert.match(html, /<meta name="viewport" content="width=device-width\b/, pathname);
+      const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1];
+      assert.ok(description, pathname);
+      for (const field of ['property="og:description"', 'name="twitter:description"']) {
+        assert.ok(html.includes(field + ' content="' + description + '"'), pathname + ' ' + field);
+      }
+      const fonts = [...html.matchAll(/rel="preload" as="font" type="font\/woff2" href="([^"]+)" crossorigin/g)];
+      assert.equal(new Set(fonts.map(([, href]) => href)).size, 2, pathname);
+      for (const [, href] of fonts) assert.ok(fs.existsSync(path.join(out, href)), pathname + ' ' + href);
+    }
+    assert.deepEqual([...languages].sort(), ['en', 'es', 'pt-BR']);
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test('sitemap: valid XML, required indexable URLs present, no 404 and content-dated lastmod', () => {
   const tmpOut = path.join(root, '.test-sitemap-' + Math.random().toString(36).slice(2, 8));
   try {
