@@ -60,3 +60,43 @@ class Provisioning(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "scope mismatch"):
                 pauta.provision(self.root, "live", "expected", True)
         self.assertFalse(list(self.root.iterdir()))
+
+    def test_fixed_offer_rejects_portal_or_link_drift_without_writes(self):
+        shared = dict(metadata=dict(app="abastevo", abastevo_billing_scope="pauta"),
+                      active=True, livemode=True)
+        price = dict(shared, product="product", id="price", currency="brl", unit_amount=4990,
+                     recurring=dict(interval="month", interval_count=1, usage_type="licensed"))
+        features = {k: {"enabled": flag} for k, flag in {
+            "payment_method_update": True, "invoice_history": True,
+            "subscription_update": False, "subscription_pause": False, "customer_update": False,
+        }.items()}
+        features["subscription_cancel"] = dict(enabled=True, mode="at_period_end", proration_behavior="none")
+        portal = dict(shared, login_page=dict(url="login", enabled=True), features=features)
+        link = dict(shared, id="link", url="checkout", allow_promotion_codes=False, payment_method_types=["card"],
+                    subscription_data=dict(metadata=shared["metadata"]), automatic_tax=dict(enabled=False),
+                    payment_method_collection="always", after_completion=dict(
+                        redirect=dict(url=pauta.SITE + "/pauta/?pagamento=sucesso")))
+        item = dict(quantity=1, price=price)
+        state = dict(account="expected", product=dict(id="product"), price=dict(id="price"),
+                     portal=dict(id="portal", url="login"), link=dict(id="link", url="checkout"))
+        (self.root / "pauta-live.json").write_text(json.dumps(state))
+
+        def read(profile=features, checkout=link, line=item):
+            responses = [self.account, dict(shared, id="product"), price, dict(portal, features=profile),
+                         checkout, dict(has_more=False, data=[line])]
+            with patch.object(pauta, "cli", side_effect=responses) as provider, redirect_stdout(io.StringIO()):
+                try:
+                    pauta.provision(self.root, "live", "expected", False)
+                finally:
+                    self.assertTrue(all(call.args[0] == "get" for call in provider.call_args_list))
+
+        read()
+        for name in ("payment_method_update", "invoice_history", "subscription_pause", "customer_update"):
+            with self.assertRaisesRegex(SystemExit, "Unexpected portal"):
+                read(profile=features | {name: dict(enabled=not features[name]["enabled"])})
+        for drift in (dict(subscription_data=dict(metadata=shared["metadata"], trial_period_days=7)),
+                      dict(automatic_tax=dict(enabled=True)), dict(optional_items=[{}])):
+            with self.assertRaisesRegex(SystemExit, "Unexpected payment link"):
+                read(checkout=link | drift)
+        with self.assertRaisesRegex(SystemExit, "Unexpected payment link"):
+            read(line=item | dict(adjustable_quantity=dict(enabled=True)))

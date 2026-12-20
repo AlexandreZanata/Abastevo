@@ -93,6 +93,7 @@ def provision(root, mode, account_id, webhook):
     })
     if not (product["active"] and price["active"] and price["product"] == product["id"]
             and price["unit_amount"] == 4990 and price["currency"] == "brl"
+            and price["recurring"]["usage_type"] == "licensed"
             and price["recurring"]["interval"] == "month" and price["recurring"]["interval_count"] == 1):
         raise SystemExit("Unexpected price")
     portal = ensure("portal", "billing_portal/configurations", {
@@ -109,9 +110,13 @@ def provision(root, mode, account_id, webhook):
         "features[subscription_update][enabled]": "false",
         "login_page[enabled]": "true",
     })
-    cancellation = portal["features"]["subscription_cancel"]
+    features = portal["features"]
+    cancellation = features["subscription_cancel"]
     if not (portal["active"] and cancellation["enabled"] and cancellation["mode"] == "at_period_end"
-            and portal["login_page"]["enabled"] and not portal["features"]["subscription_update"]["enabled"]
+            and cancellation["proration_behavior"] == "none"
+            and features["invoice_history"]["enabled"] and features["payment_method_update"]["enabled"]
+            and not features["customer_update"]["enabled"] and not features.get("subscription_pause", {}).get("enabled")
+            and portal["login_page"]["enabled"] and not features["subscription_update"]["enabled"]
             and portal["login_page"]["url"] == state["portal"]["url"]):
         raise SystemExit("Unexpected portal configuration")
     link = ensure("link", "payment_links", {
@@ -125,8 +130,11 @@ def provision(root, mode, account_id, webhook):
     })
     items = cli("get", "/v1/payment_links/" + link["id"] + "/line_items", *flags)
     if not (link["active"] and not link["allow_promotion_codes"] and link["payment_method_types"] == ["card"]
+            and link["payment_method_collection"] == "always" and not link["automatic_tax"]["enabled"]
+            and not link["subscription_data"].get("trial_period_days") and not link.get("optional_items")
             and link["url"] == state["link"]["url"] and not items["has_more"] and len(items["data"]) == 1
             and items["data"][0]["quantity"] == 1 and items["data"][0]["price"]["id"] == price["id"]
+            and not (items["data"][0].get("adjustable_quantity") or {}).get("enabled")
             and link["after_completion"]["redirect"]["url"] == SITE + "/pauta/?pagamento=sucesso"
             and link["subscription_data"]["metadata"].get("app") == "abastevo"
             and link["subscription_data"]["metadata"].get("abastevo_billing_scope") == "pauta"):
