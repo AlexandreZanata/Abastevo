@@ -366,8 +366,11 @@ enum EvText {
     }
 
     static func duration(_ seconds: Int64) -> String {
-        let minutes = max(1, (seconds + 59) / 60)
-        return Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+        let minutes = max(1, seconds / 60 + (seconds % 60 == 0 ? 0 : 1))
+        if minutes < 60 {
+            return String(localized: "android.map_route_minutes", defaultValue: "\(minutes) min")
+        }
+        return String(localized: "android.map_route_hours_minutes", defaultValue: "\(minutes / 60) h \(minutes % 60) min")
     }
 
     static func issue(_ code: EvIssueCode) -> String {
@@ -392,7 +395,19 @@ enum EvText {
         case .invalidTargetSoc: return String(localized: "android.ev_invalid_target")
         case .invalidRoute: return String(localized: "ev.trip.invalid_route")
         case .energyUnknown: return String(localized: "ev.trip.energy_unknown")
-        default: return code.rawValue
+        case .invalidLimits, .invalidFailure: return String(localized: "android.ev_status_invalid")
+        case .duplicateCandidate: return String(localized: "ev.trip.excluded")
+        case .incompatibleConnector: return String(localized: "android.ev_incompatible")
+        case .missingMaps, .routeTimeout, .routeNotReady: return String(localized: "ev.trip.no_route")
+        case .routeCancelled: return String(localized: "android.ev_status_cancelled")
+        case .accessPrivate: return String(localized: "android.ev_access_private")
+        case .hoursClosed: return String(localized: "android.ev_hours_closed")
+        case .reportDateUnknown: return String(localized: "android.ev_report_unknown")
+        case .chargeTargetAlreadyMet: return String(localized: "ev.trip.reached_target")
+        case .alternativeSameSite: return String(localized: "android.ev_alt_same_site")
+        case .alternativeUnreachable: return String(localized: "android.ev_alt_unreachable")
+        case .alternativeUnknownRoad: return String(localized: "android.ev_no_alternative")
+        case .incomplete: return String(localized: "android.ev_status_budget")
         }
     }
 
@@ -429,9 +444,26 @@ public struct EvTripPlannerSheetView: View {
     }
 }
 
+struct EvDriveRoute: Equatable {
+    let origin: EvRoutePoint
+    let waypoints: [EvRoutePoint]
+    let destination: EvRoutePoint
+    let roads: NavigationRoadChoices
+}
+
+#if DEBUG && targetEnvironment(simulator)
+/// Predetermined short road for the UI fixture. No MapKit requests or actual device position.
+private struct InterfaceDriveRoads: EvRoadRouter {
+    func leg(points: [EvRoutePoint]) async -> EvRoadLeg {
+        .ready(distanceMeters: 650, durationSeconds: 185, warnings: false, geometry: points)
+    }
+}
+#endif
+
 struct EvPlannerContent: View {
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var ev: EvCatalogModel
+    var preview: EvDriveRoute? = nil
 
     @AppStorage("ev-planner-connector") private var connectorRaw = ChargingConnector.ccs2.rawValue
     @AppStorage("ev-planner-soc") private var socText = "30"
@@ -444,7 +476,9 @@ struct EvPlannerContent: View {
     @State private var destinationText = ""
     @State private var originText = ""
     @State private var useCurrentLocation = true
-    @State private var isPlanning = false
+    @State private var requestID: UUID?
+    @State private var original: EvDriveRoute?
+    @State private var alreadySaved = false
     @State private var plan: EvTripPlan?
     @State private var lastInput: EvTripInput?
     @State private var message: String?
@@ -461,67 +495,15 @@ struct EvPlannerContent: View {
 
     var body: some View {
         CardPage {
-            PageSection(String(localized: "android.enterprise_assets_kind_vehicle")) {
-                if electricVehicles.isEmpty {
-                    FormField(String(localized: "ev.trip.battery_kwh"), text: $manualBatteryText)
-                        .decimalKeyboard()
-                    Text(String(localized: "ev.trip.register_vehicle"))
-                        .font(.bodySmall)
-                        .foregroundStyle(.secondary)
-                } else {
-                    CardPicker(String(localized: "android.enterprise_assets_kind_vehicle"), selection: $vehicleId) {
-                        ForEach(electricVehicles) { vehicle in
-                            Text(vehicle.name).tag(vehicle.id)
-                        }
-                    }
-                    if let vehicle = selectedVehicle {
-                        Text(String(localized: "ev.trip.battery_value", defaultValue: "Usable battery: \(EvText.energy(vehicle.batteryCapacityWh))"))
-                            .font(.bodySmall)
-                        if vehicle.propulsion == .plugInHybrid {
-                            FormField(String(localized: "android.ev_phev_share"), text: $phevShareText)
-                                .decimalKeyboard()
-                        }
-                    }
-                }
-                CardPicker(String(localized: "ev.trip.connector"), selection: $connectorRaw) {
-                    ForEach(ChargingConnector.vehicleChoices) { connector in
-                        Text(connector.label).tag(connector.rawValue)
-                    }
-                }
-            }
+            vehicleSection()
             PageSection(String(localized: "ev.trip.energy")) {
                 FormField(String(localized: "android.ev_soc"), text: $socText).decimalKeyboard()
+                    .accessibilityIdentifier("ev.soc")
                 FormField(String(localized: "android.ev_reserve"), text: $reserveText).decimalKeyboard()
                 FormField(String(localized: "android.ev_target"), text: $targetText).decimalKeyboard()
                 FormField(String(localized: "android.ev_consumption"), text: $consumptionText).decimalKeyboard()
             }
-            PageSection(String(localized: "ev.trip.route")) {
-                Toggle(String(localized: "ev.trip.from_current"), isOn: $useCurrentLocation)
-                if !useCurrentLocation {
-                    FormField(String(localized: "ev.trip.origin"), text: $originText)
-                }
-                FormField(String(localized: "ev.trip.destination"), text: $destinationText)
-                if isPlanning {
-                    HStack {
-                        ProgressView()
-                        Text(String(localized: "ev.trip.calculating"))
-                        Spacer()
-                        Button(String(localized: "android.ev_cancel")) { planTask?.cancel() }
-                    }
-                } else {
-                    Button(String(localized: "android.ev_plan")) { startPlan(failures: []) }
-                        .buttonStyle(.abastevoWideFilled)
-                        .disabled(destinationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                if ev.snapshot == nil {
-                    Text(String(localized: "ev.trip.download_catalog"))
-                        .font(.bodySmall)
-                        .foregroundStyle(.secondary)
-                }
-                if let message {
-                    Text(message).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
-                }
-            }
+            routeSection()
             if let plan {
                 planSections(plan)
             }
@@ -533,14 +515,170 @@ struct EvPlannerContent: View {
             ev.loadIfNeeded()
             if vehicleId.isEmpty { vehicleId = electricVehicles.first?.id ?? "" }
         }
-        .onDisappear { planTask?.cancel() }
+        .onChange(of: [vehicleId, manualBatteryText, connectorRaw, socText, reserveText, targetText,
+                       consumptionText, phevShareText, originText, destinationText]) { _, _ in invalidate() }
+        .onChange(of: useCurrentLocation) { _, _ in invalidate() }
+        .onChange(of: selectedVehicle) { _, _ in invalidate() }
+        .onChange(of: app.currentSavedMapScope) { _, _ in invalidate() }
+        .onChange(of: ev.snapshot?.sourceRevision) { _, _ in invalidate() }
+        .onChange(of: ev.snapshot?.profile) { _, _ in invalidate() }
+        .onChange(of: ev.snapshot?.origin) { _, _ in invalidate() }
+        .onChange(of: preview) { _, _ in invalidate() }
+        .onDisappear { invalidate() }
+    }
+
+    private func vehicleSection() -> some View {
+        PageSection(String(localized: "android.enterprise_assets_kind_vehicle")) {
+            if electricVehicles.isEmpty {
+                FormField(String(localized: "ev.trip.battery_kwh"), text: $manualBatteryText)
+                    .decimalKeyboard()
+                Text(String(localized: "ev.trip.register_vehicle"))
+                    .font(.bodySmall)
+                    .foregroundStyle(.secondary)
+            } else {
+                CardPicker(String(localized: "android.enterprise_assets_kind_vehicle"), selection: $vehicleId) {
+                    ForEach(electricVehicles) { vehicle in
+                        Text(vehicle.name).tag(vehicle.id)
+                    }
+                }
+                if let vehicle = selectedVehicle {
+                    Text(String(localized: "ev.trip.battery_value", defaultValue: "Usable battery: \(EvText.energy(vehicle.batteryCapacityWh))"))
+                        .font(.bodySmall)
+                    if vehicle.propulsion == .plugInHybrid {
+                        FormField(String(localized: "android.ev_phev_share"), text: $phevShareText)
+                            .decimalKeyboard()
+                    }
+                }
+            }
+            if let selectedVehicle {
+                if let plug = selectedVehicle.chargeConnector, plug != .unknown {
+                    LabeledContent(String(localized: "ev.trip.connector"), value: plug.label)
+                } else {
+                    Text(String(localized: "android.ev_no_connector")).foregroundStyle(.secondary)
+                }
+            } else {
+                CardPicker(String(localized: "ev.trip.connector"), selection: $connectorRaw) {
+                    ForEach(ChargingConnector.vehicleChoices) { connector in
+                        Text(connector.label).tag(connector.rawValue)
+                    }
+                }
+            }
+        }
+    }
+
+    private func routeSection() -> some View {
+        PageSection(String(localized: "ev.trip.route")) {
+            if let preview {
+                Text(preview.origin.label.isEmpty ? String(localized: "ev.trip.my_location") : preview.origin.label)
+                ForEach(Array(preview.waypoints.enumerated()), id: \.offset) { index, stop in
+                    Label(stop.label.isEmpty ? (index + 1).formatted() : stop.label, systemImage: "mappin")
+                }
+                Text(preview.destination.label).font(.titleMedium)
+                if preview.roads.avoidsMotorways || preview.roads.avoidsTolls {
+                    Text(String(localized: "android.map22_avoid")).foregroundStyle(.secondary)
+                    if preview.roads.avoidsTolls { Text(String(localized: "android.map22_tolls")) }
+                    if preview.roads.avoidsMotorways { Text(String(localized: "android.map22_motorways")) }
+                }
+            } else {
+                Toggle(String(localized: "ev.trip.from_current"), isOn: $useCurrentLocation)
+                if !useCurrentLocation {
+                    FormField(String(localized: "ev.trip.origin"), text: $originText)
+                }
+                FormField(String(localized: "ev.trip.destination"), text: $destinationText)
+            }
+            if requestID != nil {
+                ProgressView(String(localized: "ev.trip.calculating"))
+                Button(String(localized: "android.ev_cancel")) {
+                    invalidate()
+                    message = String(localized: "android.ev_status_cancelled")
+                }
+            } else {
+                Button(String(localized: "android.ev_plan"), action: startPlan)
+                    .buttonStyle(.abastevoWideFilled)
+                    .disabled(preview == nil && destinationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("ev.calculate")
+            }
+            if ev.snapshot == nil {
+                Text(String(localized: "ev.trip.download_catalog"))
+                    .font(.bodySmall)
+                    .foregroundStyle(.secondary)
+            }
+            if let message {
+                Text(message).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
+            }
+        }
     }
 
     @ViewBuilder
     private func planSections(_ plan: EvTripPlan) -> some View {
+        resultCard(plan)
+        if !plan.stops.isEmpty {
+            PageSection(String(localized: "ev.trip.suggested_stops")) {
+                ForEach(Array(plan.stops.enumerated()), id: \.offset) { index, stop in
+                    stopCard(stop, index: index)
+                }
+                Button(String(localized: "ev.trip.replan")) { replanWithoutFirstStop(plan) }
+            }
+        }
+        let codes = uniqueCodes(plan.issues)
+        if !codes.isEmpty {
+            PageSection(String(localized: "ev.trip.warnings")) {
+                ForEach(codes, id: \.self) { code in
+                    Text(EvText.issue(code)).font(.bodySmall)
+                }
+            }
+        }
+    }
+
+    private func stopCard(_ stop: EvPlannedStop, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\((index + 1).formatted()). \(stop.candidate.siteName)").font(.titleMedium)
+            Text("\(stop.candidate.connector.label) · \(stop.candidate.powerW.map(EvText.power) ?? String(localized: "ev.site.power_unknown"))")
+                .font(.bodySmall)
+            Text(String(localized: "ev.trip.stop_charge", defaultValue: "Arrive at \(EvText.percent(stop.arrivalSocBp)) · charge \(EvText.energy(stop.chargeEnergyWh)) to \(EvText.percent(stop.targetSocBp))"))
+                .font(.bodySmall)
+            if let seconds = stop.minimumChargeSeconds.value {
+                Text(String(localized: "android.ev_charge_time", defaultValue: "Minimum charge time: \(EvText.duration(seconds))")).font(.bodySmall)
+            }
+            if let cost = stop.estimatedCostMilliBrl.value {
+                Text(String(localized: "android.ev_charge_cost", defaultValue: "Estimated cost: \(AbastevoTheme.formatBrlMilli(cost))"))
+            }
+            Text(stop.candidate.observedAt == nil
+                 ? String(localized: "android.ev_provenance_static")
+                 : String(localized: "android.ev_provenance_community"))
+                .font(.bodySmall)
+            ForEach(stop.issues, id: \.self) { issue in
+                Text(EvText.issue(issue)).font(.bodySmall).foregroundStyle(.secondary)
+            }
+            if let alternative = stop.alternative {
+                Text(String(localized: "android.ev_alternative", defaultValue: "Alternative from failure: \(alternative.candidate.siteName)"))
+                    .font(.bodySmall)
+                    .foregroundStyle(.secondary)
+                if let arrival = alternative.arrivalSocBp.value {
+                    Text(String(localized: "android.ev_alternative_arrival", defaultValue: "Charge on arrival: \(EvText.percent(arrival))"))
+                        .font(.bodySmall)
+                }
+                ForEach(alternative.issues, id: \.self) { issue in
+                    Text(EvText.issue(issue)).font(.bodySmall).foregroundStyle(.secondary)
+                }
+            } else {
+                Text(String(localized: "android.ev_no_alternative")).font(.bodySmall)
+            }
+        }
+    }
+
+    private func resultCard(_ plan: EvTripPlan) -> some View {
         PageSection(String(localized: "ev.trip.result", defaultValue: "Result: \(EvText.status(plan.status))")) {
+            if lastInput?.failures.isEmpty == false {
+                Label(String(localized: "android.ev_replanned"), systemImage: "arrow.triangle.2.circlepath")
+            }
             if let distance = plan.mainRoute?.road.distanceMeters {
-                Text(String(localized: "ev.trip.distance", defaultValue: "Road distance: \(EvText.distance(Double(distance)))"))
+                if let seconds = plan.mainRoute?.road.durationSeconds {
+                    Text(DriveFormat.estimate(metres: Double(distance), seconds: Double(seconds)))
+                        .font(.titleMedium).accessibilityIdentifier("ev.road")
+                } else {
+                    Text(String(localized: "ev.trip.distance", defaultValue: "Road distance: \(EvText.distance(Double(distance)))"))
+                }
             }
             if let energy = plan.mainRoute?.energyWh.value {
                 Text(String(localized: "ev.trip.energy_estimate", defaultValue: "Estimated trip energy: \(EvText.energy(energy))"))
@@ -556,38 +694,17 @@ struct EvPlannerContent: View {
                 Text(String(localized: "ev.trip.electric_share"))
                     .font(.bodySmall)
             }
-            Button(String(localized: "android.ev_save"), action: savePlan).buttonStyle(.abastevoWideOutlined)
+            if let snapshot = ev.snapshot, snapshot.sourceRevision == plan.sourceRevision {
+                Text(String(localized: "ev.site.snapshot", defaultValue: "Catalog \(snapshot.profile), revision \(String(snapshot.sourceRevision.prefix(12))), saved \(AnpWeekText.age(since: Date(timeIntervalSince1970: TimeInterval(snapshot.savedAtEpochSeconds))))."))
+                    .font(.bodySmall).foregroundStyle(.secondary)
+                if ev.age == .stale { Text(String(localized: "ev.catalog.stale")) }
+            }
+            Text(String(localized: "android.ev_no_live")).font(.bodySmall)
+            Button(String(localized: "android.ev_save"), action: savePlan)
+                .buttonStyle(.abastevoWideOutlined)
+                .disabled(alreadySaved || app.currentSavedMapScope == nil)
+                .accessibilityIdentifier("ev.save")
             if let savedMessage { Text(savedMessage).font(.bodySmall) }
-        }
-        if !plan.stops.isEmpty {
-            PageSection(String(localized: "ev.trip.suggested_stops")) {
-                ForEach(Array(plan.stops.enumerated()), id: \.offset) { index, stop in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\((index + 1).formatted()). \(stop.candidate.siteName)").font(.titleMedium)
-                        Text("\(stop.candidate.connector.label) · \(stop.candidate.powerW.map(EvText.power) ?? String(localized: "ev.site.power_unknown"))")
-                            .font(.bodySmall)
-                        Text(String(localized: "ev.trip.stop_charge", defaultValue: "Arrive at \(EvText.percent(stop.arrivalSocBp)) · charge \(EvText.energy(stop.chargeEnergyWh)) to \(EvText.percent(stop.targetSocBp))"))
-                            .font(.bodySmall)
-                        if let seconds = stop.minimumChargeSeconds.value {
-                            Text(String(localized: "android.ev_charge_time", defaultValue: "Minimum charge time: \(EvText.duration(seconds))")).font(.bodySmall)
-                        }
-                        if let alternative = stop.alternative {
-                            Text(String(localized: "android.ev_alternative", defaultValue: "Alternative from failure: \(alternative.candidate.siteName)"))
-                                .font(.bodySmall)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                Button(String(localized: "ev.trip.replan")) { replanWithoutFirstStop(plan) }
-            }
-        }
-        let codes = uniqueCodes(plan.issues)
-        if !codes.isEmpty {
-            PageSection(String(localized: "ev.trip.warnings")) {
-                ForEach(codes, id: \.self) { code in
-                    Text(EvText.issue(code)).font(.bodySmall)
-                }
-            }
         }
     }
 
@@ -614,12 +731,47 @@ struct EvPlannerContent: View {
         return EvBatteryInput(capacityWh: capacity, socBp: soc, reserveBp: reserve, usablePermille: portion)
     }
 
-    private func startPlan(failures: [EvFailure]) {
-        guard let battery = batteryInput() else {
+    private var connector: ChargingConnector? {
+        if let selectedVehicle { return selectedVehicle.chargeConnector }
+        return ChargingConnector(rawValue: connectorRaw)
+    }
+
+    private func invalidate() {
+        planTask?.cancel()
+        planTask = nil
+        requestID = nil
+        plan = nil
+        lastInput = nil
+        original = nil
+        alreadySaved = false
+        message = nil
+        savedMessage = nil
+    }
+
+    private func startPlan() {
+        invalidate()
+        guard let connector, connector != .unknown else {
+            message = String(localized: "android.ev_no_connector")
+            return
+        }
+        guard EvPlannerInputParser.percentBp(socText, min: 0, max: 100) != nil else {
+            message = String(localized: "android.ev_invalid_soc")
+            return
+        }
+        guard let reserve = EvPlannerInputParser.percentBp(reserveText, min: 0, max: 100) else {
+            message = String(localized: "android.ev_invalid_reserve")
+            return
+        }
+        if selectedVehicle?.propulsion == .plugInHybrid,
+           EvPlannerInputParser.percentBp(phevShareText, min: 1, max: 100) == nil {
+            message = String(localized: "android.ev_invalid_phev_share")
+            return
+        }
+        guard let battery = batteryInput(), battery.capacityWh != nil else {
             message = String(localized: "ev.trip.check_energy")
             return
         }
-        guard let target = EvPlannerInputParser.percentBp(targetText, min: 0, max: 100) else {
+        guard let target = EvPlannerInputParser.percentBp(targetText, min: 0, max: 100), target > reserve else {
             message = String(localized: "android.ev_invalid_target")
             return
         }
@@ -627,69 +779,93 @@ struct EvPlannerContent: View {
             message = String(localized: "android.ev_invalid_consumption")
             return
         }
-        let connector = ChargingConnector(rawValue: connectorRaw)
         let destinationQuery = destinationText
         let originQuery = useCurrentLocation ? nil : originText
-        message = nil
-        savedMessage = nil
-        plan = nil
-        isPlanning = true
-        planTask?.cancel()
-        planTask = Task {
-            defer { isPlanning = false }
-            guard let origin = await resolveOrigin(originQuery) else {
-                message = String(localized: "ev.trip.origin_unavailable")
-                return
+        let id = UUID()
+        requestID = id
+        planTask = Task { @MainActor in
+            defer { finish(id) }
+            let route: EvDriveRoute
+            if let preview {
+                route = preview
+            } else {
+                let start = await resolveOrigin(originQuery)
+                guard current(id) else { return }
+                guard let start else {
+                    message = String(localized: "ev.trip.origin_unavailable")
+                    return
+                }
+                let end = await search(destinationQuery)
+                guard current(id) else { return }
+                guard let end else {
+                    message = String(localized: "ev.trip.destination_not_found")
+                    return
+                }
+                route = EvDriveRoute(origin: start, waypoints: [], destination: end, roads: NavigationRoadChoices())
             }
-            guard let destination = await search(destinationQuery) else {
-                message = String(localized: "ev.trip.destination_not_found")
-                return
-            }
+            guard current(id) else { return }
             var input = EvTripInput(
-                origin: origin, destination: destination, departureAt: Date(), battery: battery,
+                origin: route.origin, destination: route.destination, departureAt: Date(), battery: battery,
                 consumption: EvConsumptionInput(consMilliWhPerKm: consumption), vehicleConnector: connector,
                 chargeTargetSocBp: target
             )
-            input.failures = failures
-            lastInput = input
-            let planner = EvTripPlanner(router: MapKitEvRouter())
-            let source = ev.candidateSource(connector: connector ?? .unknown)
-            let result = await planner.plan(input, candidates: source)
-            guard !Task.isCancelled else { return }
-            plan = result
+            input.includePersonalWaypoints(route.waypoints)
+            original = route
+            await calculate(input, route: route, id: id)
         }
     }
 
-    /// The failed charger gives no energy: replan from its arrival charge (Android `markPrimaryFailed`).
-    private func replanWithoutFirstStop(_ current: EvTripPlan) {
-        guard let stop = current.stops.first, var input = lastInput else { return }
-        let failurePoint = EvRoutePoint(latitude: stop.candidate.point.latitude, longitude: stop.candidate.point.longitude, label: stop.candidate.siteName)
-        input.initialPoint = failurePoint
-        input.initialSocBp = stop.arrivalSocBp
-        input.failures.append(EvFailure(scope: .site, siteId: stop.candidate.siteId))
-        input.departureAt = Date()
-        let source = ev.candidateSource(connector: input.vehicleConnector ?? .unknown)
-        let next = input
-        lastInput = next
+    private func current(_ id: UUID) -> Bool {
+        !Task.isCancelled && requestID == id
+    }
+
+    private func finish(_ id: UUID) {
+        guard requestID == id else { return }
+        requestID = nil
+        planTask = nil
+    }
+
+    private func calculate(_ input: EvTripInput, route: EvDriveRoute, id: UUID) async {
+        guard current(id), let connector = input.vehicleConnector else { return }
+        let source = ev.candidateSource(connector: connector)
+        let planner = EvTripPlanner(router: roadRouter(for: route))
+        let result = await planner.plan(input, candidates: source)
+        guard current(id) else { return }
+        lastInput = input
+        plan = result
+    }
+
+    private func roadRouter(for route: EvDriveRoute) -> any EvRoadRouter {
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive, ProcessInfo.processInfo.arguments.contains("-AbastevoElectricDrive") {
+            return InterfaceDriveRoads()
+        }
+        #endif
+        return MapKitEvRouter(roads: route.roads)
+    }
+
+    private func replanWithoutFirstStop(_ previous: EvTripPlan) {
+        guard requestID == nil, let original, let next = lastInput?.afterPrimaryFailure(in: previous, at: Date()) else { return }
+        let id = UUID()
+        requestID = id
         plan = nil
-        isPlanning = true
-        planTask?.cancel()
-        planTask = Task {
-            defer { isPlanning = false }
-            let result = await EvTripPlanner(router: MapKitEvRouter()).plan(next, candidates: source)
-            guard !Task.isCancelled else { return }
-            plan = result
+        message = nil
+        planTask = Task { @MainActor in
+            defer { finish(id) }
+            await calculate(next, route: original, id: id)
         }
     }
 
-    /// Keeps the origin and the destination with the saved plans. The charging stops are planned again at departure.
+    /// Save the original itinerary, never the failed site or a predicted charging stop.
     private func savePlan() {
-        guard let input = lastInput else { return }
+        guard requestID == nil, let original, plan != nil, !alreadySaved else { return }
         do {
+            let from = original.origin.label.isEmpty ? String(localized: "ev.trip.my_location") : original.origin.label
             try app.saveRoutePlan(
-                name: String("\(input.origin.label.prefix(80)) - \(input.destination.label.prefix(40))".prefix(120)),
-                points: [input.origin, input.destination], roads: NavigationRoadChoices()
+                name: String("\(from.prefix(80)) - \(original.destination.label.prefix(40))".prefix(120)),
+                points: [original.origin] + original.waypoints + [original.destination], roads: original.roads
             )
+            alreadySaved = true
             savedMessage = String(localized: "android.ev_saved")
         } catch {
             savedMessage = (error as? SavedMapError ?? .localStorage).savedMessage

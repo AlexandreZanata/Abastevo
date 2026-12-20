@@ -197,20 +197,26 @@ public final class EvCatalogModel: ObservableObject {
 /// MapKit road legs for the EV planner; a failed request is "no route", never a straight line.
 struct MapKitEvRouter: EvRoadRouter {
     static let maxGeometryPoints = 1_500
+    var roads = NavigationRoadChoices()
 
     func leg(points: [EvRoutePoint]) async -> EvRoadLeg {
-        guard points.count >= 2, let first = points.first, let last = points.last else { return .unavailable(.noRoute) }
+        guard points.count == 2, let first = points.first, let last = points.last else { return .unavailable(.noRoute) }
         let request = Task { @MainActor () -> EvRoadLeg in
             let directions = MKDirections.Request()
             directions.source = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: first.latitude, longitude: first.longitude)))
             directions.destination = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude)))
             directions.transportType = .automobile
+            directions.tollPreference = roads.avoidsTolls ? .avoid : .any
+            directions.highwayPreference = roads.avoidsMotorways ? .avoid : .any
             do {
                 let response = try await MKDirections(request: directions).calculate()
-                guard let route = response.routes.first, route.distance >= 1 else { return .unavailable(.noRoute) }
-                let duration: Int64? = route.expectedTravelTime >= 1 ? Int64(route.expectedTravelTime.rounded()) : nil
+                try Task.checkCancellation()
+                guard let route = response.routes.first, route.distance >= 1,
+                      let distance = Int64(exactly: route.distance.rounded()),
+                      (2...200_000).contains(route.polyline.pointCount) else { return .unavailable(.noRoute) }
+                let duration = route.expectedTravelTime >= 1 ? Int64(exactly: route.expectedTravelTime.rounded()) : nil
                 return .ready(
-                    distanceMeters: Int64(route.distance.rounded()),
+                    distanceMeters: distance,
                     durationSeconds: duration,
                     warnings: !route.advisoryNotices.isEmpty,
                     geometry: MapKitEvRouter.geometry(route.polyline)

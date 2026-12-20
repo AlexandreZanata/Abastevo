@@ -146,6 +146,14 @@ Android references: `AnpListingScraper`, `AnpFileDownloader`, `StreamingXlsxPars
 
 Android references: `ChargingDiscoveryRepository`, `ChargingExploreViewModel`, `ChargingMarkersSource`, `RoomEvCandidateSource`, `EvTripViewModel`, `ChargingCommunityViewModel`, `ChargingCommunityUseCase` and `ChargingObservationHttpClient`. XCTest replays `contracts/testdata/ev/trip-energy-v1.csv`.
 
+### B-BR-MAP28-WAYPOINTS / BUC-MAP28 — Charging along the previewed route
+
+From a personal route preview, keep the driver's origin, ordered waypoints, destination and MapKit toll and motorway preferences throughout the energy estimate, alternative lookup and replan. Exclude company routes. Saving retains the personal itinerary and its road preferences, never the predicted charging stops. A standalone search stays available.
+
+Follow Android `NativeRouteSheet`, `EvTripViewModel`, `EvChargingPlanRules.validate` and `PlanEvTripUseCase`. Reject duplicate or invalid points and more than 100 intermediate points. MapKit needs one request per consecutive pair. Count each against the request budget and stop at the first refused leg. Allocate the extra initial waypoint requests once, within the existing 200-call ceiling. Keep the overall deadline. Never replace a missing road with a direct line. Keep unvisited waypoints when leaving a charging stop. On failure, start at the failed site with only the estimated arrival charge, exclude that site and retire only waypoints reached on the previous road.
+
+Use the registered vehicle’s declared connector, refusing a missing connector before any lookup. With no registered electric vehicle, keep the existing manual battery and connector entry. Invalidate work and its save action when the vehicle, input, route, account, origin or catalog revision changes. Discard late responses after cancellation. Show the route duration, source revision, per-stop uncertainty and alternative arrival charge where available. Explain that live availability, reservations and guaranteed power are unknown. Use localized descriptions for each planning issue.
+
 ## B-BR-IOS-EMP / BUC-IOS-EMP — Abastevo Empresas driver operations
 
 - Company access uses the account cookie plane as Android `CompanyAccessClient` does. A live personal session opens `POST /v1/org-access/session/login`, which must return the single `__Host-empresas-session` cookie (Secure, HttpOnly, SameSite=Strict, no Domain) and a CSRF token. The channel exists only in memory, is bound to the account and session family, and sends `Origin`, the cookie and `X-CSRF`. It lists and reads contexts, previews, accepts and declines invitations, and reads the applicable checklist. Context reads deny every 403/404 generically. An invitation needs the reviewed notice text, a code whose locator matches the receipt, and one operation id per decision, which a retry reuses.

@@ -225,6 +225,20 @@ struct ActiveNavigationSheetView: View {
             roadChoices
             Button(String(localized: "map.route.calculate"), action: plan)
                 .disabled(coordinator.phase == .planning)
+            if let origin = coordinator.origin, !shownDestination.staysInApp, coordinator.phase == .preview {
+                NavigationLink {
+                    EvPlannerContent(
+                        app: viewModel, ev: viewModel.evCatalog,
+                        preview: EvDriveRoute(origin: origin, waypoints: coordinator.stops,
+                                              destination: shownDestination.point, roads: coordinator.roads)
+                    )
+                    .pageTitle(String(localized: "ev.trip.title"))
+                } label: {
+                    Label(String(localized: "map.ev_route"), systemImage: "bolt.car")
+                }
+                .buttonStyle(.abastevoWideOutlined)
+                .accessibilityIdentifier("ev.fromRoute")
+            }
             if !coordinator.legs.isEmpty {
                 if !shownDestination.staysInApp {
                     Button(String(localized: "android.map25_save_route"), action: savePlan)

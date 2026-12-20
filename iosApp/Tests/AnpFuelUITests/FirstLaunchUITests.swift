@@ -294,6 +294,51 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
     }
 
+    @MainActor
+    func testElectricEstimateUsesThePersonalPreviewAndClearsAfterEditing() throws {
+        let app = try launch(language: "pt-BR", prefix: "eletrica", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls", "-AbastevoElectricDrive"])
+        let stop = app.buttons["guidance.stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        stop.tap()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        let electric = app.buttons["ev.fromRoute"].firstMatch
+        reach(electric, in: app)
+        electric.tap()
+        let soc = app.textFields["ev.soc"].firstMatch
+        XCTAssertTrue(soc.waitForExistence(timeout: 10))
+        let calculate = app.buttons["ev.calculate"].firstMatch
+        capture(app, "veiculo")
+        reach(calculate, in: app)
+        XCTAssertTrue(calculate.isEnabled)
+        XCTAssertTrue(app.staticTexts["Parada elétrica"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts[text("android.map22_tolls")].firstMatch.exists)
+        capture(app, "itinerario")
+        calculate.tap()
+        let road = app.staticTexts["ev.road"].firstMatch
+        reach(road, in: app)
+        // Two simulated 185-second legs require 7 minutes, not the direct estimate of 4.
+        XCTAssertTrue(road.label.contains("7 min"), road.label)
+        capture(app, "estimativa")
+        let save = app.buttons["ev.save"].firstMatch
+        reach(save, in: app)
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(app.staticTexts[text("android.ev_saved")].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(save.isEnabled)
+        capture(app, "salvo")
+        reach(soc, in: app)
+        soc.tap()
+        soc.typeText("0")
+        soc.typeText(XCUIKeyboardKey.delete.rawValue)
+        reach(calculate, in: app)
+        for _ in 0..<2 { app.swipeUp() }
+        XCTAssertFalse(road.exists)
+        XCTAssertFalse(save.exists)
+        XCTAssertFalse(app.staticTexts[text("android.ev_saved")].firstMatch.exists)
+    }
+
     /// Launch with a protected personal plan and then reopen without the seeding flags.
     @MainActor
     func testInterruptedGuidanceNeedsExplicitChoiceAndDiscardSurvivesRelaunch() throws {

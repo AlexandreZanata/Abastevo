@@ -219,6 +219,10 @@ final class NavigationCoordinator: ObservableObject {
         let coordinates = path.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
         interfaceLine = MKPolyline(coordinates: coordinates, count: coordinates.count)
         destination = end
+        if ProcessInfo.processInfo.arguments.contains("-AbastevoElectricDrive") {
+            stops = [EvRoutePoint(latitude: bend.latitude, longitude: bend.longitude, label: "Parada elétrica")]
+            roads = NavigationRoadChoices(avoidsTolls: true)
+        }
         install(route, legs: [])
         guidance = run
         hasSession = true

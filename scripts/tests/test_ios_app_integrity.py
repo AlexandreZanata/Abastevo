@@ -910,6 +910,27 @@ class IosAppIntegrityTests(unittest.TestCase):
             self.assertIn("InterfaceTestData.isActive", before.rsplit("#if", 1)[-1] + after.split("#endif", 1)[0])
         self.assertNotIn("location.start", host.split("func startInterfaceDrive")[1].split("#endif", 1)[0])
 
+    def test_ev_planner_keeps_the_private_preview_and_native_road_constraints(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        route = (shell / "ActiveNavigationViews.swift").read_text(encoding="utf-8")
+        views = (shell / "EvCatalogViews.swift").read_text(encoding="utf-8")
+        router = (shell / "EvCatalogModel.swift").read_text(encoding="utf-8")
+        self.assertIn("!shownDestination.staysInApp, coordinator.phase == .preview", route)
+        self.assertIn("waypoints: coordinator.stops", route)
+        self.assertIn("roads: coordinator.roads", route)
+        self.assertIn("selectedVehicle.chargeConnector", views)
+        self.assertIn("points: [original.origin] + original.waypoints + [original.destination], roads: original.roads", views)
+        self.assertIn(".onChange(of: app.currentSavedMapScope)", views)
+        self.assertIn(".onChange(of: ev.snapshot?.sourceRevision)", views)
+        self.assertIn("guard current(id) else { return }", views.split("await planner.plan", 1)[1].split("plan = result", 1)[0])
+        self.assertNotIn("default: return code.rawValue", views)
+        self.assertIn("directions.tollPreference = roads.avoidsTolls", router)
+        self.assertIn("directions.highwayPreference = roads.avoidsMotorways", router)
+        self.assertIn("guard points.count == 2", router)
+        for marker in ["private struct InterfaceDriveRoads", "return InterfaceDriveRoads()"]:
+            before = views.split(marker)[0].rsplit("#endif", 1)[-1]
+            self.assertIn("#if DEBUG && targetEnvironment(simulator)", before)
+
     def test_map_routes_and_download_state_have_no_sample_data(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         explore = (shell / "ExploreTabViews.swift").read_text(encoding="utf-8")

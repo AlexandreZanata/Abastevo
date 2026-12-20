@@ -27,6 +27,12 @@ public enum InterfaceTestData {
         snapshot.vehicles = [
             VehicleRecord(name: "Carro exemplo", propulsion: .flex, primaryFuel: .gasolineRegular, tankCapacityMilliLiters: 50_000)
         ]
+        if arguments.contains("-AbastevoElectricDrive") {
+            snapshot.vehicles = [
+                VehicleRecord(name: "Elétrico exemplo", propulsion: .electric, primaryFuel: .gasolineRegular,
+                              tankCapacityMilliLiters: 0, batteryCapacityWh: 55_000, chargeConnector: .type2)
+            ]
+        }
         store.save(snapshot)
         installWeeks(now: now)
         installPlaces(now: now)
