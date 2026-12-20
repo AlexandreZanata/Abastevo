@@ -665,6 +665,17 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(ent["com.apple.developer.applesignin"], ["Default"])
         self.assertIn("applinks:abastevo.com.br", ent["com.apple.developer.associated-domains"])
 
+    def test_navigation_and_action_icons_have_native_ios_symbols(self):
+        icons = {asset.stem.removeprefix("ic_") for asset in (IOS_ROOT / "Assets.xcassets/Icons").glob("ic_*.imageset")}
+        self.assertGreater(len(icons), 100)
+        mapping = (IOS_ROOT / "Sources/AnpFuelCore/NativeSymbol.swift").read_text()
+        names = re.findall(r'^        "([a-z_]+)": "[a-z0-9.]+",', mapping, re.M)
+        self.assertCountEqual(names, icons)
+        style = (IOS_ROOT / "Sources/AnpFuelShell/AbastevoStyle.swift").read_text()
+        self.assertIn("NativeSymbol.actions[name]", style)
+        self.assertIn("Image(systemName: symbol)", style)
+        self.assertIn('Image(decorative: "ic_fuel_"', style)
+
     def test_xcode_project_references_every_swift_and_icon_asset(self):
         pbx = (IOS_ROOT / "AnpFuel.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
         for folder in ["Sources/AnpFuelCore", "Sources/AnpFuelShell", "Tests/AnpFuelCoreTests"]:

@@ -4,7 +4,7 @@ import AnpFuelCore
 import UIKit
 #endif
 
-// Android's visual language for SwiftUI: the same fonts, icons, sizes and containers
+// Android's visual language for SwiftUI: the same fonts, sizes and containers with native symbols
 // (`docs/android/design-system.md`). Navigation, menus, switches and gestures stay native.
 
 // MARK: - Typography
@@ -420,7 +420,7 @@ extension FuelProduct {
 
 // MARK: - Icons
 
-/// A Material icon from the catalog. It takes the surrounding color and grows with the text.
+/// Native system actions grow with Dynamic Type. Retain a fallback for older symbol sets.
 struct AbIcon: View {
     let name: String
     @ScaledMetric private var side: CGFloat
@@ -431,11 +431,28 @@ struct AbIcon: View {
     }
 
     var body: some View {
+        Group {
+            #if canImport(UIKit)
+            if let symbol = NativeSymbol.actions[name], UIImage(systemName: symbol) != nil {
+                Image(systemName: symbol)
+                    .font(.system(size: side * 0.88, weight: .medium))
+                    .symbolRenderingMode(.monochrome)
+            } else {
+                fallback
+            }
+            #else
+            fallback
+            #endif
+        }
+        .frame(width: side, height: side)
+        .accessibilityHidden(true)
+    }
+
+    private var fallback: some View {
         Image(decorative: "ic_" + name)
             .renderingMode(.template)
             .resizable()
             .scaledToFit()
-            .frame(width: side, height: side)
     }
 }
 
