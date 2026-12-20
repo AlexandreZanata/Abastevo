@@ -44,6 +44,8 @@ func TestHeadContractOnEveryGeneratedPage(t *testing.T) {
 			`<meta property="og:type" content="` + ogType + `">`, `<meta property="og:site_name" content="abastevo">`,
 			`<meta property="og:locale" content="` + ogLocale + `">`, `<meta property="og:url" content="` + head.Canonical + `">`,
 			`<meta property="og:image" content="` + seoSite + `/assets/brand/og-image-v1.png">`,
+			`rel="preload" as="font" type="font/woff2" href="/assets/fonts/manrope-latin-wght.a30ddcd3.woff2" crossorigin`,
+			`rel="preload" as="font" type="font/woff2" href="/assets/fonts/source-sans-3-latin-wght.19143dca.woff2" crossorigin`,
 			`<meta name="twitter:card" content="summary_large_image">`,
 		} {
 			if !strings.Contains(body, want) {
@@ -154,4 +156,27 @@ func writeFixtureWithNames(t *testing.T, name string) string {
 
 func htmlUnescape(value string) string {
 	return strings.NewReplacer("&#34;", `"`, "&#39;", "'", "&amp;", "&", "&lt;", "<", "&gt;", ">").Replace(value)
+}
+
+func TestStationSearchResultsRetainLanguageAndDistinguishingFacts(t *testing.T) {
+	name := "POSTO MONUMENTO COMERCIO DE COMBUSTIVEIS E SERVICOS RODOVIARIOS LTDA"
+	snapshot := writeFixtureWithNames(t, name)
+	out := filepath.Join(t.TempDir(), "portal")
+	if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out, Indexable: true, SiteURL: seoSite}); err != nil {
+		t.Fatal(err)
+	}
+	for route, text := range map[string]string{"en/stations/": "fuel prices in", "es/estaciones/": "precios en"} {
+		head := parseHead(readPortal(t, out, route+stA+"/index.html"))
+		if !strings.Contains(head.Title, text) || !strings.Contains(head.Title, "Posto") || utf8.RuneCountInString(head.Title) > titleMax {
+			t.Errorf("Lost localized meaning in %q", head.Title)
+		}
+	}
+	e := stationEntry{name: name, city: "Campina Grande", station: enterpriseexport.Station{State: "PB"}}
+	e.facts.LastObserved = "2026-11-24"
+	for _, extra := range []string{"Identificador 00000001.", "Identificador 00000002."} {
+		s := (&generator{}).stationDescription(e, nil, extra)
+		if !strings.Contains(s, extra) || utf8.RuneCountInString(s) > descriptionMax || !strings.Contains(s, "24/11/2026") {
+			t.Errorf("Lost distinguishing reference or survey date in %q", s)
+		}
+	}
 }

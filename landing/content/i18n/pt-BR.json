@@ -38,12 +38,12 @@
       "body": "Compare dois carros pelo gasto com combustível ou recarga. A simulação é grátis. Por R$ 79,90 por mês, lojas podem gerar propostas com sua marca, PDF, imagem e QR Code.",
       "action": "Comparar carros grátis"
     },
-    "title": "Preços de combustíveis por estado e cidade, com dados da ANP",
-    "description": "Consulte preços de combustíveis com fonte, data e condição à vista. ANP e comunidade em fontes separadas. Código com atribuição visível.",
+    "title": "Preços de combustíveis no Brasil por cidade",
+    "description": "Compare preços de gasolina, etanol e diesel no Brasil por cidade e posto, em reais por litro. Confira a data da pesquisa da ANP e os relatos da comunidade.",
     "hero": {
       "kicker": "Preços de combustíveis no Brasil",
       "title": "Mais informação para quem vive na estrada.",
-      "lead": "Encontre preços de combustíveis, veja dados da ANP e conte com a comunidade de motoristas.",
+      "lead": "Compare gasolina, etanol e diesel na sua cidade. Veja a data da pesquisa da ANP e confira, em separado, os preços informados por motoristas.",
       "artLabel": "Ilustração: o símbolo do abastevo entre rotas, marcadores de mapa e cartões de preço",
       "status": {
         "prelaunch": "Em desenvolvimento · Google Play não publicado.",

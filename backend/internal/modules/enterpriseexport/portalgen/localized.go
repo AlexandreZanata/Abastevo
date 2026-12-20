@@ -282,6 +282,7 @@ type localizedPortal struct {
 	municipalityStations map[string]int
 	official             *officialDataset
 	forumFeed            string
+	stationHeads         map[string]stationHead
 }
 
 func (g *generator) localizationViews(summaries []analytics.Summary, coverage analytics.Coverage, observations []observation, municipalityStations map[string]int, official *officialDataset) []localizedPortal {
@@ -298,6 +299,7 @@ func (g *generator) localizationViews(summaries []analytics.Summary, coverage an
 				p.routes[source.data.page().Route] = route
 			}
 		}
+		p.stationHeads = p.stationSearchHeads()
 		views = append(views, p)
 	}
 	return views

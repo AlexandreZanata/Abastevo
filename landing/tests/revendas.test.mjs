@@ -23,6 +23,19 @@ const comparison = {
   b: {name:'Hatch elétrico', fuel:'eletrico', price:100, efficiency:625},
 };
 
+test('the complete example and its result are stable before JS enables the form', async () => {
+  const page = read('revendas/index.html');
+  const {report, money} = await model();
+  assert.ok(page.includes('<div class="rv-work" id="work">'));
+  assert.ok(page.includes('<form id="compare" inert '));
+  assert.ok(page.includes('<button id="copy-free" type="button" disabled>'));
+  assert.ok(page.includes('<strong id="gap">' + money(report(comparison, 1).gap) + '</strong>'));
+  for (const n of [1, 12, 36]) {
+    const {a, b, gap} = report(comparison, n);
+    assert.ok(page.includes([a,b,gap].map(value => '<td>' + money(value).slice(3) + '</td>').join('')));
+  }
+});
+
 test('a separate company pilot is visible before sign-in without indexing the workspace', () => {
   for (const [prefix, offer] of [['', 'piloto gratuito'], ['en/', 'free pilot'], ['es/', 'piloto gratuito']]) {
     const home = read(prefix + 'index.html');

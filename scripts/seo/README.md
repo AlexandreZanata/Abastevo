@@ -165,3 +165,22 @@ make test-seo
 
 The tests replace the HTTP layer with a function that serves fixture sitemaps
 and Search Console answers. They need no token and reach no external host.
+
+## Offline landing and portal audit
+
+Use the same published origin in both builds. Supply the landing export root
+and the corresponding extracted portal release root. Each has its own
+`sitemap.xml`. A landing-only audit can omit the second directory.
+
+```sh
+make test-seo
+python3 -B scripts/seo/audit_export.py --unique landing/dist /path/to/portal/current
+```
+
+The [international search checks](../../docs/product/landing/search-quality.md)
+use local files only. The report counts indexability, canonical, heading,
+metadata, image alt, JSON parsing and reciprocal language errors. With
+`--unique`, repeated titles and descriptions also cause a nonzero exit.
+Do not run on a preview marked noindex. This cannot validate HTTP responses,
+Google indexing, the meaning of structured data, or mobile rendering. Test
+representative public pages with Lighthouse after deployment.

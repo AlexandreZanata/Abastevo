@@ -1,7 +1,7 @@
 {
   "translationStatus": "reviewed",
   "reviewedBy": "AI review (Codex)",
-  "reviewedAt": "2026-12-14",
+  "reviewedAt": "2026-12-20",
   "messages": {
     "play.action": "View on Google Play",
     "play.prices.title": "How much does a full tank cost?",
@@ -380,7 +380,7 @@
     "col.association": "Station association",
     "col.details": "Details",
     "title.station": "{station} – fuel prices in {place}",
-    "description.station": "Address, registration details and fuel price history from the ANP survey for {station} in {place}.",
+    "description.station": "See ANP fuel price history, the address and registration details for {station} in {place}. Check the survey dates before your trip.",
     "col.condition": "Payment terms",
     "col.source": "Source",
     "station.anpName": "Name on the ANP register",

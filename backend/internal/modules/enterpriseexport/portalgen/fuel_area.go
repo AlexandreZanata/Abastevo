@@ -259,7 +259,8 @@ func (g *generator) generateFuelStates(summaries []analytics.Summary, rankings [
 				return err
 			}
 			phrase, state := fuelAreaPhrase(hub.Code), ufName(uf)
-			h1 := "Preço " + phrase + " em " + placeLabel(state, uf)
+			h1 := "Preço " + phrase + " em " + placeLabel(state, uf) + " por cidade"
+			head := "Preço " + phrase + " em " + state + " por cidade"
 			parts := []string{capitalize(fuelName(hub.Code)) + " em " + state + " na pesquisa ANP " + g.periodPhrase() + ".", rangeSentence(rows[0])}
 			if rows[0].HasMean {
 				parts = append(parts, "Média da amostra: "+brl(rows[0].Mean)+".")
@@ -267,7 +268,7 @@ func (g *generator) generateFuelStates(summaries []analytics.Summary, rankings [
 			parts = append(parts, "Tabela por cidade e histórico por pesquisa.")
 			base := g.newBase(pageSpec{
 				Route: fuelStateRoute(hub.Code, uf), Facts: indexFacts{Family: familyFuelState, HasCurrentData: summary.StationCount > 0},
-				Title: h1, HeadTitle: fitTitle(h1+" – ANP "+g.surveyDate, h1), Description: composeDescription(parts...), Active: "precos",
+				Title: h1, HeadTitle: fitTitle(head+" – ANP "+g.surveyDate, head+" – "+g.surveyDate, head), Description: composeDescription(parts...), Active: "precos",
 				Crumbs:  []crumb{{Label: "Preços", Href: "/precos/"}, {Label: hub.Label, Href: hub.Href}, {Label: state, Current: true}},
 				LastMod: g.dataDate,
 			})
