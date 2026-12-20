@@ -91,6 +91,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .topbar-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
 .pill-light { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 1rem; border-radius: 999px; background: #ffffff; color: #000000; font-family: var(--font-display); font-size: 0.9375rem; font-weight: 700; text-decoration: none; }
 .topnav a, .topbar-link, .pill-light { white-space: nowrap; }
+html:is(:lang(en), :lang(es)) .topnav a { padding-inline: 0.5rem; white-space: normal; line-height: 1.2; flex-wrap: wrap; gap: 0 0.25rem; }
 .pill-light:hover { background: #e2e2e2; }
 .topbar :focus-visible, .footer :focus-visible { outline-color: #ffffff; }
 .nav-toggle { position: static; }
@@ -106,19 +107,16 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .nav-toggle[open] .site-nav { display: flex; }
 .site-nav a { display: flex; align-items: center; min-height: 64px; border-bottom: 1px solid #262626; color: #ffffff; font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; }
 .site-nav a:hover { color: #63e7b3; }
-@media (min-width: 64rem) {
+/* Match the landing header so changing sections never changes the menu mode. */
+@media (min-width: 76rem) {
   .topnav { display: flex; }
   .nav-toggle { display: none; }
-}
-@media (min-width: 64rem) and (max-width: 75.999rem) {
   .topbar-inner { gap: 0.75rem; }
   .topnav a { padding-inline: 0.5rem; }
 }
 @media (max-width: 75.999rem) {
   .topbar-link .hide-sm { display: none; }
   .topbar-link { width: 44px; min-height: 44px; justify-content: center; padding: 0; }
-}
-@media (max-width: 63.999rem) {
   .topbar-inner { gap: 0.5rem; }
   .topbar .brand { flex-shrink: 1; min-width: 0; }
   .topbar .brand-logo { flex: none; }
@@ -236,6 +234,46 @@ form[role="search"] [data-search-status], [data-finder-status], [data-prices-sta
 .explorer { margin: 2rem 0; }
 .explorer .form-row { grid-template-columns: 1fr 1fr 2fr; }
 .explorer .finder { grid-template-columns: minmax(0, 1fr); }
+
+/* Keep the national summary below a stable, scrollable station list.
+   Only a pending request gets placeholder rows. Static readers see the summary. */
+[data-prices-results] {
+  --results-height: clamp(16rem, 55vh, 32rem);
+  max-height: var(--results-height);
+  scrollbar-gutter: stable;
+}
+[data-prices-status] { max-width: none; }
+@media screen and (scripting: enabled) and (max-width: 48rem) {
+  [data-prices-status] { min-height: 2lh; }
+}
+@media screen and (scripting: enabled) and (max-width: 23rem) {
+  [data-prices-status] { min-height: 3lh; }
+}
+@media print {
+  [data-prices-results] { max-height: none; overflow: visible; }
+}
+/* Defer layout of long offscreen ANP tables. Keep an estimated scroll
+   range until each table is measured and retain its actual size afterwards. */
+@media screen {
+  [data-portal-prices] + .table-wrap + .table-wrap {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 580rem;
+  }
+  #portal-rankings .table-wrap {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 80rem;
+  }
+}
+[data-prices-results] th { position: sticky; top: 0; background: var(--page); }
+[data-prices-results]:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media screen and (scripting: enabled) {
+  [data-prices-state="loading"] [data-prices-results]:has(table[hidden])::before {
+    content: "";
+    display: block;
+    height: var(--results-height);
+    background: repeating-linear-gradient(to bottom, var(--surface) 0 1rem, transparent 1rem 3.5rem);
+  }
+}
 form[role="search"] .station-list:not(:empty) { margin-top: 1rem; padding: 0 1.25rem; border-radius: var(--radius); background: var(--surface); }
 
 /* Lists */

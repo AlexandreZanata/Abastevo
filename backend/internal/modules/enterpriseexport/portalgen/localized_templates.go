@@ -108,7 +108,7 @@ const localizedTemplates = `
 </table></div>{{end}}
 
 {{define "localizedExplorer"}}{{$locale := .Locale}}{{with .Explorer}}
-<section class="explorer" data-portal-prices data-shard-base="/dados/busca/" data-release="{{.Release}}" data-locale="{{$locale.Code}}" data-portal-copy="{{.Copy}}" data-station-prefix="{{.StationPrefix}}" aria-labelledby="explorar-precos">
+<section class="explorer" data-portal-prices data-prices-state="loading" data-shard-base="/dados/busca/" data-release="{{.Release}}" data-locale="{{$locale.Code}}" data-portal-copy="{{.Copy}}" data-station-prefix="{{.StationPrefix}}" aria-labelledby="explorar-precos">
   <h2 id="explorar-precos">{{msg $locale "explorer.title"}}</h2>
   <div class="form-row">
     <div><label for="prices-fuel">{{msg $locale "col.fuel"}}</label><select id="prices-fuel" data-prices-fuel>{{range .Fuels}}<option value="{{.Code}}" data-fuel-label="{{.Label}}" data-fuel-unit="{{.Unit}}">{{.Label}} ({{.Count}})</option>{{end}}</select></div>
@@ -117,6 +117,6 @@ const localizedTemplates = `
   </div>
   <div class="scope-chip" data-finder-scope hidden></div>
   <p class="muted" data-prices-status role="status" aria-live="polite">{{msg $locale "explorer.noJS"}}</p>
-  <div class="table-wrap"><table data-prices-table hidden><caption>{{msg $locale "explorer.caption"}}</caption><thead><tr><th scope="col">{{msg $locale "col.station"}}</th><th scope="col">{{msg $locale "col.place"}}</th><th scope="col" class="num">{{msg $locale "col.price"}}</th><th scope="col">{{msg $locale "col.date"}}</th></tr></thead><tbody data-prices-body></tbody></table></div>
+  <div class="table-wrap" data-prices-results role="region" aria-labelledby="prices-caption"><table data-prices-table hidden><caption id="prices-caption">{{msg $locale "explorer.caption"}}</caption><thead><tr><th scope="col">{{msg $locale "col.station"}}</th><th scope="col">{{msg $locale "col.place"}}</th><th scope="col" class="num">{{msg $locale "col.price"}}</th><th scope="col">{{msg $locale "col.date"}}</th></tr></thead><tbody data-prices-body></tbody></table></div>
 </section>{{end}}{{end}}
 `

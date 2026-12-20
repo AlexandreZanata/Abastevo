@@ -1,6 +1,8 @@
 # Current delivery
 
-- [International search quality](docs/product/landing/search-quality.md) on `codex/phase-330-international-seo` from `dd67d0228`. INTEGRATION_PENDING. Verify the signed landing and refreshed portal together, then repeat the sitemap and public Lighthouse checks.
+- [Calculator and price hub layout stability, dealer navigation](docs/product/landing/search-quality.md) on `codex/phase-331-stable-tools-prices` from `b7b412d86`. INTEGRATION_PENDING. Verify the signed landing, refreshed English price hub, Consultar to Revendas navigation and both device profiles on the same public deployment.
+
+- [International search quality](docs/product/landing/search-quality.md) on `codex/phase-330-international-seo` from `dd67d0228`. Integrated via #318 at `b7b412d86`. Signed deployment and portal refresh verified.
 
 - [Revendas and the approved company pilot](docs/operations/revendas-pilot.md) on `codex/phase-329-revendas-empresas` from `f4312242a`. Local browser, payment sandbox and PostGIS validation are separate from integration. Publication requires the isolated protected PR, signed release, matching runtime grants, web header rollout and Stripe activation. The existing editorial PR remains paused.
 

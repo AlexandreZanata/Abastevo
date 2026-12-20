@@ -242,9 +242,12 @@ export function placeSuggestions(query: string, municipalities: SearchMunicipali
   return out.slice(0, limit);
 }
 
+const stationNameOrder = new Intl.Collator('pt-BR');
+
 export function filterPrices(rows: PriceRow[], query: string, scope: SearchScope | null, order: 'asc' | 'desc'): PriceRow[] {
-  const matches = rows.filter((row) => inScope(row, scope) && matchesStation(`${row.n} ${row.ln ?? ""}`, undefined, row.c, query));
-  matches.sort((a, b) => (order === 'asc' ? a.v - b.v : b.v - a.v) || a.n.localeCompare(b.n, 'pt-BR') || a.i.localeCompare(b.i));
+  const matches = rows.filter((row) => inScope(row, scope) &&
+    (!query || matchesStation(`${row.n} ${row.ln ?? ""}`, undefined, row.c, query)));
+  matches.sort((a, b) => (order === 'asc' ? a.v - b.v : b.v - a.v) || stationNameOrder.compare(a.n, b.n) || a.i.localeCompare(b.i));
   return matches;
 }
 
@@ -810,6 +813,15 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
   const table = section.querySelector<HTMLElement>('[data-prices-table]');
   const body = section.querySelector<HTMLElement>('[data-prices-body]');
   if (!fuel || !order || !status || !table || !body) return;
+  const results = section.querySelector<HTMLElement>('[data-prices-results]');
+  const showRows = (available: boolean): void => {
+    table.hidden = !available;
+    section.dataset.pricesState = available ? 'ready' : 'empty';
+    if (results) {
+      results.tabIndex = available ? 0 : -1;
+      results.scrollTop = 0;
+    }
+  };
   let ticket = 0;
   const locale = portalSearchLocale(section);
   const finder = setupFinder(section, doc, store, { stations: false, locale, onChange: () => void render() });
@@ -818,6 +830,7 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
   const render = async (): Promise<void> => {
     const id = ++ticket;
     if (!fuel.value) return;
+    section.dataset.pricesState = 'loading';
     status.textContent = locale?.copy.loading ?? 'Carregando preços...';
     try {
       const shard = await store.prices(fuel.value);
@@ -835,7 +848,7 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
         tr.append(name, cell(doc, place(row) || '—'), cell(doc, locale?.price(row.v) ?? formatMilliBRL(row.v), 'num'), cell(doc, localizedCollectionDate(row.d, locale) || '—'));
         return tr;
       }));
-      table.hidden = rows.length === 0;
+      showRows(rows.length > 0);
       if (locale) {
         const option = fuel.selectedOptions.item(0);
         const label = option?.dataset.fuelLabel ?? shard.label;
@@ -849,7 +862,7 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
         : `${shard.label} por ${unitLabel(shard.unit)}${where}: ${rows.length} ${plural(rows.length, 'posto', 'postos')}, ${order.value === 'desc' ? 'maior' : 'menor'} preço primeiro${rows.length > MAX_TABLE_ROWS ? ` (mostrando ${MAX_TABLE_ROWS})` : ''}.`;
     } catch {
       if (id !== ticket) return;
-      table.hidden = true;
+      showRows(false);
       status.textContent = locale?.copy.unavailable ?? 'Preços indisponíveis nesta publicação.';
     }
   };

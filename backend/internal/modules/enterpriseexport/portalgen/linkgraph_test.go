@@ -51,6 +51,22 @@ func TestConsultationHeaderIncludesToolsOnDesktopAndMobile(t *testing.T) {
 	}
 }
 
+func TestDealerLinkInSearchHeaders(t *testing.T) {
+	out := generateSEOPortal(t, true)
+	for route, label := range map[string]string{
+		"consultar": "Revendas", "en/search": "Dealers <small>(in Portuguese)</small>", "es/buscar": "Concesionarios <small>(en portugués)</small>",
+	} {
+		header, _, _ := strings.Cut(readPortal(t, out, route+"/index.html"), "</header>")
+		for _, class := range []string{"topnav", "site-nav"} {
+			_, markup, found := strings.Cut(header, `<nav class="`+class+`"`)
+			nav, _, _ := strings.Cut(markup, "</nav>")
+			if !found || strings.Count(nav, `<a href="/revendas/">`+label+`</a>`) != 1 {
+				t.Errorf("%s %s must contain one dealer link", route, class)
+			}
+		}
+	}
+}
+
 func TestLinkingModulesOnCityAndStationPages(t *testing.T) {
 	out := generateSEOPortal(t, true)
 	city := readPortal(t, out, "precos/mt/cuiaba/index.html")

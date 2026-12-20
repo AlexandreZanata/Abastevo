@@ -73,7 +73,8 @@ func (p localizedPortal) addChrome(data *localizedPage) {
 			{Label: p.text("nav.tools"), Href: p.landingPrefix + tools},
 			{Label: p.text("nav.app"), Href: p.landingPrefix + p.Prefix + "/#aplicativo"},
 		}}
-		data.TopNav = append(data.TopNav, learn.Links[3], learn.Links[0], learn.Links[1], learn.Links[2])
+		data.TopNav = append(data.TopNav, learn.Links[3], learn.Links[0], learn.Links[1], learn.Links[2],
+			p.localizedLink(p.text("nav.dealers"), p.landingPrefix+"/revendas/"))
 		data.Footer = append(data.Footer, learn)
 		project.Links = []moduleLink{
 			{Label: p.text("nav.about"), Href: p.landingPrefix + about},
