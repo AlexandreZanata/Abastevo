@@ -1405,6 +1405,35 @@ public final class AppStateViewModel: ObservableObject {
         }
     }
 
+    func vehicleBackupInventory() throws -> [VehicleBackup.Car] {
+        let scope = vehicleEditorContext.scope
+        return try snapshot.vehicles.enumerated().map { index, vehicle in
+            let preference = try vehicleDetails.load(id: vehicle.id, scope: scope).preference
+            return VehicleBackup.Car(vehicle: vehicle, preference: preference, order: index)
+        }
+    }
+
+    func restoreMissingVehicle(_ car: VehicleBackup.Car, owner: AccountDataExportScope, proof: PremiumStatusWire) throws {
+        var required: Set<String> = ["cloud.sync", "cloud.restore"]
+        if snapshot.vehicles.count >= VehicleAdmissionRule.freeLimit { required.insert("vehicles.multiple") }
+        guard accountDataExportScope == owner, premiumStore.status == proof, !Task.isCancelled,
+              proof.permits(required, at: LedgerCoordinator.nowMillis()), ledger.admissionForNewVehicle() == .accept,
+              !snapshot.vehicles.contains(where: { $0.id == car.vehicle.id }) else { throw CommunityWriteError.invalidReceipt }
+        let scope = vehicleEditorContext.scope
+        let previous = try vehicleDetails.load(id: car.vehicle.id, scope: scope)
+        var next = snapshot
+        next.vehicles.insert(car.vehicle, at: min(car.order, next.vehicles.count))
+        try vehicleDetails.save(id: car.vehicle.id, scope: scope, preference: car.preference, photo: .keep)
+        do {
+            try store.saveChecked(next)
+        } catch {
+            try vehicleDetails.restore(id: car.vehicle.id, scope: scope, details: previous)
+            throw error
+        }
+        snapshot = next
+        vehicleDetailsRevision = UUID()
+    }
+
     public func removeVehicles(_ vehicleIds: Set<String>) {
         var next = snapshot
         for id in vehicleIds where !snapshot.hasOpenShift(vehicleId: id) {

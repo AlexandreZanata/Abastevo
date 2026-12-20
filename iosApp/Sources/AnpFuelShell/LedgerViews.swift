@@ -1007,6 +1007,10 @@ struct LedgerSyncView: View {
 
     var body: some View {
         CardPage {
+            if let scope = viewModel.accountDataExportScope {
+                VehicleBackupSection(host: viewModel, scope: scope)
+                    .id(scope.sessionFamilyId)
+            }
             if viewModel.currentAccountIdOrNil == nil {
                 PageSection {
                     Text(String(localized: "ledger.sync.signed_out"))

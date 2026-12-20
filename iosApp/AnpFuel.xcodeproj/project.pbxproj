@@ -389,6 +389,9 @@
 		57B508F64EB671CCF5A8C02E /* DriverReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8BF26D18A04D339FA866599 /* DriverReminders.swift */; };
 		D8BAC1A130B36ACD413F2BBC /* DriverReminderViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F02123CF4AA28DF965F6B70 /* DriverReminderViews.swift */; };
 		B9752F2BDFE1B0F3ED69D722 /* DriverRemindersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F6EB7EE2A5891C5974CC2C /* DriverRemindersTests.swift */; };
+		25D2359A4F1C307FE0578827 /* VehicleBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42EAB40E260F9C80FA91855B /* VehicleBackup.swift */; };
+		59080426E1BD819C78D6A035 /* VehicleBackupSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 553B9DE6A9837D44DF48B8BB /* VehicleBackupSection.swift */; };
+		A124291027DCA957515B345A /* VehicleBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02FF9C98E69E781F6F7300B7 /* VehicleBackupTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -814,6 +817,9 @@
 		F8BF26D18A04D339FA866599 /* DriverReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverReminders.swift; sourceTree = "<group>"; };
 		8F02123CF4AA28DF965F6B70 /* DriverReminderViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverReminderViews.swift; sourceTree = "<group>"; };
 		97F6EB7EE2A5891C5974CC2C /* DriverRemindersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverRemindersTests.swift; sourceTree = "<group>"; };
+		42EAB40E260F9C80FA91855B /* VehicleBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleBackup.swift; sourceTree = "<group>"; };
+		553B9DE6A9837D44DF48B8BB /* VehicleBackupSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleBackupSection.swift; sourceTree = "<group>"; };
+		02FF9C98E69E781F6F7300B7 /* VehicleBackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleBackupTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -977,6 +983,7 @@
 			7127ABF676746D9455683BB4,
 			EB82E1A896C66A71290E4855,
 			F8BF26D18A04D339FA866599,
+			42EAB40E260F9C80FA91855B,
 		); path = AnpFuelCore; sourceTree = "<group>"; };
 		75554FF80EAC9DF02D5876DB /* AnpFuelShell */ = {isa = PBXGroup; children = (
 			912F4E40081F5007CF1C6D59,
@@ -1068,6 +1075,7 @@
 			9B5A368230F79F3CA6E2225B,
 			8855B23A20F336E9A1CB6476,
 			8F02123CF4AA28DF965F6B70,
+			553B9DE6A9837D44DF48B8BB,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1237,6 +1245,7 @@
 			7B9B083A287DC731126E465A,
 			3696F1150516A7A3A7C3FAC7,
 			97F6EB7EE2A5891C5974CC2C,
+			02FF9C98E69E781F6F7300B7,
 		); path = AnpFuelCoreTests; sourceTree = "<group>"; };
 		36346FB9597BEF1B90036200 /* AnpFuelUITests */ = {isa = PBXGroup; children = (
 			507C1D680D5BB702445FED4F,
@@ -1558,6 +1567,7 @@
 			9EB03CAA868D10021C9ACE27,
 			A866588C30702200E0745823,
 			57B508F64EB671CCF5A8C02E,
+			25D2359A4F1C307FE0578827,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		AD6DDB77B0D78A2D25806034 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			B7D2E2DD83BFFC27B6409CDC,
@@ -1648,6 +1658,7 @@
 			C350F9FABD79063BE31FEEAC,
 			E8EF1E9C7D2FF166B90EB63E,
 			D8BAC1A130B36ACD413F2BBC,
+			59080426E1BD819C78D6A035,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,
@@ -1733,6 +1744,7 @@
 			807C0CBA4FB5841149CA5117,
 			57BFCBF60F3D0B546E8200E7,
 			B9752F2BDFE1B0F3ED69D722,
+			A124291027DCA957515B345A,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4376DFC8685B1B5EC6348672 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			0AE9EBC38AC06CE3B4916B93,
