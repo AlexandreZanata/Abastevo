@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
@@ -44,6 +45,7 @@ type StateDeviceSource interface {
 	CheckSuspendedIntakeDevice(context.Context, kernel.OrgScope, member.DeviceActor) (member.DeviceRecord, error)
 }
 type Options struct {
+	Pilot    func(context.Context, kernel.OrgScope) (bool, error)
 	Enabled  bool
 	Origin   string
 	Accounts *account.Service
@@ -281,6 +283,32 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var acks []protocol.Acknowledgement
+	if e.Pilot != nil {
+		pilot, checkErr := e.Pilot(r.Context(), scope)
+		if checkErr != nil {
+			orgapi.WriteError(w, r, orgapi.Unavailable)
+			return
+		}
+		if pilot {
+			binding, bindErr := protocol.NewBinding(accountID, e.Origin, scope.OrgID().String())
+			if bindErr != nil {
+				orgapi.WriteError(w, r, orgapi.Malformed)
+				return
+			}
+			for _, candidate := range batch.Candidates() {
+				operation, parseErr := candidate.Parse(binding)
+				if parseErr != nil {
+					orgapi.WriteError(w, r, orgapi.Malformed)
+					return
+				}
+				v := operation.Snapshot()
+				if strings.HasPrefix(v.Type, "gps.") || len(v.Attachments) != 0 || !orgapi.PilotBodyOK(operation.PayloadBytes()) {
+					orgapi.WriteError(w, r, orgapi.NotFound)
+					return
+				}
+			}
+		}
+	}
 	if late {
 		acks, err = e.Service.IntakeLate(r.Context(), source, batch)
 	} else {

@@ -49,6 +49,16 @@
 
 	import security_headers
 	header /admin/* X-Robots-Tag "noindex, nofollow"
+	@sharedProposal {
+		path /revendas/*
+		query p=*
+	}
+	header @sharedProposal {
+		defer
+		X-Robots-Tag "noindex, nofollow"
+		Referrer-Policy "no-referrer"
+		Cache-Control "private, no-store"
+	}
 	header /empresas/* X-Robots-Tag "noindex, nofollow"
 
 	handle /robots.txt {

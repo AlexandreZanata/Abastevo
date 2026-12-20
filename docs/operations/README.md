@@ -52,6 +52,7 @@
 | Static map overlay | [map-static-overlay.md](map-static-overlay.md) |
 | Enterprise portal releases and disk retention | [portal-releases.md](portal-releases.md) |
 | Payments (sales off) | [payments.md](payments.md), [payment-providers-guide.md](payment-providers-guide.md), [premium-billing.md](premium-billing.md) |
+| Revendas sales and free pilot approvals | [revendas-pilot.md](revendas-pilot.md) |
 | Abastevo Empresas activation | [enterprise-activation.md](enterprise-activation.md) |
 | Company-approved support access | [enterprise-support.md](enterprise-support.md) |
 | Account sign-in | [account-sign-in.md](account-sign-in.md) |

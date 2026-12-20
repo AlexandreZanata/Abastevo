@@ -142,6 +142,11 @@ backend/internal/modules/privacy/adapters/jobs
 backend/internal/modules/usage/domain
 backend/internal/modules/usage/application
 backend/internal/modules/usage/adapters/http
+backend/internal/modules/revendas/domain
+backend/internal/modules/revendas/adapters
+backend/internal/modules/revendas/adapters/http
+backend/internal/modules/revendasbilling/domain
+backend/internal/modules/revendasbilling/adapters
 
 [required-checks]
 gofmt

@@ -65,6 +65,7 @@ type RedemptionAuthority interface {
 	CheckRedemptionTx(context.Context, pgx.Tx, kernel.OrgScope, EmployeeActor, string) (RedemptionFacts, error)
 }
 type RedemptionResult struct {
+	Pilot bool
 	privateRegister
 	OrgID, InvitationID, MembershipID, OrganizationName, ConsentDigest string
 	Verified, ConfirmationRequired, Replayed                           bool

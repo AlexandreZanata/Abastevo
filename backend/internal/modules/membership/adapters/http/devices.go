@@ -246,6 +246,17 @@ func deviceBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	}
 	return raw, nil
 }
+func deviceReply(w http.ResponseWriter, r *http.Request, g orgapi.Gateway, scope kernel.OrgScope, view any, err error) {
+	if err == nil {
+		pilot, e := g.IsPilot(r.Context(), scope)
+		if e != nil {
+			err = orgapi.Unavailable
+		} else if pilot {
+			orgapi.ProjectPilot(view)
+		}
+	}
+	deviceWrite(w, r, view, err)
+}
 func deviceWrite(w http.ResponseWriter, r *http.Request, result any, e error) {
 	if e != nil {
 		orgapi.WriteError(w, r, e)
@@ -368,7 +379,7 @@ func (e signedDeviceEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		view, err := deviceContactView(e.gateway.Origin, scope.OrgID().String(), a, contact, out)
-		deviceWrite(w, r, view, err)
+		deviceReply(w, r, e.gateway, scope, view, err)
 		return
 	}
 	if e.action == "enroll" {
@@ -393,7 +404,7 @@ func (e signedDeviceEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		view, err := deviceResult(scope, command, out)
-		deviceWrite(w, r, view, err)
+		deviceReply(w, r, e.gateway, scope, view, err)
 		return
 	}
 	// Every installed signed request except enrolment goes through this actual
@@ -409,7 +420,7 @@ func (e signedDeviceEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	view, err := deviceView(scope, out)
-	deviceWrite(w, r, view, err)
+	deviceReply(w, r, e.gateway, scope, view, err)
 }
 
 type selfDeviceEndpoint struct {
@@ -464,7 +475,7 @@ func (e selfDeviceEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p := orgapi.Principal{Actor: orgapi.Actor{AccountID: a.AccountID, Channel: "web"}, Scope: scope, MembershipID: target}
 		if e.action == "list" {
 			view, err := devicePage(r.Context(), e.repository, e.gateway, p, a, "", target, SelfDeviceListPath, true, list)
-			deviceWrite(w, r, view, err)
+			deviceReply(w, r, e.gateway, scope, view, err)
 			return
 		}
 		id, err := devicePathID(r.Context())
@@ -497,7 +508,7 @@ func (e selfDeviceEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		view, err := deviceResult(scope, command, out)
-		deviceWrite(w, r, view, err)
+		deviceReply(w, r, e.gateway, scope, view, err)
 	})).ServeHTTP(w, r)
 }
 

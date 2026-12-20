@@ -98,7 +98,7 @@ type SettingsRead struct {
 	RootRevision          int64
 	Organization          d.Snapshot
 	Checklist             []d.Missing
-	TermsRecorded         bool
+	TermsRecorded, Pilot  bool
 	Context               SettingsContext
 	ResponsibilityMembers []SettingsMember
 }

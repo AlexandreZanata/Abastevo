@@ -291,6 +291,7 @@ func (s *SettingsStore) setupProjection(ctx context.Context, tx pgx.Tx, scope ke
 		return e
 	}
 	result.TermsRecorded = facts.Terms
+	result.Pilot = facts.Pilot
 	state, e := s.Capabilities.StateTx(ctx, tx, scope, "organizations")
 	if e != nil || state.Revision < 0 || state.Enabled && state.Revision == 0 {
 		return app.ErrUnavailable

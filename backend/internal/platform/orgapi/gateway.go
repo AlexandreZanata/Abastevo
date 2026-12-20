@@ -86,6 +86,7 @@ type Principal struct {
 // the dedicated cookie and CSRF. Resolve must recheck current membership,
 // organization state, covering permission, fresh-auth and capability in order.
 type Gateway struct {
+	Pilot func(context.Context, kernel.OrgScope) (bool, error)
 	// Enabled comes from Config.EnterpriseEnabled. Zero hides every route.
 	Enabled      bool
 	Origin       string
@@ -235,10 +236,30 @@ func (handler endpoint[T]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	result, err := handler.serve(r.Context(), principal, input)
+	pilot, err := handler.gateway.IsPilot(r.Context(), principal.Scope)
+	if err != nil {
+		WriteError(w, r, Unavailable)
+		return
+	}
+	if pilot && excludedFromPilot(handler.rule.Permission, r.URL.Path) {
+		WriteError(w, r, NotFound)
+		return
+	}
+	ctx := r.Context()
+	if pilot {
+		if handler.rule.Write && !PilotBodyOK(raw) {
+			WriteError(w, r, Malformed)
+			return
+		}
+		ctx = context.WithValue(ctx, pilotKey{}, true)
+	}
+	result, err := handler.serve(ctx, principal, input)
 	if err != nil {
 		WriteError(w, r, err)
 		return
+	}
+	if pilot {
+		ProjectPilot(result)
 	}
 	body, err := json.Marshal(result)
 	if err != nil {

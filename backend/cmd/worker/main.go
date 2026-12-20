@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	revendas "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/revendas/adapters"
 	"log/slog"
 	"net/http"
 	"os"
@@ -912,7 +913,8 @@ func run() error {
 			return err
 		}},
 		"account-erasure-reconcile": accountjobs.Erasure{
-			Reconcile: accountRecovery.Reconcile,
+			Reconcile:             accountRecovery.Reconcile,
+			PurgeExpiredProposals: (revendas.Store{Pool: raw}).PurgeExpired,
 			PurgeEmailCodes: func(ctx context.Context) error {
 				now := time.Now()
 				count, err := accountStore.PurgeExpiredCodes(ctx, now.Unix()-accountdomain.CodeTTLSeconds-accountdomain.CodePurgeGraceSeconds)

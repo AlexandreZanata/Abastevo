@@ -86,3 +86,25 @@ func TestDefaultUnitHasScopedIdentityAndOrganizationZone(t *testing.T) {
 		t.Fatal("invalid identity accepted")
 	}
 }
+
+func TestFreePilotTermsAreBoundToExactAcceptedDeclaration(t *testing.T) {
+	raw, err := os.ReadFile("../../../../../contracts/testdata/enterprise/free-pilot-v1.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := creationInput()
+	v.Terms.Version = "enterprise-free-pilot-v1"
+	v.Terms.Digest = fmt.Sprintf("%x", sha256.Sum256(raw))
+	if _, err := d.NewCreation(v); err != nil {
+		t.Fatal(err)
+	}
+	v.Terms.Digest = d.SyntheticTermsDigest
+	if _, err := d.NewCreation(v); err == nil {
+		t.Fatal("crossed terms")
+	}
+	v.Terms.Digest = fmt.Sprintf("%x", sha256.Sum256(raw))
+	v.Terms.Accepted = false
+	if _, err := d.NewCreation(v); err == nil {
+		t.Fatal("no consent")
+	}
+}

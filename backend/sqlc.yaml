@@ -1195,3 +1195,16 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/revendasbilling
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000324_revendas_billing.sql
+      - db/migrations/000325_revendas_proposals.sql
+    gen:
+      go:
+        package: revendasbilling
+        out: db/queries/revendasbilling
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true

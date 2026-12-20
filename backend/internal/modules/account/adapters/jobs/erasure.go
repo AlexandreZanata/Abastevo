@@ -9,9 +9,10 @@ import (
 )
 
 type Erasure struct {
-	Reconcile          func(context.Context) error
-	PurgeEmailCodes    func(context.Context) error
-	PurgeRecoveryAudit func(context.Context) error
+	Reconcile             func(context.Context) error
+	PurgeEmailCodes       func(context.Context) error
+	PurgeRecoveryAudit    func(context.Context) error
+	PurgeExpiredProposals func(context.Context) error
 }
 
 func (Erasure) Kind() string { return "account-erasure-reconcile" }
@@ -23,10 +24,10 @@ func (e Erasure) Handle(ctx context.Context, job jobs.Job) error {
 	if err := json.Unmarshal(job.Payload, &dto); err != nil {
 		return err
 	}
-	if dto.Version != 1 || e.Reconcile == nil || e.PurgeEmailCodes == nil || e.PurgeRecoveryAudit == nil {
+	if dto.Version != 1 || e.Reconcile == nil || e.PurgeEmailCodes == nil || e.PurgeRecoveryAudit == nil || e.PurgeExpiredProposals == nil {
 		return errors.New("account erasure: invalid or unconfigured job")
 	}
 	// Keep each bounded cleanup independent so a failure in one
 	// category does not defer the other categories until a retry.
-	return errors.Join(e.Reconcile(ctx), e.PurgeEmailCodes(ctx), e.PurgeRecoveryAudit(ctx))
+	return errors.Join(e.Reconcile(ctx), e.PurgeEmailCodes(ctx), e.PurgeRecoveryAudit(ctx), e.PurgeExpiredProposals(ctx))
 }
