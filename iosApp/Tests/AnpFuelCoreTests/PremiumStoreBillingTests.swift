@@ -340,3 +340,31 @@ extension PremiumStoreBillingTests {
         XCTAssertTrue(PremiumStoreBilling.canDisplayDuringRefresh(age: 1, state: "ACTIVE"))
     }
 }
+
+extension PremiumStoreBillingTests {
+    func testEarnedTimeGrantsAccessWithoutSubstitutingForAStorePurchase() throws {
+        let expiry = "2026-12-23T12:00:00Z"
+        let tier = #"{"tier":"PRO","source":"ads","valid_until":"\#(expiry)"}"#
+        let json = freeWithOffer.replacingOccurrences(of: #""state":"NONE""#, with: #""state":"ACTIVE""#)
+            .replacingOccurrences(of: #""capabilities":[],"valid_until":null"#,
+                                  with: #""capabilities":["vehicles.multiple"],"valid_until":"\#(expiry)""#)
+            .replacingOccurrences(of: #""tiers":[]"#, with: #""tiers":[\#(tier)]"#)
+        let access = try status(json)
+        let until = try XCTUnwrap(LedgerTime.parse(expiry))
+        XCTAssertTrue(access.isPremiumActive)
+        XCTAssertTrue(access.permits(["vehicles.multiple"], at: until - 1))
+        XCTAssertFalse(access.permits(["vehicles.multiple"], at: until))
+        let pending = try XCTUnwrap(PremiumApprovalRequest(productId: "com.anpfuel.app.premium.monthly",
+                                                          status: status(freeWithOffer)))
+        XCTAssertTrue(pending.matches(access))
+        XCTAssertEqual(PremiumStoreBilling.availability(for: access), try PremiumStoreBilling.availability(for: status(freeWithOffer)))
+        for source in ["play", "web", "app_store", "admin", "unknown", "future", "ADS"] {
+            let mixed = try status(json.replacingOccurrences(of: tier, with: tier + "," + tier.replacingOccurrences(of: "ads", with: source)))
+            XCTAssertEqual(PremiumStoreBilling.availability(for: mixed), .active)
+            XCTAssertFalse(pending.matches(mixed))
+        }
+        XCTAssertEqual(try PremiumStoreBilling.availability(for: status(json.replacingOccurrences(of: tier, with: ""))), .active)
+        XCTAssertEqual(try PremiumStoreBilling.availability(for: status(json.replacingOccurrences(of: "app_store", with: "other"))), .unavailable)
+        XCTAssertEqual(try PremiumStoreBilling.availability(for: status(json.replacingOccurrences(of: "ACTIVE", with: "PENDING"))), .pending)
+    }
+}

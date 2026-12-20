@@ -83,6 +83,13 @@ public struct PremiumStatusWire: Decodable, Equatable, Sendable {
         return !capabilities.isEmpty && (state == "ACTIVE" || state == "CANCELED" || state == "GRACE")
     }
 
+    /// Android PremiumStatus.onlyAdEarned. Unknown or missing active sources block checkout.
+    public var onlyAdEarned: Bool {
+        isPremiumActive && !tiers.isEmpty && tiers.allSatisfy { $0.source == "ads" }
+    }
+
+    public var hasPaidSource: Bool { isPremiumActive && !onlyAdEarned }
+
     /// A current server reply is still bounded by its paid-through date.
     public func permits(_ required: Set<String>, at nowMillis: Int64) -> Bool {
         guard nowMillis > 0, isPremiumActive, !required.isEmpty,
@@ -163,7 +170,7 @@ extension SignedRequestTransport: PremiumRequestSigner {
 
 /// What the Premium screen may offer for the App Store (B-BR-STORE-04/10).
 public enum PremiumPurchaseAvailability: Equatable {
-    /// Premium is already active from some source; no second purchase.
+    /// A subscription or another non-ad grant is active.
     case active
     case pending
     case managed
@@ -272,17 +279,17 @@ public enum PremiumStoreBilling {
     }
 
     public static func availability(for status: PremiumStatusWire) -> PremiumPurchaseAvailability {
-        if status.isPremiumActive {
-            return .active
+        if status.hasPaidSource { return .active }
+        if !status.onlyAdEarned {
+            switch status.state {
+            case "PENDING": return .pending
+            case "ACTIVE", "CANCELED", "GRACE", "HOLD", "PAUSED": return .managed
+            case "NONE", "EXPIRED", "REVOKED": break
+            default: return .unknown
+            }
+            guard status.capabilities.isEmpty, status.tiers.isEmpty else { return .unavailable }
         }
-        switch status.state {
-        case "PENDING": return .pending
-        case "ACTIVE", "CANCELED", "GRACE", "HOLD", "PAUSED": return .managed
-        case "NONE", "EXPIRED", "REVOKED": break
-        default: return .unknown
-        }
-        guard status.capabilities.isEmpty, status.tiers.isEmpty,
-              let offer = status.appStoreOffer,
+        guard let offer = status.appStoreOffer,
               let token = UUID(uuidString: offer.accountBinding) else { return .unavailable }
         return .available(productIds: offer.products.map(\.productId), appAccountToken: token)
     }

@@ -568,3 +568,7 @@ Show the Revendas renewal guidance only for the account deletion endpoint's auth
 ### B-BR-IOS-TERMS / BUC-IOS-TERMS — Read the exact edition before accepting
 
 A web deployment may lag the installed application. Ship both complete Portuguese articles matching the consent record. A person can read either version offline before first use or from Privacy, select text and dismiss without changing consent. Follow external links only on explicit action. Keep the live public pages available separately. Reject mismatched bundle versions and verify the generated content against the two canonical landing articles.
+
+### B-BR-ADS-01–11 / BUC-ADS-01–04 — Ad-earned Premium and App Store checkout
+
+Follow [rewarded ads](../docs/product/payments/rewarded-ads.md) and the [Android client](../docs/android/rewarded-ads.md). The verified status may include time earned on another device, even in a build without an ad provider. Show its source and end time separately. If every active source is ads, honor the capabilities and keep valid App Store offers available. Never clear an outstanding approval because of ad time or claim a subscription was restored from that time. A paid, missing or unknown active source must prevent a second purchase. Missing or invalid Apple configuration, account binding or product information disables checkout.

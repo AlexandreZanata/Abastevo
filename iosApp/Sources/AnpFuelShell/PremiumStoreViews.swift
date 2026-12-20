@@ -272,7 +272,7 @@ public final class PremiumStoreModel: ObservableObject {
             if status?.appStoreOffer != fresh.appStoreOffer { plans = [] }
             displayOwner = context
             status = fresh
-            if fresh.isPremiumActive { approval = nil }
+            if fresh.hasPaidSource { approval = nil }
             verifiedAt = fresh.state == "PENDING" || approval != nil ? nil : Date()
             if fresh.state == "PENDING" || approval != nil { plans = [] }
             onStatus(fresh, context.account, context.origin)
@@ -513,7 +513,7 @@ public final class PremiumStoreModel: ObservableObject {
                 if receipt.status.state == "PENDING" { pendingReceipt = true }
                 else { accepted = true }
                 displayOwner = context
-                if receipt.status.isPremiumActive { approval = nil }
+                if receipt.status.hasPaidSource { approval = nil }
                 verifiedAt = receipt.status.state == "PENDING" || approval != nil ? nil : Date()
                 status = receipt.status
                 plans = []
@@ -532,7 +532,7 @@ public final class PremiumStoreModel: ObservableObject {
         if status?.state == "PENDING", pendingReceipt {
             phase = .idle
         } else if accepted {
-            phase = kind == .restore && status?.isPremiumActive == true
+            phase = kind == .restore && status?.hasPaidSource == true
                 ? .message(String(localized: "android.premium_restore_done")) : .idle
         } else if failure == .authRequired {
             phase = .message(String(localized: "premium.session_expired"))
@@ -677,15 +677,19 @@ public struct PremiumStoreSheetView: View {
         PageSection(String(localized: "android.premium_status_section_title")) {
             if let status = model.status {
                 Text(Self.stateLabel(status)).font(.titleMedium)
-                if let until = status.validUntil, status.isPremiumActive, let label = Self.dateLabel(until) {
+                if let until = status.validUntil, status.hasPaidSource, let label = Self.dateLabel(until) {
                     LabeledContent(String(localized: "premium.valid_until"), value: label)
                 }
                 ForEach(Array(status.tiers.enumerated()), id: \.offset) { _, tier in
                     VStack(alignment: .leading, spacing: 4) {
-                        LabeledContent(String(localized: "premium.source"), value: Self.sourceLabel(tier.source))
-                        if let until = tier.validUntil, let label = Self.dateLabel(until) {
-                            LabeledContent(String(localized: "premium.valid_until"), value: label)
-                                .font(.bodySmall)
+                        if tier.source == "ads", let until = tier.validUntil, let label = Self.dateLabel(until) {
+                            Text(String(format: String(localized: "android.premium_ads_earned_until"), label))
+                        } else {
+                            LabeledContent(String(localized: "premium.source"), value: Self.sourceLabel(tier.source))
+                            if let until = tier.validUntil, let label = Self.dateLabel(until) {
+                                LabeledContent(String(localized: "premium.valid_until"), value: label)
+                                    .font(.bodySmall)
+                            }
                         }
                     }
                 }
@@ -853,6 +857,7 @@ public struct PremiumStoreSheetView: View {
         case "play": return String(localized: "premium.source_play")
         case "web": return String(localized: "premium.source_web")
         case "admin": return String(localized: "premium.source_admin")
+        case "ads": return String(localized: "premium.source_ads")
         default: return String(localized: "premium.source_unknown")
         }
     }
