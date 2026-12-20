@@ -7,3 +7,11 @@ B-BR-SEO-62. Public HTML must reach readers without an intermediary adding an ex
 B-BR-SEO-63. Keep the approved slogan in each language. Search snippets should explain where to find Brazilian prices, the survey date and currency per litre. State breakdowns must differ from municipal results. Preserve language and place when shortening a station name. Reserve space for a distinguishing address or public registry reference when stations would otherwise share a result.
 
 BUC-SEO-61. Audit the landing and portal maps at a fixed published revision, including their Portuguese, English and Spanish groups. Check both mobile and desktop in Lighthouse using the normal public URLs, report scores by category, resolve actionable failures and repeat. A lab result describes one test run. It cannot predict ranking, acquisition or field performance.
+
+B-BR-SEO-64. The trip calculator must reserve its actual controls before the module enables submissions. Without scripting the formula and worked example remain available. The independent ANP summary must stay reachable during the asynchronous station lookup. Keep a bounded, keyboard-accessible results area with a stable footprint as the initial results arrive. Empty and failed searches must leave no placeholder.
+
+BUC-SEO-64. Exercise delayed scripts, a slow price response, no results and a failed lookup. Compare layout positions before and after initialization. Verify both mobile and desktop with Lighthouse for the trip calculator and the English price hub.
+
+B-BR-SEO-65. Portal headers with a configured landing must preserve the dealer link from the main site. Use the configured landing origin and disclose the Portuguese destination in other languages. Standalone exports must not depend on that route.
+
+BUC-SEO-65. Follow Consultar from the landing, then open Revendas from desktop navigation and the mobile menu. Verify localized search headers, narrow widths and the generated link graph.

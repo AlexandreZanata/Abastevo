@@ -210,7 +210,7 @@ func TestLocalizedPortalKeepsComparablePublicFields(t *testing.T) {
 			path    string
 			markers []string
 		}{
-			{paths.prices, []string{`data-prices-fuel`, `data-prices-order`, `data-finder-input`, `id="portal-rankings"`, `class="footer-cols"`}},
+			{paths.prices, []string{`data-prices-state="loading"`, `data-prices-results`, `data-prices-fuel`, `data-prices-order`, `data-finder-input`, `id="portal-rankings"`, `class="footer-cols"`}},
 			{paths.fuel, []string{`id="survey-reading"`, `id="portal-faq"`, `href="/` + paths.methodology + `/#media-da-amostra"`}},
 			{paths.state, []string{`id="portal-rankings"`}},
 			{paths.area, []string{`id="survey-reading"`, `id="portal-faq"`, `id="portal-rankings"`}},
@@ -246,6 +246,11 @@ func TestPortalTabBrandingUsesConfiguredLandingOrigin(t *testing.T) {
 			}
 			for _, route := range []string{"metodologia", "en/methodology", "es/metodologia"} {
 				body := readPortal(t, out, route+"/index.html")
+				header, _, _ := strings.Cut(body, "</header>")
+				if tc.landing == "" && strings.Contains(header, "/revendas/") ||
+					tc.landing != "" && strings.Count(header, `href="`+tc.prefix+`/revendas/"`) != 2 {
+					t.Errorf("/%s/ dealer navigation does not match configured landing", route)
+				}
 				head := parseHead(body)
 				if !strings.HasSuffix(head.Title, " Abastevo") {
 					t.Errorf("/%s/ has document title %q", route, head.Title)

@@ -1483,6 +1483,12 @@ a.store-pill {
 .tool-panel { max-width: 48rem; margin-block: 1.5rem 2rem; padding: clamp(1.25rem, 4vw, 2rem); border-radius: 20px; background: var(--surface); }
 .tool-form { display: grid; gap: 1.25rem; }
 .tool-form[hidden], .tool-fallback[hidden] { display: none; }
+/* Use the real grid to reserve wrapped fields at any width. Only the
+   initializer can enable submission. Without scripting keep the formula. */
+@media (scripting: enabled) {
+  .tool-form[hidden][inert] { display: grid; }
+  .tool-panel:has(.tool-form[inert]) .tool-fallback { display: none; }
+}
 @media (min-width: 48rem) { .tool-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-actions, .tool-check { grid-column: 1 / -1; } }
 .tool-field { display: flex; flex-direction: column; gap: .375rem; }
 .tool-field label { font-family: var(--display); font-weight: 700; color: var(--ink); }

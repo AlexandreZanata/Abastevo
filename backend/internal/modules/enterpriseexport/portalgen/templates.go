@@ -48,7 +48,8 @@ const templates = `
         {{if .HasLanding}}<a href="{{.Landing}}/#aplicativo">Aplicativo</a>
         <a href="{{.Landing}}/como-usar/">Como usar</a>
         <a href="{{.Landing}}/guias/">Guias</a>
-        <a href="{{.Landing}}/ferramentas/">Ferramentas</a>{{else}}<a href="/metodologia/">Metodologia</a>{{end}}
+        <a href="{{.Landing}}/ferramentas/">Ferramentas</a>
+        <a href="{{.Landing}}/revendas/">Revendas</a>{{else}}<a href="/metodologia/">Metodologia</a>{{end}}
       </nav>
       <div class="topbar-actions">
         <a class="topbar-link" href="https://github.com/AlexandreZanata/abastevo" target="_blank" rel="noopener" aria-label="Ver no GitHub — Código com atribuição visível"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg><span class="hide-sm">GitHub</span></a>
@@ -65,7 +66,8 @@ const templates = `
             {{if .HasLanding}}<a href="{{.Landing}}/#aplicativo">Aplicativo</a>
             <a href="{{.Landing}}/como-usar/">Como usar</a>
             <a href="{{.Landing}}/guias/">Guias</a>
-            <a href="{{.Landing}}/ferramentas/">Ferramentas</a>{{end}}
+            <a href="{{.Landing}}/ferramentas/">Ferramentas</a>
+            <a href="{{.Landing}}/revendas/">Revendas</a>{{end}}
           </nav>
         </details>
       </div>
@@ -292,7 +294,7 @@ const templates = `
   <h1>Preços de combustíveis na pesquisa da ANP</h1>
   <p class="lead">Resumo derivado dos preços de posto da pesquisa mais recente. Não é uma estatística oficial da ANP nem um preço ao vivo.</p>
   <div class="notice"><strong>Leia a amostra antes do número.</strong><p>Mínimo, máximo e dispersão vêm dos postos com observação no período. A amostra não cobre todos os postos e um valor histórico não é uma oferta atual.</p></div>
-  {{if .SearchFuels}}<section class="explorer" data-portal-prices data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="explorar-precos">
+  {{if .SearchFuels}}<section class="explorer" data-portal-prices data-prices-state="loading" data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="explorar-precos">
     <h2 id="explorar-precos">Explorar preços por combustível</h2>
     <div class="form-row">
       <div><label for="prices-fuel">Combustível</label><select id="prices-fuel" data-prices-fuel>{{range .SearchFuels}}<option value="{{.Code}}">{{.Label}} ({{.Count}} postos)</option>{{end}}</select></div>
@@ -301,7 +303,7 @@ const templates = `
     </div>
     <div class="scope-chip" data-finder-scope hidden></div>
     <p class="muted" data-prices-status role="status" aria-live="polite">A busca interativa requer JavaScript; os resumos abaixo funcionam sem ela.</p>
-    <div class="table-wrap"><table data-prices-table hidden><caption>Preço de cada posto na pesquisa ANP mais recente; não é preço ao vivo</caption><thead><tr><th scope="col">Posto</th><th scope="col">Cidade/UF</th><th scope="col" class="num">Preço</th><th scope="col">Coleta</th></tr></thead><tbody data-prices-body></tbody></table></div>
+    <div class="table-wrap" data-prices-results role="region" aria-labelledby="prices-caption"><table data-prices-table hidden><caption id="prices-caption">Preço de cada posto na pesquisa ANP mais recente; não é preço ao vivo</caption><thead><tr><th scope="col">Posto</th><th scope="col">Cidade/UF</th><th scope="col" class="num">Preço</th><th scope="col">Coleta</th></tr></thead><tbody data-prices-body></tbody></table></div>
   </section>{{end}}
   <h2>Brasil</h2>
   {{template "summary" .National}}

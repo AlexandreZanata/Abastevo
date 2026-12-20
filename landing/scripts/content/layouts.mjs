@@ -571,7 +571,7 @@ export function renderTool(site, tool, origin, locale) {
         <div class="tool-panel" data-tool-panel>
           <p class="tool-fallback" data-tool-fallback>${esc(t(locale, 'chrome.toolFallback'))}</p>
           ${['etanol-ou-gasolina', 'encher-o-tanque'].includes(sourceSlug) ? `<p class="tool-sample" data-tool-sample hidden>${esc(t(locale, sourceSlug === 'encher-o-tanque' ? 'chrome.sampleDetour' : 'chrome.samplePrices'))} <time></time>. ${esc(t(locale, 'chrome.sampleEdit'))}</p>` : ''}
-          <form class="tool-form" data-tool="${esc(sourceSlug)}" novalidate hidden>
+          <form class="tool-form" data-tool="${esc(sourceSlug)}" novalidate hidden inert>
             ${fields.map((field) => toolField(field, locale, sourceSlug)).join('\n            ')}
             <div class="tool-actions"><button type="submit" class="btn-dark">${esc(t(locale, 'chrome.calculate'))}</button></div>
           </form>
