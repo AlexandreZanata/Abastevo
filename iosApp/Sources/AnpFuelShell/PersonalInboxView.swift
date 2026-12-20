@@ -24,6 +24,7 @@ final class PersonalInboxModel: ObservableObject {
 
     private let store = PersonalInboxStore()
     private var generation = UUID()
+    private var evaluating = false
     private var loadFailed = false
     private var state = PersonalInboxState()
     private var remote: [PersonalNotice] = []
@@ -217,7 +218,9 @@ extension PersonalInboxModel {
     nonisolated static let refreshIdentifier = "com.anpfuel.app.personal-inbox"
 
     func schedule(on host: AppStateViewModel) {
-        guard host.hasAcceptedTerms, !host.isOfflineSimulation, host.currentAccountIdOrNil != nil else { return }
+        guard host.hasAcceptedTerms, !host.isOfflineSimulation, let input = Context(host) else { return }
+        prepare(input)
+        guard input.owner != nil || settings.enabled else { return }
         enqueueRefresh()
     }
 
@@ -231,12 +234,14 @@ extension PersonalInboxModel {
     func runScheduledRefresh(on host: AppStateViewModel) async {
         guard host.hasAcceptedTerms, !host.isOfflineSimulation else { return }
         guard UIApplication.shared.isProtectedDataAvailable else { enqueueRefresh(); return }
-        guard host.currentAccountIdOrNil != nil else { return }
-        enqueueRefresh()
-        guard !busy, !ProcessInfo.processInfo.isLowPowerModeEnabled, batteryAllowsRefresh(),
-              let input = Context(host), input.owner != nil else { return }
+        guard let input = Context(host) else { return }
         prepare(input)
-        guard !loadFailed, state.reserveRefresh(now: now) else { return }
+        guard input.owner != nil || settings.enabled else { return }
+        enqueueRefresh()
+        guard !busy, !ProcessInfo.processInfo.isLowPowerModeEnabled, batteryAllowsRefresh() else { return }
+        await evaluateReminders(on: host)
+        guard input.owner != nil, Context(host) == input, context == input,
+              !busy, !loadFailed, state.reserveRefresh(now: now) else { return }
         persist()
         guard !storageError else { return }
         let token = generation
@@ -349,6 +354,10 @@ struct PersonalInboxView: View {
         NavigationStack {
             CardPage {
                 if let input, input == model.context {
+                    #if os(iOS)
+                    ReminderControls(host: host, model: model, input: input)
+                        .id(input.owner?.sessionFamilyId ?? "guest")
+                    #endif
                     if model.stale && !model.busy {
                         NoticeRow(
                             text: String(localized: "android.notifications_not_refreshed"),
@@ -546,3 +555,202 @@ private struct PersonalInboxRow: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+#if os(iOS)
+extension PersonalInboxModel {
+    typealias Settings = DriverReminders
+    private static let entitlement: Set<String> = ["alerts.advanced"]
+    var settings: Settings { state.reminders ?? Settings() }
+
+    func loadSettings(on host: AppStateViewModel) {
+        if let input = Context(host) { prepare(input) }
+    }
+
+    private func change(_ edit: (inout Settings) -> Void) -> Bool {
+        guard !loadFailed, context != nil else { return false }
+        let prior = state.reminders
+        var changed = settings
+        edit(&changed)
+        state.reminders = changed
+        persist()
+        if storageError { state.reminders = prior; return false }
+        return true
+    }
+
+    private func authorized(request: Bool = false) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        var status = await center.notificationSettings().authorizationStatus
+        if request && status == .notDetermined {
+            guard (try? await center.requestAuthorization(options: [.alert])) == true else { return false }
+            status = await center.notificationSettings().authorizationStatus
+        }
+        return status == .authorized || status == .provisional
+    }
+
+    private func identifier(_ key: String) -> String {
+        let values = [context?.origin ?? "", context?.owner?.ownerScope ?? "guest", context?.owner?.sessionFamilyId ?? "", key]
+        return "personal-inbox.driver." + IosDeviceProofSigner.sha256Hex(Data(values.joined(separator: "\u{0}").utf8))
+    }
+
+    private func retract(_ id: String) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        center.removeDeliveredNotifications(withIdentifiers: [id])
+    }
+
+    func save(on host: AppStateViewModel, input: Context, monthly: Bool, mileage: Settings.Mileage?) async -> Bool {
+        guard context == input, Context(host) == input, !loadFailed else { return false }
+        let token = generation
+        let before = settings
+        if (monthly && !before.monthly) || (mileage != nil && mileage != before.mileage) {
+            guard await authorized(request: true) else { return false }
+        }
+        guard current(host, token), before.monthly == settings.monthly, before.mileage == settings.mileage,
+              change({ $0.monthly = monthly; $0.mileage = mileage }) else { return false }
+        if !monthly { retract(identifier("month")) }
+        if mileage == nil { retract(identifier("week")) }
+        schedule(on: host)
+        return true
+    }
+
+    private func saved(_ key: String, _ watch: Settings.Watch, on host: AppStateViewModel) -> Bool {
+        host.visibleSavedMap.places.contains { $0.id == key && $0.stationId == watch.station }
+    }
+
+    func forgetMissing(on host: AppStateViewModel) {
+        guard let input = Context(host), input.owner != nil else { return }
+        prepare(input)
+        let removed = settings.watches.filter { !saved($0.key, $0.value, on: host) }.keys
+        guard !removed.isEmpty else { return }
+        _ = change { options in
+            for key in removed { options.watches.removeValue(forKey: key) }
+        }
+        for key in removed { retract(identifier(key)) }
+    }
+
+    func setWatch(on host: AppStateViewModel, input: Context, key: String, watch: Settings.Watch?) async -> Bool {
+        guard context == input, Context(host) == input, let owner = input.owner, !loadFailed else { return false }
+        let token = generation
+        let before = settings.watches[key]
+        guard var watch else {
+            guard change({ $0.watches.removeValue(forKey: key) }) else { return false }
+            retract(identifier(key))
+            return true
+        }
+        guard CommunityWire.isUuid(watch.station), host.accountDataExportScope == owner, saved(key, watch, on: host),
+              await authorized(request: true), current(host, token),
+              let proof = await host.premiumStore.verifiedAccess(Self.entitlement, for: owner),
+              await authorized(), current(host, token), host.accountDataExportScope == owner,
+              host.premiumStore.status == proof, proof.permits(Self.entitlement, at: now),
+              saved(key, watch, on: host), settings.watches[key] == before else { return false }
+        watch.seen = before?.seen
+        guard change({ $0.watches[key] = watch; $0.lastLookupMillis = nil }) else { return false }
+        retract(identifier(key))
+        schedule(on: host)
+        return true
+    }
+
+    func openReminder(_ id: String, on host: AppStateViewModel) -> PublicWebLinks.Destination? {
+        guard let input = Context(host) else { return nil }
+        prepare(input)
+        if id == identifier("month"), settings.monthly {
+            host.activeSheet = .vehiclesLedger
+        } else if id == identifier("week"), settings.mileage != nil {
+            host.activeSheet = .personalInbox
+        } else if input.owner != nil, let pair = settings.watches.first(where: { identifier($0.key) == id }),
+                  saved(pair.key, pair.value, on: host), CommunityWire.isUuid(pair.value.station) {
+            return .station(pair.value.station)
+        }
+        return nil
+    }
+
+    private func deliver(_ key: String, title: String, message: String, host: AppStateViewModel, token: UUID,
+                         check: () -> Bool, sent: (inout Settings) -> Void) async {
+        guard await authorized(), current(host, token), !storageError, check() else { return }
+        let id = identifier(key)
+        let center = UNUserNotificationCenter.current()
+        AdvancedAlertNotificationPresenter.install(on: center)
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = message
+        do {
+            try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+            guard current(host, token), check(), change(sent) else { retract(id); return }
+        } catch { return }
+    }
+
+    func evaluateReminders(on host: AppStateViewModel) async {
+        guard host.hasAcceptedTerms, UIApplication.shared.isProtectedDataAvailable,
+              let input = Context(host), !evaluating else { return }
+        prepare(input)
+        guard !loadFailed, settings.enabled else { return }
+        evaluating = true
+        defer { evaluating = false }
+        let token = generation
+        guard await authorized(), current(host, token) else { return }
+        let title = String(localized: "android.reminder_title")
+        let zone = TimeZone.current
+        if let month = settings.dueMonth(at: Date(), zone: zone) {
+            let cars = host.snapshot.vehicles
+            let records = host.snapshot.ledgerEntries
+            let purchases = await Task.detached(priority: .utility) {
+                cars.contains {
+                    let report = try? LedgerIndicators.monthly(vehicle: $0, records: records, year: month.year,
+                                                               month: month.month, timezone: zone.identifier)
+                    return (report?.purchaseCentavos ?? 0) > 0
+                }
+            }.value
+            guard current(host, token) else { return }
+            if purchases {
+                await deliver("month", title: title, message: String(localized: "android.reminder_expense"),
+                              host: host, token: token, check: {
+                    TimeZone.current == zone && host.snapshot.vehicles == cars && host.snapshot.ledgerEntries == records &&
+                    settings.dueMonth(at: Date(), zone: zone)?.id == month.id
+                }, sent: { $0.monthSent = month.id })
+            }
+        }
+        guard current(host, token) else { return }
+        if settings.mileage != nil, let city = host.selectedMunicipality,
+           let week = host.anpSurvey.latestDownloadedWeek {
+            let store = host.anpSurvey.service.store
+            let samples = await Task.detached(priority: .utility) {
+                AnpOfficialRules.cityAverages(store.averages(weekId: week.id) ?? [], city: city)
+                    .map { Settings.Sample($0.product, $0.stationCount, $0.averageMilli) }
+            }.value
+            guard current(host, token) else { return }
+            await deliver("week", title: title, message: String(localized: "android.reminder_winner"),
+                          host: host, token: token, check: {
+                guard host.selectedMunicipality == city, host.anpSurvey.latestDownloadedWeek == week,
+                      let age = AnpCalendar.daysBetween(week.endIso, AnpCalendar.localTodayIso()) else { return false }
+                return settings.shouldCompare(end: week.endIso, daysAgo: age, samples: samples)
+            }, sent: { $0.weekSent = week.endIso })
+        }
+        guard current(host, token), let owner = input.owner, !input.offline, !settings.watches.isEmpty,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        if let last = settings.lastLookupMillis, last <= now, last > now - 10_800_000 { return }
+        let watches = settings.watches.filter { saved($0.key, $0.value, on: host) }
+        guard !watches.isEmpty, let client = try? host.socialReadClient(),
+              let access = await host.premiumStore.verifiedAccess(Self.entitlement, for: owner),
+              current(host, token), change({ $0.lastLookupMillis = now }) else { return }
+        for (key, watch) in watches {
+            guard current(host, token), host.accountDataExportScope == owner, access.permits(Self.entitlement, at: now) else { return }
+            guard settings.watches[key] == watch, saved(key, watch, on: host),
+                  let prices = try? await client.fetchStationDossierPrices(stationId: watch.station),
+                  let row = prices.community[watch.product], let observation = row.representativeObservationId else { continue }
+            func valid() -> Bool {
+                current(host, token) && host.accountDataExportScope == owner &&
+                    settings.watches[key] == watch && saved(key, watch, on: host) &&
+                    watch.matches(amount: row.amountMilliBrl, isFresh: row.freshness == "FRESH" && row.availability == .available,
+                                  received: row.receivedDate, expiry: row.expiryDate, observation: observation, at: Date())
+            }
+            guard valid(), let proof = await host.premiumStore.verifiedAccess(Self.entitlement, for: owner),
+                  current(host, token) else { continue }
+            let heading = String(format: String(localized: "android.watch_found"), watch.product.localizedName)
+            await deliver(key, title: heading, message: String(localized: "android.watch_check"),
+                          host: host, token: token, check: {
+                valid() && host.premiumStore.status == proof && proof.permits(Self.entitlement, at: now)
+            }, sent: { $0.watches[key]?.seen = observation })
+        }
+    }
+}
+#endif

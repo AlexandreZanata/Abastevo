@@ -1713,6 +1713,9 @@ public final class AppStateViewModel: ObservableObject {
         presentedSavedMapScope = scope
         savedMapInventory = inventory
         savedMapMessage = nil
+        #if os(iOS)
+        personalInbox.forgetMissing(on: self)
+        #endif
     }
 
     private func refreshSavedMap() {

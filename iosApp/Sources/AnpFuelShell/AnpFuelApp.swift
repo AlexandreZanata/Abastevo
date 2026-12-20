@@ -12,6 +12,9 @@ struct AnpFuelApp: App {
         InterfaceTestData.installIfRequested()
         #endif
         AbastevoAppearance.install()
+        #if os(iOS)
+        AdvancedAlertNotificationPresenter.install(on: .current())
+        #endif
     }
 
     var body: some Scene {
@@ -34,6 +37,15 @@ public struct AbastevoRootView: View {
     @State private var showsWeeks = false
     @State private var pendingLink: PublicWebLinks.Destination?
     @State private var linkedCity: Municipality?
+    #if os(iOS)
+    @ObservedObject private var presenter = AdvancedAlertNotificationPresenter.shared
+    private var readyReminder: String? {
+        guard pendingLink == nil, viewModel.hasAcceptedTerms, viewModel.snapshot.onboardingCompleted || viewModel.skippedSetup,
+              scenePhase == .active, !showsWeeks, viewModel.activeSheet == nil, !viewModel.isAuthWorking,
+              viewModel.navigationDestination == nil, viewModel.selectedStation == nil else { return nil }
+        return presenter.openedReminder
+    }
+    #endif
 
     // Wait through setup, terms and active sheets. A link cannot interrupt a trip or discard an edit.
     private var readyLink: PublicWebLinks.Destination? {
@@ -111,6 +123,17 @@ public struct AbastevoRootView: View {
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
             if let url = activity.webpageURL, let link = PublicWebLinks.destination(url) { pendingLink = link }
         }
+        #if os(iOS)
+        .task(id: readyReminder) {
+            guard let id = readyReminder else { return }
+            presenter.openedReminder = nil
+            pendingLink = viewModel.personalInbox.openReminder(id, on: viewModel)
+        }
+        .task(id: scenePhase == .active && viewModel.hasAcceptedTerms) {
+            guard scenePhase == .active, viewModel.hasAcceptedTerms else { return }
+            await viewModel.personalInbox.evaluateReminders(on: viewModel)
+        }
+        #endif
         .task(id: readyLink) {
             if let link = readyLink { await openPublicLink(link) }
         }
