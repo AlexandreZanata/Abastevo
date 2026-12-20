@@ -49,6 +49,9 @@ def run():
         portal = Path(portal_directory)
         shutil.copytree(ROOT / "business-web/dist", tree / "empresas")
         (tree / "index.html").write_text("Synthetic landing sentinel")
+        association = tree / ".well-known" / "apple-app-site-association"
+        association.parent.mkdir()
+        association.write_text('{"applinks":{"details":[]}}')
         (tree / "404.html").write_text("Synthetic public 404 sentinel")
         (tree / "sitemap.xml").write_text("Synthetic landing sitemap sentinel")
         (tree / "admin/login").mkdir(parents=True)
@@ -126,6 +129,9 @@ def run():
                 assert code == 200 and raw == licence.read_bytes(), "Font licence notice not served"
                 assert headers["Cache-Control"] == "public, max-age=3600, must-revalidate", "Unhashed licence cached as immutable"
             assert request("/")[2] == b"Synthetic landing sentinel"
+            code, headers, raw = request("/.well-known/apple-app-site-association")
+            assert code == 200 and raw == association.read_bytes()
+            assert headers.get_content_type() == "application/json", "AASA requires JSON without a redirect"
             assert request("/admin/login/")[2] == b"Synthetic admin sentinel"
             for path in ["/", "/admin/login/"]:
                 _, headers, _ = request(path)

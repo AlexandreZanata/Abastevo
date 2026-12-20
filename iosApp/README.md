@@ -49,3 +49,20 @@ checks the ARM64 executable, embedded core framework, privacy manifest, assets,
 municipality catalog, bundle identifier and versions. This job has no Apple credentials.
 A successful archive here proves a device build only. App Store signing, provisioning,
 service configuration, device testing and App Store Connect validation remain separate.
+
+### Universal Links on the signed build
+
+Use `python3 scripts/ios_association.py /path/to/AnpFuel.app` on macOS to
+review the public domain association from a distribution build. The command
+checks the signature, production bundle, signed identifier and domain. Check
+the application identifier against the [signed app entitlement](https://developer.apple.com/forums/thread/792606)
+before using `--write` and reviewing the landing change. Do not substitute a
+Team ID. Only the association JSON belongs in the public site. Never commit
+the app, its provisioning profile or credentials.
+
+After a reviewed deployment check that
+`https://abastevo.com.br/.well-known/apple-app-site-association` returns
+the expected JSON as HTTP 200 without redirects. Check device installation,
+Safari handoff from another domain, refusal of unrelated links, and the
+terms and city confirmation gates. Follow
+[Apple's Universal Links diagnostics](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links).

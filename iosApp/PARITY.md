@@ -462,3 +462,11 @@ expired, malformed, missing or unrelated status. Use a single selected
 month and timezone for all vehicles. Require at least one entry and no
 duplicate vehicle. Escape vehicle names before spreadsheet export. Never
 include private notes or coordinates. Keep the file in memory for sharing.
+
+## B-BR-SHARE-07 / BUC-SHARE-05 — Apple domain association
+
+Generate the public association from the verified entitlements of the
+distribution app. Match the exact application identifier and associated
+domain. Never substitute a developer team or example for a signed prefix.
+Serve the extensionless file as JSON. Exclude the root, tools, unrelated
+content, query strings and fragments. Android App Links stay independent.
