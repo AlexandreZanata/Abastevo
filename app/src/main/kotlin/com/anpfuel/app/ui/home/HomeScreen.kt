@@ -366,6 +366,8 @@ internal fun HomeContent(
                 HomeSavingsCard(
                     savings,
                     onViewStations = { onNavigate(Routes.stations(savings.fuelProduct)) },
+                    vehicles = uiState.tankFillCostEstimates,
+                    city = uiState.municipality,
                     onShare = rememberHomeSavingsShare(savings, uiState.municipality, uiState.state?.abbreviation),
                 )
             }

@@ -1,0 +1,17 @@
+<resources>
+    <string name="detour_title">Le détour vaut-il le coup ?</string>
+    <string name="detour_short">Simuler</string>
+    <string name="detour_stations">Stations</string>
+    <string name="detour_basis">Minimum et moyenne · ANP %1$s</string>
+    <string name="detour_hint">Même carburant et mode de paiement. Détour aller-retour. Coût du carburant seul.</string>
+    <string name="detour_near">Référence (R$/L)</string>
+    <string name="detour_other">Autre station (R$/L)</string>
+    <string name="detour_volume">Volume (L)</string>
+    <string name="detour_consumption">Consommation (km/L)</string>
+    <string name="detour_distance">Détour total (km)</string>
+    <string name="detour_save">Économie estimée de %1$s</string>
+    <string name="detour_loss">Autre station plus chère de %1$s</string>
+    <string name="detour_tie">Même coût estimé</string>
+    <string name="detour_cost">Carburant du détour : %1$s</string>
+    <string name="detour_missing">Remplissez les cinq champs. Seule la distance peut être nulle.</string>
+</resources>

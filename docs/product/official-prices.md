@@ -374,13 +374,13 @@ account or a vehicle. Both lines come from the displayed city and week.
 
 - Each fuel needs at least 5 surveyed stations, a positive price and a lowest
   price below the average. Otherwise the line is absent; there is no estimate.
-- The card names the survey week and asks the driver to check the pump. It
+- The card names the survey week. The simulator asks for a pump check. It
   states a difference in the sample, never a saving already made.
 - The button opens the station list of that fuel, lowest price first.
 - With a registered vehicle, the tank card stays first and this one follows.
-- Share sends the same figures with the city, the ANP week and the Google Play
-  link. The message carries no account, position or vehicle. The link names the
-  app share as its source, which Google Play reports only as install totals.
+- Share sends the public figures with the city, the ANP week and its
+  canonical city link, falling back to Google Play without a city. Neither
+  the image nor the message includes the account, GPS, vehicle or driver inputs.
 
 ---
 
@@ -407,3 +407,18 @@ Before coding a feature:
 - [ ] i18n keys listed for all user-visible strings
 - [ ] Unit tests written (GIVEN/WHEN/THEN) for domain rules
 - [ ] Empty, loading, error UI states defined
+
+## B-BR-HOME-SAVINGS-02 / BUC-HOME-SAVINGS-02 — Compare a detour
+
+Keep the difference, volume, fuel, sample basis, ANP week, share and station
+list on the compact face. Open a scrollable comparison for the pump reminder,
+ethanol parity and a free, offline simulation. Seed the two editable prices
+from the same survey. A matching vehicle can supply tank capacity as a shortcut,
+never measured consumption. The driver supplies actual km/L and extra round-trip
+road distance. Do not infer either from GPS or straight-line distance.
+
+Compare equal litres of the same product and payment condition. Round each fill
+and the extra fuel (extra km × alternative BRL/L ÷ km/L) half up to cents.
+Show the signed difference after fuel, including loss and tie. No recommendation
+with invalid input. Exclude time, tolls and any guarantee about today's prices.
+Use the same rule on the web. Never include private inputs in public links.

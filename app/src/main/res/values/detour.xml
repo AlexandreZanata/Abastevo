@@ -1,0 +1,17 @@
+<resources>
+    <string name="detour_title">Is the detour worth it?</string>
+    <string name="detour_short">Compare</string>
+    <string name="detour_stations">Stations</string>
+    <string name="detour_basis">Low vs average · ANP %1$s</string>
+    <string name="detour_hint">Use the same fuel and payment terms. Include the full round-trip detour. Fuel costs only.</string>
+    <string name="detour_near">Reference (R$/L)</string>
+    <string name="detour_other">Other station (R$/L)</string>
+    <string name="detour_volume">Fuel to buy (L)</string>
+    <string name="detour_consumption">Fuel economy (km/L)</string>
+    <string name="detour_distance">Total extra distance (km)</string>
+    <string name="detour_save">Estimated saving of %1$s</string>
+    <string name="detour_loss">The other station costs %1$s more</string>
+    <string name="detour_tie">Same estimated cost</string>
+    <string name="detour_cost">Extra fuel cost: %1$s</string>
+    <string name="detour_missing">Fill all five fields. Only distance can be zero.</string>
+</resources>

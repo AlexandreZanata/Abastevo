@@ -1,0 +1,17 @@
+<resources>
+    <string name="detour_title">Compensa o desvio?</string>
+    <string name="detour_short">Simular</string>
+    <string name="detour_stations">Ver postos</string>
+    <string name="detour_basis">Menor preço vs. média · ANP %1$s</string>
+    <string name="detour_hint">Ajuste os preços para o mesmo combustível e forma de pagamento. Considere todo o desvio, ida e volta. A estimativa só inclui combustível.</string>
+    <string name="detour_near">Preço de referência (R$/L)</string>
+    <string name="detour_other">Preço no outro posto (R$/L)</string>
+    <string name="detour_volume">Quanto vai abastecer (L)</string>
+    <string name="detour_consumption">Consumo do veículo (km/L)</string>
+    <string name="detour_distance">Distância extra total (km)</string>
+    <string name="detour_save">Economia estimada de %1$s</string>
+    <string name="detour_loss">O outro posto sai %1$s mais caro</string>
+    <string name="detour_tie">Mesmo custo estimado</string>
+    <string name="detour_cost">Combustível gasto no desvio: %1$s</string>
+    <string name="detour_missing">Preencha os cinco campos. Só a distância pode ser zero.</string>
+</resources>

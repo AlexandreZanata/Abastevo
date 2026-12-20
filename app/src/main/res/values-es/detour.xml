@@ -1,0 +1,17 @@
+<resources>
+    <string name="detour_title">¿Compensa el desvío?</string>
+    <string name="detour_short">Simular</string>
+    <string name="detour_stations">Estaciones</string>
+    <string name="detour_basis">Mínimo y media · ANP %1$s</string>
+    <string name="detour_hint">Usa el mismo combustible y forma de pago. Incluye todo el desvío de ida y vuelta. Solo combustible.</string>
+    <string name="detour_near">Referencia (R$/L)</string>
+    <string name="detour_other">Otra estación (R$/L)</string>
+    <string name="detour_volume">Cantidad (L)</string>
+    <string name="detour_consumption">Rendimiento (km/L)</string>
+    <string name="detour_distance">Distancia extra total (km)</string>
+    <string name="detour_save">Ahorro estimado de %1$s</string>
+    <string name="detour_loss">La otra estación cuesta %1$s más</string>
+    <string name="detour_tie">Mismo coste estimado</string>
+    <string name="detour_cost">Coste del desvío: %1$s</string>
+    <string name="detour_missing">Completa los cinco campos. Solo la distancia puede ser cero.</string>
+</resources>
