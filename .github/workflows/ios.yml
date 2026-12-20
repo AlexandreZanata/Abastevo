@@ -9,6 +9,10 @@ on:
       - 'contracts/**'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
+      - 'scripts/ios_flow_evidence.py'
+      - 'scripts/ios_store_screens.py'
+      - 'scripts/tests/test_ios_flow_evidence.py'
+      - 'scripts/tests/test_ios_store_screens.py'
       - 'scripts/ios_association.py'
       - 'scripts/tests/test_ios_association.py'
       - 'scripts/tests/test_ios_app_integrity.py'
@@ -21,6 +25,10 @@ on:
       - 'contracts/**'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
+      - 'scripts/ios_flow_evidence.py'
+      - 'scripts/ios_store_screens.py'
+      - 'scripts/tests/test_ios_flow_evidence.py'
+      - 'scripts/tests/test_ios_store_screens.py'
       - 'scripts/ios_association.py'
       - 'scripts/tests/test_ios_association.py'
       - 'scripts/tests/test_ios_app_integrity.py'
@@ -45,25 +53,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check project integrity and localization
-        run: python3 -m unittest -v scripts.tests.test_ios_app_integrity scripts.tests.test_ios_localization scripts.tests.test_ios_association
+        run: python3 -m unittest -v scripts.tests.test_ios_app_integrity scripts.tests.test_ios_localization scripts.tests.test_ios_association scripts.tests.test_ios_flow_evidence scripts.tests.test_ios_store_screens
       - name: Build the native app and run XCTest
         working-directory: iosApp
         run: |
           xcodebuild -version
           # A fresh runner can answer before CoreSimulator lists any device.
           for _ in 1 2 3 4 5 6; do
-            xcrun simctl list devices available | grep -q 'iPhone 17 (' && break
+            xcrun simctl list devices available | grep -q 'iPhone 17 Pro Max (' && break
             sleep 10
           done
           # The first map on a cold simulator can block an app for a minute. Let Apple's own app take that wait.
-          device=$(xcrun simctl list devices available | awk '/^-- /{found = /iOS 26\.4/} found && /iPhone 17 \(/' \
+          device=$(xcrun simctl list devices available | awk '/^-- /{found = /iOS 26\.4/} found && /iPhone 17 Pro Max \(/' \
             | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1 || true)
           if [ -n "$device" ]; then
             xcrun simctl bootstatus "$device" -b > /dev/null || true
             xcrun simctl launch "$device" com.apple.Maps || true
           fi
           xcodebuild test -project AnpFuel.xcodeproj -scheme AnpFuel \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
             -resultBundlePath "$RUNNER_TEMP/ios.xcresult" \
             CODE_SIGNING_ALLOWED=NO
       - name: Export the screens visited by the UI tests
@@ -125,6 +133,39 @@ jobs:
             -destination "platform=iOS Simulator,id=$device" \
             -only-testing:AnpFuelUITests/FirstLaunchUITests/testStoreDeviceScreens \
             -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" CODE_SIGNING_ALLOWED=NO
+      - name: Check large text on a compact iPhone
+        working-directory: iosApp
+        run: |
+          set -euo pipefail
+          device=$(python3 - "$RUNNER_TEMP/devices.json" <<'PY'
+          import json, sys
+          devices = json.load(open(sys.argv[1]))["devices"]
+          phones = {item["name"]: item["udid"] for os, rows in devices.items() if ".iOS-26-" in os for item in rows}
+          for name in ("iPhone SE (3rd generation)", "iPhone 17e", "iPhone 16e", "iPhone 15", "iPhone 14"):
+              if name in phones:
+                  print(name, file=sys.stderr)
+                  print(phones[name])
+                  break
+          else:
+              sys.exit("No compact iPhone simulator available for iOS 26")
+          PY
+          )
+          xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
+            -destination "platform=iOS Simulator,id=$device" \
+            -only-testing:AnpFuelUITests/FirstLaunchUITests/testSavingsWithAccessibilityType \
+            -resultBundlePath "$RUNNER_TEMP/compact.xcresult" CODE_SIGNING_ALLOWED=NO
+      - name: Export the compact screenshots
+        if: always()
+        run: |
+          test -d "$RUNNER_TEMP/compact.xcresult" || exit 0
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/compact.xcresult" --output-path "$RUNNER_TEMP/compact-screens"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: compact-screens
+          path: ${{ runner.temp }}/compact-screens
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Export the iPad screenshots
         if: always()
         run: |

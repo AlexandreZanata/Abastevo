@@ -39,8 +39,40 @@ final class FirstLaunchUITests: XCTestCase {
         station.tap()
         let title = app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 20))
-        listingImage("03-details")
+        capture(app, "station-offline")
+        back(in: app)
+        XCTAssertTrue(station.waitForExistence(timeout: 10))
+        back(in: app)
+        visit("android.nav_history", name: "chart", in: app) {
+            listingImage("03-history")
+        }
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Check actual touch frames when both actions switch from a row to a stack.
+    @MainActor
+    func testSavingsWithAccessibilityType() throws {
+        let app = try launch(language: "pt-BR", prefix: "acessibilidade", textSize: "UICTContentSizeCategoryAccessibilityL",
+                             extra: ["-AbastevoInterfaceTestData"])
+        let stations = app.buttons[text("android.detour_stations")].firstMatch
+        let simulate = app.buttons[text("android.detour_short")].firstMatch
+        XCTAssertTrue(stations.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        reach(stations, in: app)
+        XCTAssertTrue(simulate.waitForExistence(timeout: 10))
+        for element in [stations, simulate] {
+            let frame = element.frame
+            XCTAssertGreaterThanOrEqual(frame.height, 44)
+            XCTAssertGreaterThanOrEqual(frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX)
+        }
+        XCTAssertFalse(stations.frame.intersects(simulate.frame))
+        reach(simulate, in: app)
+        capture(app, "economia")
+        simulate.tap()
+        XCTAssertTrue(app.textFields["detour.near"].waitForExistence(timeout: 10))
+        app.buttons["detour.close"].tap()
+        XCTAssertTrue(stations.waitForExistence(timeout: 10))
     }
 
     @MainActor
