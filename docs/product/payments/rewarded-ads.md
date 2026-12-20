@@ -232,9 +232,9 @@ variables (repository variables in CI). Without them it ships no ad offer.
    content → Ads: "Yes, my app contains ads"; Advertising ID: not used; Data
    safety: add the AdMob rows of the
    [Play readiness record](../../store/play-readiness.md#ads-admob-rewarded-video).
-7. Publish the updated privacy policy (version 1.1, section "Anúncios
+7. Publish the updated privacy policy (version 1.2, section "Anúncios
    recompensados") with or before that build. The app carries privacy version
-   `1.1` (B-BR-TA03), so after updating, every user sees the terms screen once
+   `1.2` (B-BR-TA03), so after updating, every user sees the terms screen once
    more and accepts the new version.
 8. After the release that adds the tables, apply `infra/db/runtime-role.sql`
    by hand as for every schema change.

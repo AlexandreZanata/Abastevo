@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>Comparador de gastos de carros | Abastevo Revendas</title>
+  <meta name="description" content="Compare dois carros pelo gasto com gasolina, etanol, diesel ou energia elétrica. Simule o custo mensal e anual grátis. Lojas podem gerar propostas com QR Code.">
+  <link rel="canonical" href="{{CANONICAL_ORIGIN}}/revendas/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="abastevo">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:url" content="{{CANONICAL_ORIGIN}}/revendas/">
+  <meta property="og:title" content="Compare o gasto de dois carros | Abastevo Revendas">
+  <meta property="og:description" content="Confira quanto pesam o combustível ou a recarga no orçamento, de acordo com a sua rotina.">
+  <meta property="og:image" content="{{CANONICAL_ORIGIN}}/assets/brand/og-image-v1.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Abastevo · Preços de combustíveis no Brasil">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Compare o gasto de dois carros | Abastevo Revendas">
+  <meta name="twitter:description" content="Simule o gasto mensal e anual com combustível ou eletricidade.">
+  <meta name="twitter:image" content="{{CANONICAL_ORIGIN}}/assets/brand/og-image-v1.png">
+  <!-- TAB_ICONS -->
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@graph":[
+      {"@type":"BreadcrumbList","itemListElement":[
+        {"@type":"ListItem","position":1,"name":"Início","item":"{{CANONICAL_ORIGIN}}/"},
+        {"@type":"ListItem","position":2,"name":"Abastevo Revendas","item":"{{CANONICAL_ORIGIN}}/revendas/"}
+      ]},
+      {"@type":"WebApplication","name":"Comparador de gastos de veículos","applicationCategory":"FinanceApplication",
+        "operatingSystem":"Web","inLanguage":"pt-BR","url":"{{CANONICAL_ORIGIN}}/revendas/",
+        "offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"}},
+      {"@type":"Service","name":"Abastevo Revendas","areaServed":"BR","url":"{{CANONICAL_ORIGIN}}/revendas/#lojas",
+        "provider":{"@type":"Organization","name":"Abastevo","url":"{{CANONICAL_ORIGIN}}/"},
+        "description":"Propostas de comparação de gastos com a marca da loja, PDF, imagem PNG e link público com QR Code.",
+        "offers":{"@type":"Offer","price":"79.90","priceCurrency":"BRL","description":"Assinatura mensal de uma loja."}}
+    ]
+  }
+  </script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/revendas.css">
+  <script type="module" src="/assets/main.js"></script>
+  <script type="module" src="/assets/revendas.js"></script>
+</head>
+<body class="landing-home">
+  <a href="#conteudo" class="skip-link">Pular para o conteúdo</a>
+  <!-- SITE_HEADER -->
+  <main id="conteudo" class="rv">
+    <div class="shell">
+      <div class="rv-line rv-breadcrumb">
+        <nav aria-label="Caminho da página"><a href="/">Início</a> / <strong aria-current="page">Abastevo Revendas</strong></nav>
+        <a href="#lojas">Plano para lojas ↓</a>
+      </div>
+      <div id="received" class="rv-note" hidden>
+        <p id="received-title" role="status"></p>
+        <button type="button" id="restore" hidden>Restaurar proposta original</button>
+      </div>
+      <header id="simular" class="rv-heading">
+        <h1>Qual carro gasta menos?</h1>
+        <p>Compare o custo de abastecer ou recarregar dois veículos na sua rotina. Grátis, sem cadastro.</p>
+      </header>
+      <noscript>
+        <p class="rv-note">Ative o JavaScript para editar os valores, entrar e gerar arquivos. Veja o exemplo e o cálculo abaixo.</p>
+      </noscript>
+      <div class="rv-work" id="work" hidden>
+        <form id="compare" autocomplete="off" novalidate aria-label="Comparar dois veículos">
+          <div class="rv-line">
+            <h2>Seu trajeto</h2>
+            <button class="rv-link" type="button" id="reset">Usar exemplo</button>
+          </div>
+          <div class="rv-pair">
+            <label>Km por mês<input type="text" id="km" inputmode="numeric" value="1000" maxlength="32" required></label>
+            <label>Período<select id="years"><option value="1">1 ano</option><option value="2">2 anos</option><option value="3" selected>3 anos</option><option value="4">4 anos</option><option value="5">5 anos</option><option value="6">6 anos</option><option value="7">7 anos</option><option value="8">8 anos</option><option value="9">9 anos</option><option value="10">10 anos</option></select></label>
+          </div>
+          <div class="rv-pair rv-vehicles">
+              <fieldset>
+                <legend><span>A</span> Veículo A</legend>
+                <label>Nome do veículo<input id="a-name" type="text" value="Hatch 1.0" maxlength="60" required></label>
+                <label>Energia<select id="a-fuel"><option value="gasolina" selected>Gasolina</option><option value="etanol">Etanol</option><option value="diesel">Diesel</option><option value="eletrico">Elétrico</option></select></label>
+                <label><span id="a-eff-label">Consumo (km/L)</span><input id="a-eff" inputmode="decimal" value="12,50" maxlength="32" required></label>
+                <label><span id="a-price-label">Preço (R$/L)</span><input id="a-price" inputmode="decimal" value="6,40" maxlength="32" required></label>
+              </fieldset>
+              <fieldset>
+                <legend><span>B</span> Veículo B</legend>
+                <label>Nome do veículo<input id="b-name" type="text" value="Hatch elétrico" maxlength="60" required></label>
+                <label>Energia<select id="b-fuel"><option value="gasolina">Gasolina</option><option value="etanol">Etanol</option><option value="diesel">Diesel</option><option value="eletrico" selected>Elétrico</option></select></label>
+                <label><span id="b-eff-label">Consumo (km/kWh)</span><input id="b-eff" inputmode="decimal" value="6,25" maxlength="32" required></label>
+                <label><span id="b-price-label">Preço (R$/kWh)</span><input id="b-price" inputmode="decimal" value="1,00" maxlength="32" required></label>
+              </fieldset>
+          </div>
+          <p id="form-hint" class="rv-hint"><span id="form-hint-label">Valores de exemplo. Use o consumo de cada carro e o preço que você paga.</span> <a href="/precos/" target="_blank" rel="noopener noreferrer">Consultar combustíveis ↗</a></p>
+          <p id="invalid" role="alert"></p>
+          <button class="rv-main" type="submit">Ver comparação ↓</button>
+        </form>
+        <div class="rv-output">
+          <section class="rv-result" id="resultado" tabindex="-1" aria-labelledby="result-title">
+            <div class="rv-line">
+              <h2 id="result-title">Gasto estimado</h2>
+              <span id="km-tag"></span>
+            </div>
+            <div id="numbers">
+              <div role="status" aria-atomic="true">
+                <strong id="gap"></strong>
+                <span id="lower"></span>
+              </div>
+              <div class="rv-bars">
+                <div><p><span id="label-a"></span><b id="month-a"></b></p><svg preserveAspectRatio="none" viewBox="0 0 100 8" aria-hidden="true"><rect id="bar-a" width="100" height="8"/></svg></div>
+                <div><p><span id="label-b"></span><b id="month-b"></b></p><svg preserveAspectRatio="none" viewBox="0 0 100 8" aria-hidden="true"><rect id="bar-b" width="100" height="8"/></svg></div>
+              </div>
+              <table>
+                <caption>Projeção de gastos em reais</caption>
+                <thead><tr><th scope="col">Período</th><th scope="col">Veículo A</th><th scope="col">Veículo B</th><th scope="col">Diferença</th></tr></thead>
+                <tbody id="totals"></tbody>
+              </table>
+            </div>
+            <p id="fix" hidden>Confira os campos indicados para comparar os dois carros.</p>
+            <p class="rv-hint">Estimativa só de combustível ou eletricidade. Compra, seguro, manutenção, impostos e depreciação ficam de fora.</p>
+          </section>
+          <div class="rv-actions">
+            <button id="copy-free" type="button">Copiar resumo</button>
+            <a class="rv-button" href="#lojas" id="go-store">Criar proposta da loja ↓</a>
+          </div>
+          <p role="status" id="free-message"></p>
+          <label hidden id="free-fallback">Copie manualmente<textarea readonly rows="6"></textarea></label>
+        </div>
+      </div>
+      <details id="method">
+        <summary>Como calcular o gasto de combustível ou recarga?</summary>
+        <p>Divida a quilometragem pelo rendimento do veículo em km/L ou km/kWh e multiplique pelo preço do litro ou do kWh. Para um elétrico, use a tarifa total e considere as perdas de recarga no rendimento. Para um flex, use o rendimento do combustível escolhido.</p>
+        <p>Por exemplo, 1.000 km a 12,50 km/L consomem 80 L. Com gasolina a R$ 6,40, o custo é R$ 512,00. A 6,25 km/kWh e R$ 1,00 por kWh, a recarga custa R$ 160,00. A diferença mensal é <strong>R$ 352,00</strong>.</p>
+        <p>A projeção mantém as condições iguais por todo o período. Arredondamos cada total para centavos e depois comparamos. Trânsito, clima, modo de dirigir e tarifas podem mudar o resultado. <a href="/ferramentas/">Veja outras calculadoras</a>.</p>
+      </details>
+
+      <section id="lojas" class="rv-store" aria-labelledby="plan">
+        <div>
+          <p class="rv-kicker">Abastevo Revendas</p>
+          <h2 id="plan">Leve a comparação para a conversa com o cliente.</h2>
+          <p class="rv-price">R$ 79,90 <span>por mês</span></p>
+          <ul>
+            <li>Use o nome da sua loja em propostas com os valores e as premissas da comparação.</li>
+            <li>Baixe um PDF A4 para imprimir e uma imagem PNG para enviar pelo WhatsApp.</li>
+            <li>O cliente abre o QR Code, troca os valores e refaz a conta sem precisar de cadastro.</li>
+          </ul>
+          <p class="rv-hint">Uma marca por período mensal. Os links públicos duram até 90 dias e podem ser removidos antes. A assinatura é separada do Premium do app.</p>
+          <p class="rv-hint">Sua empresa gerencia uma frota? Entre no <a href="/empresas/">painel Empresas</a> e solicite o piloto gratuito. Esse serviço é separado e depende de aprovação administrativa.</p>
+        </div>
+        <div class="rv-account" id="account">
+          <h3>Área da loja</h3>
+          <p id="return" class="rv-note" role="status" hidden></p>
+          <p id="sales" role="status"></p>
+          <div id="auth" hidden>
+            <p class="rv-hint">Entre com a chave da conta Abastevo usada na compra. A sessão dura 15 minutos.</p>
+            <form id="login" autocomplete="off">
+              <label>Chave de acesso<input type="password" id="key" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="32" maxlength="96" placeholder="32 caracteres, com ou sem espaços"></label>
+              <button type="submit" class="rv-main">Entrar com a chave</button>
+            </form>
+            <details id="signup">
+              <summary>Criar conta gratuita</summary>
+              <form id="create" autocomplete="off">
+                <label>Nome de usuário público<input id="username" pattern="[A-Za-z][A-Za-z0-9]{2,19}" minlength="3" maxlength="20" required autocapitalize="none" spellcheck="false"></label>
+                <small>Use letras sem acento e números. Comece com uma letra e evite dados pessoais.</small>
+                <label class="rv-check"><input id="agree" type="checkbox" required><span>Li os <a href="/termos/" target="_blank" rel="noopener">termos de uso</a> e a <a href="/privacidade/" target="_blank" rel="noopener">política de privacidade</a>.</span></label>
+                <button type="submit">Criar conta e obter chave</button>
+              </form>
+            </details>
+          </div>
+          <form id="created" hidden autocomplete="off">
+            <p><strong>Salve sua chave agora.</strong> Ela será exibida uma única vez. Sem ela você pode perder o acesso à loja e à assinatura.</p>
+            <label>Chave da conta<input id="new-key" readonly autocapitalize="none" spellcheck="false"></label>
+            <label class="rv-check"><input id="saved" type="checkbox" required><span>Guardei minha chave em um local seguro.</span></label>
+            <button class="rv-main" type="submit">Entrar na conta criada</button>
+          </form>
+          <div id="member" hidden>
+            <strong id="alias"></strong>
+            <p id="membership" role="status"></p>
+            <div class="rv-actions">
+              <button id="refresh" type="button">Atualizar status</button>
+              <button id="manage" type="button" hidden>Gerenciar assinatura</button>
+              <button id="logout" type="button" class="rv-link">Sair</button>
+            </div>
+            <form id="purchase" hidden>
+              <p>A Stripe cobra R$ 79,90 no cartão na compra e a cada mês até cancelar. Cancele em “Gerenciar assinatura”.</p>
+              <label id="retry" class="rv-check" hidden><input id="unpaid" type="checkbox"><span>Conferi que a compra anterior não foi paga.</span></label>
+              <label class="rv-check"><input id="accept" type="checkbox" required><span>Aceito o valor, a renovação mensal e os <a href="/termos/#revendas" target="_blank" rel="noopener">termos do Revendas</a>.</span></label>
+              <button id="checkout" type="submit" class="rv-main">Assinar por R$ 79,90/mês</button>
+            </form>
+            <div id="handoff" hidden>
+              <a class="rv-button rv-main" id="stripe" target="_blank" rel="noopener noreferrer">Abrir Stripe</a>
+              <p id="payment-help" hidden>Não compartilhe o link nem pague duas vezes. Após a compra, volte aqui e atualize o status.</p>
+              <p id="portal-help" hidden>Use o e-mail do pagamento. Confira se o plano é <strong>Abastevo Revendas</strong> antes de cancelar. Em caso de divergência ou duplicidade, procure o <a href="/termos/#revendas" target="_blank" rel="noopener noreferrer">atendimento</a>.</p>
+            </div>
+            <form id="generate" hidden autocomplete="off">
+              <label>Nome da loja<input id="brand" type="text" minlength="2" maxlength="50" required placeholder="Ex. Garagem Central"></label>
+              <p id="review"></p>
+              <label id="lock-label" class="rv-check"><input type="checkbox" id="lock"><span>Confirmo o nome da loja. Ele ficará fixo até o fim deste período mensal.</span></label>
+              <label class="rv-check"><input type="checkbox" id="consent" required><span>Autorizo publicar a marca e estes dados por até 90 dias para quem tiver o link. Conferi que não há placas, telefones ou dados de clientes.</span></label>
+              <button class="rv-main" id="issue" type="submit">Gerar proposta e link público</button>
+            </form>
+          </div>
+          <p id="account-message" role="status"></p>
+          <p class="rv-hint">Já pagou e não conseguiu entrar? Confira o recibo e fale com o <a href="/termos/#revendas">atendimento</a>. Nunca envie a chave, códigos de acesso ou dados do cartão.</p>
+        </div>
+      </section>
+      <section id="output" class="rv-export" hidden aria-labelledby="output-title">
+        <div>
+          <h2 id="output-title" tabindex="-1">Proposta da loja</h2>
+          <p id="output-caption"></p>
+          <div class="rv-actions">
+            <button type="button" id="pdf" class="rv-main">Baixar PDF A4</button>
+            <button type="button" id="png">Baixar PNG</button>
+            <button type="button" id="share" hidden>Compartilhar imagem</button>
+          </div>
+          <label>Link público<input readonly id="public-link"></label>
+          <div class="rv-actions">
+            <button type="button" id="copy-link">Copiar link</button>
+            <button type="button" id="copy-text">Copiar mensagem</button>
+            <a id="whatsapp" class="rv-button" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp ↗</a>
+          </div>
+          <p class="rv-hint">O WhatsApp abre com o link da proposta. Para enviar também a imagem, compartilhe ou anexe o PNG. Remover o link não apaga cópias já enviadas.</p>
+          <p role="status" id="file-message"></p>
+          <label id="file-fallback" hidden>Copie manualmente<textarea rows="6" readonly></textarea></label>
+        </div>
+        <canvas id="card" width="1080" height="1350" role="img" aria-label="Proposta de comparação"></canvas>
+      </section>
+      <section id="history" hidden>
+        <h2>Propostas recentes</h2>
+        <p class="rv-hint">Até 30 propostas. Remover o link também desativa o QR Code. Esta ação é definitiva.</p>
+        <div id="records"></div>
+        <details>
+          <summary>Remover um link anterior da sua loja</summary>
+          <form id="remove-old" autocomplete="off">
+            <label>Link da proposta<input id="old-url" type="url" placeholder="https://abastevo.com.br/revendas/?p=…" required></label>
+            <button type="submit">Remover este link</button>
+            <p role="status" id="old-message"></p>
+          </form>
+        </details>
+      </section>
+      <section class="rv-questions" aria-labelledby="questions">
+        <h2 id="questions">Dúvidas sobre a comparação</h2>
+        <details><summary>O carro de menor gasto é sempre a melhor compra?</summary>
+          <p>Depende do preço de compra e dos demais custos. Compare também seguro, manutenção, impostos, financiamento e valor de revenda. Confira o rendimento para o mesmo tipo de trajeto nos dois veículos.</p>
+        </details>
+        <details><summary>Como acompanhar os preços do dia a dia?</summary>
+          <p><a href="/#aplicativo">Conheça o aplicativo Abastevo</a> para consultar preços na sua cidade e simular o próximo abastecimento.</p>
+        </details>
+        <details><summary>Quem recebe a proposta também paga?</summary>
+          <p>Não. Quem tem o link pode ler e testar novos valores gratuitamente. Alterar a simulação não modifica a proposta original. O link vale por 90 dias, mesmo depois do fim da assinatura, salvo remoção pela loja ou exclusão da conta.</p>
+        </details>
+        <details><summary>Como cancelar a assinatura?</summary>
+          <p>Entre na área da loja e escolha “Gerenciar assinatura”. Use o e-mail do pagamento no portal da Stripe e confira o nome Abastevo Revendas. O cancelamento interrompe a próxima renovação. Em caso de duplicidade ou se aparecer outro produto, fale com o <a href="/termos/#revendas">atendimento</a> antes de confirmar.</p>
+        </details>
+      </section>
+    </div>
+  </main>
+  <!-- SITE_FOOTER -->
+  <button type="button" class="back-to-top" data-back-to-top hidden aria-label="Voltar ao início da página">↑ Topo</button>
+</body>
+</html>

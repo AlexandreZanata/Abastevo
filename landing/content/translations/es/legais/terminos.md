@@ -3,15 +3,15 @@ title: "Términos de Uso y Moderación"
 description: "Consulta la finalidad de Abastevo, las reglas para aportar información, las opciones de denuncia y bloqueo, la moderación y los términos de licencia y marca."
 slug: terminos
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-20
 translationOf: /termos/
-sourceRevision: 2026-11-15
+sourceRevision: 2026-12-20
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedAt: 2026-12-20
 ---
 
-**Última actualización:** noviembre de 2026.
+**Versión 1.2 · 20 de diciembre de 2026**
 
 ## 1. Finalidad del proyecto
 
@@ -50,3 +50,15 @@ Los temas y comentarios del foro se revisan antes de publicarse. El equipo human
 ## 4. Licencia de software y marcas
 
 El código fuente de la aplicación se distribuye conforme a la licencia de atribución visible Abastevo. El nombre comercial Abastevo, su logotipo, su marca visual y su identidad gráfica están reservados y protegidos.
+
+## 5. Suscripción a Abastevo Revendas
+
+El [comparador de gastos](/revendas/) es gratuito y no requiere cuenta. Solo estima el gasto de combustible o electricidad según el kilometraje, el rendimiento y los precios indicados. Revisa los datos antes de compartir o comprar. No garantizamos ahorros ni rendimiento.
+
+El plan para concesionarios cuesta **79,90 BRL al mes**. Stripe cobra en la tarjeta al contratar y renueva cada mes hasta la cancelación. El acceso comienza tras confirmar el pago. Guarda tu clave. La primera propuesta fija el nombre del negocio durante el período mensual pagado. Se incluyen propuestas en PDF y PNG con enlace y código QR. El Premium de la aplicación y el piloto gratuito de flotas, sujeto a aprobación, son servicios separados.
+
+Solo usa una marca que puedas representar. No incluyas datos personales, matrículas, contactos ni información de clientes. Con tu autorización, cualquiera con el enlace puede ver la propuesta hasta 90 días, incluso cuando termine el plan. Puedes retirarla antes en propuestas recientes, aunque no tengas suscripción activa. La eliminación de la cuenta desactiva los enlaces. No se pueden retirar copias ya enviadas o descargadas.
+
+Para cancelar la renovación, entra en el [área del concesionario](/revendas/#account) y elige “Gerenciar assinatura”. Usa el correo del pago en el portal de Stripe y comprueba que aparezca Abastevo Revendas antes de confirmar. Mantendrás el acceso hasta el final del período pagado. Cancela antes de eliminar la cuenta.
+
+En caso de discrepancia, duplicación, pérdida de acceso, desistimiento o reembolso, llama al +55 66 9631-4240. Ten a mano el recibo. Nunca envíes la clave ni los datos de la tarjeta. Se mantienen todos los derechos aplicables, incluido el desistimiento.

@@ -73,6 +73,7 @@ test('check rejects canonical drift, other origins and broken JSON-LD', () => {
 });
 
 test('check rejects broken internal links but allowlists portal routes', () => {
+  expectFailure((dir) => patch(dir, 'revendas/index.html', 'href="/empresas/"', 'href="/empresas/inexistente/"'), /nonexistent local resource/);
   expectFailure((dir) => patch(dir, 'guias/index.html', 'href="/guias/dados/"', 'href="/guias/inexistente/"'), /nonexistent local resource: \/guias\/inexistente\//);
   expectFailure((dir) => patch(dir, 'sobre/index.html', 'href="/politica-editorial/"', 'href="/#nao-existe"'), /missing home anchor \/#nao-existe/);
   expectFailure((dir) => patch(dir, 'sobre/index.html', 'href="/precos/"', 'href="/en/fuel-prices-typo/"'), /nonexistent local resource: \/en\/fuel-prices-typo\//);

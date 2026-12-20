@@ -362,7 +362,7 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
     // The registry flags alone, with no test override, emit both locales.
     buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch' });
     const sitemap = read(outDir, 'sitemap.xml');
-    assert.equal((sitemap.match(/<url>/g) || []).length, 49 + routes.length, 'sitemap adds exactly the indexable locale pages to the pt-BR set');
+    assert.equal((sitemap.match(/<url>/g) || []).length, 50 + routes.length, 'sitemap adds exactly the indexable locale pages to the pt-BR set');
     for (const [code, route] of routes) {
       const html = read(outDir, `${route.slice(1)}index.html`);
       assert.ok(sitemap.includes(`<loc>${origin}${route}</loc>`), `sitemap lists ${route}`);

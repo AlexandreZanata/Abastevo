@@ -3,15 +3,15 @@ title: "Política de Privacidad de Abastevo"
 description: "Consulta qué datos usa Abastevo en el sitio y la aplicación, cómo funcionan los permisos y la retención, y cómo pedir acceso, corrección o eliminación en privado."
 slug: privacidad
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-20
 translationOf: /privacidade/
-sourceRevision: 2026-11-05
+sourceRevision: 2026-12-20
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedAt: 2026-12-20
 ---
 
-**Versión 1.0 · Actualizada el 5 de noviembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Versión 1.2 · Actualizada el 20 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 Esta política explica qué datos se usan en el sitio y la aplicación, cuáles permanecen en tu dispositivo, cuándo se envía información al servicio y cómo ejercer tus derechos.
 
@@ -41,6 +41,8 @@ El tratamiento depende de lo que hagas y de las funciones disponibles en tu vers
 - **Participación en la comunidad.** Estación, combustible, precio, condiciones, fecha, correcciones, comentarios, confirmaciones, valoraciones y denuncias que envías, además de los datos necesarios para comprobar la autoría, prevenir abusos y resolver controversias. El contenido comunitario y los recuentos agregados pueden ser públicos. Los votos individuales, la identidad de denunciantes, las credenciales y las coordenadas precisas de quien colabora no se presentan como datos públicos.
 - **Vehículos y registros financieros.** Nombre y características del vehículo, foto elegida, odómetro, cargas de combustible y recargas, gastos, mantenimiento, turnos, ingresos, propinas y comisiones que ingreses. Estos datos sirven a tus cálculos y a tu historial privado. Se guardan en el dispositivo. Los registros aptos solo se envían al servicio de Abastevo cuando activas la sincronización privada correspondiente. Esa elección no sincroniza la foto local del vehículo ni los trayectos guardados. No ingreses datos de tarjetas, códigos de seguridad ni contraseñas bancarias en los campos de gastos.
 - **Contrataciones, cuando estén disponibles.** Identificador de cuenta, oferta, pedido, importe, estado del pago, suscripción, cancelación y reembolso para ejecutar la contratación y cumplir obligaciones fiscales y de seguridad. Con Pix, el proveedor puede recibir nombre, CPF o CNPJ y correo electrónico. Con tarjeta, los datos de pago se entregan directamente al procesador. No incluyas números de tarjeta o códigos de seguridad en los aportes ni en mensajes de atención. El medio y el proveedor se informan antes de contratar. La consulta pública y la participación gratuita no dependen de contratar un plan.
+- **Abastevo Revendas.** Los cambios gratuitos se quedan en el navegador. La tienda usa la API de Abastevo para entrar, gestionar el plan y autorizar la publicación del nombre de la tienda, vehículos, kilometraje, período, rendimiento y precios. Se guarda el nombre para reutilizarlo en el período pagado. Cualquiera con el enlace o código QR puede ver la propuesta hasta 90 días, incluso después de que termine el plan. La tienda puede revocar el enlace antes, aunque ya no tenga suscripción. Eliminar la cuenta borra las propuestas. Los destinatarios conservan las copias externas de WhatsApp u otros canales. No incluyas datos personales, contactos ni matrículas. Stripe recibe datos de contacto y pago al contratar y una referencia de compra. Vinculamos la suscripción a tu cuenta y guardamos el estado, períodos, importes y comprobantes con resúmenes criptográficos de identificadores para conciliación, prevención de fraude y conservación de registros financieros.
+- **Anuncios con recompensa opcionales en la aplicación de Play Store.** Si pides ver un video a cambio de tiempo de Premium, la aplicación solicita un código de un solo uso y lo entrega a Google AdMob. Cuando corresponde, Google muestra una pantalla de consentimiento antes del primer anuncio. La aplicación solicita anuncios no personalizados sin pedir permiso para el identificador publicitario. Abastevo envía el código, nunca la cuenta, el correo, el vehículo o la ubicación. Para mostrar y medir el anuncio y evitar fraudes, AdMob puede recopilar tu IP y ubicación aproximada, identificadores del dispositivo, interacciones, diagnósticos y rendimiento. Google debe confirmar la visualización al servidor para que recibas la recompensa. Conservamos la cuenta, la operación, los horarios, el estado, un resumen criptográfico del identificador de la transacción de AdMob y el vencimiento del tiempo obtenido. Los anuncios no afectan la confianza, la moderación, las clasificaciones ni los votos. Consulta la [política de publicidad de Google](https://policies.google.com/technologies/ads?hl=pt-BR).
 - **Mapas, elementos guardados y preferencias.** Ciudad, idioma, ajustes, mapas descargados, favoritos, planes de ruta y trayectos que decidas guardar, grabar, importar o exportar. Los recorridos locales pueden revelar lugares visitados. Al exportar un archivo o abrirlo en otra aplicación, tú controlas el destino de esa copia.
 - **Reportes y representación de establecimientos.** Descripción del reporte, evidencias y estado de su trámite. Una solicitud para representar una estación puede incluir datos de identificación, documentos de autorización o poderes. Un PDF firmado puede contener nombre, CPF de quien firma e información del certificado. Esos documentos son privados y se usan para analizar la solicitud. Nunca envíes archivos PFX/P12, contraseñas ni claves privadas.
 - **Atención a usuarios y decisiones de privacidad.** Información que das a atención, referencia de la cuenta o el contenido, solicitud, verificación de identidad proporcional y registros de consentimiento, revocación y eliminación. Al usar WhatsApp o teléfono, el canal puede informar tu número y los datos que decidas compartir.
@@ -83,7 +85,7 @@ La base depende de la operación. Puedes consultar la finalidad y la base legal 
 ## 6. Quién puede recibir información
 
 - **Proveedores de infraestructura y seguridad.** Alojamiento, base de datos, almacenamiento y recuperación, con acceso restringido a la finalidad del servicio y protección conforme a la ley y esta política. Personal autorizado puede revisar los datos necesarios para atención, verificación y moderación.
-- **Google.** Los componentes de Android y Play Services y ML Kit pueden recibir los datos técnicos ya descritos. Firebase Cloud Messaging recibe los identificadores del aviso de nueva semana descritos en la sección 3. Si se usa la autenticación de Google, se limita a su finalidad específica.
+- **Google.** Los componentes de Android y Play Services y ML Kit pueden recibir los datos técnicos ya descritos. Firebase Cloud Messaging recibe los identificadores del aviso de nueva semana descritos en la sección 3. Si se usa la autenticación de Google, se limita a su finalidad específica. Google AdMob recibe los datos descritos arriba solo cuando solicitas ver un anuncio con recompensa.
 - **OpenStreetMap Foundation y Nominatim.** Coordenadas o direcciones consultadas y datos de conexión necesarios para geocodificar. Consulta [la política de la OpenStreetMap Foundation](https://osmfoundation.org/wiki/Privacy_Policy).
 - **Procesadores de pago.** Stripe para tarjeta y Asaas para Pix, cuando se ofrezcan, reciben lo necesario para contratar y prevenir fraudes. Consulta las políticas de [Stripe](https://stripe.com/br/privacy) y [Asaas](https://central.ajuda.asaas.com/hc/pt-br/articles/32098003163035-Pol%C3%ADtica-de-Privacidade). Esto no activa cobros ni significa que todos los medios estén disponibles en tu versión.
 - **WhatsApp/Meta y otros destinos que elijas.** Al abrir un canal de atención o un enlace externo, su proveedor recibe los datos necesarios para el uso. Abrir esta página no inicia una conversación ni envía una solicitud. Consulta [la política de WhatsApp](https://www.whatsapp.com/legal/privacy-policy).
@@ -91,7 +93,7 @@ La base depende de la operación. Puedes consultar la finalidad y la base legal 
 
 No vendemos datos personales. Los registros financieros privados, las fotos de comprobación, los documentos de representación, las coordenadas precisas de colaboradores y las identidades de denunciantes no se publican como conjuntos de datos del portal. Compartir lo necesario no permite que los proveedores reutilicen libremente los datos.
 
-El sitio es estático y no usa cookies publicitarias ni scripts de rastreo de terceros. La búsqueda pública usa páginas y archivos estáticos, sin API de búsqueda. Eso no impide el tratamiento de los datos de conexión que se describe aquí ni elimina la recolección de los SDK de la aplicación.
+El sitio no usa cookies publicitarias ni scripts de rastreo de terceros. La búsqueda pública usa páginas y archivos estáticos, sin API de búsqueda. Eso no impide el tratamiento de los datos de conexión que se describe aquí ni elimina la recolección de los SDK de la aplicación.
 
 ## 7. Alojamiento en Brasil y transferencias internacionales
 

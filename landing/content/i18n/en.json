@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-14"
+    "reviewedAt": "2026-12-20"
   },
   "share": {
     "guide": "Share guide",
@@ -29,6 +29,11 @@
     }
   },
   "home": {
+    "revendas": {
+      "title": "Which car costs less to run?",
+      "body": "Compare fuel or charging costs for two vehicles for free. For BRL 79.90 per month, dealers can create branded PDF and image proposals with a QR code.",
+      "action": "Compare cars for free"
+    },
     "title": "Fuel prices in Brazil by state and city",
     "description": "Check gasoline, ethanol and diesel prices in Brazil by state and city with visible source and collection date: weekly ANP survey and calculators.",
     "hero": {
@@ -290,6 +295,8 @@
     "footerAllGuides": "All guides",
     "footerHowTo": "How to use the app",
     "footerApp": "App",
+    "revendas": "Dealers",
+    "footerRevendas": "Car comparison and dealer plan",
     "footerAllTools": "All tools",
     "footerAbout": "About abastevo",
     "footerEditorial": "Editorial policy",

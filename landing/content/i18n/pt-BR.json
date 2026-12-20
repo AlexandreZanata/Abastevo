@@ -29,6 +29,11 @@
     }
   },
   "home": {
+    "revendas": {
+      "title": "Qual carro gasta menos?",
+      "body": "Compare dois carros pelo gasto com combustível ou recarga. A simulação é grátis. Por R$ 79,90 por mês, lojas podem gerar propostas com sua marca, PDF, imagem e QR Code.",
+      "action": "Comparar carros grátis"
+    },
     "title": "Preços de combustíveis por estado e cidade, com dados da ANP",
     "description": "Consulte preços de combustíveis com fonte, data e condição à vista. ANP e comunidade em fontes separadas. Código com atribuição visível.",
     "hero": {
@@ -290,6 +295,8 @@
     "footerAllGuides": "Todos os guias",
     "footerHowTo": "Como usar o app",
     "footerApp": "Aplicativo",
+    "revendas": "Revendas",
+    "footerRevendas": "Comparar carros e plano Revendas",
     "footerAllTools": "Todas as ferramentas",
     "footerAbout": "Sobre o abastevo",
     "footerEditorial": "Política editorial",

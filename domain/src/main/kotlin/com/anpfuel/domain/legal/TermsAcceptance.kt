@@ -39,5 +39,5 @@ internal fun validVersion(value: String): Boolean =
  * `PublishedLegalDocumentsTest` compares both.
  */
 object PublishedLegalDocuments {
-    val CURRENT = LegalDocuments(termsVersion = "2026-11", privacyVersion = "1.1")
+    val CURRENT = LegalDocuments(termsVersion = "2026-12", privacyVersion = "1.2")
 }
