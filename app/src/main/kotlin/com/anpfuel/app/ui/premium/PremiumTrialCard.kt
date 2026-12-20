@@ -89,6 +89,8 @@ internal fun PremiumTrialCard(
                 Icon(Icons.Outlined.DirectionsCar, contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.premium_vehicle_benefit), style = typography.bodyLarge)
             }
+            Text(stringResource(R.string.watch_title), style = typography.bodyLarge)
+            Text(stringResource(R.string.garage_name), style = typography.bodyLarge)
             plans.forEach { plan ->
                 HorizontalDivider(color = chrome.content.copy(alpha = 0.24f))
                 Column(verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.xs)) {

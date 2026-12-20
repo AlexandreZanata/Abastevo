@@ -14,6 +14,13 @@ import com.anpfuel.domain.valueobject.VehiclePriceSource
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
+import com.anpfuel.domain.portable.PortableAuth
+import com.anpfuel.domain.premium.PremiumStatusSnapshot
+import com.anpfuel.domain.premium.PremiumStatus
+import com.anpfuel.domain.premium.PremiumState
+import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -110,5 +117,35 @@ class MonthlyIndicatorsViewModelTest {
         viewModel.load(vehicleId, 2026, 3, ZoneId.of("America/Sao_Paulo"))
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.rows.isEmpty())
+    }
+
+    @Test fun reportRequiresCurrentAccessAndDoesNotMixPeriodsOrOwners() = runTest(dispatcher) {
+        val sessions = mockk<AuthSessionStore>()
+        val premium = mockk<GetPremiumStatusUseCase>()
+        val session = PortableAuth.Session("family", "owner", "access", "refresh", 1, 2)
+        var owner = session
+        every { sessions.load() } answers { owner }
+        val active = PremiumStatus(1, PremiumState.ACTIVE, "paid", setOf("professional.report"),
+            "2099-01-01T00:00:00Z", true, true, "")
+        var status = active
+        coEvery { premium.invoke() } answers { PremiumStatusSnapshot("owner", status) }
+        val report = MonthlyReport(sessions, premium, indicators)
+        suspend fun generate() = report.build(YearMonth.of(2026, 3), ZoneId.of("UTC"))
+        val csv = requireNotNull(generate())
+        assertTrue(csv.contains("2026-03,Gol,purchase_centavos,24800"))
+        status = active.copy(capabilities = setOf("vehicles.multiple"))
+        assertNull(generate())
+        status = active.copy(validUntil = "2000-01-01T00:00:00Z")
+        assertNull(generate())
+        status = active
+        coEvery { indicators.invoke(null, 2026, 3, "UTC") } returns listOf(row(month = 2))
+        assertNull(generate())
+        coEvery { indicators.invoke(null, 2026, 3, "UTC") } coAnswers {
+            owner = session.copy(accountId = "other")
+            listOf(row())
+        }
+        assertNull(generate())
+        coEvery { premium.invoke() } throws java.io.IOException()
+        assertNull(generate())
     }
 }

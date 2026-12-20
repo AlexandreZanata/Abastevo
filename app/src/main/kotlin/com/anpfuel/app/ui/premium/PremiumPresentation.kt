@@ -29,11 +29,13 @@ internal fun premiumOfferGroups(plans: List<StorePlan>): List<List<StorePlan>> {
  * Presentation-only mapping for the verified Premium status.
  *
  * The bundle also grants capabilities that Android does not use yet (cloud,
- * advanced alerts, professional records). The plan lists a benefit only when
+ * professional records). The plan lists a benefit only when
  * this app delivers it (B-BR-STORE-13); other identifiers never reach the UI.
  */
 private val capabilityLabelPairs = listOf(
     "vehicles.multiple" to R.string.premium_vehicle_benefit,
+    "alerts.advanced" to R.string.watch_title,
+    "professional.report" to R.string.garage_name,
 )
 
 fun premiumStateLabelRes(state: PremiumState?): Int = when (state) {

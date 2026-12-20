@@ -69,6 +69,7 @@ private fun messageText(code: String?): String? = when (code) {
 fun SavedScreen(
     onBack: () -> Unit,
     onOpenTrip: (String) -> Unit = {},
+    onOpenPremium: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SavedViewModel = hiltViewModel(),
 ) {
@@ -190,6 +191,9 @@ fun SavedScreen(
                 TextButton(onClick = { viewModel.deletePlace(place.id) }, modifier = Modifier.heightIn(min = 48.dp).testTag("saved-delete-place-${place.id}")) {
                     Text(stringResource(R.string.map25_delete))
                 }
+            }
+            if (place.stationId != null) {
+                androidx.compose.runtime.key(place.id) { FavoriteWatchAction(place, onOpenPremium) }
             }
         }
 

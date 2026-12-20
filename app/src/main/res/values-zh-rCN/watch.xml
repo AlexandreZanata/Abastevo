@@ -1,0 +1,11 @@
+<resources>
+    <string name="watch_title">高级价格提醒</string>
+    <string name="watch_active">提醒已开启 · 编辑</string>
+    <string name="watch_hint">社区近期每升油价达到或低于上限时在本设备提醒。排除有条件的优惠。需要高级版和网络。</string>
+    <string name="watch_amount">最高价 (R$/L)</string>
+    <string name="watch_enable">保存</string>
+    <string name="watch_disable">关闭提醒</string>
+    <string name="watch_failed">请检查高级版、网络和通知权限。</string>
+    <string name="watch_found">%1$s 已达到目标价格</string>
+    <string name="watch_check">社区价格。点击查看日期和加油站。</string>
+</resources>

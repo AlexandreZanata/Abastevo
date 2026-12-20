@@ -22,6 +22,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +92,7 @@ fun MonthlyIndicatorsScreen(
         onRetry = viewModel::reload,
         onExport = viewModel::prepareExport,
         onDismissError = viewModel::dismissError,
+        onGarage = viewModel::garageReport,
         modifier = modifier,
     )
 }
@@ -103,6 +108,7 @@ internal fun MonthlyIndicatorsContent(
     onRetry: () -> Unit,
     onExport: () -> Unit,
     onDismissError: () -> Unit,
+    onGarage: (suspend (Int, Int) -> String?)? = null,
     modifier: Modifier = Modifier,
 ) {
     val monthLabel = try {
@@ -167,6 +173,36 @@ internal fun MonthlyIndicatorsContent(
                 }
                 TextButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
                     Text(text = stringResource(R.string.monthly_export))
+                }
+                if (onGarage != null) {
+                    androidx.compose.runtime.key(uiState.year, uiState.month) {
+                        val context = LocalContext.current
+                        val scope = rememberCoroutineScope()
+                        val busy = remember { mutableStateOf(false) }
+                        val failed = remember { mutableStateOf(false) }
+                        Text(stringResource(R.string.garage_hint), style = MaterialTheme.typography.bodySmall)
+                        TextButton(
+                            enabled = !busy.value, modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                busy.value = true
+                                scope.launch {
+                                    try {
+                                        val report = onGarage(uiState.year, uiState.month)
+                                        failed.value = report == null
+                                        if (report != null) {
+                                            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                                .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.garage_name))
+                                                .putExtra(Intent.EXTRA_TEXT, report)
+                                            context.startActivity(Intent.createChooser(send, context.getString(R.string.monthly_export_title)))
+                                        }
+                                    } finally {
+                                        busy.value = false
+                                    }
+                                }
+                            },
+                        ) { Text(stringResource(R.string.garage_action)) }
+                        if (failed.value) Text(stringResource(R.string.garage_unavailable))
+                    }
                 }
             }
             uiState.errorMessage?.let { message ->

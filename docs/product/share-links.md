@@ -32,7 +32,7 @@ public web page with the station or city prices and the Google Play button.
   The app declares a verified `https` filter for `abastevo.com.br/postos/`.
   An opened station link shows the app's station page, after the first-open
   terms gate; an identifier the station page does not accept shows its
-  unavailable state. City links stay on the web.
+  unavailable state. City links use B-BR-SHARE-05.
 - **B-BR-SHARE-04 — Build gate.** The landing build rejects an
   `assetlinks.json` that is not a JSON array of `android_app` targets with the
   `handle_all_urls` relation, a known package name and colon-separated
@@ -52,3 +52,18 @@ back to the site.
 - **BUC-SHARE-02 — Open a shared station.** A recipient with the app opens the
   station page in the app; without it, the portal station page with the Google
   Play button.
+
+## B-BR-SHARE-05 / BUC-SHARE-03 — City handoff
+
+A canonical city page opens the municipality picker with the matching city
+selected for confirmation, after the terms gate. Resolve a known state and
+a unique slug against that state's catalog only. No match or ambiguity leaves
+the picker usable. A link by itself never changes location preferences.
+
+## B-BR-SHARE-06 / BUC-SHARE-04 — Public savings image
+
+The Android share sheet receives a square graphic alongside the canonical city
+text. Use only the public city, product, 50 L reference, surveyed prices and
+ANP period. The editable simulation is private. Grant read access to one
+random cache file only. Fall back to the text on an image failure. No automatic
+posting to a social network or group.

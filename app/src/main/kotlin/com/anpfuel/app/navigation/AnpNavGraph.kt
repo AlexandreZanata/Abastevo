@@ -303,6 +303,7 @@ fun AnpNavGraph(
         }
         composable("map/saved") {
             com.anpfuel.app.ui.map.SavedScreen(
+                onOpenPremium = { navController.navigate(Routes.PREMIUM) },
                 onBack = { navController.popBackStack() },
                 onOpenTrip = { navController.navigate(Routes.mapPlan(it)) },
             )
@@ -386,6 +387,23 @@ fun AnpNavGraph(
         }
         composable(Routes.GAMES) {
             com.anpfuel.app.games.GamesScreen(onNavigateBack = { navController.popBackStack() })
+        }
+        composable(
+            route = "city/{uf}/{slug}",
+            deepLinks = listOf(
+                navDeepLink { uriPattern = "${PublicWebLinks.ORIGIN}/precos/{uf}/{slug}/" },
+                navDeepLink { uriPattern = "${PublicWebLinks.ORIGIN}/precos/{uf}/{slug}" },
+            ),
+        ) { entry ->
+            val picker = androidx.hilt.navigation.compose.hiltViewModel<com.anpfuel.app.ui.location.LocationPickerViewModel>()
+            LaunchedEffect(entry) {
+                picker.openSharedCity(entry.arguments?.getString("uf").orEmpty(), entry.arguments?.getString("slug").orEmpty())
+            }
+            LocationPickerScreen(
+                onNavigateBack = { navController.returnHomeAfterCitySelection() },
+                onNavigateToHome = navController::returnHomeAfterCitySelection,
+                viewModel = picker,
+            )
         }
         composable(Routes.LOCATION) {
             LocationPickerScreen(

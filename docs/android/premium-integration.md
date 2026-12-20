@@ -28,3 +28,11 @@ unknown owner-scoped resource, `409` revision conflict with base, current
 and proposed versions for explicit resolution, `503` unavailable. Never send
 GPS, photos, credentials or provider tokens; CSV cells are formula-safe.
 Golden vectors in `contracts/testdata/api` pin request shapes.
+
+Android checks the signed-in status before enabling or delivering a local
+favorite target, exporting the consolidated report or adding a vehicle to
+the cloud. Favorite thresholds stay on that device. The report uses local
+records and only leaves through the explicit share chooser. Ledger sync
+offers separate create-only vehicle enrollment and recovery (B-BR-PR27).
+Verify a two-device round trip, revocation and recovery against the live
+origin before listing cloud transfers as a store benefit.

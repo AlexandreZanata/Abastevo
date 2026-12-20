@@ -74,6 +74,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/../..*" />
                 <data android:scheme="https" android:host="abastevo.com.br" android:pathPrefix="/postos/" />
             </intent-filter>
         </activity>

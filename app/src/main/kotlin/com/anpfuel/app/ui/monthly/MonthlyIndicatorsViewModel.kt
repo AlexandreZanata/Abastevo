@@ -31,6 +31,7 @@ data class MonthlyIndicatorsUiState(
 class MonthlyIndicatorsViewModel @Inject constructor(
     private val indicators: GetMonthlyIndicatorsUseCase,
     private val getVehicle: GetVehicleUseCase,
+    private val report: MonthlyReport? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MonthlyIndicatorsUiState())
@@ -76,6 +77,11 @@ class MonthlyIndicatorsViewModel @Inject constructor(
         } else {
             load(id, state.year, state.month - 1, ZoneId.systemDefault())
         }
+    }
+
+    suspend fun garageReport(year: Int, month: Int): String? {
+        val result = report?.build(java.time.YearMonth.of(year, month), ZoneId.systemDefault())
+        return result.takeIf { uiState.value.year == year && uiState.value.month == month }
     }
 
     fun prepareExport() {

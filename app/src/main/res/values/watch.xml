@@ -1,0 +1,11 @@
+<resources>
+    <string name="watch_title">Premium price alert</string>
+    <string name="watch_active">Alert on · Edit</string>
+    <string name="watch_hint">Get a notice here for recent community prices at or below your target. Per litre, no conditional offers. Requires Premium and internet.</string>
+    <string name="watch_amount">Maximum (R$/L)</string>
+    <string name="watch_enable">Save alert</string>
+    <string name="watch_disable">Turn off alert</string>
+    <string name="watch_failed">Could not enable. Check Premium, network and notification permission.</string>
+    <string name="watch_found">%1$s reached your target</string>
+    <string name="watch_check">Community price. Tap to check the date and station.</string>
+</resources>

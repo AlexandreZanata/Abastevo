@@ -1,0 +1,11 @@
+<resources>
+    <string name="watch_title">Premium 価格アラート</string>
+    <string name="watch_active">通知オン · 編集</string>
+    <string name="watch_hint">コミュニティの最新価格が上限以下になるとこの端末に通知します。リットル単位で条件付き割引を除きます。Premium とネット接続が必要です。</string>
+    <string name="watch_amount">上限 (R$/L)</string>
+    <string name="watch_enable">保存</string>
+    <string name="watch_disable">通知をオフ</string>
+    <string name="watch_failed">Premium、接続と通知権限を確認してください。</string>
+    <string name="watch_found">%1$s が目標価格に到達</string>
+    <string name="watch_check">コミュニティ価格。日付と給油所を確認。</string>
+</resources>

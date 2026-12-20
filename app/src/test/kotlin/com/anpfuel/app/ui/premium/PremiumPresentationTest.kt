@@ -66,8 +66,9 @@ class PremiumPresentationTest {
             "vehicles.multiple", "cloud.sync", "cloud.backup", "cloud.restore",
             "alerts.advanced", "professional.write", "professional.report",
         )
-        assertEquals(listOf(R.string.premium_vehicle_benefit), premiumCapabilityLabels(bundle))
-        assertEquals(emptyList<Int>(), premiumCapabilityLabels(bundle - "vehicles.multiple"))
+        assertEquals(listOf(R.string.premium_vehicle_benefit, R.string.watch_title, R.string.garage_name), premiumCapabilityLabels(bundle))
+        assertEquals(listOf(R.string.watch_title, R.string.garage_name), premiumCapabilityLabels(bundle - "vehicles.multiple"))
+        assertEquals(emptyList<Int>(), premiumCapabilityLabels(bundle - "vehicles.multiple" - "alerts.advanced" - "professional.report"))
     }
 
     @Test

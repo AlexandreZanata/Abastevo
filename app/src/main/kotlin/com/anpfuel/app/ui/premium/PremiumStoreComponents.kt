@@ -183,6 +183,8 @@ internal fun PremiumVehicleBenefit() {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text(stringResource(R.string.watch_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.garage_name), style = MaterialTheme.typography.titleSmall)
     }
 }
 

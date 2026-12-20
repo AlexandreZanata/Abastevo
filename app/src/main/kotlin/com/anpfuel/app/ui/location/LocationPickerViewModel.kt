@@ -17,6 +17,7 @@ import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
 import com.anpfuel.application.usecase.onboarding.FirstSurveyState
 import com.anpfuel.domain.model.MunicipalitySearchResult
 import com.anpfuel.domain.rule.MinimumSearchLengthRule
+import com.anpfuel.domain.share.PublicWebLinks
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DeviceLocation
 import com.anpfuel.domain.valueobject.SurveyWeek
@@ -264,7 +265,16 @@ class LocationPickerViewModel @Inject constructor(
         loadMunicipalities(state, pending)
     }
 
-    private fun loadMunicipalities(state: BrazilianState, pending: String? = null) {
+    private var sharedCityOpened = false
+
+    fun openSharedCity(uf: String, slug: String) {
+        if (sharedCityOpened || slug.length !in 1..128 || !slug.matches(Regex("[a-z0-9]+(-[a-z0-9]+)*"))) return
+        val state = BrazilianState.fromAbbreviation(uf) ?: return
+        sharedCityOpened = true
+        loadMunicipalities(state, sharedSlug = slug)
+    }
+
+    private fun loadMunicipalities(state: BrazilianState, pending: String? = null, sharedSlug: String? = null) {
         val ticket = beginStep(LocationPickerStep.MunicipalityList(state), retainSearch = pending != null)
         loadJob = viewModelScope.launch {
             runCatching {
@@ -274,9 +284,13 @@ class LocationPickerViewModel @Inject constructor(
                         _uiState.update { it.copy(isLoading = false) }
                         return@launch
                     }
+                    val shared = sharedSlug?.let { slug ->
+                        result.municipalities.singleOrNull { PublicWebLinks.slug(it.municipality) == slug }
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            municipalitySearchQuery = shared?.municipality ?: it.municipalitySearchQuery,
                             municipalities = result.municipalities,
                             surveyWeek = result.surveyWeek,
                         )
