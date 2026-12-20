@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /empresas/
+Disallow: /developers/console/
 Disallow: /dados/busca/
 
 # Search crawlers stay allowed (Google, Bing, OAI-SearchBot for ChatGPT answers).
@@ -9,6 +10,7 @@ User-agent: OAI-SearchBot
 Allow: /
 Disallow: /admin/
 Disallow: /empresas/
+Disallow: /developers/console/
 Disallow: /dados/busca/
 
 # Training crawlers are not granted: project policy permits indexing and
@@ -26,12 +28,14 @@ User-agent: ChatGPT-User
 Allow: /
 Disallow: /admin/
 Disallow: /empresas/
+Disallow: /developers/console/
 Disallow: /dados/busca/
 
 User-agent: Perplexity-User
 Allow: /
 Disallow: /admin/
 Disallow: /empresas/
+Disallow: /developers/console/
 Disallow: /dados/busca/
 
 Sitemap: {{CANONICAL_ORIGIN}}/sitemap.xml
