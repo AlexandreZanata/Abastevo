@@ -390,10 +390,7 @@ fun AnpNavGraph(
         }
         composable(
             route = "city/{uf}/{slug}",
-            deepLinks = listOf(
-                navDeepLink { uriPattern = "${PublicWebLinks.ORIGIN}/precos/{uf}/{slug}/" },
-                navDeepLink { uriPattern = "${PublicWebLinks.ORIGIN}/precos/{uf}/{slug}" },
-            ),
+            deepLinks = cityLinkPatterns.map { pattern -> navDeepLink { uriPattern = pattern } },
         ) { entry ->
             val picker = androidx.hilt.navigation.compose.hiltViewModel<com.anpfuel.app.ui.location.LocationPickerViewModel>()
             LaunchedEffect(entry) {

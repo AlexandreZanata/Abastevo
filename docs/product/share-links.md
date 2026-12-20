@@ -55,7 +55,8 @@ back to the site.
 
 ## B-BR-SHARE-05 / BUC-SHARE-03 — City handoff
 
-A canonical city page opens the municipality picker with the matching city
+A canonical city page or one of its eight fuel-specific pages opens the
+municipality picker with the matching city
 selected for confirmation, after the terms gate. Resolve a known state and
 a unique slug against that state's catalog only. No match or ambiguity leaves
 the picker usable. A link by itself never changes location preferences.

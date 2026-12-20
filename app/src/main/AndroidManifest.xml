@@ -75,6 +75,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/../..*" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/gasolina-comum/../..*" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/gasolina-aditivada/../..*" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/gasolina-premium/../..*" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/etanol/../..*" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/diesel-s10/../..*" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/diesel-s500/../..*" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/gnv/../..*" />
+                <data android:scheme="https" android:host="abastevo.com.br" android:pathPattern="/precos/glp/../..*" />
                 <data android:scheme="https" android:host="abastevo.com.br" android:pathPrefix="/postos/" />
             </intent-filter>
         </activity>
