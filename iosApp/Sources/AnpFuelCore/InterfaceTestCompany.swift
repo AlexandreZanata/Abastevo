@@ -159,5 +159,46 @@ public extension InterfaceTestData {
             )
         )
     }
+
+    /// A synthetic completed trip exercised through the real journal and without a location source.
+    static func withTrackingHistory(_ held: EnterprisePartitionSnapshot) -> EnterprisePartitionSnapshot {
+        guard let index = held.trips.firstIndex(where: { $0.finishOperationId != nil }),
+              let enrollment = held.enrollment, let policy = held.trackingPolicy,
+              let end = held.trips[index].finishedAtMillis, let finishId = held.trips[index].finishOperationId else { return held }
+        var trip = held.trips[index]
+        let sessionId = EnterpriseValues.newId()
+        let started = trip.startedAtMillis
+        trip.finishOperationId = nil
+        trip.finishedAtMillis = nil
+        func make(_ type: String, at: Int64, depends: [String], cause: String? = nil) throws -> String {
+            let envelope = EnterpriseEnvelope(partition: held.partition, membershipId: held.membershipId,
+                                              enrollmentId: enrollment.enrollmentId, operationId: EnterpriseValues.newId(),
+                                              declared: .at(epochMillis: at, zone: .current))
+            var data: [String: EnterpriseJson] = ["trip_id": .text(trip.id)]
+            if let cause {
+                data["cause"] = .text(cause)
+            } else {
+                data["origin"] = .text("TRIP_SCREEN")
+                data["permission"] = .text("APPROXIMATE")
+                data["notification_visible"] = .bool(true)
+            }
+            let operation = try EnterpriseTrackingOperation.seal(envelope: envelope, type: type, sessionId: sessionId,
+                                                                 dependsOn: depends, payload: data)
+            try trip.recordTracking(operation, envelope: envelope, policy: policy)
+            return operation.operationId
+        }
+        do {
+            let start = try make("gps.session.start", at: started, depends: [trip.startOperationId])
+            let stop = try make("gps.session.interrupt", at: end, depends: [start], cause: "PERMISSION_REVOKED")
+            trip.finishOperationId = finishId
+            trip.finishedAtMillis = end
+            _ = try make("gps.session.end", at: end, depends: [stop, finishId], cause: "TRIP_COMPLETED")
+            var result = held
+            result.trips[index] = trip
+            return result
+        } catch {
+            return held
+        }
+    }
 }
 #endif

@@ -167,6 +167,12 @@ public extension EnterprisePartitionSnapshot {
     /// Local copies bound to an earlier membership, enrollment or employee record leave the partition:
     /// a re-enrolled device starts a new mission inbox and return checklist book. Queued commands stay.
     mutating func dropForeignBindings(membershipId: String, enrollmentId: String, employeeId: String?) {
+        for index in trips.indices {
+            if let journal = trips[index].trackingJournal,
+               !journal.matches(partition: partition, membershipId: membershipId, enrollmentId: enrollmentId) {
+                trips[index].trackingJournal = nil
+            }
+        }
         if let policy = trackingPolicy, !policy.matches(membershipId: membershipId, enrollmentId: enrollmentId) {
             trackingPolicy = nil
         }

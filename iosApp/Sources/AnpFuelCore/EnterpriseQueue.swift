@@ -143,6 +143,7 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
     public internal(set) var events: [EnterpriseTripEventFact]?
     /// Optional so pre-submission logbooks still decode. Review reasons never enter the snapshot.
     public let authorMembershipId: String?
+    var trackingJournal: EnterpriseTrackingJournal?
     public internal(set) var submissionOperationIds: [String]?
 
     public var isOpen: Bool { localState == .running || localState == .paused }

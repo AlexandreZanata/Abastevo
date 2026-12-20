@@ -41,6 +41,7 @@ struct EnterpriseTrackingView: View {
                 NavigationLink(String(localized: "enterprise.tracking.privacy")) {
                     EnterpriseTrackingPrivacyView(enterprise: enterprise, company: company)
                 }
+                history
             } else {
                 Text(String(localized: "android.enterprise_trips_unavailable"))
             }
@@ -61,6 +62,75 @@ struct EnterpriseTrackingView: View {
             if phase != .active { request = nil; failure = nil }
         }
         .onDisappear { request = nil; failure = nil }
+    }
+
+    private struct Row: Identifiable {
+        let id: String
+        let vehicle: String
+        let session: EnterpriseTrackingSession
+    }
+
+    private var historyRows: [Row] {
+        guard let snapshot = enterprise.snapshot, snapshot.partition == company.partition,
+              snapshot.membershipId == company.summary.membershipId, snapshot.enrollment == company.enrollment else { return [] }
+        let trips = snapshot.trips.sorted { $0.startedAtMillis > $1.startedAtMillis }
+        return trips.compactMap { trip in
+            guard let session = trip.trackingHistory(partition: company.partition, membershipId: snapshot.membershipId,
+                                                     enrollmentId: company.enrollment.enrollmentId) else { return nil }
+            return Row(id: trip.id, vehicle: trip.assetLabel, session: session)
+        }
+    }
+
+    @ViewBuilder private var history: some View {
+        let rows = historyRows
+        Text(String(localized: "android.enterprise_tracking_mine_sessions_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+        if rows.isEmpty {
+            Text(String(localized: "android.enterprise_tracking_mine_empty")).font(.bodySmall)
+        }
+        ForEach(rows) { row in
+            PageSection(row.vehicle) {
+                if row.session.periods.isEmpty {
+                    Text(String(localized: "android.enterprise_tracking_mine_session_never"))
+                    if let first = row.session.history.first(where: { $0.cause == .permissionDenied || $0.cause == .notificationBlocked }),
+                       let reason = first.cause { Text(cause(reason)) }
+                }
+                ForEach(Array(row.session.periods.enumerated()), id: \.offset) { _, part in
+                    Text(part.precision == .approximate
+                         ? String(localized: "android.enterprise_tracking_indicator_approximate")
+                         : String(localized: "android.enterprise_tracking_indicator_precise")).font(.titleSmall)
+                    interval(part.start, part.end)
+                }
+                ForEach(Array(row.session.interruptions.enumerated()), id: \.offset) { _, stop in
+                    Divider()
+                    Text(cause(stop.cause))
+                    interval(stop.at, stop.end)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func interval(_ start: String, _ end: String?) -> some View {
+        if let from = EnterpriseValues.parseInstantMillis(start) {
+            if let end, let to = EnterpriseValues.parseInstantMillis(end) {
+                Text(localTime(from) + " – " + localTime(to)).font(.bodySmall)
+            } else {
+                Text(localTime(from)).font(.bodySmall)
+            }
+        }
+    }
+
+    private func cause(_ reason: EnterpriseTrackingSession.Cause) -> String {
+        switch reason {
+        case .permissionDenied: return String(localized: "android.enterprise_tracking_cause_permission_denied")
+        case .notificationBlocked: return String(localized: "android.enterprise_tracking_cause_notification_blocked")
+        case .permissionRevoked: return String(localized: "android.enterprise_tracking_cause_permission_revoked")
+        case .deviceRestarted: return String(localized: "android.enterprise_tracking_cause_device_restarted")
+        case .ownerChanged: return String(localized: "android.enterprise_tracking_cause_owner_changed")
+        case .stoppedByDriver: return String(localized: "android.enterprise_tracking_cause_stopped_by_driver")
+        case .processStopped: return String(localized: "android.enterprise_tracking_cause_process_stopped")
+        case .tripPaused, .longStationary: return String(localized: "android.enterprise_tracking_state_suspended")
+        default: return String(localized: "android.enterprise_tracking_cause_other")
+        }
     }
 
     @ViewBuilder private func facts(_ policy: EnterpriseTrackingPolicy) -> some View {

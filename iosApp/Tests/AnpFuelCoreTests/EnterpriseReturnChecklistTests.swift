@@ -178,14 +178,29 @@ final class EnterpriseReturnChecklistTests: XCTestCase {
             Data(body.utf8), readAtMillis: now, membershipId: member, enrollmentId: enrollment
         )
         held.trackingPolicy = policy
+        var recorded = EnterpriseTripRecord(id: tripID, assetId: asset, assetLabel: "Synthetic asset", startOperationId: operation,
+                                            startedAtMillis: now - 1, startMeterId: nil, authorMembershipId: member)
+        let envelope = EnterpriseEnvelope(partition: scope, membershipId: member, enrollmentId: enrollment,
+                                          operationId: EnterpriseValues.newId(), declared: .at(epochMillis: now, zone: .current))
+        let attempt = try EnterpriseTrackingOperation.seal(
+            envelope: envelope, type: "gps.session.start", sessionId: EnterpriseValues.newId(), dependsOn: [operation],
+            payload: ["trip_id": .text(tripID), "origin": .text("TRIP_SCREEN"), "permission": .text("NONE"),
+                      "notification_visible": .bool(false)]
+        )
+        try recorded.recordTracking(attempt, envelope: envelope, policy: policy)
+        held.trips = [recorded]
         XCTAssertTrue(store.save(held))
         var reopened = try XCTUnwrap(store.load(scope))
         reopened.dropForeignBindings(membershipId: member, enrollmentId: enrollment, employeeId: nil)
         XCTAssertEqual(reopened.trackingPolicy, policy)
+        let session = reopened.trips.first?.trackingHistory(partition: scope, membershipId: member, enrollmentId: enrollment)
+        XCTAssertEqual(session?.state, .notStarted)
         reopened.dropForeignBindings(membershipId: member, enrollmentId: EnterpriseValues.newId(), employeeId: nil)
         XCTAssertNil(reopened.trackingPolicy)
+        XCTAssertNil(reopened.trips.first?.trackingJournal)
         held.dropForeignBindings(membershipId: EnterpriseValues.newId(), enrollmentId: enrollment, employeeId: nil)
         XCTAssertNil(held.trackingPolicy)
+        XCTAssertNil(held.trips.first?.trackingJournal)
         store.erase(scope)
         XCTAssertNil(store.load(scope))
     }

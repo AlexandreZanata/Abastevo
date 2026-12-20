@@ -180,6 +180,10 @@ Apply sampling-v1 to a company session only when the active trip, driver, visibl
 
 Keep current collection status separate from the organization's expectations. From My tracking, open an offline native page describing the supported recording devices, explicit activation and stop, personal separation, accuracy and timing, access, retention and offline revocation limits. Keep the same membership and scene checks on the detail page. The page never triggers a location prompt or a policy request. No history or activation is implied by a policy read.
 
+### B-BR-EMP-497, 545, 549, 554 / BUC-IOS-EMP-HISTORY — Private session replay
+
+Rebuild only the driver's own session on this device from the protected trip copy. Bind to the same account, origin, organization, membership, enrollment and trip start. Require the preceding command and the relevant lifecycle or finish dependency. Check the exact finish instant. A refused retry must not split an interruption. Hide foreign or damaged records and discard them on a binding change. History cannot imply active collection. Exercise the workflow with a synthetic company in the simulator. Real employee collection stays held under B-BR-EMP-554.
+
 ## B-BR-IOS-EMP-TRIPS / BUC-IOS-EMP-TRIPS — Missions, trip transitions, fueling and return
 
 - The selected company's mission inbox uses `POST /v1/orgs/{org_id}/missions/mine/list` with the account cookie, origin and CSRF proof. The protected copy belongs to the verified employee, membership and enrollment and states its age and first-page limit. The driver answers through signed `trip.mission.respond` at the mission revision. The app starts a confirmed mission with the assigned asset or an eligible choice and the mission soft reference. Offline answers and trip state stay in the authenticated company partition.

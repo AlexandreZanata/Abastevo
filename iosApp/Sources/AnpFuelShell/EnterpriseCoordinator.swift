@@ -335,6 +335,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                 past.queue[index].entityRevision = 1
                 past.queue[index].receivedAt = EnterpriseValues.formatInstant(epochMillis: now)
             }
+            past = InterfaceTestData.withTrackingHistory(past)
             if store.save(past) { snapshot = past }
         }
         recordInterfaceTestTrip(partition, membershipId: enrollment.membershipId, kilometres: "125610", finishes: false)
