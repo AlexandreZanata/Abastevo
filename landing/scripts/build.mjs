@@ -225,7 +225,8 @@ export function build(options = {}) {
       throw new Error('TypeScript compilation failed: compiled main.js not found');
     }
     const pickerScript = fs.readFileSync(path.join(staticDir, 'assets', 'language-picker.js'));
-    const jsContent = Buffer.concat([fs.readFileSync(compiledJsPath), Buffer.from('\n{\n'), pickerScript, Buffer.from('\n}\n')]);
+    const navigationScript = fs.readFileSync(path.join(staticDir, 'assets', 'navigation.js'));
+    const jsContent = Buffer.concat([fs.readFileSync(compiledJsPath), Buffer.from('\n{\n'), pickerScript, Buffer.from('\n}\n'), navigationScript]);
     const jsHash = computeHash(jsContent);
     const fingerprintedJsName = `main.${jsHash}.js`;
 
@@ -271,7 +272,8 @@ export function build(options = {}) {
       throw new Error('static/assets/styles.css not found');
     }
     const pickerStyles = fs.readFileSync(path.join(staticDir, 'assets', 'language-picker.css'));
-    const cssContent = Buffer.concat([fs.readFileSync(cssPath), Buffer.from('\n'), pickerStyles]);
+    const navigationStyles = fs.readFileSync(path.join(staticDir, 'assets', 'navigation.css'));
+    const cssContent = Buffer.concat([fs.readFileSync(cssPath), Buffer.from('\n'), pickerStyles, Buffer.from('\n'), navigationStyles]);
     const cssHash = computeHash(cssContent);
     const fingerprintedCssName = `styles.${cssHash}.css`;
 
@@ -299,6 +301,8 @@ export function build(options = {}) {
     // Stable shared header assets are also used by the separately built portal.
     fs.writeFileSync(path.join(outDir, 'assets', `language-picker.${computeHash(pickerStyles)}.css`), pickerStyles);
     fs.writeFileSync(path.join(outDir, 'assets', `language-picker.${computeHash(pickerScript)}.js`), pickerScript);
+    fs.writeFileSync(path.join(outDir, 'assets', `navigation.${computeHash(navigationStyles)}.css`), navigationStyles);
+    fs.writeFileSync(path.join(outDir, 'assets', `navigation.${computeHash(navigationScript)}.js`), navigationScript);
 
     // 5. Copy brand assets
     const brandStaticDir = path.join(staticDir, 'assets', 'brand');

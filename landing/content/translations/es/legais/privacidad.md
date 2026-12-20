@@ -11,7 +11,7 @@ reviewedBy: AI review (Codex)
 reviewedAt: 2026-12-19
 ---
 
-**Versión 1.2 · Actualizada el 19 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Versión 1.3 · Actualizada el 19 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 Esta política explica qué datos se usan en el sitio y la aplicación, cuáles permanecen en tu dispositivo, cuándo se envía información al servicio y cómo ejercer tus derechos.
 
@@ -95,6 +95,10 @@ La base depende de la operación. Puedes consultar la finalidad y la base legal 
 No vendemos datos personales. Los registros financieros privados, las fotos de comprobación, los documentos de representación, las coordenadas precisas de colaboradores y las identidades de denunciantes no se publican como conjuntos de datos del portal. Compartir lo necesario no permite que los proveedores reutilicen libremente los datos.
 
 El sitio no usa cookies publicitarias ni scripts de rastreo de terceros. El editor de Pauta contacta al servidor para autenticar la cuenta, verificar el acceso, iniciar el pago y preparar ediciones. La búsqueda pública usa páginas y archivos estáticos, sin API de búsqueda. Eso no impide el tratamiento de los datos de conexión que se describe aquí ni elimina la recolección de los SDK de la aplicación.
+
+**Medición del uso.** Para entender el uso del sitio, contamos las visitas a páginas públicas y los clics hacia Google Play. Tu navegador envía a Abastevo solo el tipo de evento y la categoría de la página, sin cookies, dirección de la página, términos de búsqueda ni identificadores de visitante. Si el navegador indica Do Not Track o Global Privacy Control, omitimos estos eventos.
+
+Cuando es posible, estimamos el estado brasileño mediante la IP de la conexión, incluso para contar las altas de cuentas y las operaciones de la API. Usamos una copia local de la base IP-to-City Lite de [DB-IP](https://db-ip.com/), reducida al nivel estatal bajo la licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La estimación puede fallar. No usamos GPS para este cálculo ni enviamos datos a DB-IP. Conservamos los totales diarios durante un máximo de 400 días sin registrar la IP en estas métricas.
 
 ## 7. Alojamiento en Brasil y transferencias internacionales
 

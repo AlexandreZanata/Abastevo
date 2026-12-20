@@ -41,6 +41,13 @@
 .pauta .choice { display: flex; font-weight: 500; gap: .65rem; cursor: pointer; }
 .pauta .choice input { flex: none; width: 1.15rem; height: 1.15rem; margin-top: .2rem; accent-color: var(--pa-blue); }
 .pa-fields { display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr) 8.4rem; }
+.pauta .ab-skeleton { display: block; background: #e1e9f7; height: 1.1rem; border-radius: .45rem; }
+.pauta .pa-fields .ab-skeleton { height: 3.1rem; margin-top: 1.8rem; }
+.pauta .pa-result .ab-skeleton { width: 74%; margin-top: .8rem; }
+.pauta .pa-result .ab-skeleton:nth-child(2) { width: 96%; }
+.pauta .pa-result .ab-skeleton:last-child { width: 46%; }
+.pauta #catalog-skeleton .pa-result { border-color: #ccd7e8; }
+.pauta [role=status][data-waiting] { border-left: .3rem solid var(--pa-blue); }
 .pa-result { border-left: .25rem solid var(--accent); margin-block: 1.5rem; padding-left: 1.1rem; }
 .pa-result strong { font-size: 1.22rem; }
 .pa-result p { margin: .35rem 0; color: var(--pa-muted); }

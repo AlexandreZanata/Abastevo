@@ -93,6 +93,22 @@ html {
   }
 }
 
+#contributors-list[aria-busy="true"]::after {
+  content: "";
+  display: block;
+  margin-block: 1rem;
+  height: 4rem;
+  max-width: 28rem;
+  border-radius: .75rem;
+  background: var(--surface);
+  border-left: 4rem solid var(--tint-blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #contributors-list[aria-busy="true"]::after {
+    animation: ab-pulse 1.5s ease-in-out infinite alternate;
+  }
+}
+
 body {
   min-height: 100vh;
   display: flex;

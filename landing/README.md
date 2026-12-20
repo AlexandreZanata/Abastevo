@@ -66,6 +66,24 @@ downloaded card. The standard Node suite always compares the QR matrix
 against two independently generated vectors. No QR service, browser
 package, hosted script or web storage is involved.
 
+## Shared public navigation
+
+The build bundles `static/assets/navigation.js` and `navigation.css` into the
+landing and emits their fingerprinted versions for the same-origin portal.
+When changing either, update the pinned filenames in the portal templates,
+allowlist and rendering tests. The optional visit and Play-click counters
+call only `/v1/usage/web`. See the [navigation and anonymous count contract](../docs/product/landing/content.md#navigation-and-anonymous-counts).
+
+After building, exercise the shipped assets and simulated catalog over
+loopback. Use installed browsers and temporary profiles. WebKitGTK uses
+the system MiniBrowser and Xvfb on Linux.
+
+```sh
+python3 tests/navigation_browser.py chrome
+python3 tests/navigation_browser.py firefox
+python3 tests/navigation_browser.py webkit
+```
+
 ## Content pipeline
 
 - Every page is registered in `content/manifest.json`. Guides, category hubs,

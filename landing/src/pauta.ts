@@ -75,10 +75,14 @@ async function run(id: string, output: string, perform: () => Promise<void>) {
   const controller = new AbortController();
   setBusy(controller);
   const timeout = window.setTimeout(() => controller.abort(), 25000);
-  text(output, 'Aguarde…');
+  const loading = id === 'catalog' ? 'Carregando a pesquisa da ANP…' :
+    id === 'edit' ? 'Preparando sua edição…' : id === 'refresh' ? 'Conferindo a assinatura…' : 'Aguarde…';
+  if (id === 'catalog') show('catalog-skeleton', true);
+  element(output).setAttribute('data-waiting', '');
+  text(output, loading);
   try {
     await perform();
-    if (busy === controller && element(output).textContent === 'Aguarde…') text(output, '');
+    if (busy === controller && element(output).textContent === loading) text(output, '');
   } catch (error) {
     if (busy !== controller) return;
     if (error instanceof HTTPFailure && error.status === 401 && session) {
@@ -94,6 +98,8 @@ async function run(id: string, output: string, perform: () => Promise<void>) {
     }
     text(output, failure(error, id));
   } finally {
+    if (id === 'catalog') show('catalog-skeleton', false);
+    element(output).removeAttribute('data-waiting');
     clearTimeout(timeout);
     if (busy === controller) setBusy();
   }

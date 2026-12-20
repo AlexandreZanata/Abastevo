@@ -40,7 +40,31 @@ pt-BR strings, so a changed app screen points at the page or field to update.
 | `/billing/checkout/return/` and `/billing/checkout/cancel/` | Stripe return and recovery instructions | No / No | Static guidance only. Neither page reads a session identifier, confirms a payment or changes access. |
 | `/404.html` | Real 404 | No / No | Short message with links to home and repository |
 
-This contract does not cover a blog, dashboards, forms, analytics or a newsletter. Guides, city pages and translations are owned by the [organic growth and multilingual contract](organic-growth-i18n-plan.md), per decision 026.
+This contract does not cover a blog, dashboards, forms or a newsletter. Guides, city pages and translations are owned by the [organic growth and multilingual contract](organic-growth-i18n-plan.md), per decision 026.
+
+### Navigation and anonymous counts
+
+- **B-BR-WEB-01.** Keep the HTML, canonical links, focus, browser history and
+  native navigation intact. Never hide a readable page while waiting for
+  another one or delay a navigation for animation. Show a transient status
+  only on slow local page changes. Remove it after cancellation, restore
+  from the back/forward cache and page exit. Support reduced motion, static
+  reading without scripts and native controls when a request fails.
+- **B-BR-WEB-02.** Count one visit per public document activation, never on
+  hash changes or back/forward cache restores. Count actual Google Play
+  activations for the Abastevo listing separately. Keep the event and one
+  of five fixed categories only. Exclude private surfaces and account exits.
+  Suppress both events with Do Not Track or Global Privacy Control. Never
+  send a URL, input, identity, cookie or referrer to the measurement endpoint.
+  Failure has no effect on the user action. Counts are neither unique people
+  nor verified installations.
+- **BUC-WEB-01.** A reader follows an internal link, sees immediate feedback
+  when the response takes time and can go back normally. The editor reserves
+  space for its asynchronous survey and replaces it with dates and coverage
+  or a retry message. The optional contributors list has loading placeholders
+  only during a real request. Success, an empty list, unavailable API and
+  failed requests all end the loading state. Reading and account use require no
+  telemetry permissions.
 
 ## Information architecture freeze (LR02) — 2026-10-11
 
@@ -125,7 +149,7 @@ estimate the cost of a fill-up and small fleet operators can compare cities
 when planning fuel stops. The home makes no fleet management offer.
 
 **O projeto:** `Código aberto, com fonte e data à vista. Participar da comunidade será gratuito; pagamento nunca aumenta a confiança de um preço (planejado).` plus link `Ver código no GitHub`.
-**Privacidade em resumo** (each line must stay true at publication, see legal pages): `Consultar preços não exige conta nem localização.` · `Este site não usa cookies nem rastreadores.` · `Fotos de comprovação serão privadas, apagadas em até 24 h (política do projeto).` · `Código aberto sob licença MIT.`
+**Privacidade em resumo** (each line must stay true at publication, see legal pages): `Consultar preços não exige conta nem localização.` · `Contamos visitas e cliques sem cookies de medição ou identificadores pessoais.` · `Fotos de comprovação serão privadas, apagadas em até 24 h (política do projeto).` · `Código aberto sob licença MIT.`
 
 **FAQ.** Native `<details>` explain available station prices, the dated
 [ANP survey](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas),
@@ -140,7 +164,7 @@ replying in the forum. Payment never improves price confidence or ranking.
 
 | Page | Content sources | Must state | Must not state |
 |---|---|---|---|
-| `/privacidade/` | [Security and privacy plan](../../security/security-privacy.md), [location/media policy](../../security/media-location-policy.md), [free accounts](../../security/free-account-access.md), [backend notice draft](../../security/privacy-notice.md) | Data categories (device contributor key, account email/provider identity, photos, location, price facts), purpose, retention, who can access, rights, backup aging, contact (D-L04); site uses no cookies/trackers | Legal approval, response deadlines (legal review sets them), shipped status of unreleased features |
+| `/privacidade/` | [Security and privacy plan](../../security/security-privacy.md), [location/media policy](../../security/media-location-policy.md), [free accounts](../../security/free-account-access.md), [backend notice draft](../../security/privacy-notice.md) | Data categories (device contributor key, account email/provider identity, photos, location, price facts), purpose, retention, who can access, rights, backup aging, contact (D-L04), first-party counts and opt-outs | Legal approval, response deadlines (legal review sets them), shipped status of unreleased features |
 | `/excluir-conta/` | Rights workflow in the privacy plan, account erasure rules | How to request deletion without the app (contact channel), what is deleted, what remains anonymized, backup delay up to the backup horizon | Automated deletion that does not exist; identity disclosure without proof |
 | `/termos/` | Community moderation policy | Reporting, reviewed removals, no automatic deletion by votes, free participation, MIT software license vs. name/logo rights | Moderation powers that do not exist |
 

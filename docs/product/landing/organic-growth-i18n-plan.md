@@ -116,7 +116,7 @@ in ADR-027 and ADR-028. The editor's name and bio (I18N-D07) remain open.
 | I18N-D06 | Currency and units on en/es pages | Prices use BRL and the canonical survey unit, normally per litre. The owner deferred foreign-currency and per-gallon displays. An exchange-rate display requires separate scope approval and an admitted source. |
 | I18N-D07 | Author attribution (revisits D-SEO-09) | A named human editor with a bio page, which is stronger E-E-A-T. The fallback is the current "Equipe abastevo" with the editorial policy. |
 | I18N-D08 | Editorial capacity | Owner plus AI-assisted drafting with human fact-check: 2 pt-BR articles a week, the weekly bulletin summary, and 2 translated or international pages a week. |
-| I18N-D09 | Privacy-safe first-party stats | Aggregated Caddy access-log counts by path, referrer and country, with IP truncated, no cookies and 30-day retention. They are enabled only together with the privacy policy update (SEO-38). Until then, Search Console and Bing only. |
+| I18N-D09 | Privacy-safe first-party stats | Daily page-category and Play-click totals, approximate state when available, no measurement cookies or IPs in metrics, up to 400 days. See SEO-38. |
 
 ## 6. Multilingual architecture
 
@@ -392,10 +392,13 @@ and the backend testing guide.
 
 - **SEO-17 Measurement loop (existing, extended).** Section 9 rules per family and locale. Wave B locale decisions follow these rules.
 - **SEO-38 First-party aggregated stats (M, I18N-D09).**
-  - A scheduled job on the VPS turns Caddy access logs into daily counts by path, referrer host and country.
-  - IPs are truncated before aggregation and raw logs are kept for at most 30 days. The site sets no cookies and runs no client script.
-  - The privacy policy (`/privacidade/`) and the security docs are updated in the same change.
-  - Tests: the aggregation drops the IP and query strings, and retention deletes old raw files.
+  - The shared site script sends only a public page category and an event
+    (visit or Play click) to the same origin. No tracking cookies, user IDs,
+    page URLs or referrers. No event when DNT or GPC is enabled.
+  - Daily totals may include an approximate Brazilian state from the network
+    when available. No IP in metrics. Retain totals for up to 400 days.
+  - Disclose the behavior in all published versions of the privacy policy.
+    Test the [public navigation contract](content.md#navigation-and-anonymous-counts).
 
 **Order.** Verify the locale release (SEO-28) before submitting the locale
 URLs for the search baseline (SEO-19). SEO-31 and SEO-14 start after the

@@ -11,7 +11,7 @@ reviewedBy: AI review (Codex)
 reviewedAt: 2026-12-19
 ---
 
-**Version 1.2 · Updated December 19, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Version 1.3 · Updated December 19, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 This policy explains what data the site and app use, what stays on your device, when information is sent to the service, and how to exercise your rights.
 
@@ -95,6 +95,10 @@ The applicable basis depends on the operation. You can ask about the purpose and
 We do not sell personal data. Private financial records, evidence photos, representation documents, precise contributor coordinates and reporters' identities are not published in portal datasets. Necessary sharing does not give a provider unrestricted permission to reuse the data.
 
 The site uses no advertising cookies or third-party tracking scripts. The Pauta editor contacts the server to sign you in, check access, start checkout and prepare editions. Public search uses static pages and files instead of a search API. Connection data are still processed as described here. App SDKs may still collect the information described above.
+
+**Usage measurement.** To understand site usage, we count public page visits and clicks to Google Play. Your browser sends Abastevo only the event type and page category, without cookies, page URLs, search terms or visitor IDs. We skip these events when your browser signals Do Not Track or Global Privacy Control.
+
+When available, we estimate the Brazilian state from the connection IP address, including for account creation counts and API operations. We use a local copy of the IP-to-City Lite database from [DB-IP](https://db-ip.com/), reduced to state level under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This estimate can be wrong. We use no GPS for this calculation and send no data to DB-IP. We keep daily totals for up to 400 days without recording IP addresses in these metrics.
 
 ## 7. Hosting in Brazil and international transfers
 

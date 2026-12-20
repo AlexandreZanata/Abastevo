@@ -22,6 +22,7 @@ STATUS = dict(state='none', active=False, cancelling=False, can_manage=False, ci
 PROOF = dict(family_id='test-family', access_token=secrets.token_hex(16))
 SECRET = ''.join(secrets.choice('abcdefghjkmnpqrstuvwxyz23456789') for _ in range(32))
 CALLS = []
+VISITS = []
 errors = []
 stale = False
 logged_out = False
@@ -40,8 +41,13 @@ def intercept(route):
         assert DIST in file.resolve().parents and file.is_file(), file
         route.fulfill(path=file, headers={'Content-Security-Policy': POLICY})
         return
-    CALLS.append(path)
     assert not url.query and req.headers.get('referer') is None
+    if path == '/v1/usage/web':
+        assert req.method == 'POST' and req.headers.get('origin') == ORIGIN
+        assert 'cookie' not in req.all_headers()
+        VISITS.append(req.post_data_json)
+        return route.fulfill(status=204)
+    CALLS.append(path)
     if path == '/v1/pauta/catalog':
         assert req.method == 'GET'
         return route.fulfill(json=CATALOG)
@@ -106,8 +112,16 @@ def run(browser):
     page.clock.set_fixed_time('2026-12-19T16:00:00Z')
     loc = page.locator
     click = page.click
+    pending = []
+    page.route('**/pauta/catalog', lambda route: pending.append(route), times=1)
     page.goto(ORIGIN + '/pauta/?pagamento=sucesso&ref=PORTAL')
+    expect(loc('#catalog-skeleton')).to_be_visible()
+    expect(loc('#catalog-skeleton')).to_have_attribute('aria-hidden', 'true')
+    expect(loc('#catalog-status')).to_contain_text('Carregando')
+    intercept(pending.pop())
     expect(loc('#poster')).to_be_visible()
+    expect(loc('#catalog-skeleton')).to_be_hidden()
+    assert VISITS == [dict(event='visit', page='pauta')]
     expect(loc('#return-note')).to_contain_text('Aguarde')
     expect(loc('#billing-help')).to_contain_text('recibo')
     expect(loc('#billing-help a')).to_have_attribute('href', '/termos/#pauta')
@@ -269,9 +283,60 @@ def run(browser):
     expect(loc("#member-name")).to_be_empty()
     expect(loc("#stripe")).not_to_have_attribute("href", "https://buy.stripe.com/test")
     page.goto(ORIGIN + "/")
+    expect(loc('.ab-page-loading')).to_be_hidden()
+    assert VISITS == [dict(event='visit', page='pauta')] * 3 + [dict(event='visit', page='home')]
+    page.goto(ORIGIN + '/contribuidores/?demo=private')
+    # Suppress the external navigation after the real click fires.
+    page.evaluate("window.addEventListener('click', e => e.preventDefault(), {once:true})")
+    with page.expect_response('**/usage/web'):
+        page.locator('a[href^="https://play.google.com/"]').first.click()
+    assert VISITS[-2:] == [dict(event=event, page='other') for event in ('visit', 'play_click')]
     for width in [320, 1024, 1216]:
         viewport(page, width)
     assert not errors, errors
+    ctx.close()
+
+
+def navigation(browser):
+    previous = list(VISITS)
+    ctx = browser.new_context(java_script_enabled=False, service_workers='block', offline=True)
+    ctx.route('**/*', intercept)
+    page = ctx.new_page()
+    page.goto(ORIGIN + '/pauta/')
+    expect(page.locator('h1')).to_be_visible()
+    expect(page.locator('#plan-title')).to_be_visible()
+    expect(page.locator('#catalog-skeleton')).to_be_hidden()
+    ctx.close()
+
+    ctx = browser.new_context(reduced_motion='reduce', service_workers='block', offline=True)
+    ctx.route('**/*', intercept)
+    ctx.add_init_script('Object.defineProperty(navigator,"globalPrivacyControl",{value:true})')
+    page = ctx.new_page()
+    page.set_default_timeout(5500)
+    page.goto(ORIGIN + '/')
+    expect(page.locator('main')).to_have_css('animation-name', 'none')
+    pending = []
+    page.route('**/pauta/', lambda route: pending.append(route), times=1)
+    # Ordinary locators wait for navigation to finish. Observe the previous
+    # document while the destination is deliberately held by the test.
+    page.evaluate("""() => {
+      const notice = document.querySelector('.ab-page-loading');
+      const observer = new MutationObserver(() => {
+        if (notice.textContent !== 'Carregando página…' || !notice.offsetHeight ||
+            getComputedStyle(notice).pointerEvents !== 'none') return;
+        observer.disconnect();
+        window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}));
+        if (!notice.offsetHeight) console.info('navigation check passed');
+      });
+      observer.observe(notice, {childList: true});
+    }""")
+    with page.expect_event('console', predicate=lambda msg: msg.text == 'navigation check passed'):
+        page.locator('section#pauta a').first.click(no_wait_after=True)
+    assert len(pending) == 1
+    intercept(pending.pop())
+    page.wait_for_url(ORIGIN + '/pauta/')
+    expect(page.locator('#poster')).to_be_visible()
+    assert VISITS == previous
     ctx.close()
 
 
@@ -279,5 +344,6 @@ if __name__ == '__main__':
     with sync_playwright() as engine:
         browser = engine.chromium.launch(executable_path=os.environ.get('CHROME_BIN'), headless=True)
         run(browser)
+        navigation(browser)
         browser.close()
     print('Pauta browser checks passed (simulated APIs, all requests intercepted).')

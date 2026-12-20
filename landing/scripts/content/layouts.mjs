@@ -704,7 +704,7 @@ export function renderPage(site, page, origin, locale) {
 ${legalNotice}
 ${page.html}
 ${contributors ? `        <div id="contributors-list" data-language="${esc(locale.code)}" aria-live="polite">
-          <p>Loading the contributors list…</p>
+          <p>The list is currently unavailable.</p>
         </div>
         <noscript><p>The live list requires JavaScript. The text above explains who qualifies as a contributor.</p></noscript>` : ''}
       </article>`;

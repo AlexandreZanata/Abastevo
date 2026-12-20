@@ -191,24 +191,33 @@ export async function setupContributorsList(runtime: ContributorsRuntime = {}): 
   if (container === null) {
     return;
   }
-  const fetchFn = runtime.fetchFn ?? ((url: string) => fetch(url).then(async (response) => ({
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  const fetchFn = runtime.fetchFn ?? ((url: string) => fetch(url, { signal: controller.signal }).then(async (response) => ({
     ok: response.ok,
     json: (): Promise<unknown> => response.json() as Promise<unknown>,
   })));
-  let payload: unknown;
+  const english = container.dataset?.language === 'en';
+  container.textContent = english ? 'Loading contributors…' : 'Carregando a lista de contribuidores…';
+  container.setAttribute('aria-busy', 'true');
+  let fallback = english ? 'The list is currently unavailable.' : 'Lista indisponível no momento.';
   try {
     const response = await fetchFn(`${origin}/v1/contributors`);
-    if (!response.ok) {
-      return;
-    }
-    payload = await response.json();
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (typeof payload !== 'object' || payload === null) return;
+    const items = (payload as Record<string, unknown>)['items'];
+    if (!Array.isArray(items)) return;
+    container.textContent = '';
+    if (renderContributors(doc, container, items, container.dataset?.language)) fallback = '';
+    else if (!items.length) fallback = english ? 'No contributors listed yet.' : 'Nenhum contribuidor listado até o momento.';
   } catch {
-    return;
+    // The same public fallback covers network errors, timeouts and bad JSON.
+  } finally {
+    clearTimeout(timeout);
+    if (fallback) container.textContent = fallback;
+    container.setAttribute('aria-busy', 'false');
   }
-  if (typeof payload !== 'object' || payload === null || !Array.isArray((payload as Record<string, unknown>)['items'])) {
-    return;
-  }
-  renderContributors(doc, container, (payload as Record<string, unknown>)['items'], container.dataset?.language);
 }
 
 if (typeof document !== 'undefined') {
