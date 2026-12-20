@@ -156,6 +156,10 @@ Android references: `ChargingDiscoveryRepository`, `ChargingExploreViewModel`, `
 
 The shared canonical, operation, acknowledgement, reference-feed and attachment-session vectors cover the local and wire contracts. Staging and device acceptance follows the company journey above. Managed unlock and Android's encrypted vault generations remain open. The iOS logout policy purges company data on the device.
 
+### B-BR-EMP-495 / BUC-IOS-EMP-POLICY — My tracking
+
+Offer the member an explicit read of the active organization's tracking policy on the existing company cookie and CSRF channel. Use an empty object, validate all five fields including the notice pair and synthetic mode, and store the last successful answer and read instant inside that organization's protected snapshot. Bind it to account, origin, organization, membership and device enrollment. Revalidate around every suspension. Withdraw on a lock, dismissal, background or owner change. Do not let a late read replace another company's state. Show a retained answer as a dated hint. No answer, a failed read or an OFF response must not start a collector. An expected policy cannot require tracking to continue a trip. This page does not request location permission, start a session or upload positions.
+
 ## B-BR-IOS-EMP-TRIPS / BUC-IOS-EMP-TRIPS — Missions, trip transitions, fueling and return
 
 - The selected company's mission inbox uses `POST /v1/orgs/{org_id}/missions/mine/list` with the account cookie, origin and CSRF proof. The protected copy belongs to the verified employee, membership and enrollment and states its age and first-page limit. The driver answers through signed `trip.mission.respond` at the mission revision. The app starts a confirmed mission with the assigned asset or an eligible choice and the mission soft reference. Offline answers and trip state stay in the authenticated company partition.

@@ -319,6 +319,12 @@ class IosAppIntegrityTests(unittest.TestCase):
             for token in ("CLLocationManager", "requestAlwaysAuthorization", "startMonitoring", "CoreLocation"):
                 self.assertNotIn(token, text, f"{token} in {path.name}")
         self.assertRegex(views, r'Text\(\s*String\(localized:\s*"enterprise\.tracking_off"')
+        tracking = (shell / "EnterpriseTrackingView.swift").read_text(encoding="utf-8")
+        self.assertIn('Text(String(localized: "enterprise.tracking_off"))', tracking)
+        self.assertIn('EnterpriseTrackingView(enterprise:', views)
+        self.assertIn('EnterpriseTrackingView(enterprise:', (shell / "EnterpriseTripViews.swift").read_text(encoding="utf-8"))
+        self.assertIn('enterprise.readTrackingPolicy(for: company)', tracking)
+        self.assertIn('/tracking/policy/mine', company)
 
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
         self.assertNotIn("joinSampleEnterprise", state)

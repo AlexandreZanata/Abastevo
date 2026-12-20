@@ -167,6 +167,29 @@ final class EnterpriseReturnChecklistTests: XCTestCase {
         }
     }
 
+    func testTrackingHintCannotFollowANewMemberOrDevice() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EnterprisePartitionStore(directory: root)
+        let scope = try partition()
+        var held = EnterprisePartitionSnapshot(partition: scope, membershipId: member)
+        let body = #"{"revision":1,"policy":"EXPECTED","notice_version":"policy.v1","notice_in_force_at":"2026-10-17T10:00:00Z","data_mode":"SYNTHETIC"}"#
+        let policy = try EnterpriseTrackingPolicy.parse(
+            Data(body.utf8), readAtMillis: now, membershipId: member, enrollmentId: enrollment
+        )
+        held.trackingPolicy = policy
+        XCTAssertTrue(store.save(held))
+        var reopened = try XCTUnwrap(store.load(scope))
+        reopened.dropForeignBindings(membershipId: member, enrollmentId: enrollment, employeeId: nil)
+        XCTAssertEqual(reopened.trackingPolicy, policy)
+        reopened.dropForeignBindings(membershipId: member, enrollmentId: EnterpriseValues.newId(), employeeId: nil)
+        XCTAssertNil(reopened.trackingPolicy)
+        held.dropForeignBindings(membershipId: EnterpriseValues.newId(), enrollmentId: enrollment, employeeId: nil)
+        XCTAssertNil(held.trackingPolicy)
+        store.erase(scope)
+        XCTAssertNil(store.load(scope))
+    }
+
     func testReenrolledDeviceStartsANewBookAndKeepsQueuedWork() throws {
         var held = EnterprisePartitionSnapshot(partition: try partition(), membershipId: member)
         var book = EnterpriseReturnChecklistBook(membershipId: member, enrollmentId: enrollment)

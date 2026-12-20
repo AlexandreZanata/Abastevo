@@ -214,8 +214,14 @@ struct EnterpriseCompanySections: View {
         ) {
             EnterpriseAssetsView(enterprise: enterprise, partition: partition, membershipId: membership)
         }
-        // Android has "My tracking" here. iOS records no route, so the page says so instead.
-        Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
+        FormCard {
+            Text(String(localized: "android.enterprise_tracking_mine_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
+            NavigationLink(String(localized: "android.enterprise_tracking_indicator_open")) {
+                EnterpriseTrackingView(enterprise: enterprise, company: active)
+            }
+            .buttonStyle(.abastevoWideFilled)
+        }
     }
 
     /// One area of the company: what it is for and the button that opens it, as on Android's company home.

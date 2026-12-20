@@ -421,6 +421,12 @@ final class FirstLaunchUITests: XCTestCase {
         let vehicle = "Caminhão exemplo"
         page("chooser", tab: "profile", [hub], in: app, parts: 2)
         page("home", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app, parts: 4)
+        page("tracking", tab: "profile", [hub, "android.enterprise_tracking_indicator_open"], in: app)
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_mine_now_inactive")].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_policy_expected")].firstMatch.waitForExistence(timeout: 10))
+        let refresh = app.buttons[text("android.enterprise_tracking_policy_refresh")].firstMatch
+        XCTAssertTrue(refresh.waitForExistence(timeout: 10))
+        XCTAssertFalse(refresh.isEnabled, "A simulator fixture must not contact a real company")
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
         let trip = [hub, "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
         page("trip", tab: "profile", trip, in: app, parts: 6)

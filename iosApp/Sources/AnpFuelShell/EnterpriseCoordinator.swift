@@ -72,6 +72,7 @@ public final class EnterpriseCoordinator: ObservableObject {
     private let companyExchange: UrlSessionSignedExchange
     private var company: EnterpriseCompanyClient
     private var generation = UUID()
+    private var trackingRequest: UUID?
     private var missionTask: Task<Void, Never>?
     private var tripFieldTask: Task<Void, Never>?
     private var tripFieldRequest: UUID?
@@ -245,6 +246,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                     held.membershipId = summary.membershipId
                     held.enrollment = nil
                     held.reference = nil
+                    held.trackingPolicy = nil
                     held.missionInbox = nil
                     held.returnChecklists = nil
                 }
@@ -460,6 +462,52 @@ public final class EnterpriseCoordinator: ObservableObject {
             throw AppValidationError(EnterpriseStatusLabels.title(current.summary.status))
         }
         return current
+    }
+
+    // MARK: - Member tracking policy
+
+    /// A locked device or a changed enrollment no longer owns the answer or the screen.
+    func canShowTrackingPolicy(for selected: EnterpriseActiveCompany) -> Bool {
+        guard !selected.locked, let active, !active.locked, active.enrollment == selected.enrollment,
+              let held = heldSnapshot(selected.partition, membershipId: selected.summary.membershipId),
+              !held.locked, held.enrollment == selected.enrollment else { return false }
+        return true
+    }
+
+    func trackingPolicy(for selected: EnterpriseActiveCompany) -> EnterpriseTrackingPolicy? {
+        guard canShowTrackingPolicy(for: selected), let policy = snapshot?.trackingPolicy,
+              policy.matches(membershipId: selected.summary.membershipId,
+                             enrollmentId: selected.enrollment.enrollmentId) else { return nil }
+        return policy
+    }
+
+    var canReadTrackingPolicy: Bool {
+        if isOfflineProbe() { return false }
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.showsCompany { return false }
+        #endif
+        return true
+    }
+
+    func readTrackingPolicy(for selected: EnterpriseActiveCompany) async throws {
+        revalidate()
+        guard canShowTrackingPolicy(for: selected), canReadTrackingPolicy else { throw EnterpriseAccessError.stale }
+        let token = generation
+        let request = UUID()
+        trackingRequest = request
+        defer { if trackingRequest == request { trackingRequest = nil } }
+        let response = try await companyClient().trackingPolicy(
+            partition: selected.partition, membershipId: selected.summary.membershipId,
+            enrollmentId: selected.enrollment.enrollmentId
+        )
+        try Task.checkCancellation()
+        guard generation == token, trackingRequest == request, canReadTrackingPolicy,
+              canShowTrackingPolicy(for: selected), var held = snapshot,
+              response.matches(membershipId: held.membershipId, enrollmentId: selected.enrollment.enrollmentId)
+        else { throw EnterpriseAccessError.stale }
+        held.trackingPolicy = response
+        guard store.save(held) else { throw EnterpriseAccessError.unavailable }
+        snapshot = held
     }
 
     // MARK: - Missions

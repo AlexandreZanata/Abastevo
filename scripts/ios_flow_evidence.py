@@ -30,7 +30,7 @@ Community|CommunityTabViews CommunityDriverViews CommunityObservationActionsView
 Contributors|ProjectContributorViews|CommunitySafetyClient|Créditos, links e atribuição
 DriverHub|ProfileTabViews DriverServerReportsView|DriverServerReports|Conferir receita e relatório com conta vinculada
 DriverWork|DriverGpsControls DriverAccountingViews|DriverGpsDistance DriverAccounting|Turno manual, perda de sinal, tela bloqueada e parada
-EnterpriseContext|EnterpriseHubViews|EnterpriseAccessWire|Troca de empresa e isolamento da sessão
+EnterpriseContext|EnterpriseHubViews EnterpriseTrackingView|EnterpriseAccessWire EnterpriseTrackingPolicy EnterpriseTransport|Troca de empresa, isolamento, leitura da política e interrupções
 EnterpriseInvitation|EnterpriseHubViews|EnterpriseAccessWire|Convite válido, usado, expirado e revogado
 EnterpriseSync|EnterpriseSyncViews|EnterpriseTransport EnterpriseQueue|Falha de rede, ordem dos comandos, bloqueio e remoção
 Expense|EnterpriseExpensesView|EnterpriseExpenseReview|Comprovante, correção e exclusão

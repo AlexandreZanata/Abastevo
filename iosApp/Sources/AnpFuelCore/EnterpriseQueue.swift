@@ -180,6 +180,7 @@ public struct EnterprisePartitionSnapshot: Codable, Equatable, Sendable {
     public var attachments: [EnterpriseAttachmentItem]
     public var trips: [EnterpriseTripRecord]
     public var reference: EnterpriseReferenceCache?
+    public var trackingPolicy: EnterpriseTrackingPolicy?
     public var missionInbox: EnterpriseMissionInbox?
     public var returnChecklists: EnterpriseReturnChecklistBook?
 

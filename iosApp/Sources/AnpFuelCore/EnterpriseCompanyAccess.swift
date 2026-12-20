@@ -633,12 +633,45 @@ public actor EnterpriseCompanyClient {
         return result
     }
 
+    /// EMP-GPS-002: the member's own policy read has an empty payload and no location or trip input.
+    public func trackingPolicy(
+        partition: EnterprisePartition, membershipId: String, enrollmentId: String
+    ) async throws -> EnterpriseTrackingPolicy {
+        guard origin == partition.origin, EnterpriseValues.isCanonicalOrigin(origin),
+              EnterpriseValues.isId(partition.organizationId), EnterpriseValues.isId(membershipId),
+              EnterpriseValues.isId(enrollmentId), let session = await sessions.liveSession(),
+              session.accountId == partition.accountId else { throw EnterpriseAccessError.accessDenied }
+        try Task.checkCancellation()
+        let path = "/v1/orgs/\(partition.organizationId)/tracking/policy/mine"
+        let (bytes, account) = try await postData(path, body: [:], expectedSession: session)
+        guard account == partition.accountId, let current = await sessions.liveSession(),
+              current.accountId == account, current.familyId == session.familyId else { throw EnterpriseAccessError.stale }
+        try Task.checkCancellation()
+        do {
+            return try EnterpriseTrackingPolicy.parse(
+                bytes, readAtMillis: Int64(Date().timeIntervalSince1970 * 1_000),
+                membershipId: membershipId, enrollmentId: enrollmentId
+            )
+        } catch {
+            throw EnterpriseAccessError.unavailable
+        }
+    }
+
     // MARK: - Channel
 
     /// Posts on the current channel, opening it first; a channel the server forgot is reopened once.
     private func post(
         _ path: String, body: [String: Any], expectedSession: PortableAuth.Session? = nil
     ) async throws -> ([String: Any], String) {
+        let (data, accountId) = try await postData(path, body: body, expectedSession: expectedSession)
+        guard let json = Self.object(data) else { throw EnterpriseAccessError.unavailable }
+        return (json, accountId)
+    }
+
+    /// Keep the original bytes for strict schemas that reject duplicate keys and floating-point numbers.
+    private func postData(
+        _ path: String, body: [String: Any], expectedSession: PortableAuth.Session?
+    ) async throws -> (Data, String) {
         guard let session = await sessions.liveSession() else {
             channel = nil
             throw EnterpriseAccessError.signInRequired
@@ -651,7 +684,14 @@ public actor EnterpriseCompanyClient {
             return (try await send(path, body: body, channel: current), current.accountId)
         } catch let error as EnterpriseAccessError where error == .signInRequired {
             channel = nil
-            current = try await ensureChannel(session: session)
+            if path.hasSuffix("/tracking/policy/mine") {
+                guard let live = await sessions.liveSession(), live.accountId == session.accountId,
+                      live.familyId == session.familyId else { throw EnterpriseAccessError.stale }
+                try Task.checkCancellation()
+                current = try await ensureChannel(session: live)
+            } else {
+                current = try await ensureChannel(session: session)
+            }
             return (try await send(path, body: body, channel: current), current.accountId)
         }
     }
@@ -680,9 +720,9 @@ public actor EnterpriseCompanyClient {
         return opened
     }
 
-    private func send(_ path: String, body: [String: Any], channel current: Channel) async throws -> [String: Any] {
-        // Login or a single channel reopen can suspend. Revalidate before any author resubmission.
-        if path.hasSuffix("/mine/resubmit") {
+    private func send(_ path: String, body: [String: Any], channel current: Channel) async throws -> Data {
+        // Login or a single channel reopen can suspend. Revalidate before a private policy read or an author resubmission.
+        if path.hasSuffix("/mine/resubmit") || path.hasSuffix("/tracking/policy/mine") {
             guard let live = await sessions.liveSession(), live.accountId == current.accountId,
                   live.familyId == current.familyId else { throw EnterpriseAccessError.stale }
             try Task.checkCancellation()
@@ -690,8 +730,8 @@ public actor EnterpriseCompanyClient {
         let raw = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard raw.count <= 16 * 1024 else { throw EnterpriseAccessError.unavailable }
         let (data, http) = try await exchangeRaw(path, body: raw, cookie: current.cookie, csrf: current.csrf)
-        let json = Self.object(data)
         guard http.statusCode == 200 else {
+            let json = Self.object(data)
             let error = EnterpriseCompanyWire.error(status: http.statusCode, code: EnterpriseCompanyWire.errorCode(json), path: path)
             if error == .signInRequired || error == .freshAuthRequired {
                 channel = nil
@@ -699,8 +739,8 @@ public actor EnterpriseCompanyClient {
             throw error
         }
         // A data response never sets cookies; only login does.
-        guard http.value(forHTTPHeaderField: "Set-Cookie") == nil, let json else { throw EnterpriseAccessError.unavailable }
-        return json
+        guard http.value(forHTTPHeaderField: "Set-Cookie") == nil else { throw EnterpriseAccessError.unavailable }
+        return data
     }
 
     private func exchangeRaw(_ path: String, body: Data, cookie: String?, csrf: String?) async throws -> (Data, HTTPURLResponse) {

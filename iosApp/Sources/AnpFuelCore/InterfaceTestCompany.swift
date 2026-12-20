@@ -47,6 +47,10 @@ public extension InterfaceTestData {
         let now = received.wallMillis
         var snapshot = EnterprisePartitionSnapshot(partition: partition, membershipId: membershipId)
         snapshot.enrollment = enrollment
+        let policy = #"{"revision":2,"policy":"EXPECTED","notice_version":"exemplo.2","notice_in_force_at":"2026-11-01T12:00:00Z","data_mode":"SYNTHETIC"}"#
+        snapshot.trackingPolicy = try? EnterpriseTrackingPolicy.parse(
+            Data(policy.utf8), readAtMillis: now, membershipId: membershipId, enrollmentId: enrollment.enrollmentId
+        )
         snapshot.reference = EnterpriseReferenceCache(
             membershipId: membershipId, enrollmentId: enrollment.enrollmentId, revision: 1, cursor: "example",
             confirmedAt: EnterpriseValues.formatInstant(epochMillis: now), forbidden: false,
