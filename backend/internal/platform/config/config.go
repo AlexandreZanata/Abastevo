@@ -249,7 +249,8 @@ type Config struct {
 	// RewardedAds holds the AdMob rewarded ad unit and reward rule
 	// (B-BR-ADS-11); every value is public.
 	RewardedAds RewardedAdsConfig
-	Revendas    RevendasConfig
+	Revendas      RevendasConfig
+	CommercialAPI CommercialAPIConfig
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
 	Push PushConfig
@@ -289,6 +290,9 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
 		slog.Bool("enterprise_meter_plausibility", c.EnterpriseMeterPlausibility),
+		slog.Bool("commercial_api_enabled", c.CommercialAPI.Enabled),
+		slog.Bool("commercial_api_sales", c.CommercialAPI.Sales),
+		slog.String("commercial_api_billing_mode", c.CommercialAPI.BillingMode),
 		slog.String("github_repo", c.GitHubRepo),
 		slog.Bool("github_token_configured", c.GitHubToken != ""),
 		slog.Int("public_web_origins", len(c.PublicWebOrigins)),
@@ -713,6 +717,13 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.Env != EnvDevelopment && cfg.Revendas.Mode == "test" {
 		return Config{}, fmt.Errorf("revendas test checkout requires an isolated development database")
+	}
+	cfg.CommercialAPI, err = loadCommercialAPI(getenv, cfg.Env)
+	if err != nil {
+		return Config{}, err
+	}
+	if cfg.Env != EnvDevelopment && cfg.CommercialAPI.BillingMode == "test" {
+		return Config{}, fmt.Errorf("commercial API test checkout requires an isolated development database")
 	}
 	cfg.Push = loadPush(getenv)
 	adminHashes, adminOrigin, adminCIDRs, err := loadAdmin(getenv)
