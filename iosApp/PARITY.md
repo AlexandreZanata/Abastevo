@@ -2,6 +2,10 @@
 
 The iOS journeys below follow the Android behavior and backend contracts cited in each section. Acceptance still requires matching behavior on the same app revision, with staging and physical-device evidence for the cases listed below. Use the shared [contract fixtures](../contracts/testdata) to reproduce success, refusal, recovery and persistence.
 
+## B-BR-IOS-WIDTH / BUC-IOS-WIDTH
+
+Use the available window width for Explore. Display the tank and city savings side by side when two readable columns fit. Keep a single column for small windows and accessibility sizes. Preserve the same content, actions, week and selected vehicle. Limit line lengths in the station list and history. Check that changing window size retains the selection and that accessible touch targets remain disjoint.
+
 ## Journey coverage and acceptance
 
 | Journey | iOS implementation | Evidence still required |

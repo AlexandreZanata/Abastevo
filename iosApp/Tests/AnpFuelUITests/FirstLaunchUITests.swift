@@ -29,6 +29,13 @@ final class FirstLaunchUITests: XCTestCase {
         let savings = app.buttons[text("android.detour_stations")].firstMatch
         XCTAssertTrue(savings.waitForExistence(timeout: 30))
         dismissSystemAlert()
+        let vehicle = app.buttons[text("android.vehicle_edit")].firstMatch
+        XCTAssertTrue(vehicle.waitForExistence(timeout: 15))
+        if app.frame.width >= 760 {
+            XCTAssertLessThanOrEqual(vehicle.frame.maxX, savings.frame.minX)
+        } else {
+            XCTAssertLessThanOrEqual(vehicle.frame.maxY, savings.frame.minY)
+        }
         listingImage("01-explore")
         reach(savings, in: app)
         savings.tap()

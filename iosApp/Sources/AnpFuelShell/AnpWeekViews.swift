@@ -487,6 +487,7 @@ struct AnpHistoryContent: View {
                     ) { app.activeSheet = .locationPicker }
                 }
             }
+            .frame(maxWidth: 760)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }

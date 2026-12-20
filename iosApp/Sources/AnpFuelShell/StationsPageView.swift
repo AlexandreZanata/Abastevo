@@ -74,6 +74,7 @@ struct StationsPageView: View {
                     }
                     .buttonStyle(.abastevoOutlined)
                 }
+                .frame(maxWidth: 820)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
