@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { validateAssetLinks } from './assetlinks.mjs';
 import { readIndexNowKey } from './indexnow.mjs';
 import { escapeHtml } from './content/markdown.mjs';
-import { loadSite, renderSitemap, renderLlmsLinks, renderGuidesFeed } from './content/site.mjs';
+import { htmlTitle, loadSite, renderSitemap, renderLlmsLinks, renderGuidesFeed } from './content/site.mjs';
 import {
   renderGuide,
   renderGuidesHub,
@@ -416,7 +416,13 @@ export function build(options = {}) {
     if (!mainTemplate) throw new Error('Canonical home main missing');
     const footerMarker = '<!-- FOOTER_COLUMNS -->';
     if (!homeTemplate.includes(footerMarker)) throw new Error('index.html: missing ' + footerMarker);
+    const homeMeta = {
+      title: htmlTitle(t(defaultLocale, 'home.title')),
+      description: t(defaultLocale, 'home.description'),
+    };
     const homeHtml = homeTemplate
+      .replaceAll(/\{\{HOME_META:(title|description)\}\}/g, (_, key) => escapeHtml(homeMeta[key]))
+      .replaceAll(/\{\{HOME_JSON:(title|description)\}\}/g, (_, key) => JSON.stringify(homeMeta[key]).replaceAll('<', '\\u003c'))
       .replace(mainTemplate, () => renderHomeMain(mainTemplate, site, defaultLocale, storeState))
       .replace(footerMarker, () => renderFooterColumns(site, defaultLocale));
     // Qualify home-section links for nested URLs.
@@ -490,6 +496,11 @@ export function build(options = {}) {
       pages.push({ srcRel: entry.source || entry.outputRel, destRel: entry.outputRel, indexable: entry.indexable, html, locale });
     }
 
+    const fontHints = fontManifest.fonts
+      .filter(({ file }) => file.includes('-latin-wght.'))
+      .map(({ file }) => '  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/' + file + '" crossorigin>')
+      .join('\n');
+
     for (const page of pages) {
       const { srcRel, destRel, locale } = page;
       let html = page.html;
@@ -502,6 +513,7 @@ export function build(options = {}) {
       ].join('\n  '));
 
       // Asset reference rewrites
+      if (html.includes('/assets/styles.css')) html = html.replace('</title>', '</title>\n' + fontHints);
       html = html.replaceAll('/assets/styles.css', `/assets/${fingerprintedCssName}`);
       html = html.replaceAll('/assets/main.js', `/assets/${fingerprintedJsName}`);
       if (destRel === 'revendas/index.html') {

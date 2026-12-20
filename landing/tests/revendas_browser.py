@@ -106,6 +106,8 @@ def snapshot(page, filename):
 
 def viewport(page, width):
     page.set_viewport_size(dict(width=width, height=960))
+    # Chromium can report the previous viewport's media queries until paint.
+    page.evaluate('() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
     assert page.evaluate('''() => {
         const within = elem => elem.getBoundingClientRect().right <= innerWidth;

@@ -46,6 +46,7 @@ test-deploy-agent:
 
 test-seo:
 	python3 scripts/tests/test-seo-search-report.py
+	python3 -B -m unittest discover -s scripts/seo -p 'test_audit_export.py'
 
 test-backup:
 	bash scripts/tests/test-backup.sh
@@ -107,7 +108,7 @@ help:
 	@echo "  test-infra      infra gate failure-behavior harness"
 	@echo "  test-deploy     deploy/rollback failure-behavior harness"
 	@echo "  test-deploy-agent  signed staging planner failure-behavior harness"
-	@echo "  test-seo        Search Console report script tests, no network"
+	@echo "  test-seo        Search Console and sitemap export tests, no network"
 	@echo "  test-backup     backup pipeline harness, real disposable DB"
 	@echo "  test-restore    isolated restore drill harness, real disposable DB"
 	@echo "  test-load       bounded load smoke + fault suite, real disposable DB"

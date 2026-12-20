@@ -32,6 +32,49 @@ func (p localizedPortal) stationPlace(page stationPage) string {
 	return p.text("station.location.unknown")
 }
 
+type stationHead struct {
+	title, description string
+}
+
+// Reserve the localized phrase and place before shortening the legal name.
+// A repeated title gets the street first, then a public reference as a fallback.
+func (p localizedPortal) stationSearchHeads() map[string]stationHead {
+	heads := make(map[string]stationHead)
+	render := func(e stationEntry, suffix string) stationHead {
+		place := e.place()
+		format := func(name string) string {
+			return p.text("title.station", "station", name, "place", place) + suffix
+		}
+		room := titleMax - utf8.RuneCountInString(format(""))
+		if room < 10 {
+			place = e.station.State
+			room = titleMax - utf8.RuneCountInString(format(""))
+		}
+		name := strings.TrimRight(truncateWords(e.name, room), " –-")
+		return stationHead{
+			title:       format(name),
+			description: p.priceDescription("description.station", "station", name+suffix, "place", place),
+		}
+	}
+	for _, e := range p.entries {
+		if e.indexable {
+			heads[e.station.StationID] = render(e, "")
+		}
+	}
+	for _, suffix := range []func(stationEntry) string{
+		func(e stationEntry) string { return truncateWords(stationDisplayTitle(stationStreet(e.station)), 20) },
+		func(e stationEntry) string { return e.station.StationID[len(e.station.StationID)-12:] },
+	} {
+		for _, i := range duplicateIndexes(p.entries, func(e stationEntry) string { return heads[e.station.StationID].title }) {
+			e := p.entries[i]
+			if text := suffix(e); text != "" {
+				heads[e.station.StationID] = render(e, " · "+text)
+			}
+		}
+	}
+	return heads
+}
+
 func (p localizedPortal) addStation(data *localizedPage, page stationPage) ldNode {
 	index := p.stationIndex[page.Station.ID]
 	entry := p.entries[index]
@@ -43,13 +86,9 @@ func (p localizedPortal) addStation(data *localizedPage, page stationPage) ldNod
 	if page.City != "" {
 		data.Title += " – " + p.stationPlace(page)
 	}
-	// UUID text distinguishes independently registered stations with identical
-	// display names. Keep the discriminator inside both metadata budgets.
-	id := station.StationID
-	suffix := " – " + id[len(id)-12:]
-	data.HeadTitle = truncateWords(p.text("title.station", "station", page.Station.Name, "place", p.stationPlace(page)), titleMax-utf8.RuneCountInString(suffix)) + suffix
-	idSentence := p.text("station.identifier", "id", id)
-	data.Description = truncateWords(data.Description, descriptionMax-utf8.RuneCountInString(idSentence)-1) + " " + idSentence
+	if head, ok := p.stationHeads[station.StationID]; ok {
+		data.HeadTitle, data.Description = head.title, head.description
+	}
 	data.Breadcrumbs = data.Breadcrumbs[:1]
 	data.Breadcrumbs = append(data.Breadcrumbs, crumb{Label: p.text("nav.prices"), Href: p.routes["/precos/"]})
 	if page.Station.StateHref != "" {

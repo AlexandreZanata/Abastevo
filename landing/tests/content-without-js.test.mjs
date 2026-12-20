@@ -18,8 +18,22 @@ test('essential content and links are present in static HTML without JS', () => 
 
     // 1. Heading and primary identity
     assert.match(indexHtml, /<h1 class="lp-title">Mais informação para quem vive na estrada\.<\/h1>/);
-    assert.match(indexHtml, /<title>Abastevo \| Preços de combustíveis com a comunidade<\/title>/);
-    assert.match(indexHtml, /Encontre preços de combustíveis, veja dados da ANP e conte com a comunidade de motoristas\./);
+    assert.match(indexHtml, /<title>Preços de combustíveis no Brasil por cidade \| Abastevo<\/title>/);
+    assert.match(indexHtml, /Compare gasolina, etanol e diesel na sua cidade\./);
+    for (const [locale, unit, slogan] of [
+      ['', 'reais por litro', 'Mais informação para quem vive na estrada.'],
+      ['en', 'BRL per litre', 'More information for life on the road.'],
+      ['es', 'reales por litro', 'Más información para quien vive en la ruta.'],
+    ]) {
+      const home = fs.readFileSync(path.join(tmpOut, locale, 'index.html'), 'utf8');
+      assert.ok(home.includes('<h1 class="lp-title">' + slogan + '</h1>'));
+      const copy = home.match(/class="btn-copy"[^>]*aria-label="([^"]+)"[^>]*>([^<]+)</);
+      assert.ok(copy[1].startsWith(copy[2]), 'The accessible name should start with the visible copy action');
+      const description = home.match(/<meta name="description" content="([^"]+)"/)[1];
+      assert.ok(description.includes(unit) && description.includes('ANP'));
+      assert.ok(home.includes('property="og:description" content="' + description + '"'));
+      assert.ok(home.includes('name="twitter:description" content="' + description + '"'));
+    }
 
     // 2. Status line
     assert.match(indexHtml, /Em desenvolvimento · Google Play não publicado/);

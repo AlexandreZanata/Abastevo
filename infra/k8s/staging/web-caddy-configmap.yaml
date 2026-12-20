@@ -29,23 +29,27 @@ data:
     \t@companySecurity path /empresas/*\n\t@ordinarySecurity not path /empresas/*\n\
     \t# gzip only: zstd encoders hold large windows per concurrent response and\n\t\
     # OOM-killed a 128 MiB tier under load; the edge caches compressed bodies.\n\t\
-    encode gzip\n\n\timport security_headers\n\theader /admin/* X-Robots-Tag \"noindex,\
-    \ nofollow\"\n\t@sharedProposal {\n\t\tpath /revendas/*\n\t\tquery p=*\n\t}\n\t\
-    header @sharedProposal {\n\t\tdefer\n\t\tX-Robots-Tag \"noindex, nofollow\"\n\t\
-    \tReferrer-Policy \"no-referrer\"\n\t\tCache-Control \"private, no-store\"\n\t\
-    }\n\theader /empresas/* X-Robots-Tag \"noindex, nofollow\"\n\n\thandle /robots.txt\
-    \ {\n\t\trespond \"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /empresas/\n\
-    Disallow: /dados/busca/\n\n# Search crawlers stay allowed (Google, Bing, OAI-SearchBot\
-    \ for ChatGPT answers).\nUser-agent: OAI-SearchBot\nAllow: /\nDisallow: /admin/\n\
-    Disallow: /empresas/\nDisallow: /dados/busca/\n\n# Training crawlers are not granted:\
-    \ project policy permits indexing and\n# answer citations, not foundation-model\
-    \ training. Researched 2026-10-11\n# (OpenAI crawler docs; Anthropic/Perplexity\
-    \ user-agent table).\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: ClaudeBot\n\
-    Disallow: /\n\n# User-triggered fetchers (ChatGPT-User, Perplexity-User) visit\
-    \ on demand and\n# may ignore robots.txt; listed for transparency, not control.\n\
-    User-agent: ChatGPT-User\nAllow: /\nDisallow: /admin/\nDisallow: /empresas/\n\
-    Disallow: /dados/busca/\n\nUser-agent: Perplexity-User\nAllow: /\nDisallow: /admin/\n\
-    Disallow: /empresas/\nDisallow: /dados/busca/\n\nSitemap: https://abastevo.com.br/sitemap.xml\n\
+    # Prevent intermediary script injection on public HTML. Apply after the\n\t# origin\
+    \ encoder so visitors still receive compressed documents.\n\theader {\n\t\tCache-Control\
+    \ \"^public, max-age=(0|3600), must-revalidate$\" \"public, max-age=$1, must-revalidate,\
+    \ no-transform\"\n\t\tmatch {\n\t\t\theader Content-Type text/html*\n\t\t}\n\t\
+    }\n\tencode gzip\n\n\timport security_headers\n\theader /admin/* X-Robots-Tag\
+    \ \"noindex, nofollow\"\n\t@sharedProposal {\n\t\tpath /revendas/*\n\t\tquery\
+    \ p=*\n\t}\n\theader @sharedProposal {\n\t\tdefer\n\t\tX-Robots-Tag \"noindex,\
+    \ nofollow\"\n\t\tReferrer-Policy \"no-referrer\"\n\t\tCache-Control \"private,\
+    \ no-store\"\n\t}\n\theader /empresas/* X-Robots-Tag \"noindex, nofollow\"\n\n\
+    \thandle /robots.txt {\n\t\trespond \"User-agent: *\nAllow: /\nDisallow: /admin/\n\
+    Disallow: /empresas/\nDisallow: /dados/busca/\n\n# Search crawlers stay allowed\
+    \ (Google, Bing, OAI-SearchBot for ChatGPT answers).\nUser-agent: OAI-SearchBot\n\
+    Allow: /\nDisallow: /admin/\nDisallow: /empresas/\nDisallow: /dados/busca/\n\n\
+    # Training crawlers are not granted: project policy permits indexing and\n# answer\
+    \ citations, not foundation-model training. Researched 2026-10-11\n# (OpenAI crawler\
+    \ docs; Anthropic/Perplexity user-agent table).\nUser-agent: GPTBot\nDisallow:\
+    \ /\n\nUser-agent: ClaudeBot\nDisallow: /\n\n# User-triggered fetchers (ChatGPT-User,\
+    \ Perplexity-User) visit on demand and\n# may ignore robots.txt; listed for transparency,\
+    \ not control.\nUser-agent: ChatGPT-User\nAllow: /\nDisallow: /admin/\nDisallow:\
+    \ /empresas/\nDisallow: /dados/busca/\n\nUser-agent: Perplexity-User\nAllow: /\n\
+    Disallow: /admin/\nDisallow: /empresas/\nDisallow: /dados/busca/\n\nSitemap: https://abastevo.com.br/sitemap.xml\n\
     Sitemap: https://abastevo.com.br/sitemap-portal.xml\n\" 200\n\t}\n\t# The portal\
     \ release ships its own sitemap.xml; the landing's sitemap.xml\n\t# is served\
     \ by the final landing handler.\n\thandle /sitemap-portal.xml {\n\t\trewrite *\

@@ -1,7 +1,7 @@
 {
   "translationStatus": "reviewed",
   "reviewedBy": "AI review (Codex)",
-  "reviewedAt": "2026-12-14",
+  "reviewedAt": "2026-12-20",
   "messages": {
     "play.action": "Ver en Google Play",
     "play.prices.title": "¿Cuánto cuesta llenar el tanque?",
@@ -380,7 +380,7 @@
     "col.association": "Vínculo con la estación",
     "col.details": "Detalles",
     "title.station": "{station} – precios en {place}",
-    "description.station": "Dirección, datos del registro y precios históricos de la encuesta de la ANP de {station}, en {place}.",
+    "description.station": "Consulta la dirección y los precios históricos de la ANP de {station} en {place}. Revisa las fechas de la encuesta antes de viajar.",
     "col.condition": "Condición de pago",
     "col.source": "Fuente",
     "station.anpName": "Nombre en el registro de la ANP",

@@ -68,8 +68,8 @@
       <noscript>
         <p class="rv-note">Ative o JavaScript para editar os valores, entrar e gerar arquivos. Veja o exemplo e o cálculo abaixo.</p>
       </noscript>
-      <div class="rv-work" id="work" hidden>
-        <form id="compare" autocomplete="off" novalidate aria-label="Comparar dois veículos">
+      <div class="rv-work" id="work">
+        <form id="compare" inert autocomplete="off" novalidate aria-label="Comparar dois veículos">
           <div class="rv-line">
             <h2>Seu trajeto</h2>
             <button class="rv-link" type="button" id="reset">Usar exemplo</button>
@@ -102,28 +102,32 @@
           <section class="rv-result" id="resultado" tabindex="-1" aria-labelledby="result-title">
             <div class="rv-line">
               <h2 id="result-title">Gasto estimado</h2>
-              <span id="km-tag"></span>
+              <span id="km-tag">1.000 km/mês</span>
             </div>
             <div id="numbers">
               <div role="status" aria-atomic="true">
-                <strong id="gap"></strong>
-                <span id="lower"></span>
+                <strong id="gap">R$ 352,00</strong>
+                <span id="lower">a menos por mês no veículo B</span>
               </div>
               <div class="rv-bars">
-                <div><p><span id="label-a"></span><b id="month-a"></b></p><svg preserveAspectRatio="none" viewBox="0 0 100 8" aria-hidden="true"><rect id="bar-a" width="100" height="8"/></svg></div>
-                <div><p><span id="label-b"></span><b id="month-b"></b></p><svg preserveAspectRatio="none" viewBox="0 0 100 8" aria-hidden="true"><rect id="bar-b" width="100" height="8"/></svg></div>
+                <div><p><span id="label-a">A · Hatch 1.0</span><b id="month-a">R$ 512,00/mês</b></p><svg preserveAspectRatio="none" viewBox="0 0 100 8" aria-hidden="true"><rect id="bar-a" width="100" height="8"/></svg></div>
+                <div><p><span id="label-b">B · Hatch elétrico</span><b id="month-b">R$ 160,00/mês</b></p><svg preserveAspectRatio="none" viewBox="0 0 100 8" aria-hidden="true"><rect id="bar-b" width="31.25" height="8"/></svg></div>
               </div>
               <table>
                 <caption>Projeção de gastos em reais</caption>
                 <thead><tr><th scope="col">Período</th><th scope="col">Veículo A</th><th scope="col">Veículo B</th><th scope="col">Diferença</th></tr></thead>
-                <tbody id="totals"></tbody>
+                <tbody id="totals">
+                  <tr><th scope="row">1 mês</th><td>512,00</td><td>160,00</td><td>352,00</td></tr>
+                  <tr><th scope="row">1 ano</th><td>6.144,00</td><td>1.920,00</td><td>4.224,00</td></tr>
+                  <tr><th scope="row">3 anos</th><td>18.432,00</td><td>5.760,00</td><td>12.672,00</td></tr>
+                </tbody>
               </table>
             </div>
             <p id="fix" hidden>Confira os campos indicados para comparar os dois carros.</p>
             <p class="rv-hint">Estimativa só de combustível ou eletricidade. Compra, seguro, manutenção, impostos e depreciação ficam de fora.</p>
           </section>
           <div class="rv-actions">
-            <button id="copy-free" type="button">Copiar resumo</button>
+            <button id="copy-free" type="button" disabled>Copiar resumo</button>
             <a class="rv-button" href="#lojas" id="go-store">Criar proposta da loja ↓</a>
           </div>
           <p role="status" id="free-message"></p>

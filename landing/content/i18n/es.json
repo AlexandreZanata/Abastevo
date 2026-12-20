@@ -39,11 +39,11 @@
       "action": "Comparar coches gratis"
     },
     "title": "Precios de combustibles en Brasil por estado y ciudad",
-    "description": "Consulta precios de gasolina (nafta), etanol y diésel (gasoil) en Brasil por estado y ciudad, con fuente y fecha: encuesta semanal de la ANP y calculadoras.",
+    "description": "Compara precios de gasolina (nafta), etanol y diésel en Brasil por ciudad y estación, en reales por litro. Consulta la fecha de la encuesta semanal de la ANP.",
     "hero": {
       "kicker": "Precios de combustibles en Brasil",
       "title": "Más información para quien vive en la ruta.",
-      "lead": "Consulta precios de combustibles, revisa la encuesta semanal de la ANP y descubre qué informan otros conductores.",
+      "lead": "Busca precios en Brasil en reales por litro. Consulta la fecha de la encuesta de la ANP y revisa por separado los precios que informan los conductores.",
       "artLabel": "Ilustración: el símbolo de abastevo entre rutas, marcadores de mapa y tarjetas de precios",
       "status": {
         "prelaunch": "En desarrollo · Aún no disponible en Google Play.",
@@ -134,7 +134,7 @@
         "body": "La licencia de Abastevo exige atribución visible al proyecto y a su creador. Este sitio no pide registro ni correo electrónico.",
         "github": "Ver en GitHub",
         "attribution": "Código con atribución visible",
-        "copyLabel": "Copiar el enlace del repositorio",
+        "copyLabel": "Copiar enlace al repositorio",
         "copy": "Copiar enlace",
         "copied": "¡Copiado!"
       },

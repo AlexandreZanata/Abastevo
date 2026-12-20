@@ -353,7 +353,7 @@ and the backend testing guide.
 - **SEO-20 Keyword map and cannibalization fix (S).** Add `primaryQuery` to the manifest with a uniqueness test. Rewrite or retarget the two duplicate forum editorial posts so they link to their guide via `landing_route` (see the section 7.1 runbook).
 - **SEO-21 Head and template polish (M).**
   - `max-image-preview:large, max-snippet:-1` in both generators.
-  - A descriptive home H1, keeping the slogan as a subtitle. The current slogan H1 is owner-reviewed copy in [content.md](content.md), so the owner approves the new text first.
+  - The owner retained the slogan as the home H1 on 2026-12-20. Put the descriptive query in the title, description and lead. Future H1 changes require owner approval under [content.md](content.md).
   - City H1 "Preço da gasolina, etanol e diesel em {Cidade} ({UF})" and station H1 "{Nome} – {Cidade} ({UF})".
   - Article JSON-LD `citation` from the "Fontes" links.
   - Tests in `seo-and-metadata`, `json-ld`, `seo_head_test` and `jsonld_test`.
