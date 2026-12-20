@@ -164,6 +164,10 @@ Offer the member an explicit read of the active organization's tracking policy o
 
 Use the same immutable transitions and failure ordering as the Android and Go tracking session. Require the organization, current trip and driver, a policy in force, a visible trip screen action and a valid timestamp. A refused permission or hidden indicator records the attempt and leaves collection off. A pause, clock reversal, owner change, permission loss, process exit or trip end cannot resume collection automatically. Account separately for precise and approximate periods and classify coverage with integer arithmetic. Check all shared session vectors, including malformed inputs. A session decision alone does not authorize a device location request or a server write.
 
+### B-BR-EMP-497 / BUC-IOS-EMP-SESSION — Company session commands
+
+Encode and read the six schema 1 session commands using the current enterprise envelope and exact canonical bytes. Accept only a bound organization, membership, enrollment, operation and declaration, whole microseconds, the approved payload fields and at most two dependencies. A structurally valid command still needs the session rules, including driver intent, before any collection. Keep these bytes out of personal guidance and out of live delivery until the protected company queue owns the complete session lifecycle.
+
 ## B-BR-IOS-EMP-TRIPS / BUC-IOS-EMP-TRIPS — Missions, trip transitions, fueling and return
 
 - The selected company's mission inbox uses `POST /v1/orgs/{org_id}/missions/mine/list` with the account cookie, origin and CSRF proof. The protected copy belongs to the verified employee, membership and enrollment and states its age and first-page limit. The driver answers through signed `trip.mission.respond` at the mission revision. The app starts a confirmed mission with the assigned asset or an eligible choice and the mission soft reference. Offline answers and trip state stay in the authenticated company partition.
