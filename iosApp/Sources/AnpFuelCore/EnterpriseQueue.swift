@@ -25,6 +25,7 @@ public enum EnterpriseQueueStatus: String, Codable, Sendable {
 
 public enum EnterpriseCommandKind: String, Codable, Sendable {
     case tripStart = "TRIP_START"
+    case trackingSession = "TRACKING_SESSION"
     case missionResponse = "MISSION_RESPONSE"
     case tripLifecycle = "TRIP_LIFECYCLE"
     case tripFinish = "TRIP_FINISH"
@@ -346,6 +347,9 @@ public enum EnterpriseQueue {
         // Fueling history is retained like Android (EDR-295); a dismissed fueling no longer fills the queue.
         if snapshot.retainedCommandCount >= maxItems { throw EnterpriseQueueError.full }
         if snapshot.queue.contains(where: { $0.id == item.id }) { throw EnterpriseQueueError.duplicate }
+        // Only the typed producers may commit a tracking operation together with its trip.
+        guard item.kind != .trackingSession, !item.operation.type.hasPrefix("gps."),
+              item.operation.entityType != "tracking_session" else { throw EnterpriseQueueError.recordUnavailable }
         try validateCost(item, in: snapshot, employeeId: employeeId)
         try validateRecord(item, in: snapshot, employeeId: employeeId)
         snapshot.queue.append(item)
@@ -403,8 +407,12 @@ public enum EnterpriseQueue {
     private static func commandSchedule(_ snapshot: EnterprisePartitionSnapshot) -> [(item: EnterpriseQueueItem, at: Int64)] {
         let prerequisite = prerequisites(snapshot)
         let status = Dictionary(snapshot.queue.map { ($0.id, $0.status) }, uniquingKeysWith: { first, _ in first })
+        let readyTracking = snapshot.readyTrackingCommands(status: status)
         return snapshot.queue.compactMap { item in
             guard item.status == .pending else { return nil }
+            if item.kind == .trackingSession || item.operation.type.hasPrefix("gps.") || item.operation.entityType == "tracking_session" {
+                guard item.kind == .trackingSession, readyTracking.contains(item.id) else { return nil }
+            }
             // A predecessor still held on this device (pending, even when due in the same pass, or
             // paused) holds its dependent. A final or dismissed predecessor releases it: the server
             // answers DEPENDENCY_PENDING or holds a stale revision for review, as on Android.
@@ -421,7 +429,7 @@ public enum EnterpriseQueue {
                 continue
             }
             var item = snapshot.queue[index]
-            if item.kind == .tripSubmission && item.status.isFinal { continue }
+            if (item.kind == .tripSubmission || item.kind == .trackingSession) && item.status.isFinal { continue }
             if ack.result != .retry { item.clockSkew = ack.warnings.contains("CLOCK_SKEW") ? true : nil }
             switch ack.result {
             case .accepted:
@@ -462,6 +470,7 @@ public enum EnterpriseQueue {
             if let finish = trip.finishOperationId { dependents.insert(finish) }
             dependents.formUnion((trip.events ?? []).map { $0.operationId })
             dependents.formUnion(trip.submissionOperationIds ?? [])
+            dependents.formUnion(trip.trackingJournal?.operations.map(\.operationId) ?? [])
             for index in snapshot.queue.indices where dependents.contains(snapshot.queue[index].id) {
                 let status = snapshot.queue[index].status
                 guard status == .pending || status == .exhausted else { continue }
@@ -527,11 +536,12 @@ public enum EnterpriseQueue {
         if let index = snapshot.queue.firstIndex(where: { $0.id == id }), canDismiss(snapshot.queue[index], in: snapshot) {
             // A kept trip still reads its start, events and finish: authorship, readings, timeline and late costs.
             let tripRecord = snapshot.trips.contains { trip in
-                trip.startOperationId == id || trip.finishOperationId == id || trip.events?.contains { $0.operationId == id } == true
+                trip.startOperationId == id || trip.finishOperationId == id || trip.events?.contains { $0.operationId == id } == true ||
+                (trip.trackingJournal != nil && trip.lifecycle?.contains { $0.operationId == id } == true)
             }
             let isOwnRecord: Bool
             switch snapshot.queue[index].kind {
-            case .fueling, .tripSubmission, .incident, .meterReading, .fuelingChange:
+            case .fueling, .tripSubmission, .incident, .meterReading, .fuelingChange, .trackingSession:
                 isOwnRecord = true
             default:
                 isOwnRecord = false
@@ -633,7 +643,9 @@ public enum EnterpriseQueue {
 /// when a different account opens company mode.
 public final class EnterprisePartitionStore: @unchecked Sendable {
     private let directory: URL
-    private let lock = NSLock()
+    // Coordinators and background requests can open different handles to the same protected directory.
+    private static let processLock = NSLock()
+    private var lock: NSLock { Self.processLock }
 
     public init(directory: URL? = nil) {
         self.directory = directory ?? Self.defaultDirectory()
@@ -661,6 +673,10 @@ public final class EnterprisePartitionStore: @unchecked Sendable {
     public func load(_ partition: EnterprisePartition) -> EnterprisePartitionSnapshot? {
         lock.lock()
         defer { lock.unlock() }
+        return loadLocked(partition)
+    }
+
+    private func loadLocked(_ partition: EnterprisePartition) -> EnterprisePartitionSnapshot? {
         guard let data = try? Data(contentsOf: fileUrl(partition)),
               let snapshot = try? JSONDecoder().decode(EnterprisePartitionSnapshot.self, from: data),
               snapshot.schemaVersion == EnterprisePartitionSnapshot.currentVersion,
@@ -674,6 +690,20 @@ public final class EnterprisePartitionStore: @unchecked Sendable {
     public func save(_ snapshot: EnterprisePartitionSnapshot) -> Bool {
         lock.lock()
         defer { lock.unlock() }
+        return saveLocked(snapshot)
+    }
+
+    /// Only one change based on a given snapshot can win. A revoked or erased partition stays absent.
+    @discardableResult
+    public func save(_ snapshot: EnterprisePartitionSnapshot, replacing expected: EnterprisePartitionSnapshot) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard expected.partition == snapshot.partition, snapshot.membershipId == expected.membershipId,
+              snapshot.enrollment == expected.enrollment, loadLocked(expected.partition) == expected else { return false }
+        return saveLocked(snapshot)
+    }
+
+    private func saveLocked(_ snapshot: EnterprisePartitionSnapshot) -> Bool {
         guard let data = try? JSONEncoder().encode(snapshot) else { return false }
         ensureDirectory(directory)
         return write(data, to: fileUrl(snapshot.partition))

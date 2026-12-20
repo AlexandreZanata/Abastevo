@@ -132,6 +132,12 @@ struct EnterpriseTripDetailView: View {
                     EnterpriseTripClosingCard(items: held.closingItems(of: trip), attachments: held.attachments)
                 }
                 actions(trip, in: held)
+                let tracking = held.trackingRecords(tripId: trip.id)
+                if !tracking.isEmpty, let selected = enterprise.active, enterprise.canShowTrackingPolicy(for: selected) {
+                    PageSection(String(localized: "android.enterprise_tracking_title")) {
+                        EnterpriseTrackingReceipts(records: tracking)
+                    }
+                }
                 if held.openTrip?.id == trip.id, let selected = enterprise.active,
                    enterprise.canShowTrackingPolicy(for: selected) {
                     NavigationLink(String(localized: "android.enterprise_tracking_indicator_open")) {

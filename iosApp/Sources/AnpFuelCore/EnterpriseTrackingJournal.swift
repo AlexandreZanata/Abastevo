@@ -40,6 +40,7 @@ struct EnterpriseTrackingJournal: Codable, Equatable, Sendable, CustomStringConv
     private let enrollmentId: String
     private let policy: EnterpriseTrackingPolicy
     private var entries: [Entry] = []
+    var operations: [EnterpriseSealedOperation] { entries.map(\.operation) }
     var description: String { "EnterpriseTrackingJournal(redacted)" }
 
     init(envelope: EnterpriseEnvelope, policy: EnterpriseTrackingPolicy) {

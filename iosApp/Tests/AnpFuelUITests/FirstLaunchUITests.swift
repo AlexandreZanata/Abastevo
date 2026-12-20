@@ -415,6 +415,12 @@ final class FirstLaunchUITests: XCTestCase {
         reach(history, in: app)
         XCTAssertTrue(history.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_indicator_approximate")].firstMatch.exists)
+        let savedEnd = app.staticTexts["company.tracking.status.gps.session.end"].firstMatch
+        reach(savedEnd, in: app)
+        XCTAssertEqual(savedEnd.label, text("android.enterprise_sync_saved"))
+        let accepted = app.staticTexts["company.tracking.status.gps.session.start"].firstMatch
+        XCTAssertTrue(accepted.waitForExistence(timeout: 5))
+        XCTAssertEqual(accepted.label, text("android.enterprise_sync_accepted"))
         capture(app, "tracking-history")
         page("tracking-privacy", tab: "profile", [hub, "android.enterprise_tracking_indicator_open",
                                                   "enterprise.tracking.privacy"], in: app, parts: 2)

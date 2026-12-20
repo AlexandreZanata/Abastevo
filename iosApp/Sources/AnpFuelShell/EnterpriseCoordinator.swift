@@ -1311,8 +1311,16 @@ public final class EnterpriseCoordinator: ObservableObject {
         } catch EnterpriseQueueError.locked {
             throw AppValidationError(String(localized: "enterprise.custody.locked_new"))
         }
+        guard let expected = snapshot else { throw AppValidationError(Self.accessMessage(.unavailable)) }
         update(&current)
-        guard store.save(current) else { throw AppValidationError(Self.accessMessage(.unavailable)) }
+        if item.kind == .tripFinish || item.kind == .tripLifecycle {
+            guard let active, active.partition == current.partition, active.enrollment == current.enrollment else {
+                throw AppValidationError(Self.accessMessage(.stale))
+            }
+            try current.followTracking(tripId: item.operation.entityId, envelope: makeEnvelope(active, now: item.createdAtMillis),
+                                       summary: String(localized: "android.enterprise_tracking_title"))
+        }
+        guard store.save(current, replacing: expected) else { throw AppValidationError(Self.accessMessage(.unavailable)) }
         snapshot = current
         deliverNow()
     }
@@ -1338,12 +1346,18 @@ public final class EnterpriseCoordinator: ObservableObject {
     /// Applies a change to a partition: the selected one in memory, any other on disk only.
     private func mutate(_ partition: EnterprisePartition, _ change: (inout EnterprisePartitionSnapshot) -> Void) {
         let isSelected = snapshot?.partition == partition
-        guard var current = isSelected ? snapshot : store.load(partition) else { return }
+        guard let expected = isSelected ? snapshot : store.load(partition) else { return }
+        var current = expected
         change(&current)
-        store.save(current)
-        if isSelected {
-            snapshot = current
+        guard store.save(current, replacing: expected) else {
+            // Do not display a receipt that has not been saved, or immediately redeliver the old snapshot.
+            if isSelected {
+                stopDelivery()
+                notice = Self.accessMessage(.unavailable)
+            }
+            return
         }
+        if isSelected { snapshot = current }
     }
 
     // MARK: - Delivery

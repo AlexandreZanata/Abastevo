@@ -184,6 +184,10 @@ Keep current collection status separate from the organization's expectations. Fr
 
 Rebuild only the driver's own session on this device from the protected trip copy. Bind to the same account, origin, organization, membership, enrollment and trip start. Require the preceding command and the relevant lifecycle or finish dependency. Check the exact finish instant. A refused retry must not split an interruption. Hide foreign or damaged records and discard them on a binding change. History cannot imply active collection. Exercise the workflow with a synthetic company in the simulator. Real employee collection stays held under B-BR-EMP-554.
 
+### B-BR-EMP-497–499 / BUC-EMP-252–253 — Company session delivery
+
+Append each driver session operation and the revalidated trip journal in one protected snapshot. Refuse unknown or switched bindings, an implicit start, a closed or foreign trip, a missing policy, a refused session and failed or stale writes. Use the same signed delivery channel as the trip. A start waits for trip start. Later rows wait for their own predecessor. A device pause, cancellation or finish adds the corresponding trip operation as a second dependency. Never delay unrelated work. Keep each final receipt, including a refusal after dismissal. Reopening or reading the log must never resume tracking. Test with synthetic data while the employee activation gate remains closed.
+
 ## B-BR-IOS-EMP-TRIPS / BUC-IOS-EMP-TRIPS — Missions, trip transitions, fueling and return
 
 - The selected company's mission inbox uses `POST /v1/orgs/{org_id}/missions/mine/list` with the account cookie, origin and CSRF proof. The protected copy belongs to the verified employee, membership and enrollment and states its age and first-page limit. The driver answers through signed `trip.mission.respond` at the mission revision. The app starts a confirmed mission with the assigned asset or an eligible choice and the mission soft reference. Offline answers and trip state stay in the authenticated company partition.

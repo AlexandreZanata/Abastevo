@@ -105,6 +105,7 @@ struct EnterpriseTrackingView: View {
                     Text(cause(stop.cause))
                     interval(stop.at, stop.end)
                 }
+                EnterpriseTrackingReceipts(records: enterprise.snapshot?.trackingRecords(tripId: row.id) ?? [])
             }
         }
     }
@@ -181,5 +182,37 @@ private struct EnterpriseTrackingPrivacyView: View {
             }
         }
         .pageTitle(String(localized: "enterprise.tracking.privacy"))
+    }
+}
+
+/// State is per command. An accepted start says nothing about a later interruption or finish.
+@MainActor
+struct EnterpriseTrackingReceipts: View {
+    let records: [EnterpriseQueueItem]
+
+    var body: some View {
+        if !records.isEmpty {
+            ForEach(records) { item in
+                Divider()
+                Text(label(item.operation.type)).font(.titleSmall)
+                Text(EnterpriseLabels.delivery(item)).font(.bodySmall)
+                    .accessibilityIdentifier("company.tracking.status." + item.operation.type)
+                if item.status == .rejected {
+                    Text(EnterpriseCoordinator.codeLabel(item.lastCode)).foregroundStyle(AbastevoTheme.errorRed)
+                }
+            }
+        }
+    }
+
+    private func label(_ type: String) -> String {
+        switch type {
+        case "gps.session.start": return String(localized: "enterprise.tracking.step.start")
+        case "gps.session.resume": return String(localized: "enterprise.tracking.step.resume")
+        case "gps.session.interrupt": return String(localized: "enterprise.tracking.step.interrupt")
+        case "gps.session.suspend": return String(localized: "enterprise.tracking.step.suspend")
+        case "gps.session.reduce": return String(localized: "enterprise.tracking.step.reduce")
+        case "gps.session.end": return String(localized: "enterprise.tracking.step.end")
+        default: return String(localized: "android.enterprise_tracking_title")
+        }
     }
 }

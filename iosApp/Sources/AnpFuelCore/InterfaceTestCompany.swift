@@ -163,38 +163,33 @@ public extension InterfaceTestData {
     /// A synthetic completed trip exercised through the real journal and without a location source.
     static func withTrackingHistory(_ held: EnterprisePartitionSnapshot) -> EnterprisePartitionSnapshot {
         guard let index = held.trips.firstIndex(where: { $0.finishOperationId != nil }),
-              let enrollment = held.enrollment, let policy = held.trackingPolicy,
-              let end = held.trips[index].finishedAtMillis, let finishId = held.trips[index].finishOperationId else { return held }
-        var trip = held.trips[index]
-        let sessionId = EnterpriseValues.newId()
-        let started = trip.startedAtMillis
-        trip.finishOperationId = nil
-        trip.finishedAtMillis = nil
-        func make(_ type: String, at: Int64, depends: [String], cause: String? = nil) throws -> String {
-            let envelope = EnterpriseEnvelope(partition: held.partition, membershipId: held.membershipId,
-                                              enrollmentId: enrollment.enrollmentId, operationId: EnterpriseValues.newId(),
-                                              declared: .at(epochMillis: at, zone: .current))
-            var data: [String: EnterpriseJson] = ["trip_id": .text(trip.id)]
-            if let cause {
-                data["cause"] = .text(cause)
-            } else {
-                data["origin"] = .text("TRIP_SCREEN")
-                data["permission"] = .text("APPROXIMATE")
-                data["notification_visible"] = .bool(true)
-            }
-            let operation = try EnterpriseTrackingOperation.seal(envelope: envelope, type: type, sessionId: sessionId,
-                                                                 dependsOn: depends, payload: data)
-            try trip.recordTracking(operation, envelope: envelope, policy: policy)
-            return operation.operationId
+              let enrollment = held.enrollment, let end = held.trips[index].finishedAtMillis,
+              let finishId = held.trips[index].finishOperationId else { return held }
+        let trip = held.trips[index]
+        func envelope(at: Int64) -> EnterpriseEnvelope {
+            EnterpriseEnvelope(partition: held.partition, membershipId: held.membershipId,
+                               enrollmentId: enrollment.enrollmentId, operationId: EnterpriseValues.newId(),
+                               declared: .at(epochMillis: at, zone: .current))
         }
+        var result = held
+        result.trips[index].finishOperationId = nil
+        result.trips[index].finishedAtMillis = nil
         do {
-            let start = try make("gps.session.start", at: started, depends: [trip.startOperationId])
-            let stop = try make("gps.session.interrupt", at: end, depends: [start], cause: "PERMISSION_REVOKED")
-            trip.finishOperationId = finishId
-            trip.finishedAtMillis = end
-            _ = try make("gps.session.end", at: end, depends: [stop, finishId], cause: "TRIP_COMPLETED")
-            var result = held
-            result.trips[index] = trip
+            let first = try result.queueTracking(
+                .action(resume: false, origin: .tripScreen, permission: .approximate, visible: true),
+                tripId: trip.id, envelope: envelope(at: trip.startedAtMillis), summary: "Rastreamento de exemplo"
+            )
+            let stop = try result.queueTracking(.event(.interrupt, .permissionRevoked), tripId: trip.id,
+                                                envelope: envelope(at: end), summary: "Interrupção de exemplo")
+            result.trips[index].finishOperationId = finishId
+            result.trips[index].finishedAtMillis = end
+            try result.followTracking(tripId: trip.id, envelope: envelope(at: end), summary: "Encerramento de exemplo")
+            let receipts = [first, stop].map { row in
+                EnterpriseAcknowledgement(operationId: row.id, payloadDigest: row.operation.payloadDigest, result: .accepted,
+                                          code: nil, entityRevision: 1, receivedAt: EnterpriseValues.formatInstant(epochMillis: end),
+                                          reviewItemId: nil, warnings: [])
+            }
+            EnterpriseQueue.apply(receipts, to: &result, nowMillis: end)
             return result
         } catch {
             return held
