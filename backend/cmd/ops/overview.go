@@ -48,6 +48,12 @@ func playDays(raw []byte, month string) (map[string]int64, error) {
 	}
 	idx := map[string]int{}
 	for i, h := range header {
+		// Reject known breakdowns even when a segment happens to be the only
+		// row for a day. Keep accepting new aggregate metric columns.
+		switch strings.ToLower(strings.TrimSpace(h)) {
+		case "app version code", "carrier", "country", "country/region", "device", "language", "android os version", "os version":
+			return nil, errReport
+		}
 		if _, ok := idx[h]; ok {
 			return nil, errReport
 		}
@@ -59,6 +65,7 @@ func playDays(raw []byte, month string) (map[string]int64, error) {
 		}
 	}
 	out := map[string]int64{}
+	seen := map[string]bool{}
 	for {
 		row, e := r.Read()
 		if errors.Is(e, io.EOF) {
@@ -72,9 +79,10 @@ func playDays(raw []byte, month string) (map[string]int64, error) {
 		if e != nil || parsed.Format("200601") != month {
 			return nil, errReport
 		}
-		if _, ok := out[day]; ok {
+		if seen[day] {
 			return nil, errReport
 		}
+		seen[day] = true
 		v := strings.TrimSpace(row[idx["Daily Device Installs"]])
 		if v == "" {
 			continue

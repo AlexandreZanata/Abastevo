@@ -56,28 +56,42 @@ Granting access does not cancel a paid subscription.
 ## Google Play
 
 Use [Google's private monthly exports](https://support.google.com/googleplay/android-developer/answer/6135870)
-for the aggregate `com.abastevo` installations overview. This report
-can arrive days late. **Daily Device Installs** includes devices and is
-not a count of unique people, first opens or paid acquisitions.
-Use the bucket from Play Console under Manage account, Download statistics,
-Installs. Store only its name in `/etc/abastevo/play-report-bucket`, mode
-0600, outside the checkout. The existing Play service account must have
-access to the app's reports. The fetcher uses a read-only Storage token,
-fixed object name, bounded CSV size and no redirects. Do not broaden
-Play permissions as a workaround for a refused request.
+for the aggregate `com.abastevo` installations overview. Google posts daily
+data within three to seven days. **Daily Device Installs** measures installs
+on devices. These counts cannot establish unique users, first opens or paid
+acquisitions.
+
+Use the bucket from Play Console under Manage account, Play apps reports,
+Statistics, Installs. Store only its name in `/etc/abastevo/play-report-bucket`,
+mode 0600, outside the checkout. Confirm that the existing service identity
+has account-level read access to app information and bulk reports
+(`CAN_VIEW_NON_FINANCIAL_DATA_GLOBAL`). Google documents a
+[permission propagation window of up to 48 hours](https://developers.google.com/android-publisher/api-ref/rest/v3/users).
+For a Storage HTTP 403, verify the identity and reporting bucket, then retry
+a known published month with `--check` after propagation. This report needs no
+financial or administrator privileges. The fetcher
+uses a read-only Storage token, a fixed object name, a 2 MiB limit and no
+redirects.
 
 ```sh
 abastevo play-sync "$YYYYMM"
 abastevo play-import "$YYYYMM" < "$OVERVIEW_CSV"
 ```
 
-Use only the original, unsegmented overview CSV for the named month.
-Repeat imports replace corrected daily values without adding duplicates.
+For BUC-USAGE-03 use only the original, unsegmented overview CSV for the
+named month. A known dimension column (such as country or device) or any
+repeated date rejects the entire report, even when its first row has a
+missing count. A single blank count stays unknown and a numeric zero is
+recorded. Additional aggregate metrics are allowed. Repeat imports replace
+corrected daily values without adding duplicates.
 An absent or denied source leaves existing records alone. Verify the first
 import before enabling the [timer](../../infra/usage/abastevo-play-report.timer)
 and [service](../../infra/usage/abastevo-play-report.service) in
-`/etc/systemd/system`. A report missing in the first days of a month
-may require another run. Inspect `systemctl status abastevo-play-report`.
+`/etc/systemd/system`. The service refreshes the current month on every run.
+On UTC days 1 through 10 it also refreshes the previous month, even if the
+current export is unavailable. Each month commits independently. The unit
+reports failure if either request fails. Inspect
+`systemctl status abastevo-play-report` and retry the affected month.
 For a read-only test use `/ops overview play-sync --check --operator "$OPERATOR" --bucket "$BUCKET" --month "$YYYYMM"`
 inside the API container. Check the operator and month, and keep credentials,
 private URIs and source CSVs out of source control.

@@ -5,8 +5,13 @@ After=k3s.service network-online.target
 [Service]
 Type=oneshot
 Environment=ANPFUEL_OPERATOR_ID=play-report
-ExecStart=/usr/local/bin/abastevo play-sync
-ExecStart=/bin/bash -ec 'if (( 10#$(date -u +%%d) <= 10 )); then /usr/local/bin/abastevo play-sync "$(date -u -d "$(date -u +%%Y-%%m-01) -1 day" +%%Y%%m)"; fi'
+# Keep both attempts in one shell so a delayed current export cannot skip the previous month.
+ExecStart=:/bin/bash -ec 'today=$(date -u +%%Y%%m%%d); status=0; \
+    /usr/local/bin/abastevo play-sync "${today:0:6}" || status=1; \
+    if (( 10#${today:6:2} <= 10 )); then \
+        previous=$(date -u -d "${today:0:4}-${today:4:2}-01 -1 day" +%%Y%%m); \
+        /usr/local/bin/abastevo play-sync "$previous" || status=1; \
+    fi; exit "$status"'
 PrivateTmp=true
 NoNewPrivileges=true
 TimeoutStartSec=140

@@ -35,3 +35,35 @@ func TestOverviewRejectsAnonymousAccessAndInvalidFlags(t *testing.T) {
 		}
 	}
 }
+
+// BUC-USAGE-03. A single row for a segment can look like a daily total.
+func TestPlayImportRejectsSegmentedDimensionsAndRepeatedEmptyDates(t *testing.T) {
+	const header = "Date,Package Name,Daily Device Installs"
+	const day = "2026-12-01,com.abastevo,"
+	for _, dimension := range []string{"App Version Code", "Carrier", "Country", "Device", "Language", "Android OS Version", "OS Version", " Country/Region ", "device"} {
+		t.Run(dimension, func(t *testing.T) {
+			raw := header + "," + dimension + "\r\n" + day + "5,segment\r\n"
+			if rows, err := playDays([]byte(raw), "202612"); err == nil || rows != nil {
+				t.Error("accepted segmented rows as totals")
+			}
+		})
+	}
+	for _, value := range []string{"", "3"} {
+		raw := header + "\n" + day + " \n" + day + value + "\n2026-12-02,com.abastevo,4\n"
+		if rows, err := playDays([]byte(raw), "202612"); err == nil || rows != nil {
+			t.Error("accepted a second row after a missing count")
+		}
+	}
+}
+
+func TestPlayImportCheckPreservesOverviewMetrics(t *testing.T) {
+	raw := "Date,Package Name,Current Device Installs,Installs on active devices,Daily Device Installs,Daily Device Uninstalls,Daily Device Upgrades,Current User Installs,Total User Installs,Daily User Installs,Daily User Uninstalls,Future Metric\r\n" +
+		"2026-12-01,com.abastevo,8,8,4,1,3,6,8,5,2,0\r\n"
+	var output strings.Builder
+	if err := runOverview([]string{"play-import", "--check", "--operator", "owner", "--month", "202612"}, func(string) string { return "" }, strings.NewReader(raw), &output); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(output.String()); got != `{"checked":"202612","days":1,"device_installs":4}` {
+		t.Fatalf("unexpected check result: %s", got)
+	}
+}
