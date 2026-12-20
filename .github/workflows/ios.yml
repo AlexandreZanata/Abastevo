@@ -74,3 +74,31 @@ jobs:
           path: ${{ runner.temp }}/screens
           if-no-files-found: ignore
           retention-days: 7
+
+  device-archive:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    name: Verify unsigned iOS Release archive
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iPhone and iPad without credentials
+        working-directory: iosApp
+        run: |
+          set -euo pipefail
+          xcodebuild archive -project AnpFuel.xcodeproj -scheme AnpFuel -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/AnpFuel.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO
+          app="$RUNNER_TEMP/AnpFuel.xcarchive/Products/Applications/AnpFuel.app"
+          test -x "$app/AnpFuel"
+          test -e "$app/Assets.car"
+          test -e "$app/ibge_municipalities.json"
+          test -e "$app/Frameworks/AnpFuelCore.framework/AnpFuelCore"
+          plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.anpfuel.app
+          for field in CFBundleShortVersionString CFBundleVersion; do
+            test "$(plutil -extract "$field" raw "$app/Info.plist")" = "$(plutil -extract "$field" raw App/Info.plist)"
+          done
+          xcrun lipo -verify_arch arm64 "$app/AnpFuel"
