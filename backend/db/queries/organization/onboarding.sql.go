@@ -36,7 +36,7 @@ func (q *Queries) ActivationReceipt(ctx context.Context, arg ActivationReceiptPa
 
 const creationReceipt = `-- name: CreationReceipt :one
 SELECT org_id::text AS org_id,unit_id::text AS unit_id,employee_id::text AS employee_id,
- membership_id::text AS membership_id,assignment_id::text AS assignment_id,request_hash,result_revision
+ membership_id::text AS membership_id,assignment_id::text AS assignment_id,request_hash,result_revision,terms_kind::text AS mode
 FROM org_onboarding_commands WHERE actor_id=CAST($1::text AS uuid) AND operation_id=CAST($2::text AS uuid) AND kind='CREATED'
 `
 
@@ -53,6 +53,7 @@ type CreationReceiptRow struct {
 	AssignmentID   string `json:"assignment_id"`
 	RequestHash    string `json:"request_hash"`
 	ResultRevision int64  `json:"result_revision"`
+	Mode           string `json:"mode"`
 }
 
 func (q *Queries) CreationReceipt(ctx context.Context, arg CreationReceiptParams) (CreationReceiptRow, error) {
@@ -66,6 +67,7 @@ func (q *Queries) CreationReceipt(ctx context.Context, arg CreationReceiptParams
 		&i.AssignmentID,
 		&i.RequestHash,
 		&i.ResultRevision,
+		&i.Mode,
 	)
 	return i, err
 }
@@ -108,7 +110,7 @@ func (q *Queries) InsertActivationReceipt(ctx context.Context, arg InsertActivat
 const insertCreationReceipt = `-- name: InsertCreationReceipt :exec
 INSERT INTO org_onboarding_commands(org_id,operation_id,kind,actor_id,request_hash,unit_id,employee_id,membership_id,assignment_id,terms_version,terms_digest,terms_kind,result_revision)
 VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),'CREATED',CAST($3::text AS uuid),$4::text,
- CAST($5::text AS uuid),CAST($6::text AS uuid),CAST($7::text AS uuid),CAST($8::text AS uuid),$9::text,$10::text,'SYNTHETIC',1)
+ CAST($5::text AS uuid),CAST($6::text AS uuid),CAST($7::text AS uuid),CAST($8::text AS uuid),$9::text,$10::text,$11::text,1)
 `
 
 type InsertCreationReceiptParams struct {
@@ -122,6 +124,7 @@ type InsertCreationReceiptParams struct {
 	AssignmentID string `json:"assignment_id"`
 	TermsVersion string `json:"terms_version"`
 	TermsDigest  string `json:"terms_digest"`
+	TermsKind    string `json:"terms_kind"`
 }
 
 func (q *Queries) InsertCreationReceipt(ctx context.Context, arg InsertCreationReceiptParams) error {
@@ -136,6 +139,7 @@ func (q *Queries) InsertCreationReceipt(ctx context.Context, arg InsertCreationR
 		arg.AssignmentID,
 		arg.TermsVersion,
 		arg.TermsDigest,
+		arg.TermsKind,
 	)
 	return err
 }
@@ -168,6 +172,17 @@ SELECT set_config('anpfuel.creation_account',$1::text,true)
 func (q *Queries) InstallCreationAccount(ctx context.Context, accountID string) error {
 	_, err := q.db.Exec(ctx, installCreationAccount, accountID)
 	return err
+}
+
+const isPilot = `-- name: IsPilot :one
+SELECT EXISTS(SELECT 1 FROM org_onboarding_commands WHERE org_id=CAST($1::text AS uuid) AND kind='CREATED' AND terms_kind='PILOT') AS pilot
+`
+
+func (q *Queries) IsPilot(ctx context.Context, orgID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isPilot, orgID)
+	var pilot bool
+	err := row.Scan(&pilot)
+	return pilot, err
 }
 
 const lockOnboardingAccount = `-- name: LockOnboardingAccount :one
@@ -230,7 +245,8 @@ SELECT (SELECT count(*) FROM org_units WHERE org_id=CAST($1::text AS uuid) AND s
    AND r.valid_from<=clock_timestamp() AND (r.valid_to IS NULL OR r.valid_to>clock_timestamp()) AND r.ended_at IS NULL
    AND NOT EXISTS(SELECT 1 FROM payment_billing_exits x WHERE x.account_id=m.account_id AND x.reason='ACCOUNT_DELETION'))::bigint AS owners,
  EXISTS(SELECT 1 FROM org_onboarding_commands WHERE org_id=CAST($1::text AS uuid) AND kind='CREATED'
-  AND terms_version = $2::text AND terms_digest = $3::text AND terms_kind='SYNTHETIC') AS terms
+  AND ((terms_version = $2::text AND terms_digest = $3::text AND terms_kind='SYNTHETIC') OR terms_kind='PILOT')) AS terms,
+ EXISTS(SELECT 1 FROM org_onboarding_commands WHERE org_id=CAST($1::text AS uuid) AND kind='CREATED' AND terms_kind='PILOT') AS pilot
 `
 
 type SetupFactsParams struct {
@@ -243,11 +259,17 @@ type SetupFactsRow struct {
 	Units  int64 `json:"units"`
 	Owners int64 `json:"owners"`
 	Terms  bool  `json:"terms"`
+	Pilot  bool  `json:"pilot"`
 }
 
 func (q *Queries) SetupFacts(ctx context.Context, arg SetupFactsParams) (SetupFactsRow, error) {
 	row := q.db.QueryRow(ctx, setupFacts, arg.OrgID, arg.TermsVersion, arg.TermsDigest)
 	var i SetupFactsRow
-	err := row.Scan(&i.Units, &i.Owners, &i.Terms)
+	err := row.Scan(
+		&i.Units,
+		&i.Owners,
+		&i.Terms,
+		&i.Pilot,
+	)
 	return i, err
 }

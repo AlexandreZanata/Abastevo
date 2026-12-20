@@ -99,7 +99,7 @@ func (s *DeviceStore) lateIntake(ctx context.Context, tx database.OrgDBTX, scope
 	}
 	var root string
 	var ready, synthetic bool
-	e = tx.QueryRow(ctx, `SELECT COALESCE(state,''),has_snapshot,EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id AND c.kind='CREATED' AND c.terms_kind='SYNTHETIC' AND c.terms_version=$2 AND c.terms_digest=$3) FROM organizations WHERE org_id=$1 FOR UPDATE`, scope.OrgID().String(), org.SyntheticTermsVersion, org.SyntheticTermsDigest).Scan(&root, &ready, &synthetic)
+	e = tx.QueryRow(ctx, `SELECT COALESCE(state,''),has_snapshot,EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id AND c.kind='CREATED' AND ((c.terms_kind='SYNTHETIC' AND c.terms_version=$2 AND c.terms_digest=$3) OR c.terms_kind='PILOT')) FROM organizations WHERE org_id=$1 FOR UPDATE`, scope.OrgID().String(), org.SyntheticTermsVersion, org.SyntheticTermsDigest).Scan(&root, &ready, &synthetic)
 	if e != nil {
 		return app.LateIntakeDevice{}, e
 	}

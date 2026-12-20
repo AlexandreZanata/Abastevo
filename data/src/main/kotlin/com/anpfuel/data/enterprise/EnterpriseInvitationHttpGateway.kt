@@ -1,6 +1,7 @@
 package com.anpfuel.data.enterprise
 
 import com.anpfuel.application.enterprise.*
+import com.anpfuel.domain.enterprise.EnterpriseDataMode
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import java.time.Instant
 import org.json.JSONObject
@@ -23,7 +24,8 @@ class EnterpriseInvitationHttpGateway(private val client: CompanyAccessClient) :
                 EnterpriseInvitationGrant(it.strictString("role"), it.strictString("scope"))
             } }
             EnterpriseInvitationPreview(organization.strictString("name"), organization.strictBoolean("legal_entity_verified"), grants,
-                root.strictBoolean("confirmation_required"), root.strictString("consent_digest"), notice.strictString("version"))
+                root.strictBoolean("confirmation_required"), root.strictString("consent_digest"), notice.strictString("version"),
+                EnterpriseDataMode.valueOf(root.strictString("data_mode")))
         }
 
     override suspend fun accept(binding: EnterpriseAccessBinding, operationId: String, code: String, consentDigest: String): EnterpriseAccessResult<EnterpriseInvitationAcknowledgement> =
@@ -36,7 +38,8 @@ class EnterpriseInvitationHttpGateway(private val client: CompanyAccessClient) :
     private suspend fun acknowledgement(binding: EnterpriseAccessBinding, action: String, body: JSONObject): EnterpriseAccessResult<EnterpriseInvitationAcknowledgement> =
         decode(client.post(owner, binding, PREFIX + action, body)) { root ->
             val ack = EnterpriseInvitationAcknowledgement(root.strictString("organization_id"), root.strictString("invitation_id"),
-                root.strictString("membership_id"), root.strictString("state"), root.strictString("membership_state"), root.strictBoolean("replayed"))
+                root.strictString("membership_id"), root.strictString("state"), root.strictString("membership_state"), root.strictBoolean("replayed"),
+                EnterpriseDataMode.valueOf(root.strictString("data_mode")))
             val locator = EnterpriseInvitationContract.normalizeCode(body.strictString("code")).split('.')
             require(locator.size == 3 && locator[0] == "AIN1" && EnterprisePartition.requireId(locator[1]) == ack.invitationId)
             require(ack.state == if (action == "accept") "ACCEPTED" else "DECLINED")
@@ -50,7 +53,6 @@ class EnterpriseInvitationHttpGateway(private val client: CompanyAccessClient) :
     private fun <T> decode(result: EnterpriseAccessResult<JSONObject>, parser: (JSONObject) -> T): EnterpriseAccessResult<T> = when (result) {
         is EnterpriseAccessResult.Err -> result
         is EnterpriseAccessResult.Ok -> try {
-            require(result.value.strictString("data_mode") == "SYNTHETIC")
             EnterpriseAccessResult.Ok(parser(result.value))
         } catch (_: Exception) { EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) }
     }

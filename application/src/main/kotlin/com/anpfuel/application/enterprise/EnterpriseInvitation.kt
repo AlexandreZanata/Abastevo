@@ -134,7 +134,8 @@ class EnterpriseInvitationFlow(
     suspend fun decline() = decide(EnterpriseInvitationDecision.DECLINE)
 
     private suspend fun decide(action: EnterpriseInvitationDecision) {
-        data class Attempt(val token: Long, val binding: EnterpriseAccessBinding, val code: String, val digest: String, val operation: String, val confirmationRequired: Boolean)
+        data class Attempt(val token: Long, val binding: EnterpriseAccessBinding, val code: String, val digest: String, val operation: String, val confirmationRequired: Boolean,
+            val dataMode: com.anpfuel.domain.enterprise.EnterpriseDataMode)
         val attempt = synchronized(monitor) {
             if (mutable.value.busy || mutable.value.stage != EnterpriseInvitationStage.PREVIEW) return
             val selected = binding ?: return
@@ -146,7 +147,7 @@ class EnterpriseInvitationFlow(
             }
             decision = action to operation
             mutable.value = mutable.value.copy(busy = true, error = null, retryDecision = action)
-            Attempt(generation, selected, code ?: return, preview.consentDigest, operation, preview.confirmationRequired)
+            Attempt(generation, selected, code ?: return, preview.consentDigest, operation, preview.confirmationRequired, preview.dataMode)
         }
         val response = safely(attempt.token) {
             when (action) {
@@ -160,7 +161,8 @@ class EnterpriseInvitationFlow(
                 is EnterpriseAccessResult.Err -> failLocked(response.error)
                 is EnterpriseAccessResult.Ok -> {
                     val expected = if (action == EnterpriseInvitationDecision.ACCEPT) "ACCEPTED" else "DECLINED"
-                    if (response.value.state != expected || (action == EnterpriseInvitationDecision.ACCEPT && response.value.awaitingConfirmation != attempt.confirmationRequired)) {
+                    if (response.value.state != expected || response.value.dataMode != attempt.dataMode ||
+                        (action == EnterpriseInvitationDecision.ACCEPT && response.value.awaitingConfirmation != attempt.confirmationRequired)) {
                         failLocked(EnterpriseAccessError.UNAVAILABLE); return
                     }
                     code = null; decision = null

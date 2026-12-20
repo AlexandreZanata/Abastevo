@@ -22,12 +22,14 @@ FOR SHARE OF c,f;
 
 -- name: LockLegalOrganization :one
 SELECT state,has_snapshot,EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id
- AND c.kind='CREATED' AND c.terms_kind='SYNTHETIC' AND c.terms_version= @terms_version::text AND c.terms_digest= @terms_digest::text) AS synthetic_setup
+ AND c.kind='CREATED' AND ((c.terms_kind='SYNTHETIC' AND c.terms_version= @terms_version::text AND c.terms_digest= @terms_digest::text) OR c.terms_kind='PILOT')) AS accepted_setup,
+ EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id AND c.kind='CREATED' AND c.terms_kind='PILOT') AS pilot
 FROM organizations WHERE org_id=CAST(@org_id::text AS uuid) FOR UPDATE;
 
 -- name: ShareLegalOrganization :one
 SELECT state,has_snapshot,EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id
- AND c.kind='CREATED' AND c.terms_kind='SYNTHETIC' AND c.terms_version= @terms_version::text AND c.terms_digest= @terms_digest::text) AS synthetic_setup
+ AND c.kind='CREATED' AND ((c.terms_kind='SYNTHETIC' AND c.terms_version= @terms_version::text AND c.terms_digest= @terms_digest::text) OR c.terms_kind='PILOT')) AS accepted_setup,
+ EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id AND c.kind='CREATED' AND c.terms_kind='PILOT') AS pilot
 FROM organizations WHERE org_id=CAST(@org_id::text AS uuid) FOR SHARE;
 
 -- name: GetLegalEntity :one

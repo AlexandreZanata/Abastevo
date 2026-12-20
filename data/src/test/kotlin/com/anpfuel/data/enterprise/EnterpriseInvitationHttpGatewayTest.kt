@@ -89,6 +89,22 @@ class EnterpriseInvitationHttpGatewayTest {
     private fun requestBody(request: Request): JSONObject = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
     private fun assertError(expected: EnterpriseAccessError, result: EnterpriseAccessResult<*>) = assertEquals(EnterpriseAccessResult.Err(expected), result)
 
+    @Test fun `pilot preview and acknowledgement communicate the same source mode`() = runBlocking {
+        val fixture = Fixture { request, index -> when (index) {
+            0 -> response(request, login().toString(), setCookie = listOf(cookie))
+            1 -> response(request, preview().put("data_mode", "PILOT").toString())
+            else -> response(request, ack().put("data_mode", "PILOT").toString())
+        } }
+        val binding = fixture.open()
+        val preview = fixture.gateway.preview(binding, code) as EnterpriseAccessResult.Ok
+        val accepted = fixture.gateway.accept(binding, b, code, preview.value.consentDigest) as EnterpriseAccessResult.Ok
+        assertEquals(com.anpfuel.domain.enterprise.EnterpriseDataMode.PILOT, preview.value.dataMode)
+        assertEquals(preview.value.dataMode, accepted.value.dataMode)
+        assertTrue(accepted.value.awaitingConfirmation)
+        assertTrue(fixture.requests.all { it.url.query == null })
+        assertFalse(requestBody(fixture.requests.last()).has("data_mode"))
+    }
+
     @Test fun `real transport sends dedicated cookie and CSRF only after source login and acknowledges waiting`() = runBlocking {
         val fixture = Fixture { request, index -> when (index) {
             0 -> response(request, login().toString(), setCookie = listOf(cookie))

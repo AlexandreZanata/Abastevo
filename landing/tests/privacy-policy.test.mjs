@@ -18,7 +18,7 @@ test('privacy remains public static HTML with controller identity, actual rights
  assert.match(body,/9631-4240/);
  assert.match(body,/href="https:\/\/wa\.me\/556696314240(?:\?[^"<>]*)?"/);
  assert.match(body,/href="tel:\+556696314240"/);
- assert.match(body,/data-policy-version="2026-12-19-v1.1"/);
+ assert.match(body,/data-policy-version="2026-12-20-v1.2"/);
  assert.match(body,/id="anuncios-recompensados"/);
  assert.match(body,/AdMob/);
  assert.match(body,/não personalizados/);
@@ -48,4 +48,13 @@ test('the current notice distinguishes SDK diagnostics, local tracks and long-li
  assert.doesNotMatch(body,/não (?:coleta|coletamos|transmite|transmitimos) (?:quaisquer )?dados pessoais|somente uma vez|todas as fotos[^<]*24 horas/i);
  assert.doesNotMatch(body,/example\.invalid|\[(?:CONTATO|EMAIL|PROVEDOR|PRAZO|CONTROLADOR)\]/i);
  assert.match(body,/novas finalidades[^<]*consentimento/i);
+});
+
+test('company pilot describes approval, company data, personal separation and limits', () => {
+ const privacy = fs.readFileSync(new URL('../static/privacidade/index.html',import.meta.url),'utf8');
+ const terms = fs.readFileSync(new URL('../static/termos/index.html',import.meta.url),'utf8');
+ assert.match(terms,/Piloto gratuito do Abastevo Empresas/);
+ assert.match(terms,/administrador do Abastevo precisa aprovar/);
+ assert.match(privacy,/Esse vínculo não dá acesso à sua chave/);
+ assert.match(privacy,/histórico operacional e de auditoria/);
 });

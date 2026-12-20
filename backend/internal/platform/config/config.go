@@ -249,6 +249,7 @@ type Config struct {
 	// RewardedAds holds the AdMob rewarded ad unit and reward rule
 	// (B-BR-ADS-11); every value is public.
 	RewardedAds RewardedAdsConfig
+	Revendas    RevendasConfig
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
 	Push PushConfig
@@ -706,6 +707,13 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.Payments = loadPayments(getenv, cfg.Env)
 	cfg.StoreBilling = loadStoreBilling(getenv)
 	cfg.RewardedAds = loadRewardedAds(getenv)
+	cfg.Revendas, err = loadRevendas(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	if cfg.Env != EnvDevelopment && cfg.Revendas.Mode == "test" {
+		return Config{}, fmt.Errorf("revendas test checkout requires an isolated development database")
+	}
 	cfg.Push = loadPush(getenv)
 	adminHashes, adminOrigin, adminCIDRs, err := loadAdmin(getenv)
 	if err != nil {

@@ -13,12 +13,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import com.anpfuel.app.ui.designsystem.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import androidx.compose.material3.Text
 import com.anpfuel.app.ui.designsystem.TextButton
 import androidx.compose.runtime.Composable
@@ -87,7 +87,7 @@ class ReceiptCaptureViewModel(
     recognizer: (suspend (ReceiptOriginal) -> ReceiptMoneyReading)? = null,
 ) : ViewModel() {
     @Inject constructor(originals: ReceiptOriginals, receipts: EnterpriseReceipts, ocr: MlKitImagePriceOcr) : this(
-        originals, receipts.enabled, if (BuildConfig.ENTERPRISE_RECEIPT_EXTRACTION_UI_ENABLED) ocr::recognizeReceipt else null,
+        originals, receipts.enabled, if (!BuildConfig.PLAY_STORE_BUILD && BuildConfig.ENTERPRISE_RECEIPT_EXTRACTION_UI_ENABLED) ocr::recognizeReceipt else null,
     )
     private val controller = ReceiptCaptureController(originals)
     val state = controller.state
@@ -95,7 +95,7 @@ class ReceiptCaptureViewModel(
         { draft -> if (state.value.draft !== draft) null else recognize(draft.original).takeIf { state.value.draft === draft } }
     }
     /** Shown only with the attachment queue on and the rollback switch on (B-BR-EMP-450). */
-    val enabled: Boolean = BuildConfig.ENTERPRISE_RECEIPT_CAPTURE_UI_ENABLED && queueEnabled
+    val enabled: Boolean = !BuildConfig.PLAY_STORE_BUILD && BuildConfig.ENTERPRISE_RECEIPT_CAPTURE_UI_ENABLED && queueEnabled
     fun beginSelection(): String = controller.beginSelection()
     suspend fun cameraTarget(request: String): String? = controller.cameraTarget(request)
     fun cameraResult(request: String, reference: String, taken: Boolean) {
@@ -127,9 +127,15 @@ class ReceiptCaptureUi(
     internal var beforePick: (ReceiptEditor) -> Unit = {}
 }
 
+private object DisabledReceiptPickers : ReceiptPickers {
+    override fun camera() = Unit
+    override fun library() = Unit
+}
+
 /** The system camera (after the CAMERA permission) and the photo picker (no storage permission), EDR-291. */
 @Composable
 fun rememberSystemReceiptPickers(model: ReceiptCaptureViewModel): ReceiptPickers {
+    if (!model.enabled) return DisabledReceiptPickers
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var cameraRequest by rememberSaveable { mutableStateOf<String?>(null) }

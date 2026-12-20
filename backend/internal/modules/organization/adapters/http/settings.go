@@ -170,7 +170,11 @@ func RegisterSettings(router chi.Router, service app.SettingsService, cookies co
 			}
 			missing = append(missing, key)
 		}
-		view["setup"] = map[string]any{"ready": len(missing) == 0, "missing": missing, "terms": map[string]any{"version": d.SyntheticTermsVersion, "digest": d.SyntheticTermsDigest, "kind": "SYNTHETIC", "recorded": v.TermsRecorded}}
+		version, digest, kind := d.SyntheticTermsVersion, d.SyntheticTermsDigest, "SYNTHETIC"
+		if v.Pilot {
+			version, digest, kind = d.PilotTermsVersion, d.PilotTermsDigest, "PILOT"
+		}
+		view["setup"] = map[string]any{"ready": len(missing) == 0, "missing": missing, "terms": map[string]any{"version": version, "digest": digest, "kind": kind, "recorded": v.TermsRecorded}}
 		view["context"] = map[string]any{"account_id": v.Context.AccountID, "membership_id": v.Context.MembershipID, "permissions": v.Context.Permissions, "fresh": v.Context.Fresh, "capability_enabled": v.Context.CapabilityEnabled}
 		labels := make([]map[string]any, 0, len(v.ResponsibilityMembers))
 		for _, member := range v.ResponsibilityMembers {

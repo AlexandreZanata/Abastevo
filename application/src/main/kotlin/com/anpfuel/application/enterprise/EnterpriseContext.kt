@@ -37,6 +37,13 @@ data class EnterpriseContextState(
     /** B-BR-EMP-644: companies that suspended this account's access, from the first page of the latest lookup. */
     val suspended: List<String> = emptyList(),
 ) {
+    /** A guide never opens a company on the caller's behalf. */
+    fun panelGuide(connected: Boolean): com.anpfuel.domain.enterprise.EnterprisePanelGuide? {
+        if (!connected || !signedIn || busy || error != null || !selectionConfirmed ||
+            accessEndedLocked || unlockRequired || erasedWorkAcknowledgementRequired) return null
+        return selected?.takeIf { it.offersNewWork }?.panelGuide
+    }
+
     override fun toString(): String = "EnterpriseContextState(busy=$busy,confirmed=$selectionConfirmed,redacted)"
 }
 
@@ -243,8 +250,11 @@ class EnterpriseContextFlow(
         // A list can warn of a restriction even if the following detail request loses connectivity.
         // Only an exact context read can remove it or supply the employee identity.
         val selected = mutable.value.selected
-        val restricted = page.contexts.singleOrNull { it.partition == selected?.partition &&
-            it.membershipId == selected.membershipId && !it.offersNewWork }
+        val listed = page.contexts.singleOrNull { it.partition == selected?.partition && it.membershipId == selected.membershipId }
+        if (listed != null && listed.dataMode != selected?.dataMode) {
+            failureLocked(EnterpriseAccessError.ACCESS_DENIED); return false
+        }
+        val restricted = listed?.takeUnless { it.offersNewWork }
         mutable.value = mutable.value.copy(contexts = page.contexts.toList(), catalogConfirmed = true,
             selected = if (restricted == null) selected else selected?.copy(status = restricted.status),
             companySeenInScan = mutable.value.companySeenInScan || page.contexts.isNotEmpty(),
@@ -266,7 +276,8 @@ class EnterpriseContextFlow(
                 is EnterpriseAccessResult.Err -> { failureLocked(result.error); return }
                 is EnterpriseAccessResult.Ok -> {
                     val value = result.value
-                    if (value.partition != expected.partition || value.membershipId != expected.membershipId) {
+                    if (value.partition != expected.partition || value.membershipId != expected.membershipId ||
+                        value.dataMode != expected.dataMode) {
                         failureLocked(EnterpriseAccessError.ACCESS_DENIED); return
                     }
                     value

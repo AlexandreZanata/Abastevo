@@ -175,6 +175,7 @@ class TripViewModel @Inject constructor(
      */
     fun startTracking(tripId: String, device: TrackingDevice, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation) {
+            if (state.value.context?.dataMode != com.anpfuel.domain.enterprise.EnterpriseDataMode.SYNTHETIC) return@action
             // EMP-GPS-010 (B-BR-EMP-547): with a connection the policy in force is read first, in the same gesture.
             flow.startTracking(tripId, device, renderedEpoch, generation, connected.value)
             val current = state.value

@@ -2,8 +2,8 @@
 <resources>
     <!-- EMP-IDN-017: existing-account invitation consent and server acknowledgements. -->
     <string name="enterprise_invitation_entry">Einem Unternehmen beitreten</string>
-    <string name="enterprise_invitation_entry_hint">Verwenden Sie eine Einladung mit Ihrem Abastevo-Konto.</string>
-    <string name="enterprise_invitation_title">Einladung des Unternehmens</string>
+    <string name="enterprise_invitation_entry_hint">Firmen ansehen, Einladung nutzen oder für den kostenlosen Pilotbetrieb anmelden.</string>
+    <string name="enterprise_invitation_title">Abastevo Empresas</string>
     <string name="enterprise_invitation_intro">Geben Sie den Code ein, den Ihnen die verantwortliche Person des Unternehmens gesendet hat.</string>
     <string name="enterprise_invitation_account_required">Melden Sie sich bei Ihrem persönlichen Abastevo-Konto an, um die Einladung anzusehen und darauf zu antworten.</string>
     <string name="enterprise_invitation_code_label">Einladungscode</string>
@@ -89,4 +89,14 @@
     <string name="enterprise_cost_trip_finished">Mit der Fahrt vom %1$s bis %2$s verknüpfen</string>
     <string name="enterprise_cost_trip_earlier">Beendete Fahrt auswählen</string>
     <string name="enterprise_cost_trip_requested">Verknüpfung mit der Fahrt angefordert</string>
+    <string name="enterprise_pilot_notice">Kostenloser Pilotbetrieb. Nur interne Kennungen verwenden. Keine persönlichen Dokumente, Fotos, sensiblen Daten oder Standorte von Beschäftigten eingeben.</string>
+    <string name="enterprise_pilot_apply_title">Sie verwalten einen Fuhrpark?</string>
+    <string name="enterprise_pilot_apply_body">Organisieren Sie Fahrzeuge, Fahrten und Ausgaben im Team. Beantragen Sie den Zugang auf der Website. Die Verwaltung prüft jede Anfrage.</string>
+    <string name="enterprise_pilot_apply">Kostenlosen Pilotzugang beantragen</string>
+    <string name="enterprise_panel_title">Firmenübersicht</string>
+    <string name="enterprise_panel_team">Melden Sie sich auf der Website an, um Team und Einladungen zu verwalten.</string>
+    <string name="enterprise_panel_fleet">Melden Sie sich auf der Website an, um Fahrzeuge und Aufträge zu organisieren.</string>
+    <string name="enterprise_panel_review">Melden Sie sich auf der Website an, um die Einträge der Firma zu prüfen.</string>
+    <string name="enterprise_panel_open">Übersicht im Browser öffnen</string>
+    <string name="enterprise_panel_failed">Browser konnte nicht geöffnet werden. Besuchen Sie %1$s</string>
 </resources>

@@ -7,4 +7,5 @@
     <string name="auth_error_mail_delivery">We couldn’t send a code. Please try again later.</string>
     <string name="auth_error_code_cooldown">Wait a moment before requesting another code.</string>
     <string name="auth_google_proof_unavailable">To confirm your identity, use a version of the app with Google sign-in available.</string>
+    <string name="auth_error_revendas_renewal">Your account is still active. In the Abastevo Revendas store area, go to Manage subscription and choose Cancel subscription. Once cancellation is scheduled, try deleting your account again.</string>
 </resources>

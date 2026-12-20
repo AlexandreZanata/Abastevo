@@ -41,7 +41,7 @@ class EnterpriseTrackingPolicyHttpGateway(private val client: CompanyAccessClien
             is EnterpriseAccessResult.Ok -> try {
                 val root = result.value
                 require(root.keys().asSequence().toSet() == setOf("revision", "policy", "notice_version", "notice_in_force_at", "data_mode") &&
-                    root.strictString("data_mode") == "SYNTHETIC")
+                    root.strictString("data_mode") == context.dataMode.name)
                 val revision = root.get("revision").let { require(it is Int || it is Long); (it as Number).toLong() }
                 val policy = TrackingPolicy.parse(root.strictString("policy"))
                 val notice = if (root.isNull("notice_version")) null else root.strictString("notice_version")

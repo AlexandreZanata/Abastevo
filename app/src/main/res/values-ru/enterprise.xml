@@ -2,8 +2,8 @@
 <resources>
     <!-- EMP-IDN-017: existing-account invitation consent and server acknowledgements. -->
     <string name="enterprise_invitation_entry">Присоединиться к организации</string>
-    <string name="enterprise_invitation_entry_hint">Используйте приглашение в своём аккаунте Abastevo.</string>
-    <string name="enterprise_invitation_title">Приглашение организации</string>
+    <string name="enterprise_invitation_entry_hint">Список компаний, приглашения и заявка на бесплатный пилот.</string>
+    <string name="enterprise_invitation_title">Abastevo Empresas</string>
     <string name="enterprise_invitation_intro">Введите код, который вам отправил ответственный сотрудник организации.</string>
     <string name="enterprise_invitation_account_required">Войдите в личный аккаунт Abastevo, чтобы просмотреть приглашение и ответить на него.</string>
     <string name="enterprise_invitation_code_label">Код приглашения</string>
@@ -89,4 +89,14 @@
     <string name="enterprise_cost_trip_finished">Связать с поездкой с %1$s по %2$s</string>
     <string name="enterprise_cost_trip_earlier">Выбрать завершённую поездку</string>
     <string name="enterprise_cost_trip_requested">Запрошена привязка к поездке</string>
+    <string name="enterprise_pilot_notice">Бесплатный пилот. Используйте только внутренние обозначения. Не добавляйте личные документы, фото, конфиденциальные данные и местоположение сотрудников.</string>
+    <string name="enterprise_pilot_apply_title">Управляете автопарком?</string>
+    <string name="enterprise_pilot_apply_body">Ведите учёт транспорта, поездок и расходов вместе с командой. Подайте заявку на сайте. Её рассмотрит администратор.</string>
+    <string name="enterprise_pilot_apply">Подать заявку на бесплатный пилот</string>
+    <string name="enterprise_panel_title">Панель компании</string>
+    <string name="enterprise_panel_team">Войдите на сайт для управления командой и приглашениями.</string>
+    <string name="enterprise_panel_fleet">Войдите на сайт для управления транспортом и заданиями.</string>
+    <string name="enterprise_panel_review">Войдите на сайт для проверки записей компании.</string>
+    <string name="enterprise_panel_open">Открыть панель в браузере</string>
+    <string name="enterprise_panel_failed">Не удалось открыть браузер. Перейдите на %1$s</string>
 </resources>

@@ -26,6 +26,7 @@ import androidx.core.location.LocationCompat
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
+import com.anpfuel.app.BuildConfig
 import com.anpfuel.app.R
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueAccountLease
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueSource
@@ -153,6 +154,9 @@ object OrganizationTrackingNotifications {
     }
 }
 
+private val collectionAllowed: Boolean
+    get() = !BuildConfig.PLAY_STORE_BUILD && BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED
+
 class OrganizationTrackingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var collector: TrackingCollector? = null
@@ -167,7 +171,7 @@ class OrganizationTrackingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> begin(intent)
+            ACTION_START -> if (collectionAllowed) begin(intent) else shutdown()
             ACTION_STOP -> scope.launch { collector?.stopByDriver(); shutdown() }
             ACTION_RELEASE -> scope.launch { collector?.release(); shutdown() }
             else -> if (collector?.runningSessionId == null) shutdown()
@@ -320,6 +324,7 @@ interface TrackingServiceLauncher {
 
 class AndroidTrackingServiceLauncher(private val context: Context, private val runtime: TrackingRuntime) : TrackingServiceLauncher {
     override fun launch(partition: EnterprisePartition, sessionId: String, organizationName: String) {
+        if (!collectionAllowed) return
         runtime.gate.arm(partition, sessionId)
         runCatching { ContextCompat.startForegroundService(context, OrganizationTrackingService.startIntent(context, partition, sessionId, organizationName)) }
     }

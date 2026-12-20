@@ -2,8 +2,8 @@
 <resources>
     <!-- EMP-IDN-017: existing-account invitation consent and server acknowledgements. -->
     <string name="enterprise_invitation_entry">企業に参加</string>
-    <string name="enterprise_invitation_entry_hint">Abastevoアカウントで招待を利用します。</string>
-    <string name="enterprise_invitation_title">企業からの招待</string>
+    <string name="enterprise_invitation_entry_hint">所属企業の確認、招待の利用、無料パイロットへの申し込みができます。</string>
+    <string name="enterprise_invitation_title">Abastevo Empresas</string>
     <string name="enterprise_invitation_intro">企業の担当者から受け取ったコードを入力してください。</string>
     <string name="enterprise_invitation_account_required">招待を確認して回答するには、個人のAbastevoアカウントにログインしてください。</string>
     <string name="enterprise_invitation_code_label">招待コード</string>
@@ -89,4 +89,14 @@
     <string name="enterprise_cost_trip_finished">%1$s から %2$s までの運行に紐付ける</string>
     <string name="enterprise_cost_trip_earlier">終了した運行を選ぶ</string>
     <string name="enterprise_cost_trip_requested">運行への紐付けを申請しました</string>
+    <string name="enterprise_pilot_notice">無料パイロットです。社内の識別子のみを使用し、個人の書類、写真、機密情報、従業員の位置情報は入力しないでください。</string>
+    <string name="enterprise_pilot_apply_title">車両を管理していますか？</string>
+    <string name="enterprise_pilot_apply_body">チームで車両、運行、経費を管理できます。サイトから申請すると管理者が審査します。</string>
+    <string name="enterprise_pilot_apply">無料パイロットに申し込む</string>
+    <string name="enterprise_panel_title">企業の管理画面</string>
+    <string name="enterprise_panel_team">サイトにログインしてチームと招待を管理します。</string>
+    <string name="enterprise_panel_fleet">サイトにログインして車両と任務を管理します。</string>
+    <string name="enterprise_panel_review">サイトにログインして企業の記録を確認します。</string>
+    <string name="enterprise_panel_open">ブラウザで管理画面を開く</string>
+    <string name="enterprise_panel_failed">ブラウザを開けません。%1$s にアクセスしてください。</string>
 </resources>

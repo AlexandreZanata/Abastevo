@@ -17,7 +17,7 @@ in [UI_CONTAINER_GUIDELINES](ui-containers.md).
 | --- | --- |
 | Foundation colors | `ui/theme/Color.kt` (`EnergiaLightTokens`, `EnergiaDarkTokens`) |
 | Accent | `ui/theme/Color.kt` (`AbastevoAccent`) |
-| Business navy | `ui/theme/AbastevoBusinessColors.kt` (`AbastevoBusiness`) |
+| Business surfaces | `ui/theme/AbastevoBusinessColors.kt` (`AbastevoBusiness`) |
 | Chrome (header, bars, hero) | `ui/theme/Color.kt` (`AbastevoChrome`), `ui/theme/AbastevoChromeColors.kt` |
 | Filled action colors | `ui/theme/AbastevoActionColors.kt` |
 | Bottom bar colors | `ui/theme/AbastevoNavColors.kt` (derived from the chrome) |
@@ -78,12 +78,11 @@ The accent marks text actions (`TextButton`, always inside a light outline),
 the location pin and community elements. It is never the
 fill of a primary button and never the color of a price.
 
-Business (`AbastevoBusiness`, `ui/theme/AbastevoBusinessColors.kt`): the
-brand navy of the logo and the landing ink, `#0B1849` (light) and a lifted
-`#213380` (dark), with white text, a muted `#D3DAF0` body and a light filled
-action. It is reserved for surfaces that address station owners and
-companies, such as the station page's "Do you manage this station?" card. It
-is never a screen, chrome or price color.
+Business (`AbastevoBusiness`, `ui/theme/AbastevoBusinessColors.kt`) uses
+the black chrome in light mode and the elevated graphite surface in dark
+mode. It borrows the chrome text, muted and inverted action colors.
+Reserve it for one business call to action, such as the station owner card
+or the company panel. Use a fixed public URL for the browser handoff.
 
 Other fixed meanings:
 
@@ -144,11 +143,10 @@ outlines and indicators.
   line and a full-width filled action ("Use my location" or "Open settings")
   sits above the search. "Choose city" is a compact outlined button.
   Selection is never a tinted (green) fill.
-- **Business card** (station page, "Do you manage this station?"): navy
-  `large` card with no outline, a light round badge with the business icon,
-  white bold title, muted white body and a light filled full-width action
-  with navy text. Community and owner messages never use the green accent
-  container as a card fill.
+- **Business card** uses a white title, muted body text and a light full-width
+  action with dark text. Keep the station owner card's round badge and large
+  shape. Use the standard outlined container and browser icon for the company
+  panel handoff.
 - **Onboarding intro** (first run, `ui/onboarding/OnboardingScreen.kt`):
   the first page reuses the local station photo and brand mark. Its filled
   button starts the weekly ANP and city flow directly, and the outlined

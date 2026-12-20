@@ -4,7 +4,7 @@ import { money, product, PRODUCTS, quantity } from './format.js';
 import { FILL, PAYER, PAYMENT } from './fuelreviews.js';
 import { HELD, resolution, undecided } from './heldreadings.js';
 import { formatMeter, KINDS } from './meters.js';
-import { isUuid, record } from './model.js';
+import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 
@@ -74,7 +74,7 @@ export class HeldCosts extends CompanyPanel<State> {
   }
   async #read(base: string, signal: AbortSignal, queue: Queue, filter: string, cursor = ''): Promise<Partial<State>> {
     const raw = await this.api.privatePost(base + QUEUES[queue].route + 'list', { limit: 20, ...(filter && { state: filter }), ...(cursor && { cursor }) }, signal);
-    check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.items) && raw.items.length <= 20 && typeof raw.next_cursor === 'string' &&
+    check(isDataMode(raw.data_mode) && Array.isArray(raw.items) && raw.items.length <= 20 && typeof raw.next_cursor === 'string' &&
       raw.next_cursor.length <= 2048 && (!raw.next_cursor || raw.next_cursor !== cursor));
     const rows = [...(cursor ? this.state.items : []), ...raw.items.map(v => parseHeldCost(v, queue))];
     check(new Set(rows.map(v => v.id)).size === rows.length && (!filter || rows.every(v => v.state === filter)));
@@ -104,7 +104,7 @@ export class HeldCosts extends CompanyPanel<State> {
     const body = { schema_version: 1, operation_id: crypto.randomUUID(), revision: 1, decision, reason };
     await this.run(async (base, signal, received) => {
       const ack = await this.api.privatePost(base + QUEUES[queue].route + item.id + '/resolve', body, signal), answer = resolution(ack.resolution, item);
-      check(ack.data_mode === 'SYNTHETIC' && typeof ack.replayed === 'boolean' && answer.id === body.operation_id && answer.reason === reason &&
+      check(isDataMode(ack.data_mode) && typeof ack.replayed === 'boolean' && answer.id === body.operation_id && answer.reason === reason &&
         answer.outcome === (decision === 'ACCEPT' ? 'ACCEPTED' : 'REFUSED'));
       received(); check(!signal.aborted);
       return { ...await this.#read(base, signal, queue, filter), message: decision === 'ACCEPT' ?

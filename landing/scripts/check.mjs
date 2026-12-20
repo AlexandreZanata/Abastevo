@@ -328,6 +328,9 @@ export function checkDist(options = {}) {
         errors.push(`${rel} links to a missing home anchor ${resourcePath}#${hash}`);
       }
       if (isPortalRoute(resourcePath, localeRegistry.locales)) continue;
+      // The release stages business-web after this check. Only its public entry
+      // point is linked. Keep checking assets and every deeper route.
+      if (match[0] === 'href="/empresas/"') continue;
       let diskTarget;
       if (resourcePath === '/') {
         diskTarget = path.join(distDir, 'index.html');

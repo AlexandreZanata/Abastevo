@@ -16,10 +16,18 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
   controller.created = () => { el<HTMLFormElement>('employee-create-form').reset(); };
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, value: string): HTMLElementTagNameMap[K] { const node = doc.createElement(tag); node.textContent = value; return node; }
   function button(value: string, action: () => void): HTMLButtonElement { const node = element('button', value); node.type = 'button'; node.className = 'button-quiet'; node.addEventListener('click', action); return node; }
-  function profile(): EmployeeProfile { return { display_name: el<HTMLInputElement>('employee-name').value.trim(), registration_number: el<HTMLInputElement>('employee-registration').value.trim(), work_email: el<HTMLInputElement>('employee-email').value.trim(), work_phone: el<HTMLInputElement>('employee-phone').value.trim(), job_title: el<HTMLInputElement>('employee-job').value.trim(), home_unit_id: '' }; }
+  const pilot = () => controller.state.authority?.organization.dataMode === 'PILOT';
+  function profile(): EmployeeProfile { return { display_name: el<HTMLInputElement>('employee-name').value.trim(), registration_number: el<HTMLInputElement>('employee-registration').value.trim(), work_email: pilot() ? '' : el<HTMLInputElement>('employee-email').value.trim(), work_phone: pilot() ? '' : el<HTMLInputElement>('employee-phone').value.trim(), job_title: el<HTMLInputElement>('employee-job').value.trim(), home_unit_id: '' }; }
   function employeeLabel(v: { displayName: string; registrationNumber: string; state: string; accessState: string }): string { return `${v.displayName || 'Cadastro sem perfil'} · Matrícula: ${v.registrationNumber || 'não informada'} · Cadastro: ${STATES[v.state] ?? v.state} · Acesso: ${ACCESS[v.accessState] ?? 'Não confirmado'}`; }
   function render(state: AccessState): void {
     const root = el('employee-access');
+    const limited = state.authority?.organization.dataMode === 'PILOT';
+    for (const id of ['employee-email','employee-phone']) {
+      const input = el<HTMLInputElement>(id);
+      input.parentElement!.hidden = limited;
+      if (limited) input.value = '';
+    }
+    doc.querySelector('label[for="employee-name"]')!.textContent = limited ? 'Identificador interno do funcionário' : 'Nome do funcionário';
     root.hidden = state.phase === 'closed';
     const busy = state.phase === 'loading';
     root.setAttribute('aria-busy', String(busy));
@@ -36,14 +44,17 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
     el('employees-next').hidden = state.nextCursor === '';
     el<HTMLSelectElement>('employee-state').value = state.filter;
     const duplicates = el('employee-duplicates'); duplicates.replaceChildren();
-    for (const v of state.duplicates) duplicates.append(element('li', `${employeeLabel(v)} · E-mail: ${v.workEmail || 'não informado'} · Telefone: ${v.workPhone || 'não informado'}`));
+    for (const v of state.duplicates) duplicates.append(element('li', limited ? employeeLabel(v) : `${employeeLabel(v)} · E-mail: ${v.workEmail || 'não informado'} · Telefone: ${v.workPhone || 'não informado'}`));
     el('employee-duplicate-confirm').closest('label')?.toggleAttribute('hidden', state.duplicates.length === 0);
     const detail = state.employee; el('employee-detail').hidden = detail === null;
     const fields = el('employee-fields'); fields.replaceChildren();
     if (detail) {
       el('employee-detail-name').textContent = detail.displayName || 'Cadastro sem perfil';
       // Feminine field names take the feminine "not informed" copy.
-      for (const [name, value, missing] of [['Situação do cadastro', STATES[detail.state] ?? detail.state, 'Não informada'], ['Situação do acesso', ACCESS[detail.accessState] ?? 'Não confirmado', 'Não informada'], ['Matrícula', detail.registrationNumber, 'Não informada'], ['Cargo', detail.jobTitle, 'Não informado'], ['E-mail profissional', detail.workEmail, 'Não informado'], ['Telefone profissional', detail.workPhone, 'Não informado'], ['Unidade', detail.homeUnitId ? 'Unidade vinculada' : '', 'Não informada']]) fields.append(element('dt', name), element('dd', value || missing));
+      for (const [name, value, missing] of [['Situação do cadastro', STATES[detail.state] ?? detail.state, 'Não informada'], ['Situação do acesso', ACCESS[detail.accessState] ?? 'Não confirmado', 'Não informada'], ['Matrícula', detail.registrationNumber, 'Não informada'], ['Cargo', detail.jobTitle, 'Não informado'], ['E-mail profissional', detail.workEmail, 'Não informado'], ['Telefone profissional', detail.workPhone, 'Não informado'], ['Unidade', detail.homeUnitId ? 'Unidade vinculada' : '', 'Não informada']]) {
+        if (limited && (name === 'E-mail profissional' || name === 'Telefone profissional')) continue;
+        fields.append(element('dt', name), element('dd', value || missing));
+      }
       if (detail.id !== lastEmployee && !busy) el('employee-detail-name').focus({ preventScroll: true });
       lastEmployee = detail.id;
     }

@@ -126,7 +126,7 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 	if err != nil {
 		return err
 	}
-	if !root.HasSnapshot || !root.State.Valid || !root.SyntheticSetup {
+	if !root.HasSnapshot || !root.State.Valid || !root.AcceptedSetup {
 		return app.ErrUnavailable
 	}
 	switch d.State(root.State.String) {
@@ -461,7 +461,7 @@ func (g *OffboardingAuthority) CheckOffboardingTx(ctx context.Context, tx pgx.Tx
 	if e != nil {
 		return e
 	}
-	if !root.HasSnapshot || !root.State.Valid || !root.SyntheticSetup {
+	if !root.HasSnapshot || !root.State.Valid || !root.AcceptedSetup {
 		return members.ErrRegisterUnavailable
 	}
 	// A wait on root must not prolong fresh proof.

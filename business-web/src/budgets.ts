@@ -3,7 +3,7 @@ import { EmployeeAccessApi } from './employees.js';
 import { CATEGORIES, cents } from './expensereviews.js';
 import { FleetApi } from './fleet.js';
 import { MissionBoardApi } from './missions.js';
-import { isUuid, record } from './model.js';
+import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, day, known } from './reviewqueue.js';
 
@@ -43,7 +43,7 @@ export class Budgets extends CompanyPanel<State> {
   get dimensions() { return (Object.keys(DIMENSION) as Dimension[]).filter(d => this.has(hints[d])); }
   async #read(base: string, signal: AbortSignal, cursor = '') {
     const raw = await this.api.privatePost(base + ROOT + 'list', { limit: 20, ...(cursor && { cursor }) }, signal);
-    check(raw.data_mode === 'SYNTHETIC' && Array.isArray(raw.lines) && raw.lines.length <= 20 &&
+    check(isDataMode(raw.data_mode) && Array.isArray(raw.lines) && raw.lines.length <= 20 &&
       typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 8192 && (!raw.next_cursor || raw.next_cursor !== cursor && raw.lines.length > 0));
     const lines = [...(cursor ? this.state.lines : []), ...raw.lines.map(readLine)];
     check(new Set(lines.map(item => item.id)).size === lines.length);
@@ -98,7 +98,7 @@ export class Budgets extends CompanyPanel<State> {
       ...(v.target && { target_id: v.target }), ...(v.category && { category: v.category }), limit_centavos: limit };
     await this.run(async (base, signal, received) => {
       const ack = await this.api.privatePost(base + ROOT + 'create', body, signal);
-      check(ack.data_mode === 'SYNTHETIC' && ack.line_id === operation && typeof ack.replayed === 'boolean');
+      check(isDataMode(ack.data_mode) && ack.line_id === operation && typeof ack.replayed === 'boolean');
       received(); check(!signal.aborted);
       const page = await this.#read(base, signal);
       const present = page.lines.some(item => item.id === operation);

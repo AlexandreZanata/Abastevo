@@ -2,8 +2,8 @@
 <resources>
     <!-- EMP-IDN-017: existing-account invitation consent and server acknowledgements. -->
     <string name="enterprise_invitation_entry">Entrar en una empresa</string>
-    <string name="enterprise_invitation_entry_hint">Usa una invitación en tu cuenta de Abastevo.</string>
-    <string name="enterprise_invitation_title">Invitación de la empresa</string>
+    <string name="enterprise_invitation_entry_hint">Consulta tus empresas, usa una invitación o solicita el piloto gratuito.</string>
+    <string name="enterprise_invitation_title">Abastevo Empresas</string>
     <string name="enterprise_invitation_intro">Introduce el código que te envió el responsable de la empresa.</string>
     <string name="enterprise_invitation_account_required">Inicia sesión en tu cuenta personal de Abastevo para consultar y responder a la invitación.</string>
     <string name="enterprise_invitation_code_label">Código de invitación</string>
@@ -89,4 +89,14 @@
     <string name="enterprise_cost_trip_finished">Vincular al viaje del %1$s al %2$s</string>
     <string name="enterprise_cost_trip_earlier">Elegir un viaje finalizado</string>
     <string name="enterprise_cost_trip_requested">Vinculación al viaje solicitada</string>
+    <string name="enterprise_pilot_notice">Piloto gratuito. Usa solo referencias internas. Omite documentos personales, fotos, datos sensibles y la ubicación del personal.</string>
+    <string name="enterprise_pilot_apply_title">¿Gestionas una flota?</string>
+    <string name="enterprise_pilot_apply_body">Organiza vehículos, viajes y gastos con tu equipo. Envía tu solicitud en la web para que la revise un administrador.</string>
+    <string name="enterprise_pilot_apply">Solicitar el piloto gratuito</string>
+    <string name="enterprise_panel_title">Panel de la empresa</string>
+    <string name="enterprise_panel_team">Inicia sesión en la web para gestionar el equipo y las invitaciones.</string>
+    <string name="enterprise_panel_fleet">Inicia sesión en la web para organizar vehículos y misiones.</string>
+    <string name="enterprise_panel_review">Inicia sesión en la web para revisar los registros de la empresa.</string>
+    <string name="enterprise_panel_open">Abrir el panel en el navegador</string>
+    <string name="enterprise_panel_failed">No se pudo abrir el navegador. Visita %1$s</string>
 </resources>

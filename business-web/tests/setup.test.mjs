@@ -109,3 +109,27 @@ test('unchanged background source checks preserve render count local errors and 
  const f=fixture();await f.controller.open(account,org);let seen=f.states.length;await f.controller.revalidate();assert.equal(f.states.length,seen);
  await f.controller.save(values(),'');const message=f.controller.state.message;seen=f.states.length;await f.controller.revalidate();assert.equal(f.states.length,seen);assert.equal(f.controller.state.message,message);
 });
+
+test('New requests require the exact free pilot consent and reject cross-mode settings and invalid digests',async()=>{
+ const f=fixture(), bodies=[];
+ f.source.create=async(_,body)=>{bodies.push(body);throw new ApiError('unavailable');};
+ await f.controller.open(account);
+ await f.controller.create({...draft(),acceptedTerms:false});
+ assert.equal(bodies.length,0);
+ await f.controller.create(draft());
+ const expected={version:'enterprise-free-pilot-v1',digest:'0597f572941e5079298a99bcf170329a67a51335c4194679e1612ace6254fe78'};
+ assert.deepEqual(bodies[0].terms,{...expected,accepted:true});
+ const raw=wire();raw.data_mode='PILOT';raw.setup.terms={...expected,kind:'PILOT',recorded:true};
+ const api=new OrganizationSetupApi({async privatePost(){return raw;}});
+ const read=()=>api.read(account,org,new AbortController().signal);
+ assert.equal((await read()).setup.terms.kind,'PILOT');
+ raw.data_mode='SYNTHETIC';await assert.rejects(read);
+ raw.data_mode='PILOT';raw.setup.terms.digest=SYNTHETIC_TERMS.digest;await assert.rejects(read);
+ raw.data_mode='REAL';await assert.rejects(read);
+});
+
+test('Free pilot consent is the exact UTF-8 disclosure for the registered terms digest',async()=>{
+ const {PILOT_CONSENT,PILOT_TERMS}=await load('setup');
+ const {createHash}=await import('node:crypto');
+ assert.equal(createHash('sha256').update(PILOT_CONSENT,'utf8').digest('hex'),PILOT_TERMS.digest);
+});

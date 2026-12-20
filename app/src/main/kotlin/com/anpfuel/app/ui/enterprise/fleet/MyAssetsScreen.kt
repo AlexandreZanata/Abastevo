@@ -1,5 +1,8 @@
 package com.anpfuel.app.ui.enterprise.fleet
 
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.Icons
+import com.anpfuel.app.ui.enterprise.EnterpriseShortcut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.anpfuel.app.ui.designsystem.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -271,14 +274,11 @@ fun EnterpriseAssetPicker(
 /** Home entry card for "Meus ativos"; it opens the protected list, never a server read by itself. */
 @Composable
 internal fun MyAssetsHomeCard(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    AssetCard(modifier.testTag("enterprise-assets-home")) {
-        Text(stringResource(R.string.enterprise_assets_title), style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.enterprise_assets_home_copy))
-        Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("enterprise-assets-open")) {
-            Text(stringResource(R.string.enterprise_assets_open))
-        }
-    }
+    EnterpriseShortcut(
+        label = R.string.enterprise_assets_open, icon = Icons.Default.DirectionsCar,
+        actionTag = "enterprise-assets-open", onOpen = onOpen,
+        modifier = modifier.testTag("enterprise-assets-home"),
+    )
 }
 
 @Composable

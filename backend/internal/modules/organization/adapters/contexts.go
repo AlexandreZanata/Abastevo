@@ -109,7 +109,7 @@ func (s *AccountContextStore) current(ctx context.Context, tx pgx.Tx, actor app.
 	if e != nil {
 		return empty, e
 	}
-	if !root.HasSnapshot || !root.State.Valid || !root.SyntheticSetup {
+	if !root.HasSnapshot || !root.State.Valid || !root.AcceptedSetup {
 		return empty, app.ErrNotFound
 	}
 	// BR-ORG-030/033: suspended and archived organizations stay readable for
@@ -178,7 +178,7 @@ func (s *AccountContextStore) current(ctx context.Context, tx pgx.Tx, actor app.
 	if meta.State != root.State.String {
 		return empty, app.ErrUnavailable
 	}
-	result := app.AccountContextView{Organization: app.AccountContext{ID: scope.OrgID().String(), Name: meta.DisplayName, MembershipID: member, State: meta.State, SuspensionReason: meta.SuspensionReason}, EmployeeID: m.EmployeeID, Permissions: []permissions.Permission{}, InvitationGrants: []permissions.ContextGrant{}}
+	result := app.AccountContextView{Organization: app.AccountContext{DataMode: dataMode(root.Pilot), ID: scope.OrgID().String(), Name: meta.DisplayName, MembershipID: member, State: meta.State, SuspensionReason: meta.SuspensionReason}, EmployeeID: m.EmployeeID, Permissions: []permissions.Permission{}, InvitationGrants: []permissions.ContextGrant{}}
 	if !details {
 		if _, e := contextProof(ctx, tx, actor); e != nil {
 			return empty, e
@@ -320,4 +320,18 @@ func (s *AccountContextStore) ReadAccountContext(ctx context.Context, actor app.
 		return app.AccountContextView{}, contextError(e)
 	}
 	return result, nil
+}
+
+// PilotLookup reads only the immutable declaration within the current RLS scope.
+// It conveys no permission or capability. Authentication still belongs to each endpoint.
+func PilotLookup(pool *pgxpool.Pool) func(context.Context, kernel.OrgScope) (bool, error) {
+	return func(ctx context.Context, scope kernel.OrgScope) (bool, error) {
+		var pilot bool
+		err := database.WithOrgTx(ctx, pool, scope, func(tx pgx.Tx) error {
+			var err error
+			pilot, err = q.New(tx).IsPilot(ctx, scope.OrgID().String())
+			return err
+		})
+		return pilot, err
+	}
 }

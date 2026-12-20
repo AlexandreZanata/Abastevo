@@ -1,5 +1,8 @@
 package com.anpfuel.app.ui.enterprise.trip
 
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.Icons
+import com.anpfuel.app.ui.enterprise.EnterpriseShortcut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,12 +14,12 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import com.anpfuel.app.ui.designsystem.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -683,11 +686,11 @@ internal fun CancelButton(onCancel: () -> Unit) {
 /** Home entry card; it opens the protected trip book, never a server read by itself. */
 @Composable
 internal fun TripsHomeCard(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    TripCard(modifier.testTag("enterprise-trips-home")) {
-        Text(stringResource(R.string.enterprise_trips_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.enterprise_trips_home_copy))
-        Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("enterprise-trips-open")) { Text(stringResource(R.string.enterprise_trips_open)) }
-    }
+    EnterpriseShortcut(
+        label = R.string.enterprise_trips_open, icon = Icons.Default.Route,
+        actionTag = "enterprise-trips-open", onOpen = onOpen,
+        modifier = modifier.testTag("enterprise-trips-home"), primary = true,
+    )
 }
 
 private fun closingRecordText(state: ClosingRecordState): Int = when (state) {

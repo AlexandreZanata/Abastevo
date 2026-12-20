@@ -1,4 +1,4 @@
-import { type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { ROLES } from './company.js';
 import { EmployeeAccessApi } from './employees.js';
@@ -37,7 +37,7 @@ function initial(): State {
 const reason = (s: unknown): s is string => validReason(s) && !/\p{Cf}/u.test(s);
 function assignment(raw: unknown, org: string, member: string): Assignment {
   const v = record(raw);
-  check(v.data_mode === 'SYNTHETIC' && isUuid(v.id) && isUuid(v.membership_id) && (!member || member === v.membership_id) &&
+  check(isDataMode(v.data_mode) && isUuid(v.id) && isUuid(v.membership_id) && (!member || member === v.membership_id) &&
     known(ROLES, v.role) && known(SCOPES, v.scope_type) && isUuid(v.scope_target) && instant(v.valid_from) && isUuid(v.assigned_by) &&
     reason(v.reason) && positive(v.revision) && (v.ended_at === undefined ? v.revision === 1 : instant(v.ended_at) && v.revision > 1) &&
     (v.valid_to === undefined || instant(v.valid_to) && Date.parse(v.valid_to) > Date.parse(v.valid_from)));
@@ -48,7 +48,7 @@ function assignment(raw: unknown, org: string, member: string): Assignment {
     from: v.valid_from, ended: typeof v.ended_at === 'string' ? v.ended_at : '', until: v.valid_to ?? '', reason: v.reason };
 }
 function membership(v: Json, id: string): Member {
-  check(v.data_mode === 'SYNTHETIC' && v.membership_id === id && isUuid(v.employee_id) && positive(v.revision) &&
+  check(isDataMode(v.data_mode) && v.membership_id === id && isUuid(v.employee_id) && positive(v.revision) &&
     known(STATES, v.state) && (v.access_model === 'EXISTING_ACCOUNT' || v.access_model === 'MANAGED') &&
     typeof v.suspension_origin === 'string' && typeof v.end_reason === 'string');
   const suspended = v.suspension_origin === 'MANAGER' || v.suspension_origin === 'EMPLOYEE_INACTIVE';
@@ -251,7 +251,7 @@ export class Roles {
     await this.#run(async (org, signal) => {
       const raw = await this.#post(org, command.path, body, signal);
       if (signal.aborted) return;
-      check(typeof raw.replayed === 'boolean' && raw.data_mode === 'SYNTHETIC');
+      check(typeof raw.replayed === 'boolean' && isDataMode(raw.data_mode));
       const ended = command.verify(raw, org, body);
       this.#writing = false;
       if (ended) {

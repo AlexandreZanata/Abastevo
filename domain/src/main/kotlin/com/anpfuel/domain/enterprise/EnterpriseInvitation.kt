@@ -33,6 +33,7 @@ class EnterpriseInvitationPreview(
     val confirmationRequired: Boolean,
     val consentDigest: String,
     val noticeVersion: String = EnterpriseInvitationContract.NOTICE_VERSION,
+    val dataMode: EnterpriseDataMode = EnterpriseDataMode.SYNTHETIC,
 ) {
     val grants: List<EnterpriseInvitationGrant> = grants.toList()
     init {
@@ -50,6 +51,7 @@ class EnterpriseInvitationAcknowledgement(
     val state: String,
     val membershipState: String,
     val replayed: Boolean,
+    val dataMode: EnterpriseDataMode = EnterpriseDataMode.SYNTHETIC,
 ) {
     init {
         listOf(organizationId, invitationId, membershipId).forEach(EnterprisePartition::requireId)

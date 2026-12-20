@@ -26,6 +26,7 @@ O abastevo é um projeto com código disponível sob licença de atribuição vi
 - Repositório no GitHub: https://github.com/AlexandreZanata/abastevo
 
 ## Guias, ferramentas e páginas do projeto
+- Comparador gratuito de gastos com combustível ou recarga e plano para lojas Abastevo Revendas: {{CANONICAL_ORIGIN}}/revendas/
 {{LLMS_CONTENT_LINKS}}
 
 ## Dados públicos (portal no mesmo domínio)

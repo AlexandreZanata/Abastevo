@@ -414,7 +414,8 @@ func (q *Queries) LockLegalAccount(ctx context.Context, accountID string) (LockL
 
 const lockLegalOrganization = `-- name: LockLegalOrganization :one
 SELECT state,has_snapshot,EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id
- AND c.kind='CREATED' AND c.terms_kind='SYNTHETIC' AND c.terms_version= $1::text AND c.terms_digest= $2::text) AS synthetic_setup
+ AND c.kind='CREATED' AND ((c.terms_kind='SYNTHETIC' AND c.terms_version= $1::text AND c.terms_digest= $2::text) OR c.terms_kind='PILOT')) AS accepted_setup,
+ EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id AND c.kind='CREATED' AND c.terms_kind='PILOT') AS pilot
 FROM organizations WHERE org_id=CAST($3::text AS uuid) FOR UPDATE
 `
 
@@ -425,15 +426,21 @@ type LockLegalOrganizationParams struct {
 }
 
 type LockLegalOrganizationRow struct {
-	State          pgtype.Text `json:"state"`
-	HasSnapshot    bool        `json:"has_snapshot"`
-	SyntheticSetup bool        `json:"synthetic_setup"`
+	State         pgtype.Text `json:"state"`
+	HasSnapshot   bool        `json:"has_snapshot"`
+	AcceptedSetup bool        `json:"accepted_setup"`
+	Pilot         bool        `json:"pilot"`
 }
 
 func (q *Queries) LockLegalOrganization(ctx context.Context, arg LockLegalOrganizationParams) (LockLegalOrganizationRow, error) {
 	row := q.db.QueryRow(ctx, lockLegalOrganization, arg.TermsVersion, arg.TermsDigest, arg.OrgID)
 	var i LockLegalOrganizationRow
-	err := row.Scan(&i.State, &i.HasSnapshot, &i.SyntheticSetup)
+	err := row.Scan(
+		&i.State,
+		&i.HasSnapshot,
+		&i.AcceptedSetup,
+		&i.Pilot,
+	)
 	return i, err
 }
 
@@ -503,7 +510,8 @@ func (q *Queries) ShareLegalAccount(ctx context.Context, accountID string) (Shar
 
 const shareLegalOrganization = `-- name: ShareLegalOrganization :one
 SELECT state,has_snapshot,EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id
- AND c.kind='CREATED' AND c.terms_kind='SYNTHETIC' AND c.terms_version= $1::text AND c.terms_digest= $2::text) AS synthetic_setup
+ AND c.kind='CREATED' AND ((c.terms_kind='SYNTHETIC' AND c.terms_version= $1::text AND c.terms_digest= $2::text) OR c.terms_kind='PILOT')) AS accepted_setup,
+ EXISTS(SELECT 1 FROM org_onboarding_commands c WHERE c.org_id=organizations.org_id AND c.kind='CREATED' AND c.terms_kind='PILOT') AS pilot
 FROM organizations WHERE org_id=CAST($3::text AS uuid) FOR SHARE
 `
 
@@ -514,14 +522,20 @@ type ShareLegalOrganizationParams struct {
 }
 
 type ShareLegalOrganizationRow struct {
-	State          pgtype.Text `json:"state"`
-	HasSnapshot    bool        `json:"has_snapshot"`
-	SyntheticSetup bool        `json:"synthetic_setup"`
+	State         pgtype.Text `json:"state"`
+	HasSnapshot   bool        `json:"has_snapshot"`
+	AcceptedSetup bool        `json:"accepted_setup"`
+	Pilot         bool        `json:"pilot"`
 }
 
 func (q *Queries) ShareLegalOrganization(ctx context.Context, arg ShareLegalOrganizationParams) (ShareLegalOrganizationRow, error) {
 	row := q.db.QueryRow(ctx, shareLegalOrganization, arg.TermsVersion, arg.TermsDigest, arg.OrgID)
 	var i ShareLegalOrganizationRow
-	err := row.Scan(&i.State, &i.HasSnapshot, &i.SyntheticSetup)
+	err := row.Scan(
+		&i.State,
+		&i.HasSnapshot,
+		&i.AcceptedSetup,
+		&i.Pilot,
+	)
 	return i, err
 }

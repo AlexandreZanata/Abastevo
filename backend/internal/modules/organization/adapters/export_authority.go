@@ -170,7 +170,7 @@ func (g *ExportAuthority) CheckRequesterTx(ctx context.Context, tx pgx.Tx, scope
 	if err != nil {
 		return unavailable(err)
 	}
-	if !root.HasSnapshot || !root.State.Valid || !root.SyntheticSetup || (d.State(root.State.String) != d.Active && d.State(root.State.String) != d.Archived) {
+	if !root.HasSnapshot || !root.State.Valid || !root.AcceptedSetup || (d.State(root.State.String) != d.Active && d.State(root.State.String) != d.Archived) {
 		return exports.ErrRightsLost
 	}
 	if d.State(root.State.String) == d.Archived {

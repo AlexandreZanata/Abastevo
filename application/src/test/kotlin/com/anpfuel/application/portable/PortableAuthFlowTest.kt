@@ -537,6 +537,25 @@ class PortableAuthFlowTest {
     }
 
     @Test
+    fun renewalConflictKeepsCredentialsAndAllowsAnExplicitRetryAfterCancellation() {
+        val store = FakeStore()
+        val keys = FakeKeys()
+        val api = FakeApi()
+        val flow = flow(store = store, keys = keys, api = api)
+        flow.loginWithKey("key-for-ana123")
+        val before = store.saved
+        api.verdict = "revendas_renewal"
+        assertEquals(AuthApiResult.Err("revendas_renewal"), flow.deleteAccount())
+        assertEquals(before, store.saved)
+        assertEquals("key-for-ana123", keys.saved?.accountKey)
+        assertTrue(flow.rehydrate() is AuthFlow.AuthState.Active)
+        api.verdict = null
+        assertEquals(AuthApiResult.Ok(Unit), flow.deleteAccount())
+        assertNull(store.saved)
+        assertNull(keys.saved)
+    }
+
+    @Test
     fun deletionOutagePreservesAccountAndRecoveryKey() {
         val store = FakeStore()
         val keys = FakeKeys()

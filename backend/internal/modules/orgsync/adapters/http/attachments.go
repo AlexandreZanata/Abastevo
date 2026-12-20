@@ -2,6 +2,7 @@ package http
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -43,6 +44,7 @@ const (
 )
 
 type AttachmentOptions struct {
+	Pilot    func(context.Context, kernel.OrgScope) (bool, error)
 	Enabled  bool
 	Origin   string
 	Accounts *account.Service
@@ -315,6 +317,17 @@ func (e attachmentEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	source := app.Source{Scope: scope, Origin: e.Origin, Actor: actor, MembershipID: state.MembershipID, EnrollmentID: state.ID}
+	if e.Pilot != nil {
+		pilot, err := e.Pilot(r.Context(), scope)
+		if err != nil {
+			orgapi.WriteError(w, r, orgapi.Unavailable)
+			return
+		}
+		if pilot {
+			orgapi.WriteError(w, r, orgapi.NotFound)
+			return
+		}
+	}
 	session, err := e.Sessions.OpenAttachment(r.Context(), source, app.AttachmentDeclaration{DeclarationID: in.DeclarationID, DocumentID: in.DocumentID, Kind: in.Kind,
 		SHA256: in.SHA256, MediaType: in.MediaType, Bytes: in.Bytes, LinkID: in.LinkID, TargetKind: in.TargetKind, TargetID: in.TargetID})
 	if err != nil {

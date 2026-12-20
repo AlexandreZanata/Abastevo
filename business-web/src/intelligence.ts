@@ -1,7 +1,7 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { stockTanks } from './stock.js';
 import { FleetApi } from './fleet.js';
-import { type Authority, isUuid, record } from './model.js';
+import { isDataMode, type Authority, isUuid, record } from './model.js';
 
 function intelErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
@@ -224,7 +224,7 @@ export class IntelligenceApi implements IntelligenceSource {
       dimension, include_pending: includePending, ...(dimensionId && {dimension_id: dimensionId}),
     }, signal);
     const ov = record(res.overview);
-    if (res.data_mode !== 'SYNTHETIC' || ov.dimension !== dimension || (ov.dimension_id ?? '') !== dimensionId || ov.include_pending !== includePending ||
+    if (!isDataMode(res.data_mode) || ov.dimension !== dimension || (ov.dimension_id ?? '') !== dimensionId || ov.include_pending !== includePending ||
         !Array.isArray(ov.values)) throw new ApiError('unavailable');
     const identifiers = new Set<string>();
     const count = (value: unknown): number => {

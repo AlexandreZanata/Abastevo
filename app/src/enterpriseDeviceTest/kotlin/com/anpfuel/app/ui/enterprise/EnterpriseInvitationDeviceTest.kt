@@ -91,8 +91,12 @@ class EnterpriseInvitationDeviceTest {
     @get:Rule(order = 1) val seed = object : TestWatcher() {
         override fun starting(description: Description) {
             hilt.inject()
-            val context = InstrumentationRegistry.getInstrumentation().targetContext
-            check(context.packageName == "com.anpfuel.app.enterprisevalidation") {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val context = instrumentation.targetContext
+            check(
+                context.packageName in setOf("com.anpfuel.app.enterprisevalidation", "com.abastevo.enterprisevalidation") &&
+                    instrumentation.context.packageName == "${context.packageName}.test"
+            ) {
                 "Enterprise device tests require the isolated validation package"
             }
             AppLocaleHolder.localeTag = "pt-BR"
@@ -163,6 +167,17 @@ class EnterpriseInvitationDeviceTest {
 
     private fun assertSecureWindow() = compose.runOnIdle {
         assertTrue(compose.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+    }
+
+    @Test
+    @EnterpriseGuestAccount
+    fun freePilotApplicationIsDiscoverableWithoutAccessToCompanyData() {
+        enter()
+        compose.onNodeWithTag("enterprise-pilot-apply").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("enterprise-invitation-preview").assertIsNotEnabled()
+        compose.onNodeWithTag("enterprise-invitation-check-access").assertDoesNotExist()
+        assertEquals(0, scenario.previews.get())
+        assertSecureWindow()
     }
 
     @Test

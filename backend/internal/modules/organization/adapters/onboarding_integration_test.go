@@ -105,13 +105,27 @@ func onboardingCommand(t *testing.T, operation string) d.Creation {
 	return v
 }
 func TestAtomicOrganizationCreationReplayAndSetup(t *testing.T) {
+	for _, mode := range []string{"SYNTHETIC", "PILOT"} {
+		t.Run(mode, func(t *testing.T) { checkSetup(t, mode) })
+	}
+}
+func checkSetup(t *testing.T, mode string) {
 	f, store, service, actor, flags := onboardingFixture(t)
 	operation, err := jobs.NewUUIDv4()
 	if err != nil {
 		t.Fatal(err)
 	}
 	command := onboardingCommand(t, operation)
+	if mode == "PILOT" {
+		command, err = d.NewCreation(d.CreationInput{OperationID: operation, Profile: command.Profile(), UnitName: command.UnitName(), Terms: d.TermsAcceptance{Version: d.PilotTermsVersion, Digest: d.PilotTermsDigest, Accepted: true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	result, replay, err := service.Create(t.Context(), actor, command)
+	if result.DataMode != mode {
+		t.Fatal("wrong setup mode", err)
+	}
 	if err != nil || replay || result.State != d.PendingSetup || result.Revision != 1 {
 		t.Fatal("creation failed", replay, err)
 	}
@@ -142,7 +156,7 @@ func TestAtomicOrganizationCreationReplayAndSetup(t *testing.T) {
 		t.Fatal(err)
 	}
 	active, replay, err := store.ActivateOrganization(t.Context(), scope, actor, result.MembershipID, activation, 1)
-	if err != nil || replay || active.State != d.Active || active.Revision != 2 {
+	if err != nil || replay || active.State != d.Active || active.DataMode != mode || active.Revision != 2 {
 		t.Fatal("activation failed", replay, err)
 	}
 	again, replay, err := store.ActivateOrganization(t.Context(), scope, actor, result.MembershipID, activation, 1)

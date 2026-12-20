@@ -69,7 +69,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   create.onsubmit = e => {
     e.preventDefault();
     if (!asset.value || !ask('Abrir ordem para ' + assetName(asset.value))) return;
-    void c.create(asset.value, { kind: kind.value, description: description.value, tolerance: tolerance.value, invoice: invoice.value }, browser.crypto.randomUUID());
+    void c.create(asset.value, { kind: kind.value, description: description.value, tolerance: tolerance.value, invoice: c.state.authority?.organization.dataMode === 'PILOT' ? 'no' : invoice.value }, browser.crypto.randomUUID());
   };
   createPlan.onsubmit = e => {
     e.preventDefault();
@@ -179,7 +179,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
         collect = () => ({ reason: reason.value });
       } else if (key === 'COMPLETE' || key === 'CLOSE') {
         const lines = key === 'COMPLETE' ? execution(extra) : () => ({});
-        const document = v.invoice ? null : input(extra, 'document', 'ID da nota fiscal que você já enviou à empresa', 'text', key === 'CLOSE' && !!v.required);
+        const document = v.invoice || c.state.authority?.organization.dataMode === 'PILOT' ? null : input(extra, 'document', 'ID da nota fiscal que você já enviou à empresa', 'text', key === 'CLOSE' && !!v.required);
         if (key === 'CLOSE') submit.textContent += ' de ' + money(v.paid);
         collect = () => ({ ...lines(), invoice: document?.value.trim() });
       } else if (key === 'START') make(extra, 'p', '', 'O início do serviço deixará o veículo indisponível até a liberação.');
@@ -195,6 +195,9 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   function draw(state: State) {
     for (const { key, control } of menu) control.hidden = !c.has(TABS[key]);
     fleet.hidden = !c.has('fleet.asset.read'); more.hidden = !state.cursor;
+    const pilot = state.authority?.organization.dataMode === 'PILOT';
+    invoice.parentElement!.hidden = pilot;
+    if (pilot) invoice.value = 'no';
     if (!state.authority || priorVehicles !== state.vehicles) {
       const selected = priorVehicles.every((v, i) => state.vehicles[i] === v) ? asset.value : '';
       if (!selected) resetForms();

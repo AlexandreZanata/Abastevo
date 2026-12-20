@@ -9,6 +9,27 @@ class EnterpriseContextTest {
     private fun summary(owner: String = a, organization: String = a, origin: String = "https://api.example.invalid") =
         EnterpriseContextSummary(EnterprisePartition.of(owner, origin, organization), b, "Synthetic company")
 
+    @Test fun `approved pilot is explicit and old selectors default to synthetic`() {
+        assertEquals(EnterpriseDataMode.SYNTHETIC, summary().dataMode)
+        assertEquals(EnterpriseDataMode.PILOT, EnterpriseDataMode.valueOf("PILOT"))
+        for (invalid in listOf("pilot", "PILOT ", "", "LIVE")) {
+            assertThrows(IllegalArgumentException::class.java) { EnterpriseDataMode.valueOf(invalid) }
+        }
+    }
+
+    @Test fun `only panel management hints offer a guide and never change field lifecycle`() {
+        assertNull(EnterprisePanelGuide.fromHints(emptySet()))
+        assertNull(EnterprisePanelGuide.fromHints(setOf("exp.expense.record", "idn.employee.read", "untrusted.manage")))
+        assertEquals(EnterprisePanelGuide.REVIEW, EnterprisePanelGuide.fromHints(setOf("trip.trip.review")))
+        assertEquals(EnterprisePanelGuide.FLEET, EnterprisePanelGuide.fromHints(setOf("trip.trip.review", "fleet.asset.manage")))
+        val manager = EnterprisePanelGuide.fromHints(setOf("idn.invitation.manage", "fleet.asset.manage"))
+        assertEquals(EnterprisePanelGuide.TEAM, manager)
+        val selected = summary().copy(panelGuide = manager)
+        assertEquals(summary().offersNewWork, selected.offersNewWork)
+        assertEquals(summary().offersFinish, selected.offersFinish)
+        assertFalse(selected.toString().contains("TEAM"))
+    }
+
     @Test fun `context metadata is typed redacted and never membership authority`() {
         val value = summary()
         assertEquals(a, value.partition.ownerAccount)

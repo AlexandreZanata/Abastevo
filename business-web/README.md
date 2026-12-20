@@ -11,6 +11,42 @@ backend's company plane (`/v1/org-access/*`, `/v1/orgs/{org_id}/*`), which
 decides all authority. It is not the admin panel (`admin-web/`) or a station
 portal.
 
+### Manager workspace
+
+Selecting a company is explicit. A directory shortcut must go through the
+same account, membership and context checks as the company picker. A saved
+setup offers a direct return to operations only after the server confirms
+both an active organization and the organization capability. Saving a
+registration does not admit a company to the pilot. A pending setup links
+to its checklist and keeps the operations panels closed. A saved application
+displays its organization UUID as a support reference only while awaiting
+approval. An administrator must never ask for an account key or invitation. A new request
+requires affirmative consent to the exact version and digest of the free
+pilot terms. A pending applicant uses synthetic data. An approved pilot
+uses internal team and fleet identifiers and excludes personal documents,
+photos, sensitive data, GPS and tracking. Legacy demonstration workspaces
+retain their synthetic terms. Validate every explicit data mode against
+the two allowed values. Never infer approval from the mode alone.
+
+The section finder filters only the headings of available panels in this
+workspace. It does not search records, save queries or trigger a network
+request. The sticky company header returns keyboard users to the section picker.
+A sign-out, switch or permission change removes the selection, search text,
+private suggestions, pending view work and any displayed invitation code.
+
+The optional operations summary reads one page each of invitations,
+vehicles and missions on demand. If authorized, it shows the number still
+open and up to three of those missions, ordered by start time with a stable
+ID tie-breaker. A paginated result describes only the pages received.
+Opening an item reloads the assignment board and checks the current record.
+It never changes the assignment or supersedes a pending command. Failure
+clears old values and allows retry. A successful empty read shows the
+next permitted step, not a fabricated deadline, approval or fleet size.
+
+Run `python3 -B tests/workspace.py` after building. This loopback-only
+browser check uses synthetic responses and complements the real API
+and database exercise in `tests/browser.py`.
+
 ### Cross-client mission check
 
 Build this app first. The opt-in Go test `TestMissionNativeSourceFixture`

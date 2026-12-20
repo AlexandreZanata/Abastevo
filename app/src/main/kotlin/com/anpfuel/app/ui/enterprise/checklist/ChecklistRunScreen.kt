@@ -1,5 +1,7 @@
 package com.anpfuel.app.ui.enterprise.checklist
 
+import androidx.compose.material.icons.filled.AssignmentTurnedIn
+import com.anpfuel.app.ui.enterprise.EnterpriseShortcut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,14 +16,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
+import com.anpfuel.app.ui.designsystem.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import com.anpfuel.app.ui.designsystem.TextButton
@@ -416,11 +418,11 @@ internal fun ChecklistHomePanel(
 /** Home entry card; it opens the protected book, never a server read by itself. */
 @Composable
 internal fun ChecklistsHomeCard(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    ChecklistCard(modifier.testTag("enterprise-checklists-home")) {
-        Text(stringResource(R.string.enterprise_checklists_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.enterprise_checklists_home_copy))
-        Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("enterprise-checklists-open")) { Text(stringResource(R.string.enterprise_checklists_open)) }
-    }
+    EnterpriseShortcut(
+        label = R.string.enterprise_checklists_open, icon = Icons.Default.AssignmentTurnedIn,
+        actionTag = "enterprise-checklists-open", onOpen = onOpen,
+        modifier = modifier.testTag("enterprise-checklists-home"),
+    )
 }
 
 @Composable

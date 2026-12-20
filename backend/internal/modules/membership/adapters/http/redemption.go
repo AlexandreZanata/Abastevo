@@ -181,6 +181,9 @@ func (e personalInvitationEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Req
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if result.Pilot {
+			orgapi.ProjectPilot(value)
+		}
 		_ = json.NewEncoder(w).Encode(value)
 	})).ServeHTTP(w, r)
 }

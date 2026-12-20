@@ -32,3 +32,23 @@ test('JRN-01 suggests one next step using only confirmed records, never guesses 
  assert.equal(partial.target,'');
  assert.equal(onboarding(one({state:'ACCEPTED',grants:[{role:'ADMIN'}]}),vehicle,empty).target,'employees-title');
 });
+
+test('Manager summary keeps only open work, orders by actual start and preserves the source page',()=>{
+ const empty={items:[],nextCursor:''};
+ const items=[
+  {state:'CANCELLED',id:'cancelled',startsAt:'2026-02-10T08:00:00Z'},
+  {state:'ASSIGNED',id:'c',startsAt:'2026-02-10T10:00:00Z'},
+  {state:'COMPLETED',id:'complete',startsAt:'2026-02-10T09:00:00Z'},
+  {state:'ACCEPTED',id:'b',startsAt:'2026-02-10T07:00:00-03:00'},
+  {state:'DECLINED',id:'a',startsAt:'2026-02-10T09:55:00Z'},
+  {state:'IN_PROGRESS',id:'d',startsAt:'2026-02-10T13:10:00Z'},
+ ];
+ const view=onboarding(empty,empty,{items,nextCursor:'further'});
+ assert.equal(view.partial,true);
+ assert.equal(view.open,4);
+ assert.equal(view.completed,1);
+ assert.deepEqual(view.agenda.map(m=>m.id),['a','b','c']);
+ assert.equal(items[0].id,'cancelled');
+ assert.equal(view.target,'');
+ assert.deepEqual(onboarding(empty,empty,empty).agenda,[]);
+});

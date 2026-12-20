@@ -412,6 +412,27 @@ class AuthViewModelTest {
     }
 
     @Test
+    fun renewalConflictShowsCancellationGuidanceWithoutClearingTheAccountOrQueue() = runTest {
+        val backup = AuthFlow.KeyBackup("ana123", "key-for-ana123")
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
+        every { authFlow.currentKey() } returns backup
+        every { authFlow.deleteAccount() } returns AuthApiResult.Err("revendas_renewal")
+        coEvery { ownerErasure.currentScopeOrNull() } returns "scope-a"
+        viewModel = AuthViewModel(authFlow, ownerErasure).also { it.ioDispatcher = dispatcher }
+        advanceUntilIdle()
+        val profile = viewModel.uiState.value.profile
+        viewModel.onDeleteAccount()
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        assertEquals(AuthStep.AUTHENTICATED, state.step)
+        assertEquals(backup, state.keyBackup)
+        assertEquals(profile, state.profile)
+        assertEquals(AuthUiError.RevendasRenewal, state.error)
+        verify(exactly = 1) { authFlow.deleteAccount() }
+        coVerify(exactly = 0) { ownerErasure.purgeScope(any()) }
+    }
+
+    @Test
     fun deletionOutageKeepsSignedInStateAndBackup() = runTest {
         val backup = AuthFlow.KeyBackup("ana123", "key-for-ana123")
         every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())

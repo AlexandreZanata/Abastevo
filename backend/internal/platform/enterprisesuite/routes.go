@@ -276,7 +276,7 @@ func Register(router chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	gateway := orgapi.Gateway{Enabled: true, Origin: o.Origin, CursorSecret: o.CursorSecret, Now: time.Now, WriteAdmission: admission}
+	gateway := orgapi.Gateway{Pilot: orgpg.PilotLookup(o.Pool), Enabled: true, Origin: o.Origin, CursorSecret: o.CursorSecret, Now: time.Now, WriteAdmission: admission}
 	entitlements := accesspg.PilotEntitlements{Enabled: true, Catalog: capabilities, States: flags}
 	plans := billpg.EntitlementStore{Pool: o.Pool, Capabilities: capabilities, Now: time.Now}
 	if o.BillingEnabled {
@@ -781,7 +781,7 @@ func registerDocuments(router chi.Router, o Options, cookies companyweb.Handler,
 	if err != nil {
 		return documentapp.ErrUnavailable
 	}
-	return syncweb.RegisterAttachments(router, syncweb.AttachmentOptions{Enabled: true, Origin: o.Origin, Accounts: o.Accounts,
+	return syncweb.RegisterAttachments(router, syncweb.AttachmentOptions{Pilot: gateway.Pilot, Enabled: true, Origin: o.Origin, Accounts: o.Accounts,
 		Verifier: proofauth.Verifier{Pool: o.Pool, Authority: origin.Host, Now: time.Now}, Devices: devices, Sessions: documentweb.DeviceSessions{Service: service}})
 }
 

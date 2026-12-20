@@ -1,6 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { type Asset, type Meter } from './fleet.js';
-import { type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 import { reading } from './tripreviews.js';
 
@@ -63,7 +63,7 @@ export function parseReading(raw: unknown, kind: Kind, queue = false) {
     replacement: v.superseded_by, replaces: v.supersedes, previous, next };
 }
 function latest(raw: Json, asset: string, meter: Meter) {
-  check(raw.data_mode === 'SYNTHETIC' && raw.id === meter.id && raw.asset_id === asset && isUuid(raw.segment_id) &&
+  check(isDataMode(raw.data_mode) && raw.id === meter.id && raw.asset_id === asset && isUuid(raw.segment_id) &&
     known(KINDS, raw.kind) && raw.kind === meter.kind && raw.unit === units[raw.kind] && validReason(raw.label) &&
     instant(raw.installed_at) && (raw.removed_at === undefined || instant(raw.removed_at)) &&
     (raw.modulus === undefined || count(raw.modulus, max[raw.kind] + 1) && raw.modulus !== '0'));
@@ -185,7 +185,7 @@ export class Meters extends MeterSession<View> {
       const route = queue ? 'readings/suspect/list' : 'readings/list';
       const page = await this.api.privatePost(root + route, { limit: 20, ...(!queue && filter && { state: filter }), ...(next && { cursor }) }, signal);
       if (signal.aborted) return;
-      check(page.data_mode === 'SYNTHETIC' && instant(page.evaluated_at) && Array.isArray(page.items) && page.items.length <= 20 &&
+      check(isDataMode(page.data_mode) && instant(page.evaluated_at) && Array.isArray(page.items) && page.items.length <= 20 &&
         typeof page.next_cursor === 'string' && page.next_cursor.length <= 8192 && (!next || page.next_cursor !== cursor));
       const items = page.items.map(v => parseReading(v, data.kind, queue));
       check(new Set(items.map(i => i.id)).size === items.length && items.every(i => !filter || i.state === (queue ? 'SUSPECT' : filter)));
@@ -225,7 +225,7 @@ export class Meters extends MeterSession<View> {
     let changedMeter = false;
     await this.write(path(asset.id, meter.id) + 'change', body, raw => {
       const usage = record(raw.implied_usage), swap = input.change === 'REPLACE';
-      check(raw.data_mode === 'SYNTHETIC' && raw.asset_id === asset.id && raw.meter_id === meter.id && raw.change === input.change &&
+      check(isDataMode(raw.data_mode) && raw.asset_id === asset.id && raw.meter_id === meter.id && raw.change === input.change &&
         raw.closed_segment_id === meter.segment && isUuid(raw.opened_segment_id) && raw.opened_segment_id !== meter.segment &&
         isUuid(raw.opening_reading_id) && positive(raw.segments) && instant(raw.at) && Date.parse(raw.at) === Date.parse(String(body.occurred_at)) &&
         raw.opening_value === (swap ? body.opening_value : body.after_value) &&
@@ -262,7 +262,7 @@ export class Meters extends MeterSession<View> {
     }
     await this.write(path(asset.id, meter.id) + 'readings/' + id + '/decide', body, raw => {
       const target = record(raw.reading), state = status(target);
-      check(raw.data_mode === 'SYNTHETIC' && raw.asset_id === asset.id && raw.meter_id === meter.id && raw.decision === decision &&
+      check(isDataMode(raw.data_mode) && raw.asset_id === asset.id && raw.meter_id === meter.id && raw.decision === decision &&
         target.reading_id === id && state.revision === item.revision + 1 &&
         state.state === (decision === 'VOID' || decision === 'SUPERSEDE' ? 'VOIDED' : 'VALID') && Array.isArray(raw.reevaluated));
       if (decision === 'SUPERSEDE') {

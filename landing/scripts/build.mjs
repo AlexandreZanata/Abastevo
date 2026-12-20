@@ -255,6 +255,15 @@ export function build(options = {}) {
     const toolsContent = fs.readFileSync(toolsSourcePath);
     const fingerprintedToolsName = `tools.${computeHash(toolsContent)}.js`;
 
+    // Revendas is loaded only by its own page. Hash dependencies first.
+    const storeAssets = new Map();
+    for (const name of ['revendas-model.js', 'revendas-file.js', 'revendas.js', 'revendas.css']) {
+      const dir = name.endsWith('.js') ? tmpDir : path.join(staticDir, 'assets');
+      let content = fs.readFileSync(path.join(dir, name), 'utf8');
+      for (const [dep, asset] of storeAssets) content = content.replaceAll('./' + dep, './' + asset.name);
+      storeAssets.set(name, { name: name.replace('.', '.' + computeHash(content) + '.'), content });
+    }
+
     // 2. Read and fingerprint CSS
     const cssPath = path.join(staticDir, 'assets', 'styles.css');
     if (!fs.existsSync(cssPath)) {
@@ -284,6 +293,7 @@ export function build(options = {}) {
     }
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedToolsName), toolsContent);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedCssName), cssContent);
+    for (const asset of storeAssets.values()) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
 
     // Stable shared header assets are also used by the separately built portal.
     fs.writeFileSync(path.join(outDir, 'assets', `language-picker.${computeHash(pickerStyles)}.css`), pickerStyles);
@@ -494,6 +504,9 @@ export function build(options = {}) {
       // Asset reference rewrites
       html = html.replaceAll('/assets/styles.css', `/assets/${fingerprintedCssName}`);
       html = html.replaceAll('/assets/main.js', `/assets/${fingerprintedJsName}`);
+      if (destRel === 'revendas/index.html') {
+        for (const [name, asset] of storeAssets) html = html.replaceAll('/assets/' + name, '/assets/' + asset.name);
+      }
       if (fingerprintedContributorsName) {
         html = html.replaceAll('/assets/contributors.js', `/assets/${fingerprintedContributorsName}`);
       }

@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -160,7 +161,11 @@ fun EnterpriseContextScreen(
     var resumed by remember { mutableStateOf(false) }
     // Old UI callbacks retain their rendered primitive, never the newer delegate.
     val renderedEpoch = viewModel.epochs.collectAsState().value
-    val receiptCapture = if (receiptViewModel.enabled && renderedSelected != null && renderedSelected.offersNewWork) {
+    fun fieldControls(context: EnterpriseContextSummary?) = EnterpriseFieldControls.forContext(
+        context?.dataMode, BuildConfig.PLAY_STORE_BUILD, BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED, receiptViewModel.enabled,
+    )
+    val controls = fieldControls(renderedSelected)
+    val receiptCapture = if (controls.capture && renderedSelected != null && renderedSelected.offersNewWork) {
         ReceiptCaptureUi(receiptState, receiptPickers, ::discardReceipt, receiptViewModel.readMoney).apply {
             returning = receiptReturn.restored(renderedSelected, renderedEpoch)
             beforePick = { editor -> receiptReturn.begin(editor, renderedSelected, renderedEpoch, viewModel.backgroundEpoch) }
@@ -300,7 +305,7 @@ fun EnterpriseContextScreen(
             val selected = viewModel.state.value.selected
             val epoch = viewModel.epochs.value
             val editor = receiptReturn.resume(selected, epoch, viewModel.backgroundEpoch)
-            if (selected == null || editor == null || !receiptViewModel.enabled) discardReceipt()
+            if (selected == null || editor == null || !fieldControls(selected).capture || !selected.offersNewWork) discardReceipt()
             else when (editor.area) {
                 ReceiptEditor.Area.FUELING -> {
                     fuelingViewModel.open(selected, epoch)
@@ -498,8 +503,8 @@ fun EnterpriseContextScreen(
                 ChecklistRunPanel(renderedChecklist, connected, label, checklistActions(renderedSelected), onBack = onDone,
                     modifier = Modifier.fillMaxSize().padding(padding))
             },
-            tracking = if (!BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED) null else com.anpfuel.app.ui.enterprise.trip.TripTrackingActions(
-                onStart = { trip, device -> if (tripsMatch) tripViewModel.startTracking(trip, device, renderedEpoch, tripState.generation) },
+            tracking = if (!controls.tracking) null else com.anpfuel.app.ui.enterprise.trip.TripTrackingActions(
+                onStart = { trip, device -> if (tripsMatch && currentGesture()) tripViewModel.startTracking(trip, device, renderedEpoch, tripState.generation) },
                 onStop = { trip -> if (tripsMatch) tripViewModel.stopTracking(trip, renderedEpoch, tripState.generation) },
                 onRefresh = { if (tripsMatch) tripViewModel.refreshTrackingPolicy(renderedEpoch, tripState.generation) },
                 // EMP-GPS-015: a stored recording session that this phone does not collect says so on its card.
@@ -574,7 +579,6 @@ fun EnterpriseContextScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(R.string.enterprise_test_environment), style = MaterialTheme.typography.labelLarge)
             protectionNotice?.let { Text(stringResource(it), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             val selected = state.selected
             if (selected == null) {
@@ -590,6 +594,30 @@ fun EnterpriseContextScreen(
                     selected.status?.takeUnless { selected.offersNewWork }?.let { status ->
                         ContextCard { OrganizationNotice(status) }
                     }
+                    EnterpriseDataNotice(selected.dataMode)
+                    if (!state.selectionConfirmed) Button(
+                        onClick = { if (withdrawForGesture()) viewModel.select(selected, renderedEpoch) },
+                        enabled = connected && !state.busy,
+                        modifier = Modifier.fillMaxWidth().testTag("enterprise-context-reconfirm"),
+                    ) { Text(stringResource(R.string.enterprise_context_reconfirm)) }
+                    OutlinedButton(
+                        onClick = { if (withdrawForGesture()) choosing = true },
+                        modifier = Modifier.fillMaxWidth().testTag("enterprise-context-switch"),
+                    ) { Text(stringResource(R.string.enterprise_context_switch)) }
+                    FreshContextSignIn(state, signIn)
+                    state.panelGuide(connected)?.let { guide ->
+                        EnterprisePanelCard(guide, enabled = resumed && !choosing) {
+                            resumed && !choosing && currentGesture() && renderedEpoch == viewModel.epochs.value &&
+                                viewModel.state.value.panelGuide(viewModel.connected.value) == guide
+                        }
+                    }
+                    EnterpriseSyncHomeStatus(if (syncMatches && syncState.error == null && !syncState.unlockRequired && !syncState.unrecoverable) syncState.totals else null,
+                        onOpen = {
+                            if (currentGesture() && !viewModel.state.value.busy && syncViewModel.open(selected, renderedEpoch, renderedGeneration)) {
+                                openedFor = selected
+                                showSync = true
+                            }
+                        })
                     Text(stringResource(R.string.enterprise_context_ownership), style = MaterialTheme.typography.bodyMedium)
                     if (BuildConfig.ENTERPRISE_TRIP_UI_ENABLED) TripsHomeCard(onOpen = {
                         if (currentGesture() && !viewModel.state.value.busy) {
@@ -626,7 +654,7 @@ fun EnterpriseContextScreen(
                             showExpenses = true
                         }
                     })
-                    if (BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED) MyTrackingHomeCard(onOpen = {
+                    if (controls.tracking) MyTrackingHomeCard(onOpen = {
                         if (currentGesture() && !viewModel.state.value.busy) {
                             trackingViewModel.open(selected, renderedEpoch)
                             myTrackingFor = selected
@@ -641,23 +669,6 @@ fun EnterpriseContextScreen(
                             showAssets = true
                         }
                     })
-                    EnterpriseSyncHomeStatus(if (syncMatches && syncState.error == null && !syncState.unlockRequired && !syncState.unrecoverable) syncState.totals else null,
-                        onOpen = {
-                            if (currentGesture() && !viewModel.state.value.busy && syncViewModel.open(selected, renderedEpoch, renderedGeneration)) {
-                                openedFor = selected
-                                showSync = true
-                            }
-                        })
-                    if (!state.selectionConfirmed) Button(
-                        onClick = { if (withdrawForGesture()) viewModel.select(selected, renderedEpoch) },
-                        enabled = connected && !state.busy,
-                        modifier = Modifier.fillMaxWidth().testTag("enterprise-context-reconfirm"),
-                    ) { Text(stringResource(R.string.enterprise_context_reconfirm)) }
-                    TextButton(
-                        onClick = { if (withdrawForGesture()) choosing = true },
-                        modifier = Modifier.fillMaxWidth().testTag("enterprise-context-switch"),
-                    ) { Text(stringResource(R.string.enterprise_context_switch)) }
-                    FreshContextSignIn(state, signIn)
                 }
             }
             if (state.accessEndedLocked) Text(
@@ -770,6 +781,7 @@ internal fun EnterpriseOrganizationHeader(selected: EnterpriseContextSummary) {
 internal fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, onSelect: () -> Unit) {
     ContextCard {
         Text(context.organizationName, style = MaterialTheme.typography.titleMedium)
+        EnterpriseDataNotice(context.dataMode)
         context.status?.takeUnless { context.offersNewWork }?.let { status ->
             Text(stringResource(status.title()), style = MaterialTheme.typography.labelLarge)
             OrganizationNotice(status)
