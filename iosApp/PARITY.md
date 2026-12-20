@@ -444,3 +444,11 @@ gate in front of any incoming link. Present a unique city match for
 confirmation by the driver. Never write a location just by opening a link.
 Station sharing requires a canonical UUID. Exclude coordinates, credentials,
 traces, vehicle and personal simulation inputs from all shared content.
+
+## B-BR-MAP-PANEL-01 / BUC-MAP-PANEL-01 — Native map selection
+
+Use one nonmodal detail panel for a focused fuel station or charging site.
+Keep the map interactive. Use the same price and condition as the visible
+panel for the focused green pin. A source or fuel change must hide a stale
+price. Preserve cluster disambiguation, explicit driving actions and source
+credit. Do not manufacture an ANP tariff. A route requires admitted coordinates.

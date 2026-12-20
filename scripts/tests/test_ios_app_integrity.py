@@ -665,6 +665,20 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(ent["com.apple.developer.applesignin"], ["Default"])
         self.assertIn("applinks:abastevo.com.br", ent["com.apple.developer.associated-domains"])
 
+    def test_map_uses_native_shared_selection_and_source_bound_pin(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        surface = (shell / "MapTabViews.swift").read_text()
+        self.assertIn("Map(position: $cameraPosition, selection: $selectedPin)", surface)
+        self.assertNotIn(".sheet(item: $selectedEvPlace)", surface)
+        self.assertIn("ChargingMapPanel(", surface)
+        self.assertIn("StationMapPanel(", surface)
+        self.assertIn("focusedPrice.source == source", surface)
+        self.assertIn("focusedPrice.fuel == viewModel.snapshot.selectedFuel", surface)
+        self.assertIn("focusedPrice.station == comparison?.id", surface)
+        self.assertIn("android.map_sheet_anp_no_tariff", surface)
+        self.assertIn("MapStationPrice.community(dossier.community[product], now: now)", surface)
+        self.assertGreaterEqual(surface.count("StationPanelTabs("), 2)
+
     def test_navigation_and_action_icons_have_native_ios_symbols(self):
         icons = {asset.stem.removeprefix("ic_") for asset in (IOS_ROOT / "Assets.xcassets/Icons").glob("ic_*.imageset")}
         self.assertGreater(len(icons), 100)
