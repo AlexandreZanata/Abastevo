@@ -502,3 +502,7 @@ Match the bundled manifest to the shipped iOS data paths and review the correspo
 ### B-BR-NOTIF-07, automatic survey refresh
 
 Use Android SyncWorkScheduler's 24-hour cadence to check the weekly publication, including signed-out devices already configured for automatic downloads. Never require a paid account or a location fix. Honor Wi-Fi settings, protected data, battery, the current city and cancellation. Allow iOS to choose background refresh times and keep the foreground check. A date comparison and an imported week alone do not establish remote APNs delivery. Prove timely wakeups, provider configuration and device receipts separately.
+
+### B-BR-IOS-ANP-XML / BUC-IOS-ANP-XML
+
+Read a full weekly worksheet, including station sheets larger than 10 MiB, through a bounded XML stream. Keep the ZIP size, CRC, row, external entity, cell and week restrictions. Never return a partial import when parsing fails. Exercise the compressed public sample in data/samples in the iOS simulator. Cross-check Cuiabá's regular gasoline summary against the state-scoped station rows.
