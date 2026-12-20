@@ -1,0 +1,10 @@
+<resources>
+    <string name="reminder_title">我的提醒</string>
+    <string name="reminder_monthly">每月查看燃油开支</string>
+    <string name="reminder_compare">按本市每周平均价格计算乙醇更划算时提醒 (ANP)</string>
+    <string name="reminder_ethanol">乙醇 (公里/升)</string>
+    <string name="reminder_gasoline">汽油 (公里/升)</string>
+    <string name="reminder_expense">请在月度指标中查看上个月的燃油开支。</string>
+    <string name="reminder_winner">根据您的油耗和 ANP 均价，乙醇每公里更便宜。请核实现场价格。</string>
+    <string name="reminder_save">保存提醒</string>
+</resources>

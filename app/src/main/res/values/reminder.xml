@@ -1,0 +1,10 @@
+<resources>
+    <string name="reminder_title">My reminders</string>
+    <string name="reminder_monthly">Review fuel spending each month</string>
+    <string name="reminder_compare">Alert when ethanol costs less per km at weekly city averages (ANP)</string>
+    <string name="reminder_ethanol">On ethanol (km/L)</string>
+    <string name="reminder_gasoline">On gasoline (km/L)</string>
+    <string name="reminder_expense">Check last month’s fuel spending in Monthly indicators.</string>
+    <string name="reminder_winner">Based on your mileage and ANP averages, ethanol costs less per km. Check at the pump.</string>
+    <string name="reminder_save">Save reminders</string>
+</resources>

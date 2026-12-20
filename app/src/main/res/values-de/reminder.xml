@@ -1,0 +1,10 @@
+<resources>
+    <string name="reminder_title">Meine Erinnerungen</string>
+    <string name="reminder_monthly">Monatlich Kraftstoffkosten prüfen</string>
+    <string name="reminder_compare">Warnen, wenn Ethanol im Wochenschnitt der Stadt günstiger ist (ANP)</string>
+    <string name="reminder_ethanol">Mit Ethanol (km/L)</string>
+    <string name="reminder_gasoline">Mit Benzin (km/L)</string>
+    <string name="reminder_expense">Kraftstoffkosten des Vormonats in den Monatswerten prüfen.</string>
+    <string name="reminder_winner">Mit Ihrem Verbrauch ist Ethanol im ANP-Mittel pro km günstiger. Preis vor Ort prüfen.</string>
+    <string name="reminder_save">Erinnerungen speichern</string>
+</resources>

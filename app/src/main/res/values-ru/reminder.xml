@@ -1,0 +1,10 @@
+<resources>
+    <string name="reminder_title">Мои напоминания</string>
+    <string name="reminder_monthly">Проверять расходы на топливо ежемесячно</string>
+    <string name="reminder_compare">Сообщать о выгоде этанола по средним ценам города за неделю (ANP)</string>
+    <string name="reminder_ethanol">На этаноле (км/л)</string>
+    <string name="reminder_gasoline">На бензине (км/л)</string>
+    <string name="reminder_expense">Расходы за прошлый месяц доступны в месячных показателях.</string>
+    <string name="reminder_winner">По вашему расходу и средним ценам ANP этанол дешевле на км. Проверьте цену на АЗС.</string>
+    <string name="reminder_save">Сохранить напоминания</string>
+</resources>
