@@ -91,7 +91,7 @@ final class NavigationCoordinator: ObservableObject {
     @Published private(set) var legs: [MKRoute] = []
     @Published private(set) var routeRevision = UUID()
     @Published private(set) var progress: NavigationGuidanceProgress?
-    @Published private(set) var currentPosition: CLLocationCoordinate2D?
+    @Published private(set) var liveFix: NavigationGuidanceFix?
     @Published private(set) var hasSession = false
     @Published private(set) var voiceFailed = false
 
@@ -188,9 +188,57 @@ final class NavigationCoordinator: ObservableObject {
     var distance: Double { routed?.distanceMeters ?? 0 }
     var travelTime: TimeInterval { routed?.expectedTravelTime ?? 0 }
 
+    var maneuvers: [String] {
+        routed?.steps.map(\.instruction).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? []
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// No provider, location manager, recovery file, speech or network request for this UI journey.
+    private var interfaceLine: MKPolyline?
+
+    func startInterfaceDrive(weakSignal: Bool) -> NavigationDestination? {
+        guard InterfaceTestData.isActive, !hasSession else { return nil }
+        let start = EvRoutePoint(latitude: -15.60, longitude: -56.10)
+        let bend = EvRoutePoint(latitude: -15.60, longitude: -56.096)
+        let end = NavigationDestination(title: "Destino exemplo", latitude: -15.598, longitude: -56.096)
+        let input = NavigationGuidanceInput(origin: start, destination: end.point)
+        let path = [start, bend, end.point]
+        guard let route = NavigationGuidanceRoute(
+            input: input, geometry: path, distanceMeters: 650, expectedTravelTime: 185,
+            steps: [
+                NavigationGuidanceStep(instruction: "", distanceMeters: 390),
+                NavigationGuidanceStep(instruction: "Vire à esquerda na Rua Exemplo", distanceMeters: 260),
+                NavigationGuidanceStep(instruction: "Chegue ao destino", distanceMeters: 0)
+            ]
+        ), var run = NavigationGuidance(route: route, input: input) else { return nil }
+        let now = Date()
+        let time = DispatchTime.now().uptimeNanoseconds
+        let fix = NavigationGuidanceFix(point: start, accuracyMeters: 5, timestamp: now, receivedAt: now,
+                                        receivedUptimeNanos: time, courseDegrees: 90, courseAccuracy: 2)
+        let update = run.ingest(fix, nowNanos: time)
+        let coordinates = path.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+        interfaceLine = MKPolyline(coordinates: coordinates, count: coordinates.count)
+        destination = end
+        install(route, legs: [])
+        guidance = run
+        hasSession = true
+        consume(update)
+        if weakSignal, let loss = guidance?.ingest(nil, nowNanos: time + 1) { consume(loss) }
+        return end
+    }
+    #endif
+
+    var driveLines: [MKPolyline] {
+        #if DEBUG && targetEnvironment(simulator)
+        if let interfaceLine { return [interfaceLine] }
+        #endif
+        return legs.map(\.polyline)
+    }
+
     var routeRect: MKMapRect? {
-        guard let first = legs.first else { return nil }
-        return legs.dropFirst().reduce(first.polyline.boundingMapRect) { $0.union($1.polyline.boundingMapRect) }
+        let lines = driveLines
+        guard let first = lines.first else { return nil }
+        return lines.dropFirst().reduce(first.boundingMapRect) { $0.union($1.boundingMapRect) }
     }
 
     var voiceEnabled = true {
@@ -301,17 +349,16 @@ final class NavigationCoordinator: ObservableObject {
                 end()
                 phase = .providerFailed
             case .weakSignal:
-                phase = .active(.weakSignal)
+                if let update = guidance?.ingest(nil, nowNanos: DispatchTime.now().uptimeNanoseconds) {
+                    consume(update)
+                }
             case .fix(let fix):
                 let uptime = DispatchTime.now().uptimeNanoseconds
                 let input = NavigationGuidanceFix(
                     point: EvRoutePoint(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
                     accuracyMeters: fix.horizontalAccuracy, timestamp: fix.timestamp, receivedAt: Date(),
-                    receivedUptimeNanos: uptime
+                    receivedUptimeNanos: uptime, courseDegrees: fix.course, courseAccuracy: fix.courseAccuracy
                 )
-                if let input, NavigationGuidancePolicy.accepts(input, nowNanos: uptime) {
-                    currentPosition = fix.coordinate
-                }
                 if let update = guidance?.ingest(input, nowNanos: uptime) { consume(update) }
             }
         }
@@ -331,9 +378,12 @@ final class NavigationCoordinator: ObservableObject {
         let retire = hasSession && destination?.staysInApp == false
         guidance = nil
         hasSession = false
+        #if DEBUG && targetEnvironment(simulator)
+        interfaceLine = nil
+        #endif
         if retire, let scope = recoveryScope { discardRecovery(in: scope) }
         progress = nil
-        currentPosition = nil
+        liveFix = nil
         voiceFailed = false
         previewTask?.cancel()
         previewTask = nil
@@ -370,8 +420,9 @@ final class NavigationCoordinator: ObservableObject {
     }
 
     private func consume(_ update: NavigationGuidanceUpdate) {
-        phase = .active(update.state)
-        progress = update.progress
+        if phase != .active(update.state) { phase = .active(update.state) }
+        if progress != update.progress { progress = update.progress }
+        if liveFix != guidance?.liveFix { liveFix = guidance?.liveFix }
         if update.state == .arrived {
             end()
             phase = .active(.arrived)

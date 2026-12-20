@@ -252,6 +252,12 @@ Android references: `TrainingConsentHttpClient`, `TrainingConsentViewModel`, `Tr
 
 Android references: `MapDiscoveryViewModel`, `SavedViewModel`, `GeoExchange`, `KmzReader`, `TripRecordingService`, `TrackRecordingPolicy`, `StrictXml`, `NativeRouteViewModel`, `GuidanceViewModel`, `GuidanceService`, `GuidancePolicy` and `LocalGuidanceVoice`. Acceptance needs station and Apple search, safe GPX, KML and KMZ import/export, a route with stops saved and reopened, a recording with the screen locked, a good driving fix, a deliberate deviation, GPS loss, permission denial, lock-screen voice and background updates, provider error and explicit end. Verify offline download and routing in Apple Maps on the physical device.
 
+### B-BR-MAP23-CAMERA / BUC-MAP23 — Follow the active drive
+
+Follow Android `MapRouteOverlay`, `ActiveGuidancePanel` and `ComapsMapEngine.controlGuidanceCamera`. On start, center the native MapKit view on each accepted position. Use north up or the valid Core Location course. Never ask for another location permission or start a second tracker. A pan or route overview suspends automatic centering. Recenter also works before the next good fix. Provide explicit zoom buttons, orientation, overview, recenter, spoken guidance, the maneuver list and stop. Keep the next maneuver, time rounded up to whole minutes, distance and warnings legible with large type. Replacement legs update the list and route without taking the map away from a driver looking around.
+
+The marker and the route calculation must use the same chronological, accurate samples. Clear the live marker on signal loss, expiry, arrival and end, including during rerouting. After a loss, an earlier callback cannot restore a marker or initiate a retry. The camera state is transient. Verify repeated and late fixes, gestures, route replacement and voice controls on a moving device as well as the simulator.
+
 ### B-BR-MAP23-03 / BUC-MAP23 — Interrupted guidance on iOS
 
 After an explicit start and precise permission, retain only a personal planning request in the current saved-map owner and API origin. A protected local file, excluded from backups and exports, may contain an explicit manual origin, the remaining stops, destination and road choices. Never persist an automatic position, trace, preview geometry, session token or company destination. Drop a manual origin once a stop is passed or the driver has deviated and replanned.

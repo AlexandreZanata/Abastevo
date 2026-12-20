@@ -893,6 +893,23 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertNotIn("saveStationCommentDraft", state)
         self.assertNotIn("saveForumTopicDraft", state)
 
+    def test_active_drive_uses_only_admitted_positions_and_test_drive_is_simulator_only(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        drive = (shell / "ActiveDriveView.swift").read_text(encoding="utf-8")
+        host = (shell / "NavigationCoordinator.swift").read_text(encoding="utf-8")
+        root = (shell / "AnpFuelApp.swift").read_text(encoding="utf-8")
+        self.assertIn("tracking.target(for: coordinator.liveFix)", drive)
+        self.assertIn("camera.positionedByUser", drive)
+        self.assertIn("liveFix = guidance?.liveFix", host)
+        for token in ("CLLocationManager", "UserAnnotation(", ".userLocation(", "UserDefaults", "URLSession"):
+            self.assertNotIn(token, drive)
+        self.assertNotIn("currentPosition = fix.coordinate", host)
+        for source, token in [(host, "func startInterfaceDrive"), (root, '"-AbastevoDriveControls"')]:
+            before, after = source.split(token)
+            self.assertIn("#if DEBUG && targetEnvironment(simulator)", before.rsplit("#endif", 1)[-1])
+            self.assertIn("InterfaceTestData.isActive", before.rsplit("#if", 1)[-1] + after.split("#endif", 1)[0])
+        self.assertNotIn("location.start", host.split("func startInterfaceDrive")[1].split("#endif", 1)[0])
+
     def test_map_routes_and_download_state_have_no_sample_data(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         explore = (shell / "ExploreTabViews.swift").read_text(encoding="utf-8")

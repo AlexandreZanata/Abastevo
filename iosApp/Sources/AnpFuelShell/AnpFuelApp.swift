@@ -166,6 +166,14 @@ public struct AbastevoRootView: View {
         }
         .task(id: viewModel.hasAcceptedTerms) {
             guard viewModel.hasAcceptedTerms else { return }
+            #if DEBUG && targetEnvironment(simulator)
+            let flags = ProcessInfo.processInfo.arguments
+            if InterfaceTestData.isActive, flags.contains("-AbastevoDriveControls") {
+                viewModel.navigationDestination = viewModel.navigation.startInterfaceDrive(
+                    weakSignal: flags.contains("-AbastevoDriveSignalLoss")
+                )
+            }
+            #endif
             if scenePhase == .active {
                 viewModel.trainingConsent.foregrounded()
                 viewModel.driverAccounting.foregrounded()

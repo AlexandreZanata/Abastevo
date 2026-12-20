@@ -38,64 +38,19 @@ struct ActiveNavigationSheetView: View {
 
     var body: some View {
         NavigationStack {
-            CardPage {
-                if !coordinator.hasSession && coordinator.destination?.id != destination.id && destination.isRoutable {
-                    // Another route may have just ended. Never reuse its preview for this station.
-                    PageSection(String(localized: "map.route.destination")) {
-                        Text(destination.title).font(.titleMedium)
-                        Button(String(localized: "map.route.calculate")) {
-                            coordinator.prepare(destination: destination)
-                            plan()
+            Group {
+                if coordinator.hasSession {
+                    ActiveDriveView(
+                        coordinator: coordinator, destination: shownDestination,
+                        voiceEnabled: $viewModel.isVoiceGuidanceEnabled
+                    ) {
+                        if shownDestination.id != destination.id {
+                            Text(String(localized: "android.map_route_stop_first")).foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.abastevoWideFilled)
-                    }
-                } else if shownDestination.isRoutable {
-                    PageSection(String(localized: "map.route.destination")) {
-                        Text(shownDestination.title).font(.titleMedium)
-                        if shownDestination.approximateEntrance {
-                            Label(String(localized: "android.map_route_approximate"), systemImage: "exclamationmark.triangle")
-                                .font(.bodyMedium)
-                        }
-                        if coordinator.hasSession && shownDestination.id != destination.id {
-                            Text(String(localized: "android.map_route_stop_first"))
-                                .foregroundStyle(.secondary)
-                        }
-                        routeMap
-                    }
-                    PageSection {
                         status
-                        if !coordinator.legs.isEmpty {
-                            if let progress = coordinator.progress {
-                                Text(estimate(metres: progress.remainingMeters, seconds: progress.remainingSeconds))
-                                    .font(.titleMedium.monospacedDigit())
-                                if let next = progress.nextManeuver {
-                                    Text(next.instruction).font(.titleMedium)
-                                    if let distance = progress.distanceToManeuverMeters {
-                                        Text(distanceText(distance)).foregroundStyle(.secondary)
-                                    }
-                                }
-                            } else {
-                                Text(estimate(metres: coordinator.distance, seconds: coordinator.travelTime))
-                                    .font(.titleMedium.monospacedDigit())
-                            }
-                        }
-                        if coordinator.hasSession {
-                            guidanceControls
-                        } else {
-                            previewControls
-                        }
                     }
-                    if !coordinator.hasSession, !coordinator.legs.isEmpty {
-                        let instructions = coordinator.legs.flatMap(\.steps).map(\.instructions).filter { !$0.isEmpty }
-                        PageSection(String(localized: "android.map_route_steps")) {
-                            ForEach(instructions.indices, id: \.self) { index in
-                                Text(instructions[index])
-                            }
-                        }
-                    }
-                    if !shownDestination.staysInApp { externalNavigation }
                 } else {
-                    EmptyStateCard(icon: "location_on_outlined", message: String(localized: "map.route.destination_unverified"))
+                    preview
                 }
             }
             .rootPageTitle(String(localized: "map.route.navigation"))
@@ -124,6 +79,9 @@ struct ActiveNavigationSheetView: View {
             isPlanSaved = false
             showWholeRoute()
         }
+        .onChange(of: coordinator.hasSession) { _, active in
+            if !active { showWholeRoute() }
+        }
         .onChange(of: viewModel.isVoiceGuidanceEnabled) { _, enabled in coordinator.voiceEnabled = enabled }
         .sheet(item: $picking) { target in
             NavigationPointPicker(
@@ -139,6 +97,50 @@ struct ActiveNavigationSheetView: View {
         }
     }
 
+    private var preview: some View {
+        CardPage {
+            if coordinator.destination?.id != destination.id && destination.isRoutable {
+                // Another route may have just ended. Never reuse its preview for this station.
+                PageSection(String(localized: "map.route.destination")) {
+                    Text(destination.title).font(.titleMedium)
+                    Button(String(localized: "map.route.calculate")) {
+                        coordinator.prepare(destination: destination)
+                        plan()
+                    }
+                    .buttonStyle(.abastevoWideFilled)
+                }
+            } else if shownDestination.isRoutable {
+                PageSection(String(localized: "map.route.destination")) {
+                    Text(shownDestination.title).font(.titleMedium)
+                    if shownDestination.approximateEntrance {
+                        Label(String(localized: "android.map_route_approximate"), systemImage: "exclamationmark.triangle")
+                            .font(.bodyMedium)
+                    }
+                    routeMap
+                }
+                PageSection {
+                    status
+                    if !coordinator.legs.isEmpty {
+                        Text(DriveFormat.estimate(metres: coordinator.distance, seconds: coordinator.travelTime))
+                            .font(.titleMedium.monospacedDigit())
+                    }
+                    previewControls
+                }
+                if !coordinator.legs.isEmpty {
+                    let instructions = coordinator.maneuvers
+                    PageSection(String(localized: "android.map_route_steps")) {
+                        ForEach(instructions.indices, id: \.self) { index in
+                            Text(instructions[index])
+                        }
+                    }
+                }
+                if !shownDestination.staysInApp { externalNavigation }
+            } else {
+                EmptyStateCard(icon: "location_on_outlined", message: String(localized: "map.route.destination_unverified"))
+            }
+        }
+    }
+
     private var routeMap: some View {
         Map(position: $camera, interactionModes: [.pan, .zoom, .rotate]) {
             Marker(shownDestination.title, coordinate: shownDestination.coordinate)
@@ -147,14 +149,6 @@ struct ActiveNavigationSheetView: View {
             }
             ForEach(coordinator.legs, id: \.self) { leg in
                 MapPolyline(leg.polyline).stroke(AbastevoTheme.accentLight, lineWidth: 6)
-            }
-            if let position = coordinator.currentPosition {
-                Annotation(String(localized: "map.active.position"), coordinate: position) {
-                    Image(systemName: "location.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(AbastevoTheme.ink, .white)
-                        .accessibilityLabel(String(localized: "map.active.position"))
-                }
             }
         }
         .frame(minHeight: 220)
@@ -188,7 +182,12 @@ struct ActiveNavigationSheetView: View {
             case .rerouting: ProgressView(String(localized: "map.active.rerouting"))
             case .rerouteFailed:
                 Text(String(localized: "map.active.reroute_failed"))
-                Button(String(localized: "map.route.calculate")) { coordinator.retry() }
+                if coordinator.liveFix != nil {
+                    Button(String(localized: "map.route.calculate")) { coordinator.retry() }
+                        .buttonStyle(.abastevoWideOutlined)
+                } else {
+                    Text(String(localized: "map.active.weak"))
+                }
             case .arrived: Text(String(localized: "android.map_route_arrived")).font(.titleMedium)
             }
         }
@@ -207,25 +206,6 @@ struct ActiveNavigationSheetView: View {
             Button(String(localized: "map.active.open_settings")) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
-        }
-    }
-
-    private var guidanceControls: some View {
-        Group {
-            Text(String(localized: "map.active.background_notice"))
-                .font(.bodySmall)
-                .foregroundStyle(.secondary)
-            Toggle(String(localized: "map.route.voice"), isOn: $viewModel.isVoiceGuidanceEnabled)
-            Button(String(localized: "android.map_guidance_overview"), action: showWholeRoute)
-            if let position = coordinator.currentPosition {
-                Button(String(localized: "android.map_guidance_recenter")) {
-                    camera = .region(MKCoordinateRegion(
-                        center: position,
-                        span: MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008)
-                    ))
-                }
-            }
-            Button(String(localized: "map.active.stop"), role: .destructive) { coordinator.end() }
         }
     }
 
@@ -251,6 +231,7 @@ struct ActiveNavigationSheetView: View {
                         .disabled(isPlanSaved)
                     if let savedMessage { Text(savedMessage) }
                 }
+                Toggle(String(localized: "map.route.voice"), isOn: $viewModel.isVoiceGuidanceEnabled)
                 Text(String(localized: "map.active.background_notice"))
                     .font(.bodySmall)
                     .foregroundStyle(.secondary)
@@ -374,19 +355,6 @@ struct ActiveNavigationSheetView: View {
                 span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)
             ))
         }
-    }
-
-    private func estimate(metres: Double, seconds: TimeInterval) -> String {
-        let distance = distanceText(metres)
-        let time = Measurement(value: seconds / 60, unit: UnitDuration.minutes)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
-        return String(localized: "android.map_route_estimate", defaultValue: "\(distance) · \(time)")
-    }
-
-    private func distanceText(_ metres: Double) -> String {
-        Measurement(value: metres >= 1000 ? metres / 1000 : metres,
-                    unit: metres >= 1000 ? UnitLength.kilometers : UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...1))))
     }
 }
 

@@ -211,6 +211,89 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
     }
 
+    @MainActor
+    func testDriveControlsAndLiveManeuvers() throws {
+        let app = try launch(language: "pt-BR", prefix: "guiar", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls"])
+        let stop = app.buttons["guidance.stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        XCTAssertTrue(app.staticTexts["guidance.next"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["guidance.estimate"].firstMatch.label.contains("4 min"))
+        let controls = ["out", "in", "orientation", "overview", "center", "voice", "steps", "stop"]
+            .map { app.buttons["guidance." + $0].firstMatch }
+        var frames: [CGRect] = []
+        for control in controls {
+            XCTAssertTrue(control.waitForExistence(timeout: 6))
+            XCTAssertTrue(control.isHittable, control.identifier)
+            XCTAssertFalse(control.label.isEmpty)
+            let frame = control.frame
+            XCTAssertGreaterThanOrEqual(frame.width, 44)
+            XCTAssertGreaterThanOrEqual(frame.height, 44)
+            XCTAssertGreaterThanOrEqual(frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX)
+            XCTAssertTrue(frames.allSatisfy { !$0.intersects(frame.insetBy(dx: 1, dy: 1)) })
+            frames.append(frame)
+        }
+        capture(app, "acompanhamento")
+        let orientation = app.buttons["guidance.orientation"].firstMatch
+        let center = app.buttons["guidance.center"].firstMatch
+        XCTAssertEqual(center.value as? String, text("map.active.follow"))
+        app.buttons["guidance.out"].firstMatch.tap()
+        app.buttons["guidance.in"].firstMatch.tap()
+        orientation.tap()
+        XCTAssertEqual(orientation.value as? String, text("map.active.course"))
+        capture(app, "sentido")
+        app.buttons["guidance.overview"].firstMatch.tap()
+        XCTAssertEqual(center.value as? String, text("map.active.browse"))
+        capture(app, "inteira")
+        center.tap()
+        XCTAssertEqual(center.value as? String, text("map.active.follow"))
+        let voice = app.buttons["guidance.voice"].firstMatch
+        XCTAssertEqual(voice.label, text("android.map_guidance_mute"))
+        voice.tap()
+        XCTAssertEqual(voice.label, text("android.map_guidance_unmute"))
+        app.buttons["guidance.steps"].firstMatch.tap()
+        let close = app.buttons["guidance.closeSteps"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        for index in 0...1 {
+            let step = app.descendants(matching: .any)["guidance.step.\(index)"].firstMatch
+            XCTAssertTrue(step.waitForExistence(timeout: 5))
+            XCTAssertTrue(step.label.contains(index == 0 ? "Rua Exemplo" : "Chegue ao destino"))
+        }
+        capture(app, "manobras")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(voice.label, text("android.map_guidance_unmute"))
+        voice.tap()
+        XCTAssertEqual(voice.label, text("android.map_guidance_mute"))
+        stop.tap()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(center.exists)
+        XCTAssertTrue(app.buttons[text("map.active.choose_origin")].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
+    }
+
+    @MainActor
+    func testDriveSignalLossWithAccessibilityText() throws {
+        let app = try launch(language: "pt-BR", prefix: "guiar", textSize: "UICTContentSizeCategoryAccessibilityL",
+                             extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls", "-AbastevoDriveSignalLoss"])
+        let stop = app.buttons["guidance.stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        XCTAssertTrue(app.staticTexts[text("map.active.weak")].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["guidance.next"].firstMatch.exists)
+        let orientation = app.buttons["guidance.orientation"].firstMatch
+        XCTAssertTrue(orientation.waitForExistence(timeout: 5))
+        XCTAssertFalse(orientation.isEnabled)
+        XCTAssertTrue(stop.isHittable)
+        XCTAssertGreaterThanOrEqual(stop.frame.height, 44)
+        XCTAssertLessThanOrEqual(stop.frame.maxY, app.frame.maxY)
+        capture(app, "sinal")
+        stop.tap()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+    }
+
     /// Launch with a protected personal plan and then reopen without the seeding flags.
     @MainActor
     func testInterruptedGuidanceNeedsExplicitChoiceAndDiscardSurvivesRelaunch() throws {
