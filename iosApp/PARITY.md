@@ -564,3 +564,7 @@ An approved account can request its company list even after an empty lookup. Sho
 ### B-BR-REV-02 / BUC-REV-02 — Subscription conflict during account deletion
 
 Show the Revendas renewal guidance only for the account deletion endpoint's authenticated 409 with account.revendas_renewal. A refusal leaves the account, backup, progress and private data intact. Do not show subscription status from the same string on another endpoint or HTTP status. Do not initiate a cancellation, renewal or erasure on a failed request.
+
+### B-BR-IOS-TERMS / BUC-IOS-TERMS — Read the exact edition before accepting
+
+A web deployment may lag the installed application. Ship both complete Portuguese articles matching the consent record. A person can read either version offline before first use or from Privacy, select text and dismiss without changing consent. Follow external links only on explicit action. Keep the live public pages available separately. Reject mismatched bundle versions and verify the generated content against the two canonical landing articles.

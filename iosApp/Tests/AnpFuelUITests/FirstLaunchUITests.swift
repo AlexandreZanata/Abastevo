@@ -640,6 +640,20 @@ final class FirstLaunchUITests: XCTestCase {
         let consent = app.switches[text("android.terms_gate_check")]
         if consent.waitForExistence(timeout: 20) {
             capture(app, "1-terms")
+            if language == "pt-BR" {
+                for (key, title, shot) in [("android.terms_gate_read_terms", "Termos de Uso e Moderação", "termos"),
+                                           ("android.terms_gate_read_privacy", "Política de Privacidade", "privacidade")] {
+                    let read = app.buttons[text(key)].firstMatch
+                    reach(read, in: app)
+                    read.tap()
+                    let close = app.buttons["terms.reader.close"].firstMatch
+                    XCTAssertTrue(close.waitForExistence(timeout: 8))
+                    XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 8))
+                    capture(app, shot)
+                    close.tap()
+                    XCTAssertTrue(close.waitForNonExistence(timeout: 8))
+                }
+            }
             let accept = app.buttons[text("android.terms_gate_accept")]
             reach(accept, in: app)
             XCTAssertFalse(accept.isEnabled, "Terms can never be accepted without the tick")

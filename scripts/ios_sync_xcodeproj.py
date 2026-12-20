@@ -123,13 +123,14 @@ def register_catalog(text: str, catalog: Path, group_folder: Path, phase: str) -
     file_ref = object_id("file", relative)
     build = object_id("build", relative)
     name = catalog.name
+    file_type = "text.json" if catalog.suffix == ".json" else "text.json.xcstrings"
     path = catalog.relative_to(group_folder).as_posix()
     group = group_id(text, group_folder.name)
     if not re.search(rf"(?m)^\t\t{file_ref} /\*", text):
         text = insert_before(
             text,
             "/* End PBXFileReference section */",
-            f"\t\t{file_ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; "
+            f"\t\t{file_ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = {file_type}; "
             f'name = "{name}"; path = "{path}"; sourceTree = "<group>"; }};\n',
         )
     if not re.search(rf"(?m)^\t\t{build} /\*", text):
@@ -218,7 +219,10 @@ def sync(text: str) -> tuple[str, list[str]]:
             added.append(relative)
     for relative_folder, relative_group, target in RESOURCE_FOLDERS:
         folder = IOS_ROOT / relative_folder
-        for catalog in sorted(folder.glob("*.xcstrings")):
+        resources = list(folder.glob("*.xcstrings"))
+        if relative_folder == "Sources/AnpFuelCore/Resources":
+            resources.append(folder / "PublishedDocuments.json")
+        for catalog in sorted(resources):
             before = text
             text, phase = resources_phase_for(text, target)
             text = register_catalog(text, catalog, IOS_ROOT / relative_group, phase)

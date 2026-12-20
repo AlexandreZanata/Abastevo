@@ -14,6 +14,15 @@ IOS_ROOT = ROOT / "iosApp"
 
 
 class IosAppIntegrityTests(unittest.TestCase):
+    def test_bundled_legal_articles_match_the_current_website_sources(self):
+        from scripts.ios_legal_copy import generate
+
+        asset = IOS_ROOT / "Sources/AnpFuelCore/Resources/PublishedDocuments.json"
+        self.assertEqual(asset.read_text(encoding="utf-8"), generate())
+        pbx = (IOS_ROOT / "AnpFuel.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+        self.assertIn("PublishedDocuments.json in Resources", pbx)
+        self.assertIn("Resources/PublishedDocuments.json", (IOS_ROOT / "project.yml").read_text(encoding="utf-8"))
+
     def test_city_picker_and_onboarding_share_the_android_ibge_asset(self):
         asset = ROOT / "data/src/main/assets/ibge_municipalities.json"
         rows = json.loads(asset.read_text(encoding="utf-8"))

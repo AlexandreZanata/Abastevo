@@ -10,6 +10,9 @@ on:
       - 'data/samples/*.xlsx'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
+      - 'scripts/ios_legal_copy.py'
+      - 'landing/static/termos/index.html'
+      - 'landing/static/privacidade/index.html'
       - 'scripts/ios_flow_evidence.py'
       - 'scripts/ios_store_screens.py'
       - 'scripts/tests/test_ios_flow_evidence.py'
@@ -27,6 +30,9 @@ on:
       - 'data/samples/*.xlsx'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
+      - 'scripts/ios_legal_copy.py'
+      - 'landing/static/termos/index.html'
+      - 'landing/static/privacidade/index.html'
       - 'scripts/ios_flow_evidence.py'
       - 'scripts/ios_store_screens.py'
       - 'scripts/tests/test_ios_flow_evidence.py'
@@ -110,6 +116,7 @@ jobs:
           test -e "$app/Assets.car"
           test -e "$app/ibge_municipalities.json"
           test -e "$app/Frameworks/AnpFuelCore.framework/AnpFuelCore"
+          cmp Sources/AnpFuelCore/Resources/PublishedDocuments.json "$app/Frameworks/AnpFuelCore.framework/PublishedDocuments.json"
           plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.anpfuel.app
           for field in CFBundleShortVersionString CFBundleVersion; do

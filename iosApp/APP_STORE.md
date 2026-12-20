@@ -29,6 +29,10 @@ Use the following as editable pt-BR copy. Confirm availability of the name, cate
 
 Provide a support page with current operator contact information and iOS-specific instructions. The general help site currently illustrates Android. Supply the required rights, contact, age rating, export-compliance and regional declarations from the actual operator records. Keep personal contact fields and review credentials exclusively in the appropriate private App Store Connect fields.
 
+### Consent editions
+
+Run `python3 scripts/ios_legal_copy.py` from the repository root after reviewing a change to the Portuguese terms or privacy policy. Set the versions in the generator and in `TermsAcceptance` together. The structural test checks the generated JSON against both articles. The release archive check compares the packaged resource to the reviewed file. Before submission, verify both public URLs against those editions, including the update dates, sections and contact links. Check the first-run and Privacy readers offline. Opening or closing a document must leave the checkmark unchanged.
+
 ## Data inventory to reconcile with App Store Connect
 
 The [Apple privacy definitions](https://developer.apple.com/app-store/app-privacy-details/) apply to the service and third parties. The [manifest keys](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacycollecteddatatypes/nsprivacycollecteddatatype) mirror these app features. Treat the following as linked to the user for app functionality. The current iOS build has no advertising SDK or cross-app tracking. Audit again for each new integration.

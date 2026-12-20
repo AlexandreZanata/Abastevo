@@ -20,6 +20,9 @@ targets:
       - path: Sources/AnpFuelCore
         excludes:
           - Resources/Localizable.xcstrings
+          - Resources/PublishedDocuments.json
+      - path: Sources/AnpFuelCore/Resources/PublishedDocuments.json
+        buildPhase: resources
       - path: Sources/AnpFuelCore/Resources/Localizable.xcstrings
         buildPhase: resources
     settings:
