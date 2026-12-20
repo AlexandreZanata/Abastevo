@@ -121,6 +121,7 @@ fun NotificationsScreen(
         onSignIn = onSignIn,
         onRefresh = viewModel::refresh,
         onOpenItem = { viewModel.open(it)?.let(onOpenTarget) },
+        reminders = { DriverReminderAction() },
     )
     state.detail?.let { WeeklyNoticeSheet(it, onClose = viewModel::closeDetail, onRetry = viewModel::retryDetail) }
 }
@@ -138,6 +139,7 @@ internal fun NotificationsContent(
     onSignIn: () -> Unit,
     onRefresh: () -> Unit,
     onOpenItem: (AppNotification) -> Unit,
+    reminders: (@Composable () -> Unit)? = null,
 ) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     if (state.items.isNotEmpty()) {
@@ -186,6 +188,7 @@ internal fun NotificationsContent(
                     )
                 }
             }
+            if (!state.loading && reminders != null) item(key = "driver-reminders") { reminders() }
             when {
                 state.loading -> items(4) { NotificationRowSkeleton() }
                 state.items.isEmpty() && access == WeeklyAlertAccess.READY -> item(key = "empty") {

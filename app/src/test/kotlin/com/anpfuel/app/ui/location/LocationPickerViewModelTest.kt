@@ -99,6 +99,30 @@ class LocationPickerViewModelTest {
     }
 
     @Test
+    fun cityLinkMatchesOneCatalogNameWithoutChangingPreferences() = runTest {
+        coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns
+            municipalitiesResult(saoPaulo, "São Paulo", "Campinas")
+        viewModel = LocationPickerViewModel(selectLocationUseCase, resolveDeviceLocationUseCase, locationPermissionHandler)
+        viewModel.openSharedCity("sp", "sao-paulo")
+        advanceUntilIdle()
+        assertEquals("São Paulo", viewModel.uiState.value.municipalitySearchQuery)
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+    }
+
+    @Test
+    fun ambiguousOrUnknownCityNeverBecomesAStoredLocation() = runTest {
+        for (slug in listOf("sao-paulo", "unknown", "../sao-paulo")) {
+            coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns
+                municipalitiesResult(saoPaulo, "São Paulo", "Sao Paulo")
+            viewModel = LocationPickerViewModel(selectLocationUseCase, resolveDeviceLocationUseCase, locationPermissionHandler)
+            viewModel.openSharedCity("sp", slug)
+            advanceUntilIdle()
+            assertEquals("", viewModel.uiState.value.municipalitySearchQuery)
+        }
+        coVerify(exactly = 0) { selectLocationUseCase.selectLocation(any(), any()) }
+    }
+
+    @Test
     fun cityWithoutAnImportedSurveyDoesNotTryToSaveOrUseDeviceLocation() = runTest {
         val gate = DeviceCityFollowGate()
         coEvery { selectLocationUseCase.getMunicipalities(saoPaulo) } returns

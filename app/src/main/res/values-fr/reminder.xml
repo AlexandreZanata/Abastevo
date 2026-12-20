@@ -1,0 +1,10 @@
+<resources>
+    <string name="reminder_title">Mes rappels</string>
+    <string name="reminder_monthly">Revoir les dépenses de carburant chaque mois</string>
+    <string name="reminder_compare">Alerte si le prix moyen local favorise la conduite à l’éthanol (ANP)</string>
+    <string name="reminder_ethanol">Éthanol (km/L)</string>
+    <string name="reminder_gasoline">Essence (km/L)</string>
+    <string name="reminder_expense">Consultez les dépenses de carburant du mois dernier dans les indicateurs mensuels.</string>
+    <string name="reminder_winner">Avec votre consommation et les moyennes ANP, le coût au km est moindre avec l’éthanol. Vérifiez à la pompe.</string>
+    <string name="reminder_save">Enregistrer les rappels</string>
+</resources>

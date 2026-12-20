@@ -1,0 +1,11 @@
+<resources>
+    <string name="watch_title">Оповещение Premium</string>
+    <string name="watch_active">Оповещение включено · Изменить</string>
+    <string name="watch_hint">Уведомления на этом устройстве о свежих ценах сообщества до заданного порога. За литр, без условных скидок. Нужны Premium и интернет.</string>
+    <string name="watch_amount">Предел (R$/л)</string>
+    <string name="watch_enable">Сохранить</string>
+    <string name="watch_disable">Отключить</string>
+    <string name="watch_failed">Проверьте Premium, интернет и уведомления.</string>
+    <string name="watch_found">%1$s по целевой цене</string>
+    <string name="watch_check">Цена сообщества. Проверьте дату и АЗС.</string>
+</resources>

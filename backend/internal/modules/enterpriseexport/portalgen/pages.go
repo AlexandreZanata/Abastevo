@@ -344,6 +344,7 @@ func (g *generator) generateMunicipalities(summaries []analytics.Summary, observ
 				data.Comparison = g.comparison(summaries, analytics.LevelMunicipality, code, "")
 				data.FAQ = g.cityFAQ(placeLabel(name, uf), rows)
 				data.Parity = g.parityLine(analytics.LevelMunicipality, code)
+				data.Detour = g.detourLink(rows, "GASOLINE_REGULAR")
 			}
 		}
 		listed := make([]listItem, 0, len(stationList))

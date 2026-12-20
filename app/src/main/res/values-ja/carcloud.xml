@@ -1,0 +1,12 @@
+<resources>
+    <string name="carcloud_title">車両のバックアップ</string>
+    <string name="carcloud_review">車両を確認 · Premium</string>
+    <string name="carcloud_scope">送信時にアカウントのバックアップを有効化して端末を登録します。名前、容量、燃料、給油所、通知設定が対象です。写真とコネクタは端末に残ります。未登録の車両のみ追加します。支出は別に同期してください。</string>
+    <string name="carcloud_send">%1$s を送信</string>
+    <string name="carcloud_restore">%1$s を復元</string>
+    <string name="carcloud_stop">車両のバックアップ許可を取り消す</string>
+    <string name="carcloud_keep">既存のコピーは保持されます。</string>
+    <string name="carcloud_empty">追加する車両はありません。</string>
+    <string name="carcloud_done">確認しました。</string>
+    <string name="carcloud_failed">未確認です。アカウント、Premium、車両数制限と接続を確認してください。</string>
+</resources>

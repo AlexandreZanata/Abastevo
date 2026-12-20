@@ -50,3 +50,11 @@ list outside Git: it is personal data.
 > Fico à disposição para explicar a metodologia.
 >
 > {assinatura}
+
+## Weekly driver comparison
+
+The Brazilian bulletin also includes ready-to-share copy for Cuiabá and
+Várzea Grande when both meet the five-station threshold in the same ANP
+week. It compares regular gasoline means for a 50 L reference before
+travel costs. A missing sample suppresses the whole comparison. Check the
+dates and source before sharing in a group that accepts the update.

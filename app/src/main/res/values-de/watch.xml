@@ -1,0 +1,11 @@
+<resources>
+    <string name="watch_title">Premium-Preisalarm</string>
+    <string name="watch_active">Alarm aktiv · Ändern</string>
+    <string name="watch_hint">Hinweis bei aktuellen Community-Preisen bis zum Limit. Pro Liter, ohne bedingte Rabatte. Premium und Internet erforderlich.</string>
+    <string name="watch_amount">Höchstpreis (R$/L)</string>
+    <string name="watch_enable">Speichern</string>
+    <string name="watch_disable">Deaktivieren</string>
+    <string name="watch_failed">Premium, Netzwerk und Benachrichtigungen prüfen.</string>
+    <string name="watch_found">%1$s zum Zielpreis</string>
+    <string name="watch_check">Community-Preis. Datum und Tankstelle ansehen.</string>
+</resources>

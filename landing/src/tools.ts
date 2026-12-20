@@ -104,6 +104,12 @@ const PT_BR_MESSAGES: Record<string, Record<string, string>> = {
     monthly: 'Em {km} km por mês: combustão {combustion}, elétrico {electric}.',
   },
   'encher-o-tanque': {
+    precision: 'Use até três casas decimais.',
+    incomplete: 'Para comparar os postos, informe o consumo, o outro preço e a distância extra.',
+    saved: 'Economia estimada de {amount} no outro posto.',
+    costlier: 'O outro posto sai {amount} mais caro.',
+    same: 'Mesmo custo estimado nos dois postos.',
+    extra: 'Combustível do desvio: {cost}. Sem pedágios ou tempo de viagem.',
     fill: 'Para completar: cerca de {liters} litros, {cost}.',
     full: 'O tanque inteiro, vazio até cheio, custaria {cost}.',
     range: 'Autonomia estimada com o tanque cheio: {range} km.',
@@ -518,6 +524,8 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
       { name: 'nivel', label: 'Nível atual do tanque', kind: 'choice', required: true, choices: ['0', '12.5', '25', '37.5', '50', '62.5', '75', '87.5'] },
       { name: 'preco', label: 'Preço por litro', kind: 'price', required: true, max: PRICE_MAX, unit: 'reais por litro', example: '6,29' },
       { name: 'consumo', label: 'Consumo do veículo', kind: 'decimal', required: false, max: KML_MAX, unit: 'km/l', example: '12' },
+      { name: 'alternativo', label: 'Preço no outro posto', kind: 'price', required: false, max: PRICE_MAX },
+      { name: 'desvio', label: 'Distância extra total', kind: 'decimal', required: false, max: 999999, allowZero: true },
     ],
     compute(v, ctx) {
       const r = fillTank({ capacityLiters: num(v.capacidade), currentPercent: num(v.nivel), pricePerLiter: num(v.preco), kmPerLiter: opt(v.consumo) });
@@ -526,6 +534,26 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
         ctx.t('full', { cost: ctx.brl(r.fullTankCost) }),
       ];
       if (r.rangeKm !== null) lines.push(ctx.t('range', { range: ctx.number(r.rangeKm, 0) }));
+      if (v.alternativo !== null || v.desvio !== null) {
+        for (const name of ['consumo', 'alternativo', 'desvio']) {
+          if (v[name] === null) return { ok: false, errors: { [name]: ctx.t('incomplete') } };
+        }
+        for (const name of ['preco', 'alternativo', 'capacidade', 'consumo', 'desvio']) {
+          const value = num(v[name]);
+          if (Math.round(value * 1000) / 1000 !== value) return { ok: false, errors: { [name]: ctx.t('precision') } };
+        }
+        // Exact half-up cents, including fractional tank levels. Inputs are in thousandths.
+        const milli = (value: number) => BigInt(Math.round(value * 1000));
+        const cents = (n: bigint, d: bigint) => (n * 100n + d / 2n) / d;
+        const volume = milli(num(v.capacidade)) * BigInt(8 - num(v.nivel) / 12.5);
+        const price = milli(num(v.alternativo));
+        const efficiency = milli(num(v.consumo));
+        if (!efficiency) return { ok: false, errors: { consumo: ctx.t('incomplete') } };
+        const detour = cents(price * milli(num(v.desvio)), 1000n * efficiency);
+        const net = cents(volume * milli(num(v.preco)), 8000000n) - cents(volume * price, 8000000n) - detour;
+        lines.unshift(ctx.t(net > 0n ? 'saved' : net < 0n ? 'costlier' : 'same', { amount: ctx.brl(Math.abs(Number(net)) / 100) }));
+        lines.push(ctx.t('extra', { cost: ctx.brl(Number(detour) / 100) }));
+      }
       return { ok: true, lines };
     },
   },
@@ -640,20 +668,17 @@ export function readToolI18n(doc: Document): ToolLocale | null {
 
 // Public sample prices arrive in the fragment, never in a server request.
 // Treat them as editable suggestions, not as verified or live prices.
-function sampleFromLink(hash: string, decimal: string) {
-  const match = /^#medias=([1-9]\d{0,4}),([1-9]\d{0,4}),(\d{4}-\d\d-\d\d)$/.exec(hash);
-  if (!match) return null;
-  const [, ethanol, gasoline, day] = match;
+function sampleFromLink(hash: string, decimal: string, detour: boolean) {
+  const match = /^#(medias|desvio)=([1-9]\d{0,4}),([1-9]\d{0,4}),(\d{4}-\d\d-\d\d)$/.exec(hash);
+  if (!match || match[1] !== (detour ? 'desvio' : 'medias')) return null;
+  const [, , first, second, day] = match;
   const date = new Date(day + 'T00:00:00Z');
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day ||
-      Number(ethanol) > PRICE_MAX * 1000 || Number(gasoline) > PRICE_MAX * 1000) return null;
-  return {
-    day,
-    prices: {
-      etanol: formatNumber(Number(ethanol) / 1000, 3, decimal),
-      gasolina: formatNumber(Number(gasoline) / 1000, 3, decimal),
-    },
-  };
+      Number(first) > PRICE_MAX * 1000 || Number(second) > PRICE_MAX * 1000 ||
+      (detour && Number(first) <= Number(second))) return null;
+  const a = formatNumber(Number(first) / 1000, 3, decimal);
+  const b = formatNumber(Number(second) / 1000, 3, decimal);
+  return { day, prices: detour ? { preco: a, alternativo: b } : { etanol: a, gasolina: b } };
 }
 
 export function setupTools(doc: Document, search: string, hash = ''): void {
@@ -666,18 +691,20 @@ export function setupTools(doc: Document, search: string, hash = ''): void {
     panel.querySelector<HTMLElement>('[data-tool-fallback]')?.setAttribute('hidden', '');
     form.hidden = false;
     const prefill = readPrefill(search, spec);
-    if (spec.id === 'etanol-ou-gasolina' && Object.keys(prefill).length === 0) {
-      const sample = sampleFromLink(hash, locale?.decimal ?? ',');
+    const detour = spec.id === 'encher-o-tanque';
+    if ((detour || spec.id === 'etanol-ou-gasolina') && Object.keys(prefill).length === 0) {
+      const sample = sampleFromLink(hash, locale?.decimal ?? ',', detour);
       const note = panel.querySelector<HTMLElement>('[data-tool-sample]');
       const time = note?.querySelector<HTMLTimeElement>('time');
       if (sample && note && time) {
+        if (detour) Object.assign(prefill, { capacidade: '50', nivel: '0' });
         Object.assign(prefill, sample.prices);
         time.dateTime = sample.day;
         time.textContent = locale?.decimal === '.' ? sample.day : sample.day.split('-').reverse().join('/');
         note.hidden = false;
         form.addEventListener('input', (event) => {
           const field = event.target;
-          if (field === form.elements.namedItem('etanol') || field === form.elements.namedItem('gasolina')) {
+          if (Object.keys(sample.prices).some(name => field === form.elements.namedItem(name))) {
             note.hidden = true;
           }
         });
@@ -694,7 +721,7 @@ export function setupTools(doc: Document, search: string, hash = ''): void {
       renderOutcome(form, result, spec, true, locale);
     });
     form.addEventListener('input', () => result.replaceChildren());
-    if (Object.keys(prefill).length > 0) renderOutcome(form, result, spec, false, locale);
+    if (Object.keys(prefill).length > 0 && !(detour && prefill.alternativo && !prefill.desvio)) renderOutcome(form, result, spec, false, locale);
   }
 }
 

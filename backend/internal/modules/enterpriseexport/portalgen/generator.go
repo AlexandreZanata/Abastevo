@@ -287,6 +287,7 @@ type statePage struct {
 }
 
 type municipalityPage struct {
+	Detour *moduleLink
 	pageBase
 	NoData        bool
 	Stations      []moduleLink

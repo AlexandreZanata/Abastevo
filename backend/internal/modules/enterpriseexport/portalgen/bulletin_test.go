@@ -191,3 +191,17 @@ func TestBulletinNeedsTwoRankedCities(t *testing.T) {
 		}
 	}
 }
+
+func TestRegionalDriverCopyRequiresBothSurveyedCities(t *testing.T) {
+	const route = "precos/boletim-gasolina/index.html"
+	short := portalPages(t, generatePricePortal(t, nil))[route]
+	if strings.Contains(short, "Comparativo da Grande Cuiabá") {
+		t.Fatal("insufficient second city")
+	}
+	full := portalPages(t, generatePricePortal(t, fifthVarzeaStation))[route]
+	for _, phrase := range []string{"Comparativo da Grande Cuiabá", "Cuiabá (6 postos)", "Várzea Grande (5 postos)", "R$ 5,00 em 50 L", "sem o custo do desvio"} {
+		if !strings.Contains(full, phrase) {
+			t.Errorf("missing bulletin copy %q", phrase)
+		}
+	}
+}

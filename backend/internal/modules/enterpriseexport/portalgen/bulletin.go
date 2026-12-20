@@ -1,6 +1,7 @@
 package portalgen
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/analytics"
@@ -44,6 +45,7 @@ type bulletinPlan struct {
 }
 
 type bulletinPage struct {
+	Regional string
 	pageBase
 	Lead             string
 	NationalMean     int64
@@ -191,6 +193,7 @@ func (g *generator) generateBulletin() error {
 		citation += ", pesquisa de " + g.period
 	}
 	data := bulletinPage{
+		Regional: driverComparison(plan.byState["MT"], g.period),
 		pageBase: base,
 		Lead: lead + ": em cada estado, a cidade com a menor e a com a maior média. Só entram cidades com pelo menos 5 postos na amostra." +
 			" Não é preço ao vivo nem estatística oficial da ANP.",
@@ -208,4 +211,23 @@ func (g *generator) generateBulletin() error {
 		return err
 	}
 	return g.writeRoute("bulletin", data)
+}
+
+// Both cities must qualify independently in this single survey.
+func driverComparison(rows []bulletinCity, period string) string {
+	var cuiaba, varzea bulletinCity
+	for _, city := range rows {
+		switch city.Code {
+		case "5103403":
+			cuiaba = city
+		case "5108402":
+			varzea = city
+		}
+	}
+	if period == "" || cuiaba.Stations < minMunicipality || varzea.Stations < minMunicipality {
+		return ""
+	}
+	diff := max(cuiaba.Mean, varzea.Mean) - min(cuiaba.Mean, varzea.Mean)
+	return fmt.Sprintf("Gasolina comum na pesquisa da ANP de %s. Média em Cuiabá (%d postos) de %s/L e em Várzea Grande (%d postos) de %s/L. Diferença estimada de %s em 50 L, sem o custo do desvio. Confira o preço na bomba.",
+		period, cuiaba.Stations, brl(cuiaba.Mean), varzea.Stations, brl(varzea.Mean), brlCents((diff*50+5)/10))
 }

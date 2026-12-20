@@ -105,3 +105,27 @@ Primary provider references checked 2026-10-13; recheck at implementation and re
 - [FCM Android delivery](https://firebase.google.com/docs/cloud-messaging/android/receive-messages): push delivery has failure cases; inbox/reconciliation remains necessary if FCM is selected.
 
 Follow [free/hosted boundaries](../open-source-business.md), [product contract](../overview.md), [test strategy](../../backend/testing.md) and delivery policy. No MIT/package changes, real customer data or credentials belong to this plan.
+
+## B-BR-PR26 / BUC-PR26 — Android monthly garage report
+
+Keep local indicators and the existing single-vehicle export available. A new
+on-demand multi-vehicle CSV requires a fresh professional.report capability
+for the current signed-in session. Use one local calendar month and zone, the
+same consumption windows, explicit unknowns and existing CSV escaping. Do not
+merge different vehicles into an average. An empty month, invalid response,
+expired subscription, interrupted request or account switch must not open a
+share sheet. The driver chooses a destination explicitly.
+
+## B-BR-PR27 / BUC-PR27 — Android vehicle enrollment and recovery
+
+From ledger sync, review one account's missing vehicles and explicitly choose
+one direction per vehicle. Registering enables vehicle consent for this
+account and device, then sends a create-only command. Restore only missing
+vehicles with validated payloads inside atomic slot admission. Never replace
+an existing ID, revive tombstones, transfer photos, connectors, credentials
+or location history, or turn on background ledger sync as a side effect.
+Show the scope, verify the live capability and recheck the session, vehicle
+and cloud epoch before committing. Consent withdrawal is independent of paid
+access and does not erase previously saved records. A refusal or lost reply
+requires a new preview. Enrollment is separate from per-dataset ledger
+consent and the ledger restore preview.

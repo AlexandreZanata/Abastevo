@@ -1,0 +1,17 @@
+<resources>
+    <string name="detour_title">迂回する価値は？</string>
+    <string name="detour_short">試算</string>
+    <string name="detour_stations">給油所</string>
+    <string name="detour_basis">最安値と平均 · ANP %1$s</string>
+    <string name="detour_hint">同じ燃料と支払条件で往復の追加距離を入力してください。燃料代のみの試算です。</string>
+    <string name="detour_near">基準価格 (R$/L)</string>
+    <string name="detour_other">別の給油所 (R$/L)</string>
+    <string name="detour_volume">給油量 (L)</string>
+    <string name="detour_consumption">燃費 (km/L)</string>
+    <string name="detour_distance">追加距離の合計 (km)</string>
+    <string name="detour_save">推定節約額 %1$s</string>
+    <string name="detour_loss">別の給油所では %1$s 高くなります</string>
+    <string name="detour_tie">推定費用は同じです</string>
+    <string name="detour_cost">迂回の燃料代 %1$s</string>
+    <string name="detour_missing">5項目を入力してください。0 は距離のみ有効です。</string>
+</resources>

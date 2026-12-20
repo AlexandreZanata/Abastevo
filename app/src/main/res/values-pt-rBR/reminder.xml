@@ -1,0 +1,10 @@
+<resources>
+    <string name="reminder_title">Meus lembretes</string>
+    <string name="reminder_monthly">Rever gastos de combustível todo mês</string>
+    <string name="reminder_compare">Avisar quando o etanol compensar na média semanal da cidade (ANP)</string>
+    <string name="reminder_ethanol">Com etanol (km/L)</string>
+    <string name="reminder_gasoline">Com gasolina (km/L)</string>
+    <string name="reminder_expense">Veja seus gastos com combustível do mês passado em Indicadores mensais.</string>
+    <string name="reminder_winner">Com o consumo informado, o etanol sai mais barato por km na média da ANP. Confira na bomba.</string>
+    <string name="reminder_save">Salvar lembretes</string>
+</resources>

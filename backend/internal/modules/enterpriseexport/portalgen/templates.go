@@ -215,6 +215,7 @@ const templates = `
     <thead><tr><th scope="col">Estado</th><th scope="col" class="num">Média do estado</th><th scope="col" class="num">Postos</th><th scope="col" class="num">Cidades comparadas</th><th scope="col">Menor média</th><th scope="col">Maior média</th></tr></thead>
     <tbody>{{range .States}}<tr><td><a href="{{.Href}}">{{.Name}}</a></td><td class="num">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num">{{.Stations}}</td><td class="num">{{.Ranked}}</td><td>{{template "bulletinCity" .Lowest}}</td><td>{{template "bulletinCity" .Highest}}</td></tr>{{end}}</tbody>
   </table></div>
+  {{with .Regional}}<h2>Comparativo da Grande Cuiabá</h2><p>{{.}}</p>{{end}}
   <h2>Como citar</h2>
   <p>{{.Citation}}</p>
   <p class="muted">A média da amostra soma o último preço de cada posto e divide pelo número de postos. A pesquisa da ANP cobre parte das cidades e dos postos do país; cidades fora dela não aparecem.</p>
@@ -343,6 +344,7 @@ const templates = `
   {{else}}
   <h2>Resumo por combustível</h2>
   {{template "summary" .Summaries}}
+  {{with .Detour}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
   {{template "parityLine" .Parity}}
   {{template "comparison" .Comparison}}
   <h2>Menores preços encontrados na amostra</h2>
@@ -436,6 +438,7 @@ const templates = `
   {{if .WeekSummary}}<p class="lead">{{.WeekSummary}}</p>{{end}}
   <h2>Resumo da amostra</h2>
   {{template "summary" .Summary}}
+  {{with .Detour}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
   {{template "comparison" .Comparison}}
   {{if .Stations}}<h2>Postos com preço nesta pesquisa</h2>
   <p class="muted">{{.StationsTotal}} {{plural .StationsTotal "posto" "postos"}} na amostra.{{if gt .StationsTotal (len .Stations)}} Exibindo {{len .Stations}} de {{.StationsTotal}} postos, pelos menores preços.{{end}}</p>

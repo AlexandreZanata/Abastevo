@@ -272,6 +272,7 @@
     "toolFallback": "A calculadora interativa precisa de JavaScript. Sem ele, a conta continua simples: siga a fórmula e o exemplo resolvido logo abaixo.",
     "calculate": "Calcular",
     "toolPrivacy": "A conta é feita no seu navegador. Nada do que você digita é enviado ou salvo.",
+    "sampleDetour": "Média e menor preço por litro do link para a semana encerrada em",
     "samplePrices": "Médias do link para a semana encerrada em",
     "sampleEdit": "Confira os preços do posto e ajuste os valores se precisar.",
     "toolPrices": "Preços de referência para a conta",
@@ -497,6 +498,8 @@
     },
     "encher-o-tanque": {
       "fields": {
+        "alternativo": {"label": "Preço no outro posto (R$/litro, opcional)", "hint": "Compare o mesmo combustível e forma de pagamento."},
+        "desvio": {"label": "Distância extra total (km, opcional)", "hint": "Para comparar, informe o consumo e os quilômetros adicionais de ida e volta."},
         "capacidade": {
           "label": "Capacidade do tanque (litros)",
           "hint": "Está no manual do veículo, por exemplo 50.",
@@ -530,6 +533,12 @@
         }
       },
       "messages": {
+        "precision": "Use até três casas decimais.",
+        "incomplete": "Para comparar os postos, informe o consumo, o outro preço e a distância extra.",
+        "saved": "Economia estimada de {amount} no outro posto.",
+        "costlier": "O outro posto sai {amount} mais caro.",
+        "same": "Mesmo custo estimado nos dois postos.",
+        "extra": "Combustível do desvio: {cost}. Sem pedágios ou tempo de viagem.",
         "fill": "Para completar: cerca de {liters} litros, {cost}.",
         "full": "O tanque inteiro, vazio até cheio, custaria {cost}.",
         "range": "Autonomia estimada com o tanque cheio: {range} km."

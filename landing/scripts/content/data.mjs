@@ -143,5 +143,7 @@ export const TOOL_FORMS = {
     },
     { name: 'preco', label: 'Preço do combustível (R$/litro)', hint: PRICE_HINT, required: true },
     { name: 'consumo', label: 'Consumo do veículo (km/l, opcional)', hint: 'Para estimar a autonomia com o tanque cheio.' },
+    { name: 'alternativo', label: 'Preço no outro posto (R$/litro, opcional)', hint: 'Compare o mesmo combustível e forma de pagamento.' },
+    { name: 'desvio', label: 'Distância extra total (km, opcional)', hint: 'Para comparar, informe o consumo e os quilômetros adicionais de ida e volta.' },
   ],
 };

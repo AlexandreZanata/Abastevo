@@ -1,0 +1,11 @@
+<resources>
+    <string name="watch_title">Alerta de preço Premium</string>
+    <string name="watch_active">Alerta ativo · Editar</string>
+    <string name="watch_hint">Receba um aviso neste aparelho se a comunidade informar um preço de até esse valor. Só para combustíveis por litro, sem descontos condicionais. Requer Premium e internet.</string>
+    <string name="watch_amount">Preço máximo (R$/L)</string>
+    <string name="watch_enable">Salvar alerta</string>
+    <string name="watch_disable">Desativar alerta</string>
+    <string name="watch_failed">Não foi possível ativar. Confira o Premium, a conexão e a permissão de notificações.</string>
+    <string name="watch_found">%1$s atingiu seu preço-alvo</string>
+    <string name="watch_check">Preço da comunidade. Toque para conferir a data e o posto.</string>
+</resources>

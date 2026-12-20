@@ -181,3 +181,27 @@ alert itself is still created locally. Account push remains future work
 
 Code: backend module `notifications` (`backend/internal/modules/notifications`),
 Android `ui/notifications`, local inbox in `data/local/notifications`.
+
+## B-BR-NOTIF-08 / BUC-NOTIF-08 — Device price targets for favourites
+
+From Saved places a signed-in driver opts in per saved station, liquid fuel and
+maximum BRL/L. Store only the rule under an opaque key scoped to account, origin
+and saved item on this device. Deactivation needs no subscription. A periodic
+network-constrained worker checks current favourites only, with a fresh verified
+alerts.advanced entitlement before lookup and before delivery. Require an exact
+STANDARD litre, a fresh, available, unexpired community observation, current
+owner and OS permission. Skip stale caches, ambiguous matches, source mixing,
+unknown or disputed amounts, future reports and repeat deliveries for the
+same observation. Never infer today's price from the ANP week. Recheck the
+saved item after lookup. No guaranteed delivery time or background GPS.
+
+## B-BR-NOTIF-09 / BUC-NOTIF-09 — Optional driver reminders
+
+The device starts with both reminders off. From Notifications, opt into
+a monthly spending reminder (only with a recorded purchase last month)
+or an ethanol comparison using the driver's two km/L inputs. Use the
+latest local city survey ending in the past seven days, with at least
+five stations for each liquid, and compare exact cost per kilometre.
+Skip ties and duplicate, stale or incomplete pairs. Recheck the account,
+OS access and consent before posting. Limit to one notice per period,
+without a private amount, plate or account name on the lock screen.

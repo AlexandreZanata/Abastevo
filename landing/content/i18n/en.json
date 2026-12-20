@@ -272,6 +272,7 @@
     "toolFallback": "The interactive calculator needs JavaScript. Without it, the math is still simple: follow the formula and the worked example below.",
     "calculate": "Calculate",
     "toolPrivacy": "The math runs in your browser. Nothing you type is sent or stored.",
+    "sampleDetour": "Average and lowest prices per litre from the link for the week ending",
     "samplePrices": "Average prices from the link for the week ending",
     "sampleEdit": "Check the prices at the pump and edit the values if needed.",
     "toolPrices": "Reference prices for the math",
@@ -497,6 +498,8 @@
     },
     "encher-o-tanque": {
       "fields": {
+        "alternativo": {"label": "Other station price (BRL/liter, optional)", "hint": "Compare the same fuel and payment terms."},
+        "desvio": {"label": "Total extra distance (km, optional)", "hint": "Enter fuel economy and the extra distance for the entire round trip."},
         "capacidade": {
           "label": "Tank capacity (liters)",
           "hint": "In the vehicle manual, for example 50.",
@@ -530,6 +533,12 @@
         }
       },
       "messages": {
+        "precision": "Use up to three decimal places.",
+        "incomplete": "Enter fuel economy, the other price and the extra distance to compare.",
+        "saved": "Estimated saving of {amount} at the other station.",
+        "costlier": "The other station costs {amount} more.",
+        "same": "Same estimated cost.",
+        "extra": "Extra fuel: {cost}. Excludes time and tolls.",
         "fill": "To fill up: about {liters} liters, {cost}.",
         "full": "The whole tank, empty to full, would cost {cost}.",
         "range": "Estimated range with a full tank: {range} km."

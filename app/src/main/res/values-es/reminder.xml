@@ -1,0 +1,10 @@
+<resources>
+    <string name="reminder_title">Mis recordatorios</string>
+    <string name="reminder_monthly">Revisar gastos de combustible cada mes</string>
+    <string name="reminder_compare">Avisar si conviene el etanol según las medias semanales locales (ANP)</string>
+    <string name="reminder_ethanol">Con etanol (km/L)</string>
+    <string name="reminder_gasoline">Con gasolina (km/L)</string>
+    <string name="reminder_expense">Revisa el gasto del mes pasado en Indicadores mensuales.</string>
+    <string name="reminder_winner">Con tu rendimiento y las medias de ANP, el etanol cuesta menos por km. Verifica en la estación.</string>
+    <string name="reminder_save">Guardar recordatorios</string>
+</resources>

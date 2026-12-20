@@ -1,6 +1,10 @@
 package com.anpfuel.app.ui.home
 
 import android.content.Intent
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +17,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +36,15 @@ import com.anpfuel.app.R
 import com.anpfuel.app.mapper.FuelProductI18n
 import com.anpfuel.app.mapper.PriceFormatter
 import com.anpfuel.app.mapper.SurveyWeekFormatter
-import com.anpfuel.app.ui.components.FuelProductIcon
+import com.anpfuel.app.ui.designsystem.OutlinedButton
+import com.anpfuel.app.ui.model.TankFillCostEstimateUiModel
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.key
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
@@ -56,6 +67,8 @@ data class HomeSavingsUiModel(
     val weekLabel: String,
     val ethanolPercent: Int? = null,
     val ethanolPosition: EthanolParityPosition? = null,
+    val lowestInput: String = "",
+    val averageInput: String = "",
 )
 
 internal object HomeSavingsUiMapper {
@@ -68,6 +81,8 @@ internal object HomeSavingsUiMapper {
             amountFormatted = PriceFormatter.formatAmount(saving.amount, locale) ?: return null,
             lowestFormatted = PriceFormatter.formatAmount(saving.lowest, locale) ?: return null,
             averageFormatted = PriceFormatter.formatAmount(saving.average, locale) ?: return null,
+            lowestInput = saving.lowest.value.toPlainString().replace('.', ','),
+            averageInput = saving.average.value.toPlainString().replace('.', ','),
             weekLabel = SurveyWeekFormatter.formatRangeCompact(week, locale),
             ethanolPercent = parity?.let { wholePercent(it.ratioTenths, it.position) },
             ethanolPosition = parity?.position,
@@ -98,9 +113,28 @@ internal fun rememberHomeSavingsShare(savings: HomeSavingsUiModel, municipality:
         // B-BR-SHARE-01: the city price page, which also carries the Google Play button.
         PublicWebLinks.city(uf, municipality) ?: stringResource(R.string.app_share_url),
     )
+    val scope = rememberCoroutineScope()
+    val city = savingsCityLabel(municipality, uf)
+    val fuel = stringResource(FuelProductI18n.toStringRes(savings.fuelProduct))
+    val volume = stringResource(R.string.home_savings_overline, fuel, savings.litres)
+    val amount = stringResource(R.string.home_savings_amount, savings.amountFormatted)
+    val detail = stringResource(R.string.home_savings_detail, savings.lowestFormatted, savings.averageFormatted)
+    val source = stringResource(R.string.home_savings_source, savings.weekLabel)
+    val busy = androidx.compose.runtime.remember { mutableStateOf(false) }
     return {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        context.startActivity(Intent.createChooser(send, null))
+        if (!busy.value) {
+            busy.value = true
+            scope.launch {
+                try {
+                    val send = withContext(Dispatchers.IO) {
+                        SurveyShare.create(context, text, city, volume, amount, detail, source)
+                    }
+                    context.startActivity(Intent.createChooser(send, null))
+                } finally {
+                    busy.value = false
+                }
+            }
+        }
     }
 }
 
@@ -111,18 +145,28 @@ internal fun savingsCityLabel(municipality: String?, uf: String?): String =
 
 /** First answer of Explorar: what choosing the station changes, before any account or vehicle. */
 @Composable
-internal fun HomeSavingsCard(savings: HomeSavingsUiModel, onViewStations: () -> Unit, onShare: () -> Unit) {
+internal fun HomeSavingsCard(
+    savings: HomeSavingsUiModel,
+    onViewStations: () -> Unit,
+    onShare: () -> Unit,
+    vehicles: List<TankFillCostEstimateUiModel> = emptyList(),
+    city: String? = null,
+) {
+    val showComparison = rememberSaveable(city, savings) { mutableStateOf(false) }
+    if (showComparison.value) {
+        key(city, savings) { SavingsSheet(savings, vehicles) { showComparison.value = false } }
+    }
     val chrome = LocalAbastevoChromeColors.current
     Card(
         modifier = Modifier.fillMaxWidth().testTag("home_savings"),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = chrome.hero, contentColor = chrome.content),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(
                     modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
                         stringResource(
@@ -135,12 +179,8 @@ internal fun HomeSavingsCard(savings: HomeSavingsUiModel, onViewStations: () -> 
                     )
                     Text(
                         stringResource(R.string.home_savings_amount, savings.amountFormatted),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        stringResource(R.string.home_savings_detail, savings.lowestFormatted, savings.averageFormatted),
-                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
                 FilledIconButton(
@@ -154,56 +194,29 @@ internal fun HomeSavingsCard(savings: HomeSavingsUiModel, onViewStations: () -> 
                     Icon(Icons.Default.Share, stringResource(R.string.home_savings_share), Modifier.size(20.dp))
                 }
             }
-            val percent = savings.ethanolPercent
-            val position = savings.ethanolPosition
-            if (percent != null && position != null) {
-                HorizontalDivider(color = chrome.contentMuted.copy(alpha = 0.35f))
-                Row(
-                    modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FuelProductIcon(FuelProduct.ETHANOL, size = 28.dp, contentDescription = null)
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.home_savings_ethanol_ratio, percent),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            stringResource(
-                                when (position) {
-                                    EthanolParityPosition.BELOW -> R.string.home_savings_ethanol_below
-                                    EthanolParityPosition.EVEN -> R.string.home_savings_ethanol_even
-                                    EthanolParityPosition.ABOVE -> R.string.home_savings_ethanol_above
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = chrome.contentMuted,
-                        )
-                    }
-                }
-            }
-            Button(
-                onClick = onViewStations,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = chrome.selected,
-                    contentColor = chrome.onSelected,
-                ),
-            ) {
-                Text(
-                    stringResource(R.string.home_savings_action),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
             Text(
-                stringResource(R.string.home_savings_source, savings.weekLabel),
+                stringResource(R.string.detour_basis, savings.weekLabel),
                 style = MaterialTheme.typography.bodySmall,
                 color = chrome.contentMuted,
             )
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val padding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                Button(
+                    onClick = onViewStations,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    colors = ButtonDefaults.buttonColors(containerColor = chrome.selected, contentColor = chrome.onSelected),
+                    contentPadding = padding,
+                ) {
+                    Text(stringResource(R.string.detour_stations), textAlign = TextAlign.Center)
+                }
+                OutlinedButton(
+                    onClick = { showComparison.value = true },
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("home_simulate"),
+                    contentPadding = padding,
+                ) {
+                    Text(stringResource(R.string.detour_short), textAlign = TextAlign.Center, color = chrome.content)
+                }
+            }
         }
     }
 }

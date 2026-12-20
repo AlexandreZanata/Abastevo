@@ -244,3 +244,19 @@ func TestRatioPageWithoutALandingHasNoLandingLinks(t *testing.T) {
 		t.Error("the reading note lost its last sentence")
 	}
 }
+
+func TestCityDetourIncludesOnlyValidPricePairs(t *testing.T) {
+	pages := portalPages(t, generatePricePortal(t, nil))
+	want := "/ferramentas/encher-o-tanque/#desvio=6250,"
+	for _, route := range []string{"precos/mt/cuiaba/", "precos/gasolina-comum/mt/cuiaba/"} {
+		body := pages[route+"index.html"]
+		if !strings.Contains(body, want) || !strings.Contains(body, ",2026-10-17") {
+			t.Errorf("missing detour link for %s", route)
+		}
+	}
+	for _, route := range []string{"precos/mt/", "precos/mt/varzea-grande/"} {
+		if strings.Contains(pages[route+"index.html"], "#desvio=") {
+			t.Errorf("unverified city prices on %s", route)
+		}
+	}
+}

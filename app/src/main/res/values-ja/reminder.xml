@@ -1,0 +1,10 @@
+<resources>
+    <string name="reminder_title">リマインダー</string>
+    <string name="reminder_monthly">毎月の燃料費を確認</string>
+    <string name="reminder_compare">市内の週間平均価格でエタノールがお得なときに通知 (ANP)</string>
+    <string name="reminder_ethanol">エタノール (km/L)</string>
+    <string name="reminder_gasoline">ガソリン (km/L)</string>
+    <string name="reminder_expense">月別指標で先月の燃料費を確認できます。</string>
+    <string name="reminder_winner">入力した燃費とANP平均値ではエタノールがお得です。給油前にご確認ください。</string>
+    <string name="reminder_save">リマインダーを保存</string>
+</resources>

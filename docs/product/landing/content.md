@@ -490,3 +490,13 @@ footer, local fonts, neutral surfaces, spacing, buttons and keyboard focus.
 - **Delivery boundary:** static landing files only, atomic release switch
   with the old release retained. Portal data, API/worker images, migrations,
   other namespaces and the production apex domain are outside this update.
+
+The fill calculator optionally compares the cost of buying that same volume
+elsewhere under B-BR-HOME-SAVINGS-02. The driver's extra round-trip kilometres
+and consumption are used locally. Missing comparison inputs keep the existing
+fill-only path unless a comparison has been started.
+
+On co-hosted city and fuel-city pages with a sufficient current sample,
+pass the mean, minimum and week end in a local fragment. Show the source
+date until a price is edited. Leave distance and consumption empty.
+Only compare liquid prices with at most three decimal places.

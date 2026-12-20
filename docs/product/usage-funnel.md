@@ -43,3 +43,13 @@ browser: no SDK, event, identifier or header.
 - **BUC-USAGE-01 Read the funnel.** The owner opens the admin panel's usage
   page and compares price reads, Premium interest, purchases and new
   accounts by day, beside the live paid count.
+
+## Measuring the driver release without new identifiers
+
+For each completed installation cohort in Play, compare first installs and
+the share returning on day 7 and day 30. Leave immature windows blank.
+Pair that with Play subscription reports for paid starts, renewals, trial
+conversions and cancellations in Brazil, by base plan. A trial, rewarded
+access, a restore and a verification request are not new payments. Use
+the regional bulletin station counts and survey dates as coverage checks.
+Never divide a request counter by installed devices to claim conversion.

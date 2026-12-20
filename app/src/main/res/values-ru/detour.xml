@@ -1,0 +1,17 @@
+<resources>
+    <string name="detour_title">Стоит ли делать крюк?</string>
+    <string name="detour_short">Расчёт</string>
+    <string name="detour_stations">АЗС</string>
+    <string name="detour_basis">Мин. и среднее · ANP %1$s</string>
+    <string name="detour_hint">Сравните одно топливо и способ оплаты. Учтите крюк туда и обратно. Только топливо.</string>
+    <string name="detour_near">Исходная цена (R$/л)</string>
+    <string name="detour_other">Другая АЗС (R$/л)</string>
+    <string name="detour_volume">Объём (л)</string>
+    <string name="detour_consumption">Пробег (км/л)</string>
+    <string name="detour_distance">Лишний путь (км)</string>
+    <string name="detour_save">Экономия около %1$s</string>
+    <string name="detour_loss">На другой АЗС дороже на %1$s</string>
+    <string name="detour_tie">Одинаковая стоимость</string>
+    <string name="detour_cost">Топливо на крюк: %1$s</string>
+    <string name="detour_missing">Заполните пять полей. Ноль допустим лишь для расстояния.</string>
+</resources>

@@ -1,0 +1,17 @@
+<resources>
+    <string name="detour_title">Lohnt sich der Umweg?</string>
+    <string name="detour_short">Rechnen</string>
+    <string name="detour_stations">Tankstellen</string>
+    <string name="detour_basis">Minimum und Mittel · ANP %1$s</string>
+    <string name="detour_hint">Gleicher Kraftstoff und gleiche Zahlungsart. Gesamter Umweg hin und zurück. Nur Kraftstoffkosten.</string>
+    <string name="detour_near">Referenz (R$/L)</string>
+    <string name="detour_other">Andere Tankstelle (R$/L)</string>
+    <string name="detour_volume">Tankmenge (L)</string>
+    <string name="detour_consumption">Reichweite (km/L)</string>
+    <string name="detour_distance">Gesamter Umweg (km)</string>
+    <string name="detour_save">Voraussichtlich %1$s günstiger</string>
+    <string name="detour_loss">Andere Tankstelle kostet %1$s mehr</string>
+    <string name="detour_tie">Gleiche Kosten</string>
+    <string name="detour_cost">Kraftstoff für Umweg: %1$s</string>
+    <string name="detour_missing">Alle fünf Felder ausfüllen. Nur die Strecke darf null sein.</string>
+</resources>
