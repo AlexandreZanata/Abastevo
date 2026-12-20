@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-14"
+    "reviewedAt": "2026-12-19"
   },
   "share": {
     "guide": "Share guide",
@@ -29,6 +29,12 @@
     }
   },
   "home": {
+    "pauta": {
+      "label": "Abastevo Pauta · For newsrooms",
+      "title": "Turn weekly gas prices into local news",
+      "intro": "See the price range for 50 liters in your city. Use the ANP survey to prepare a graphic, a web story and a radio script in Portuguese.",
+      "action": "Try the free preview in Portuguese"
+    },
     "title": "Fuel prices in Brazil by state and city",
     "description": "Check gasoline, ethanol and diesel prices in Brazil by state and city with visible source and collection date: weekly ANP survey and calculators.",
     "hero": {
@@ -291,6 +297,7 @@
     "footerHowTo": "How to use the app",
     "footerApp": "App",
     "footerAllTools": "All tools",
+    "footerPauta": "Pauta for newsrooms",
     "footerAbout": "About abastevo",
     "footerEditorial": "Editorial policy",
     "footerContributors": "Contributors",

@@ -3,15 +3,15 @@ title: "Terms of Use and Moderation"
 description: "Read Abastevo’s purpose, contribution and community standards, human moderation, reporting and blocking options, and software and trademark terms."
 slug: terms
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-19
 translationOf: /termos/
-sourceRevision: 2026-11-15
+sourceRevision: 2026-12-19
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedAt: 2026-12-19
 ---
 
-**Last updated:** November 2026.
+**Last updated:** December 19, 2026.
 
 ## 1. Purpose of the project
 
@@ -50,3 +50,13 @@ Forum topics and comments are reviewed before publication. People on the moderat
 ## 4. Software license and trademarks
 
 The application's source code is distributed under the terms of the Abastevo visible-attribution license. The Abastevo trade name, logo, visual mark and graphic identity are reserved and protected.
+
+## 5. Abastevo Pauta subscription
+
+Previewing the editor and looking up prices is free. By completing your Abastevo Pauta purchase on Stripe, you authorize a card charge of **BRL 49.90 at purchase and every month until cancellation**. Keep the key to the Abastevo account used to start the purchase. This subscription is separate from Premium in the app.
+
+Once payment is confirmed, prepare artwork, a news story, a caption and a radio script for one brand and up to two cities per monthly term. Your first edition sets your brand. Each confirmed city uses a slot for the rest of the term. You can create other versions for these cities. Before purchasing, check coverage. The weekly ANP sample changes and may omit a city. Review your work before publishing, keep the source, dates and credits, and only use brands you have permission to use.
+
+To cancel, sign in to Pauta and choose “Gerenciar assinatura”. Confirm cancellation in the Stripe portal. Cancellation stops the next renewal. You keep access until the end of the paid term. Cancellation and account deletion are separate. Turn off renewal and wait for Stripe to confirm before requesting account deletion.
+
+For billing questions, cancellations, refunds or rights requests, contact the operator, ZAFLAS INOVA SIMPLES (I.S.), at [+55 (66) 9631-4240](tel:+556696314240). Never share your key or card details. Your rights under applicable law remain in force.

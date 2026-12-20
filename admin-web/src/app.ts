@@ -1,10 +1,4 @@
-// Page wiring for the admin panel. All data is rendered with textContent
-// and createElement only.
-//
-// Single shell across admin routes: the CSRF token lives in a module variable, so
-// in-app transitions use history.pushState and never reload the document.
-// Every full load starts unauthenticated: without the in-memory token the
-// only honest state is the login view.
+// Keep CSRF in memory across in-app navigation. Full page loads require login.
 
 import {
   AdminApi,
@@ -22,6 +16,7 @@ import {
   type SnapshotContributor,
   type StaffAssignment,
 } from './api.js';
+import { AFFILIATES_PATH, AffiliateView } from './affiliates.js';
 import { USAGE_PATH, UsageView } from './usage.js';
 import { SupportDesk, SupportFormatError, type SupportState } from './support.js';
 import {
@@ -74,6 +69,7 @@ const api = new AdminApi(sameOriginFetch, () => {
 
 const support = new SupportDesk(api, renderSupport, () => crypto.randomUUID());
 const usageView = new UsageView(api);
+const affiliates = new AffiliateView(api);
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -138,7 +134,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-affiliates']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -168,13 +164,17 @@ function showAuthed(viewId: string): void {
 }
 
 function route(): void {
-  // The CSRF token never survives a full load, so the authed views are only
-  // honest while this document holds a session. Showing a view also loads
-  // its data: nothing else triggers the first fetch.
+  // Clear the previous view before starting a private read.
   const path = window.location.pathname;
   ++stationLookupGeneration;
   clearStationResult();
   leaveSupport();
+  affiliates.leave();
+  if (api.hasSession() && path === AFFILIATES_PATH) {
+    showAuthed('view-affiliates');
+    void affiliates.load();
+    return;
+  }
   if (api.hasSession() && path === STATIONS_PATH) {
     showAuthed('view-stations');
     return;

@@ -2,6 +2,31 @@
 // Calls relative /v1/admin/... paths with same-origin credentials; the CSRF
 // token lives in a module-level variable only.
 
+export interface Affiliate {
+  partner_id: string;
+  code: string;
+  active: boolean;
+  bps: number;
+  revision: number;
+}
+
+export interface AffiliateRow extends Affiliate {
+  checkouts: number;
+  via_cookie: number;
+  via_code: number;
+  invoices: number;
+  gross: number;
+  refunded: number;
+  commission: number;
+}
+
+export interface AffiliatePage {
+  enabled: boolean;
+  live: boolean;
+  items: AffiliateRow[];
+  next: string;
+}
+
 export interface AccountSummary {
   account_id: string;
   alias: string;
@@ -294,6 +319,16 @@ export class AdminApi {
       'GET',
       `/v1/admin/audit${query === '' ? '' : `?${query}`}`,
     );
+  }
+
+  async affiliates(live: boolean, after: string): Promise<AffiliatePage> {
+    const params = new URLSearchParams({ live: String(live) });
+    if (after !== '') params.set('after', after);
+    return this.request<AffiliatePage>('GET', '/v1/admin/pauta/affiliates?' + params.toString());
+  }
+
+  async saveAffiliate(body: Affiliate & { reason: string }, operationId: string): Promise<Affiliate> {
+    return this.request<Affiliate>('POST', '/v1/admin/pauta/affiliates', { body, operationId });
   }
 
   async usage(days: number): Promise<UsageReport> {

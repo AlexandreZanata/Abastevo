@@ -1146,8 +1146,8 @@ a.store-pill {
   .landing-home .nav-toggle { display: none; }
 }
 @media (min-width: 64rem) and (max-width: 71.999rem) {
-  html:lang(en) .landing-home .topnav, html:lang(es) .landing-home .topnav { display: none; }
-  html:lang(en) .landing-home .nav-toggle, html:lang(es) .landing-home .nav-toggle { display: block; }
+  .landing-home .topnav { display: none; }
+  .landing-home .nav-toggle { display: block; }
 }
 @media (max-width: 39.999rem) { .landing-home .hide-sm { display: none !important; } }
 
@@ -1724,4 +1724,15 @@ html.capture-zoom-open { overflow: hidden; }
 
 .source-note {
   margin-top: 0.75rem;
+}
+
+/* Home introduction for local editors. The product stylesheet lives on /pauta/ only. */
+.landing-home .home-pauta { background: var(--tint-green); }
+.landing-home .home-pauta .shell { display: flex; align-items: center; flex-wrap: wrap; gap: 1.5rem 3rem; padding-block: clamp(2rem, 5vw, 3.75rem); }
+.landing-home .home-pauta .shell div { flex: 1 1 33rem; }
+.landing-home .home-pauta .h2 { font-size: clamp(1.8rem, 3.5vw, 2.5rem); }
+.landing-home .home-pauta .h2 + p { max-width: 60ch; margin-top: .8rem; color: #28433a; font-size: 1.125rem; line-height: 1.45; }
+.landing-home .home-pauta .btn-dark { text-align: center; padding-block: .75rem; }
+@media (min-width: 72rem) {
+  .landing-home .topnav a { padding-inline: .5rem; }
 }

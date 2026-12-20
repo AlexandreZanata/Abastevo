@@ -771,6 +771,7 @@ export function renderFooterColumns(site, locale) {
         <nav aria-label="${esc(chrome('project'))}">
           <h2>${esc(chrome('project'))}</h2>
           ${link('/sobre/', 'footerAbout')}
+          ${link('/pauta/', 'footerPauta')}
           ${link('/politica-editorial/', 'footerEditorial')}
           ${link('/contribuidores/', 'footerContributors')}
           ${link('/forum/', 'footerForum')}

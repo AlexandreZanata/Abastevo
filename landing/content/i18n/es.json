@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-14"
+    "reviewedAt": "2026-12-19"
   },
   "share": {
     "guide": "Compartir guía",
@@ -29,6 +29,12 @@
     }
   },
   "home": {
+    "pauta": {
+      "label": "Abastevo Pauta · Para redacciones",
+      "title": "El precio semanal de la gasolina es noticia",
+      "intro": "Consulta cuánto varía el precio de 50 litros en tu ciudad. Prepara una imagen, una nota web y un guion de radio en portugués con la encuesta de la ANP.",
+      "action": "Probar la vista previa gratis en portugués"
+    },
     "title": "Precios de combustibles en Brasil por estado y ciudad",
     "description": "Consulta precios de gasolina (nafta), etanol y diésel (gasoil) en Brasil por estado y ciudad, con fuente y fecha: encuesta semanal de la ANP y calculadoras.",
     "hero": {
@@ -291,6 +297,7 @@
     "footerHowTo": "Cómo usar la app",
     "footerApp": "Aplicación",
     "footerAllTools": "Todas las herramientas",
+    "footerPauta": "Pauta para redacciones",
     "footerAbout": "Sobre abastevo",
     "footerEditorial": "Política editorial",
     "footerContributors": "Colaboradores",

@@ -3,15 +3,15 @@ title: "Abastevo Privacy Policy"
 description: "Learn what Abastevo processes on the site and in the app, how permissions and retention work, and how to request access, correction or deletion in private."
 slug: privacy
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-19
 translationOf: /privacidade/
-sourceRevision: 2026-11-05
+sourceRevision: 2026-12-19
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedAt: 2026-12-19
 ---
 
-**Version 1.0 · Updated November 5, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Version 1.2 · Updated December 19, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 This policy explains what data the site and app use, what stays on your device, when information is sent to the service, and how to exercise your rights.
 
@@ -20,6 +20,7 @@ This policy explains what data the site and app use, what stays on your device, 
 - You can look up public prices without an account and select your city manually.
 - The account, camera and location are used for actions that require them. Refusing a permission does not authorize other uses of your data.
 - Your financial records and private trips are not posts for the community.
+- Only an optional video for Premium time shows an ad. Free features never require an ad.
 - Ask for access, correction or deletion through a private channel. You do not have to publish your data on GitHub.
 
 [Know your rights](#9-how-to-exercise-your-rights) · [Delete your account and data](/en/delete-account/)
@@ -40,6 +41,8 @@ Processing depends on what you do and which features your version offers. Techni
 - **Accounts and authentication.** Username, account or installation identifiers, protected credentials, sessions and security records are used to create, access and protect accounts. Where email or provider login is offered, we also use the email address and identifiers required for sign-in. We do not receive your Google or Apple account password. A pseudonymous identity does not make all those data anonymous.
 - **Community participation.** We use the station, fuel, price, terms, date, corrections, comments, confirmations, ratings and reports you submit, plus data needed to establish authorship, prevent abuse and review disputes. Community content and aggregate counts may be public. Individual votes, reporters' identities, credentials and contributors' precise coordinates are not presented as public data.
 - **Vehicles and financial records.** Vehicle name and characteristics, chosen photo, odometer, fueling and charging records, expenses, maintenance, shifts, earnings, tips and fees you enter serve your calculations and private history. They are kept on the device. Eligible entries are sent to the Abastevo service only after you enable their private sync. That choice does not sync the local vehicle photo or your saved trips. Do not enter card details, security codes or banking passwords in expense fields.
+- **Abastevo Pauta.** The public preview requires no account. To prepare editions we associate the selected brand and cities with the subscribing account. Stripe receives a checkout reference and the contact and payment details you provide there. No referral cookie is automatic. If offered, you may enter a code at checkout or agree to a 30-day referral cookie, which you can clear in the panel. The partner may earn a commission without changing your price.
+- **Optional rewarded ads in the Play Store app.** When you choose to watch a video for Premium time, the app requests a single-use code and gives it to Google AdMob. Google shows a consent screen before the first ad where required. The app requests non-personalized ads without asking for advertising ID permission. Abastevo sends this code, never your account, email, vehicle or location. To deliver and measure the ad and prevent fraud, AdMob may collect your IP address and approximate location, device identifiers, interactions, diagnostics and performance data. Google must confirm the view to the server before credit is issued. We keep the account, operation, timestamps, status, a hash of the AdMob transaction identifier and the expiry of earned time. Ads never affect trust, moderation, ranking or votes. See the [Google advertising policy](https://policies.google.com/technologies/ads?hl=pt-BR).
 - **Purchases and subscriptions, when available.** Account ID, offer, order, amount, payment status, subscription, cancellation and refund data help complete purchases and meet tax and security duties. With Pix, the provider may receive your name, CPF or CNPJ and email. With card checkout, you give the payment details directly to the processor. Do not put card numbers or security codes in contributions or support messages. The payment method and provider are disclosed before purchase. Public search and free participation do not depend on buying a plan.
 - **Maps, saved items and preferences.** These include your selected city and language, settings, downloaded maps, favorites, route plans and trips you save, record, import or export. Local routes and recordings can reveal places you visited. If you export a file or open it in another app, you control where that copy goes.
 - **Reports and representing a business.** We use a report's description, evidence and handling status. A request to represent a station can include identification and authorization documents or a power of attorney. A signed PDF can contain the signer's name, CPF and certificate information. These documents are private and used to review the request. Never send PFX/P12 files, passwords or private keys.
@@ -83,7 +86,7 @@ The applicable basis depends on the operation. You can ask about the purpose and
 ## 6. Who may receive information
 
 - **Infrastructure and security providers.** Hosting, database, storage and recovery services, with access limited to the service purpose and protection consistent with law and this policy. Authorized staff can review data needed for support, verification and moderation.
-- **Google.** Android and Play Services components and ML Kit can receive the technical data described above. Firebase Cloud Messaging receives the new-week notice identifiers described in section 3. When used, Google sign-in follows its own authentication purpose.
+- **Google.** Android and Play Services components and ML Kit can receive the technical data described above. Firebase Cloud Messaging receives the new-week notice identifiers described in section 3. When used, Google sign-in follows its own authentication purpose. Google AdMob receives the data described above only when you request a rewarded ad.
 - **OpenStreetMap Foundation and Nominatim.** Coordinates or addresses queried and connection data required for geocoding. See the [OpenStreetMap Foundation policy](https://osmfoundation.org/wiki/Privacy_Policy).
 - **Payment processors.** Depending on the method offered, Stripe for card checkout and Asaas for Pix can receive the data needed for purchase and fraud prevention, when available. See the [Stripe policy](https://stripe.com/br/privacy) and [Asaas policy](https://central.ajuda.asaas.com/hc/pt-br/articles/32098003163035-Pol%C3%ADtica-de-Privacidade). This description does not enable charges or say that every method is available in your version.
 - **WhatsApp/Meta and other destinations you choose.** Opening support channels or an external link lets the provider receive the data needed for its service. Opening this page does not start a conversation or send a request for you. See the [WhatsApp policy](https://www.whatsapp.com/legal/privacy-policy).
@@ -91,7 +94,7 @@ The applicable basis depends on the operation. You can ask about the purpose and
 
 We do not sell personal data. Private financial records, evidence photos, representation documents, precise contributor coordinates and reporters' identities are not published in portal datasets. Necessary sharing does not give a provider unrestricted permission to reuse the data.
 
-The site is static and uses no advertising cookies or third-party tracking scripts. Public search uses static pages and files instead of a search API. Connection data are still processed as described here. App SDKs may still collect the information described above.
+The site uses no advertising cookies or third-party tracking scripts. The Pauta editor contacts the server to sign you in, check access, start checkout and prepare editions. Public search uses static pages and files instead of a search API. Connection data are still processed as described here. App SDKs may still collect the information described above.
 
 ## 7. Hosting in Brazil and international transfers
 
@@ -106,6 +109,8 @@ We keep each category as long as needed for its purpose, your choices and applic
 - **Account, preferences and private records.** Kept while needed for the account or selected feature, or until deletion, subject to legal exceptions. Device-only data are governed by local controls. Deleting a server account does not delete an exported file at another destination.
 - **Temporary evidence photos and access exports.** Photos have the operational access window of up to 24 hours above. Files generated to exercise the right of access can be downloaded for up to 24 hours after they become available. Neither period guarantees remote deletion on a powered-off device.
 - **Representative authorizations and powers of attorney.** These have a separate purpose and retention from price photos. The standard period for authorization documents is up to two years. Scans classified as temporary evidence have a 24-hour limit. Retention for legal duties or to defend rights is limited to what is needed and must be explained in support.
+- **Abastevo Pauta.** We keep the selected brand and cities until a new selection in another term or account deletion. We do not store the generated copy and artwork. Necessary financial records, including hashes of billing evidence, follow the payment retention criteria below.
+- **Rewarded ads.** We keep each ad record for at least 30 days and delete it on that account’s first ad request after that period. We keep the expiry date for earned time while the account exists. Account deletion removes both records together. Google’s policy applies to data collected by its SDK.
 - **Purchases and payments.** Performance, reconciliation, cancellation, refunds, tax duties and defense of rights follow the legal periods for each record. Account deletion does not end a duty to retain. We state the reason and period or criterion. Processors may have separate duties described in their policy at purchase.
 - **Public history and moderation.** Prices, sources and statistics may remain to preserve history without an improper personal link. Deletion requests cover account links and personal data in content. Truly anonymous information and facts from public sources are treated separately. Moderation and defense records remain restricted for as long as needed for the case, then are deleted or anonymized.
 - **Security and legal duties.** Credentials and technical records have their own expiry and disposal cycles. Article 15 of Brazil's Marco Civil da Internet calls for confidential retention of app access logs — IP, date and time — for **six months** where applicable, subject to legitimate preservation orders. It does not require storing photos, conversations or trips for six months.

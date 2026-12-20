@@ -18,7 +18,9 @@ test('privacy remains public static HTML with controller identity, actual rights
  assert.match(body,/9631-4240/);
  assert.match(body,/href="https:\/\/wa\.me\/556696314240(?:\?[^"<>]*)?"/);
  assert.match(body,/href="tel:\+556696314240"/);
- assert.match(body,/data-policy-version="2026-12-19-v1.1"/);
+ assert.match(body,/data-policy-version="2026-12-19-v1.2"/);
+ assert.match(body,/id="privacidade-pauta"/);
+ assert.match(body,/cookie de indicação/);
  assert.match(body,/id="anuncios-recompensados"/);
  assert.match(body,/AdMob/);
  assert.match(body,/não personalizados/);

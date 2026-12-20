@@ -255,6 +255,16 @@ export function build(options = {}) {
     const toolsContent = fs.readFileSync(toolsSourcePath);
     const fingerprintedToolsName = `tools.${computeHash(toolsContent)}.js`;
 
+    // The editor is loaded only on /pauta/. Fingerprint dependencies
+    // before their importers so even a QR-only change invalidates the entry.
+    const editorAssets = new Map();
+    for (const name of ['pauta-model.js', 'pauta-card.js', 'pauta.js', 'pauta.css']) {
+      const dir = name.endsWith('.css') ? path.join(staticDir, 'assets') : tmpDir;
+      let content = fs.readFileSync(path.join(dir, name), 'utf8');
+      for (const [dep, asset] of editorAssets) content = content.replaceAll('./' + dep, './' + asset.name);
+      editorAssets.set(name, { name: name.replace('.', '.' + computeHash(content) + '.'), content });
+    }
+
     // 2. Read and fingerprint CSS
     const cssPath = path.join(staticDir, 'assets', 'styles.css');
     if (!fs.existsSync(cssPath)) {
@@ -272,6 +282,7 @@ export function build(options = {}) {
     fs.mkdirSync(path.join(outDir, 'assets', 'brand'), { recursive: true });
 
     // 4. Write fingerprinted JS and CSS
+    for (const asset of editorAssets.values()) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedJsName), jsContent);
     if (searchContent && fingerprintedSearchName) {
       fs.writeFileSync(path.join(outDir, 'assets', fingerprintedSearchName), searchContent);
@@ -492,6 +503,9 @@ export function build(options = {}) {
       ].join('\n  '));
 
       // Asset reference rewrites
+      if (destRel === 'pauta/index.html') {
+        for (const [name, asset] of editorAssets) html = html.replaceAll('/assets/' + name, '/assets/' + asset.name);
+      }
       html = html.replaceAll('/assets/styles.css', `/assets/${fingerprintedCssName}`);
       html = html.replaceAll('/assets/main.js', `/assets/${fingerprintedJsName}`);
       if (fingerprintedContributorsName) {
