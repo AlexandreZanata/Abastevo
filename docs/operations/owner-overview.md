@@ -42,6 +42,7 @@ abastevo grants --tier PRO --state ACTIVE
 abastevo revoke --grant "$GRANT_ID" --reason "$REASON"
 abastevo audit
 abastevo affiliates
+abastevo pauta-health
 abastevo pauta-queue
 ```
 
@@ -52,6 +53,18 @@ its current entitlement before a change. Never infer an account from a
 public name alone. Replace a current grant only when authorized, with its
 exact ID. Check the audit before retrying a command that timed out.
 Granting access does not cancel a paid subscription.
+
+Use [Pauta reconciliation](pauta.md) to investigate paid invoices without a
+matching term, renewals for closed accounts and historical link exceptions.
+The affiliate list remains available when the program is off. The
+[affiliate-set command](../product/admin-accounts.md) cannot turn the program on.
+
+When a browser is denied but loopback works, check the configured HTTPS
+origin and which address family the approved device actually uses. An IPv4
+entry does not cover IPv6. Preserve all previously approved entries. A
+single-host grant uses /32 or /128 only and requires owner authorization.
+Check that the unauthenticated session endpoint still requires a key after
+the rollout and that anonymous access outside the fence stays hidden.
 
 ## Google Play
 
