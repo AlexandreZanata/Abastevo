@@ -21,6 +21,36 @@ final class FirstLaunchUITests: XCTestCase {
         try walk(language: "en", dark: true, textSize: "UICTContentSizeCategoryAccessibilityL")
     }
 
+    /// Candidate listing images, made from the real application with a synthetic survey.
+    @MainActor
+    func testStoreDeviceScreens() throws {
+        let app = try launch(language: "pt-BR", prefix: "store", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData"])
+        let savings = app.buttons[text("android.detour_stations")].firstMatch
+        XCTAssertTrue(savings.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        listingImage("01-explore")
+        reach(savings, in: app)
+        savings.tap()
+        let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "POSTO EXEMPLO CENTRO")).firstMatch
+        XCTAssertTrue(station.waitForExistence(timeout: 15))
+        reach(station, in: app)
+        listingImage("02-stations")
+        station.tap()
+        let title = app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
+        listingImage("03-details")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    private func listingImage(_ name: String) {
+        let attachment = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        attachment.name = "\(prefix)-\(name).png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     @MainActor
     func testDriverCostAndReminderOptIn() throws {
         let app = try launch(language: "pt-BR", prefix: "motorista", textSize: "UICTContentSizeCategoryL",
