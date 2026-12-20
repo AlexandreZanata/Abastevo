@@ -166,6 +166,17 @@ class EnterpriseInvitationDeviceTest {
     }
 
     @Test
+    @EnterpriseGuestAccount
+    fun freePilotApplicationIsDiscoverableWithoutAccessToCompanyData() {
+        enter()
+        compose.onNodeWithTag("enterprise-pilot-apply").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("enterprise-invitation-preview").assertIsNotEnabled()
+        compose.onNodeWithTag("enterprise-invitation-check-access").assertDoesNotExist()
+        assertEquals(0, scenario.previews.get())
+        assertSecureWindow()
+    }
+
+    @Test
     fun pendingRequiresConsentAndServerAcknowledgement() {
         enter()
         scenario.decisionHold = CompletableDeferred()

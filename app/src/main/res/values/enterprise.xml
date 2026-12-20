@@ -2,8 +2,8 @@
 <resources>
     <!-- EMP-IDN-017: existing-account invitation consent and server acknowledgements. -->
     <string name="enterprise_invitation_entry">Join a company</string>
-    <string name="enterprise_invitation_entry_hint">Use an invite with your Abastevo account.</string>
-    <string name="enterprise_invitation_title">Company invite</string>
+    <string name="enterprise_invitation_entry_hint">Check your companies, use an invite or apply for the free pilot.</string>
+    <string name="enterprise_invitation_title">Abastevo Empresas</string>
     <string name="enterprise_invitation_intro">Enter the code the company administrator sent you.</string>
     <string name="enterprise_invitation_account_required">Sign in to your personal Abastevo account to view and decide on the invite.</string>
     <string name="enterprise_invitation_code_label">Invite code</string>
@@ -89,4 +89,14 @@
     <string name="enterprise_cost_trip_finished">Link to trip from %1$s to %2$s</string>
     <string name="enterprise_cost_trip_earlier">Choose a finished trip</string>
     <string name="enterprise_cost_trip_requested">Trip link requested</string>
+    <string name="enterprise_pilot_notice">Free pilot. Use internal references only. Leave out personal documents, photos, sensitive data and employee location.</string>
+    <string name="enterprise_pilot_apply_title">Manage a fleet?</string>
+    <string name="enterprise_pilot_apply_body">Organize vehicles, trips and expenses with your team. Apply on the website. An administrator reviews each request.</string>
+    <string name="enterprise_pilot_apply">Apply for the free pilot</string>
+    <string name="enterprise_panel_title">Company dashboard</string>
+    <string name="enterprise_panel_team">Sign in on the website to manage your team and invitations.</string>
+    <string name="enterprise_panel_fleet">Sign in on the website to organize vehicles and assignments.</string>
+    <string name="enterprise_panel_review">Sign in on the website to review company records.</string>
+    <string name="enterprise_panel_open">Open dashboard in browser</string>
+    <string name="enterprise_panel_failed">Could not open the browser. Visit %1$s</string>
 </resources>

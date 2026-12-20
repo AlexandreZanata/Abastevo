@@ -2,8 +2,8 @@
 <resources>
     <!-- EMP-IDN-017: existing-account invitation consent and server acknowledgements. -->
     <string name="enterprise_invitation_entry">Entrar em uma empresa</string>
-    <string name="enterprise_invitation_entry_hint">Use um convite na sua conta Abastevo.</string>
-    <string name="enterprise_invitation_title">Convite da empresa</string>
+    <string name="enterprise_invitation_entry_hint">Veja suas empresas, use um convite ou solicite o piloto gratuito.</string>
+    <string name="enterprise_invitation_title">Abastevo Empresas</string>
     <string name="enterprise_invitation_intro">Digite o código que o responsável da empresa enviou para você.</string>
     <string name="enterprise_invitation_account_required">Entre na sua conta pessoal do Abastevo para consultar e decidir sobre o convite.</string>
     <string name="enterprise_invitation_code_label">Código do convite</string>
@@ -89,4 +89,14 @@
     <string name="enterprise_cost_trip_finished">Vincular à viagem de %1$s até %2$s</string>
     <string name="enterprise_cost_trip_earlier">Escolher uma viagem encerrada</string>
     <string name="enterprise_cost_trip_requested">Vínculo com a viagem solicitado</string>
+    <string name="enterprise_pilot_notice">Piloto gratuito. Use apenas referências internas. Não inclua documentos pessoais, fotos, dados sensíveis ou a localização de colaboradores.</string>
+    <string name="enterprise_pilot_apply_title">Você gerencia uma frota?</string>
+    <string name="enterprise_pilot_apply_body">Organize veículos, viagens e despesas com sua equipe. Faça o pedido no site para análise de um administrador.</string>
+    <string name="enterprise_pilot_apply">Solicitar piloto gratuito</string>
+    <string name="enterprise_panel_title">Painel da empresa</string>
+    <string name="enterprise_panel_team">Entre no site para gerenciar a equipe e os convites.</string>
+    <string name="enterprise_panel_fleet">Entre no site para organizar os veículos e as missões.</string>
+    <string name="enterprise_panel_review">Entre no site para revisar os registros da empresa.</string>
+    <string name="enterprise_panel_open">Abrir painel no navegador</string>
+    <string name="enterprise_panel_failed">Não foi possível abrir o navegador. Acesse %1$s</string>
 </resources>

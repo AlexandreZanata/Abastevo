@@ -7,4 +7,5 @@
     <string name="auth_error_mail_delivery">Der Code konnte nicht gesendet werden. Versuche es später erneut.</string>
     <string name="auth_error_code_cooldown">Warte kurz, bevor du einen neuen Code anforderst.</string>
     <string name="auth_google_proof_unavailable">Verwende zur Bestätigung deiner Identität eine App-Version mit Google-Anmeldung.</string>
+    <string name="auth_error_revendas_renewal">Dein Konto bleibt aktiv. Öffne im Shopbereich von Abastevo Revendas „Abo verwalten“ und wähle „Abo kündigen“. Sobald die Kündigung vorgemerkt ist, kannst du erneut versuchen, dein Konto zu löschen.</string>
 </resources>

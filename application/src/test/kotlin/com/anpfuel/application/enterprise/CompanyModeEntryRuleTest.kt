@@ -17,6 +17,21 @@ class CompanyModeEntryRuleTest {
     private val company = EnterpriseContextSummary(EnterprisePartition.of(account, origin, other), other, "Synthetic company")
 
     @Test
+    fun `management handoff requires a current online confirmation`() {
+        val guide = com.anpfuel.domain.enterprise.EnterprisePanelGuide.FLEET
+        val manager = company.copy(panelGuide = guide)
+        val ready = EnterpriseContextState(signedIn = true, selected = manager, selectionConfirmed = true)
+        assertEquals(guide, ready.panelGuide(connected = true))
+        assertNull(ready.panelGuide(connected = false))
+        listOf(
+            ready.copy(selected = null), ready.copy(selected = company), ready.copy(signedIn = false),
+            ready.copy(busy = true), ready.copy(selectionConfirmed = false), ready.copy(unlockRequired = true),
+            ready.copy(accessEndedLocked = true), ready.copy(erasedWorkAcknowledgementRequired = true),
+            ready.copy(error = EnterpriseAccessError.ACCESS_DENIED),
+        ).forEach { assertNull(it.panelGuide(connected = true)) }
+    }
+
+    @Test
     fun `signed out keeps the entry closed`() {
         assertFalse(CompanyModeEntryRule.enabled(binding = null, hint = true, state = EnterpriseContextState(contexts = listOf(company), catalogConfirmed = true)))
     }

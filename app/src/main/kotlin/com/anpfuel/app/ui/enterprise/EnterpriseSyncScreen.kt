@@ -9,7 +9,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -115,7 +116,11 @@ internal fun EnterpriseSyncPanel(
                     }
                     items(group, key = { it.identity.operationId }) { item ->
                         val label = stringResource(itemStatusText(item, item.identity in state.active))
+                        val fill = MaterialTheme.colorScheme.surfaceContainerLow
                         Card(onClick = { onDetail(item.identity) }, enabled = !state.busy,
+                            shape = AnpContainerDefaults.containerShape(),
+                            colors = CardDefaults.cardColors(containerColor = fill),
+                            border = AnpContainerDefaults.borderStroke(fill),
                             modifier = Modifier.fillMaxWidth().testTag("enterprise-sync-item-${item.identity.operationId}")
                                 .semantics(mergeDescendants = true) { stateDescription = label }) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,7 +174,12 @@ private fun SyncFeedback(state: EnterpriseSyncViewState) {
 /** Full selected-partition totals; never turns local emptiness into global delivery. */
 @Composable
 internal fun EnterpriseSyncHomeStatus(totals: EnterpriseSyncTotals?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier.testTag("enterprise-sync-home-status")) {
+    val fill = MaterialTheme.colorScheme.surfaceContainerLow
+    Card(modifier.testTag("enterprise-sync-home-status"),
+        shape = AnpContainerDefaults.containerShape(),
+        colors = CardDefaults.cardColors(containerColor = fill),
+        border = AnpContainerDefaults.borderStroke(fill),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.enterprise_sync_title), style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() })
@@ -180,7 +190,7 @@ internal fun EnterpriseSyncHomeStatus(totals: EnterpriseSyncTotals?, onOpen: () 
                 totals.latestConfirmedReceiptAt?.let { Text(stringResource(R.string.enterprise_sync_latest_receipt, formattedTime(it))) }
                 totals.oldestPendingDeclaredAt?.let { Text(stringResource(R.string.enterprise_sync_oldest_declared, formattedTime(it))) }
             }
-            Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("enterprise-sync-open")) {
+            OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("enterprise-sync-open")) {
                 Text(stringResource(R.string.enterprise_sync_open))
             }
         }
@@ -225,7 +235,12 @@ private fun SyncDetail(detail: EnterpriseSyncDetail, sending: Boolean, enabled: 
     if (item.receipt?.warnings?.contains("CLOCK_SKEW") == true) Notice(stringResource(R.string.enterprise_sync_clock_warning))
     item.resolution?.let { ReviewDecision(it) }
     detail.attachments.forEachIndexed { index, attachment ->
-        Card(Modifier.fillMaxWidth()) {
+        val fill = MaterialTheme.colorScheme.surfaceContainerLow
+        Card(Modifier.fillMaxWidth(),
+            shape = AnpContainerDefaults.containerShape(),
+            colors = CardDefaults.cardColors(containerColor = fill),
+            border = AnpContainerDefaults.borderStroke(fill),
+        ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.enterprise_sync_attachment, index + 1), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.enterprise_sync_upload_unconfirmed))

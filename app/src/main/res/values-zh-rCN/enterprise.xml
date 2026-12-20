@@ -2,8 +2,8 @@
 <resources>
     <!-- EMP-IDN-017: existing-account invitation consent and server acknowledgements. -->
     <string name="enterprise_invitation_entry">加入企业</string>
-    <string name="enterprise_invitation_entry_hint">在您的Abastevo账户中使用邀请。</string>
-    <string name="enterprise_invitation_title">企业邀请</string>
+    <string name="enterprise_invitation_entry_hint">查看所属企业、使用邀请或申请免费试点。</string>
+    <string name="enterprise_invitation_title">Abastevo Empresas</string>
     <string name="enterprise_invitation_intro">请输入企业负责人发送给您的代码。</string>
     <string name="enterprise_invitation_account_required">请登录您的Abastevo个人账户，以查看并回复邀请。</string>
     <string name="enterprise_invitation_code_label">邀请码</string>
@@ -89,4 +89,14 @@
     <string name="enterprise_cost_trip_finished">关联至 %1$s 至 %2$s 的行程</string>
     <string name="enterprise_cost_trip_earlier">选择已结束的行程</string>
     <string name="enterprise_cost_trip_requested">已请求关联行程</string>
+    <string name="enterprise_pilot_notice">免费试点。只使用内部编号。请勿添加个人证件、照片、敏感数据或员工位置。</string>
+    <string name="enterprise_pilot_apply_title">您在管理车队吗？</string>
+    <string name="enterprise_pilot_apply_body">与团队一起管理车辆、行程和费用。在网站上提交申请，由管理员审核。</string>
+    <string name="enterprise_pilot_apply">申请免费试点</string>
+    <string name="enterprise_panel_title">企业管理面板</string>
+    <string name="enterprise_panel_team">登录网站以管理团队和邀请。</string>
+    <string name="enterprise_panel_fleet">登录网站以安排车辆和任务。</string>
+    <string name="enterprise_panel_review">登录网站以审核企业记录。</string>
+    <string name="enterprise_panel_open">在浏览器中打开面板</string>
+    <string name="enterprise_panel_failed">无法打开浏览器。请访问 %1$s</string>
 </resources>

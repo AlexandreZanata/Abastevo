@@ -181,6 +181,17 @@ class EnterpriseContextFlowTest {
         assertEquals(1, requested)
     }
 
+    @Test fun `a read cannot relabel a demonstration as the approved pilot`() = runTest {
+        val gateway = Gateway()
+        val flow = EnterpriseContextFlow(gateway, local(gateway, Memory()))
+        flow.refresh()
+        gateway.readResult = EnterpriseAccessResult.Ok(summary().copy(dataMode = com.anpfuel.domain.enterprise.EnterpriseDataMode.PILOT))
+        flow.select(summary())
+        assertEquals(EnterpriseAccessError.ACCESS_DENIED, flow.state.value.error)
+        assertNull(flow.state.value.selected)
+        assertFalse(flow.state.value.selectionConfirmed)
+    }
+
     @Test fun `read denial foreign selectors and foreign acknowledgements never select a partition`(): Unit = runTest {
         val gateway = Gateway()
         val flow = EnterpriseContextFlow(gateway, local(gateway, Memory()))

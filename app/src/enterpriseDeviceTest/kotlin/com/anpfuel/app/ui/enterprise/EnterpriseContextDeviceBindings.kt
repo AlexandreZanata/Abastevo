@@ -1,5 +1,7 @@
 package com.anpfuel.app.ui.enterprise
 
+import com.anpfuel.domain.enterprise.EnterpriseDataMode
+import com.anpfuel.domain.enterprise.EnterprisePanelGuide
 import com.anpfuel.application.enterprise.EnterpriseAccessBinding
 import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.EnterpriseAccessResult
@@ -36,6 +38,8 @@ class EnterpriseContextDeviceScenario @Inject constructor() {
     @Volatile var denied = false
     @Volatile var unavailable = false
     @Volatile var paginated = false
+    @Volatile var mode = EnterpriseDataMode.SYNTHETIC
+    @Volatile var managesFirstCompany = false
     @Volatile var listHold: CompletableDeferred<Unit>? = null
     @Volatile var readHold: CompletableDeferred<Unit>? = null
 
@@ -68,11 +72,11 @@ class EnterpriseContextDeviceGateway @Inject constructor(
     private fun contexts(binding: EnterpriseAccessBinding) = listOf(
         EnterpriseContextSummary(
             EnterprisePartition.of(binding.accountId, binding.origin, EnterpriseContextDeviceScenario.ORGANIZATION_A),
-            EnterpriseContextDeviceScenario.MEMBERSHIP_A, EnterpriseContextDeviceScenario.COMPANY_A,
+            EnterpriseContextDeviceScenario.MEMBERSHIP_A, EnterpriseContextDeviceScenario.COMPANY_A, dataMode = scenario.mode,
         ),
         EnterpriseContextSummary(
             EnterprisePartition.of(binding.accountId, binding.origin, EnterpriseContextDeviceScenario.ORGANIZATION_B),
-            EnterpriseContextDeviceScenario.MEMBERSHIP_B, EnterpriseContextDeviceScenario.COMPANY_B,
+            EnterpriseContextDeviceScenario.MEMBERSHIP_B, EnterpriseContextDeviceScenario.COMPANY_B, dataMode = scenario.mode,
         ),
     )
 
@@ -98,8 +102,10 @@ class EnterpriseContextDeviceGateway @Inject constructor(
         if (scenario.denied) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
         if (scenario.unavailable) return EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
         return contexts(binding).firstOrNull { it.partition == context.partition && it.membershipId == context.membershipId }
-            ?.let { EnterpriseAccessResult.Ok(it) }
-            ?: EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+            ?.let {
+                val manager = scenario.managesFirstCompany && it.membershipId == EnterpriseContextDeviceScenario.MEMBERSHIP_A
+                EnterpriseAccessResult.Ok(it.copy(panelGuide = if (manager) EnterprisePanelGuide.TEAM else null))
+            } ?: EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
     }
 
     override fun invalidate() = Unit

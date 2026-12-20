@@ -39,6 +39,27 @@ class EnterpriseInvitationFlowTest {
         override fun invalidate() = Unit
     }
 
+    @Test fun `result cannot silently change the mode presented for consent`(): Unit = runTest {
+        for (mode in com.anpfuel.domain.enterprise.EnterpriseDataMode.entries) {
+            val gateway = object : Gateway() {
+                override suspend fun preview(binding: EnterpriseAccessBinding, code: String) =
+                    EnterpriseAccessResult.Ok(EnterpriseInvitationPreview("Pilot company", false, this@EnterpriseInvitationFlowTest.preview.grants,
+                        true, this@EnterpriseInvitationFlowTest.preview.consentDigest, dataMode = com.anpfuel.domain.enterprise.EnterpriseDataMode.PILOT))
+            }
+            gateway.accepted = EnterpriseAccessResult.Ok(
+                EnterpriseInvitationAcknowledgement(a, a, b, "ACCEPTED", "INVITED", false, mode))
+            val flow = EnterpriseInvitationFlow(gateway) { a }
+            flow.preview("synthetic-code")
+            flow.accept(true)
+            if (mode == com.anpfuel.domain.enterprise.EnterpriseDataMode.PILOT) {
+                assertEquals(mode, flow.state.value.acknowledgement?.dataMode)
+            } else {
+                assertNull(flow.state.value.acknowledgement)
+                assertEquals(EnterpriseAccessError.UNAVAILABLE, flow.state.value.error)
+            }
+        }
+    }
+
     @Test fun `explicit consent waits for server and preserves confirmation pending`(): Unit = runTest {
         val gateway = Gateway()
         val flow = EnterpriseInvitationFlow(gateway) { a }

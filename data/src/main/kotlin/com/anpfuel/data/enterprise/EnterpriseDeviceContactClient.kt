@@ -5,6 +5,7 @@ import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.data.remote.PhotoProofTransport
+import com.anpfuel.domain.enterprise.EnterpriseDataMode
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.EnterpriseTime
 import com.anpfuel.domain.enterprise.sync.CanonicalJson
@@ -117,15 +118,18 @@ class EnterpriseDeviceContactClient(
         if (enrolled.status != 200) refusal(enrolled)
         val fields = enrolled.fields
         require(fields.keys == setOf("device", "operation_id", "reason", "replayed", "data_mode"))
-        require(text(fields, "operation_id") == operation && text(fields, "reason").isEmpty() && text(fields, "data_mode") == "SYNTHETIC")
+        require(text(fields, "operation_id") == operation && text(fields, "reason").isEmpty())
         require(fields["replayed"] is SyncJson.Bool)
-        return device((fields["device"] as? SyncJson.Object)?.fields ?: throw IllegalArgumentException(), source.request.target)
+        val enrolledDevice = (fields["device"] as? SyncJson.Object)?.fields ?: throw IllegalArgumentException()
+        require(text(fields, "data_mode") == text(enrolledDevice, "data_mode"))
+        return device(enrolledDevice, source.request.target)
     }
 
     private fun device(fields: Map<String, SyncJson>, target: EnterpriseDeviceTarget): EnterpriseEnrollmentBinding {
         require(fields.keys == setOf("id", "membership_id", "label", "state", "revision", "revocation_class", "enrolled_at", "last_sync_at", "revoked_at", "data_mode"))
         require(text(fields, "membership_id") == target.membershipId && text(fields, "state") == "ENROLLED" &&
-            text(fields, "revocation_class").isEmpty() && fields["revoked_at"] === SyncJson.Null && text(fields, "data_mode") == "SYNTHETIC")
+            text(fields, "revocation_class").isEmpty() && fields["revoked_at"] === SyncJson.Null)
+        EnterpriseDataMode.valueOf(text(fields, "data_mode"))
         return EnterpriseEnrollmentBinding(target, text(fields, "id"), integer(fields, "revision").toLong().also { require(it > 0) })
     }
 

@@ -1,5 +1,7 @@
 package com.anpfuel.app.ui.enterprise.tracking
 
+import androidx.compose.material.icons.filled.MyLocation
+import com.anpfuel.app.ui.enterprise.EnterpriseShortcut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material3.Button
+import com.anpfuel.app.ui.designsystem.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -102,13 +104,11 @@ private fun TransparencyCard(modifier: Modifier = Modifier, content: @Composable
 /** Home entry card of "Meu rastreamento"; it reads the phone's sealed records, never the network. */
 @Composable
 internal fun MyTrackingHomeCard(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    TransparencyCard(modifier.testTag("enterprise-my-tracking-home")) {
-        Text(stringResource(R.string.enterprise_tracking_mine_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.enterprise_tracking_mine_home))
-        Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("enterprise-my-tracking-open")) {
-            Text(stringResource(R.string.enterprise_tracking_indicator_open))
-        }
-    }
+    EnterpriseShortcut(
+        label = R.string.enterprise_tracking_indicator_open, icon = Icons.Default.MyLocation,
+        actionTag = "enterprise-my-tracking-open", onOpen = onOpen,
+        modifier = modifier.testTag("enterprise-my-tracking-home"),
+    )
 }
 
 @Composable

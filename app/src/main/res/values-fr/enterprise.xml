@@ -2,8 +2,8 @@
 <resources>
     <!-- EMP-IDN-017: existing-account invitation consent and server acknowledgements. -->
     <string name="enterprise_invitation_entry">Rejoindre une entreprise</string>
-    <string name="enterprise_invitation_entry_hint">Utilisez une invitation avec votre compte Abastevo.</string>
-    <string name="enterprise_invitation_title">Invitation de l’entreprise</string>
+    <string name="enterprise_invitation_entry_hint">Consultez vos entreprises, utilisez une invitation ou demandez un essai gratuit.</string>
+    <string name="enterprise_invitation_title">Abastevo Empresas</string>
     <string name="enterprise_invitation_intro">Saisissez le code que le responsable de l’entreprise vous a envoyé.</string>
     <string name="enterprise_invitation_account_required">Connectez-vous à votre compte personnel Abastevo pour consulter l’invitation et y répondre.</string>
     <string name="enterprise_invitation_code_label">Code d’invitation</string>
@@ -89,4 +89,14 @@
     <string name="enterprise_cost_trip_finished">Associer au trajet du %1$s au %2$s</string>
     <string name="enterprise_cost_trip_earlier">Choisir un trajet terminé</string>
     <string name="enterprise_cost_trip_requested">Association au trajet demandée</string>
+    <string name="enterprise_pilot_notice">Pilote gratuit. Utilisez uniquement des références internes. Excluez les documents personnels, les photos, les données sensibles et la position des employés.</string>
+    <string name="enterprise_pilot_apply_title">Vous gérez une flotte ?</string>
+    <string name="enterprise_pilot_apply_body">Organisez les véhicules, les trajets et les dépenses avec votre équipe. Envoyez votre demande sur le site pour examen par un administrateur.</string>
+    <string name="enterprise_pilot_apply">Demander le pilote gratuit</string>
+    <string name="enterprise_panel_title">Tableau de bord de l’entreprise</string>
+    <string name="enterprise_panel_team">Connectez-vous sur le site pour gérer l’équipe et les invitations.</string>
+    <string name="enterprise_panel_fleet">Connectez-vous sur le site pour organiser les véhicules et les missions.</string>
+    <string name="enterprise_panel_review">Connectez-vous sur le site pour examiner les dossiers de l’entreprise.</string>
+    <string name="enterprise_panel_open">Ouvrir le tableau dans le navigateur</string>
+    <string name="enterprise_panel_failed">Impossible d’ouvrir le navigateur. Consultez %1$s</string>
 </resources>

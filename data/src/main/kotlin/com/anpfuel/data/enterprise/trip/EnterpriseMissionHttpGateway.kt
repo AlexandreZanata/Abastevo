@@ -54,7 +54,7 @@ class EnterpriseMissionHttpGateway(private val client: CompanyAccessClient) : En
             is EnterpriseAccessResult.Ok -> try {
                 val value = result.value
                 keys(value, setOf("trip_id", "review_state", "revision", "sequence", "reason", "recorded_at", "data_mode"))
-                if (value.strictString("trip_id") != tripId || value.strictString("data_mode") != DATA_MODE)
+                if (value.strictString("trip_id") != tripId || value.strictString("data_mode") != context.dataMode.name)
                     return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
                 EnterpriseAccessResult.Ok(TripAuthorReview(tripId, TripReviewState.valueOf(value.strictString("review_state")),
                     counter(value, "revision"), counter(value, "sequence"), value.strictString("reason"), instant(value.strictString("recorded_at"))))
@@ -67,15 +67,15 @@ class EnterpriseMissionHttpGateway(private val client: CompanyAccessClient) : En
         val path = "/v1/orgs/${context.partition.organizationId}/missions/mine/list"
         return when (val result = post(context, path, JSONObject().put("limit", MissionInbox.MAX_ITEMS))) {
             is EnterpriseAccessResult.Err -> result
-            is EnterpriseAccessResult.Ok -> try { EnterpriseAccessResult.Ok(page(result.value, employee)) }
+            is EnterpriseAccessResult.Ok -> try { EnterpriseAccessResult.Ok(page(result.value, employee, context)) }
                 catch (_: BindingDenied) { EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED) }
                 catch (_: Exception) { EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE) }
         }
     }
 
-    private fun page(root: JSONObject, employee: String): MissionInboxPage {
+    private fun page(root: JSONObject, employee: String, context: EnterpriseContextSummary): MissionInboxPage {
         keys(root, setOf("items", "next_cursor", "data_mode"))
-        require(root.strictString("data_mode") == DATA_MODE)
+        require(root.strictString("data_mode") == context.dataMode.name)
         val cursor = root.strictString("next_cursor")
         val items = root.getJSONArray("items")
         require(items.length() <= MissionInbox.MAX_ITEMS)
@@ -148,7 +148,6 @@ class EnterpriseMissionHttpGateway(private val client: CompanyAccessClient) : En
     override fun toString(): String = "EnterpriseMissionHttpGateway(redacted)"
 
     private companion object {
-        const val DATA_MODE = "SYNTHETIC"
         val ITEM_KEYS = setOf("mission_id", "unit_id", "title", "starts_at", "ends_at", "state", "revision", "created_at", "updated_at")
     }
 }

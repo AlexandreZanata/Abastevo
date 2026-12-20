@@ -26,7 +26,7 @@ class EnterpriseFuelingHttpGateway(private val client: CompanyAccessClient) : Fu
             is EnterpriseAccessResult.Ok -> try {
                 val value = result.value
                 require(value.keys().asSequence().toSet() == setOf("fueling_id", "state", "revision", "sequence", "reason", "recorded_at", "data_mode", "values"))
-                if (value.strictString("fueling_id") != fuelingId || value.strictString("data_mode") != "SYNTHETIC")
+                if (value.strictString("fueling_id") != fuelingId || value.strictString("data_mode") != context.dataMode.name)
                     return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
                 val current = value.getJSONObject("values")
                 require(current.keys().asSequence().toSet() == setOf("product", "unit", "quantity", "paid_centavos", "fill"))

@@ -4,6 +4,8 @@ import com.anpfuel.application.enterprise.*
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.domain.enterprise.EnterpriseDataMode
+import com.anpfuel.domain.enterprise.EnterprisePanelGuide
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.expense.ExpenseCorrection
 import com.anpfuel.domain.enterprise.expense.ExpenseReviewValues
@@ -103,6 +105,11 @@ class EnterpriseContextHttpGatewayTest {
         assertNotNull(request.header("X-CSRF"))
         assertNotNull(request.header("Cookie"))
         assertNull(request.header("Authorization"))
+        val pilot = summary().copy(dataMode = EnterpriseDataMode.PILOT)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(pilot, c))
+        reply = review().put("data_mode", "PILOT")
+        assertTrue(gateway.read(pilot, c) is EnterpriseAccessResult.Ok)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
         for (bad in listOf(review().put("fueling_id", b), review().put("data_mode", "OTHER"))) {
             reply = bad
             error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
@@ -193,6 +200,11 @@ class EnterpriseContextHttpGatewayTest {
         assertNotNull(request.header("X-CSRF"))
         assertNotNull(request.header("Cookie"))
         assertNull(request.header("Authorization"))
+        val pilot = summary().copy(dataMode = EnterpriseDataMode.PILOT)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(pilot, c))
+        reply = review().put("data_mode", "PILOT")
+        assertTrue(gateway.read(pilot, c) is EnterpriseAccessResult.Ok)
+        error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
         for (bad in listOf(review().put("trip_id", b), review().put("data_mode", "OTHER"))) {
             reply = bad
             error(EnterpriseAccessError.ACCESS_DENIED, gateway.read(summary(), c))
@@ -202,6 +214,29 @@ class EnterpriseContextHttpGatewayTest {
             review().put("recorded_at", "unknown"), review().put("manager_id", b))) {
             reply = bad
             error(EnterpriseAccessError.UNAVAILABLE, gateway.read(summary(), c))
+        }
+    }
+
+    @Test fun `context mode and manager guide come only from matched server responses`() = runBlocking {
+        val company = metadata().put("data_mode", "PILOT")
+        val permissions = JSONArray().put("fleet.asset.manage")
+        var reply = read(company).put("permissions", permissions)
+        val fixture = Fixture { request, index -> when (index) {
+            0 -> response(request, login().toString(), cookie = true)
+            1 -> response(request, page(listOf(company.put("permissions", permissions))).toString())
+            else -> response(request, reply.toString())
+        } }
+        val binding = fixture.open()
+        val listed = (fixture.gateway.list(binding) as EnterpriseAccessResult.Ok).value.contexts.single()
+        assertEquals(EnterpriseDataMode.PILOT, listed.dataMode)
+        assertNull(listed.panelGuide)
+        val selected = (fixture.gateway.read(binding, listed) as EnterpriseAccessResult.Ok).value
+        assertEquals(EnterprisePanelGuide.FLEET, selected.panelGuide)
+        reply = read(company).put("permissions", JSONArray().put("fleet.asset.manage").put(1))
+        assertNull((fixture.gateway.read(binding, listed) as EnterpriseAccessResult.Ok).value.panelGuide)
+        for (invalid in listOf("SYNTHETIC", "pilot", "unknown", "")) {
+            reply = read(metadata().put("data_mode", invalid))
+            error(EnterpriseAccessError.ACCESS_DENIED, fixture.gateway.read(binding, listed))
         }
     }
 
