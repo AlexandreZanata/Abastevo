@@ -20,7 +20,7 @@ Never print, paste or commit verifier secrets, Stripe webhook secrets, DSNs or c
 | `ANPFUEL_DATA_API_FREE_SIGNUP_ENABLED` | Opens free `developer` workspace creation | Self-service onboarding |
 | `ANPFUEL_DATA_KEY_VERIFIER_SECRET` | Dedicated 32+ byte HMAC pepper (`EMP-DATA-002`) | `ENABLED=true` |
 | `ANPFUEL_DATA_KEY_VERIFIER_SECRET_NEXT` | Optional 32+ byte overlap secret for zero-downtime rotation | Secret rotation only |
-| `ANPFUEL_DATA_API_PORTAL_ORIGIN` | Allowed browser Origin for `/v1/developer/*` (default `https://abastevo.com.br`) | Optional |
+| `ANPFUEL_DATA_API_PORTAL_ORIGIN` | Allowed browser Origin for `/v1/developer/*` (live: `https://developers.abastevo.com.br`) | Optional |
 | `ANPFUEL_DATA_API_CACHE_ENTRIES` | Bounded LRU response cache entries (default `512`, `0` disables) | Optional |
 | `ANPFUEL_DATA_API_CACHE_TTL_SECONDS` | Cache TTL seconds (default `120`) | Optional |
 | `ANPFUEL_DATA_API_AUTH_CACHE_TTL_SECONDS` | Key auth cache TTL (default `20`, max `30`) | Optional |

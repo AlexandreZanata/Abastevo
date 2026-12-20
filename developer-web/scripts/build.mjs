@@ -99,15 +99,15 @@ write(
 
 > Managed REST API for Brazilian fuel station registry, official ANP prices, organized history, incremental changes and regional benchmarks.
 
-- Overview & Pricing: https://abastevo.com.br/developers/
-- Documentation (Diátaxis): https://abastevo.com.br/developers/docs/
-- Interactive Reference: https://abastevo.com.br/developers/reference/
-- OpenAPI 3.1 (YAML): https://abastevo.com.br/developers/openapi.yaml
-- OpenAPI 3.1 (JSON): https://abastevo.com.br/developers/openapi.json
-- Sandbox Playground: https://abastevo.com.br/developers/playground/
-- Changelog: https://abastevo.com.br/developers/changelog/
-- Terms: https://abastevo.com.br/developers/terms/
-- Status: https://abastevo.com.br/developers/status/
+- Overview & Pricing: https://developers.abastevo.com.br/developers/
+- Documentation (Diátaxis): https://developers.abastevo.com.br/developers/docs/
+- Interactive Reference: https://developers.abastevo.com.br/developers/reference/
+- OpenAPI 3.1 (YAML): https://developers.abastevo.com.br/developers/openapi.yaml
+- OpenAPI 3.1 (JSON): https://developers.abastevo.com.br/developers/openapi.json
+- Sandbox Playground: https://developers.abastevo.com.br/developers/playground/
+- Changelog: https://developers.abastevo.com.br/developers/changelog/
+- Terms: https://developers.abastevo.com.br/developers/terms/
+- Status: https://developers.abastevo.com.br/developers/status/
 
 Prices use exact integer milli-BRL (5899 = R$ 5.899). Mandatory attribution: "Fonte: ANP".
 304 Not Modified responses do not consume monthly quota.

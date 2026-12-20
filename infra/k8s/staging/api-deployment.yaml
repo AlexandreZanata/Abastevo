@@ -166,6 +166,10 @@
                 "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_FREE_SIGNUP_ENABLED", "optional": true } }
               },
               {
+                "name": "ANPFUEL_DATA_API_PORTAL_ORIGIN",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_PORTAL_ORIGIN", "optional": true } }
+              },
+              {
                 "name": "ANPFUEL_DATA_KEY_VERIFIER_SECRET",
                 "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_KEY_VERIFIER_SECRET", "optional": true } }
               },
