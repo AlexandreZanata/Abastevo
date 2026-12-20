@@ -220,7 +220,7 @@ extension PersonalInboxModel {
     func schedule(on host: AppStateViewModel) {
         guard host.hasAcceptedTerms, !host.isOfflineSimulation, let input = Context(host) else { return }
         prepare(input)
-        guard input.owner != nil || settings.enabled else { return }
+        guard input.owner != nil || settings.enabled || host.anpSurvey.automaticRefreshEnabled else { return }
         enqueueRefresh()
     }
 
@@ -236,9 +236,11 @@ extension PersonalInboxModel {
         guard UIApplication.shared.isProtectedDataAvailable else { enqueueRefresh(); return }
         guard let input = Context(host) else { return }
         prepare(input)
-        guard input.owner != nil || settings.enabled else { return }
+        guard input.owner != nil || settings.enabled || host.anpSurvey.automaticRefreshEnabled else { return }
         enqueueRefresh()
         guard !busy, !ProcessInfo.processInfo.isLowPowerModeEnabled, batteryAllowsRefresh() else { return }
+        await host.anpSurvey.checkAutomaticSurvey()
+        guard !Task.isCancelled, context == input, Context(host) == input else { return }
         await evaluateReminders(on: host)
         guard input.owner != nil, Context(host) == input, context == input,
               !busy, !loadFailed, state.reserveRefresh(now: now) else { return }

@@ -492,3 +492,7 @@ Count distinct local days with a visible station price, storing only local day c
 ### App privacy and release evidence
 
 Match the bundled manifest to the shipped iOS data paths and review the corresponding App Store Connect answers before distribution. Apply Apple's collection definition to retention and to third parties. Recheck the release archive, provider configuration, network traces and reviewer access before declaring readiness. The [store preparation notes](APP_STORE.md) distinguish device-only values and data retained by the service.
+
+### B-BR-NOTIF-07, automatic survey refresh
+
+Use Android SyncWorkScheduler's 24-hour cadence to check the weekly publication, including signed-out devices already configured for automatic downloads. Never require a paid account or a location fix. Honor Wi-Fi settings, protected data, battery, the current city and cancellation. Allow iOS to choose background refresh times and keep the foreground check. A date comparison and an imported week alone do not establish remote APNs delivery. Prove timely wakeups, provider configuration and device receipts separately.

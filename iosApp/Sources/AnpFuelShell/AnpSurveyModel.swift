@@ -381,30 +381,40 @@ public final class AnpSurveyModel: ObservableObject {
         }
     }
 
-    /// Weekly foreground check with the device network policy.
+    var automaticRefreshEnabled: Bool {
+        guard let host else { return false }
+        return host.hasAcceptedTerms && !host.isOfflineSimulation && host.snapshot.apiEnvironment != .preview &&
+            preferences.autoDownloadLatest && host.snapshot.onboardingCompleted && !manifests.isEmpty
+    }
+
     public func automaticSyncIfDue(now: Date = Date()) {
-        guard let host, !host.isOfflineSimulation, !isSyncing, !isLoadingCatalog,
-              host.hasAcceptedTerms, preferences.autoDownloadLatest, host.snapshot.onboardingCompleted, !manifests.isEmpty else { return }
+        Task { [weak self] in await self?.checkAutomaticSurvey(now: now) }
+    }
+
+    /// Await the import inside the OS refresh budget. Cancellation must not affect a manual download.
+    func checkAutomaticSurvey(now: Date = Date()) async {
+        guard let host, automaticRefreshEnabled, !isSyncing, !isLoadingCatalog, !Task.isCancelled else { return }
         let state = service.store.loadState()
         guard AnpOfficialRules.shouldRunAutomaticCheck(
             lastCheckEpochSeconds: state.lastCatalogCheckEpochSeconds, nowEpochSeconds: Int64(now.timeIntervalSince1970)
         ) else { return }
         isCheckingLatest = true
         let service = transferService(automatic: true)
-        let scope = preferences.scope(host.selectedMunicipality?.state, explicitDetail: false)
-        Task { [weak self] in
-            let discovered = try? await service.discoverCatalog(automatic: true)
-            guard let self else { return }
-            self.isCheckingLatest = false
-            guard self.host?.hasAcceptedTerms == true, self.host?.isOfflineSimulation == false,
-                  self.preferences.autoDownloadLatest, let entries = discovered, let latest = entries.first else { return }
-            self.catalog = entries
-            if service.isCurrent(latest, scope: scope) != nil {
-                self.reloadState()
-                return
-            }
-            self.runSync(latest, automatic: true, activateOnSuccess: self.followsLatest)
+        let initial = preferences
+        let city = host.selectedMunicipality
+        let scope = initial.scope(city?.state, explicitDetail: false)
+        let discovered = try? await service.discoverCatalog(automatic: true)
+        isCheckingLatest = false
+        guard !Task.isCancelled, automaticRefreshEnabled, initial == preferences, city == host.selectedMunicipality,
+              !isSyncing, !isLoadingCatalog, let entries = discovered, let latest = entries.first else { return }
+        catalog = entries
+        if service.isCurrent(latest, scope: scope) != nil {
+            reloadState()
+            return
         }
+        runSync(latest, automatic: true, activateOnSuccess: followsLatest)
+        guard let transfer = syncTask, syncingWeekId == latest.week.id else { return }
+        _ = await withTaskCancellationHandler(operation: { await transfer.value }, onCancel: { transfer.cancel() })
     }
 
     private func runSync(
