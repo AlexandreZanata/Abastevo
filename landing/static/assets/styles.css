@@ -1583,6 +1583,17 @@ html:is(:lang(en), :lang(es)) .landing-home .topnav a { padding-inline: 0.5rem; 
   .landing-home .topnav a { padding-inline: 0.5rem; }
 }
 
+/* The free fleet pilot has a separate entry and its own approval flow. */
+.landing-home .home-empresas .shell {
+  display: flex; gap: 1.25rem 2rem; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; padding-block: 2rem; border-bottom: 1px solid #d9d9d9;
+}
+.home-empresas .shell > div { flex: 1 1 32rem; max-width: 42rem; }
+.home-empresas h2 { margin: 0 0 .5rem; font: 800 1.6rem/1.15 var(--font-display); letter-spacing: -.035em; }
+.home-empresas p { margin: 0; font-size: 1.1rem; }
+.home-empresas a { display: inline-flex; align-items: center; gap: .8rem; font-weight: 700;
+  padding-block: .8rem; color: inherit; text-underline-offset: .25em; }
+
 /* Free buyer comparison and store plan */
 .landing-home .home-revendas .shell {
   display: flex; align-items: center; justify-content: space-between; gap: 2rem;

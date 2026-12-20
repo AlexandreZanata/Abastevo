@@ -29,6 +29,10 @@
     }
   },
   "home": {
+    "empresas": {
+      "body": "Organize a frota, convide motoristas e acompanhe viagens. O piloto gratuito exige aprovação da equipe Abastevo.",
+      "action": "Acessar Empresas"
+    },
     "revendas": {
       "title": "Qual carro gasta menos?",
       "body": "Compare dois carros pelo gasto com combustível ou recarga. A simulação é grátis. Por R$ 79,90 por mês, lojas podem gerar propostas com sua marca, PDF, imagem e QR Code.",
@@ -296,6 +300,7 @@
     "footerHowTo": "Como usar o app",
     "footerApp": "Aplicativo",
     "revendas": "Revendas",
+    "footerEmpresas": "Empresas e gestão de frota",
     "footerRevendas": "Comparar carros e plano Revendas",
     "footerAllTools": "Todas as ferramentas",
     "footerAbout": "Sobre o abastevo",

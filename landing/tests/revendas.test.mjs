@@ -23,6 +23,18 @@ const comparison = {
   b: {name:'Hatch elétrico', fuel:'eletrico', price:100, efficiency:625},
 };
 
+test('a separate company pilot is visible before sign-in without indexing the workspace', () => {
+  for (const [prefix, offer] of [['', 'piloto gratuito'], ['en/', 'free pilot'], ['es/', 'piloto gratuito']]) {
+    const home = read(prefix + 'index.html');
+    const section = home.match(/<section id="empresas"[\s\S]*?<\/section>/)?.[0] || '';
+    assert.ok(section.includes('Abastevo Empresas') && section.includes(offer), prefix + 'company offer');
+    assert.match(section, /href="\/empresas\/"/);
+    assert.doesNotMatch(section, /Stripe|79,90|79\.90/);
+    assert.match(home, /<footer\b[\s\S]*?href="\/empresas\/"/);
+  }
+  assert.doesNotMatch(read('sitemap.xml'), /<loc>[^<]*\/empresas\/<\/loc>/);
+});
+
 test('free offer and seller terms are discoverable before any script or account', () => {
   const page = read('revendas/index.html');
   for (const phrase of ['R$ 79,90', 'R$ 352,00', 'Stripe', 'km/kWh', 'QR Code', 'PDF', 'PNG',

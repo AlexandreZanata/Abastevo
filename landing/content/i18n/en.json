@@ -29,6 +29,10 @@
     }
   },
   "home": {
+    "empresas": {
+      "body": "Manage vehicles, invite drivers and follow trips. The free pilot requires approval from Abastevo.",
+      "action": "Open Empresas (PT-BR)"
+    },
     "revendas": {
       "title": "Which car costs less to run?",
       "body": "Compare fuel or charging costs for two vehicles for free. For BRL 79.90 per month, dealers can create branded PDF and image proposals with a QR code.",
@@ -296,6 +300,7 @@
     "footerHowTo": "How to use the app",
     "footerApp": "App",
     "revendas": "Dealers",
+    "footerEmpresas": "Fleet management (PT-BR)",
     "footerRevendas": "Car comparison and dealer plan",
     "footerAllTools": "All tools",
     "footerAbout": "About abastevo",
