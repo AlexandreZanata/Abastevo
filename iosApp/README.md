@@ -68,3 +68,7 @@ terms and city confirmation gates. Follow
 [Apple's Universal Links diagnostics](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links).
 
 [App Store preparation](APP_STORE.md) covers the listing, privacy categories, hardware checks and review access.
+
+### Trace a tested revision
+
+Run `python3 scripts/ios_flow_evidence.py` at the repository root to map Android screens to their Swift sources and related suites. For a completed simulator job, pass `--log PATH --tested-revision SHA` with the downloaded Xcode text log and the full tested commit in a clean checkout of that commit. The Markdown report counts each method once and retains failures on retry. Inspect the UI attachments, the negative paths in PARITY.md and the device results separately. A mapped file or a passed suite does not measure end-to-end parity.
