@@ -91,8 +91,12 @@ class EnterpriseInvitationDeviceTest {
     @get:Rule(order = 1) val seed = object : TestWatcher() {
         override fun starting(description: Description) {
             hilt.inject()
-            val context = InstrumentationRegistry.getInstrumentation().targetContext
-            check(context.packageName == "com.anpfuel.app.enterprisevalidation") {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val context = instrumentation.targetContext
+            check(
+                context.packageName in setOf("com.anpfuel.app.enterprisevalidation", "com.abastevo.enterprisevalidation") &&
+                    instrumentation.context.packageName == "${context.packageName}.test"
+            ) {
                 "Enterprise device tests require the isolated validation package"
             }
             AppLocaleHolder.localeTag = "pt-BR"
