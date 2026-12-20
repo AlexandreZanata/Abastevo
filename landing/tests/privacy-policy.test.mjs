@@ -49,3 +49,12 @@ test('the current notice distinguishes SDK diagnostics, local tracks and long-li
  assert.doesNotMatch(body,/example\.invalid|\[(?:CONTATO|EMAIL|PROVEDOR|PRAZO|CONTROLADOR)\]/i);
  assert.match(body,/novas finalidades[^<]*consentimento/i);
 });
+
+test('company pilot describes approval, company data, personal separation and limits', () => {
+ const privacy = fs.readFileSync(new URL('../static/privacidade/index.html',import.meta.url),'utf8');
+ const terms = fs.readFileSync(new URL('../static/termos/index.html',import.meta.url),'utf8');
+ assert.match(terms,/Piloto gratuito do Abastevo Empresas/);
+ assert.match(terms,/administrador do Abastevo precisa aprovar/);
+ assert.match(privacy,/Esse vínculo não dá acesso à sua chave/);
+ assert.match(privacy,/histórico operacional e de auditoria/);
+});

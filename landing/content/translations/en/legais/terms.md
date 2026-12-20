@@ -62,3 +62,9 @@ Only use a brand you can represent. Never include personal data, plates, contact
 To stop renewal, sign in to the [dealer area](/revendas/#account), select “Gerenciar assinatura” and use your payment email in the Stripe portal. Confirm the product is Abastevo Revendas before cancelling. Access continues until the end of the paid term. Cancel before deleting the account.
 
 For discrepancies, duplicate charges, lost access, withdrawal or refunds, contact support at +55 66 9631-4240. Have your receipt ready. Never send your key or card details. All applicable rights, including withdrawal rights, are preserved.
+
+## 6. Free Abastevo Empresas pilot
+
+An authorized representative can apply through the Abastevo Empresas portal. An Abastevo administrator must approve the application. The pilot is free, may be suspended and never initiates billing.
+
+Use demonstration data only until approval. Then use internal codes for staff and fleet. Invite authorized people only, review permissions and withdraw access when someone leaves the team. Do not upload personal documents, sensitive information, photos or employee locations.

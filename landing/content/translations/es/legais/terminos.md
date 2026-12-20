@@ -62,3 +62,9 @@ Solo usa una marca que puedas representar. No incluyas datos personales, matríc
 Para cancelar la renovación, entra en el [área del concesionario](/revendas/#account) y elige “Gerenciar assinatura”. Usa el correo del pago en el portal de Stripe y comprueba que aparezca Abastevo Revendas antes de confirmar. Mantendrás el acceso hasta el final del período pagado. Cancela antes de eliminar la cuenta.
 
 En caso de discrepancia, duplicación, pérdida de acceso, desistimiento o reembolso, llama al +55 66 9631-4240. Ten a mano el recibo. Nunca envíes la clave ni los datos de la tarjeta. Se mantienen todos los derechos aplicables, incluido el desistimiento.
+
+## 6. Piloto gratuito de Abastevo Empresas
+
+Un representante autorizado puede solicitar el piloto en el portal de Abastevo Empresas. Un administrador de Abastevo debe aprobar la solicitud. El piloto es gratuito, puede suspenderse y no genera cobros.
+
+Hasta recibir la aprobación, utiliza solo datos de demostración. Después usa códigos internos para el equipo y la flota. Invita solo a personas autorizadas, revisa sus permisos y retira el acceso cuando dejen el equipo. No envíes documentos personales, datos sensibles, fotos ni ubicaciones de empleados.
