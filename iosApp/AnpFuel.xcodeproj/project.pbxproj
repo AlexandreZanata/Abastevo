@@ -396,6 +396,9 @@
 		DA4EDD5E015116F237560774 /* DriverEngagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6CD76C13B21DCE2E2E5C7F9 /* DriverEngagement.swift */; };
 		F6C29ECD23072BFBD31E98A8 /* DriverEngagementViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA025AF9F273657B6E6FE51B /* DriverEngagementViews.swift */; };
 		519E0E1BCBCAE516D54B0991 /* DriverEngagementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11F566C99E5E6A998B6AE44D /* DriverEngagementTests.swift */; };
+		000C4D55A08168FD2163C3FC /* DriverPhotoCrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AE8A018502CB0DE17F28A09 /* DriverPhotoCrop.swift */; };
+		3247CE901C4FE38E5EF33258 /* DriverPhotoEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A79BF027D33788201F74ECB /* DriverPhotoEditor.swift */; };
+		63E23CAE0FBAEC34F74DDF44 /* DriverPhotoCropTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3DD3E04AAC02CAC29A0F3 /* DriverPhotoCropTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -828,6 +831,9 @@
 		E6CD76C13B21DCE2E2E5C7F9 /* DriverEngagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverEngagement.swift; sourceTree = "<group>"; };
 		AA025AF9F273657B6E6FE51B /* DriverEngagementViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverEngagementViews.swift; sourceTree = "<group>"; };
 		11F566C99E5E6A998B6AE44D /* DriverEngagementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverEngagementTests.swift; sourceTree = "<group>"; };
+		4AE8A018502CB0DE17F28A09 /* DriverPhotoCrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverPhotoCrop.swift; sourceTree = "<group>"; };
+		7A79BF027D33788201F74ECB /* DriverPhotoEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverPhotoEditor.swift; sourceTree = "<group>"; };
+		EFB3DD3E04AAC02CAC29A0F3 /* DriverPhotoCropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverPhotoCropTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -993,6 +999,7 @@
 			F8BF26D18A04D339FA866599,
 			42EAB40E260F9C80FA91855B,
 			E6CD76C13B21DCE2E2E5C7F9,
+			4AE8A018502CB0DE17F28A09,
 		); path = AnpFuelCore; sourceTree = "<group>"; };
 		75554FF80EAC9DF02D5876DB /* AnpFuelShell */ = {isa = PBXGroup; children = (
 			912F4E40081F5007CF1C6D59,
@@ -1086,6 +1093,7 @@
 			8F02123CF4AA28DF965F6B70,
 			553B9DE6A9837D44DF48B8BB,
 			AA025AF9F273657B6E6FE51B,
+			7A79BF027D33788201F74ECB,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1258,6 +1266,7 @@
 			02FF9C98E69E781F6F7300B7,
 			491E26976C2FCC1DE602C4A5,
 			11F566C99E5E6A998B6AE44D,
+			EFB3DD3E04AAC02CAC29A0F3,
 		); path = AnpFuelCoreTests; sourceTree = "<group>"; };
 		36346FB9597BEF1B90036200 /* AnpFuelUITests */ = {isa = PBXGroup; children = (
 			507C1D680D5BB702445FED4F,
@@ -1581,6 +1590,7 @@
 			57B508F64EB671CCF5A8C02E,
 			25D2359A4F1C307FE0578827,
 			DA4EDD5E015116F237560774,
+			000C4D55A08168FD2163C3FC,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		AD6DDB77B0D78A2D25806034 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			B7D2E2DD83BFFC27B6409CDC,
@@ -1673,6 +1683,7 @@
 			D8BAC1A130B36ACD413F2BBC,
 			59080426E1BD819C78D6A035,
 			F6C29ECD23072BFBD31E98A8,
+			3247CE901C4FE38E5EF33258,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,
@@ -1761,6 +1772,7 @@
 			A124291027DCA957515B345A,
 			254A8782B0780897C1FBA2FA,
 			519E0E1BCBCAE516D54B0991,
+			63E23CAE0FBAEC34F74DDF44,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4376DFC8685B1B5EC6348672 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			0AE9EBC38AC06CE3B4916B93,

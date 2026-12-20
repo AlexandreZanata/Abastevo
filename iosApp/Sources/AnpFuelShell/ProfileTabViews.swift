@@ -342,6 +342,10 @@ public struct AccountManagementSheetView: View {
                     PremiumEntryButton(compact: true) { viewModel.activeSheet = .premium }
                     RowsCard {
                         SettingsLink(
+                            icon: "account_circle_outlined", title: String(localized: "android.drivers_photo_entry"),
+                            subtitle: String(localized: "android.drivers_photo_entry_account")
+                        ) { CommunityDriverProfileView(host: viewModel, selected: nil) }
+                        SettingsLink(
                             icon: "person_outlined", title: String(localized: "android.ledger_sync_title"),
                             subtitle: String(localized: "android.ledger_sync_explanation")
                         ) { LedgerSyncView(viewModel: viewModel, ledger: viewModel.ledger) }

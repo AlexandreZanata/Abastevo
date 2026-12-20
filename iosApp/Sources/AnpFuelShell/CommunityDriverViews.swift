@@ -194,11 +194,11 @@ private struct DriverPortrait: View {
 }
 
 private struct SelectedDriverPhoto: Transferable {
-    let optimized: CommunityAvatar
+    let source: CommunityAvatar.Source
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation<Self>(importedContentType: .image) { selected in
-            Self(optimized: try CommunityAvatar.prepare(file: selected.file))
+            Self(source: try CommunityAvatar.load(file: selected.file))
         }
     }
 }
@@ -216,6 +216,7 @@ struct CommunityDriverProfileView: View {
     @State private var picking = false
     @State private var pickedFor: UUID?
     @State private var selection: PhotosPickerItem?
+    @State private var editing: CommunityAvatar.Source?
     @State private var preview: Preview?
     @State private var confirmingRemoval = false
     @State private var preparing = false
@@ -254,6 +255,8 @@ struct CommunityDriverProfileView: View {
                 Button(String(localized: "android.profile_action_sign_in")) { host.activeSheet = .auth }
             } else if issue == .network {
                 DriverFailureView { retry = UUID() }
+            } else if let editing {
+                DriverPhotoEditor(source: editing, use: finishCrop, cancel: discardEdit)
             } else if let preview {
                 Image(preview.image, scale: 1, label: Text(String(localized: "android.drivers_preview")))
                     .resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 320)
@@ -300,12 +303,12 @@ struct CommunityDriverProfileView: View {
         .privacySensitive()
         .pageTitle(pageTitle)
         #if os(iOS)
-        .navigationBarBackButtonHidden(writing || preview != nil)
+        .navigationBarBackButtonHidden(writing || preparing || preview != nil || editing != nil)
         #endif
         .toolbar {
-            if preview != nil && !writing {
+            if (editing != nil || preview != nil) && !writing && !preparing {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.action_cancel")) { preview = nil }
+                    Button(String(localized: "android.action_cancel")) { discardEdit() }
                 }
             }
         }
@@ -331,11 +334,13 @@ struct CommunityDriverProfileView: View {
     }
 
     private var pageTitle: String {
+        if editing != nil { return String(localized: "android.drivers_crop") }
         if preview != nil { return String(localized: "android.drivers_preview") }
         return selected == nil ? String(localized: "android.drivers_mine") : String(localized: "android.drivers_public")
     }
 
     private func discardEdit() {
+        editing = nil
         preview = nil
         preparing = false
         picking = false
@@ -392,10 +397,25 @@ struct CommunityDriverProfileView: View {
                 throw CommunityWriteError.photoRejected
             }
             guard !Task.isCancelled, token == generation, owner.scope == context.owner, loaded == context else { return }
-            let image = try CommunityAvatar.display(file.optimized.jpeg, thumbnail: false)
-            preview = Preview(photo: file.optimized, image: image)
+            editing = file.source
         } catch {
             if !Task.isCancelled, token == generation, loaded == context { issue = .photo }
+        }
+    }
+
+    private func finishCrop(_ source: CommunityAvatar.Source, _ frame: DriverPhotoCrop) {
+        guard editing != nil, !writing, !preparing, let owner, owner.scope == context.owner, loaded == context else { return }
+        let token = generation
+        preparing = true
+        editing = nil
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { try source.encode(frame) }.result
+            guard token == generation, loaded == context, owner.scope == context.owner else { return }
+            preparing = false
+            do {
+                let photo = try result.get()
+                preview = Preview(photo: photo, image: try CommunityAvatar.display(photo.jpeg, thumbnail: false))
+            } catch { issue = .photo }
         }
     }
 

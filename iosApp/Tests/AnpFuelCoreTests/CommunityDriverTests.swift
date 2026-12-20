@@ -101,6 +101,38 @@ final class CommunityDriverTests: XCTestCase {
         XCTAssertThrowsError(try CommunityAvatar.display(Data(count: 512 * 1024 + 1), thumbnail: true))
     }
 
+    func testOnlyTheKeptSquareReachesTheAvatarEvenAfterTurningClockwise() throws {
+        func input(outside: CGFloat) throws -> CommunityAvatar.Source {
+            let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: 1200, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.setFillColor(red: 0.1, green: 0.7, blue: 0.2, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 600, height: 600))
+            context.setFillColor(red: outside, green: 0, blue: 0.2, alpha: 1)
+            context.fill(CGRect(x: 600, y: 0, width: 600, height: 600))
+            return try CommunityAvatar.Source(image: XCTUnwrap(context.makeImage()))
+        }
+        let first = try input(outside: 1)
+        let second = try input(outside: 0)
+        var left = first.initialFrame
+        left.adjust(horizontal: -1, vertical: 0)
+        let result = try first.encode(left)
+        XCTAssertEqual(result.jpeg, try second.encode(left).jpeg)
+        let shown = try CommunityAvatar.display(result.jpeg, thumbnail: false)
+        XCTAssertEqual(shown.width, 512)
+        XCTAssertEqual(shown.height, 512)
+        let turned = try first.clockwise()
+        XCTAssertEqual(turned.image.height, 1200)
+        var top = turned.initialFrame
+        top.adjust(horizontal: 0, vertical: -1)
+        XCTAssertEqual(try turned.encode(top).jpeg, result.jpeg)
+        XCTAssertThrowsError(try turned.encode(left))
+        top.adjust(horizontal: 0, vertical: 1)
+        XCTAssertNotEqual(try turned.encode(top).jpeg, result.jpeg)
+    }
+
     private static func session(family: String = CommunityDriverTests.family) -> PortableAuth.Session {
         PortableAuth.Session(
             familyId: family, accountId: account, accessToken: "fixture-access", refreshToken: "fixture-refresh",
