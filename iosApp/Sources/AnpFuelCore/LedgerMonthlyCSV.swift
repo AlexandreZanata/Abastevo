@@ -4,8 +4,30 @@ import Foundation
 /// local vehicle and period. Local estimates never enter measured or money rows.
 public enum LedgerMonthlyCSV {
     public static func build(_ report: LedgerMonthlyIndicators) -> String {
-        var csv = "vehicle,metric,value\n"
-        let vehicle = LedgerCsvExport.escape(report.vehicleName)
+        "vehicle,metric,value\n" + rows(report, name: report.vehicleName, prefix: "")
+    }
+
+    public static func garage(
+        _ reports: [LedgerMonthlyIndicators], year: Int, month: Int, timezone: String
+    ) -> String? {
+        guard (1...9999).contains(year), (1...12).contains(month),
+              reports.contains(where: { $0.recordCount > 0 }),
+              Set(reports.map(\.vehicleId)).count == reports.count,
+              reports.allSatisfy({ $0.year == year && $0.month == month && $0.timezone == timezone })
+        else { return nil }
+        let period = String(format: "%04d-%02d,", year, month)
+        var csv = "period,vehicle,metric,value\n"
+        for report in reports {
+            let name = report.vehicleName.components(separatedBy: .controlCharacters.union(.newlines))
+                .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            csv += rows(report, name: name.isEmpty ? "—" : name, prefix: period)
+        }
+        return csv
+    }
+
+    private static func rows(_ report: LedgerMonthlyIndicators, name: String, prefix: String) -> String {
+        var csv = ""
+        let vehicle = prefix + LedgerCsvExport.escape(name)
         func line(_ metric: String, _ value: String) {
             csv += vehicle + "," + metric + "," + value + "\n"
         }

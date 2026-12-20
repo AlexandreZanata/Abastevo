@@ -39,6 +39,27 @@ final class PremiumStoreBillingTests: XCTestCase {
         XCTAssertFalse(PremiumStoreBilling.canDisplayDuringRefresh(age: -1))
     }
 
+    func testFreshPaidCapabilitiesRequireEveryGrantAndStrictFutureExpiry() throws {
+        let wire = """
+        {"policy_version":1,"state":"CANCELED","reason":"verified","capabilities":["professional.report"],
+         "valid_until":"2026-12-23T12:00:00Z","retained_data_access":true,"payments_configured":true,
+         "tiers":[{"tier":"PRO","source":"app_store","valid_until":null}],"store_offers":[]}
+        """
+        let active = try status(wire)
+        let end = try XCTUnwrap(LedgerTime.parse("2026-12-23T12:00:00Z"))
+        XCTAssertTrue(active.permits(["professional.report"], at: end - 1))
+        XCTAssertFalse(active.permits(["professional.report"], at: end))
+        XCTAssertFalse(active.permits([], at: end - 1))
+        XCTAssertFalse(active.permits(["professional.report", "cloud.sync"], at: end - 1))
+        let malformed = try status(wire.replacingOccurrences(of: "2026-12-23T12:00:00Z", with: "invalid"))
+        XCTAssertFalse(malformed.permits(["professional.report"], at: end - 1))
+        let expired = try status(wire.replacingOccurrences(of: "CANCELED", with: "EXPIRED"))
+        XCTAssertFalse(expired.permits(["professional.report"], at: end - 1))
+        let missing = wire.replacingOccurrences(of: "\"2026-12-23T12:00:00Z\"", with: "null")
+        XCTAssertFalse(try status(missing).permits(["professional.report"], at: end))
+        XCTAssertTrue(try status(missing.replacingOccurrences(of: "app_store", with: "admin")).permits(["professional.report"], at: end))
+    }
+
     func testDecodesStatusWithStoreOffers() throws {
         let decoded = try status(freeWithOffer)
         XCTAssertEqual(decoded.storeOffers.count, 2)

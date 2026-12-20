@@ -863,6 +863,8 @@ struct LedgerIndicatorsSection: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(String(localized: "android.monthly_next"))
                 }
+                GarageMonthlyExport(app: viewModel, store: viewModel.premiumStore, year: year, month: month)
+                    .id([year, month])
                 if let scope = ledger.estimateScope,
                    let vehicle = viewModel.snapshot.vehicles.first(where: { $0.id == vehicleId ?? indicatorVehicleId }) {
                     if vehicleId == nil {

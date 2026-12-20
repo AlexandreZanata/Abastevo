@@ -452,3 +452,13 @@ Keep the map interactive. Use the same price and condition as the visible
 panel for the focused green pin. A source or fuel change must hide a stale
 price. Preserve cluster disambiguation, explicit driving actions and source
 credit. Do not manufacture an ANP tariff. A route requires admitted coordinates.
+
+## B-BR-REPORT / BUC-REPORT — Monthly garage export
+
+Keep the individual local CSV free. On an explicit request, verify a fresh
+professional.report capability for the signed-in account, session family
+and service. Check it at generation and before offering the file. Refuse
+expired, malformed, missing or unrelated status. Use a single selected
+month and timezone for all vehicles. Require at least one entry and no
+duplicate vehicle. Escape vehicle names before spreadsheet export. Never
+include private notes or coordinates. Keep the file in memory for sharing.

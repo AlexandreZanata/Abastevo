@@ -191,6 +191,22 @@ public final class PremiumStoreModel: ObservableObject {
         }
     }
 
+    /// Serialize with StoreKit verification. Never reuse a status that predates this request.
+    func verifiedAccess(_ required: Set<String>, for scope: AccountDataExportScope) async -> PremiumStatusWire? {
+        guard let expected = owner, expected.origin == scope.origin, expected.family == scope.sessionFamilyId,
+              scope.ownerScope.hasPrefix("account:\(expected.account):"), !isOffline() else { return nil }
+        var reply: PremiumStatusWire?
+        await perform { [self] context in
+            guard context == expected, let fresh = await readStatus(context) else { return }
+            guard owner == expected else { return }
+            phase = .idle
+            reply = fresh
+        }
+        guard !Task.isCancelled, owner == expected, !isOffline(), let reply, status == reply,
+              reply.permits(required, at: LedgerCoordinator.nowMillis()) else { return nil }
+        return reply
+    }
+
     public func refresh(withPlans: Bool = true) async {
         await perform { [self] context in await reload(context, withPlans: withPlans) }
     }

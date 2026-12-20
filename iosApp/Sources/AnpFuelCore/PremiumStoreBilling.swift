@@ -83,6 +83,17 @@ public struct PremiumStatusWire: Decodable, Equatable, Sendable {
         return !capabilities.isEmpty && (state == "ACTIVE" || state == "CANCELED" || state == "GRACE")
     }
 
+    /// A current server reply is still bounded by its paid-through date.
+    public func permits(_ required: Set<String>, at nowMillis: Int64) -> Bool {
+        guard nowMillis > 0, isPremiumActive, !required.isEmpty,
+              required.isSubset(of: Set(capabilities)) else { return false }
+        if let validUntil {
+            guard let expiry = LedgerTime.parse(validUntil) else { return false }
+            return expiry > nowMillis
+        }
+        return tiers.contains { $0.source == "admin" && $0.validUntil == nil }
+    }
+
     /// The App Store offer, if the server sells through the App Store.
     public var appStoreOffer: PremiumStoreOfferWire? {
         let apple = storeOffers.filter { $0.provider == PremiumStoreBilling.appStoreProvider }
