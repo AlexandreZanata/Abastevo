@@ -295,7 +295,7 @@ extension DomainAndFeaturesTests {
 
     func testFirstUseRequiresExplicitAcceptanceOfBothPublishedDocuments() throws {
         XCTAssertEqual(TermsAcceptance.currentTerms, "2026-11")
-        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.0")
+        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.1")
         #if SWIFT_PACKAGE
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { root.deleteLastPathComponent() }
@@ -316,16 +316,16 @@ extension DomainAndFeaturesTests {
     func testTermsReadRejectsPartialForeignAndCorruptRecords() throws {
         for invalid in [
             "{}", "not JSON", String(repeating: "x", count: 513),
-            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":false}"#,
-            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":1.0}"#,
-            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":0}"#,
-            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":1,"extra":1}"#,
-            #"{"terms_version":" ","privacy_version":"1.0","accepted_at":1}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.1","accepted_at":false}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.1","accepted_at":1.0}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.1","accepted_at":0}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.1","accepted_at":1,"extra":1}"#,
+            #"{"terms_version":" ","privacy_version":"1.1","accepted_at":1}"#,
             #"{"terms_version":"2026-11","privacy_version":"","accepted_at":1}"#
         ] {
             XCTAssertNil(TermsAcceptance.decode(Data(invalid.utf8)))
         }
-        for (terms, privacy) in [("2026-10", "1.0"), ("2026-11", "0.9")] {
+        for (terms, privacy) in [("2026-10", "1.1"), ("2026-11", "1.0"), ("2026-11", "0.9")] {
             let old = Data(#"{"terms_version":"\#(terms)","privacy_version":"\#(privacy)","accepted_at":100}"#.utf8)
             let record = try XCTUnwrap(TermsAcceptance.decode(old))
             XCTAssertFalse(record.isCurrent(nowMillis: termsNow))
