@@ -1022,6 +1022,18 @@ public struct HelpSheetView: View {
                     }
                     card(String(localized: "help.contact_source")) {
                         Text(String(localized: "help.operator")).textSelection(.enabled)
+                        if let contact = PublicWebLinks.privacyContact {
+                            Link(String(localized: "help.privacy_contact"), destination: contact)
+                                .accessibilityIdentifier("help.contact")
+                        }
+                        if let terms = PublicWebLinks.terms {
+                            Link(String(localized: "premium.terms_eula"), destination: terms)
+                                .accessibilityIdentifier("help.terms")
+                        }
+                        if let deletion = PublicWebLinks.deletionGuide {
+                            Link(String(localized: "android.privacy_external_deletion"), destination: deletion)
+                                .accessibilityIdentifier("help.deletion")
+                        }
                         AnpAttributionLink()
                     }
                 }

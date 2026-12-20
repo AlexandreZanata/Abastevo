@@ -25,9 +25,9 @@ Capture|CommunityTabViews ReceiptCameraView|PortableOcrAndFraming PortablePhotoF
 ChargingCommunity|ChargingCommunityViews|ChargingReports|Relato, correção, recusa e reenvio sem duplicação
 ChargingExplore|EvCatalogViews|EvCatalog EvTripPlanning|Filtros, conectores, alcance, rota e dados ausentes
 ChecklistRun|EnterpriseChecklistsView EnterpriseReturnChecklistView|EnterpriseReturnChecklist|Saída, retorno e foto obrigatória com recibo
-Claim|ProjectContributorViews|-|Validar a titularidade de um perfil de colaborador
+Claim|ProjectContributorViews|CommunitySafetyClient|Validar a titularidade de um perfil de colaborador
 Community|CommunityTabViews CommunityDriverViews CommunityObservationActionsView|CommunityDriver DriverRankingActions ObservationActions|Ranking, voto repetido, publicação própria e denúncia
-Contributors|ProjectContributorViews|-|Créditos, links e atribuição
+Contributors|ProjectContributorViews|CommunitySafetyClient|Créditos, links e atribuição
 DriverHub|ProfileTabViews DriverServerReportsView|DriverServerReports|Conferir receita e relatório com conta vinculada
 DriverWork|DriverGpsControls DriverAccountingViews|DriverGpsDistance DriverAccounting|Turno manual, perda de sinal, tela bloqueada e parada
 EnterpriseContext|EnterpriseHubViews|EnterpriseAccessWire|Troca de empresa e isolamento da sessão
@@ -39,7 +39,7 @@ ForumDetail|CommunityTabViews|ForumJourneys ForumLive|Respostas, reações, edi�
 ForumTopicForm|CommunityTabViews|ForumJourneys|Nova publicação, moderação, revisão e conflito
 Fueling|EnterpriseFuelingsView EnterpriseFuelingChangeViews|EnterpriseFueling|Autorização, registro, correção e cancelamento
 Games|ArcadeGamesViews ArcadePlay|ArcadeGames|Controles, pausa, retomada e pontuação
-Help|ProfileTabViews|-|Ajuda, termos, privacidade e contato
+Help|ProfileTabViews|PublicWebLinks|Ajuda, termos, privacidade e contato
 History|AnpWeekViews|AnpOfficialRules|Série por cidade e produto, semanas faltantes
 Home|ExploreTabViews HomeSavingsCard DriverEngagementViews|CitySavingsRule DetourSavings DriverEngagement PublicWebLinks|Tela pequena, texto grande, desvio, compartilhamento e link público
 LedgerEntries|LedgerViews|LedgerModels LedgerMath|Cadastro, edição e exclusão sem perder centavos
@@ -58,8 +58,8 @@ Onboarding|OnboardingAndTermsViews|DomainAndFeatures|Primeiro uso, consentimento
 Premium|PremiumStoreViews DriverEngagementViews|PremiumStoreBilling DriverEngagement|Catálogo Apple, elegibilidade, compra pendente e recusa
 PremiumManagement|PremiumStoreViews|PremiumStoreBilling|Restaurar, renovar, cancelar, reembolsar e trocar de conta
 Privacy|TrainingConsentViews AccountExportViews|TrainingConsent AccountDataExport|Exportação parcial, revogação e exclusão
-Profile|ProfileTabViews CommunityDriverViews|CommunityDriver|Perfil público, foto removida e acesso de visitante
-ProfileEdit|ProjectContributorViews|-|Editar e reabrir perfil de colaborador
+Profile|ProfileTabViews CommunityDriverViews DriverPhotoEditor|CommunityDriver DriverPhotoCrop|Perfil público, foto removida e acesso de visitante
+ProfileEdit|ProjectContributorViews|CommunitySafetyClient|Editar e reabrir perfil de colaborador
 Quality|StationQualityViews|OfficialQuality|Amostra, fonte, data e falta de resultado
 QualityReports|QualityReportViews StationQualityViews|QualityReports|Denúncia privada, histórico e isolamento do titular
 Saved|SavedPlacesSheetView DriverReminderViews|SavedMapStore SavedMapFile DriverReminders|Favoritos, alerta Premium, importação e restauração

@@ -2,6 +2,20 @@ import XCTest
 @testable import AnpFuelCore
 
 final class PublicWebLinksTests: XCTestCase {
+    func testHelpOpensOnlyCanonicalOperatorPagesWithoutAnIdentityOrAppRoute() throws {
+        let support = [
+            (PublicWebLinks.terms, "/termos/"),
+            (PublicWebLinks.privacy, "/privacidade/"),
+            (PublicWebLinks.privacyContact, "/privacidade/#controlador"),
+            (PublicWebLinks.deletionGuide, "/excluir-conta/")
+        ]
+        for (target, path) in support {
+            let url = try XCTUnwrap(target)
+            XCTAssertEqual(url.absoluteString, "https://abastevo.com.br" + path)
+            XCTAssertNil(PublicWebLinks.destination(url))
+        }
+    }
+
     func testPortalSlugVectors() {
         // contracts/testdata/share-links/slug-v1.psv
         let vectors = [

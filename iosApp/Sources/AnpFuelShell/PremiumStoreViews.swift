@@ -608,9 +608,6 @@ public struct PremiumStoreSheetView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmingApproval: PremiumApprovalRequest?
 
-    private static let termsUrl = URL(string: "https://abastevo.com.br/termos/")
-    private static let privacyUrl = URL(string: "https://abastevo.com.br/privacidade/")
-
     public init(model: PremiumStoreModel) {
         self.model = model
     }
@@ -638,8 +635,8 @@ public struct PremiumStoreSheetView: View {
                 .disabled(model.isWorking)
                 Text(String(localized: "premium.cancel_and_delete")).font(.bodySmall).foregroundStyle(.secondary)
                 FlowRow {
-                    if let terms = Self.termsUrl { Link(String(localized: "premium.terms_eula"), destination: terms) }
-                    if let privacy = Self.privacyUrl { Link(String(localized: "premium.privacy_policy"), destination: privacy) }
+                    if let terms = PublicWebLinks.terms { Link(String(localized: "premium.terms_eula"), destination: terms) }
+                    if let privacy = PublicWebLinks.privacy { Link(String(localized: "premium.privacy_policy"), destination: privacy) }
                 }
                 .buttonStyle(.abastevoText)
             }

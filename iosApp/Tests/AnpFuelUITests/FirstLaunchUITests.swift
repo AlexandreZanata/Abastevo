@@ -193,7 +193,12 @@ final class FirstLaunchUITests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         visit("android.premium_entry_title", name: "premium", in: app)
-        visit("android.profile_tool_help_title", name: "help", in: app)
+        visit("android.profile_tool_help_title", name: "help", in: app) {
+            for id in ["help.contact", "help.terms", "help.deletion"] {
+                reach(app.descendants(matching: .any).matching(identifier: id).firstMatch, in: app)
+            }
+            capture(app, "help-contact")
+        }
         XCTAssertEqual(app.state, .runningForeground)
     }
 

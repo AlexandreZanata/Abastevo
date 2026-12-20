@@ -410,7 +410,7 @@ Apple review remains pending. Exercise CNPJ resolution, stale/absent identities,
 ### Language, notifications, help and source attribution
 
 - **B-BR-IOS-SETTINGS / BUC-IOS-SETTINGS**. Settings exposes the selected system language and opens iOS app settings for the per-app preference. Do not override AppleLanguages or rewrite the account locale. Show the current bundle language even when the system does not offer a language override. Notification preferences use the system settings URL without requesting authorization.
-- Match Android SettingsScreen and HelpScreen. Retain the current account, privacy and survey routes. Identify the ANP source and operator. Show the public contribution, reporting, appeal and privacy guidance without requiring sign-in. Keep the iOS cache and photo purge separate from ANP retention. Explain its scope and require an explicit confirmation before discarding local photos.
+- B-BR-IOS-HELP / BUC-IOS-HELP. Help exposes the published terms, privacy contact and account deletion instructions to any visitor. Use canonical HTTPS pages without user data. Leave account deletion behind the existing owner confirmation. Match Android SettingsScreen and HelpScreen. Retain the current account, privacy and survey routes. Identify the ANP source and operator. Show the public contribution, reporting, appeal and privacy guidance without requiring sign-in. Keep the iOS cache and photo purge separate from ANP retention. Explain its scope and require an explicit confirmation before discarding local photos.
 - On Apple devices exercise the eight shipped languages, fallback when no language picker appears, settings return, destination focus, a dismissed destructive action, VoiceOver and the largest text sizes.
 
 ### Survey preferences

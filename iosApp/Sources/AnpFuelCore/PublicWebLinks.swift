@@ -8,6 +8,11 @@ public enum PublicWebLinks {
     }
 
     private static let origin = "https://abastevo.com.br"
+    public static let terms = URL(string: origin + "/termos/")
+    public static let privacy = URL(string: origin + "/privacidade/")
+    public static let privacyContact = URL(string: origin + "/privacidade/#controlador")
+    public static let deletionGuide = URL(string: origin + "/excluir-conta/")
+
     private static let fuels: Set<String> = [
         "gasolina-comum", "gasolina-aditivada", "gasolina-premium", "etanol",
         "diesel-s10", "diesel-s500", "gnv", "glp"
