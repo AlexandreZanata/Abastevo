@@ -268,6 +268,39 @@ func (q *Queries) MarkCollectionFailure(ctx context.Context, arg MarkCollectionF
 	return err
 }
 
+const pautaHealth = `-- name: PautaHealth :one
+SELECT
+    (SELECT count(*) FROM pauta_invoices i
+     LEFT JOIN pauta_intents p USING (invoice_digest)
+     LEFT JOIN pauta_reversals r USING (intent_digest)
+     WHERE i.paid_at < now() - interval '30 minutes'
+       AND NOT EXISTS (SELECT 1 FROM pauta_paid_terms t WHERE t.invoice_digest = i.invoice_digest)
+       AND (coalesce(r.refunded,0) < 4990 OR coalesce(r.disputed,false))
+    )::bigint AS unmatched_paid_invoices_over_30m,
+    (SELECT count(*) FROM pauta_checkouts c
+     JOIN accounts a ON a.id = c.account_id
+     JOIN pauta_contracts s ON s.subscription_digest = c.subscription_digest
+                           AND s.customer_digest = c.customer_digest AND s.price = c.price
+     WHERE a.status = 'deleted' AND c.live AND NOT c.archived
+       AND s.state IN ('active','past_due') AND NOT s.cancelling
+    )::bigint AS deleted_account_renewals,
+    (SELECT count(*) FROM pauta_link_exceptions)::bigint AS link_exceptions_total
+`
+
+type PautaHealthRow struct {
+	UnmatchedPaidInvoicesOver30m int64 `json:"unmatched_paid_invoices_over_30m"`
+	DeletedAccountRenewals       int64 `json:"deleted_account_renewals"`
+	LinkExceptionsTotal          int64 `json:"link_exceptions_total"`
+}
+
+// One snapshot for all counters. Missing intent mappings are actionable.
+func (q *Queries) PautaHealth(ctx context.Context) (PautaHealthRow, error) {
+	row := q.db.QueryRow(ctx, pautaHealth)
+	var i PautaHealthRow
+	err := row.Scan(&i.UnmatchedPaidInvoicesOver30m, &i.DeletedAccountRenewals, &i.LinkExceptionsTotal)
+	return i, err
+}
+
 const readPautaEvent = `-- name: ReadPautaEvent :one
 SELECT payload_digest FROM pauta_stripe_events WHERE event_digest = $1
 `

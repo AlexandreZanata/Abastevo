@@ -73,6 +73,7 @@ const usage = `usage:
   ops quality queue [--after <case-uuid>] [--operator <id>]
   ops quality inspect --target <review-target-uuid> [--operator <id>]
   ops quality group --station <uuid> --fuel <canonical> --day <YYYY-MM-DD> [--after <uuid>] [--operator <id>]
+  ops pauta health [--operator <id>]
   ops pauta queue [--after <case-uuid>] [--operator <id>]
   ops pauta match --case <case-uuid> [--operator <id>]  (private session input on stdin)
   ops subscription stats|replay [--job <uuid> --reason provider-fixed|db-fixed|key-rotated] [--operator <id>]

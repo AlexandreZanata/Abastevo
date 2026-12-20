@@ -161,3 +161,22 @@ WITH review AS (
 SELECT id,live,reason,occurred_at,session_digest,resolved FROM review
 WHERE NOT @only_open::boolean OR NOT resolved
 ORDER BY id LIMIT 50;
+
+-- name: PautaHealth :one
+-- One snapshot for all counters. Missing intent mappings are actionable.
+SELECT
+    (SELECT count(*) FROM pauta_invoices i
+     LEFT JOIN pauta_intents p USING (invoice_digest)
+     LEFT JOIN pauta_reversals r USING (intent_digest)
+     WHERE i.paid_at < now() - interval '30 minutes'
+       AND NOT EXISTS (SELECT 1 FROM pauta_paid_terms t WHERE t.invoice_digest = i.invoice_digest)
+       AND (coalesce(r.refunded,0) < 4990 OR coalesce(r.disputed,false))
+    )::bigint AS unmatched_paid_invoices_over_30m,
+    (SELECT count(*) FROM pauta_checkouts c
+     JOIN accounts a ON a.id = c.account_id
+     JOIN pauta_contracts s ON s.subscription_digest = c.subscription_digest
+                           AND s.customer_digest = c.customer_digest AND s.price = c.price
+     WHERE a.status = 'deleted' AND c.live AND NOT c.archived
+       AND s.state IN ('active','past_due') AND NOT s.cancelling
+    )::bigint AS deleted_account_renewals,
+    (SELECT count(*) FROM pauta_link_exceptions)::bigint AS link_exceptions_total;

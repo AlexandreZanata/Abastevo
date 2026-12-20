@@ -19,6 +19,7 @@ abastevo affiliates [filters]   Referral ledger
 abastevo admin-help             Detailed options for authenticated commands
 abastevo play-sync [YYYYMM]     Import official Google Play overview
 abastevo play-import YYYYMM     Read one Play overview CSV from stdin
+abastevo pauta-health           Payment reconciliation counts
 abastevo pauta-queue            Unresolved Stripe link cases
 Administrative actions read the key from the hidden prompt or stdin.
 USAGE
@@ -65,6 +66,7 @@ case "$cmd" in
         (( $# == 1 )) || exit 2
         ops overview play-import --operator "$actor" --month "$1"
         ;;
+    pauta-health) (( $# == 0 )) || exit 2; ops pauta health --operator "$actor" </dev/null ;;
     pauta-queue) ops pauta queue --operator "$actor" "$@" </dev/null ;;
     *) help_text >&2; exit 2 ;;
 esac

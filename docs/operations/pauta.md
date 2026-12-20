@@ -77,3 +77,21 @@ after deletion is an exception requiring manual review. Do not reverse a
 migration or disable webhook processing as a sales control. When rotating
 the signing secret, overlap Stripe validity, replace the private state and
 API Secret, restart the API, verify delivery and retry failed events.
+
+## Payment health check
+
+Use `abastevo pauta-health` on the restricted host or
+`/ops pauta health --operator "$ANPFUEL_OPERATOR_ID"` in the API container.
+The read is local to the database. A nonzero process exit means the read
+failed. Never interpret a failed read as an empty queue.
+
+| JSON count | Operator follow-up |
+| --- | --- |
+| `unmatched_paid_invoices_over_30m` | Check delivery of the original signed checkout, subscription, invoice and invoice-payment events. This includes unbound invoices and both modes, excluding confirmed full refunds without a dispute. Verify the correct merchant and mode, restore missing deliveries from Stripe, then confirm the term and rerun the check. Do not ask the customer to pay twice. |
+| `deleted_account_renewals` | Investigate each live contract still renewing after account deletion. Review cancellation and subsequent reactivation in Stripe. Escalate to the authorized billing operator to stop unintended renewals and assess any later charges. Never recreate the account or transfer access. |
+| `link_exceptions_total` | This cumulative count covers both modes and includes resolved cases. On an increase, inspect the open queue with `abastevo pauta-queue` and follow the [restricted recovery procedure](../product/pauta-billing.md#restricted-recovery-procedure). |
+
+Any nonzero value in the first two counters calls for review. Check after
+activation, event replays and provider incidents. Compare results with
+Stripe delivery failures because a missing invoice webhook cannot appear
+in a local invoice count. Keep case evidence inside the authorized tools.

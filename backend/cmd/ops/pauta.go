@@ -22,14 +22,17 @@ func validPautaUUID(raw string) bool {
 // A match only checks a digest and cannot mutate a payment or account.
 func runPauta(args []string, getenv func(string) string, in io.Reader, out io.Writer) error {
 	invalid := errors.New("invalid Pauta review request")
-	if len(args) == 0 || (args[0] != "queue" && args[0] != "match") {
+	if len(args) == 0 || (args[0] != "health" && args[0] != "queue" && args[0] != "match") {
 		return invalid
 	}
 	flags := flag.NewFlagSet("pauta", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	op := flags.String("operator", "", "operator identity")
-	cursor := flags.String("after", "", "after case UUID")
-	target := flags.String("case", "", "case UUID")
+	var cursor, target string
+	if args[0] != "health" {
+		flags.StringVar(&cursor, "after", "", "after case UUID")
+		flags.StringVar(&target, "case", "", "case UUID")
+	}
 	if flags.Parse(args[1:]) != nil || flags.NArg() != 0 {
 		return invalid
 	}
@@ -42,7 +45,7 @@ func runPauta(args []string, getenv func(string) string, in io.Reader, out io.Wr
 	}
 	var session string
 	if args[0] == "match" {
-		if *cursor != "" || !validPautaUUID(*target) {
+		if cursor != "" || !validPautaUUID(target) {
 			return invalid
 		}
 		raw, err := io.ReadAll(io.LimitReader(in, 257))
@@ -53,7 +56,7 @@ func runPauta(args []string, getenv func(string) string, in io.Reader, out io.Wr
 		if !strings.HasPrefix(session, "cs_") {
 			return invalid
 		}
-	} else if *target != "" || (*cursor != "" && !validPautaUUID(*cursor)) {
+	} else if target != "" || (cursor != "" && !validPautaUUID(cursor)) {
 		return invalid
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -63,14 +66,21 @@ func runPauta(args []string, getenv func(string) string, in io.Reader, out io.Wr
 		return errors.New("pauta review database unavailable")
 	}
 	defer pool.Close()
+	if args[0] == "health" {
+		counts, err := billing.PaymentHealth(ctx, pool.Underlying())
+		if err != nil {
+			return errors.New("pauta health unavailable")
+		}
+		return json.NewEncoder(out).Encode(counts)
+	}
 	if args[0] == "match" {
-		state, err := billing.MatchCase(ctx, pool.Underlying(), *target, session)
+		state, err := billing.MatchCase(ctx, pool.Underlying(), target, session)
 		if err != nil {
 			return errors.New("pauta case match unavailable or refused")
 		}
 		return json.NewEncoder(out).Encode(state)
 	}
-	rows, err := billing.ListCases(ctx, pool.Underlying(), *cursor)
+	rows, err := billing.ListCases(ctx, pool.Underlying(), cursor)
 	if err != nil {
 		return errors.New("pauta queue unavailable")
 	}

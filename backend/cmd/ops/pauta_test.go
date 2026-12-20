@@ -6,7 +6,7 @@ import (
 )
 
 func TestPautaRequiresOperatorAndNeverEchoesProviderReferences(t *testing.T) {
-	for _, command := range []string{"queue", "match"} {
+	for _, command := range []string{"health", "queue", "match"} {
 		err := run([]string{"pauta", command}, func(string) string { return "" })
 		if err == nil || !strings.Contains(err.Error(), "operator identity required") {
 			t.Fatal("anonymous recovery was not refused")
@@ -14,6 +14,8 @@ func TestPautaRequiresOperatorAndNeverEchoesProviderReferences(t *testing.T) {
 	}
 	const synthetic = "cs_test_synthetic"
 	for _, args := range [][]string{
+		{"pauta", "health", "--case", synthetic},
+		{"pauta", "health", "--after", ""},
 		{"pauta", "queue", "--after", synthetic},
 		{"pauta", "match", "--case", synthetic},
 		{"pauta", "match", "--session", synthetic},

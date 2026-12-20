@@ -154,3 +154,20 @@ has been recorded. Never change or sign a Dashboard payload by hand.
    binding. It confirms ledger evidence only. Confirm final refund status
    with the provider. The CLI cannot close a case, issue money or change
    access. Cases without sufficient evidence stay open for review.
+
+## Operator health counts
+
+- **B-BR-PAUTA-PAY-08.** A restricted, read-only check returns three
+  counts in one database snapshot. Count distinct signed paid invoices
+  more than 30 minutes past the provider payment time with no credited
+  term, except those with a verified full refund and no pending dispute.
+  Include unbound invoices across both modes because an invoice has no
+  independent mode column. Count live, unarchived subscriptions tied to
+  deleted accounts with a matching active or past-due contract and no
+  scheduled cancellation. Count all recorded Payment Link exceptions,
+  including resolved ones, in both modes. The report never exposes
+  identifiers, timestamps, reasons, customer details or provider data.
+- **BUC-PAUTA-PAY-04.** An operator checks for a reconciliation delay or
+  renewed billing after account closure and follows the
+  [incident procedure](../operations/pauta.md#payment-health-check).
+  The command performs no payment, refund, account or access change.
