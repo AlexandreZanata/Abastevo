@@ -9,9 +9,23 @@
     <string name="detour_volume">Fuel to buy (L)</string>
     <string name="detour_consumption">Fuel economy (km/L)</string>
     <string name="detour_distance">Total extra distance (km)</string>
-    <string name="detour_save">Estimated saving of %1$s</string>
-    <string name="detour_loss">The other station costs %1$s more</string>
-    <string name="detour_tie">Same estimated cost</string>
-    <string name="detour_cost">Extra fuel cost: %1$s</string>
     <string name="detour_missing">Fill all five fields. Only distance can be zero.</string>
+    <string name="detour_status_positive">Yes, worth it</string>
+    <string name="detour_status_negative">Not worth it</string>
+    <string name="detour_status_neutral">No savings</string>
+    <string name="detour_status_incomplete">Enter details</string>
+    <string name="detour_net_saving_suffix">saved</string>
+    <string name="detour_net_loss_suffix">more expensive</string>
+    <string name="detour_net_tie_suffix">difference</string>
+    <string name="detour_gross_label">Station savings</string>
+    <string name="detour_fuel_cost_label">Detour cost</string>
+    <string name="detour_incomplete_hint">Fill in fuel economy and distance.</string>
+    <string name="detour_basis_short">ANP · %1$s</string>
+    <string name="detour_near_short">City average</string>
+    <string name="detour_other_short">Other station</string>
+    <string name="detour_volume_short">Fuel volume</string>
+    <string name="detour_consumption_short">Fuel economy</string>
+    <string name="detour_distance_short">Extra distance (round trip)</string>
+    <string name="detour_how_it_works">How is this calculated?</string>
+    <string name="detour_help">View calculation explanation</string>
 </resources>

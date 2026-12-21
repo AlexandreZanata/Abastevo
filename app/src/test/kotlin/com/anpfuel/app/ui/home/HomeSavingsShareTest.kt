@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.home
 
+import com.anpfuel.domain.rule.DetourResult
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -33,5 +34,13 @@ class HomeSavingsShareTest {
 
         val missing = savingsHeadlineRanges("Difference", "R$ 21,50")
         assertEquals(SavingsHeadlineRanges(), missing)
+    }
+
+    @Test
+    fun detourOutcomeMapsAllFourResultStates() {
+        assertEquals(DetourOutcome.POSITIVE, detourOutcome(DetourResult(gross = 2150, fuel = 300, net = 1850)))
+        assertEquals(DetourOutcome.NEGATIVE, detourOutcome(DetourResult(gross = 200, fuel = 500, net = -300)))
+        assertEquals(DetourOutcome.NEUTRAL, detourOutcome(DetourResult(gross = 300, fuel = 300, net = 0)))
+        assertEquals(DetourOutcome.INCOMPLETE, detourOutcome(null))
     }
 }

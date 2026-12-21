@@ -9,9 +9,23 @@
     <string name="detour_volume">給油量 (L)</string>
     <string name="detour_consumption">燃費 (km/L)</string>
     <string name="detour_distance">追加距離の合計 (km)</string>
-    <string name="detour_save">推定節約額 %1$s</string>
-    <string name="detour_loss">別の給油所では %1$s 高くなります</string>
-    <string name="detour_tie">推定費用は同じです</string>
-    <string name="detour_cost">迂回の燃料代 %1$s</string>
     <string name="detour_missing">5項目を入力してください。0 は距離のみ有効です。</string>
+    <string name="detour_status_positive">お得です</string>
+    <string name="detour_status_negative">割高です</string>
+    <string name="detour_status_neutral">差はありません</string>
+    <string name="detour_status_incomplete">数値を入力</string>
+    <string name="detour_net_saving_suffix">節約</string>
+    <string name="detour_net_loss_suffix">割高</string>
+    <string name="detour_net_tie_suffix">差額</string>
+    <string name="detour_gross_label">店頭での差額</string>
+    <string name="detour_fuel_cost_label">迂回コスト</string>
+    <string name="detour_incomplete_hint">燃費と距離を入力してください。</string>
+    <string name="detour_basis_short">ANP · %1$s</string>
+    <string name="detour_near_short">市の平均</string>
+    <string name="detour_other_short">他の給油所</string>
+    <string name="detour_volume_short">給油量</string>
+    <string name="detour_consumption_short">燃費</string>
+    <string name="detour_distance_short">追加距離（往復）</string>
+    <string name="detour_how_it_works">計算方法を見る</string>
+    <string name="detour_help">計算の説明を表示</string>
 </resources>

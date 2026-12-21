@@ -9,9 +9,23 @@
     <string name="detour_volume">加油量 (L)</string>
     <string name="detour_consumption">油耗 (km/L)</string>
     <string name="detour_distance">总绕行距离 (km)</string>
-    <string name="detour_save">预计节省 %1$s</string>
-    <string name="detour_loss">另一加油站多花 %1$s</string>
-    <string name="detour_tie">预计费用相同</string>
-    <string name="detour_cost">绕行燃料费 %1$s</string>
     <string name="detour_missing">请填写五个字段。只有距离可以为零。</string>
+    <string name="detour_status_positive">值得绕路</string>
+    <string name="detour_status_negative">不划算</string>
+    <string name="detour_status_neutral">没有省钱</string>
+    <string name="detour_status_incomplete">请输入数据</string>
+    <string name="detour_net_saving_suffix">节省</string>
+    <string name="detour_net_loss_suffix">更贵</string>
+    <string name="detour_net_tie_suffix">差额</string>
+    <string name="detour_gross_label">加油站差价</string>
+    <string name="detour_fuel_cost_label">绕路油费</string>
+    <string name="detour_incomplete_hint">请填写油耗和绕行距离。</string>
+    <string name="detour_basis_short">ANP · %1$s</string>
+    <string name="detour_near_short">城市均价</string>
+    <string name="detour_other_short">另一加油站</string>
+    <string name="detour_volume_short">加油量</string>
+    <string name="detour_consumption_short">油耗</string>
+    <string name="detour_distance_short">额外距离（往返）</string>
+    <string name="detour_how_it_works">如何计算？</string>
+    <string name="detour_help">查看计算说明</string>
 </resources>

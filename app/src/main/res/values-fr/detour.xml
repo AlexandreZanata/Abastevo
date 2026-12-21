@@ -9,9 +9,23 @@
     <string name="detour_volume">Volume (L)</string>
     <string name="detour_consumption">Consommation (km/L)</string>
     <string name="detour_distance">Détour total (km)</string>
-    <string name="detour_save">Économie estimée de %1$s</string>
-    <string name="detour_loss">Autre station plus chère de %1$s</string>
-    <string name="detour_tie">Même coût estimé</string>
-    <string name="detour_cost">Carburant du détour : %1$s</string>
     <string name="detour_missing">Remplissez les cinq champs. Seule la distance peut être nulle.</string>
+    <string name="detour_status_positive">Oui, rentable</string>
+    <string name="detour_status_negative">Pas rentable</string>
+    <string name="detour_status_neutral">Sans économie</string>
+    <string name="detour_status_incomplete">Saisir les données</string>
+    <string name="detour_net_saving_suffix">d’économie</string>
+    <string name="detour_net_loss_suffix">plus cher</string>
+    <string name="detour_net_tie_suffix">d’écart</string>
+    <string name="detour_gross_label">Gain en station</string>
+    <string name="detour_fuel_cost_label">Coût du détour</string>
+    <string name="detour_incomplete_hint">Renseignez consommation et distance.</string>
+    <string name="detour_basis_short">ANP · %1$s</string>
+    <string name="detour_near_short">Moyenne locale</string>
+    <string name="detour_other_short">Autre station</string>
+    <string name="detour_volume_short">Volume</string>
+    <string name="detour_consumption_short">Consommation</string>
+    <string name="detour_distance_short">Distance extra (aller-retour)</string>
+    <string name="detour_how_it_works">Comment est-ce calculé ?</string>
+    <string name="detour_help">Voir le détail du calcul</string>
 </resources>

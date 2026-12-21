@@ -9,9 +9,23 @@
     <string name="detour_volume">Tankmenge (L)</string>
     <string name="detour_consumption">Reichweite (km/L)</string>
     <string name="detour_distance">Gesamter Umweg (km)</string>
-    <string name="detour_save">Voraussichtlich %1$s günstiger</string>
-    <string name="detour_loss">Andere Tankstelle kostet %1$s mehr</string>
-    <string name="detour_tie">Gleiche Kosten</string>
-    <string name="detour_cost">Kraftstoff für Umweg: %1$s</string>
     <string name="detour_missing">Alle fünf Felder ausfüllen. Nur die Strecke darf null sein.</string>
+    <string name="detour_status_positive">Ja, lohnt sich</string>
+    <string name="detour_status_negative">Lohnt sich nicht</string>
+    <string name="detour_status_neutral">Keine Ersparnis</string>
+    <string name="detour_status_incomplete">Daten eingeben</string>
+    <string name="detour_net_saving_suffix">gespart</string>
+    <string name="detour_net_loss_suffix">teurer</string>
+    <string name="detour_net_tie_suffix">Unterschied</string>
+    <string name="detour_gross_label">Ersparnis vor Ort</string>
+    <string name="detour_fuel_cost_label">Umwegkosten</string>
+    <string name="detour_incomplete_hint">Verbrauch und Distanz eingeben.</string>
+    <string name="detour_basis_short">ANP · %1$s</string>
+    <string name="detour_near_short">Stadtschnitt</string>
+    <string name="detour_other_short">Andere Tankstelle</string>
+    <string name="detour_volume_short">Tankmenge</string>
+    <string name="detour_consumption_short">Verbrauch</string>
+    <string name="detour_distance_short">Umweg (hin und zurück)</string>
+    <string name="detour_how_it_works">Wie wird das berechnet?</string>
+    <string name="detour_help">Berechnung anzeigen</string>
 </resources>

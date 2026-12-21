@@ -275,7 +275,14 @@ internal fun HomeSavingsCard(
 ) {
     val showComparison = rememberSaveable(city, savings) { mutableStateOf(false) }
     if (showComparison.value) {
-        key(city, savings) { SavingsSheet(savings, vehicles) { showComparison.value = false } }
+        key(city, savings) {
+            SavingsSheet(
+                savings = savings,
+                vehicles = vehicles,
+                onViewStations = onViewStations,
+                dismiss = { showComparison.value = false },
+            )
+        }
     }
     Card(
         modifier = Modifier.fillMaxWidth().testTag("home_savings"),
