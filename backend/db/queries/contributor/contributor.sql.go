@@ -247,16 +247,27 @@ func (q *Queries) GetProfile(ctx context.Context, accountID pgtype.UUID) (Contri
 }
 
 const getSnapshot = `-- name: GetSnapshot :one
-SELECT repo, logins, etag, fetched_at
+SELECT repo, logins, stats, stats_source, etag, fetched_at
 FROM github_contributor_snapshots WHERE repo = $1
 `
 
-func (q *Queries) GetSnapshot(ctx context.Context, repo string) (GithubContributorSnapshot, error) {
+type GetSnapshotRow struct {
+	Repo        string             `json:"repo"`
+	Logins      []byte             `json:"logins"`
+	Stats       []byte             `json:"stats"`
+	StatsSource string             `json:"stats_source"`
+	Etag        pgtype.Text        `json:"etag"`
+	FetchedAt   pgtype.Timestamptz `json:"fetched_at"`
+}
+
+func (q *Queries) GetSnapshot(ctx context.Context, repo string) (GetSnapshotRow, error) {
 	row := q.db.QueryRow(ctx, getSnapshot, repo)
-	var i GithubContributorSnapshot
+	var i GetSnapshotRow
 	err := row.Scan(
 		&i.Repo,
 		&i.Logins,
+		&i.Stats,
+		&i.StatsSource,
 		&i.Etag,
 		&i.FetchedAt,
 	)
@@ -843,31 +854,50 @@ func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) (C
 }
 
 const upsertSnapshot = `-- name: UpsertSnapshot :one
-INSERT INTO github_contributor_snapshots (repo, logins, etag, fetched_at)
-VALUES ($1, $2::jsonb, $3, $4)
+INSERT INTO github_contributor_snapshots (repo, logins, stats, stats_source, etag, fetched_at)
+VALUES ($1, $2::jsonb, $3::jsonb, $4, $5, $6)
 ON CONFLICT (repo) DO UPDATE
-SET logins = EXCLUDED.logins, etag = EXCLUDED.etag, fetched_at = EXCLUDED.fetched_at
-RETURNING repo, logins, etag, fetched_at
+SET logins = EXCLUDED.logins,
+    stats = EXCLUDED.stats,
+    stats_source = EXCLUDED.stats_source,
+    etag = EXCLUDED.etag,
+    fetched_at = EXCLUDED.fetched_at
+RETURNING repo, logins, stats, stats_source, etag, fetched_at
 `
 
 type UpsertSnapshotParams struct {
-	Repo      string             `json:"repo"`
-	Logins    []byte             `json:"logins"`
-	Etag      pgtype.Text        `json:"etag"`
-	FetchedAt pgtype.Timestamptz `json:"fetched_at"`
+	Repo        string             `json:"repo"`
+	Logins      []byte             `json:"logins"`
+	Stats       []byte             `json:"stats"`
+	StatsSource string             `json:"stats_source"`
+	Etag        pgtype.Text        `json:"etag"`
+	FetchedAt   pgtype.Timestamptz `json:"fetched_at"`
 }
 
-func (q *Queries) UpsertSnapshot(ctx context.Context, arg UpsertSnapshotParams) (GithubContributorSnapshot, error) {
+type UpsertSnapshotRow struct {
+	Repo        string             `json:"repo"`
+	Logins      []byte             `json:"logins"`
+	Stats       []byte             `json:"stats"`
+	StatsSource string             `json:"stats_source"`
+	Etag        pgtype.Text        `json:"etag"`
+	FetchedAt   pgtype.Timestamptz `json:"fetched_at"`
+}
+
+func (q *Queries) UpsertSnapshot(ctx context.Context, arg UpsertSnapshotParams) (UpsertSnapshotRow, error) {
 	row := q.db.QueryRow(ctx, upsertSnapshot,
 		arg.Repo,
 		arg.Logins,
+		arg.Stats,
+		arg.StatsSource,
 		arg.Etag,
 		arg.FetchedAt,
 	)
-	var i GithubContributorSnapshot
+	var i UpsertSnapshotRow
 	err := row.Scan(
 		&i.Repo,
 		&i.Logins,
+		&i.Stats,
+		&i.StatsSource,
 		&i.Etag,
 		&i.FetchedAt,
 	)

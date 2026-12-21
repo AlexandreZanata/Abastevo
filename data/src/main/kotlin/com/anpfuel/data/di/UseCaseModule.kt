@@ -1067,6 +1067,15 @@ object UseCaseModule {
 
     @Provides
     @Singleton
+    fun provideGetGitHubContributorStatsUseCase(
+        gateway: com.anpfuel.domain.repository.GitHubContributorStatsGateway,
+    ): com.anpfuel.application.usecase.contributor.GetGitHubContributorStatsUseCase =
+        com.anpfuel.application.usecase.contributor.GetGitHubContributorStatsUseCase(
+            gateway = gateway,
+        )
+
+    @Provides
+    @Singleton
     fun provideOpenClaimUseCase(
         gateway: com.anpfuel.domain.repository.ContributorSelfGateway,
         sessions: com.anpfuel.application.portable.AuthSessionStore,

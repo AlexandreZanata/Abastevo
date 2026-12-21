@@ -2,7 +2,7 @@
 <resources>
     <!-- B-BR-CTB public project contributors -->
     <string name="contributors_entry_title">Участники проекта</string>
-    <string name="contributors_entry_subtitle">Публичные профили, GitHub и роли</string>
+    <string name="contributors_entry_subtitle">Профили, роли и GitHub</string>
     <string name="contributors_screen_title">Участники проекта</string>
     <string name="contributors_empty_title">Пока нет участников</string>
     <string name="contributors_empty_message">Одобренные командой профили появятся здесь.</string>
@@ -13,4 +13,11 @@
     <string name="contributors_load_more">Загрузить ещё</string>
     <string name="contributors_verified_badge">GitHub подтверждён</string>
     <string name="contributors_since">С %1$s</string>
+    <string name="contributors_hero_line1">Кто создаёт</string>
+    <string name="contributors_hero_line2">Abastevo</string>
+    <string name="contributors_creator_role">Создатель и мейнтейнер проекта</string>
+    <string name="contributors_github_open">Открыть %1$s на GitHub</string>
+    <string name="contributors_commits_share">%1$s коммитов · %2$s%%</string>
+    <string name="contributors_total_commits">%1$s коммитов на GitHub</string>
+    <string name="contributors_stats_role_github">Участник на GitHub</string>
 </resources>

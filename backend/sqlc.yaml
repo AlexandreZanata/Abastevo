@@ -648,6 +648,7 @@ sql:
       - db/migrations/000141_entitlement_grants.sql
       - db/migrations/000142_contributor_profiles.sql
       - db/migrations/000143_staff_roles.sql
+      - db/migrations/000327_github_contributor_stats.sql
     gen:
       go:
         package: contributor

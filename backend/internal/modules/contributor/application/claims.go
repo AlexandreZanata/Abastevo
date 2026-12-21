@@ -454,36 +454,84 @@ func (s *Service) HideProfile(ctx context.Context, m adminapp.Mutation, accountI
 	return out, nil
 }
 
+func snapshotTTL(snap domain.Snapshot) time.Duration {
+	if snap.StatsSource == domain.StatsSourceGitHubContributors {
+		return 5 * time.Minute
+	}
+	return time.Hour
+}
+
 func (s *Service) snapshot(ctx context.Context, refresh bool) (domain.Snapshot, error) {
+	snap, _, err := s.fetchSnapshot(ctx, refresh, false)
+	return snap, err
+}
+
+func (s *Service) fetchSnapshot(ctx context.Context, refresh, requireStats bool) (domain.Snapshot, bool, error) {
 	if s == nil || s.Store == nil || s.GitHub == nil || s.Repo == "" {
-		return domain.Snapshot{}, domain.ErrUnavailable
+		return domain.Snapshot{}, false, domain.ErrUnavailable
 	}
 	now := s.now()
 	cached, found, err := s.Store.GetSnapshot(ctx, s.Repo)
 	if err != nil {
-		return domain.Snapshot{}, err
+		return domain.Snapshot{}, false, err
 	}
-	freshEnough := found && now.Sub(cached.FetchedAt) < time.Hour
-	refreshAllowed := !found || now.Sub(cached.FetchedAt) >= time.Minute
+	missingStats := requireStats && len(cached.Stats) == 0
+	freshEnough := found && !missingStats && now.Sub(cached.FetchedAt) < snapshotTTL(cached)
+	refreshAllowed := !found || missingStats || now.Sub(cached.FetchedAt) >= time.Minute
 	if freshEnough && (!refresh || !refreshAllowed) {
-		return cached, nil
+		return cached, false, nil
+	}
+	if statsClient, ok := s.GitHub.(GitHubStats); ok {
+		stats, source, etag, fetchErr := statsClient.ContributorStats(ctx)
+		if fetchErr != nil {
+			if found {
+				return cached, true, nil
+			}
+			return domain.Snapshot{}, false, domain.ErrUnavailable
+		}
+		computed, total := domain.ComputeContributorStats(stats)
+		logins := make([]string, 0, len(computed))
+		for _, item := range computed {
+			logins = append(logins, item.Login)
+		}
+		snap := domain.Snapshot{
+			Repo:         s.Repo,
+			Logins:       logins,
+			Stats:        computed,
+			TotalCommits: total,
+			StatsSource:  source,
+			ETag:         etag,
+			FetchedAt:    now,
+		}
+		if err := s.Store.SaveSnapshot(ctx, snap); err != nil {
+			return domain.Snapshot{}, false, err
+		}
+		return snap, false, nil
 	}
 	logins, etag, fetchErr := s.GitHub.Contributors(ctx)
 	if fetchErr != nil {
 		if found {
-			return cached, nil
+			return cached, true, nil
 		}
-		return domain.Snapshot{}, domain.ErrUnavailable
+		return domain.Snapshot{}, false, domain.ErrUnavailable
 	}
 	snap := domain.Snapshot{Repo: s.Repo, Logins: logins, ETag: etag, FetchedAt: now}
 	if err := s.Store.SaveSnapshot(ctx, snap); err != nil {
-		return domain.Snapshot{}, err
+		return domain.Snapshot{}, false, err
 	}
-	return snap, nil
+	return snap, false, nil
 }
 
 type GitHubContributorState struct {
 	Login            string
+	DisplayName      string
+	AvatarURL        string
+	GitHubURL        string
+	Type             string
+	Commits          int
+	Additions        int
+	Deletions        int
+	Percentage       float64
 	LinkedAccountID  string
 	ClaimID          string
 	ClaimState       string
@@ -491,38 +539,61 @@ type GitHubContributorState struct {
 }
 
 type GitHubSnapshotView struct {
-	Repo      string
-	FetchedAt time.Time
-	Stale     bool
-	Logins    []GitHubContributorState
+	Repo         string
+	FetchedAt    time.Time
+	Stale        bool
+	TotalCommits int
+	Source       string
+	Logins       []GitHubContributorState
+}
+
+type GitHubStatsView struct {
+	Repo         string
+	FetchedAt    time.Time
+	Stale        bool
+	TotalCommits int
+	Source       string
+	Contributors []domain.GitHubContributorStat
+}
+
+// PublicGitHubStats returns cached repository contributor statistics for public
+// display in the app and web portal. GitHub failures fall back to the last
+// stored snapshot (stale=true).
+func (s *Service) PublicGitHubStats(ctx context.Context) (GitHubStatsView, error) {
+	snap, stale, err := s.fetchSnapshot(ctx, false, true)
+	if err != nil {
+		return GitHubStatsView{}, err
+	}
+	computed, total := domain.ComputeContributorStats(snap.Stats)
+	return GitHubStatsView{
+		Repo:         snap.Repo,
+		FetchedAt:    snap.FetchedAt,
+		Stale:        stale,
+		TotalCommits: total,
+		Source:       snap.StatsSource,
+		Contributors: computed,
+	}, nil
 }
 
 // AdminGitHubContributors returns the cached snapshot plus link/claim state.
 // GitHub failures fall back to the last snapshot (stale=true).
 func (s *Service) AdminGitHubContributors(ctx context.Context, refresh bool) (GitHubSnapshotView, error) {
-	if s == nil || s.Store == nil || s.GitHub == nil {
-		return GitHubSnapshotView{}, domain.ErrUnavailable
-	}
-	cached, found, err := s.Store.GetSnapshot(ctx, s.Repo)
+	snap, stale, err := s.fetchSnapshot(ctx, refresh, false)
 	if err != nil {
 		return GitHubSnapshotView{}, err
 	}
-	snap, stale := cached, false
-	if !found || s.now().Sub(cached.FetchedAt) >= time.Hour || (refresh && s.now().Sub(cached.FetchedAt) >= time.Minute) {
-		logins, etag, fetchErr := s.GitHub.Contributors(ctx)
-		if fetchErr != nil {
-			if !found {
-				return GitHubSnapshotView{}, domain.ErrUnavailable
-			}
-			stale = true
-		} else {
-			snap = domain.Snapshot{Repo: s.Repo, Logins: logins, ETag: etag, FetchedAt: s.now()}
-			if err := s.Store.SaveSnapshot(ctx, snap); err != nil {
-				return GitHubSnapshotView{}, err
-			}
-		}
+	computed, total := domain.ComputeContributorStats(snap.Stats)
+	statsByLogin := map[string]domain.GitHubContributorStat{}
+	for _, st := range computed {
+		statsByLogin[st.Login] = st
 	}
-	view := GitHubSnapshotView{Repo: snap.Repo, FetchedAt: snap.FetchedAt, Stale: stale}
+	view := GitHubSnapshotView{
+		Repo:         snap.Repo,
+		FetchedAt:    snap.FetchedAt,
+		Stale:        stale,
+		TotalCommits: total,
+		Source:       snap.StatsSource,
+	}
 	err = s.Store.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		links, err := s.Store.ListActiveGitHubLinks(ctx, tx)
 		if err != nil {
@@ -545,6 +616,16 @@ func (s *Service) AdminGitHubContributors(ctx context.Context, refresh bool) (Gi
 		for _, login := range snap.Logins {
 			state := byLogin[login]
 			state.Login = login
+			if st, ok := statsByLogin[login]; ok {
+				state.DisplayName = st.DisplayName
+				state.AvatarURL = st.AvatarURL
+				state.GitHubURL = st.GitHubURL
+				state.Type = st.Type
+				state.Commits = st.Commits
+				state.Additions = st.Additions
+				state.Deletions = st.Deletions
+				state.Percentage = st.Percentage
+			}
 			view.Logins = append(view.Logins, state)
 		}
 		return nil

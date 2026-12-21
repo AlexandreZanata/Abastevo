@@ -106,10 +106,12 @@ type EntitlementGrant struct {
 }
 
 type GithubContributorSnapshot struct {
-	Repo      string             `json:"repo"`
-	Logins    []byte             `json:"logins"`
-	Etag      pgtype.Text        `json:"etag"`
-	FetchedAt pgtype.Timestamptz `json:"fetched_at"`
+	Repo        string             `json:"repo"`
+	Logins      []byte             `json:"logins"`
+	Etag        pgtype.Text        `json:"etag"`
+	FetchedAt   pgtype.Timestamptz `json:"fetched_at"`
+	Stats       []byte             `json:"stats"`
+	StatsSource string             `json:"stats_source"`
 }
 
 type StaffAssignment struct {
