@@ -64,6 +64,7 @@ fun AbastevoHeader(
     locationLabel: String? = null,
     onLocationClick: () -> Unit = {},
     onWeekChanged: (() -> Unit)? = null,
+    showProfileButton: Boolean = true,
 ) {
     val chrome = LocalAbastevoChromeColors.current
     Column(
@@ -103,11 +104,13 @@ fun AbastevoHeader(
                     contentDescription = stringResource(R.string.settings_notifications_section),
                     onClick = onNotificationsClick,
                 )
-                HeaderIconButton(
-                    icon = Icons.Outlined.Person,
-                    contentDescription = stringResource(R.string.nav_profile),
-                    onClick = onProfileClick,
-                )
+                if (showProfileButton) {
+                    HeaderIconButton(
+                        icon = Icons.Outlined.Person,
+                        contentDescription = stringResource(R.string.nav_profile),
+                        onClick = onProfileClick,
+                    )
+                }
             }
             if (locationLabel != null) {
                 Row(

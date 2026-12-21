@@ -14,4 +14,11 @@
     <string name="premium_plan_price_suffix_year">/年</string>
     <string name="premium_plan_price_suffix_months">/%1$dか月</string>
     <string name="premium_plan_price_suffix_other">/期間</string>
+    <string name="profile_status_connected">接続中</string>
+    <string name="profile_plan_free">無料プラン</string>
+    <string name="profile_premium_explore">特典を見る</string>
+    <string name="profile_premium_manage">定期購入を管理</string>
+    <string name="profile_activity_section">マイアクティビティ</string>
+    <string name="profile_preferences_section">設定</string>
+    <string name="profile_default_driver_name">ドライバー</string>
 </resources>

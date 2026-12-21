@@ -14,4 +14,11 @@
     <string name="premium_plan_price_suffix_year">/an</string>
     <string name="premium_plan_price_suffix_months">/%1$d mois</string>
     <string name="premium_plan_price_suffix_other">/période</string>
+    <string name="profile_status_connected">Connecté</string>
+    <string name="profile_plan_free">Offre gratuite</string>
+    <string name="profile_premium_explore">Découvrir les avantages</string>
+    <string name="profile_premium_manage">Gérer l’abonnement</string>
+    <string name="profile_activity_section">Mon activité</string>
+    <string name="profile_preferences_section">Préférences</string>
+    <string name="profile_default_driver_name">Conducteur</string>
 </resources>

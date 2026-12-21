@@ -14,4 +14,11 @@
     <string name="premium_plan_price_suffix_year">/年</string>
     <string name="premium_plan_price_suffix_months">/%1$d个月</string>
     <string name="premium_plan_price_suffix_other">/周期</string>
+    <string name="profile_status_connected">已连接</string>
+    <string name="profile_plan_free">免费方案</string>
+    <string name="profile_premium_explore">了解权益</string>
+    <string name="profile_premium_manage">管理订阅</string>
+    <string name="profile_activity_section">我的动态</string>
+    <string name="profile_preferences_section">偏好设置</string>
+    <string name="profile_default_driver_name">司机</string>
 </resources>

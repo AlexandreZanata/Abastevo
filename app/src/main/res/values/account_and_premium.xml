@@ -15,4 +15,11 @@
     <string name="premium_plan_price_suffix_year">/yr</string>
     <string name="premium_plan_price_suffix_months">/%1$d mo</string>
     <string name="premium_plan_price_suffix_other">/period</string>
+    <string name="profile_status_connected">Connected</string>
+    <string name="profile_plan_free">Free plan</string>
+    <string name="profile_premium_explore">Explore the benefits</string>
+    <string name="profile_premium_manage">Manage subscription</string>
+    <string name="profile_activity_section">My activity</string>
+    <string name="profile_preferences_section">Preferences</string>
+    <string name="profile_default_driver_name">Driver</string>
 </resources>

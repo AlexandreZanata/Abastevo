@@ -14,4 +14,11 @@
     <string name="premium_plan_price_suffix_year">/год</string>
     <string name="premium_plan_price_suffix_months">/%1$d мес.</string>
     <string name="premium_plan_price_suffix_other">/период</string>
+    <string name="profile_status_connected">Подключено</string>
+    <string name="profile_plan_free">Бесплатный план</string>
+    <string name="profile_premium_explore">Посмотреть преимущества</string>
+    <string name="profile_premium_manage">Управление подпиской</string>
+    <string name="profile_activity_section">Моя активность</string>
+    <string name="profile_preferences_section">Настройки</string>
+    <string name="profile_default_driver_name">Водитель</string>
 </resources>
