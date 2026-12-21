@@ -4,4 +4,15 @@
     <string name="auth_google_existing_key_hint">Already have an account key? Sign in with it first, then link Google in Profile.</string>
     <string name="premium_vehicle_benefit">Up to 3 vehicles on this device</string>
     <string name="premium_vehicle_benefit_detail">Track fuel costs for each vehicle separately. Your first vehicle is free.</string>
+    <string name="premium_brand_prefix" translatable="false">Abastevo</string>
+    <string name="premium_vehicle_benefit_short">Your first vehicle is free.</string>
+    <string name="premium_benefit_alerts_title">Price alerts</string>
+    <string name="premium_benefit_alerts_detail">Get alerts about fuel prices.</string>
+    <string name="premium_benefit_report_title">Monthly report</string>
+    <string name="premium_benefit_report_detail">View spending across all vehicles.</string>
+    <string name="premium_plan_price_suffix_week">/wk</string>
+    <string name="premium_plan_price_suffix_month">/mo</string>
+    <string name="premium_plan_price_suffix_year">/yr</string>
+    <string name="premium_plan_price_suffix_months">/%1$d mo</string>
+    <string name="premium_plan_price_suffix_other">/period</string>
 </resources>

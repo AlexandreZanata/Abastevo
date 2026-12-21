@@ -1095,7 +1095,7 @@
     <string name="premium_status_revoked">Premium revocado</string>
     <string name="premium_status_unknown">Estado de Premium desconocido</string>
     <string name="premium_valid_until">Acceso hasta %1$s</string>
-    <string name="premium_retained">Tus datos siguen accesibles sin Premium.</string>
+    <string name="premium_retained">Tus datos siguen accesibles.</string>
     <string name="premium_manage">Gestionar suscripción</string>
     <string name="premium_restore">Restaurar compra</string>
     <string name="premium_restore_note">Busca en Google Play las suscripciones de esta cuenta y las verifica.</string>
@@ -1144,7 +1144,7 @@
     <string name="premium_signed_out_title">Inicia sesión para ver Premium</string>
     <string name="premium_signed_out_message">Premium está vinculado a tu cuenta Abastevo, que es gratuita. Inicia sesión o crea una para continuar.</string>
     <string name="premium_loading">Verificando el estado de Premium…</string>
-    <string name="premium_status_none">Sin plan Premium</string>
+    <string name="premium_status_none">Premium inactivo</string>
     <string name="premium_status_hold">Premium en espera</string>
     <string name="premium_status_paused">Premium pausado</string>
     <string name="action_dismiss">Descartar</string>
@@ -1481,8 +1481,8 @@
     <string name="premium_store_plans_unavailable">Planes no disponibles temporalmente</string>
     <string name="premium_store_plans_retry_hint">Vuelve a intentarlo en un momento para ver los precios de las suscripciones en Google Play.</string>
     <string name="premium_store_trial_then">1 mes gratis, luego %1$s con renovación automática</string>
-    <string name="premium_store_subscribe">Suscribirse</string>
-    <string name="premium_store_billing_note">Google Play gestiona el pago, la renovación y la cancelación.</string>
+    <string name="premium_store_subscribe">Suscribirse a Premium</string>
+    <string name="premium_store_billing_note">Pago, renovación y cancelación por Google Play.</string>
     <string name="premium_plan_title_week">Plan semanal</string>
     <string name="premium_plan_title_month">Plan mensual</string>
     <string name="premium_plan_title_year">Plan anual</string>

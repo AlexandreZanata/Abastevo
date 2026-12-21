@@ -4,4 +4,14 @@
     <string name="auth_google_existing_key_hint">アカウントキーをお持ちの場合は、先にキーでログインしてから、プロフィールで Google と連携してください。</string>
     <string name="premium_vehicle_benefit">この端末に最大 3 台まで登録</string>
     <string name="premium_vehicle_benefit_detail">車両ごとに燃料費を管理できます。1 台目は無料です。</string>
+    <string name="premium_vehicle_benefit_short">1 台目は無料です。</string>
+    <string name="premium_benefit_alerts_title">価格アラート</string>
+    <string name="premium_benefit_alerts_detail">燃料価格の通知を受け取れます。</string>
+    <string name="premium_benefit_report_title">月次レポート</string>
+    <string name="premium_benefit_report_detail">すべての車両の支出を確認できます。</string>
+    <string name="premium_plan_price_suffix_week">/週</string>
+    <string name="premium_plan_price_suffix_month">/月</string>
+    <string name="premium_plan_price_suffix_year">/年</string>
+    <string name="premium_plan_price_suffix_months">/%1$dか月</string>
+    <string name="premium_plan_price_suffix_other">/期間</string>
 </resources>

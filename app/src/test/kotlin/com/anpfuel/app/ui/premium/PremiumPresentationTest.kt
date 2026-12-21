@@ -120,5 +120,11 @@ class PremiumPresentationTest {
         assertEquals(PremiumPlanLabel(R.string.premium_plan_price_every_months, 3), premiumPlanPrice(quarter))
         assertEquals(PremiumPlanLabel(R.string.premium_plan_price_other), premiumPlanPrice(days))
         assertEquals(PremiumPlanLabel(R.string.premium_plan_price_other), premiumPlanPrice(null))
+        assertEquals(PremiumPlanLabel(R.string.premium_plan_price_suffix_month), premiumPlanPriceSuffix(month))
+        assertEquals(PremiumPlanLabel(R.string.premium_plan_price_suffix_year), premiumPlanPriceSuffix(year))
+        assertEquals(PremiumPlanLabel(R.string.premium_plan_price_suffix_week), premiumPlanPriceSuffix(week))
+        assertEquals(PremiumPlanLabel(R.string.premium_plan_price_suffix_months, 3), premiumPlanPriceSuffix(quarter))
+        assertEquals(PremiumPlanLabel(R.string.premium_plan_price_suffix_other), premiumPlanPriceSuffix(days))
+        assertEquals(PremiumPlanLabel(R.string.premium_plan_price_suffix_other), premiumPlanPriceSuffix(null))
     }
 }

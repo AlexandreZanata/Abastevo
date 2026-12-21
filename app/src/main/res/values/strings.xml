@@ -1114,7 +1114,7 @@
     <string name="premium_status_revoked">Premium revoked</string>
     <string name="premium_status_unknown">Premium status unknown</string>
     <string name="premium_valid_until">Access until %1$s</string>
-    <string name="premium_retained">Your data stays accessible without Premium.</string>
+    <string name="premium_retained">Your data stays accessible.</string>
     <string name="premium_manage">Manage subscription</string>
     <string name="premium_restore">Restore purchase</string>
     <string name="premium_restore_note">Checks Google Play for subscriptions of this account and verifies them.</string>
@@ -1163,7 +1163,7 @@
     <string name="premium_signed_out_title">Sign in to see Premium</string>
     <string name="premium_signed_out_message">Premium belongs to your Abastevo account, which is free. Sign in or create one to continue.</string>
     <string name="premium_loading">Verifying Premium status…</string>
-    <string name="premium_status_none">No Premium plan</string>
+    <string name="premium_status_none">Premium inactive</string>
     <string name="premium_status_hold">Premium on hold</string>
     <string name="premium_status_paused">Premium paused</string>
     <string name="action_dismiss">Dismiss</string>
@@ -1500,8 +1500,8 @@
     <string name="premium_store_plans_unavailable">Plans are temporarily unavailable</string>
     <string name="premium_store_plans_retry_hint">Try again in a moment to see subscription prices from Google Play.</string>
     <string name="premium_store_trial_then">1 month free, then %1$s with automatic renewal</string>
-    <string name="premium_store_subscribe">Subscribe</string>
-    <string name="premium_store_billing_note">Payment, renewal and cancellation are handled by Google Play.</string>
+    <string name="premium_store_subscribe">Subscribe to Premium</string>
+    <string name="premium_store_billing_note">Payment, renewal and cancellation via Google Play.</string>
     <string name="premium_plan_title_week">Weekly plan</string>
     <string name="premium_plan_title_month">Monthly plan</string>
     <string name="premium_plan_title_year">Annual plan</string>

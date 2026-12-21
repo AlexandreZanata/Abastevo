@@ -1095,7 +1095,7 @@
     <string name="premium_status_revoked">Premium 已撤销</string>
     <string name="premium_status_unknown">Premium 状态未知</string>
     <string name="premium_valid_until">可访问至 %1$s</string>
-    <string name="premium_retained">没有 Premium 时您的数据仍可访问。</string>
+    <string name="premium_retained">您的数据仍可访问。</string>
     <string name="premium_manage">管理订阅</string>
     <string name="premium_restore">恢复购买</string>
     <string name="premium_restore_note">在 Google Play 中查找此账号的订阅并进行验证。</string>
@@ -1144,7 +1144,7 @@
     <string name="premium_signed_out_title">登录后查看 Premium</string>
     <string name="premium_signed_out_message">Premium 与您的免费 Abastevo 账户绑定。请登录或创建账户以继续。</string>
     <string name="premium_loading">正在验证 Premium 状态…</string>
-    <string name="premium_status_none">无 Premium 方案</string>
+    <string name="premium_status_none">Premium 未激活</string>
     <string name="premium_status_hold">Premium 暂停</string>
     <string name="premium_status_paused">Premium 已暂停</string>
     <string name="action_dismiss">关闭</string>
@@ -1479,8 +1479,8 @@
     <string name="premium_store_plans_unavailable">订阅方案暂时不可用</string>
     <string name="premium_store_plans_retry_hint">请稍后重试，以查看 Google Play 上的订阅价格。</string>
     <string name="premium_store_trial_then">免费试用 1 个月，之后按%1$s自动续订</string>
-    <string name="premium_store_subscribe">订阅</string>
-    <string name="premium_store_billing_note">付款、续订和取消均由 Google Play 处理。</string>
+    <string name="premium_store_subscribe">订阅 Premium</string>
+    <string name="premium_store_billing_note">付款、续订和取消均通过 Google Play 进行。</string>
     <string name="premium_plan_title_week">按周方案</string>
     <string name="premium_plan_title_month">按月方案</string>
     <string name="premium_plan_title_year">按年方案</string>

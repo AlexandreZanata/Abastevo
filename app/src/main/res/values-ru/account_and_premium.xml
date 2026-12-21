@@ -4,4 +4,14 @@
     <string name="auth_google_existing_key_hint">Уже есть ключ аккаунта? Сначала войдите с его помощью, а затем привяжите Google в профиле.</string>
     <string name="premium_vehicle_benefit">До 3 автомобилей на этом устройстве</string>
     <string name="premium_vehicle_benefit_detail">Учитывайте расходы на топливо для каждого автомобиля отдельно. Первый автомобиль бесплатно.</string>
+    <string name="premium_vehicle_benefit_short">Первый автомобиль бесплатно.</string>
+    <string name="premium_benefit_alerts_title">Оповещения о ценах</string>
+    <string name="premium_benefit_alerts_detail">Получайте уведомления о ценах на топливо.</string>
+    <string name="premium_benefit_report_title">Ежемесячный отчёт</string>
+    <string name="premium_benefit_report_detail">Смотрите расходы по всем автомобилям.</string>
+    <string name="premium_plan_price_suffix_week">/нед.</string>
+    <string name="premium_plan_price_suffix_month">/мес.</string>
+    <string name="premium_plan_price_suffix_year">/год</string>
+    <string name="premium_plan_price_suffix_months">/%1$d мес.</string>
+    <string name="premium_plan_price_suffix_other">/период</string>
 </resources>

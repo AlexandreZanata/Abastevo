@@ -1,13 +1,18 @@
 package com.anpfuel.app.ui.premium
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -28,7 +33,9 @@ import com.anpfuel.app.ui.components.SkeletonLine
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.app.ui.theme.LocalAnpDarkTheme
 import com.anpfuel.app.ui.theme.PremiumColors
+import androidx.compose.ui.graphics.Color
 import com.anpfuel.domain.premium.PremiumState
 import com.anpfuel.domain.premium.PremiumStatus
 import com.anpfuel.domain.premium.adEarnedUntil
@@ -211,8 +218,11 @@ internal fun PremiumSectionTitle(title: String) {
 
 @Composable
 internal fun PremiumStatusCard(status: PremiumStatus?, modifier: Modifier = Modifier) {
-    val palette = PremiumColors.current()
+    val isDark = LocalAnpDarkTheme.current
+    val isInactive = status == null || status.state == PremiumState.NONE
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val avatarBg = if (isDark) Color(0xFF2B2E30) else Color(0xFFE7E5E6)
+    val avatarIconTint = if (isDark) Color(0xFFD4D7D5) else Color(0xFF434544)
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = AnpContainerDefaults.containerShape(),
@@ -220,18 +230,34 @@ internal fun PremiumStatusCard(status: PremiumStatus?, modifier: Modifier = Modi
         border = AnpContainerDefaults.borderStroke(containerColor),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_premium_crown),
-                contentDescription = null,
-                tint = palette.accent,
-                modifier = Modifier.size(24.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(avatarBg, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isInactive) {
+                    Icon(
+                        imageVector = Icons.Outlined.Person,
+                        contentDescription = null,
+                        tint = avatarIconTint,
+                        modifier = Modifier.size(22.dp),
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(R.drawable.ic_premium_crown_3d),
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = stringResource(premiumStateLabelRes(status?.state)),

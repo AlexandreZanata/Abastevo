@@ -1095,7 +1095,7 @@
     <string name="premium_status_revoked">Premium отозван</string>
     <string name="premium_status_unknown">Статус Premium неизвестен</string>
     <string name="premium_valid_until">Доступ до %1$s</string>
-    <string name="premium_retained">Ваши данные остаются доступны без Premium.</string>
+    <string name="premium_retained">Ваши данные остаются доступны.</string>
     <string name="premium_manage">Управлять подпиской</string>
     <string name="premium_restore">Восстановить покупку</string>
     <string name="premium_restore_note">Ищет в Google Play подписки этого аккаунта и проверяет их.</string>
@@ -1144,7 +1144,7 @@
     <string name="premium_signed_out_title">Войдите, чтобы увидеть Premium</string>
     <string name="premium_signed_out_message">Premium привязан к вашей бесплатной учётной записи Abastevo. Войдите или создайте её, чтобы продолжить.</string>
     <string name="premium_loading">Проверка статуса Premium…</string>
-    <string name="premium_status_none">Нет плана Premium</string>
+    <string name="premium_status_none">Premium не активен</string>
     <string name="premium_status_hold">Premium приостановлен</string>
     <string name="premium_status_paused">Premium на паузе</string>
     <string name="action_dismiss">Закрыть</string>
@@ -1482,8 +1482,8 @@
     <string name="premium_store_plans_unavailable">Тарифы временно недоступны</string>
     <string name="premium_store_plans_retry_hint">Повторите попытку через некоторое время, чтобы увидеть цены подписок в Google Play.</string>
     <string name="premium_store_trial_then">1 месяц бесплатно, затем %1$s с автоматическим продлением</string>
-    <string name="premium_store_subscribe">Оформить</string>
-    <string name="premium_store_billing_note">Оплата, продление и отмена выполняются через Google Play.</string>
+    <string name="premium_store_subscribe">Оформить Premium</string>
+    <string name="premium_store_billing_note">Оплата, продление и отмена через Google Play.</string>
     <string name="premium_plan_title_week">Недельный тариф</string>
     <string name="premium_plan_title_month">Месячный тариф</string>
     <string name="premium_plan_title_year">Годовой тариф</string>

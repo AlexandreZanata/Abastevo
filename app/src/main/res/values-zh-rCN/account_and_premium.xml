@@ -4,4 +4,14 @@
     <string name="auth_google_existing_key_hint">已有账号密钥？请先用密钥登录，然后在个人资料中关联 Google 账号。</string>
     <string name="premium_vehicle_benefit">此设备最多可添加 3 辆车</string>
     <string name="premium_vehicle_benefit_detail">分别记录每辆车的燃油支出。第一辆车可免费添加。</string>
+    <string name="premium_vehicle_benefit_short">第一辆车免费。</string>
+    <string name="premium_benefit_alerts_title">价格提醒</string>
+    <string name="premium_benefit_alerts_detail">接收燃油价格提醒。</string>
+    <string name="premium_benefit_report_title">月度报告</string>
+    <string name="premium_benefit_report_detail">查看所有车辆的支出。</string>
+    <string name="premium_plan_price_suffix_week">/周</string>
+    <string name="premium_plan_price_suffix_month">/月</string>
+    <string name="premium_plan_price_suffix_year">/年</string>
+    <string name="premium_plan_price_suffix_months">/%1$d个月</string>
+    <string name="premium_plan_price_suffix_other">/周期</string>
 </resources>
