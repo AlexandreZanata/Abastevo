@@ -195,6 +195,21 @@ jobs:
           cp -R business-web/dist/. landing/dist/empresas/
           test -f landing/dist/empresas/index.html
           test -f landing/dist/empresas/entrar/index.html
+      - name: Build developer portal into the landing bundle
+        run: |
+          set -euo pipefail
+          python3 -c 'import yaml' 2>/dev/null || {
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends python3-yaml
+          }
+          npm --prefix developer-web run build
+          npm --prefix developer-web test
+          test ! -e landing/dist/developers
+          mkdir landing/dist/developers
+          cp -R developer-web/dist/developers/. landing/dist/developers/
+          test -f landing/dist/developers/index.html
+          test -f landing/dist/developers/console/index.html
+          test -f landing/dist/developers/openapi.json
       - name: Package landing bundle
         id: package
         run: |

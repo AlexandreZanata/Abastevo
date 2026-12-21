@@ -1,0 +1,1472 @@
+# Abastevo Commercial Data API — OpenAPI 3.1.0 contract.
+#
+# Standalone customer-facing specification published at /developers/reference/.
+# Contains only commercial /v1/data/* endpoints and the synthetic /sandbox
+# endpoints — no internal, mobile, admin or private fleet routes.
+# Keep exact parity with registered Go routes (enforced by automated test).
+openapi: 3.1.0
+info:
+  title: Abastevo Data API
+  version: 1.0.0
+  summary: Managed infrastructure for Brazilian fuel station and official price data
+  description: |
+    Programmatic access to normalized Brazilian fuel stations, current official
+    ANP prices, organized historical series, incremental change feeds and regional
+    benchmarks. Public data on abastevo.com.br stays free; paid plans fund managed
+    infrastructure, processing, organized history, availability and support.
+
+    **Attribution requirement:** every data response carries `Fonte: ANP`, the
+    official source URL, survey dates and artifact checksum. Consumers must keep
+    attribution visible wherever prices or derived summaries are displayed.
+
+    **Units:** prices are exact integers in milli-BRL (`amount_milli_brl`), where
+    `5899` represents `R$ 5.899`. Units are `L`, `M3` or `KG_13`.
+
+    **Quota counting:** only `200 OK` billable calls consume 1 unit. `304 Not
+    Modified`, `4xx`, `429`, `5xx`, `/v1/data/usage` and `/v1/data/sandbox/*`
+    never consume monthly quota.
+  contact:
+    name: Abastevo API
+    url: https://abastevo.com.br/developers/
+  license:
+    name: Commercial API Terms (with attributed ANP open data)
+    url: https://abastevo.com.br/developers/terms/
+servers:
+  - url: https://api.abastevo.com.br
+    description: Production API origin
+  - url: https://abastevo.com.br
+    description: Same-origin staging / official portal host
+tags:
+  - name: Metadata
+    description: Dataset catalog, published ANP survey revisions and rights state.
+  - name: Stations
+    description: Station search, lookup by CNPJ or UUID, nearby search and delta sync.
+  - name: Prices
+    description: Current official ANP prices and plan-bounded historical series.
+  - name: Benchmarks
+    description: Regional aggregates with a minimum five-station cohort floor.
+  - name: Account
+    description: Self-service usage and quota inspection for the caller key.
+  - name: Sandbox
+    description: Frozen synthetic fixtures requiring no API key for quick testing.
+security:
+  - bearerApiKey: []
+paths:
+  /v1/data/datasets:
+    get:
+      tags: [Metadata]
+      operationId: listCommercialDatasets
+      summary: List admitted commercial datasets
+      description: "Returns available datasets, current rights review status and source attribution rules. Requires `stations.read`, `prices.read`, `history.read` or `regional.read`."
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Admitted dataset catalog
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetListResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/revisions:
+    get:
+      tags: [Metadata]
+      operationId: listSurveyRevisions
+      summary: List published official ANP survey revisions
+      description: Returns current published weekly ANP revisions with exact survey windows, publication timestamps, source URLs and SHA-256 checksums.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Published survey revisions page
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionListResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/stations:
+    get:
+      tags: [Stations]
+      operationId: searchCommercialStations
+      summary: Search stations
+      description: Filtered station search paginated with an opaque cursor bound to the active filter set. Requires `stations.read`.
+      parameters:
+        - name: state
+          in: query
+          description: Two-letter Brazilian state code (UF), e.g. `SP`.
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}$'
+        - name: municipality_code
+          in: query
+          description: IBGE municipality code (7 digits).
+          schema:
+            type: string
+            pattern: '^[0-9]{7}$'
+        - name: q
+          in: query
+          description: Case-insensitive name search (2 to 100 characters).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Station page
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationListResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/stations/nearby:
+    get:
+      tags: [Stations]
+      operationId: findNearbyCommercialStations
+      summary: Find stations near a coordinate
+      description: |
+        PostGIS distance search around `(lat, lon)` within `radius_m` (100 to 15,000 m).
+        Request coordinates are never logged, cached or persisted. Requires `stations.read`.
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: lon
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+        - name: radius_m
+          in: query
+          schema:
+            type: integer
+            minimum: 100
+            maximum: 15000
+            default: 3000
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Nearby stations ordered by distance ascending
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NearbyStationListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/stations/changes:
+    get:
+      tags: [Stations]
+      operationId: listStationChanges
+      summary: Incremental station catalog changes
+      description: |
+        Delta sync feed ordered by `(created_at, station_id)` for ERPs, fleets and
+        logistics systems to mirror the catalog without full crawls. Requires `stations.read`.
+      parameters:
+        - name: since
+          in: query
+          description: Inclusive RFC 3339 UTC timestamp lower bound. Defaults to 30 days ago.
+          schema:
+            type: string
+            format: date-time
+        - name: state
+          in: query
+          description: Optional two-letter Brazilian state code (UF).
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}$'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Changed stations page
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationChangesResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/stations/by-cnpj/{cnpj}:
+    get:
+      tags: [Stations]
+      operationId: getCommercialStationByCNPJ
+      summary: Look up a station by CNPJ
+      description: Accepts a 14-digit normalized CNPJ (punctuation optional). Requires `stations.read`.
+      parameters:
+        - name: cnpj
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{14}$'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Station record
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/stations/{station_id}:
+    get:
+      tags: [Stations]
+      operationId: getCommercialStation
+      summary: Get station details
+      description: Returns canonical station metadata, active CNPJ and coordinate provenance. Requires `stations.read`.
+      parameters:
+        - $ref: '#/components/parameters/StationID'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Station record
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/stations/{station_id}/prices:
+    get:
+      tags: [Prices]
+      operationId: getCommercialStationPrices
+      summary: Get latest official ANP prices for a station
+      description: Returns the latest published official ANP survey values in exact integer milli-BRL. Community data is excluded from MVP v1. Requires `prices.read`.
+      parameters:
+        - $ref: '#/components/parameters/StationID'
+        - name: fuel_product
+          in: query
+          schema:
+            $ref: '#/components/schemas/FuelProduct'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Official station prices
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationPricesResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/stations/{station_id}/prices/history:
+    get:
+      tags: [Prices]
+      operationId: getCommercialStationPriceHistory
+      summary: Get organized historical official prices for a station
+      description: |
+        Revision-aware official price series ordered newest first. Readable depth
+        depends on the active plan (`developer`: 4 weeks, `starter`: 6 months,
+        `business`: 24 months, `scale`: full available history). Requires `history.read`.
+      parameters:
+        - $ref: '#/components/parameters/StationID'
+        - name: fuel_product
+          in: query
+          schema:
+            $ref: '#/components/schemas/FuelProduct'
+        - name: from
+          in: query
+          description: Inclusive `YYYY-MM-DD` start date filter (clipped to plan depth).
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Inclusive `YYYY-MM-DD` end date filter.
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Official price history page
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceHistoryResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/benchmarks/states/{uf}:
+    get:
+      tags: [Benchmarks]
+      operationId: getStateBenchmark
+      summary: State fuel price benchmark
+      description: |
+        Abastevo-derived summary over the latest (or requested) published ANP
+        survey revision for a Brazilian state. Requires at least 5 priced
+        stations per fuel; smaller cohorts return `INSUFFICIENT_SAMPLE`.
+        Requires `prices.read` or `regional.read`.
+      parameters:
+        - name: uf
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}$'
+        - name: fuel_product
+          in: query
+          schema:
+            $ref: '#/components/schemas/FuelProduct'
+        - name: revision_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: State benchmark summary
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BenchmarkResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/benchmarks/municipalities/{ibge_code}:
+    get:
+      tags: [Benchmarks]
+      operationId: getMunicipalityBenchmark
+      summary: Municipality fuel price benchmark
+      description: |
+        Abastevo-derived summary over the latest (or requested) published ANP
+        survey revision for a 7-digit IBGE municipality code. Requires at least
+        5 priced stations per fuel; smaller cohorts return `INSUFFICIENT_SAMPLE`.
+        Requires `prices.read` or `regional.read`.
+      parameters:
+        - name: ibge_code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{7}$'
+        - name: fuel_product
+          in: query
+          schema:
+            $ref: '#/components/schemas/FuelProduct'
+        - name: revision_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Municipality benchmark summary
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BenchmarkResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/benchmarks/ranking:
+    get:
+      tags: [Benchmarks]
+      operationId: getCommercialPriceRanking
+      summary: Lowest official prices ranking by geography and fuel
+      description: Ranks stations or municipalities in the latest published ANP survey revision. Requires `prices.read` or `regional.read`.
+      parameters:
+        - name: fuel_product
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/FuelProduct'
+        - name: state
+          in: query
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}$'
+        - name: municipality_code
+          in: query
+          schema:
+            type: string
+            pattern: '^[0-9]{7}$'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ranked stations summary
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RankingResponse'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/usage:
+    get:
+      tags: [Account]
+      operationId: getCommercialUsage
+      summary: Inspect current plan quota and usage
+      description: Returns current workspace plan, monthly quota usage, rate limits and recent daily breakdown. Never consumes monthly quota. Requires `usage.read`.
+      responses:
+        '200':
+          description: Current usage summary
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/data/sandbox/stations:
+    get:
+      tags: [Sandbox]
+      operationId: listSandboxStations
+      summary: List synthetic demo stations (no API key required)
+      description: "Frozen synthetic dataset for the developer playground. Clearly marked `sandbox: true` and strictly IP rate-limited."
+      security: []
+      responses:
+        '200':
+          description: Synthetic stations
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationListResponse'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+
+  /v1/data/sandbox/stations/{station_id}/prices:
+    get:
+      tags: [Sandbox]
+      operationId: getSandboxStationPrices
+      summary: Get synthetic demo prices (no API key required)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/StationID'
+      responses:
+        '200':
+          description: Synthetic station prices
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationPricesResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+
+  /v1/data/sandbox/benchmarks/states/{uf}:
+    get:
+      tags: [Sandbox]
+      operationId: getSandboxStateBenchmark
+      summary: Get synthetic state benchmark (no API key required)
+      security: []
+      parameters:
+        - name: uf
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}$'
+      responses:
+        '200':
+          description: Synthetic state benchmark
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BenchmarkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateOrQuotaLimited'
+
+components:
+  securitySchemes:
+    bearerApiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: abv_data_<uuid>.<64-hex>
+      description: Scoped Abastevo Data API key sent only in the `Authorization` header.
+
+  parameters:
+    StationID:
+      name: station_id
+      in: path
+      required: true
+      description: Canonical station UUID.
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      description: Maximum items per page (1 to 100, default 20).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque authenticated cursor from `next_cursor`.
+      schema:
+        type: string
+        maxLength: 2048
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      description: Previously returned `ETag` to revalidate without consuming monthly quota.
+      schema:
+        type: string
+
+  headers:
+    ETag:
+      description: Entity tag representing the stable content hash.
+      schema:
+        type: string
+    RateLimitLimit:
+      description: Request ceiling for the current 60-second window.
+      schema:
+        type: integer
+    RateLimitRemaining:
+      description: Remaining requests in the current 60-second window.
+      schema:
+        type: integer
+    RateLimitReset:
+      description: Seconds until the current rate-limit window resets.
+      schema:
+        type: integer
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+    SourceAttribution:
+      description: "Mandatory source attribution text (`Fonte: ANP`)."
+      schema:
+        type: string
+    RequestID:
+      description: Opaque request trace identifier.
+      schema:
+        type: string
+
+  responses:
+    NotModified:
+      description: Cached representation matches `If-None-Match`. Does not consume monthly quota.
+    BadRequest:
+      description: Invalid parameter, malformed UUID or invalid cursor.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unauthorized:
+      description: Missing, invalid, expired or revoked API key.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Forbidden:
+      description: Key lacks required scope or source IP is outside allowlist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Requested resource was not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    RateOrQuotaLimited:
+      description: "Per-minute rate limit (`api.rate_limited`) or monthly quota (`api.quota_exceeded`) exhausted."
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unavailable:
+      description: Dependency unavailable or source rights temporarily withdrawn.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    FuelProduct:
+      type: string
+      enum:
+        - ETHANOL
+        - GASOLINE_REGULAR
+        - GASOLINE_ADDITIVED
+        - DIESEL_S500
+        - DIESEL_S10
+        - CNG
+        - LPG_P13
+    Unit:
+      type: string
+      enum:
+        - L
+        - M3
+        - KG_13
+    Coordinates:
+      type: object
+      required: [lat, lon]
+      properties:
+        lat:
+          type: number
+        lon:
+          type: number
+    Station:
+      type: object
+      required: [station_id, display_name, address, location_quality, attribution]
+      properties:
+        station_id:
+          type: string
+          format: uuid
+        cnpj_normalized:
+          type: [string, 'null']
+        display_name:
+          type: string
+        legal_name:
+          type: [string, 'null']
+        address_source:
+          type: [string, 'null']
+        address:
+          type: object
+          additionalProperties: true
+        municipality_code:
+          type: [string, 'null']
+        state:
+          type: [string, 'null']
+        status:
+          type: string
+        location_quality:
+          type: string
+          enum: [unknown, city-centroid, reviewed]
+        coordinates:
+          oneOf:
+            - $ref: '#/components/schemas/Coordinates'
+            - type: 'null'
+        current_revision_id:
+          type: [string, 'null']
+        created_at:
+          type: [string, 'null']
+          format: date-time
+        attribution:
+          type: string
+    NearbyStation:
+      allOf:
+        - $ref: '#/components/schemas/Station'
+        - type: object
+          required: [distance_m]
+          properties:
+            distance_m:
+              type: number
+    StationResponse:
+      type: object
+      required: [station, attribution, generated_at]
+      properties:
+        sandbox:
+          type: boolean
+        station:
+          $ref: '#/components/schemas/Station'
+        attribution:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+    StationListResponse:
+      type: object
+      required: [items, next_cursor, attribution, generated_at]
+      properties:
+        sandbox:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Station'
+        next_cursor:
+          type: string
+        attribution:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+    NearbyStationListResponse:
+      type: object
+      required: [items, next_cursor, attribution, generated_at]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NearbyStation'
+        next_cursor:
+          type: string
+        attribution:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+    StationChangesResponse:
+      type: object
+      required: [items, next_cursor, since, attribution, generated_at]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Station'
+        next_cursor:
+          type: string
+        since:
+          type: string
+          format: date-time
+        attribution:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+    OfficialPrice:
+      type: object
+      required:
+        - source
+        - amount_milli_brl
+        - currency
+        - collected_on
+        - survey_week_start
+        - survey_week_end
+        - revision_id
+        - source_url
+        - source_checksum
+        - raw_price_text
+      properties:
+        source:
+          type: string
+          const: ANP
+        amount_milli_brl:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+          const: BRL
+        collected_on:
+          type: string
+          format: date
+        survey_week_start:
+          type: string
+          format: date
+        survey_week_end:
+          type: string
+          format: date
+        revision_id:
+          type: string
+          format: uuid
+        source_url:
+          type: string
+          format: uri
+        source_checksum:
+          type: string
+        raw_price_text:
+          type: string
+    PriceGroup:
+      type: object
+      required: [fuel_product, unit, condition, official]
+      properties:
+        fuel_product:
+          $ref: '#/components/schemas/FuelProduct'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        condition:
+          type: object
+          required: [kind, qualifier_id]
+          properties:
+            kind:
+              type: string
+              const: STANDARD
+            qualifier_id:
+              type: [string, 'null']
+        official:
+          $ref: '#/components/schemas/OfficialPrice'
+    StationPricesResponse:
+      type: object
+      required: [station_id, items, attribution, generated_at]
+      properties:
+        sandbox:
+          type: boolean
+        station_id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceGroup'
+        attribution:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+    PriceHistoryItem:
+      type: object
+      required:
+        - revision_id
+        - survey_week_start
+        - survey_week_end
+        - collected_on
+        - fuel_product
+        - unit
+        - amount_milli_brl
+        - currency
+        - source_url
+        - source_checksum
+        - raw_price_text
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+        survey_week_start:
+          type: string
+          format: date
+        survey_week_end:
+          type: string
+          format: date
+        collected_on:
+          type: string
+          format: date
+        fuel_product:
+          $ref: '#/components/schemas/FuelProduct'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        amount_milli_brl:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+          const: BRL
+        source_url:
+          type: string
+          format: uri
+        source_checksum:
+          type: string
+        raw_price_text:
+          type: string
+    PriceHistoryResponse:
+      type: object
+      required: [station_id, history_floor_date, items, next_cursor, attribution, generated_at]
+      properties:
+        station_id:
+          type: string
+          format: uuid
+        history_floor_date:
+          type: [string, 'null']
+          format: date
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceHistoryItem'
+        next_cursor:
+          type: string
+        attribution:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+    DatasetSummary:
+      type: object
+      required: [key, display_name, rights_status, attribution, source_codes]
+      properties:
+        key:
+          type: string
+        display_name:
+          type: string
+        rights_status:
+          type: string
+          enum: [APPROVED, RIGHTS_PENDING, WITHDRAWN]
+        attribution:
+          type: string
+        source_codes:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+    DatasetListResponse:
+      type: object
+      required: [items, attribution, generated_at]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatasetSummary'
+        attribution:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+    RevisionSummary:
+      type: object
+      required:
+        - revision_id
+        - survey_week_start
+        - survey_week_end
+        - source_url
+        - source_checksum
+        - parser_version
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+        survey_week_start:
+          type: string
+          format: date
+        survey_week_end:
+          type: string
+          format: date
+        published_at:
+          type: [string, 'null']
+          format: date-time
+        source_url:
+          type: string
+          format: uri
+        source_checksum:
+          type: string
+        parser_version:
+          type: string
+        station_count:
+          type: integer
+    RevisionListResponse:
+      type: object
+      required: [items, next_cursor, attribution, generated_at]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevisionSummary'
+        next_cursor:
+          type: string
+        attribution:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+    BenchmarkFuelSummary:
+      type: object
+      required: [fuel_product, unit, readiness, station_count, observation_count, minimum_stations]
+      properties:
+        fuel_product:
+          $ref: '#/components/schemas/FuelProduct'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        readiness:
+          type: string
+          enum: [AVAILABLE, INSUFFICIENT_SAMPLE]
+        station_count:
+          type: integer
+        observation_count:
+          type: integer
+        minimum_stations:
+          type: integer
+        mean_milli_brl:
+          type: [integer, 'null']
+        min_milli_brl:
+          type: [integer, 'null']
+        max_milli_brl:
+          type: [integer, 'null']
+        spread_milli_brl:
+          type: [integer, 'null']
+        sum_milli_brl:
+          type: [integer, 'null']
+    BenchmarkResponse:
+      type: object
+      required:
+        - level
+        - code
+        - minimum_stations
+        - method_version
+        - attribution
+        - items
+        - generated_at
+      properties:
+        sandbox:
+          type: boolean
+        level:
+          type: string
+          enum: [state, municipality]
+        code:
+          type: string
+        revision_id:
+          type: [string, 'null']
+          format: uuid
+        survey_week_start:
+          type: [string, 'null']
+          format: date
+        survey_week_end:
+          type: [string, 'null']
+          format: date
+        source_url:
+          type: [string, 'null']
+        source_checksum:
+          type: [string, 'null']
+        minimum_stations:
+          type: integer
+        method_version:
+          type: string
+        attribution:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BenchmarkFuelSummary'
+        generated_at:
+          type: string
+          format: date-time
+    RankingItem:
+      type: object
+      required: [station_id, display_name, amount_milli_brl, currency, unit, collected_on]
+      properties:
+        station_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        municipality_code:
+          type: [string, 'null']
+        state:
+          type: [string, 'null']
+        amount_milli_brl:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+          const: BRL
+        unit:
+          $ref: '#/components/schemas/Unit'
+        collected_on:
+          type: string
+          format: date
+    RankingResponse:
+      type: object
+      required: [fuel_product, items, attribution, generated_at]
+      properties:
+        fuel_product:
+          $ref: '#/components/schemas/FuelProduct'
+        revision_id:
+          type: [string, 'null']
+          format: uuid
+        survey_week_start:
+          type: [string, 'null']
+          format: date
+        survey_week_end:
+          type: [string, 'null']
+          format: date
+        source_url:
+          type: [string, 'null']
+        source_checksum:
+          type: [string, 'null']
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RankingItem'
+        attribution:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+    DailyUsagePoint:
+      type: object
+      required: [day, endpoint_group, status_class, calls]
+      properties:
+        day:
+          type: string
+          format: date
+        endpoint_group:
+          type: string
+        status_class:
+          type: string
+        calls:
+          type: integer
+    UsageResponse:
+      type: object
+      required: [workspace_id, plan, term_start, term_end, calls_used, calls_limit, rate_limit_per_min, burst, history_months, max_active_keys, daily]
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        plan:
+          type: string
+          enum: [developer, starter, business, scale]
+        term_start:
+          type: string
+          format: date-time
+        term_end:
+          type: string
+          format: date-time
+        calls_used:
+          type: integer
+        calls_limit:
+          type: integer
+        rate_limit_per_min:
+          type: integer
+        burst:
+          type: integer
+        history_months:
+          type: [integer, 'null']
+        max_active_keys:
+          type: integer
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyUsagePoint'
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, trace_id, details]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            trace_id:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+                required: [field, code]
+                properties:
+                  field:
+                    type: string
+                  code:
+                    type: string

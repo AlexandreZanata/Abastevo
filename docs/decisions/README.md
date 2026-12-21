@@ -28,5 +28,6 @@ supersedes it, never by editing history.
 | [027](027-ai-reviewed-landing-translations.md) | AI-reviewed translations for the `en` and `es` landing, disclosed to readers |
 | [028](028-ai-reviewed-portal-translations.md) | AI-reviewed English and Spanish portal catalogs and localized city eligibility |
 | [029](029-push-delivery-from-the-vps-through-fcm.md) | Push sent from our server through Firebase Cloud Messaging, no push vendor |
+| [030](030-abastevo-commercial-api.md) | Abastevo Commercial API, developer portal and billing boundary |
 
 Enterprise-suite decisions are recorded in [enterprise/decisions.md](../enterprise/decisions.md).

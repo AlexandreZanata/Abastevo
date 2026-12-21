@@ -68,12 +68,18 @@
 		Cache-Control "private, no-store"
 	}
 	header /empresas/* X-Robots-Tag "noindex, nofollow"
+	header /developers/console/* {
+		X-Robots-Tag "noindex, nofollow"
+		Referrer-Policy "no-referrer"
+		Cache-Control "no-store"
+	}
 
 	handle /robots.txt {
 		respond "User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /empresas/
+Disallow: /developers/console/
 Disallow: /dados/busca/
 
 # Search crawlers stay allowed (Google, Bing, OAI-SearchBot for ChatGPT answers).
@@ -81,6 +87,7 @@ User-agent: OAI-SearchBot
 Allow: /
 Disallow: /admin/
 Disallow: /empresas/
+Disallow: /developers/console/
 Disallow: /dados/busca/
 
 # Training crawlers are not granted: project policy permits indexing and
@@ -98,12 +105,14 @@ User-agent: ChatGPT-User
 Allow: /
 Disallow: /admin/
 Disallow: /empresas/
+Disallow: /developers/console/
 Disallow: /dados/busca/
 
 User-agent: Perplexity-User
 Allow: /
 Disallow: /admin/
 Disallow: /empresas/
+Disallow: /developers/console/
 Disallow: /dados/busca/
 
 Sitemap: https://abastevo.com.br/sitemap.xml
@@ -230,6 +239,21 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 		header @adminAsset Cache-Control "public, max-age=31536000, immutable"
 		@adminPage not path /admin/assets/*
 		header @adminPage Cache-Control "no-store"
+		file_server
+	}
+
+	# Abastevo Commercial API Developer Portal & Console (ADR-030).
+	redir /developers /developers/ 308
+	handle /developers/* {
+		root * /srv/landing/current
+		@devConsole path /developers/console/*
+		header @devConsole {
+			Cache-Control no-store
+			Referrer-Policy no-referrer
+			X-Robots-Tag "noindex, nofollow"
+		}
+		@devAsset path /developers/assets/*
+		header @devAsset Cache-Control "public, max-age=3600, must-revalidate"
 		file_server
 	}
 

@@ -1,0 +1,679 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(ROOT, '..');
+const DIST = path.join(ROOT, 'dist', 'developers');
+const SPEC_YAML = path.join(REPO_ROOT, 'contracts', 'openapi', 'commercial-v1.yaml');
+
+function write(rel, content) {
+  const full = path.join(DIST, rel);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, content, 'utf8');
+}
+
+function layout({ title, description, active, body, noindex = false, scripts = [] }) {
+  const robots = noindex
+    ? '<meta name="robots" content="noindex, nofollow" />'
+    : '<meta name="robots" content="index, follow" />';
+  const nav = [
+    ['/developers/', 'Visão Geral', 'home'],
+    ['/developers/docs/', 'Documentação', 'docs'],
+    ['/developers/reference/', 'Referência API', 'reference'],
+    ['/developers/playground/', 'Playground', 'playground'],
+    ['/developers/changelog/', 'Changelog', 'changelog'],
+    ['/developers/status/', 'Status', 'status'],
+  ]
+    .map(([href, label, id]) => `<a href="${href}"${active === id ? ' aria-current="page"' : ''}>${label}</a>`)
+    .join('\n        ');
+  const scriptTags = scripts.map((s) => `<script src="/developers/assets/${s}" defer></script>`).join('\n  ');
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title} — Abastevo API</title>
+  <meta name="description" content="${description}" />
+  ${robots}
+  <link rel="stylesheet" href="/developers/assets/developers.css" />
+  ${scriptTags}
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/developers/">
+        <span>Abastevo</span>
+        <span class="brand-badge">Developers</span>
+      </a>
+      <nav class="nav" aria-label="Navegação Developers">
+        ${nav}
+        <a class="btn btn-primary btn-sm" href="/developers/console/">Console / Chaves</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+${body}
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div>
+        <strong>Abastevo API</strong> — Infraestrutura gerenciada de dados de combustíveis do Brasil.<br />
+        Dados públicos em <a href="https://abastevo.com.br/">abastevo.com.br</a> permanecem gratuitos. Fonte: ANP.
+      </div>
+      <div class="nav">
+        <a href="/developers/terms/">Termos da API</a>
+        <a href="/developers/sla/">SLA</a>
+        <a href="/developers/openapi.yaml">OpenAPI YAML</a>
+        <a href="/developers/openapi.json">OpenAPI JSON</a>
+        <a href="/developers/llms.txt">llms.txt</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
+`;
+}
+
+fs.rmSync(path.join(ROOT, 'dist'), { recursive: true, force: true });
+fs.mkdirSync(path.join(DIST, 'assets'), { recursive: true });
+
+for (const file of fs.readdirSync(path.join(ROOT, 'static', 'assets'))) {
+  fs.copyFileSync(path.join(ROOT, 'static', 'assets', file), path.join(DIST, 'assets', file));
+}
+
+const yamlText = fs.readFileSync(SPEC_YAML, 'utf8');
+write('openapi.yaml', yamlText);
+const jsonText = execFileSync(
+  'python3',
+  ['-c', 'import json,sys,yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1], encoding="utf-8")), ensure_ascii=False, indent=2))', SPEC_YAML],
+  { encoding: 'utf8' },
+);
+write('openapi.json', jsonText);
+
+write(
+  'llms.txt',
+  `# Abastevo Data API
+
+> Managed REST API for Brazilian fuel station registry, official ANP prices, organized history, incremental changes and regional benchmarks.
+
+- Overview & Pricing: https://developers.abastevo.com.br/developers/
+- Documentation (Diátaxis): https://developers.abastevo.com.br/developers/docs/
+- Interactive Reference: https://developers.abastevo.com.br/developers/reference/
+- OpenAPI 3.1 (YAML): https://developers.abastevo.com.br/developers/openapi.yaml
+- OpenAPI 3.1 (JSON): https://developers.abastevo.com.br/developers/openapi.json
+- Sandbox Playground: https://developers.abastevo.com.br/developers/playground/
+- Changelog: https://developers.abastevo.com.br/developers/changelog/
+- Terms: https://developers.abastevo.com.br/developers/terms/
+- Status: https://developers.abastevo.com.br/developers/status/
+
+Prices use exact integer milli-BRL (5899 = R$ 5.899). Mandatory attribution: "Fonte: ANP".
+304 Not Modified responses do not consume monthly quota.
+`,
+);
+
+// Extract exact terms text from backend Go constant so legal text cannot drift.
+const termsGo = fs.readFileSync(
+  path.join(REPO_ROOT, 'backend', 'internal', 'modules', 'commercialapi', 'domain', 'terms.go'),
+  'utf8',
+);
+const termsMatch = termsGo.match(/TermsTextPTBR = `([\s\S]*?)`/);
+if (!termsMatch) throw new Error('Could not extract TermsTextPTBR from domain/terms.go');
+const termsText = termsMatch[1];
+
+// 1. Landing (/developers/)
+write(
+  'index.html',
+  layout({
+    title: 'API de Combustíveis do Brasil',
+    description: 'Infraestrutura gerenciada de dados cadastrais e histórico oficial ANP para apps de mobilidade, frotas, ERPs, logística, locadoras e fintechs.',
+    active: 'home',
+    body: `
+    <section class="hero">
+      <div>
+        <h1>Abastevo API<br />dados de combustíveis prontos para produção</h1>
+        <p class="lead">Integre cadastro nacional de postos, preços oficiais semanais da ANP, busca por proximidade, histórico organizado e benchmarks regionais com uma chave simples e contrato OpenAPI 3.1.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="/developers/console/">Começar grátis (1.000/mês)</a>
+          <a class="btn" href="/developers/playground/">Testar no Playground</a>
+          <a class="btn" href="/developers/reference/">Explorar OpenAPI 3.1</a>
+        </div>
+      </div>
+      <div class="card">
+        <span class="pill pill-get">GET</span> <code>/v1/data/stations/{id}/prices</code>
+        <pre><code>{
+  "station_id": "00000000-0000-4000-8000-000000000101",
+  "attribution": "Fonte: ANP",
+  "items": [
+    {
+      "fuel_product": "GASOLINE_REGULAR",
+      "unit": "L",
+      "official": {
+        "source": "ANP",
+        "amount_milli_brl": 5899,
+        "currency": "BRL",
+        "survey_week_start": "2026-12-06",
+        "survey_week_end": "2026-12-12"
+      }
+    }
+  ]
+}</code></pre>
+        <p class="muted">Valores inteiros exatos em milli-BRL · Cache com <code>ETag</code>/<code>304</code> grátis.</p>
+      </div>
+    </section>
+
+    <div class="notice">
+      <strong>Transparência de dados abertos:</strong> os dados públicos exibidos em <a href="https://abastevo.com.br/">abastevo.com.br</a> e nos aplicativos permanecem gratuitos. A cobrança da Abastevo API refere-se exclusivamente à infraestrutura gerenciada, normalização, processamento, histórico organizado, disponibilidade e suporte.
+    </div>
+
+    <section>
+      <h2>Quem usa a Abastevo API</h2>
+      <div class="grid grid-3">
+        <div class="card"><h3>Aplicativos de mobilidade</h3><p class="muted">Estime custos de rota e exiba postos próximos via consulta geoespacial sem armazenar coordenadas do usuário.</p></div>
+        <div class="card"><h3>Gestão de frotas</h3><p class="muted">Audite abastecimentos comparando valor pago contra o benchmark estadual/municipal da semana ANP.</p></div>
+        <div class="card"><h3>ERPs</h3><p class="muted">Resolva postos por CNPJ e sincronize alterações incrementais com <code>/stations/changes</code>.</p></div>
+        <div class="card"><h3>Plataformas de logística</h3><p class="muted">Calcule custo médio de Diesel S10/S500 por UF e acompanhe revisões semanais publicadas.</p></div>
+        <div class="card"><h3>Sistemas de locadoras</h3><p class="muted">Padronize estimativas de combustível e históricos comparáveis por período sem scrapers frágeis.</p></div>
+        <div class="card"><h3>Fintechs de benefícios</h3><p class="muted">Enriqueça faturas e conciliações automotivas com dados normalizados e proveniência auditável.</p></div>
+      </div>
+    </section>
+
+    <section id="planos">
+      <h2>Planos e preços</h2>
+      <p class="muted">Cota rígida sem cobrança surpresa. Respostas <code>304 Not Modified</code>, erros <code>4xx</code>/<code>429</code>/<code>5xx</code> e <code>/usage</code> não consomem cota.</p>
+      <div class="grid grid-4">
+        <div class="card">
+          <h3>Desenvolvedor</h3>
+          <div class="price">Gratuito</div>
+          <p class="muted">1.000 consultas / mês</p>
+          <ul class="features">
+            <li>10 req/min (burst 5)</li>
+            <li>Histórico: últimas 4 semanas</li>
+            <li>2 chaves ativas</li>
+            <li>Documentação + Playground</li>
+          </ul>
+          <a class="btn" href="/developers/console/">Criar chave grátis</a>
+        </div>
+        <div class="card">
+          <h3>Starter</h3>
+          <div class="price">R$ 99,90<span>/mês</span></div>
+          <p class="muted">25.000 consultas / mês</p>
+          <ul class="features">
+            <li>60 req/min (burst 15)</li>
+            <li>Histórico: 6 meses</li>
+            <li>5 chaves ativas</li>
+            <li>Alertas 80% / 100% + e-mail 48h</li>
+          </ul>
+          <a class="btn btn-primary" href="/developers/console/">Assinar Starter</a>
+        </div>
+        <div class="card card-highlight">
+          <h3>Business</h3>
+          <div class="price">R$ 299,90<span>/mês</span></div>
+          <p class="muted">150.000 consultas / mês</p>
+          <ul class="features">
+            <li>300 req/min (burst 60)</li>
+            <li>Histórico: 24 meses</li>
+            <li>15 chaves ativas + <strong>IP allowlist</strong></li>
+            <li>Suporte prioritário 24h úteis</li>
+          </ul>
+          <a class="btn btn-primary" href="/developers/console/">Assinar Business</a>
+        </div>
+        <div class="card">
+          <h3>Scale</h3>
+          <div class="price">R$ 999,90<span>/mês</span></div>
+          <p class="muted">1.000.000 consultas / mês</p>
+          <ul class="features">
+            <li>1.200 req/min (burst 200)</li>
+            <li>Histórico completo disponível</li>
+            <li>50 chaves ativas + <strong>IP allowlist</strong></li>
+            <li>Onboarding assistido</li>
+          </ul>
+          <a class="btn btn-primary" href="/developers/console/">Assinar Scale</a>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Perguntas frequentes</h2>
+      <div class="grid grid-2">
+        <div class="card"><h3>Por que usar valores em <code>milli_brl</code>?</h3><p class="muted">Combustíveis no Brasil usam três casas decimais (ex.: R$ 5,899). Inteiros evitam erros de ponto flutuante em ERPs e faturas.</p></div>
+        <div class="card"><h3>Os preços são em tempo real na bomba?</h3><p class="muted">Não. O MVP comercial expõe preços oficiais semanais da ANP com semana de referência e checksum. Dados comunitários permanecem fora da API paga até revisão jurídica.</p></div>
+        <div class="card"><h3>Preciso exibir atribuição da fonte?</h3><p class="muted">Sim. Exiba <code>Fonte: ANP</code>, link oficial e período de referência onde preços ou benchmarks aparecerem.</p></div>
+        <div class="card"><h3>Como funcionam Pix, Boleto e Nota Fiscal?</h3><p class="muted">O beta usa assinatura recorrente via Stripe. Pix, Boleto e NFS-e automatizada para PJ entram na etapa de GA comercial via Asaas.</p></div>
+      </div>
+    </section>`,
+  }),
+);
+
+// 2. Documentation — Diátaxis (/developers/docs/)
+write(
+  'docs/index.html',
+  layout({
+    title: 'Documentação',
+    description: 'Documentação técnica organizada segundo o framework Diátaxis: Tutoriais, Guias Práticos, Referência e Explicações.',
+    active: 'docs',
+    body: `
+    <div class="docs-layout">
+      <aside class="sidebar" aria-label="Índice da documentação">
+        <h4>Tutorials</h4>
+        <ul><li><a href="#quickstart">Primeira chamada em 5 min</a></li></ul>
+        <h4>How-to Guides</h4>
+        <ul>
+          <li><a href="#paginacao">Paginação por cursor</a></li>
+          <li><a href="#etag">Cache com ETag / 304 grátis</a></li>
+          <li><a href="#rotacao">Rotação de chave sem downtime</a></li>
+          <li><a href="#delta">Sync incremental no ERP</a></li>
+          <li><a href="#atribuicao">Atribuição ANP obrigatória</a></li>
+        </ul>
+        <h4>Reference</h4>
+        <ul>
+          <li><a href="#erros">Códigos de erro</a></li>
+          <li><a href="#headers">Headers RateLimit e HTTP</a></li>
+          <li><a href="#escopos">Escopos de chave</a></li>
+          <li><a href="/developers/reference/">OpenAPI 3.1 interativo →</a></li>
+        </ul>
+        <h4>Explanation</h4>
+        <ul>
+          <li><a href="#metodologia">Metodologia e corte ≥ 5 postos</a></li>
+          <li><a href="#privacidade">Privacidade em /nearby</a></li>
+          <li><a href="#versionamento">Versionamento e depreciação</a></li>
+        </ul>
+      </aside>
+      <article>
+        <h1>Documentação Abastevo API</h1>
+        <p class="muted">Estruturada segundo a convenção <strong>Diátaxis</strong> (Tutorials, How-to Guides, Reference e Explanation).</p>
+
+        <section id="quickstart">
+          <h2>Tutorial: primeira chamada em 5 minutos</h2>
+          <ol>
+            <li>Abra o <a href="/developers/console/">Console</a>, crie ou acesse sua conta Abastevo e crie seu workspace gratuito (<code>developer</code>).</li>
+            <li>Emita uma chave com os escopos padrão e salve em <code>ABASTEVO_API_KEY</code> (exibida apenas uma vez).</li>
+            <li>Execute a consulta abaixo:</li>
+          </ol>
+          <pre><code>export ABASTEVO_API_KEY="abv_data_SEU_ID.SEU_SEGREDO"
+curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
+  -H "Authorization: Bearer $ABASTEVO_API_KEY"</code></pre>
+        </section>
+
+        <section id="paginacao">
+          <h2>How-to: paginação por cursor</h2>
+          <p>Todas as listagens aceitam <code>limit</code> (1..100, padrão 20) e retornam <code>next_cursor</code>. Quando <code>next_cursor</code> vier vazio (<code>""</code>), não há mais páginas. Reutilizar um cursor com filtros diferentes retorna <code>400 api.invalid_parameter</code>.</p>
+        </section>
+
+        <section id="etag">
+          <h2>How-to: economizar cota com ETag / 304</h2>
+          <p>Salve o header <code>ETag</code> de cada resposta <code>200 OK</code> e envie-o em <code>If-None-Match</code> na consulta seguinte. Se a revisão ANP não mudou, você recebe <code>304 Not Modified</code> com <strong>consumo zero da sua cota mensal</strong>.</p>
+          <pre><code>curl -i "https://api.abastevo.com.br/v1/data/benchmarks/states/SP" \\
+  -H "Authorization: Bearer $ABASTEVO_API_KEY" \\
+  -H 'If-None-Match: W/"hash-da-ultima-resposta"'</code></pre>
+        </section>
+
+        <section id="rotacao">
+          <h2>How-to: rotacionar chaves sem downtime</h2>
+          <p>Ao rotacionar uma chave com janela de overlap (1 a 168 horas), a chave antiga e a nova funcionam simultaneamente compartilhando o mesmo <code>family_id</code> (orçamento de rate limit). Atualize seu serviço, confirme tráfego na nova e deixe o overlap expirar (ou revogue manualmente).</p>
+        </section>
+
+        <section id="delta">
+          <h2>How-to: sincronização incremental para ERPs</h2>
+          <p>Evite varrer todo o cadastro repetidamente. Persista o maior <code>created_at</code> processado e consulte <code>GET /v1/data/stations/changes?since=2026-12-01T00:00:00Z</code> paginando via cursor.</p>
+        </section>
+
+        <section id="atribuicao">
+          <h2>How-to: atribuição obrigatória (Fonte: ANP)</h2>
+          <p>Exiba próximo aos valores exibidos ao usuário final:</p>
+          <pre><code>Dados oficiais: Fonte: ANP (semana de 06/12/2026 a 12/12/2026) — https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos</code></pre>
+        </section>
+
+        <section id="erros">
+          <h2>Reference: códigos de erro</h2>
+          <table>
+            <thead><tr><th>HTTP</th><th>Código</th><th>Significado</th></tr></thead>
+            <tbody>
+              <tr><td>400</td><td><code>api.invalid_parameter</code></td><td>Parâmetro, UUID, data ou cursor inválido.</td></tr>
+              <tr><td>401</td><td><code>api.unauthorized</code></td><td>Chave ausente, malformada, expirada ou revogada.</td></tr>
+              <tr><td>403</td><td><code>api.scope_denied</code></td><td>Chave não possui o escopo necessário.</td></tr>
+              <tr><td>403</td><td><code>api.ip_not_allowed</code></td><td>IP de origem fora da allowlist configurada.</td></tr>
+              <tr><td>404</td><td><code>api.not_found</code></td><td>Posto ou recurso inexistente.</td></tr>
+              <tr><td>429</td><td><code>api.rate_limited</code></td><td>Limite por minuto excedido. Respeite <code>Retry-After</code>.</td></tr>
+              <tr><td>429</td><td><code>api.quota_exceeded</code></td><td>Cota mensal atingida (hard cap). Respeite <code>Retry-After</code> ou faça upgrade.</td></tr>
+              <tr><td>503</td><td><code>api.source_withdrawn</code></td><td>Revisão de fonte retirada temporariamente.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="headers">
+          <h2>Reference: headers padrão</h2>
+          <ul>
+            <li><code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, <code>RateLimit-Reset</code> (IETF draft).</li>
+            <li><code>Retry-After</code> (RFC 9110) em respostas <code>429</code>.</li>
+            <li><code>Abastevo-Source-Attribution: Fonte: ANP</code>.</li>
+            <li><code>X-Request-ID</code> (incluir em tickets de suporte).</li>
+            <li><code>Deprecation</code> / <code>Sunset</code> (RFC 8594) quando um endpoint entrar em depreciação.</li>
+          </ul>
+        </section>
+
+        <section id="escopos">
+          <h2>Reference: escopos de API Key</h2>
+          <table>
+            <thead><tr><th>Escopo</th><th>Endpoints liberados</th></tr></thead>
+            <tbody>
+              <tr><td><code>stations.read</code></td><td><code>/datasets</code>, <code>/stations</code>, <code>/stations/nearby</code>, <code>/stations/changes</code>, <code>/by-cnpj/{cnpj}</code>, <code>/{id}</code></td></tr>
+              <tr><td><code>prices.read</code></td><td><code>/datasets</code>, <code>/revisions</code>, <code>/stations/{id}/prices</code>, <code>/benchmarks/*</code></td></tr>
+              <tr><td><code>history.read</code></td><td><code>/datasets</code>, <code>/revisions</code>, <code>/stations/{id}/prices/history</code></td></tr>
+              <tr><td><code>regional.read</code></td><td><code>/datasets</code>, <code>/revisions</code>, <code>/benchmarks/*</code> (compatível com Abastevo Empresas)</td></tr>
+              <tr><td><code>usage.read</code></td><td><code>/usage</code></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="metodologia">
+          <h2>Explanation: metodologia e mínimo de 5 postos</h2>
+          <p>Benchmarks usam média aritmética igualmente ponderada por posto dentro da revisão ANP publicada (<code>abastevo-metrics-v1</code>). Municípios ou UFs com menos de 5 postos precificados retornam <code>INSUFFICIENT_SAMPLE</code> sem média nem ranking. Valores ausentes nunca são substituídos por zero.</p>
+        </section>
+
+        <section id="privacidade">
+          <h2>Explanation: privacidade em /stations/nearby</h2>
+          <p>As coordenadas <code>lat</code> e <code>lon</code> enviadas pelo cliente são usadas somente na consulta PostGIS em trânsito: nunca são gravadas em banco, cache, métricas, logs ou mensagens de erro.</p>
+        </section>
+
+        <section id="versionamento">
+          <h2>Explanation: versionamento e depreciação</h2>
+          <p>Mudanças aditivas (novos campos opcionais/endpoints) ocorrem em <code>/v1</code>. Mudanças incompatíveis exigirão <code>/v2</code> com aviso prévio mínimo de 6 meses e headers <code>Deprecation</code>/<code>Sunset</code> (RFC 8594).</p>
+        </section>
+      </article>
+    </div>`,
+  }),
+);
+
+// 3. Interactive OpenAPI 3.1 Reference (/developers/reference/)
+write(
+  'reference/index.html',
+  layout({
+    title: 'Referência API (OpenAPI 3.1)',
+    description: 'Explorador interativo self-hosted do contrato OpenAPI 3.1.0 da Abastevo API com snippets em cURL, TypeScript, Python, Go e C#.',
+    active: 'reference',
+    scripts: ['reference.js'],
+    body: `
+    <section>
+      <h1>Referência OpenAPI 3.1</h1>
+      <p class="muted">Gerada diretamente de <code>contracts/openapi/commercial-v1.yaml</code> (zero CDN externa). Baixe para Postman, Insomnia ou geração de SDK:</p>
+      <div class="toolbar">
+        <a class="btn btn-sm" href="/developers/openapi.yaml" download>Baixar openapi.yaml</a>
+        <a class="btn btn-sm" href="/developers/openapi.json" download>Baixar openapi.json</a>
+        <a class="btn btn-sm" href="/developers/llms.txt">llms.txt</a>
+      </div>
+      <div class="toolbar">
+        <input id="ref-filter" type="text" placeholder="Filtrar endpoints (ex.: nearby, history, cnpj)..." aria-label="Filtrar endpoints" />
+        <select id="ref-tag" aria-label="Filtrar por grupo"><option value="">Todos os grupos</option></select>
+        <select id="ref-lang" aria-label="Linguagem de exemplo">
+          <option value="curl">cURL</option>
+          <option value="ts">TypeScript</option>
+          <option value="py">Python</option>
+          <option value="go">Go</option>
+          <option value="cs">C#</option>
+        </select>
+      </div>
+      <p id="ref-status" class="muted">Carregando especificação...</p>
+      <div id="ref-list"></div>
+    </section>`,
+  }),
+);
+
+// 4. Playground (/developers/playground/)
+write(
+  'playground/index.html',
+  layout({
+    title: 'Playground Sandbox',
+    description: 'Teste os formatos de resposta da Abastevo API instantaneamente usando dados sintéticos de sandbox.',
+    active: 'playground',
+    scripts: ['playground.js'],
+    body: `
+    <section>
+      <h1>Playground (Sandbox sintético)</h1>
+      <p class="muted">Experimente os contratos reais sem chave de API. As respostas vêm de <code>/v1/data/sandbox/*</code> e são claramente marcadas como <code>sandbox: true</code>.</p>
+      <div class="card form-grid">
+        <div>
+          <label for="pg-endpoint">Endpoint</label>
+          <select id="pg-endpoint">
+            <option value="stations">GET /v1/data/sandbox/stations</option>
+            <option value="prices">GET /v1/data/sandbox/stations/{id}/prices</option>
+            <option value="benchmark">GET /v1/data/sandbox/benchmarks/states/{uf}</option>
+          </select>
+        </div>
+        <div id="pg-param-wrap" hidden>
+          <label id="pg-param-label" for="pg-param">Parâmetro</label>
+          <input id="pg-param" type="text" />
+        </div>
+        <div>
+          <button id="pg-run" type="button" class="btn btn-primary">Executar chamada</button>
+        </div>
+      </div>
+      <p id="pg-meta" class="muted"></p>
+      <pre><code id="pg-output">Clique em "Executar chamada" para ver a resposta JSON.</code></pre>
+    </section>`,
+  }),
+);
+
+// 5. Changelog (/developers/changelog/)
+write(
+  'changelog/index.html',
+  layout({
+    title: 'Changelog',
+    description: 'Histórico de versões da Abastevo API seguindo Keep a Changelog 1.1.0 e SemVer.',
+    active: 'changelog',
+    body: `
+    <section>
+      <h1>Changelog</h1>
+      <p class="muted">Formato baseado em <a href="https://keepachangelog.com/pt-BR/1.1.0/">Keep a Changelog 1.1.0</a> e SemVer.</p>
+      <div class="card">
+        <h2>[1.0.0] — 2026-12-20</h2>
+        <h3>Adicionado</h3>
+        <ul>
+          <li>Contrato standalone OpenAPI 3.1.0 (<code>commercial-v1.yaml</code>) com 16 endpoints sob <code>/v1/data/*</code>.</li>
+          <li>Autenticação por chave <code>abv_data_</code> com segredo verificador dedicado e suporte a rotação (<code>EMP-DATA-002</code>).</li>
+          <li>Escopos granulares: <code>stations.read</code>, <code>prices.read</code>, <code>history.read</code>, <code>regional.read</code> e <code>usage.read</code>.</li>
+          <li>Contadores sharded sem row lock global e isenção de cota para <code>304 Not Modified</code>.</li>
+          <li>Portal Developer self-hosted com documentação Diátaxis, referência interativa, playground sintético e console de chaves.</li>
+        </ul>
+      </div>
+    </section>`,
+  }),
+);
+
+// 6. Status (/developers/status/)
+write(
+  'status/index.html',
+  layout({
+    title: 'Status e Frescor ANP',
+    description: 'Status operacional e informações de cobertura/revisão das fontes oficiais ANP.',
+    active: 'status',
+    body: `
+    <section>
+      <h1>Status operacional</h1>
+      <div class="grid grid-3">
+        <div class="card"><span class="pill pill-ok">Beta v1</span><h3>Meta operacional</h3><p class="muted">99,5% melhor esforço enquanto em infraestrutura compartilhada.</p></div>
+        <div class="card"><span class="pill pill-ok">Fonte: ANP</span><h3>Ciclo oficial</h3><p class="muted">Atualização semanal conforme publicação oficial da ANP (<code>S-ESP-01</code> / <code>S-ESP-02</code>).</p></div>
+        <div class="card"><span class="pill pill-warn">Pré-GA</span><h3>Dados comunitários</h3><p class="muted">Excluídos do MVP comercial até revisão jurídica de relicenciamento.</p></div>
+      </div>
+      <div class="notice">
+        Para consultar a saúde em tempo real do serviço, utilize <code>GET https://api.abastevo.com.br/health/ready</code>. Clientes autenticados consultam revisões publicadas via <code>GET /v1/data/revisions</code>.
+      </div>
+    </section>`,
+  }),
+);
+
+// 7. SLA (/developers/sla/)
+write(
+  'sla/index.html',
+  layout({
+    title: 'SLA e Disponibilidade',
+    description: 'Compromissos honestos de disponibilidade e janelas de suporte por plano.',
+    active: '',
+    body: `
+    <section>
+      <h1>SLA e suporte</h1>
+      <p>Na etapa Beta/v1, a Abastevo API opera sobre nó único k3s com backups diários verificados e cópia off-host. Não oferecemos multa contratual de 99,99% nesta etapa; adotamos metas operacionais transparentes:</p>
+      <table>
+        <thead><tr><th>Plano</th><th>Disponibilidade alvo</th><th>Canal / prazo de resposta</th></tr></thead>
+        <tbody>
+          <tr><td>Desenvolvedor</td><td>Melhor esforço</td><td>Documentação / issues</td></tr>
+          <tr><td>Starter</td><td>99,5% mensal (alvo)</td><td>E-mail em até 48h úteis</td></tr>
+          <tr><td>Business</td><td>99,5% mensal (alvo)</td><td>Prioritário em até 24h úteis</td></tr>
+          <tr><td>Scale</td><td>99,5% mensal (alvo) → 99,9% após escala dedicada</td><td>Onboarding assistido + canal direto</td></tr>
+        </tbody>
+      </table>
+    </section>`,
+  }),
+);
+
+// 8. Terms (/developers/terms/)
+write(
+  'terms/index.html',
+  layout({
+    title: 'Termos de Uso da API',
+    description: 'Termos de Uso versionados da Abastevo API (sincronizados com o hash SHA-256 validado pelo backend).',
+    active: '',
+    body: `
+    <section>
+      <h1>Termos de Uso da Abastevo API</h1>
+      <pre><code>${termsText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>
+    </section>`,
+  }),
+);
+
+// 9. Console (/developers/console/) — private, noindex
+write(
+  'console/index.html',
+  layout({
+    title: 'Console do Desenvolvedor',
+    description: 'Gerencie seu workspace, chaves de API, cotas e assinatura da Abastevo API.',
+    active: '',
+    noindex: true,
+    scripts: ['console.js'],
+    body: `
+    <section>
+      <h1>Console do Desenvolvedor</h1>
+      <div id="console-banner" class="notice" hidden></div>
+
+      <div id="panel-auth" class="grid grid-2">
+        <div class="card">
+          <h2>Entrar com chave de conta Abastevo</h2>
+          <p class="muted">Sua chave de sessão fica apenas em memória nesta aba (nunca em cookies ou localStorage).</p>
+          <form id="form-login" class="form-grid">
+            <div>
+              <label for="login-key">Chave da conta (32 caracteres)</label>
+              <input id="login-key" type="password" autocomplete="off" required />
+            </div>
+            <button type="submit" class="btn btn-primary">Entrar</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2>Criar nova conta gratuita</h2>
+          <form id="form-create-account" class="form-grid">
+            <div>
+              <label for="signup-username">Nome de usuário</label>
+              <input id="signup-username" type="text" minlength="3" maxlength="32" required />
+            </div>
+            <button type="submit" class="btn">Criar conta</button>
+          </form>
+          <div id="created-account-box" class="notice notice-warn" hidden>
+            <strong>Guarde sua chave (exibida uma única vez):</strong>
+            <input id="created-account-key" type="text" readonly />
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-onboarding" class="card" hidden>
+        <h2>Criar Workspace Desenvolvedor (1.000/mês grátis)</h2>
+        <p class="muted">Termos: <code id="terms-version-label">-</code> · SHA-256: <code id="terms-sha-label">-</code></p>
+        <pre><code id="terms-preview-text"></code></pre>
+        <form id="form-workspace" class="form-grid">
+          <div><label for="ws-input-name">Nome da empresa / projeto</label><input id="ws-input-name" type="text" minlength="2" maxlength="120" required /></div>
+          <div><label for="ws-input-cnpj">CNPJ (opcional no plano Desenvolvedor)</label><input id="ws-input-cnpj" type="text" placeholder="00.000.000/0000-00" /></div>
+          <div>
+            <label for="ws-input-usecase">Caso de uso principal</label>
+            <select id="ws-input-usecase">
+              <option value="fleet">Gestão de frotas</option>
+              <option value="mobility">App de mobilidade</option>
+              <option value="erp">ERP / integração fiscal</option>
+              <option value="logistics">Logística</option>
+              <option value="rental">Locadora</option>
+              <option value="fintech">Fintech de benefícios</option>
+              <option value="other">Outro</option>
+            </select>
+          </div>
+          <label><input id="ws-terms-check" type="checkbox" required /> Li e aceito os Termos de Uso da Abastevo API</label>
+          <button id="btn-create-ws" type="submit" class="btn btn-primary">Criar workspace gratuito</button>
+        </form>
+      </div>
+
+      <div id="panel-workspace" hidden>
+        <div class="card">
+          <div class="toolbar" style="justify-content: space-between;">
+            <div>
+              <h2 id="ws-name" style="margin:0;">-</h2>
+              <p class="muted" style="margin:4px 0 0;">ID: <code id="ws-id">-</code> · Plano: <span id="ws-plan" class="pill pill-ok">-</span> · Estado: <span id="ws-state" class="pill">-</span></p>
+            </div>
+            <button id="btn-logout" type="button" class="btn btn-sm">Sair</button>
+          </div>
+        </div>
+
+        <section class="grid grid-2">
+          <div class="card">
+            <h3>Consumo no ciclo</h3>
+            <p id="usage-summary"><strong>-</strong></p>
+            <p id="usage-rate" class="muted">-</p>
+            <div id="usage-chart" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <h3>Plano &amp; Cobrança</h3>
+            <p id="billing-state">-</p>
+            <p id="billing-note" class="muted">-</p>
+            <div class="toolbar">
+              <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="starter">Starter (R$ 99,90)</button>
+              <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="business">Business (R$ 299,90)</button>
+              <button type="button" class="btn btn-primary btn-sm" data-upgrade-plan="scale">Scale (R$ 999,90)</button>
+              <button id="btn-portal" type="button" class="btn btn-sm" hidden>Gerenciar assinatura</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Emitir nova API Key</h3>
+          <form id="form-issue-key" class="form-grid">
+            <div><label for="key-label">Identificação (ex.: erp-prod)</label><input id="key-label" type="text" maxlength="100" required /></div>
+            <div>
+              <span class="muted">Escopos:</span><br />
+              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="stations.read" checked /> stations.read</label>
+              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="prices.read" checked /> prices.read</label>
+              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="history.read" checked /> history.read</label>
+              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="regional.read" checked /> regional.read</label>
+              <label style="display:inline-flex;gap:6px;"><input type="checkbox" name="scope" value="usage.read" checked /> usage.read</label>
+            </div>
+            <div><label for="key-allowlist">IP / CIDR allowlist (opcional — Business/Scale, separado por vírgula)</label><input id="key-allowlist" type="text" placeholder="203.0.113.10, 198.51.100.0/24" /></div>
+            <button type="submit" class="btn btn-primary">Emitir chave</button>
+          </form>
+          <div id="issued-key-box" class="notice notice-warn" hidden>
+            <strong>Copie agora (esta chave nunca mais será exibida):</strong>
+            <div class="toolbar">
+              <input id="issued-key-secret" type="text" readonly />
+              <button id="btn-copy-secret" type="button" class="btn btn-sm">Copiar</button>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h3>Chaves do workspace</h3>
+          <table>
+            <thead><tr><th>Label</th><th>Estado</th><th>Escopos</th><th>Expira em</th><th>Ações</th></tr></thead>
+            <tbody id="keys-tbody"></tbody>
+          </table>
+        </section>
+      </div>
+    </section>`,
+  }),
+);
+
+console.log('Built developer-web to', DIST);

@@ -1,0 +1,18 @@
+# Abastevo Developer Web (`developer-web/`)
+
+Self-hosted static portal for **Abastevo API** (`/developers/` — or mountable directly at `https://developers.abastevo.com.br/`). Zero external CDN requests; strict CSP (`default-src 'self'; script-src 'self'; style-src 'self'`).
+
+## Commands
+
+```sh
+npm run build   # Builds dist/developers/ from contracts/openapi/commercial-v1.yaml
+npm test        # Verifies routes, CSP hygiene, OpenAPI parity and plan pricing
+```
+
+## Documentation conventions
+
+- **Contract-first OpenAPI 3.1.0:** generated directly from `contracts/openapi/commercial-v1.yaml` (validated with `vacuum v0.30.6`).
+- **Diátaxis Framework:** Tutorials, How-to Guides, Reference and Explanation.
+- **Changelog:** Keep a Changelog 1.1.0.
+- **Agent discovery:** `/developers/llms.txt`, `/developers/openapi.yaml`, `/developers/openapi.json`.
+- **Console privacy:** `/developers/console/` ships with `noindex, nofollow`, `Cache-Control: no-store`, and `Referrer-Policy: no-referrer`.

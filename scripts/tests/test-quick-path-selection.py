@@ -30,7 +30,8 @@ class QuickPathSelection(unittest.TestCase):
                      'tools/station-prep/src/lib.rs', 'app/src/main/Sample.kt',
                      'maps/engine/src/main/MapEngine.kt',
                      'release/android/channel.json', 'release/android/signing-certificate.pem',
-                     'business-web/src/main.ts']:
+                     'business-web/src/main.ts', 'developer-web/.gitignore',
+                     'developer-web/scripts/build.mjs']:
             with self.subTest(path=path):
                 result = classify(path)
                 self.assertEqual((0, '0'), (result.returncode, result.stdout.strip()))
@@ -92,6 +93,26 @@ class QuickPathSelection(unittest.TestCase):
         self.assertEqual(0, local.returncode, local.stderr)
         self.assertNotIn('caddy.py', local.stdout)
         self.assertIn('not run locally', local.stderr)
+
+    def test_developer_selection_executes_build_and_tests_for_its_inputs(self):
+        block = SOURCE.split('    DEVELOPER_WEB_CHANGED=0', 1)[1].split('\nfi\n\nEND_EPOCH=', 1)[0]
+        for changed, expected in [
+            ('developer-web/scripts/build.mjs', True),
+            ('developer-web/.gitignore', True),
+            ('contracts/openapi/commercial-v1.yaml', True),
+            ('backend/internal/modules/commercialapi/domain/terms.go', True),
+            ('backend/cmd/api/main.go', False),
+            ('docs/enterprise/README.md', False),
+        ]:
+            with self.subTest(changed=changed):
+                result = subprocess.run(
+                    ['bash', '-c',
+                     'set -euo pipefail\nCHANGED_ALL=$1\nDEVELOPER_WEB_CHANGED=0\n'
+                     'npm() { printf "%s\\n" "$*"; }\n' + block,
+                     'developer-selection-fixture', changed], capture_output=True, text=True)
+                self.assertEqual(0, result.returncode, result.stderr)
+                for command in ['run build', 'developer-web test']:
+                    self.assertEqual(expected, command in result.stdout)
 
 
 if __name__ == '__main__':

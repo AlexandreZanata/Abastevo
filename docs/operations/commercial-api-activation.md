@@ -1,0 +1,62 @@
+# Abastevo Commercial API activation and VPS rollout runbook
+
+Scope: namespace `abastevo-temp` on the shared VPS (`4 vCPU / 16 GB RAM / 200 GB disk`), `https://abastevo.com.br` and `https://api.abastevo.com.br`. Related decision: [ADR-030](../decisions/030-abastevo-commercial-api.md). Module specification: [commercial-api.md](../enterprise/modules/commercial-api.md).
+
+Never print, paste or commit verifier secrets, Stripe webhook secrets, DSNs or customer API keys.
+
+## Pre-flight gates before enabling sales
+
+1. Legal review of the PT-BR Commercial API Terms (`2026-12-20.v1`), DPA/LGPD posture and optional ANP Fala.BR clarification.
+2. Field provenance check confirming RFB/CNEFE/OSM obligations (community observations, `S-ESP-03`, `S-ESP-05` and EV/OCM remain excluded).
+3. Isolated VPS-shaped load test (`1 vCPU / 1 GiB` API + DB) confirming p95 latency and zero impact on public `/v1/stations`.
+4. Confirm the other unrelated service on the shared host is healthy before and after any Caddy reload.
+5. Verified backup receipt (`abastevo-daily-backup`) present and recent.
+
+## Environment variables (API container only; all default off)
+
+| Variable | Purpose | Required when |
+|---|---|---|
+| `ANPFUEL_DATA_API_ENABLED` | Mounts `/v1/data/*` and `/v1/developer/*` | Always (`true`/`false`) |
+| `ANPFUEL_DATA_API_FREE_SIGNUP_ENABLED` | Opens free `developer` workspace creation | Self-service onboarding |
+| `ANPFUEL_DATA_KEY_VERIFIER_SECRET` | Dedicated 32+ byte HMAC pepper (`EMP-DATA-002`) | `ENABLED=true` |
+| `ANPFUEL_DATA_KEY_VERIFIER_SECRET_NEXT` | Optional 32+ byte overlap secret for zero-downtime rotation | Secret rotation only |
+| `ANPFUEL_DATA_API_PORTAL_ORIGIN` | Allowed browser Origin for `/v1/developer/*` (live: `https://developers.abastevo.com.br`) | Optional |
+| `ANPFUEL_DATA_API_CACHE_ENTRIES` | Bounded LRU response cache entries (default `512`, `0` disables) | Optional |
+| `ANPFUEL_DATA_API_CACHE_TTL_SECONDS` | Cache TTL seconds (default `120`) | Optional |
+| `ANPFUEL_DATA_API_AUTH_CACHE_TTL_SECONDS` | Key auth cache TTL (default `20`, max `30`) | Optional |
+| `ANPFUEL_DATA_API_SANDBOX_RATE_PER_MIN` | Per-IP rate limit on `/v1/data/sandbox/*` (default `30`) | Optional |
+| `ANPFUEL_DATA_API_BILLING_MODE` | `""` \| `test` \| `live` (`test` refused outside `development`) | Paid billing |
+| `ANPFUEL_DATA_API_SALES` | Opens new Stripe Payment Link checkouts | Paid sales only |
+| `ANPFUEL_DATA_API_STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret (`whsec_*`) | `BILLING_MODE` set |
+| `ANPFUEL_DATA_API_STRIPE_PORTAL_URL` | Stripe Billing Portal login URL | `BILLING_MODE` set |
+| `ANPFUEL_DATA_API_{STARTER,BUSINESS,SCALE}_{PRICE_ID,LINK_ID,LINK_URL}` | Provisioned IDs from `infra/stripe/commercial_api.py` | `BILLING_MODE` set |
+
+## Rollout sequence
+
+1. Merge protected PR `dev → main`; wait for signed `release-staging` artifact and `abastevo-deploy-agent` migration through `000326`.
+2. Apply `infra/db/runtime-role.sql` (schema `000326`, 488 relations / 481 granted) as migration owner for `abastevo_runtime`.
+3. Provision Stripe resources outside the checkout in a mode-`0700` state directory:
+   ```sh
+   python3 infra/stripe/commercial_api.py test --account "$ACCOUNT" --state-dir "$STATE"
+   # after live merchant review:
+   python3 infra/stripe/commercial_api.py live --account "$ACCOUNT" --state-dir "$STATE" --webhook
+   ```
+4. Apply the updated `infra/k8s/staging/web-caddy-configmap.yaml` and restart the web deployment after verifying the diff against live state (preserve unrelated host Caddy rules).
+5. Create Kubernetes Secret `abastevo-api-billing` and set `ANPFUEL_DATA_KEY_VERIFIER_SECRET` in `abastevo-temp-secrets`, keeping `ANPFUEL_DATA_API_SALES=false` initially.
+6. Confirm smoke checks:
+   - `GET /health/ready` → `200`
+   - `GET /developers/`, `/developers/docs/`, `/developers/reference/`, `/developers/openapi.json` → `200` with clean CSP (`default-src 'self'`)
+   - `GET /developers/console/` → `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`
+   - `GET /v1/data/sandbox/stations` → `200` with `"sandbox":true`
+   - Synthetic workspace → issue key → call each `/v1/data/*` route → confirm `RateLimit-*`, `Abastevo-Source-Attribution: Fonte: ANP`, `ETag`/`304` (zero quota debit) → revoke → immediate `401`
+   - Check PostgreSQL logs show zero `permission denied` errors.
+7. Grant 5–10 beta design partners temporary tiers via `/ops api grant-pilot --workspace <uuid> --plan business --until <RFC3339> --operator <id>`.
+8. Only after beta acceptance and legal sign-off, flip `ANPFUEL_DATA_API_SALES=true`.
+
+## Kill switches and rollback
+
+- **Pause new sales:** set `ANPFUEL_DATA_API_SALES=false` (active subscribers continue working; webhooks stay active).
+- **Pause free signups:** set `ANPFUEL_DATA_API_FREE_SIGNUP_ENABLED=false`.
+- **Full API shutdown:** set `ANPFUEL_DATA_API_ENABLED=false` (public site/app, Revendas and Empresas stay unaffected).
+- **ANP objection / source withdrawal:** record a `WITHDRAWN` row in `enterprise_data_source_reviews` for the affected digest; reads fail closed with `503 api.source_withdrawn` and clear cached entries immediately.
+- **Database rollback:** migrations are forward-only; never drop billing tables or restore an old DB over settled payments.

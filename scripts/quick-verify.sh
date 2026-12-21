@@ -119,7 +119,7 @@ else
         case "$f" in
             *.md|*.mdc|docs/*|.cursor/*|README*|ROADMAP*|TRADEMARKS*|LICENSE*|.gitignore)
                 ;;
-            .dockerignore|backend/*|contracts/*|infra/*|maps/*|scripts/*|.github/*|Makefile|domain/*|application/*|data/*|app/*|gradle/*|shared/*|iosApp/*|settings.gradle.kts|build.gradle.kts|gradle.properties|landing/*|admin-web/*|business-web/*|tools/*|release/*)
+            .dockerignore|backend/*|contracts/*|infra/*|maps/*|scripts/*|.github/*|Makefile|domain/*|application/*|data/*|app/*|gradle/*|shared/*|iosApp/*|settings.gradle.kts|build.gradle.kts|gradle.properties|landing/*|admin-web/*|business-web/*|developer-web/*|tools/*|release/*)
                 DOCS_ONLY=0
                 ;;
             *)
@@ -294,6 +294,23 @@ else
     if [[ "$RUST_CHANGED" == "1" ]]; then
         echo "== rust static & test selection =="
         bash scripts/check-rust-fast.sh
+    fi
+    # Bounded developer portal selection (ADR-030): developer-web changes run
+    # its build and tests. It reads the standalone OpenAPI contract and the
+    # backend terms text, so changes there also validate the portal build.
+    DEVELOPER_WEB_CHANGED=0
+    while IFS= read -r f || [[ -n "$f" ]]; do
+        case "$f" in
+            developer-web/*|contracts/openapi/commercial-v1.yaml|backend/internal/modules/commercialapi/domain/terms.go)
+                DEVELOPER_WEB_CHANGED=1
+                break
+                ;;
+        esac
+    done <<< "$CHANGED_ALL"
+    if [[ "$DEVELOPER_WEB_CHANGED" == "1" ]]; then
+        echo "== developer web build & test selection =="
+        npm --prefix developer-web run build
+        npm --prefix developer-web test
     fi
 fi
 

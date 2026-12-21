@@ -33,13 +33,16 @@ func TestOrganizationDevicesOrdinaryAccountErasureEndsBothScopesAndPreservesRece
 	}
 	before := snapshot()
 	// Exact operations used by the installed personal erasure triggers in
-	// migrations 075/081/133..143/164/301/308/309/324/325. This fixture is
+	// migrations 075/081/133..143/164/301/308/309/324/325/326. This fixture is
 	// dropped by orgtest; no grant applies to arbitrary or future tables.
 	runtimeRole := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
 	for _, grant := range []string{
 		// The personal exit triggers check renewal and remove owned publications.
 		"GRANT SELECT ON revendas_checkouts,revendas_contracts TO ",
 		"GRANT SELECT,DELETE ON revendas_brands TO ",
+		// The commercial API exit trigger checks renewal and closes workspace/keys.
+		"GRANT SELECT ON commercial_api_checkouts,commercial_api_contracts TO ",
+		"GRANT SELECT,UPDATE ON commercial_api_keys,commercial_api_workspaces TO ",
 		"GRANT SELECT,INSERT,UPDATE ON cloud_state,driver_earning_owner_state TO ",
 		"GRANT SELECT,INSERT ON cloud_erased_ids,cloud_device_revocations,subscription_retired_tokens,account_provider_revocations TO ",
 		"GRANT SELECT,UPDATE ON cloud_records,cloud_changes,cloud_devices,entitlement_grants,contributor_github_links,staff_assignments,subscription_purchases,subscription_operations,subscription_verification_slots,community_driver_photos TO ",
