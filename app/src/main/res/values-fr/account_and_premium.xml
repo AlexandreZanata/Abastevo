@@ -21,4 +21,18 @@
     <string name="profile_activity_section">Mon activité</string>
     <string name="profile_preferences_section">Préférences</string>
     <string name="profile_default_driver_name">Conducteur</string>
+    <string name="community_hero_title_line1">Un prix vu</string>
+    <string name="community_hero_title_accent">à la pompe ?</string>
+    <string name="community_hero_subtitle">Aidez d’autres conducteurs à économiser.</string>
+    <string name="community_hero_cta">Signaler un prix</string>
+    <string name="privacy_section_community">Dans la communauté</string>
+    <string name="privacy_bullet_location">Votre position exacte n’est jamais publiée.</string>
+    <string name="privacy_bullet_photos">Les photos de vérification sont temporaires.</string>
+    <string name="privacy_bullet_ranking">Les fonctions payantes n’affectent ni le classement ni la confiance.</string>
+    <string name="privacy_section_documents">Documents et acceptation</string>
+    <string name="privacy_doc_policy_title">Politique de confidentialité</string>
+    <string name="privacy_doc_terms_title">Conditions d’utilisation</string>
+    <string name="privacy_terms_accepted_title">Acceptés sur cet appareil</string>
+    <string name="privacy_terms_revoke_short">Révoquer</string>
+    <string name="privacy_section_account_data">Compte et données</string>
 </resources>

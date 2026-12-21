@@ -21,4 +21,18 @@
     <string name="profile_activity_section">Minha atividade</string>
     <string name="profile_preferences_section">Preferências</string>
     <string name="profile_default_driver_name">Motorista</string>
+    <string name="community_hero_title_line1">Viu o preço</string>
+    <string name="community_hero_title_accent">na bomba?</string>
+    <string name="community_hero_subtitle">Ajude outros motoristas a economizar.</string>
+    <string name="community_hero_cta">Informar preço</string>
+    <string name="privacy_section_community">Na comunidade</string>
+    <string name="privacy_bullet_location">Sua localização exata não é publicada.</string>
+    <string name="privacy_bullet_photos">As fotos de verificação são temporárias.</string>
+    <string name="privacy_bullet_ranking">Recursos pagos não afetam o ranking nem a confiança.</string>
+    <string name="privacy_section_documents">Documentos e aceite</string>
+    <string name="privacy_doc_policy_title">Política de Privacidade</string>
+    <string name="privacy_doc_terms_title">Termos de Uso</string>
+    <string name="privacy_terms_accepted_title">Aceitos neste aparelho</string>
+    <string name="privacy_terms_revoke_short">Revogar aceite</string>
+    <string name="privacy_section_account_data">Conta e dados</string>
 </resources>

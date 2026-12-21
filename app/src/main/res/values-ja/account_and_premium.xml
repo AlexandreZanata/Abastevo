@@ -21,4 +21,18 @@
     <string name="profile_activity_section">マイアクティビティ</string>
     <string name="profile_preferences_section">設定</string>
     <string name="profile_default_driver_name">ドライバー</string>
+    <string name="community_hero_title_line1">給油所で価格を</string>
+    <string name="community_hero_title_accent">見かけましたか？</string>
+    <string name="community_hero_subtitle">他のドライバーの節約に役立てましょう。</string>
+    <string name="community_hero_cta">価格を報告</string>
+    <string name="privacy_section_community">コミュニティ内</string>
+    <string name="privacy_bullet_location">正確な位置情報は公開されません。</string>
+    <string name="privacy_bullet_photos">確認用の写真は一時的なものです。</string>
+    <string name="privacy_bullet_ranking">有料機能は順位や信頼度に影響しません。</string>
+    <string name="privacy_section_documents">文書と同意</string>
+    <string name="privacy_doc_policy_title">プライバシーポリシー</string>
+    <string name="privacy_doc_terms_title">利用規約</string>
+    <string name="privacy_terms_accepted_title">この端末で同意済み</string>
+    <string name="privacy_terms_revoke_short">同意を取り消す</string>
+    <string name="privacy_section_account_data">アカウントとデータ</string>
 </resources>

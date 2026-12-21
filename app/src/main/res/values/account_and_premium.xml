@@ -22,4 +22,18 @@
     <string name="profile_activity_section">My activity</string>
     <string name="profile_preferences_section">Preferences</string>
     <string name="profile_default_driver_name">Driver</string>
+    <string name="community_hero_title_line1">Spotted a price</string>
+    <string name="community_hero_title_accent">at the pump?</string>
+    <string name="community_hero_subtitle">Help other drivers save.</string>
+    <string name="community_hero_cta">Report price</string>
+    <string name="privacy_section_community">In the community</string>
+    <string name="privacy_bullet_location">Your exact location is never published.</string>
+    <string name="privacy_bullet_photos">Verification photos are temporary.</string>
+    <string name="privacy_bullet_ranking">Paid features never affect ranking or trust.</string>
+    <string name="privacy_section_documents">Documents and acceptance</string>
+    <string name="privacy_doc_policy_title">Privacy Policy</string>
+    <string name="privacy_doc_terms_title">Terms of Use</string>
+    <string name="privacy_terms_accepted_title">Accepted on this device</string>
+    <string name="privacy_terms_revoke_short">Revoke</string>
+    <string name="privacy_section_account_data">Account and data</string>
 </resources>

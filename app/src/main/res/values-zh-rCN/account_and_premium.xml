@@ -21,4 +21,18 @@
     <string name="profile_activity_section">我的动态</string>
     <string name="profile_preferences_section">偏好设置</string>
     <string name="profile_default_driver_name">司机</string>
+    <string name="community_hero_title_line1">看到油泵上的</string>
+    <string name="community_hero_title_accent">价格了吗？</string>
+    <string name="community_hero_subtitle">帮助其他司机一起省钱。</string>
+    <string name="community_hero_cta">上报价格</string>
+    <string name="privacy_section_community">在社区中</string>
+    <string name="privacy_bullet_location">您的精确位置不会被公开。</string>
+    <string name="privacy_bullet_photos">核验照片仅临时保存。</string>
+    <string name="privacy_bullet_ranking">付费功能不影响排名或可信度。</string>
+    <string name="privacy_section_documents">文档与同意</string>
+    <string name="privacy_doc_policy_title">隐私政策</string>
+    <string name="privacy_doc_terms_title">使用条款</string>
+    <string name="privacy_terms_accepted_title">已在此设备接受</string>
+    <string name="privacy_terms_revoke_short">撤销同意</string>
+    <string name="privacy_section_account_data">账号与数据</string>
 </resources>
