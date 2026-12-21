@@ -290,6 +290,9 @@ func (r *DataReader) Revisions(ctx context.Context, limit int, afterID string) (
 		}
 		items = append(items, rev)
 	}
+	if rows.Err() != nil {
+		return nil, "", ErrUnavailable
+	}
 	next := ""
 	if len(items) > limit {
 		items = items[:limit]
@@ -393,6 +396,9 @@ func (r *DataReader) SearchStations(ctx context.Context, state, municipality, q 
 		}
 		items = append(items, st)
 	}
+	if rows.Err() != nil {
+		return nil, "", ErrUnavailable
+	}
 	next := ""
 	if len(items) > limit {
 		items = items[:limit]
@@ -493,6 +499,9 @@ func (r *DataReader) NearbyStations(ctx context.Context, lat, lon float64, radiu
 		}
 		items = append(items, NearbyStation{Station: st, DistanceM: dist})
 	}
+	if rows.Err() != nil {
+		return nil, "", ErrUnavailable
+	}
 	next := ""
 	if len(items) > limit {
 		items = items[:limit]
@@ -535,6 +544,9 @@ func (r *DataReader) StationChanges(ctx context.Context, since time.Time, state 
 			return nil, "", ErrUnavailable
 		}
 		items = append(items, st)
+	}
+	if rows.Err() != nil {
+		return nil, "", ErrUnavailable
 	}
 	next := ""
 	if len(items) > limit {
@@ -613,6 +625,9 @@ func (r *DataReader) StationPrices(ctx context.Context, stationID, fuel string) 
 		pg.Official.RevisionID = revID.String()
 		items = append(items, pg)
 	}
+	if rows.Err() != nil {
+		return nil, ErrUnavailable
+	}
 	return items, nil
 }
 
@@ -682,6 +697,9 @@ func (r *DataReader) StationHistory(ctx context.Context, stationID, fuel, fromDa
 		it.CollectedOn = collected.Time.Format("2006-01-02")
 		it.Currency = "BRL"
 		rawItems = append(rawItems, rowItem{id: pid.String(), it: it})
+	}
+	if rows.Err() != nil {
+		return nil, "", nil, ErrUnavailable
 	}
 	next := ""
 	if len(rawItems) > limit {
@@ -764,39 +782,39 @@ func (r *DataReader) Benchmark(ctx context.Context, level, code, fuel, revisionI
 	if level == "municipality" {
 		geoClause = "s.municipality_code = $2"
 	}
+	fuelClause := ""
+	args := []any{rev, code}
+	if fuel != "" {
+		fuelClause = "AND p.fuel_product = $3"
+		args = append(args, fuel)
+	}
 	query := fmt.Sprintf(`
-		WITH per_station AS (
-			SELECT DISTINCT ON (p.station_id, p.fuel_product, p.unit)
-			       p.station_id, p.fuel_product, p.unit, p.amount_milli_brl
+		WITH ranked AS (
+			SELECT p.station_id, p.fuel_product, p.unit, p.amount_milli_brl,
+			       row_number() OVER (
+			           PARTITION BY p.station_id, p.fuel_product, p.unit
+			           ORDER BY p.collected_on DESC, p.id ASC
+			       ) AS rn,
+			       count(*) OVER (PARTITION BY p.fuel_product, p.unit) AS observation_count
 			FROM official_station_prices p
 			JOIN directory_stations s ON s.id = p.station_id
 			WHERE p.revision_id = $1
 			  AND %s
-			  AND ($3 = '' OR p.fuel_product = $3)
-			ORDER BY p.station_id, p.fuel_product, p.unit, p.collected_on DESC, p.id ASC
-		),
-		obs AS (
-			SELECT p.fuel_product, p.unit, count(*)::bigint AS observation_count
-			FROM official_station_prices p
-			JOIN directory_stations s ON s.id = p.station_id
-			WHERE p.revision_id = $1
-			  AND %s
-			  AND ($3 = '' OR p.fuel_product = $3)
-			GROUP BY p.fuel_product, p.unit
+			  %s
 		)
-		SELECT ps.fuel_product, ps.unit,
+		SELECT fuel_product, unit,
 		       count(*)::bigint AS station_count,
-		       COALESCE(o.observation_count, count(*))::bigint AS obs_count,
-		       sum(ps.amount_milli_brl)::bigint AS sum_milli,
-		       min(ps.amount_milli_brl)::bigint AS min_milli,
-		       max(ps.amount_milli_brl)::bigint AS max_milli
-		FROM per_station ps
-		LEFT JOIN obs o ON o.fuel_product = ps.fuel_product AND o.unit = ps.unit
-		GROUP BY ps.fuel_product, ps.unit, o.observation_count
-		ORDER BY ps.fuel_product ASC, ps.unit ASC
-	`, geoClause, geoClause)
+		       max(observation_count)::bigint AS obs_count,
+		       sum(amount_milli_brl)::bigint AS sum_milli,
+		       min(amount_milli_brl)::bigint AS min_milli,
+		       max(amount_milli_brl)::bigint AS max_milli
+		FROM ranked
+		WHERE rn = 1
+		GROUP BY fuel_product, unit
+		ORDER BY fuel_product ASC, unit ASC
+	`, geoClause, fuelClause)
 
-	rows, err := r.Pool.Query(ctx, query, rev, code, fuel)
+	rows, err := r.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return BenchmarkResponse{}, ErrUnavailable
 	}
@@ -821,6 +839,9 @@ func (r *DataReader) Benchmark(ctx context.Context, level, code, fuel, revisionI
 			it.SumMilliBRL = &sumV
 		}
 		resp.Items = append(resp.Items, it)
+	}
+	if rows.Err() != nil {
+		return BenchmarkResponse{}, ErrUnavailable
 	}
 	return resp, nil
 }
@@ -914,6 +935,9 @@ func (r *DataReader) Ranking(ctx context.Context, fuel, state, municipality stri
 			it.State = &v
 		}
 		items = append(items, it)
+	}
+	if rows.Err() != nil {
+		return nil, ErrUnavailable
 	}
 	out["items"] = items
 	return out, nil

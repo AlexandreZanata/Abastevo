@@ -842,6 +842,9 @@ func (s *Store) Usage(ctx context.Context, workspaceID string) (UsageSummary, er
 		pt.Day = d.Time.Format("2006-01-02")
 		daily = append(daily, pt)
 	}
+	if rows.Err() != nil {
+		return UsageSummary{}, ErrUnavailable
+	}
 	return UsageSummary{
 		WorkspaceID:     workspaceID,
 		Plan:            plan.Code,

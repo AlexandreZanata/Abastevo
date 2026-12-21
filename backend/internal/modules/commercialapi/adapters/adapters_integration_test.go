@@ -267,14 +267,19 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 	if err != nil || len(bmSmall.Items) != 1 || bmSmall.Items[0].Readiness != "INSUFFICIENT_SAMPLE" || bmSmall.Items[0].MeanMilliBRL != nil {
 		t.Fatalf("expected INSUFFICIENT_SAMPLE for 4 stations, got %+v err=%v", bmSmall, err)
 	}
-	// Add 5th station -> AVAILABLE with exact integer mean (5800+5900+6000+6100+6200)/5 = 6000.
+	// Add 5th station plus an older observation on station 5 -> AVAILABLE with
+	// 5 distinct stations, 6 total observations and exact integer mean 6000.
 	sid5, _ := newUUIDv4()
 	_, _ = pool.Exec(ctx, `INSERT INTO directory_stations (id, display_name, municipality_code, state, status) VALUES ($1, 'Posto 5', '3550308', 'SP', 'active')`, sid5)
 	pid5, _ := newUUIDv4()
+	pid5Old, _ := newUUIDv4()
 	_, _ = pool.Exec(ctx, `INSERT INTO official_station_prices (id, revision_id, station_id, fuel_product, unit, amount_milli_brl, raw_price_text, collected_on, source_row) VALUES ($1, $2, $3, 'GASOLINE_REGULAR', 'L', 6200, '6,200', '2026-12-09', 5)`, pid5, revID, sid5)
+	_, _ = pool.Exec(ctx, `INSERT INTO official_station_prices (id, revision_id, station_id, fuel_product, unit, amount_milli_brl, raw_price_text, collected_on, source_row) VALUES ($1, $2, $3, 'GASOLINE_REGULAR', 'L', 5100, '5,100', '2026-12-07', 6)`, pid5Old, revID, sid5)
 	bmOK, err := reader.Benchmark(ctx, "state", "SP", "GASOLINE_REGULAR", "")
-	if err != nil || len(bmOK.Items) != 1 || bmOK.Items[0].Readiness != "AVAILABLE" || *bmOK.Items[0].MeanMilliBRL != 6000 {
-		t.Fatalf("expected AVAILABLE mean=6000, got %+v err=%v", bmOK, err)
+	if err != nil || len(bmOK.Items) != 1 || bmOK.Items[0].Readiness != "AVAILABLE" ||
+		bmOK.Items[0].StationCount != 5 || bmOK.Items[0].ObservationCount != 6 ||
+		*bmOK.Items[0].MeanMilliBRL != 6000 {
+		t.Fatalf("expected AVAILABLE stations=5 obs=6 mean=6000, got %+v err=%v", bmOK, err)
 	}
 
 	// WITHDRAWN review blocks serving immediately (BR-API-013).
