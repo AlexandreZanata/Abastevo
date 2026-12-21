@@ -185,6 +185,7 @@ class ProfileContributorsCardTest {
         opened: () -> Unit = {},
         navigate: (String) -> Unit = {},
         session: PortableAuth.Session? = null,
+        headerState: ProfileHeaderUiState = ProfileHeaderUiState(),
     ) {
         val premium = mutableStateOf(false)
         compose.setContent {
@@ -209,6 +210,7 @@ class ProfileContributorsCardTest {
                         onOpenContributors = opened,
                         authViewModel = viewModel { guestAuth(session) },
                         companyModeEntry = viewModel { guestCompanyEntry() },
+                        headerStateOverride = headerState,
                     )
                 }
             }
@@ -234,7 +236,7 @@ class ProfileContributorsCardTest {
         compose.onNodeWithTag("enterprise-context-entry").assertIsNotEnabled()
         text(R.string.premium_vehicle_benefit).performScrollTo().assertIsDisplayed()
         text(R.string.premium_entry_subtitle).assertDoesNotExist()
-        text(R.string.premium_entry_title).performScrollTo().performClick()
+        compose.onNodeWithTag(PROFILE_PREMIUM_ENTRY_TEST_TAG).performScrollTo().performClick()
 
         text(R.string.premium_signed_out_title).performScrollTo().assertIsDisplayed()
         text(R.string.premium_vehicle_benefit_detail).performScrollTo().assertIsDisplayed()
@@ -248,14 +250,29 @@ class ProfileContributorsCardTest {
         compose.runOnIdle { assertEquals(listOf(Routes.AUTH), routes) }
     }
 
-    /** B-BR-DRIVER-PHOTO-05: the photo entries appear only for a signed account. */
+    /** B-BR-DRIVER-PHOTO-05: the photo entry sits on the signed-in square avatar without the legacy connected card. */
     @Test fun signedAccountSeesThePublicProfilePhotoEntryOnProfile() {
-        render(session = PortableAuth.Session("family", signedProfile.accountId, "access", "refresh", 3_600, 86_400))
+        render(
+            session = PortableAuth.Session("family", signedProfile.accountId, "access", "refresh", 3_600, 86_400),
+            headerState = ProfileHeaderUiState(isPremium = false),
+        )
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag(PROFILE_DRIVER_PHOTO_TAG).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag(PROFILE_DRIVER_PHOTO_TAG).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(compose.activity.getString(R.string.drivers_photo_entry_hint)).assertIsDisplayed()
+        compose.onNodeWithTag(PROFILE_DRIVER_PHOTO_TAG).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.profile_signed_in_subtitle)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.profile_premium_explore)).assertIsDisplayed()
+    }
+
+    @Test fun premiumAccountShowsManageSubscriptionBanner() {
+        render(
+            session = PortableAuth.Session("family", signedProfile.accountId, "access", "refresh", 3_600, 86_400),
+            headerState = ProfileHeaderUiState(isPremium = true),
+        )
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag(PROFILE_DRIVER_PHOTO_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(compose.activity.getString(R.string.profile_premium_manage)).assertIsDisplayed()
     }
 
     @Test fun accountDetailsOpenThePublicProfilePhotoButLoginCompletionDoesNot() {

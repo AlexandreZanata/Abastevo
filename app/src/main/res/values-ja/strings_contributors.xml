@@ -2,7 +2,7 @@
 <resources>
     <!-- B-BR-CTB public project contributors -->
     <string name="contributors_entry_title">プロジェクトの貢献者</string>
-    <string name="contributors_entry_subtitle">公開プロフィール、GitHub、役割</string>
+    <string name="contributors_entry_subtitle">プロフィール・役割・GitHub</string>
     <string name="contributors_screen_title">プロジェクトの貢献者</string>
     <string name="contributors_empty_title">まだ貢献者がいません</string>
     <string name="contributors_empty_message">プロジェクトチームに承認されたプロフィールがここに表示されます。</string>
@@ -13,4 +13,11 @@
     <string name="contributors_load_more">さらに読み込む</string>
     <string name="contributors_verified_badge">確認済みGitHub</string>
     <string name="contributors_since">%1$sから</string>
+    <string name="contributors_hero_line1">開発者たち</string>
+    <string name="contributors_hero_line2">Abastevo</string>
+    <string name="contributors_creator_role">プロジェクト作成者・メンテナー</string>
+    <string name="contributors_github_open">GitHubで%1$sを開く</string>
+    <string name="contributors_commits_share">%1$s コミット · %2$s%%</string>
+    <string name="contributors_total_commits">GitHubで合計 %1$s コミット</string>
+    <string name="contributors_stats_role_github">GitHubコントリビューター</string>
 </resources>

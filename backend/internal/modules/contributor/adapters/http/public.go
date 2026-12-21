@@ -27,6 +27,8 @@ type PublicHandler struct {
 func (h PublicHandler) RegisterRoutes(r chi.Router) {
 	r.With(h.cors).Get("/v1/contributors", h.list)
 	r.With(h.cors).Options("/v1/contributors", h.preflight)
+	r.With(h.cors).Get("/v1/contributors/stats", h.stats)
+	r.With(h.cors).Options("/v1/contributors/stats", h.preflight)
 }
 
 func (h PublicHandler) cors(next http.Handler) http.Handler {
@@ -98,6 +100,46 @@ func (h PublicHandler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	writeJSON(w, http.StatusOK, map[string]any{"items": out, "next_cursor": next})
+}
+
+func (h PublicHandler) stats(w http.ResponseWriter, r *http.Request) {
+	view, err := h.Service.PublicGitHubStats(r.Context())
+	if err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
+	items := make([]map[string]any, 0, len(view.Contributors))
+	for _, c := range view.Contributors {
+		entry := map[string]any{
+			"login":        c.Login,
+			"display_name": c.DisplayName,
+			"github_url":   c.GitHubURL,
+			"commits":      c.Commits,
+			"percentage":   c.Percentage,
+		}
+		if c.AvatarURL != "" {
+			entry["avatar_url"] = c.AvatarURL
+		}
+		if c.Type != "" {
+			entry["type"] = c.Type
+		}
+		if c.Additions > 0 {
+			entry["additions"] = c.Additions
+		}
+		if c.Deletions > 0 {
+			entry["deletions"] = c.Deletions
+		}
+		items = append(items, entry)
+	}
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"repo":          view.Repo,
+		"fetched_at":    view.FetchedAt.UTC(),
+		"stale":         view.Stale,
+		"source":        view.Source,
+		"total_commits": view.TotalCommits,
+		"contributors":  items,
+	})
 }
 
 // The public list must not reveal account ids (CTB-10), but keyset paging

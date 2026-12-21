@@ -2,8 +2,11 @@ package com.anpfuel.app.ui.forum
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +16,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -30,6 +36,8 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button as MaterialButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,7 +52,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton as MaterialTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,8 +69,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -79,6 +92,7 @@ import com.anpfuel.app.ui.safety.ContentMenuAction
 import com.anpfuel.app.ui.safety.ContentOverflowMenu
 import com.anpfuel.app.ui.safety.ReportUserDialog
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.app.ui.theme.LocalAnpDarkTheme
 import com.anpfuel.domain.forum.ForumComment
 import com.anpfuel.domain.forum.ForumReaction
 import com.anpfuel.domain.forum.ForumReplySort
@@ -714,71 +728,122 @@ internal fun ForumDetailContent(
                                     }
                                 }
                             } else {
-                                Card(
+                                val composerInteraction = remember { MutableInteractionSource() }
+                                val composerFocused by composerInteraction.collectIsFocusedAsState()
+                                val composerBorderColor = if (composerFocused) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                }
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = AnpContainerDefaults.containerShape(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        if (state.replyingTo != null) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                            ) {
-                                                val authorName = forumCommentAuthor(state.replyingTo.publicAlias).name
-                                                Text(
-                                                    text = stringResource(R.string.forum_replying_to, authorName),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                )
-                                                IconButton(onClick = onCancelReply, modifier = Modifier.size(48.dp)) {
-                                                    Icon(
-                                                        Icons.Default.Close,
-                                                        contentDescription = stringResource(R.string.forum_cancel_reply),
-                                                        modifier = Modifier.size(16.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        OutlinedTextField(
-                                            value = state.composerText,
-                                            onValueChange = onUpdateComposerText,
-                                            placeholder = { Text(stringResource(R.string.forum_comment_composer_hint)) },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            minLines = 2,
-                                            maxLines = 5,
-                                        )
-
+                                    if (state.replyingTo != null) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
+                                            val authorName = forumCommentAuthor(state.replyingTo.publicAlias).name
                                             Text(
-                                                text = stringResource(R.string.forum_comment_char_counter, state.composerText.length),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (state.composerText.length >= 280) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                text = stringResource(R.string.forum_replying_to, authorName),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary,
                                             )
-                                            Button(
-                                                onClick = onSubmitComment,
-                                                enabled = state.composerText.isNotBlank() && !state.isSubmittingComment,
+                                            IconButton(onClick = onCancelReply, modifier = Modifier.size(48.dp)) {
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = stringResource(R.string.forum_cancel_reply),
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(
+                                            width = if (composerFocused) 1.5.dp else 1.dp,
+                                            color = composerBorderColor,
+                                        ),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            BasicTextField(
+                                                value = state.composerText,
+                                                onValueChange = onUpdateComposerText,
+                                                interactionSource = composerInteraction,
+                                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                ),
+                                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                                minLines = 2,
+                                                maxLines = 5,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 52.dp),
+                                                decorationBox = { innerTextField ->
+                                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                                        if (state.composerText.isEmpty()) {
+                                                            Text(
+                                                                text = stringResource(R.string.forum_comment_composer_hint),
+                                                                style = MaterialTheme.typography.bodyLarge,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            )
+                                                        }
+                                                        innerTextField()
+                                                    }
+                                                },
+                                            )
+
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
                                             ) {
-                                                if (state.isSubmittingComment) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(16.dp),
-                                                        strokeWidth = 2.dp,
-                                                    )
-                                                } else {
-                                                    Text(stringResource(R.string.forum_comment_publish))
+                                                Text(
+                                                    text = stringResource(R.string.forum_comment_char_counter, state.composerText.length),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (state.composerText.length >= 280) {
+                                                        MaterialTheme.colorScheme.error
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                )
+                                                val isDark = LocalAnpDarkTheme.current
+                                                MaterialButton(
+                                                    onClick = onSubmitComment,
+                                                    enabled = state.composerText.isNotBlank() && !state.isSubmittingComment,
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = MaterialTheme.colorScheme.primary,
+                                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                        disabledContainerColor = if (isDark) Color(0xFF2B2E30) else Color(0xFFE7E7E7),
+                                                        disabledContentColor = if (isDark) Color(0xFFA0A4A2) else Color(0xFF6B6E6D),
+                                                    ),
+                                                    modifier = Modifier.heightIn(min = 38.dp),
+                                                ) {
+                                                    if (state.isSubmittingComment) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(16.dp),
+                                                            strokeWidth = 2.dp,
+                                                        )
+                                                    } else {
+                                                        Text(
+                                                            text = stringResource(R.string.forum_comment_publish),
+                                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                            ),
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -798,12 +863,28 @@ internal fun ForumDetailContent(
                             }
                         } else if (state.comments.isEmpty()) {
                             item {
-                                Text(
-                                    text = stringResource(R.string.forum_comments_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 24.dp, horizontal = 16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.forum_comments_empty_title),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.forum_comments_empty_subtitle),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
                             }
                         } else {
                             items(state.comments, key = { it.id }) { comment ->
@@ -1107,11 +1188,16 @@ private fun ForumRepliesHeader(
         }
         Spacer(Modifier.weight(1f))
         Box {
-            TextButton(
+            MaterialTextButton(
                 onClick = { menuOpen = true },
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                 modifier = Modifier.semantics { contentDescription = labels.getValue(sort) },
             ) {
-                Text(labels.getValue(sort), color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    text = labels.getValue(sort),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                )
                 Icon(
                     Icons.Filled.ArrowDropDown,
                     contentDescription = null,

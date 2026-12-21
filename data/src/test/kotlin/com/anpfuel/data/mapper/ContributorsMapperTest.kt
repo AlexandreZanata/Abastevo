@@ -85,4 +85,29 @@ class ContributorsMapperTest {
         )
         assertNull(page.items[0].githubLogin)
     }
+
+    @Test fun `stats maps valid payload and drops unsafe avatar host`() {
+        val stats = ContributorsMapper.stats(
+            JSONObject(
+                """{
+                  "repo":"AlexandreZanata/Abastevo",
+                  "fetched_at":"2026-12-21T12:00:00Z",
+                  "stale":false,
+                  "source":"stats",
+                  "total_commits":3277,
+                  "contributors":[
+                    {"login":"alexandrezanata","display_name":"AlexandreZanata","avatar_url":"https://avatars.githubusercontent.com/u/163176324?v=4","github_url":"https://github.com/AlexandreZanata","type":"User","commits":2501,"percentage":76.3},
+                    {"login":"claude","display_name":"claude","avatar_url":"https://evil.example/a.png","github_url":"https://evil.example/claude","type":"User","commits":739,"percentage":22.6}
+                  ]
+                }""",
+            ),
+        )
+        assertEquals("AlexandreZanata/Abastevo", stats.repo)
+        assertEquals(3277, stats.totalCommits)
+        assertEquals(2, stats.contributors.size)
+        assertEquals("https://avatars.githubusercontent.com/u/163176324?v=4", stats.contributors[0].avatarUrl)
+        assertEquals(76.3, stats.contributors[0].percentage)
+        assertNull(stats.contributors[1].avatarUrl)
+        assertEquals("https://github.com/claude", stats.contributors[1].githubUrl)
+    }
 }

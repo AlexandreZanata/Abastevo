@@ -9,9 +9,23 @@
     <string name="detour_volume">Quanto vai abastecer (L)</string>
     <string name="detour_consumption">Consumo do veículo (km/L)</string>
     <string name="detour_distance">Distância extra total (km)</string>
-    <string name="detour_save">Economia estimada de %1$s</string>
-    <string name="detour_loss">O outro posto sai %1$s mais caro</string>
-    <string name="detour_tie">Mesmo custo estimado</string>
-    <string name="detour_cost">Combustível gasto no desvio: %1$s</string>
     <string name="detour_missing">Preencha os cinco campos. Só a distância pode ser zero.</string>
+    <string name="detour_status_positive">Sim, compensa</string>
+    <string name="detour_status_negative">Não compensa</string>
+    <string name="detour_status_neutral">Sem economia</string>
+    <string name="detour_status_incomplete">Informe os dados</string>
+    <string name="detour_net_saving_suffix">de economia</string>
+    <string name="detour_net_loss_suffix">mais caro</string>
+    <string name="detour_net_tie_suffix">de diferença</string>
+    <string name="detour_gross_label">Economia no posto</string>
+    <string name="detour_fuel_cost_label">Custo do desvio</string>
+    <string name="detour_incomplete_hint">Preencha consumo e distância.</string>
+    <string name="detour_basis_short">ANP · %1$s</string>
+    <string name="detour_near_short">Média da cidade</string>
+    <string name="detour_other_short">Outro posto</string>
+    <string name="detour_volume_short">Abastecimento</string>
+    <string name="detour_consumption_short">Consumo</string>
+    <string name="detour_distance_short">Distância extra (ida e volta)</string>
+    <string name="detour_how_it_works">Como funciona o cálculo?</string>
+    <string name="detour_help">Ver explicação do cálculo</string>
 </resources>

@@ -2,7 +2,9 @@ package com.anpfuel.application.usecase.contributor
 
 import com.anpfuel.domain.contributor.ContributorException
 import com.anpfuel.domain.contributor.ContributorPage
+import com.anpfuel.domain.contributor.GitHubContributorsStats
 import com.anpfuel.domain.repository.ContributorsGateway
+import com.anpfuel.domain.repository.GitHubContributorStatsGateway
 
 /**
  * B-BR-CTB public contributors page (CTB-09/10).
@@ -19,4 +21,11 @@ class GetContributorsUseCase(
         }
         return gateway.page(cursor)
     }
+}
+
+/** Public repository GitHub contribution statistics (commits & percentages). */
+class GetGitHubContributorStatsUseCase(
+    private val gateway: GitHubContributorStatsGateway,
+) {
+    suspend operator fun invoke(): GitHubContributorsStats = gateway.stats()
 }

@@ -1095,7 +1095,7 @@
     <string name="premium_status_revoked">Premium widerrufen</string>
     <string name="premium_status_unknown">Premium-Status unbekannt</string>
     <string name="premium_valid_until">Zugang bis %1$s</string>
-    <string name="premium_retained">Ihre Daten bleiben ohne Premium zugänglich.</string>
+    <string name="premium_retained">Ihre Daten bleiben zugänglich.</string>
     <string name="premium_manage">Abo verwalten</string>
     <string name="premium_restore">Kauf wiederherstellen</string>
     <string name="premium_restore_note">Sucht bei Google Play nach Abos dieses Kontos und prüft sie.</string>
@@ -1144,7 +1144,7 @@
     <string name="premium_signed_out_title">Melden Sie sich an, um Premium zu sehen</string>
     <string name="premium_signed_out_message">Premium gehört zu Ihrem Abastevo-Konto, das kostenlos ist. Melden Sie sich an oder erstellen Sie eines, um fortzufahren.</string>
     <string name="premium_loading">Premium-Status wird geprüft…</string>
-    <string name="premium_status_none">Kein Premium-Tarif</string>
+    <string name="premium_status_none">Premium inaktiv</string>
     <string name="premium_status_hold">Premium ausgesetzt</string>
     <string name="premium_status_paused">Premium pausiert</string>
     <string name="action_dismiss">Schließen</string>
@@ -1383,13 +1383,14 @@
     <string name="forum_social_disabled_notice">Kommentare und Diskussionen sind derzeit deaktiviert.</string>
     <string name="forum_comments_disabled">Kommentare für diese Veröffentlichung deaktiviert.</string>
     <string name="forum_comments_title">Kommentare</string>
-    <string name="forum_comments_empty">Noch keine Kommentare. Sei der Erste, der teilnimmt!</string>
+    <string name="forum_comments_empty_title">Noch keine Kommentare</string>
+    <string name="forum_comments_empty_subtitle">Sei der Erste, der teilnimmt!</string>
     <string name="forum_reply_button">Antworten</string>
     <string name="forum_replying_to">Antwort an %1$s</string>
     <string name="forum_cancel_reply">Antwort abbrechen</string>
     <string name="forum_replies_count">Antworten (%1$d)</string>
     <string name="forum_hide_replies">Antworten ausblenden</string>
-    <string name="forum_comment_composer_hint">Schreibe einen Kommentar (bis zu 280 Zeichen)...</string>
+    <string name="forum_comment_composer_hint">Schreibe einen Kommentar…</string>
     <string name="forum_comment_char_counter">%1$d/280</string>
     <string name="forum_comment_publish">Veröffentlichen</string>
     <string name="forum_comment_submitting">Wird gesendet...</string>
@@ -1480,8 +1481,8 @@
     <string name="premium_store_plans_unavailable">Tarife vorübergehend nicht verfügbar</string>
     <string name="premium_store_plans_retry_hint">Versuche es gleich noch einmal, um die Abopreise bei Google Play zu sehen.</string>
     <string name="premium_store_trial_then">1 Monat kostenlos, danach %1$s mit automatischer Verlängerung</string>
-    <string name="premium_store_subscribe">Abonnieren</string>
-    <string name="premium_store_billing_note">Zahlung, Verlängerung und Kündigung laufen über Google Play.</string>
+    <string name="premium_store_subscribe">Premium abonnieren</string>
+    <string name="premium_store_billing_note">Zahlung, Verlängerung und Kündigung über Google Play.</string>
     <string name="premium_plan_title_week">Wochentarif</string>
     <string name="premium_plan_title_month">Monatstarif</string>
     <string name="premium_plan_title_year">Jahrestarif</string>

@@ -9,9 +9,23 @@
     <string name="detour_volume">Объём (л)</string>
     <string name="detour_consumption">Пробег (км/л)</string>
     <string name="detour_distance">Лишний путь (км)</string>
-    <string name="detour_save">Экономия около %1$s</string>
-    <string name="detour_loss">На другой АЗС дороже на %1$s</string>
-    <string name="detour_tie">Одинаковая стоимость</string>
-    <string name="detour_cost">Топливо на крюк: %1$s</string>
     <string name="detour_missing">Заполните пять полей. Ноль допустим лишь для расстояния.</string>
+    <string name="detour_status_positive">Да, выгодно</string>
+    <string name="detour_status_negative">Невыгодно</string>
+    <string name="detour_status_neutral">Без экономии</string>
+    <string name="detour_status_incomplete">Введите данные</string>
+    <string name="detour_net_saving_suffix">экономии</string>
+    <string name="detour_net_loss_suffix">дороже</string>
+    <string name="detour_net_tie_suffix">разницы</string>
+    <string name="detour_gross_label">Экономия на АЗС</string>
+    <string name="detour_fuel_cost_label">Цена объезда</string>
+    <string name="detour_incomplete_hint">Укажите расход и расстояние.</string>
+    <string name="detour_basis_short">ANP · %1$s</string>
+    <string name="detour_near_short">Средняя цена</string>
+    <string name="detour_other_short">Другая АЗС</string>
+    <string name="detour_volume_short">Объём</string>
+    <string name="detour_consumption_short">Расход</string>
+    <string name="detour_distance_short">Лишний путь (туда и обратно)</string>
+    <string name="detour_how_it_works">Как это считается?</string>
+    <string name="detour_help">Показать пояснение расчёта</string>
 </resources>

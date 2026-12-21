@@ -2,7 +2,7 @@
 <resources>
     <!-- B-BR-CTB public project contributors -->
     <string name="contributors_entry_title">项目贡献者</string>
-    <string name="contributors_entry_subtitle">公开资料、GitHub 和角色</string>
+    <string name="contributors_entry_subtitle">资料、角色与 GitHub</string>
     <string name="contributors_screen_title">项目贡献者</string>
     <string name="contributors_empty_title">暂无贡献者</string>
     <string name="contributors_empty_message">经项目团队批准的资料将显示在这里。</string>
@@ -13,4 +13,11 @@
     <string name="contributors_load_more">加载更多</string>
     <string name="contributors_verified_badge">已验证 GitHub</string>
     <string name="contributors_since">自 %1$s 起</string>
+    <string name="contributors_hero_line1">共建者</string>
+    <string name="contributors_hero_line2">Abastevo</string>
+    <string name="contributors_creator_role">项目创建者与维护者</string>
+    <string name="contributors_github_open">在 GitHub 上打开 %1$s</string>
+    <string name="contributors_commits_share">%1$s 次提交 · %2$s%%</string>
+    <string name="contributors_total_commits">GitHub 共 %1$s 次提交</string>
+    <string name="contributors_stats_role_github">GitHub 贡献者</string>
 </resources>

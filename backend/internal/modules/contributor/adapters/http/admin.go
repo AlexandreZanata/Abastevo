@@ -49,6 +49,28 @@ func (h AdminHandler) githubContributors(w http.ResponseWriter, r *http.Request)
 	items := make([]map[string]any, 0, len(view.Logins))
 	for _, item := range view.Logins {
 		entry := map[string]any{"login": item.Login}
+		if item.DisplayName != "" {
+			entry["display_name"] = item.DisplayName
+		}
+		if item.AvatarURL != "" {
+			entry["avatar_url"] = item.AvatarURL
+		}
+		if item.GitHubURL != "" {
+			entry["github_url"] = item.GitHubURL
+		}
+		if item.Type != "" {
+			entry["type"] = item.Type
+		}
+		if item.Commits > 0 {
+			entry["commits"] = item.Commits
+			entry["percentage"] = item.Percentage
+		}
+		if item.Additions > 0 {
+			entry["additions"] = item.Additions
+		}
+		if item.Deletions > 0 {
+			entry["deletions"] = item.Deletions
+		}
 		if item.LinkedAccountID != "" {
 			entry["linked_account_id"] = item.LinkedAccountID
 		}
@@ -59,9 +81,17 @@ func (h AdminHandler) githubContributors(w http.ResponseWriter, r *http.Request)
 		}
 		items = append(items, entry)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"repo": view.Repo, "fetched_at": view.FetchedAt.UTC(), "stale": view.Stale, "contributors": items,
-	})
+	payload := map[string]any{
+		"repo":          view.Repo,
+		"fetched_at":    view.FetchedAt.UTC(),
+		"stale":         view.Stale,
+		"total_commits": view.TotalCommits,
+		"contributors":  items,
+	}
+	if view.Source != "" {
+		payload["source"] = view.Source
+	}
+	writeJSON(w, http.StatusOK, payload)
 }
 
 func (h AdminHandler) listClaims(w http.ResponseWriter, r *http.Request) {

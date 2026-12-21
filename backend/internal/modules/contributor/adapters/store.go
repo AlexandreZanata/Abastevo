@@ -384,16 +384,44 @@ func (s *Store) GetSnapshot(ctx context.Context, repo string) (domain.Snapshot, 
 	if err := json.Unmarshal(row.Logins, &logins); err != nil {
 		return domain.Snapshot{}, false, domain.ErrUnavailable
 	}
-	return domain.Snapshot{Repo: row.Repo, Logins: logins, ETag: row.Etag.String, FetchedAt: row.FetchedAt.Time}, true, nil
+	var stats []domain.GitHubContributorStat
+	if len(row.Stats) > 0 {
+		if err := json.Unmarshal(row.Stats, &stats); err != nil {
+			return domain.Snapshot{}, false, domain.ErrUnavailable
+		}
+	}
+	stats, total := domain.ComputeContributorStats(stats)
+	return domain.Snapshot{
+		Repo:         row.Repo,
+		Logins:       logins,
+		Stats:        stats,
+		TotalCommits: total,
+		StatsSource:  row.StatsSource,
+		ETag:         row.Etag.String,
+		FetchedAt:    row.FetchedAt.Time,
+	}, true, nil
 }
 
 func (s *Store) SaveSnapshot(ctx context.Context, snap domain.Snapshot) error {
-	raw, err := json.Marshal(snap.Logins)
+	loginsRaw, err := json.Marshal(snap.Logins)
+	if err != nil {
+		return domain.ErrUnavailable
+	}
+	stats := snap.Stats
+	if stats == nil {
+		stats = []domain.GitHubContributorStat{}
+	}
+	statsRaw, err := json.Marshal(stats)
 	if err != nil {
 		return domain.ErrUnavailable
 	}
 	_, err = qcon.New(s.Pool).UpsertSnapshot(ctx, qcon.UpsertSnapshotParams{
-		Repo: snap.Repo, Logins: raw, Etag: text(snap.ETag), FetchedAt: stamp(snap.FetchedAt),
+		Repo:        snap.Repo,
+		Logins:      loginsRaw,
+		Stats:       statsRaw,
+		StatsSource: snap.StatsSource,
+		Etag:        text(snap.ETag),
+		FetchedAt:   stamp(snap.FetchedAt),
 	})
 	if err != nil {
 		return domain.ErrUnavailable

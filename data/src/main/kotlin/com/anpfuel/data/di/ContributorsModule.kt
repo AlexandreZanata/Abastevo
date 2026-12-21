@@ -6,6 +6,7 @@ import com.anpfuel.data.remote.contributor.ContributorSelfHttpClient
 import com.anpfuel.data.remote.contributor.ContributorsHttpClient
 import com.anpfuel.domain.repository.ContributorSelfGateway
 import com.anpfuel.domain.repository.ContributorsGateway
+import com.anpfuel.domain.repository.GitHubContributorStatsGateway
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -28,6 +29,10 @@ object ContributorsModule {
     @Provides
     @Singleton
     fun provideContributorsGateway(client: ContributorsHttpClient): ContributorsGateway = client
+
+    @Provides
+    @Singleton
+    fun provideGitHubContributorStatsGateway(client: ContributorsHttpClient): GitHubContributorStatsGateway = client
 
     @Provides
     @Singleton

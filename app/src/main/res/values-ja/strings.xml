@@ -1095,7 +1095,7 @@
     <string name="premium_status_revoked">Premium失効</string>
     <string name="premium_status_unknown">Premium状態不明</string>
     <string name="premium_valid_until">%1$s まで利用可能</string>
-    <string name="premium_retained">Premiumがなくてもデータは利用できます。</string>
+    <string name="premium_retained">データは引き続き利用できます。</string>
     <string name="premium_manage">サブスクリプションを管理</string>
     <string name="premium_restore">購入を復元</string>
     <string name="premium_restore_note">このアカウントのGoogle Playのサブスクリプションを探して確認します。</string>
@@ -1144,7 +1144,7 @@
     <string name="premium_signed_out_title">Premium を表示するにはサインインしてください</string>
     <string name="premium_signed_out_message">Premium は無料の Abastevo アカウントに紐づきます。続けるには、サインインするかアカウントを作成してください。</string>
     <string name="premium_loading">Premium のステータスを確認しています…</string>
-    <string name="premium_status_none">Premium プランなし</string>
+    <string name="premium_status_none">Premium 未加入</string>
     <string name="premium_status_hold">Premium 保留中</string>
     <string name="premium_status_paused">Premium 一時停止中</string>
     <string name="action_dismiss">閉じる</string>
@@ -1383,13 +1383,14 @@
     <string name="forum_social_disabled_notice">現在、コメントとディスカッションは無効になっています。</string>
     <string name="forum_comments_disabled">この投稿へのコメントは無効になっています。</string>
     <string name="forum_comments_title">コメント</string>
-    <string name="forum_comments_empty">コメントはまだありません。最初に参加しましょう！</string>
+    <string name="forum_comments_empty_title">コメントはまだありません</string>
+    <string name="forum_comments_empty_subtitle">最初に参加しましょう！</string>
     <string name="forum_reply_button">返信</string>
     <string name="forum_replying_to">%1$s への返信</string>
     <string name="forum_cancel_reply">返信をキャンセル</string>
     <string name="forum_replies_count">返信 (%1$d)</string>
     <string name="forum_hide_replies">返信を非表示</string>
-    <string name="forum_comment_composer_hint">コメントを入力（最大280文字）...</string>
+    <string name="forum_comment_composer_hint">コメントを入力…</string>
     <string name="forum_comment_char_counter">%1$d/280</string>
     <string name="forum_comment_publish">投稿</string>
     <string name="forum_comment_submitting">送信中...</string>
@@ -1479,8 +1480,8 @@
     <string name="premium_store_plans_unavailable">プランを一時的に利用できません</string>
     <string name="premium_store_plans_retry_hint">しばらくしてから再試行し、Google Play の定期購入料金をご確認ください。</string>
     <string name="premium_store_trial_then">1か月無料。その後は%1$sで自動更新</string>
-    <string name="premium_store_subscribe">登録する</string>
-    <string name="premium_store_billing_note">支払い、更新、解約はGoogle Playで行われます。</string>
+    <string name="premium_store_subscribe">Premium に登録</string>
+    <string name="premium_store_billing_note">支払い・更新・解約はGoogle Playで行われます。</string>
     <string name="premium_plan_title_week">週間プラン</string>
     <string name="premium_plan_title_month">月間プラン</string>
     <string name="premium_plan_title_year">年間プラン</string>

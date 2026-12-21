@@ -13,9 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -187,7 +187,6 @@ internal fun PremiumContent(
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                     PremiumPurchaseProgress(state.purchasePhase)
-                    PremiumSectionTitle(stringResource(R.string.premium_status_section_title))
                     PremiumStatusCard(status = state.status)
                     state.notice?.let { notice ->
                         PremiumNoticeCard(
@@ -285,7 +284,7 @@ private fun PremiumActionsCard(
     onRestoreUnavailable: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = PremiumColors.current()
+    val iconTint = MaterialTheme.colorScheme.onSurfaceVariant
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -299,23 +298,22 @@ private fun PremiumActionsCard(
                 title = stringResource(R.string.premium_refresh_status),
                 onClick = onRefresh,
                 enabled = !state.loading,
-                iconTint = palette.accent,
+                iconTint = iconTint,
             )
             HorizontalDivider()
             ProfileActionRow(
-                icon = Icons.Default.CreditCard,
+                icon = Icons.Outlined.CreditCard,
                 title = stringResource(R.string.premium_manage),
                 onClick = onManageSubscription,
-                iconTint = palette.accent,
+                iconTint = iconTint,
             )
             HorizontalDivider()
             ProfileActionRow(
                 icon = Icons.Default.Restore,
                 title = stringResource(R.string.premium_restore),
-                subtitle = stringResource(R.string.premium_restore_note),
                 onClick = if (state.canRestore) onRestore else onRestoreUnavailable,
                 enabled = !state.purchaseBusy,
-                iconTint = palette.accent,
+                iconTint = iconTint,
             )
         }
     }
@@ -341,13 +339,8 @@ private val previewOffer = StoreOffer(
 
 private val previewPlans = listOf(
     StorePlan(
-        "abastevo_premium", "monthly", "preview-monthly", "R$ 10,00",
+        "abastevo_premium", "monthly", "preview-monthly", "R$ 9,90",
         StoreBillingPeriod(StoreBillingPeriod.PeriodUnit.MONTH, 1),
-        hasOneMonthFreeTrial = true,
-    ),
-    StorePlan(
-        "abastevo_premium", "yearly", "preview-yearly", "R$ 100,00",
-        StoreBillingPeriod(StoreBillingPeriod.PeriodUnit.YEAR, 1),
     ),
 )
 

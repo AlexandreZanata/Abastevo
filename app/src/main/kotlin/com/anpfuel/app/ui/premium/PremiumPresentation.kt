@@ -131,3 +131,13 @@ fun premiumPlanPrice(period: StoreBillingPeriod?): PremiumPlanLabel = when {
     period.unit == StoreBillingPeriod.PeriodUnit.MONTH -> PremiumPlanLabel(R.string.premium_plan_price_every_months, period.count)
     else -> PremiumPlanLabel(R.string.premium_plan_price_other)
 }
+
+/** Compact billing suffix shown beside the large hero price (e.g. "/mês", "/mo"). */
+fun premiumPlanPriceSuffix(period: StoreBillingPeriod?): PremiumPlanLabel = when {
+    period == null -> PremiumPlanLabel(R.string.premium_plan_price_suffix_other)
+    period.count == 1 && period.unit == StoreBillingPeriod.PeriodUnit.WEEK -> PremiumPlanLabel(R.string.premium_plan_price_suffix_week)
+    period.count == 1 && period.unit == StoreBillingPeriod.PeriodUnit.MONTH -> PremiumPlanLabel(R.string.premium_plan_price_suffix_month)
+    period.count == 1 && period.unit == StoreBillingPeriod.PeriodUnit.YEAR -> PremiumPlanLabel(R.string.premium_plan_price_suffix_year)
+    period.unit == StoreBillingPeriod.PeriodUnit.MONTH -> PremiumPlanLabel(R.string.premium_plan_price_suffix_months, period.count)
+    else -> PremiumPlanLabel(R.string.premium_plan_price_suffix_other)
+}

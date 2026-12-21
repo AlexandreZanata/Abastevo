@@ -55,7 +55,7 @@ class CommunityFeedScreenTest {
         render(CommunityFeedUiState(city = city, fuel = FuelProduct.ETHANOL, loading = false, items = listOf(item)), navigate = { route = it })
         compose.onNodeWithText("Sorriso, MT").assertIsDisplayed()
         capture("community-feed-light.png")
-        compose.onNodeWithText("R$", substring = true).performScrollTo().assertIsDisplayed()
+        scrollFeedTo(hasText("R$", substring = true)).assertIsDisplayed()
         compose.onNodeWithText("3,981", substring = true).assertExists()
         compose.onNodeWithText("Synthetic station").performClick()
         assertEquals(Routes.stationPage(item.stationId, FuelProduct.ETHANOL), route)
@@ -69,7 +69,7 @@ class CommunityFeedScreenTest {
     @Test fun staleSnapshotShowsAgeHintAndStandardPriceLabel() {
         render(CommunityFeedUiState(city = city, fuel = FuelProduct.ETHANOL, loading = false, stale = true, items = listOf(item)))
         compose.onNodeWithText(context.getString(R.string.feed_standard_prices)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.feed_cached_hint)).performScrollTo().assertIsDisplayed()
+        scrollFeedTo(hasText(context.getString(R.string.feed_cached_hint))).assertIsDisplayed()
         compose.onNodeWithText("Synthetic station").performScrollTo().assertIsDisplayed()
         capture("opt-community-stale.png")
     }

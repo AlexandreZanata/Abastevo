@@ -26,6 +26,27 @@ data class ContributorPage(
     val nextCursor: String,
 )
 
+data class GitHubContributorStat(
+    val login: String,
+    val displayName: String,
+    val avatarUrl: String?,
+    val githubUrl: String,
+    val type: String?,
+    val commits: Int,
+    val additions: Int,
+    val deletions: Int,
+    val percentage: Double,
+)
+
+data class GitHubContributorsStats(
+    val repo: String,
+    val fetchedAt: String,
+    val stale: Boolean,
+    val source: String,
+    val totalCommits: Int,
+    val contributors: List<GitHubContributorStat>,
+)
+
 sealed class ContributorException(message: String) : Exception(message) {
     class Invalid(code: String) : ContributorException(code)
     class Denied(code: String) : ContributorException(code)

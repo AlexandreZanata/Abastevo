@@ -137,15 +137,19 @@ WHERE state = 'PENDING' AND expires_at > @now
 ORDER BY created_at DESC, id DESC;
 
 -- name: GetSnapshot :one
-SELECT repo, logins, etag, fetched_at
+SELECT repo, logins, stats, stats_source, etag, fetched_at
 FROM github_contributor_snapshots WHERE repo = @repo;
 
 -- name: UpsertSnapshot :one
-INSERT INTO github_contributor_snapshots (repo, logins, etag, fetched_at)
-VALUES (@repo, @logins::jsonb, @etag, @fetched_at)
+INSERT INTO github_contributor_snapshots (repo, logins, stats, stats_source, etag, fetched_at)
+VALUES (@repo, @logins::jsonb, @stats::jsonb, @stats_source, @etag, @fetched_at)
 ON CONFLICT (repo) DO UPDATE
-SET logins = EXCLUDED.logins, etag = EXCLUDED.etag, fetched_at = EXCLUDED.fetched_at
-RETURNING repo, logins, etag, fetched_at;
+SET logins = EXCLUDED.logins,
+    stats = EXCLUDED.stats,
+    stats_source = EXCLUDED.stats_source,
+    etag = EXCLUDED.etag,
+    fetched_at = EXCLUDED.fetched_at
+RETURNING repo, logins, stats, stats_source, etag, fetched_at;
 
 -- name: PublicContributors :many
 SELECT p.account_id, p.display_name,

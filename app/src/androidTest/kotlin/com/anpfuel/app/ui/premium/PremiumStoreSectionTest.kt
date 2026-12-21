@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -132,7 +133,9 @@ class PremiumStoreSectionTest {
         startTrial.assertDoesNotExist()
         heading.assertDoesNotExist()
         terms.assertDoesNotExist()
-        compose.onNodeWithText(price).performScrollTo().assertIsDisplayed()
+        val compactMonthlyPrice = "${plan.formattedPrice} ${resources.getString(R.string.premium_plan_price_suffix_month)}"
+        compose.onNodeWithText(compactMonthlyPrice).performScrollTo().assertIsDisplayed()
+            .assertContentDescriptionEquals(price)
         subscribe.performScrollTo().assertIsDisplayed()
         compose.runOnIdle { state.value = initial.copy(storePending = true) }
         subscribe.assertDoesNotExist()
@@ -176,8 +179,10 @@ class PremiumStoreSectionTest {
         compose.onNodeWithText(resources.getString(R.string.premium_trial_renewal, monthlyPrice)).performScrollTo().assertIsDisplayed()
         trial.performScrollTo().performClick()
         compose.runOnIdle { assertEquals(monthly, selected) }
-        compose.onNodeWithText(resources.getString(R.string.premium_plan_price_year, yearly.formattedPrice))
-            .performScrollTo().assertIsDisplayed()
+        val compactYearlyPrice = "${yearly.formattedPrice} ${resources.getString(R.string.premium_plan_price_suffix_year)}"
+        val yearlyPrice = resources.getString(R.string.premium_plan_price_year, yearly.formattedPrice)
+        compose.onNodeWithText(compactYearlyPrice).performScrollTo().assertIsDisplayed()
+            .assertContentDescriptionEquals(yearlyPrice)
         base.performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(yearly, selected)

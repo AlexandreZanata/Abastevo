@@ -1,12 +1,14 @@
 package com.anpfuel.app.ui.contributors
 
 import com.anpfuel.application.usecase.contributor.GetContributorsUseCase
+import com.anpfuel.application.usecase.contributor.GetGitHubContributorStatsUseCase
 import com.anpfuel.domain.contributor.Contributor
 import com.anpfuel.domain.contributor.ContributorException
 import com.anpfuel.domain.contributor.ContributorPage
+import com.anpfuel.domain.contributor.GitHubContributorStat
+import com.anpfuel.domain.contributor.GitHubContributorsStats
 import io.mockk.coEvery
 import io.mockk.mockk
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -26,23 +28,50 @@ import org.junit.jupiter.api.Test
 class ContributorsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val useCase = mockk<GetContributorsUseCase>()
+    private val statsUseCase = mockk<GetGitHubContributorStatsUseCase>()
     private val ana = Contributor("Ana", emptyList(), "octocat", "2026-03", listOf("Suporte"))
     private val bia = Contributor("Bia", emptyList(), null, "", emptyList())
+    private val sampleStats = GitHubContributorsStats(
+        repo = "AlexandreZanata/Abastevo",
+        fetchedAt = "2026-12-21T12:00:00Z",
+        stale = false,
+        source = "stats",
+        totalCommits = 3277,
+        contributors = listOf(
+            GitHubContributorStat("alexandrezanata", "AlexandreZanata", null, "https://github.com/AlexandreZanata", "User", 2501, 0, 0, 76.3),
+        ),
+    )
 
-    @BeforeEach fun setup() { Dispatchers.setMain(dispatcher) }
+    @BeforeEach fun setup() {
+        Dispatchers.setMain(dispatcher)
+        coEvery { statsUseCase() } throws ContributorException.Unavailable("stats.unavailable")
+    }
     @AfterEach fun teardown() { Dispatchers.resetMain() }
 
-    private fun model() = ContributorsViewModel(useCase)
+    private fun model() = ContributorsViewModel(useCase, statsUseCase)
 
-    @Test fun `first page renders items`() = runTest(dispatcher) {
+    @Test fun `first page renders items and stats`() = runTest(dispatcher) {
         coEvery { useCase(null) } returns ContributorPage(listOf(ana), "")
+        coEvery { statsUseCase() } returns sampleStats
         val vm = model()
         vm.refresh()
         advanceUntilIdle()
         assertEquals(listOf(ana), vm.uiState.value.items)
+        assertEquals(sampleStats, vm.uiState.value.stats)
         assertFalse(vm.uiState.value.loading)
         assertNull(vm.uiState.value.notice)
         assertFalse(vm.uiState.value.hasMore)
+    }
+
+    @Test fun `stats remain available even if profiles endpoint fails`() = runTest(dispatcher) {
+        coEvery { useCase(null) } throws ContributorException.Offline("contributors.offline")
+        coEvery { statsUseCase() } returns sampleStats
+        val vm = model()
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(sampleStats, vm.uiState.value.stats)
+        assertNull(vm.uiState.value.notice)
+        assertFalse(vm.uiState.value.loading)
     }
 
     @Test fun `empty page renders the empty state`() = runTest(dispatcher) {

@@ -50,6 +50,12 @@ type GitHub interface {
 	Gist(context.Context, string) (domain.Gist, error)
 }
 
+// GitHubStats is an optional extension of GitHub providing commit counts and
+// percentages for the repository contributors graph.
+type GitHubStats interface {
+	ContributorStats(context.Context) ([]domain.GitHubContributorStat, string, string, error)
+}
+
 type Grants interface {
 	LockEligibleAccount(context.Context, pgx.Tx, string) (entdomain.Grant, error)
 	ActiveTx(context.Context, pgx.Tx, string, time.Time) ([]entdomain.Grant, error)

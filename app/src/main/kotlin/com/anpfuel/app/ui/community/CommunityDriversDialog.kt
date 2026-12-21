@@ -297,8 +297,8 @@ private fun PublicDriver(driver: DriverProfile, viewModel: CommunityDriversViewM
 
 @Composable
 private fun Avatar(driver: DriverProfile, thumbnail: Boolean, viewModel: CommunityDriversViewModel) {
-    var bitmap by remember(driver, thumbnail) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(driver, thumbnail) {
+    var bitmap by remember(driver.alias, driver.hasPhoto, thumbnail) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(driver.alias, driver.hasPhoto, thumbnail) {
         if (driver.hasPhoto) bitmap = try {
             viewModel.image(driver, thumbnail)
         } catch (cancelled: CancellationException) {

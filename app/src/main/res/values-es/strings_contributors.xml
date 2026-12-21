@@ -2,7 +2,7 @@
 <resources>
     <!-- B-BR-CTB public project contributors -->
     <string name="contributors_entry_title">Contribuidores del proyecto</string>
-    <string name="contributors_entry_subtitle">Perfiles públicos, GitHub y roles</string>
+    <string name="contributors_entry_subtitle">Perfiles, funciones y GitHub</string>
     <string name="contributors_screen_title">Contribuidores del proyecto</string>
     <string name="contributors_empty_title">Aún no hay contribuidores</string>
     <string name="contributors_empty_message">Los perfiles aprobados por el equipo aparecen aquí.</string>
@@ -13,4 +13,11 @@
     <string name="contributors_load_more">Cargar más</string>
     <string name="contributors_verified_badge">GitHub verificado</string>
     <string name="contributors_since">Desde %1$s</string>
+    <string name="contributors_hero_line1">Quién hace</string>
+    <string name="contributors_hero_line2">Abastevo</string>
+    <string name="contributors_creator_role">Creador y mantenedor del proyecto</string>
+    <string name="contributors_github_open">Abrir %1$s en GitHub</string>
+    <string name="contributors_commits_share">%1$s commits · %2$s%%</string>
+    <string name="contributors_total_commits">%1$s commits en GitHub</string>
+    <string name="contributors_stats_role_github">Colaborador en GitHub</string>
 </resources>

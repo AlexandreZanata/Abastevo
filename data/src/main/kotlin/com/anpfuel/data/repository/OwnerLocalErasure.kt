@@ -3,6 +3,7 @@ package com.anpfuel.data.repository
 import com.anpfuel.application.port.ContributionScopeProvider
 import com.anpfuel.application.portable.PhotoCache
 import com.anpfuel.data.local.dao.PhotoUploadSessionDao
+import com.anpfuel.data.local.media.DriverPhotoLocalErasure
 import com.anpfuel.domain.repository.ContributionOutboxRepository
 import javax.inject.Inject
 
@@ -25,6 +26,7 @@ class OwnerLocalErasure @Inject constructor(
     private val photoCache: PhotoCache,
     private val scopeProvider: ContributionScopeProvider,
     private val quality:com.anpfuel.application.port.QualityReportLocalErasure=com.anpfuel.application.port.QualityReportLocalErasure {true},
+    private val driverPhotoErasure: DriverPhotoLocalErasure = DriverPhotoLocalErasure {},
 ) {
     data class Report(val outboxPurged: Int, val sessionsPurged: Int, val cacheDeleted: Int,val qualityErased:Boolean=true)
 
@@ -42,6 +44,7 @@ class OwnerLocalErasure @Inject constructor(
     suspend fun purgeScope(ownerScope: String): Report {
         if (ownerScope.isBlank()) return Report(0, 0, 0,qualityErased=false)
         val qualityErased=try {quality.eraseOwner(ownerScope)}catch(_:Exception){false}
+        runCatching { driverPhotoErasure.clear() }
         val outboxPurged = try {
             outbox.purgeOwned(ownerScope)
         } catch (_: Exception) {

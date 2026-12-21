@@ -6,6 +6,8 @@ import androidx.compose.material.icons.outlined.CloudOff
 import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -26,14 +28,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -318,76 +331,157 @@ private fun FeedPriceCard(item: CommunityFeedItem, darkTheme: Boolean, onOpen: (
     }
 }
 
+private val CommunityHeroBgStart = Color(0xFF06100D)
+private val CommunityHeroBgMid = Color(0xFF071A13)
+private val CommunityHeroBgEnd = Color(0xFF022A19)
+private val CommunityHeroBorder = Color(0xFF1A382A)
+private val CommunityHeroAccent = Color(0xFF51F898)
+private val CommunityHeroOnAccent = Color(0xFF071A10)
+private val CommunityHeroSubtitle = Color(0xFFC7D1CC)
+private val CommunityHeroContour = CommunityHeroAccent.copy(alpha = 0.09f)
+private val CommunityHeroTrail = CommunityHeroAccent.copy(alpha = 0.65f)
+
+private fun Modifier.communityHeroBackground(): Modifier = drawWithCache {
+    val w = size.width
+    val h = size.height
+    val gradient = Brush.linearGradient(
+        0.0f to CommunityHeroBgStart,
+        0.48f to CommunityHeroBgMid,
+        1.0f to CommunityHeroBgEnd,
+        start = Offset(0f, h * 0.85f),
+        end = Offset(w, 0f),
+    )
+    val contours = listOf(
+        Path().apply {
+            moveTo(w * 0.56f, -h * 0.04f)
+            cubicTo(w * 0.58f, h * 0.24f, w * 0.72f, h * 0.36f, w * 0.84f, h * 0.44f)
+            cubicTo(w * 0.94f, h * 0.51f, w * 1.00f, h * 0.53f, w * 1.06f, h * 0.50f)
+        },
+        Path().apply {
+            moveTo(w * 0.65f, -h * 0.04f)
+            cubicTo(w * 0.66f, h * 0.19f, w * 0.78f, h * 0.29f, w * 0.89f, h * 0.36f)
+            cubicTo(w * 0.96f, h * 0.41f, w * 1.01f, h * 0.43f, w * 1.06f, h * 0.41f)
+        },
+        Path().apply {
+            moveTo(w * 0.75f, -h * 0.04f)
+            cubicTo(w * 0.76f, h * 0.14f, w * 0.86f, h * 0.23f, w * 0.94f, h * 0.29f)
+            cubicTo(w * 0.99f, h * 0.32f, w * 1.03f, h * 0.33f, w * 1.06f, h * 0.32f)
+        },
+        Path().apply {
+            moveTo(w * 0.86f, -h * 0.04f)
+            cubicTo(w * 0.87f, h * 0.09f, w * 0.95f, h * 0.16f, w * 1.06f, h * 0.21f)
+        },
+    )
+    val routeTrail = Path().apply {
+        moveTo(w * 0.66f, h * 0.62f)
+        cubicTo(w * 0.56f, h * 0.63f, w * 0.51f, h * 0.56f, w * 0.55f, h * 0.49f)
+        cubicTo(w * 0.57f, h * 0.45f, w * 0.61f, h * 0.44f, w * 0.65f, h * 0.44f)
+    }
+    val contourStroke = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+    val trailStroke = Stroke(
+        width = 1.75.dp.toPx(),
+        cap = StrokeCap.Round,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())),
+    )
+    onDrawBehind {
+        drawRect(gradient)
+        contours.forEach { path ->
+            drawPath(path = path, color = CommunityHeroContour, style = contourStroke)
+        }
+        drawPath(path = routeTrail, color = CommunityHeroTrail, style = trailStroke)
+    }
+}
+
 /**
- * Main action of Comunidade: share a price. The screen's brand hero, on the
- * chrome hero fill with white text and a light action, like the Explorar
- * tank-cost card.
+ * Main action of Comunidade: share a price. Deep emerald hero card matching the
+ * Explorar savings and Premium hero cards, with a 3D fuel pump illustration and
+ * a full-width mint primary action.
  */
 @Composable
 fun ContributePriceCard(
     onContribute: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val chrome = LocalAbastevoChromeColors.current
     Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = chrome.hero, contentColor = chrome.content),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, CommunityHeroBorder),
+        colors = CardDefaults.cardColors(
+            containerColor = CommunityHeroBgStart,
+            contentColor = Color.White,
+        ),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(AbastevoSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.lg),
+                .communityHeroBackground()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.community_card_contribute_label)
-                            .uppercase(LocalConfiguration.current.locales[0]),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = chrome.contentMuted,
-                    )
-                    Text(
-                        text = stringResource(R.string.feed_contribute_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        text = stringResource(R.string.feed_contribute_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = chrome.contentMuted,
-                    )
-                }
-                Surface(
-                    shape = CircleShape,
-                    color = chrome.control,
-                    contentColor = chrome.content,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Sell, contentDescription = null, modifier = Modifier.size(24.dp))
+                    Column(modifier = Modifier.semantics { heading() }) {
+                        Text(
+                            text = stringResource(R.string.community_hero_title_line1),
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = 24.sp,
+                                lineHeight = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            ),
+                            color = Color.White,
+                        )
+                        Text(
+                            text = stringResource(R.string.community_hero_title_accent),
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = 24.sp,
+                                lineHeight = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            ),
+                            color = CommunityHeroAccent,
+                        )
                     }
+                    Text(
+                        text = stringResource(R.string.community_hero_subtitle),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.sp,
+                        ),
+                        color = CommunityHeroSubtitle,
+                    )
                 }
+                Image(
+                    painter = painterResource(R.drawable.ic_community_fuel_pump_3d),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(110.dp),
+                )
             }
             Button(
                 onClick = onContribute,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = chrome.selected,
-                    contentColor = chrome.onSelected,
+                    containerColor = CommunityHeroAccent,
+                    contentColor = CommunityHeroOnAccent,
                 ),
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.community_action_contribute))
+                Text(
+                    text = stringResource(R.string.community_hero_cta),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
             }
         }
     }
