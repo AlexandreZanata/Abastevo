@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 
 SITE = "https://abastevo.com.br"
+PORTAL_SITE = "https://developers.abastevo.com.br"
 VERSION = "2026-09-30.endive"
 EVENTS = [
     "checkout.session.completed",
@@ -136,11 +137,12 @@ def provision(root: Path, mode: str, account_id: str, webhook: bool) -> None:
 
     ensure("portal", "billing_portal/configurations", {
         "business_profile[headline]": "Gerencie sua assinatura da Abastevo API",
+        "login_page[enabled]": "true",
         "features[subscription_cancel][enabled]": "true",
         "features[subscription_cancel][mode]": "at_period_end",
         "features[payment_method_update][enabled]": "true",
         "features[invoice_history][enabled]": "true",
-        "default_return_url": f"{SITE}/developers/console/",
+        "default_return_url": f"{PORTAL_SITE}/developers/console/",
     })
 
     if webhook:
