@@ -1383,13 +1383,14 @@
     <string name="forum_social_disabled_notice">Kommentare und Diskussionen sind derzeit deaktiviert.</string>
     <string name="forum_comments_disabled">Kommentare für diese Veröffentlichung deaktiviert.</string>
     <string name="forum_comments_title">Kommentare</string>
-    <string name="forum_comments_empty">Noch keine Kommentare. Sei der Erste, der teilnimmt!</string>
+    <string name="forum_comments_empty_title">Noch keine Kommentare</string>
+    <string name="forum_comments_empty_subtitle">Sei der Erste, der teilnimmt!</string>
     <string name="forum_reply_button">Antworten</string>
     <string name="forum_replying_to">Antwort an %1$s</string>
     <string name="forum_cancel_reply">Antwort abbrechen</string>
     <string name="forum_replies_count">Antworten (%1$d)</string>
     <string name="forum_hide_replies">Antworten ausblenden</string>
-    <string name="forum_comment_composer_hint">Schreibe einen Kommentar (bis zu 280 Zeichen)...</string>
+    <string name="forum_comment_composer_hint">Schreibe einen Kommentar…</string>
     <string name="forum_comment_char_counter">%1$d/280</string>
     <string name="forum_comment_publish">Veröffentlichen</string>
     <string name="forum_comment_submitting">Wird gesendet...</string>

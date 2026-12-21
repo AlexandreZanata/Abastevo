@@ -1383,13 +1383,14 @@
     <string name="forum_social_disabled_notice">Комментарии и обсуждения в настоящее время отключены.</string>
     <string name="forum_comments_disabled">Комментарии к этой публикации отключены.</string>
     <string name="forum_comments_title">Комментарии</string>
-    <string name="forum_comments_empty">Комментариев пока нет. Будьте первым!</string>
+    <string name="forum_comments_empty_title">Комментариев пока нет</string>
+    <string name="forum_comments_empty_subtitle">Будьте первым!</string>
     <string name="forum_reply_button">Ответить</string>
     <string name="forum_replying_to">Ответ для %1$s</string>
     <string name="forum_cancel_reply">Отменить ответ</string>
     <string name="forum_replies_count">Ответы (%1$d)</string>
     <string name="forum_hide_replies">Скрыть ответы</string>
-    <string name="forum_comment_composer_hint">Напишите комментарий (до 280 символов)...</string>
+    <string name="forum_comment_composer_hint">Напишите комментарий…</string>
     <string name="forum_comment_char_counter">%1$d/280</string>
     <string name="forum_comment_publish">Опубликовать</string>
     <string name="forum_comment_submitting">Отправка...</string>

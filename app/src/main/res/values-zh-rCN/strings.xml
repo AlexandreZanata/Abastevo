@@ -1383,13 +1383,14 @@
     <string name="forum_social_disabled_notice">评论和社交讨论功能当前已关闭。</string>
     <string name="forum_comments_disabled">此文章已禁用评论。</string>
     <string name="forum_comments_title">评论</string>
-    <string name="forum_comments_empty">暂无评论，快来抢沙发吧！</string>
+    <string name="forum_comments_empty_title">暂无评论</string>
+    <string name="forum_comments_empty_subtitle">快来抢沙发吧！</string>
     <string name="forum_reply_button">回复</string>
     <string name="forum_replying_to">回复 %1$s</string>
     <string name="forum_cancel_reply">取消回复</string>
     <string name="forum_replies_count">回复 (%1$d)</string>
     <string name="forum_hide_replies">收起回复</string>
-    <string name="forum_comment_composer_hint">撰写评论（最多280字）...</string>
+    <string name="forum_comment_composer_hint">撰写评论…</string>
     <string name="forum_comment_char_counter">%1$d/280</string>
     <string name="forum_comment_publish">发布</string>
     <string name="forum_comment_submitting">发送中...</string>

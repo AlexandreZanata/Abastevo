@@ -1396,13 +1396,14 @@
     <string name="forum_social_disabled_notice">Comentários e discussões sociais estão desativados no momento.</string>
     <string name="forum_comments_disabled">Comentários desativados para esta publicação.</string>
     <string name="forum_comments_title">Comentários</string>
-    <string name="forum_comments_empty">Nenhum comentário ainda. Seja o primeiro a participar!</string>
+    <string name="forum_comments_empty_title">Nenhum comentário ainda</string>
+    <string name="forum_comments_empty_subtitle">Seja o primeiro a participar!</string>
     <string name="forum_reply_button">Responder</string>
     <string name="forum_replying_to">Respondendo a %1$s</string>
     <string name="forum_cancel_reply">Cancelar resposta</string>
     <string name="forum_replies_count">Respostas (%1$d)</string>
     <string name="forum_hide_replies">Ocultar respostas</string>
-    <string name="forum_comment_composer_hint">Escreva um comentário (até 280 caracteres)...</string>
+    <string name="forum_comment_composer_hint">Escreva um comentário…</string>
     <string name="forum_comment_char_counter">%1$d/280</string>
     <string name="forum_comment_publish">Publicar</string>
     <string name="forum_comment_submitting">Enviando...</string>

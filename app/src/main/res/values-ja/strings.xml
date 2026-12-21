@@ -1383,13 +1383,14 @@
     <string name="forum_social_disabled_notice">現在、コメントとディスカッションは無効になっています。</string>
     <string name="forum_comments_disabled">この投稿へのコメントは無効になっています。</string>
     <string name="forum_comments_title">コメント</string>
-    <string name="forum_comments_empty">コメントはまだありません。最初に参加しましょう！</string>
+    <string name="forum_comments_empty_title">コメントはまだありません</string>
+    <string name="forum_comments_empty_subtitle">最初に参加しましょう！</string>
     <string name="forum_reply_button">返信</string>
     <string name="forum_replying_to">%1$s への返信</string>
     <string name="forum_cancel_reply">返信をキャンセル</string>
     <string name="forum_replies_count">返信 (%1$d)</string>
     <string name="forum_hide_replies">返信を非表示</string>
-    <string name="forum_comment_composer_hint">コメントを入力（最大280文字）...</string>
+    <string name="forum_comment_composer_hint">コメントを入力…</string>
     <string name="forum_comment_char_counter">%1$d/280</string>
     <string name="forum_comment_publish">投稿</string>
     <string name="forum_comment_submitting">送信中...</string>

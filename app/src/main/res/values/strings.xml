@@ -1403,13 +1403,14 @@
     <string name="forum_social_disabled_notice">Comments and social discussions are currently disabled.</string>
     <string name="forum_comments_disabled">Comments are disabled for this publication.</string>
     <string name="forum_comments_title">Comments</string>
-    <string name="forum_comments_empty">No comments yet. Be the first to participate!</string>
+    <string name="forum_comments_empty_title">No comments yet</string>
+    <string name="forum_comments_empty_subtitle">Be the first to participate!</string>
     <string name="forum_reply_button">Reply</string>
     <string name="forum_replying_to">Replying to %1$s</string>
     <string name="forum_cancel_reply">Cancel reply</string>
     <string name="forum_replies_count">Replies (%1$d)</string>
     <string name="forum_hide_replies">Hide replies</string>
-    <string name="forum_comment_composer_hint">Write a comment (up to 280 characters)...</string>
+    <string name="forum_comment_composer_hint">Write a comment…</string>
     <string name="forum_comment_char_counter">%1$d/280</string>
     <string name="forum_comment_publish">Publish</string>
     <string name="forum_comment_submitting">Sending...</string>
