@@ -79,6 +79,14 @@ import java.util.Locale
 private const val CREATOR_GITHUB_LOGIN = "alexandrezanata"
 private const val CREATOR_DISPLAY_NAME = "AlexandreZanata"
 private const val CREATOR_GITHUB_URL = "https://github.com/AlexandreZanata"
+private const val CREATOR_AVATAR_URL = "https://avatars.githubusercontent.com/u/163176324?v=4"
+private val SAFE_GITHUB_LOGIN = Regex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
+
+private fun githubAvatarUrlForLogin(login: String?): String? {
+    val clean = login?.trim() ?: return null
+    if (!SAFE_GITHUB_LOGIN.matches(clean)) return null
+    return "https://avatars.githubusercontent.com/$clean?size=160"
+}
 
 const val CONTRIBUTORS_CLAIM_ENTRY_TAG = "contributors-claim-entry"
 
@@ -227,7 +235,7 @@ fun ContributorsContent(
                         GitHubContributorRow(
                             displayName = creatorProfile?.displayName ?: (creatorStat?.displayName ?: CREATOR_DISPLAY_NAME),
                             roleLabel = stringResource(R.string.contributors_creator_role),
-                            avatarUrl = creatorStat?.avatarUrl,
+                            avatarUrl = creatorStat?.avatarUrl ?: CREATOR_AVATAR_URL,
                             githubUrl = creatorStat?.githubUrl ?: CREATOR_GITHUB_URL,
                             stat = creatorStat,
                             locale = locale,
@@ -245,7 +253,7 @@ fun ContributorsContent(
                         GitHubContributorRow(
                             displayName = profile?.displayName ?: stat.displayName,
                             roleLabel = roleLabel,
-                            avatarUrl = stat.avatarUrl,
+                            avatarUrl = stat.avatarUrl ?: githubAvatarUrlForLogin(stat.displayName),
                             githubUrl = stat.githubUrl,
                             stat = stat,
                             locale = locale,
@@ -488,7 +496,7 @@ private fun CommunityContributorRow(
     ) {
         GitHubAvatarCircle(
             displayName = item.displayName,
-            avatarUrl = null,
+            avatarUrl = githubAvatarUrlForLogin(item.githubLogin),
             size = 50.dp,
         )
         Column(
