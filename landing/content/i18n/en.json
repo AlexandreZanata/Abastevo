@@ -29,6 +29,10 @@
     }
   },
   "home": {
+    "api": {
+      "body": "Managed REST API with normalized fuel stations, official ANP prices, organized history and regional benchmarks. Free tier with 1,000 calls/month and paid plans from BRL 99.90/month.",
+      "action": "Open API portal"
+    },
     "empresas": {
       "body": "Manage vehicles, invite drivers and follow trips. The free pilot requires approval from Abastevo.",
       "action": "Open Empresas (PT-BR)"
@@ -301,6 +305,7 @@
     "footerApp": "App",
     "revendas": "Dealers",
     "footerEmpresas": "Fleet management (PT-BR)",
+    "footerApi": "Abastevo API (Developers)",
     "footerRevendas": "Car comparison and dealer plan",
     "footerAllTools": "All tools",
     "footerAbout": "About abastevo",
