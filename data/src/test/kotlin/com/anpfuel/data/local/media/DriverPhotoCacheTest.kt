@@ -35,7 +35,7 @@ class DriverPhotoCacheTest {
     fun `photo requests are cached and concurrent calls coalesce into one remote fetch`() = runTest {
         val fetches = AtomicInteger(0)
         val payload = byteArrayOf(1, 2, 3, 4)
-        val driver = DriverProfile("driver-a", 12, hasPhoto = true, publicName = "Alex")
+        val driver = DriverProfile("abcd-1234-ef56", 12, hasPhoto = true, publicName = "Alex")
         val remote = object : DriverDirectory {
             override suspend fun ranking(query: DriverRanking) = listOf(driver)
             override suspend fun profile(driver: DriverProfile) = driver
@@ -78,7 +78,7 @@ class DriverPhotoCacheTest {
     fun `owner snapshot persists on disk, updates on publish and remove, and clears on logout`() = runTest {
         val mineCalls = AtomicInteger(0)
         val photoCalls = AtomicInteger(0)
-        val initialProfile = DriverProfile("alex-alias", 5, hasPhoto = false, publicName = "Alexandre")
+        val initialProfile = DriverProfile("alex-1234-5678", 5, hasPhoto = false, publicName = "Alexandre")
         val withPhoto = initialProfile.copy(hasPhoto = true)
         val remote = object : DriverDirectory {
             override suspend fun ranking(query: DriverRanking) = emptyList<DriverProfile>()
@@ -112,11 +112,11 @@ class DriverPhotoCacheTest {
 
             // Cold instance restores owner metadata from disk with zero API calls.
             val coldCache = DriverPhotoCache(dir) { now }
-            assertEquals("alex-alias", coldCache.getOwnerSnapshot("acct-1")?.profile?.alias)
+            assertEquals("alex-1234-5678", coldCache.getOwnerSnapshot("acct-1")?.profile?.alias)
             assertTrue(coldCache.isOwnerFresh("acct-1", now))
 
             // Publish writes the uploaded JPEG straight into cache with zero extra GET /photo.
-            val uploaded = byteArrayOf(10, 20, 30)
+            val uploaded = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
             cached.publish(owner, DriverPhoto(uploaded, 90, 0.99))
             assertEquals(0, photoCalls.get())
             assertArrayEquals(uploaded, cache.getOwnerSnapshot("acct-1")?.photoBytes)
@@ -129,7 +129,7 @@ class DriverPhotoCacheTest {
             assertNotNull(afterRemove)
             assertFalse(afterRemove!!.profile.hasPhoto)
             assertNull(afterRemove.photoBytes)
-            assertNull(cache.getPublicPhoto("alex-alias", now))
+            assertNull(cache.getPublicPhoto("alex-1234-5678", now))
 
             // Account erasure wipes all cached state and files.
             cache.clearAll()
