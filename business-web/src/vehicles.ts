@@ -7,7 +7,7 @@ import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 import { supplierNames, type SupplierName } from './suppliers.js';
 
-const READ = 'fleet.asset.read', MANAGE = 'fleet.asset.manage', BOOK = 'fleet.reservation.manage', PEOPLE = 'idn.employee.read', STRUCTURE = 'org.structure.manage';
+const READ = 'fleet.asset.read', MANAGE = 'fleet.asset.manage', BOOK = 'fleet.reservation.manage', PEOPLE = 'idn.employee.read', NAMES = 'org.settings.read';
 export const DISPOSAL = { SALE: 'Venda', WRITE_OFF: 'Perda total ou sucata', RETURN_TO_HOLDER: 'Devolução ao proprietário' };
 export const BLOCK = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
 export const BOOKING = { REQUESTED: 'Aguardando confirmação', CONFIRMED: 'Confirmada', FULFILLED: 'Utilizada', CANCELLED: 'Cancelada', NO_SHOW: 'Não utilizada', EXPIRED: 'Vencida sem confirmação' };
@@ -264,15 +264,16 @@ export class Vehicles extends CompanyPanel<State> {
   }
   async #belonging(base: string, id: string, signal: AbortSignal): Promise<State['belonging']> {
     const at = base + 'fleet/assets/' + id + '/', org = this.state.authority!.organization.id;
-    const [units, centres] = await Promise.all([new FleetApi(this.api).units(org, '', signal),
-      this.has(STRUCTURE) ? new MissionBoardApi(this.api).costCentres(org, '', signal) : { items: [] }]);
+    const none = { items: [] }, named = this.whole(NAMES);
+    const [units, centres] = await Promise.all([named ? new FleetApi(this.api).units(org, '', signal) : none,
+      named ? new MissionBoardApi(this.api).costCentres(org, '', signal) : none]);
     const [byUnit, byCentre, moves] = await Promise.all([
       this.#page(at + 'unit-allocations/list', '', v => parseBelonging(v, 'unit_id', units.items), signal, 100),
       this.#page(at + 'cost-centre-allocations/list', '', v => parseBelonging(v, 'cost_centre_id', centres.items), signal, 100),
       this.#page(at + 'transfers/list', '', parseMove, signal, 100),
     ]);
-    const named = (all: { id: string; name: string }[]) => all.map(({ id, name }) => ({ id, name }));
-    return { units: byUnit.items, centres: byCentre.items, moves: moves.items, places: named(units.items), costs: named(centres.items), partial: !!(byUnit.cursor || byCentre.cursor) };
+    const plain = (all: { id: string; name: string }[]) => all.map(({ id, name }) => ({ id, name }));
+    return { units: byUnit.items, centres: byCentre.items, moves: moves.items, places: plain(units.items), costs: plain(centres.items), partial: !!(byUnit.cursor || byCentre.cursor) };
   }
   // The whole destination travels, so what the person left as it was is said
   // too, and a transfer recorded meanwhile refuses this one.

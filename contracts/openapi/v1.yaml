@@ -4850,6 +4850,60 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/settings/places/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseSettingsPlaces
+      summary: List the active units or cost centres by name
+      description: Names and codes only, for whoever may read the settings of the whole company, so a form can say where a
+        record belongs. Reading the full record or changing it needs org.structure.manage. All responses no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: org.settings.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Kind of place and page
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseSettingsPlacesRequest'
+      responses:
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '200':
+          description: One private page of names, in a stable order.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseSettingsPlacesPage'
   /v1/orgs/{org_id}/settings/responsibility-members/list:
     post:
       tags:
@@ -62064,6 +62118,63 @@ components:
       - display_name
       - profile_pending
       - eligible
+    EnterpriseSettingsPlacesRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+          - UNIT
+          - COST_CENTRE
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+        cursor:
+          type: string
+          maxLength: 8192
+      required:
+      - kind
+      example:
+        kind: UNIT
+    EnterpriseSettingsPlacesPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              name:
+                type: string
+                minLength: 1
+                maxLength: 200
+              code:
+                type: string
+                maxLength: 64
+            required:
+            - id
+            - name
+            - code
+        next_cursor:
+          type: string
+          maxLength: 8192
+      required:
+      - items
+      - next_cursor
+      example:
+        items:
+        - id: 7b0e2a54-0000-4000-8000-000000000301
+          name: Unidade sintética
+          code: UN-1
+        next_cursor: ''
     EnterpriseSettingsMembersRequest:
       type: object
       additionalProperties: false

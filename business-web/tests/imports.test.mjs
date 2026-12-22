@@ -53,7 +53,7 @@ function fixture(over = () => undefined, who = auth()) {
     if (signal?.aborted) throw new ApiError('cancelled');
     calls.push([p, structuredClone(b)]); const special = over(p, b, calls); if (special instanceof Error) throw special; if (special) return special;
     const path = p.slice(base.length), mode = { data_mode: 'SYNTHETIC', replayed: false };
-    if (path === 'units/list') return { items: units.map(u => ({ ...u, state: 'ACTIVE' })), next_cursor: '' };
+    if (path === 'settings/places/list') return { items: units, next_cursor: '' };
     if (path === 'employees/create') return { ...mode, employee_id: uuid(++n) };
     if (path === 'fleet/assets/create') { const id = uuid(++n); assets.set(id, asset(id, b)); return { ...mode, asset_id: id, state: 'DRAFT', revision: 1 }; }
     const [, , id, action] = path.split('/'), at = assets.get(id);

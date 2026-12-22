@@ -152,7 +152,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       const state = more ? filter : select('state').value, search = more ? sought : input('search').value.trim();
       const page = await source.assets(org,state,more ? cursor : '',signal,undefined,search);
       signal.throwIfAborted();
-      if (can('org.structure.manage') && !more) {
+      if (whole('org.settings.read') && !more) {
         const fresh = await directory(c=>source.units(org,c,signal),signal);
         signal.throwIfAborted(); units = fresh;
       }

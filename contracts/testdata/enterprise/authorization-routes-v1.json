@@ -728,6 +728,7 @@
    "representative_route": "POST /v1/orgs/{org_id}/settings/read",
    "routes": [
     "POST /v1/orgs/{org_id}/settings/history",
+    "POST /v1/orgs/{org_id}/settings/places/list",
     "POST /v1/orgs/{org_id}/settings/read",
     "POST /v1/orgs/{org_id}/settings/revision/read",
     "POST /v1/orgs/{org_id}/tracking/policy/read"

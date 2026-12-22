@@ -102,7 +102,7 @@ Every permission used by any module is listed here. A module that needs a new ke
 | Key | Allows |
 |---|---|
 | `org.settings.read` / `org.settings.manage` | Read / change organization settings and policies |
-| `org.structure.manage` | Create and archive units, cost centres, teams |
+| `org.structure.manage` | Create, read in full and archive units, cost centres, teams; their active names are read with `org.settings.read` (B-BR-EMP-730) |
 | `org.legal_entity.manage` | Declare legal entities and request verification |
 | `org.ownership.transfer` | Start an ownership transfer |
 | `org.ownership.respond` | Attempt a private ownership proposal read, acceptance or cancellation; actual participant check is mandatory |

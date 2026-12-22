@@ -11,7 +11,7 @@ const ROOT = 'budgets/lines/', MANAGE = 'budg.budget.manage';
 export const CATEGORY = { '': 'Todas as categorias', FUEL: 'Combustível', ...CATEGORIES };
 export const DIMENSION = { ORGANIZATION: 'Toda a empresa', UNIT: 'Unidade', COST_CENTRE: 'Centro de custo', ASSET: 'Veículo ou equipamento', EMPLOYEE: 'Funcionário' };
 type Dimension = keyof typeof DIMENSION;
-const hints = { ORGANIZATION: MANAGE, UNIT: 'org.structure.manage', COST_CENTRE: 'org.structure.manage', ASSET: 'fleet.asset.read', EMPLOYEE: 'idn.employee.read' };
+const hints = { ORGANIZATION: MANAGE, UNIT: 'org.settings.read', COST_CENTRE: 'org.settings.read', ASSET: 'fleet.asset.read', EMPLOYEE: 'idn.employee.read' };
 interface Choice { id: string; name: string }
 interface Input { start: string; end: string; target?: string; category: string; limit: string }
 const integer = (v: unknown): v is string => typeof v === 'string' && /^(?:0|[1-9]\d{0,18})$/.test(v);
