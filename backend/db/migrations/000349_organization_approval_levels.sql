@@ -60,13 +60,32 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
 $$;
 REVOKE ALL ON FUNCTION org_approval_levels(UUID,BIGINT) FROM PUBLIC;
 
+-- Who passed the right that one recorded action used, if a delegation did
+-- (B-BR-EMP-726).
+CREATE FUNCTION org_approval_giver(selected_org UUID,operation UUID) RETURNS UUID LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
+ SELECT public.org_sync_review_employee_canonical(m.org_id,m.employee_id) FROM public.org_audit_events a
+ JOIN public.org_delegations g ON(g.org_id,g.id)=(a.org_id,a.delegation_id)
+ JOIN public.org_memberships m ON(m.org_id,m.id)=(g.org_id,g.delegator_membership_id)
+ WHERE(a.org_id,a.operation_id)=(selected_org,operation)
+$$;
+REVOKE ALL ON FUNCTION org_approval_giver(UUID,UUID) FROM PUBLIC;
+
+-- The people behind the approvals of one version: who approved and who passed
+-- the right. Neither gives another approval of it, alone or by a substitute.
+CREATE FUNCTION org_approval_people(selected_org UUID,kind TEXT,source UUID,version BIGINT) RETURNS SETOF UUID LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
+ SELECT DISTINCT p.person FROM public.org_approval_steps s
+ CROSS JOIN LATERAL(VALUES(public.org_sync_review_employee_canonical(s.org_id,s.employee_id)),(public.org_approval_giver(s.org_id,s.operation_id))) p(person)
+ WHERE(s.org_id,s.source_kind,s.source_id,s.revision)=(selected_org,kind,source,version) AND p.person IS NOT NULL
+$$;
+REVOKE ALL ON FUNCTION org_approval_people(UUID,TEXT,UUID,BIGINT) FROM PUBLIC;
+
 -- What the amount needs, what this version of the record has, and whether this
--- member is one of the people who approved it.
+-- member is one of the people behind its approvals.
 CREATE FUNCTION org_approval_standing(selected_org UUID,kind TEXT,source UUID,version BIGINT,amount BIGINT,member UUID)
 RETURNS TABLE(required INTEGER,given INTEGER,mine BOOLEAN) LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
  SELECT public.org_approval_levels(selected_org,amount),count(*)::integer,
-  COALESCE(bool_or(public.org_sync_review_employee_canonical(s.org_id,s.employee_id)=
-   (SELECT public.org_sync_review_employee_canonical(m.org_id,m.employee_id) FROM public.org_memberships m WHERE(m.org_id,m.id)=(selected_org,member))),false)
+  EXISTS(SELECT 1 FROM public.org_approval_people(selected_org,kind,source,version) p(person) WHERE p.person=
+   (SELECT public.org_sync_review_employee_canonical(m.org_id,m.employee_id) FROM public.org_memberships m WHERE(m.org_id,m.id)=(selected_org,member)))
  FROM public.org_approval_steps s WHERE(s.org_id,s.source_kind,s.source_id,s.revision)=(selected_org,kind,source,version)
 $$;
 REVOKE ALL ON FUNCTION org_approval_standing(UUID,TEXT,UUID,BIGINT,BIGINT,UUID) FROM PUBLIC;
@@ -114,8 +133,8 @@ BEGIN
  THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='the approver is not available';END IF;
  SELECT count(*) INTO given FROM public.org_approval_steps s WHERE(s.org_id,s.source_kind,s.source_id,s.revision)=(NEW.org_id,NEW.source_kind,NEW.source_id,NEW.revision);
  IF NEW.step<>given+1 OR NEW.step>=public.org_approval_levels(NEW.org_id,amount)
-  OR EXISTS(SELECT 1 FROM public.org_approval_steps s WHERE(s.org_id,s.source_kind,s.source_id,s.revision)=(NEW.org_id,NEW.source_kind,NEW.source_id,NEW.revision)
-   AND public.org_sync_review_employee_canonical(s.org_id,s.employee_id)=NEW.employee_id)
+  OR EXISTS(SELECT 1 FROM public.org_approval_people(NEW.org_id,NEW.source_kind,NEW.source_id,NEW.revision) p(person)
+   WHERE p.person IN(NEW.employee_id,public.org_approval_giver(NEW.org_id,NEW.operation_id)))
  THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='the approval step does not follow the last one';END IF;
  NEW.recorded_at=clock_timestamp();
  RETURN NEW;
@@ -134,9 +153,10 @@ BEGIN
   kind='EXPENSE';source=(entry->>'expense_id')::uuid;amount=(entry->>'company_centavos')::bigint;
  END IF;
  SELECT public.org_sync_review_employee_canonical(m.org_id,m.employee_id) INTO person FROM public.org_memberships m WHERE(m.org_id,m.id)=(NEW.org_id,NEW.actor_membership_id);
- SELECT count(*) INTO given FROM public.org_approval_steps s WHERE(s.org_id,s.source_kind,s.source_id,s.revision)=(NEW.org_id,kind,source,NEW.revision)
-  AND public.org_sync_review_employee_canonical(s.org_id,s.employee_id) IS DISTINCT FROM person;
+ SELECT count(*) INTO given FROM public.org_approval_steps s WHERE(s.org_id,s.source_kind,s.source_id,s.revision)=(NEW.org_id,kind,source,NEW.revision);
  IF amount IS NULL OR person IS NULL OR given+1<public.org_approval_levels(NEW.org_id,amount)
+  OR EXISTS(SELECT 1 FROM public.org_approval_people(NEW.org_id,kind,source,NEW.revision) p(earlier)
+   WHERE p.earlier IN(person,public.org_approval_giver(NEW.org_id,NEW.operation_id)))
  THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='another approval is needed',CONSTRAINT='org_approval_levels';END IF;
  RETURN NEW;
 END $$;

@@ -315,6 +315,24 @@ func TestCoveringDelegationsNamesOnlyWhatIsNeeded(t *testing.T) {
 	if used, err := d.CoveringDelegations(s, substitute, []d.Assignment{own}, "trip.trip.review", d.ResourceFacts{OrgID: s.OrgID(), ID: delegatedRecord, UnitID: northUnit}, delegationNow); err != nil || used != nil {
 		t.Fatal("a member without delegations is evaluated again", used, err)
 	}
+	// B-BR-EMP-747: only what reaches every record counts for the company.
+	for name, c := range map[string]struct {
+		held []d.Assignment
+		own  bool
+		by   int
+	}{"a part": {[]d.Assignment{own}, false, 0}, "a part of each": {[]d.Assignment{all[0], own}, false, 0}, "received": {all, false, 1}, "nothing": {nil, false, 0}} {
+		held, by, err := d.WholeCompany(s, substitute, c.held, "trip.trip.review", delegationNow)
+		if err != nil || held != c.own || len(by) != c.by || c.by == 1 && by[0].ID != second {
+			t.Errorf("%s: %v %v %v", name, held, by, err)
+		}
+	}
+	whole, err := d.RehydrateAssignment(s, d.AssignmentSnapshot{OrgID: s.OrgID(), ID: delegatedRecord, MembershipID: substitute, AssignedBy: delegator, Role: d.Approver, Scope: d.OrgScope, TargetID: delegationOrg, ValidFrom: delegationNow.Add(-time.Hour), Reason: "synthetic", Revision: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held, by, err := d.WholeCompany(s, substitute, append(slices.Clone(all), whole), "trip.trip.review", delegationNow); err != nil || !held || by != nil {
+		t.Error("an own right names a delegation", held, by, err)
+	}
 }
 
 func TestDelegationPeriodIsBounded(t *testing.T) {

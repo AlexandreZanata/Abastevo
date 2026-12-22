@@ -187,6 +187,22 @@ func CoveringDelegations(scope kernel.OrgScope, member string, assignments []Ass
 	return used, nil
 }
 
+// WholeCompany reports how a member holds a permission over every record of
+// the company: by an own role, or only by these delegations. Neither means
+// that the member reaches a part of it.
+func WholeCompany(scope kernel.OrgScope, member string, assignments []Assignment, permission Permission, now time.Time) (bool, []DelegationOrigin, error) {
+	target := ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
+	_, err := CoveringRules(scope, member, OwnAssignments(assignments), permission, target, now)
+	if err == nil {
+		return true, nil, nil
+	}
+	if !errors.Is(err, ErrPermissionDenied) {
+		return false, nil, err
+	}
+	by, err := CoveringDelegations(scope, member, assignments, permission, target, now)
+	return false, by, err
+}
+
 // DelegationPeriod checks one requested period against the server clock and
 // the company's limit. The end is required; days are of 24 hours.
 func DelegationPeriod(from, to, now time.Time, maximumDays int) error {

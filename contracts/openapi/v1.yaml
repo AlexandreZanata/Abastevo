@@ -29500,6 +29500,8 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '404':
           $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
         '429':
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':

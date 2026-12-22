@@ -64,6 +64,31 @@ type companyAuthority struct {
 	// the member's own roles (EMP-AUTH-007): any live assignment with the
 	// permission admits it and the owner proves which one is passed.
 	OwnRoles bool
+	// Later asks, with Reach, whether the member may give an approval after
+	// the first one of a cost (B-BR-EMP-747).
+	Later *laterApproval
+}
+
+// laterApproval is one cost and the people behind its approvals so far.
+type laterApproval struct {
+	Record  string
+	People  []string
+	Allowed bool
+}
+
+// settle proves the right over the whole company, as the member's own or from
+// a delegation of someone with no part in the cost, who did not approve it
+// either (B-BR-EMP-725). The audit then names that delegation.
+func (l *laterApproval) settle(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, account, member string, assignments []permissions.Assignment, permission permissions.Permission, now time.Time) error {
+	own, by, err := permissions.WholeCompany(scope, member, assignments, permission, now)
+	if l.Allowed = own; err != nil || own || len(by) == 0 {
+		return err
+	}
+	if err := accesspg.NoteDelegationsTx(ctx, tx, account, by); err != nil {
+		return err
+	}
+	l.Allowed, err = accesspg.SettleDelegationsTx(ctx, tx, scope, l.Record, l.People...)
+	return err
 }
 
 func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.CompanyActor, member, target string, policy access.Policy, requestedRole ...permissions.Role) error {
@@ -268,6 +293,9 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 	}
 	if guard.Reach != nil {
 		*guard.Reach = reach
+	}
+	if guard.Later != nil {
+		return guard.Later.settle(ctx, tx, scope, actor.AccountID, member, assignments, policy.Permission, now.Time)
 	}
 	if len(used) == 0 {
 		return nil

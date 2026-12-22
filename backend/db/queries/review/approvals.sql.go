@@ -164,6 +164,46 @@ func (q *Queries) ApprovalSteps(ctx context.Context, arg ApprovalStepsParams) ([
 	return items, nil
 }
 
+const earlierApprovers = `-- name: EarlierApprovers :many
+SELECT p.person::text AS person FROM(SELECT DISTINCT s.org_id,s.source_kind,s.source_id,s.revision FROM org_approval_steps s
+ WHERE (s.org_id,s.source_kind,s.source_id,s.sequence)=($1::text::uuid,$2::text,$3::text::uuid,$4::bigint)) v
+CROSS JOIN LATERAL org_approval_people(v.org_id,v.source_kind,v.source_id,v.revision) p(person)
+`
+
+type EarlierApproversParams struct {
+	OrgID          string `json:"org_id"`
+	SourceKind     string `json:"source_kind"`
+	SourceID       string `json:"source_id"`
+	ReviewSequence int64  `json:"review_sequence"`
+}
+
+// The people behind the approvals of the version that this review sequence
+// judges: who approved and who passed the right.
+func (q *Queries) EarlierApprovers(ctx context.Context, arg EarlierApproversParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, earlierApprovers,
+		arg.OrgID,
+		arg.SourceKind,
+		arg.SourceID,
+		arg.ReviewSequence,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var person string
+		if err := rows.Scan(&person); err != nil {
+			return nil, err
+		}
+		items = append(items, person)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recordApprovalStep = `-- name: RecordApprovalStep :exec
 INSERT INTO org_approval_steps(org_id,source_kind,source_id,revision,sequence,step,reason,warning_notes,actor_membership_id,operation_id)
 VALUES($1::text::uuid,$2::text,$3::text::uuid,$4::bigint,$5::bigint,$6::integer,$7::text,$8::jsonb,

@@ -32,7 +32,17 @@ func (Levels) standing(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, so
 	return q.New(tx).ApprovalStanding(ctx, q.ApprovalStandingParams{OrgID: scope.OrgID().String(), SourceKind: source.Kind, SourceID: source.ID, Revision: source.Revision, Amount: source.Amount, Member: member})
 }
 
-func (l Levels) ApproveTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source app.ApprovalSource, member, operation, reason string, notes []byte, wholeCompany func() (bool, error)) (bool, error) {
+// AllowedTx is true for the first approval of a version, which the review
+// right over the record is enough for.
+func (Levels) AllowedTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source app.ApprovalSource, later app.LaterApproval) (bool, error) {
+	people, err := q.New(tx).EarlierApprovers(ctx, q.EarlierApproversParams{OrgID: scope.OrgID().String(), SourceKind: source.Kind, SourceID: source.ID, ReviewSequence: source.Sequence})
+	if err != nil || len(people) == 0 {
+		return err == nil, err
+	}
+	return later(people)
+}
+
+func (l Levels) ApproveTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source app.ApprovalSource, member, operation, reason string, notes []byte, allowed bool) (bool, error) {
 	standing, err := l.standing(ctx, tx, scope, source, member)
 	if err != nil {
 		return false, err
@@ -40,12 +50,8 @@ func (l Levels) ApproveTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
 	if standing.Mine {
 		return false, review.ErrSelfApproval
 	}
-	if standing.Given > 0 {
-		if whole, err := wholeCompany(); err != nil {
-			return false, err
-		} else if !whole {
-			return false, permission.ErrPermissionDenied
-		}
+	if !allowed {
+		return false, permission.ErrPermissionDenied
 	}
 	if standing.Given+1 >= standing.Required {
 		return true, nil
@@ -61,7 +67,7 @@ func (Levels) StepTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, sour
 
 // ReadTx returns nothing for a cost that one person decides, which is every
 // cost of a company without limits.
-func (l Levels) ReadTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source app.ApprovalSource, member string, pending bool, wholeCompany func() (bool, error)) (*app.Approvals, error) {
+func (l Levels) ReadTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source app.ApprovalSource, member string, pending bool, later app.LaterApproval) (*app.Approvals, error) {
 	standing, err := l.standing(ctx, tx, scope, source, member)
 	if err != nil || standing.Given == 0 && (!pending || standing.Required < 2) {
 		return nil, err
@@ -87,7 +93,7 @@ func (l Levels) ReadTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, so
 	result.Required = max(int(standing.Required), len(result.Given)+1)
 	result.OpenToYou = !standing.Mine
 	if result.OpenToYou && standing.Given > 0 {
-		result.OpenToYou, err = wholeCompany()
+		result.OpenToYou, err = l.AllowedTx(ctx, tx, scope, source, later)
 	}
 	return result, err
 }

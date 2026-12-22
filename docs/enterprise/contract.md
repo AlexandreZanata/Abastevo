@@ -10455,8 +10455,11 @@ operator path; it does not enable anything by itself.
   same sequence, and the cost stays pending. The next approval comes from an
   employee who is neither the author, nor the beneficiary, nor one of those who
   already approved this version. The first one needs the review right over the
-  record. Every later one needs it over the whole organization. Each person
-  answers every warning of a fueling. The steps judge one version: a corrected
+  record. Every later one needs it over the whole organization. A right that
+  was passed on is not a second person: who approved does not approve again
+  through a substitute, who passed the right to an approver does not add to
+  that approval, and neither does another substitute of the same person. Each
+  person answers every warning of a fueling. The steps judge one version: a corrected
   record starts again. Anyone who reviews the record may return or reject it at
   any time.
 - **B-BR-EMP-748 — The limits in force decide.** The number of approvals is the

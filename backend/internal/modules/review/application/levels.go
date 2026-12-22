@@ -43,13 +43,19 @@ type StepResult struct {
 	Step               int
 }
 
+// LaterApproval answers whether a person may give an approval after the ones
+// of these people: it needs the review of every record of the company, as
+// their own right or from someone with no part in the cost.
+type LaterApproval func(people []string) (bool, error)
+
 // ApprovalLevels decides, inside the transaction of a review, whether one more
-// approval is the last one. WholeCompany proves that the person reviews every
-// record of the company, which each approval after the first needs.
+// approval is the last one. AllowedTx runs before the audit event, which names
+// the delegation it settles; its answer goes to ApproveTx.
 type ApprovalLevels interface {
-	ApproveTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source ApprovalSource, member, operation, reason string, notes []byte, wholeCompany func() (bool, error)) (last bool, err error)
+	AllowedTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source ApprovalSource, later LaterApproval) (bool, error)
+	ApproveTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source ApprovalSource, member, operation, reason string, notes []byte, allowed bool) (last bool, err error)
 	StepTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source ApprovalSource, operation string) (StepResult, error)
-	ReadTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source ApprovalSource, member string, pending bool, wholeCompany func() (bool, error)) (*Approvals, error)
+	ReadTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source ApprovalSource, member string, pending bool, later LaterApproval) (*Approvals, error)
 }
 
 const maxApprovalLimit = 1_000_000_000_000

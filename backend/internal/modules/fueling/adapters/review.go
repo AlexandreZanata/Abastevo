@@ -55,6 +55,9 @@ type ReviewAuthority interface {
 	// FuelingReviewReachTx proves the read of the queue and returns which
 	// fuelings the reviewer may see (B-BR-EMP-700).
 	FuelingReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) (permissions.Reach, error)
+	// LaterFuelingApprovalTx answers whether the member may approve after the
+	// given people (B-BR-EMP-747).
+	LaterFuelingApprovalTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string, people []string) (bool, error)
 	CheckFuelingVoidTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, bool) error
 	CheckFuelingPlaceTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, bool) error
 }
@@ -209,7 +212,7 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 		if s.Levels != nil {
 			source := reviewapp.ApprovalSource{Kind: reviewapp.FuelingApproval, ID: fueling, Revision: result.RevisionEvidence.Revision, Sequence: result.Sequence, Amount: result.PaidCentavos}
 			pending := result.State == review.Submitted || result.State == review.InReview
-			if result.Approvals, err = s.Levels.ReadTx(ctx, tx, scope, source, member, pending, s.wholeCompany(ctx, tx, scope, actor, member)); err != nil {
+			if result.Approvals, err = s.Levels.ReadTx(ctx, tx, scope, source, member, pending, s.later(ctx, tx, scope, actor, member, fueling)); err != nil {
 				return err
 			}
 		}
@@ -260,9 +263,15 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 		if err := s.Authority.CheckFuelingReviewTx(ctx, tx, scope, actor, member, fueling, true); err != nil {
 			return err
 		}
-		var err error
+		allowed, err := true, error(nil)
+		if s.Levels != nil && input.Kind == review.Approve {
+			source := reviewapp.ApprovalSource{Kind: reviewapp.FuelingApproval, ID: fueling, Sequence: input.ExpectedSequence}
+			if allowed, err = s.Levels.AllowedTx(ctx, tx, scope, source, s.later(ctx, tx, scope, actor, member, fueling)); err != nil {
+				return err
+			}
+		}
 		replayed, err = s.Audit.RecordChangeTx(ctx, tx, scope, event, func(ctx context.Context, tx pgx.Tx) error {
-			return s.applyFuelingReview(ctx, tx, scope, actor, member, fueling, operation, input)
+			return s.applyFuelingReview(ctx, tx, scope, actor, member, fueling, operation, input, allowed)
 		})
 		if err != nil {
 			return err
@@ -532,15 +541,14 @@ func (s ReviewStore) KeepBoth(ctx context.Context, scope kernel.OrgScope, actor 
 	return status, replayed, nil
 }
 
-// wholeCompany proves that the reviewer covers every fueling, not one part.
-func (s ReviewStore) wholeCompany(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member string) func() (bool, error) {
-	return func() (bool, error) {
-		reach, err := s.Authority.FuelingReviewReachTx(ctx, tx, scope, actor, member)
-		return reach.All, err
+// later proves the right to approve after somebody else (B-BR-EMP-747).
+func (s ReviewStore) later(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string) reviewapp.LaterApproval {
+	return func(people []string) (bool, error) {
+		return s.Authority.LaterFuelingApprovalTx(ctx, tx, scope, actor, member, fueling, people)
 	}
 }
 
-func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling, operation string, input app.ReviewInput) error {
+func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling, operation string, input app.ReviewInput, allowed bool) error {
 	queries, org := q.New(tx), scope.OrgID().String()
 	facts, err := reviewFacts(ctx, queries, org, fueling, member, actor.AccountID)
 	if err != nil {
@@ -576,7 +584,7 @@ func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope ke
 	}
 	if entry.Kind == review.Approve && s.Levels != nil {
 		source := reviewapp.ApprovalSource{Kind: reviewapp.FuelingApproval, ID: fueling, Revision: entry.Revision, Sequence: view.Sequence, Amount: view.PaidCentavos}
-		if last, err := s.Levels.ApproveTx(ctx, tx, scope, source, member, operation, entry.Reason, notes, s.wholeCompany(ctx, tx, scope, actor, member)); err != nil || !last {
+		if last, err := s.Levels.ApproveTx(ctx, tx, scope, source, member, operation, entry.Reason, notes, allowed); err != nil || !last {
 			return err
 		}
 	}

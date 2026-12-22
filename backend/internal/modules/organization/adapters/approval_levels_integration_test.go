@@ -391,6 +391,128 @@ func TestApprovalLevelsOfAFuelingThroughCompanyHTTP(t *testing.T) {
 	}
 }
 
+// B-BR-EMP-725, 747: a right that was passed on does not turn one person into
+// two. Neither the giver nor a substitute adds to an approval the other gave.
+func TestApprovalLevelsThroughADelegation(t *testing.T) {
+	x := approvalLevelsFixture(t)
+	fx, org := x.deviceFixtureState, x.scope.OrgID().String()
+	owner, finance, approver := x.as(t, "OWNER", "ORG"), x.as(t, "FINANCE", "ORG"), x.as(t, "APPROVER", "ORG")
+	helper, another, one := matrixNewPerson(t, fx, x.router), matrixNewPerson(t, fx, x.router), matrixNewPerson(t, fx, x.router)
+	if err := unitSchemaExec(t, fx.legalFixtureState, `INSERT INTO org_role_assignments(org_id,id,membership_id,role,scope_type,scope_target,valid_from,assigned_by,reason) VALUES($1,$2,$3,'APPROVER','ASSET',$4,$5,$6,'Synthetic approver of one vehicle')`,
+		org, onboardingID(t), one.member, x.vehicle.AssetID, time.Now().UTC(), fx.member); err != nil {
+		t.Fatal(err)
+	}
+	fuelingRightsSince(t, fx.f, org, time.Hour)
+	x.call(t, owner, "/approvals/policy/save", x.limits(t, 0, 30000, 0), 200, "", "")
+	give := func(from, to matrixPerson, role string) string {
+		t.Helper()
+		var source string
+		if err := fx.f.Admin.QueryRow(t.Context(), `SELECT id::text FROM org_role_assignments WHERE org_id=$1 AND membership_id=$2 AND role=$3`, org, from.member, role).Scan(&source); err != nil {
+			t.Fatal(err)
+		}
+		return x.call(t, from, "/delegations/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "assignment_id": source, "membership_id": to.member, "role": role, "scope": "ORG", "target_id": org,
+			"valid_to": time.Now().UTC().Add(time.Hour).Format(time.RFC3339), "reason": "Synthetic holiday"}, 201, "", "")["id"].(string)
+	}
+	fromFinance := give(finance, helper, "FINANCE")
+	give(finance, another, "FINANCE")
+	approve := func(p matrixPerson, id string, status int, code, delegation string) {
+		t.Helper()
+		body, permission := x.decision(t, "APPROVE", 2), ""
+		if code == "FORBIDDEN" {
+			permission = "fuel.fueling.review"
+		}
+		x.call(t, p, "/fuelings/"+id+"/review/decide", body, status, code, permission)
+		if status != 200 {
+			return
+		}
+		var used string
+		if err := fx.f.Admin.QueryRow(t.Context(), `SELECT COALESCE(delegation_id::text,'') FROM org_audit_events WHERE org_id=$1 AND operation_id=$2 AND actor_id=$3`, org, body["operation_id"], p.account).Scan(&used); err != nil || used != delegation {
+			t.Fatal("the audit names another delegation", used, delegation, err)
+		}
+	}
+	expect := func(p matrixPerson, id, state string, given int, open bool) {
+		t.Helper()
+		if s, _, g, o := x.approvals(t, p, id); s != state || g != given || o != open {
+			t.Fatalf("approvals of %s: %s %d %v, want %s %d %v", id, s, g, o, state, given, open)
+		}
+	}
+	// The giver approved: a substitute with that right adds nothing.
+	giver := x.fueling(t, owner, "30100")
+	approve(finance, giver, 200, "", "")
+	expect(helper, giver, "IN_REVIEW", 1, false)
+	approve(helper, giver, 403, "FORBIDDEN", "")
+	// It may still send the record back, as every reviewer may.
+	x.call(t, helper, "/fuelings/"+giver+"/review/decide", x.decision(t, "RETURN", 2), 200, "", "")
+
+	// The substitute approved: neither the giver nor another substitute adds.
+	taken := x.fueling(t, owner, "30200")
+	approve(helper, taken, 200, "", fromFinance)
+	expect(finance, taken, "IN_REVIEW", 1, false)
+	expect(another, taken, "IN_REVIEW", 1, false)
+	approve(finance, taken, 409, "SELF_APPROVAL", "")
+	approve(another, taken, 403, "FORBIDDEN", "")
+	expect(approver, taken, "IN_REVIEW", 1, true)
+	approve(approver, taken, 200, "", "")
+	expect(owner, taken, "APPROVED", 1, false)
+
+	// The approver of one vehicle gives a later approval only by a right over
+	// the company that was passed on, and only from who has no part yet.
+	fromApprover := give(approver, one, "APPROVER")
+	later := x.fueling(t, owner, "30300")
+	approve(finance, later, 200, "", "")
+	expect(one, later, "IN_REVIEW", 1, true)
+	approve(one, later, 200, "", fromApprover)
+	expect(owner, later, "APPROVED", 1, false)
+	blocked := x.fueling(t, owner, "30400")
+	approve(approver, blocked, 200, "", "")
+	expect(one, blocked, "IN_REVIEW", 1, false)
+	approve(one, blocked, 403, "FORBIDDEN", "")
+	second := give(finance, one, "FINANCE")
+	expect(one, blocked, "IN_REVIEW", 1, true)
+	approve(one, blocked, 200, "", second)
+
+	// A direct expense follows the same rule.
+	op := x.directOp(t, x.syncFixtureState, x.declaredNow(t), func(_, p map[string]any) { p["paid_total"], p["company_amount"] = "40000", "40000" })
+	ack, err := x.processDirect(t, x.syncFixtureState, op)
+	x.directAccepted(t, op, ack, err)
+	path := "/expenses/" + op.Snapshot().Entity.ID + "/review/decide"
+	x.call(t, owner, path, x.decision(t, "OPEN", 1), 200, "", "")
+	x.call(t, helper, path, x.decision(t, "APPROVE", 2), 200, "", "")
+	x.call(t, finance, path, x.decision(t, "APPROVE", 2), 409, "SELF_APPROVAL", "")
+	x.call(t, another, path, x.decision(t, "APPROVE", 2), 403, "FORBIDDEN", "exp.expense.review")
+	if got := x.call(t, one, path, x.decision(t, "APPROVE", 2), 200, "", ""); got["state"] != "APPROVED" {
+		t.Fatal("a right passed on by somebody else", got)
+	}
+
+	// The database refuses it for an image that does not know the steps.
+	held := x.fueling(t, owner, "30500")
+	approve(finance, held, 200, "", "")
+	var refused *pgconn.PgError
+	if err := x.earlierImage(t)(helper, held); !errors.As(err, &refused) || refused.Code != "23514" || refused.ConstraintName != "org_approval_levels" {
+		t.Fatal("a substitute of who approved closed the review", err)
+	}
+	if err := x.earlierImage(t)(approver, held); err != nil {
+		t.Fatal("another person cannot close the review", err)
+	}
+}
+
+// earlierImage approves as an application image without the levels does.
+func (x levelsFixture) earlierImage(t *testing.T) func(p matrixPerson, id string) error {
+	t.Helper()
+	fx := x.deviceFixtureState
+	catalog, err := audit.NewCatalog(fuelpg.ReviewAuditDefinitions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := fx.f.RuntimePool(t, 2)
+	store := fuelpg.ReviewStore{Pool: pool, Audit: auditpg.NewStore(pool, catalog), Periods: reviewpg.PeriodGate{},
+		Authority: orgpg.FuelingReviewAuthority{Memberships: fx.store.Memberships, Roles: fx.store.Roles, Capabilities: fx.flags, Structure: &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: pool}}}
+	return func(p matrixPerson, id string) error {
+		_, _, err := store.WriteReview(t.Context(), fx.scope, orgapp.CompanyActor{AccountID: p.account, SessionID: p.session}, p.member, id, onboardingID(t), fuelapp.ReviewInput{Kind: review.Approve, ExpectedSequence: 2})
+		return err
+	}
+}
+
 // The database holds the rule for an application image that does not know the
 // levels: it cannot approve alone what needs two people.
 func TestApprovalLevelsHoldForAnEarlierImage(t *testing.T) {
@@ -400,17 +522,8 @@ func TestApprovalLevelsHoldForAnEarlierImage(t *testing.T) {
 	fuelingRightsSince(t, fx.f, fx.scope.OrgID().String(), time.Hour)
 	x.call(t, owner, "/approvals/policy/save", x.limits(t, 0, 30000, 0), 200, "", "")
 	high, low := x.fueling(t, owner, "30000"), x.fueling(t, owner, "29999")
-	catalog, err := audit.NewCatalog(fuelpg.ReviewAuditDefinitions())
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool := fx.f.RuntimePool(t, 2)
-	earlier := fuelpg.ReviewStore{Pool: pool, Audit: auditpg.NewStore(pool, catalog), Periods: reviewpg.PeriodGate{},
-		Authority: orgpg.FuelingReviewAuthority{Memberships: fx.store.Memberships, Roles: fx.store.Roles, Capabilities: fx.flags, Structure: &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: pool}}}
-	approve := func(id string) error {
-		_, _, err := earlier.WriteReview(t.Context(), fx.scope, orgapp.CompanyActor{AccountID: finance.account, SessionID: finance.session}, finance.member, id, onboardingID(t), fuelapp.ReviewInput{Kind: review.Approve, ExpectedSequence: 2})
-		return err
-	}
+	earlier := x.earlierImage(t)
+	approve := func(id string) error { return earlier(finance, id) }
 	var refused *pgconn.PgError
 	if err := approve(high); !errors.As(err, &refused) || refused.Code != "23514" || refused.ConstraintName != "org_approval_levels" {
 		t.Fatal("an earlier image approved alone", err)

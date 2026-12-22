@@ -46,6 +46,9 @@ type ReviewAuthority interface {
 	// ExpenseReviewReachTx proves the read of the queue and returns which
 	// direct costs the reviewer may see (B-BR-EMP-700).
 	ExpenseReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) (permissions.Reach, error)
+	// LaterExpenseApprovalTx answers whether the member may approve after the
+	// given people (B-BR-EMP-747).
+	LaterExpenseApprovalTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, id string, people []string) (bool, error)
 }
 
 type ReviewStore struct {
@@ -221,7 +224,7 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 				return err
 			}
 			pending := head.State == review.Submitted || head.State == review.InReview
-			if view.Approvals, err = s.Levels.ReadTx(ctx, tx, scope, levels, member, pending, s.wholeCompany(ctx, tx, scope, actor, member)); err != nil {
+			if view.Approvals, err = s.Levels.ReadTx(ctx, tx, scope, levels, member, pending, s.later(ctx, tx, scope, actor, member, id)); err != nil {
 				return err
 			}
 		}
@@ -251,11 +254,10 @@ func approvalSource(id string, status app.ReviewStatus, amounts app.Amounts) (re
 	return reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id, Revision: status.Revision, Sequence: status.Sequence, Amount: company}, nil
 }
 
-// wholeCompany proves that the reviewer covers every cost, not one part.
-func (s ReviewStore) wholeCompany(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member string) func() (bool, error) {
-	return func() (bool, error) {
-		reach, err := s.Authority.ExpenseReviewReachTx(ctx, tx, scope, actor, member)
-		return reach.All, err
+// later proves the right to approve after somebody else (B-BR-EMP-747).
+func (s ReviewStore) later(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, id string) reviewapp.LaterApproval {
+	return func(people []string) (bool, error) {
+		return s.Authority.LaterExpenseApprovalTx(ctx, tx, scope, actor, member, id, people)
 	}
 }
 
@@ -276,6 +278,13 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 		source, err := reviewSource(ctx, queries, scope, actor, member, id, action)
 		if err != nil {
 			return err
+		}
+		allowed := true
+		if s.Levels != nil && input.Decision == review.Approve {
+			levels := reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id, Sequence: input.ExpectedSequence}
+			if allowed, err = s.Levels.AllowedTx(ctx, tx, scope, levels, s.later(ctx, tx, scope, actor, member, id)); err != nil {
+				return err
+			}
 		}
 		replayed, err = s.Audit.RecordChangeTx(ctx, tx, scope, event, func(ctx context.Context, tx pgx.Tx) error {
 			history, err := reviewHistory(ctx, queries, org, id, source)
@@ -303,7 +312,7 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 					return err
 				}
 				levels.Sequence = input.ExpectedSequence
-				if last, err := s.Levels.ApproveTx(ctx, tx, scope, levels, member, operation, entry.Reason, []byte("{}"), s.wholeCompany(ctx, tx, scope, actor, member)); err != nil || !last {
+				if last, err := s.Levels.ApproveTx(ctx, tx, scope, levels, member, operation, entry.Reason, []byte("{}"), allowed); err != nil || !last {
 					return err
 				}
 			}
