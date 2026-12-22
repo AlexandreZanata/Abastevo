@@ -98,6 +98,28 @@ final class LedgerLocalAnalysisTests: XCTestCase {
         XCTAssertEqual(LedgerCsvExport.escape("\"A,B\""), "\"'\"\"A,B\"\"\"")
     }
 
+    func testGarageRejectsEmptyMixedOrDuplicateWindowsAndEscapesEveryVehicle() throws {
+        let entry = LedgerEntryRecord(vehicleId: vehicleId, kind: .expense, occurredAtMillis: at(day: 6),
+                                      timezone: "UTC", totalCentavos: 2701, category: .maintenance)
+        let report = try monthly([entry], vehicleName: " \t=1+1\n")
+        let second = VehicleRecord(id: secondVehicleId, name: "B,2", propulsion: .combustion,
+                                   primaryFuel: .gasolineRegular, tankCapacityMilliLiters: 50_000)
+        let other = try LedgerIndicators.monthly(vehicle: second, records: [], year: 2026, month: 3, timezone: "UTC")
+        func export(_ rows: [LedgerMonthlyIndicators]) -> String? {
+            LedgerMonthlyCSV.garage(rows, year: 2026, month: 3, timezone: "UTC")
+        }
+        XCTAssertNil(export([]))
+        XCTAssertNil(export([other]))
+        XCTAssertNil(export([report, report]))
+        XCTAssertNil(LedgerMonthlyCSV.garage([report], year: 2026, month: 4, timezone: "UTC"))
+        XCTAssertNil(LedgerMonthlyCSV.garage([report], year: 2026, month: 3, timezone: "America/Cuiaba"))
+        let combined = try XCTUnwrap(export([report, other]))
+        XCTAssertTrue(combined.hasPrefix("period,vehicle,metric,value\n"))
+        XCTAssertTrue(combined.contains("2026-03,\"'=1+1\",expense_centavos,2701\n"))
+        XCTAssertTrue(combined.contains("2026-03,\"'B,2\",purchase_centavos,0\n"))
+        XCTAssertFalse(combined.contains(vehicleId))
+    }
+
     private func monthly(_ entries: [LedgerEntryRecord], vehicleName: String = "Example") throws -> LedgerMonthlyIndicators {
         let vehicle = VehicleRecord(id: vehicleId, name: vehicleName, propulsion: .combustion,
                                     primaryFuel: .gasolineRegular, tankCapacityMilliLiters: 50_000)

@@ -254,7 +254,8 @@ export function build(options = {}) {
       throw new Error('TypeScript compilation failed: compiled main.js not found');
     }
     const pickerScript = fs.readFileSync(path.join(staticDir, 'assets', 'language-picker.js'));
-    const jsContent = Buffer.concat([fs.readFileSync(compiledJsPath), Buffer.from('\n{\n'), pickerScript, Buffer.from('\n}\n')]);
+    const navigationScript = fs.readFileSync(path.join(staticDir, 'assets', 'navigation.js'));
+    const jsContent = Buffer.concat([fs.readFileSync(compiledJsPath), Buffer.from('\n{\n'), pickerScript, Buffer.from('\n}\n'), navigationScript]);
     const jsHash = computeHash(jsContent);
     const fingerprintedJsName = `main.${jsHash}.js`;
 
@@ -306,13 +307,24 @@ export function build(options = {}) {
     for (const name of ['road-lib.js', 'road-pages.js', 'road-tools.js']) addRoadAsset(name, fs.readFileSync(path.join(tmpDir, name), 'utf8'));
     addRoadAsset('roads.css', fs.readFileSync(path.join(staticDir, 'assets', 'roads.css'), 'utf8'));
 
+    // The editor is loaded only on /pauta/. Fingerprint dependencies
+    // before their importers so even a QR-only change invalidates the entry.
+    const editorAssets = new Map();
+    for (const name of ['pauta-model.js', 'pauta-card.js', 'pauta.js', 'pauta.css']) {
+      const dir = name.endsWith('.css') ? path.join(staticDir, 'assets') : tmpDir;
+      let content = fs.readFileSync(path.join(dir, name), 'utf8');
+      for (const [dep, asset] of editorAssets) content = content.replaceAll('./' + dep, './' + asset.name);
+      editorAssets.set(name, { name: name.replace('.', '.' + computeHash(content) + '.'), content });
+    }
+
     // 2. Read and fingerprint CSS
     const cssPath = path.join(staticDir, 'assets', 'styles.css');
     if (!fs.existsSync(cssPath)) {
       throw new Error('static/assets/styles.css not found');
     }
     const pickerStyles = fs.readFileSync(path.join(staticDir, 'assets', 'language-picker.css'));
-    const cssContent = Buffer.concat([fs.readFileSync(cssPath), Buffer.from('\n'), pickerStyles]);
+    const navigationStyles = fs.readFileSync(path.join(staticDir, 'assets', 'navigation.css'));
+    const cssContent = Buffer.concat([fs.readFileSync(cssPath), Buffer.from('\n'), pickerStyles, Buffer.from('\n'), navigationStyles]);
     const cssHash = computeHash(cssContent);
     const fingerprintedCssName = `styles.${cssHash}.css`;
 
@@ -323,6 +335,7 @@ export function build(options = {}) {
     fs.mkdirSync(path.join(outDir, 'assets', 'brand'), { recursive: true });
 
     // 4. Write fingerprinted JS and CSS
+    for (const asset of editorAssets.values()) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedJsName), jsContent);
     if (searchContent && fingerprintedSearchName) {
       fs.writeFileSync(path.join(outDir, 'assets', fingerprintedSearchName), searchContent);
@@ -348,6 +361,8 @@ export function build(options = {}) {
     // Stable shared header assets are also used by the separately built portal.
     fs.writeFileSync(path.join(outDir, 'assets', `language-picker.${computeHash(pickerStyles)}.css`), pickerStyles);
     fs.writeFileSync(path.join(outDir, 'assets', `language-picker.${computeHash(pickerScript)}.js`), pickerScript);
+    fs.writeFileSync(path.join(outDir, 'assets', `navigation.${computeHash(navigationStyles)}.css`), navigationStyles);
+    fs.writeFileSync(path.join(outDir, 'assets', `navigation.${computeHash(navigationScript)}.js`), navigationScript);
 
     // 5. Copy brand assets
     const brandStaticDir = path.join(staticDir, 'assets', 'brand');
@@ -569,6 +584,9 @@ export function build(options = {}) {
 
       // Asset reference rewrites
       if (html.includes('/assets/styles.css')) html = html.replace('</title>', '</title>\n' + fontHints);
+      if (destRel === 'pauta/index.html') {
+        for (const [name, asset] of editorAssets) html = html.replaceAll('/assets/' + name, '/assets/' + asset.name);
+      }
       html = html.replaceAll('/assets/styles.css', `/assets/${fingerprintedCssName}`);
       html = html.replaceAll('/assets/main.js', `/assets/${fingerprintedJsName}`);
       if (destRel === 'revendas/index.html') {

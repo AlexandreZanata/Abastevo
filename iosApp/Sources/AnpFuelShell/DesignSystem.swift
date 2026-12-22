@@ -117,7 +117,7 @@ public struct EnergiaCard<Content: View>: View {
 /// Android's three action buttons: solid, black outline, and a light outline around an accent label.
 /// None uses a gray fill, and all share the 12 pt radius and the 48 pt target.
 struct AbastevoButtonStyle: ButtonStyle {
-    enum Kind { case filled, outlined, text, onHero }
+    enum Kind { case filled, outlined, text, onHero, outlinedOnHero }
     let kind: Kind
     /// Takes the whole row, as most of Android's page buttons do.
     var wide = false
@@ -140,6 +140,7 @@ struct AbastevoButtonStyle: ButtonStyle {
             case .outlined: return AbastevoTheme.primary(scheme)
             case .text: return AbastevoTheme.accent(scheme)
             case .onHero: return AbastevoTheme.ink
+            case .outlinedOnHero: return AbastevoTheme.paper
             }
         }
 
@@ -147,7 +148,7 @@ struct AbastevoButtonStyle: ButtonStyle {
             switch kind {
             case .filled: return AbastevoTheme.primary(scheme).opacity(isEnabled ? 1 : 0.12)
             case .onHero: return AbastevoTheme.mist
-            case .outlined, .text: return .clear
+            case .outlined, .text, .outlinedOnHero: return .clear
             }
         }
 
@@ -155,6 +156,7 @@ struct AbastevoButtonStyle: ButtonStyle {
             switch kind {
             case .outlined: return (configuration.role == .destructive ? label : AbastevoTheme.primary(scheme), 1.5)
             case .text: return (AbastevoTheme.outline(scheme), 1)
+            case .outlinedOnHero: return (AbastevoTheme.chromeMuted, 1)
             case .filled, .onHero: return (.clear, 0)
             }
         }
@@ -165,7 +167,7 @@ struct AbastevoButtonStyle: ButtonStyle {
                 .font(.labelLarge)
                 .foregroundStyle(label)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, kind == .outlinedOnHero ? 8 : 16)
                 .padding(.vertical, 8)
                 .frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
                 .background(fill, in: shape)
@@ -185,6 +187,9 @@ extension ButtonStyle where Self == AbastevoButtonStyle {
     static var abastevoWideText: AbastevoButtonStyle { AbastevoButtonStyle(kind: .text, wide: true) }
     /// Light action on a black card.
     static var abastevoOnHero: AbastevoButtonStyle { AbastevoButtonStyle(kind: .onHero) }
+    static var abastevoOutlinedOnHero: AbastevoButtonStyle {
+        AbastevoButtonStyle(kind: .outlinedOnHero, wide: true)
+    }
 }
 
 private struct AbastevoScreen: ViewModifier {
@@ -261,9 +266,15 @@ public struct AbastevoTopChromeBar: View {
             .padding(.trailing, -4)
 
             if showsCity {
-                ChromeRow(spacing: 0, selection: nil) {
-                    cityButton
-                    weekButton
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        cityButton
+                        weekButton(showDate: true)
+                    }
+                    HStack(spacing: 0) {
+                        cityButton
+                        weekButton(showDate: false)
+                    }
                 }
                 .background(AbastevoTheme.chromeControl, in: Capsule())
                 .clipShape(Capsule())
@@ -315,11 +326,11 @@ public struct AbastevoTopChromeBar: View {
         .accessibilityLabel(Text(locationLabel))
     }
 
-    private var weekButton: some View {
+    private func weekButton(showDate: Bool) -> some View {
         Button(action: onWeekTap) {
             HStack(spacing: 6) {
                 AbIcon("calendar_month_outlined", size: 18)
-                Text(anp.weekLabel).font(.labelLarge).lineLimit(1)
+                if showDate { Text(anp.weekLabel).font(.labelLarge).lineLimit(1) }
             }
             .foregroundStyle(AbastevoTheme.ink)
             .padding(.horizontal, 12)
@@ -332,6 +343,7 @@ public struct AbastevoTopChromeBar: View {
         .buttonStyle(.plain)
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityLabel(anp.weekAccessibilityLabel)
+        .accessibilityIdentifier("explore.surveyWeek")
     }
 }
 

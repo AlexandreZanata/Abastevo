@@ -2,7 +2,8 @@
 
 Static owner/staff panel for the backend admin API (`/v1/admin/*`): login,
 accounts, grants and staff roles, contributors, station lookup, forum, audit,
-the daily usage funnel, the companies waiting for the pilot and the company-approved support counts. It is served at `/admin/` from the
+the daily usage funnel, the owner's indicators, the
+[Pauta affiliate panel](../docs/product/pauta-affiliates.md), the companies waiting for the pilot and the company-approved support counts. It is served at `/admin/` from the
 signed landing bundle, on its own host (staging: `admin.abastevo.com.br`, whose edge also proxies `/v1`), and
 calls only same-origin relative `/v1/...` paths (`/v1/admin/*` plus public
 station lookups). It is not the company app
@@ -18,6 +19,11 @@ station lookups). It is not the company app
 | `src/stations.ts` | Directory facts of one station. |
 | `src/support.ts` | Support request and read state: one reference at a time, cleared when the view closes or the consent ends. |
 | `src/validators.ts` | Form validation (DOM-free, unit-tested). |
+| `src/affiliates.ts` | Pauta partner management and calculated commissions, separated by billing mode. Read-only while disabled. |
+| `src/overview.ts` | First screen: the work waiting for the signed-in person. |
+| `src/indicators.ts` | Owner report: graphs, page and state breakdowns, product metrics and service health. |
+| `src/accounts.ts` | Filtered cursor navigation, account details, grant history and staff roles. |
+| `src/dom.ts` | Shared safe text and DOM helpers, commands and paged lists. |
 | `src/usage.ts` | Usage funnel view: window choice, daily rows and the live paid count. |
 | `src/app.ts` | Page wiring and rendering. |
 | `static/app/index.html` | Single shell served for every admin route. |
@@ -57,3 +63,22 @@ comes from `ops admin keygen` and never enters Git.
 
 See [security and privacy](../docs/security/security-privacy.md) and the
 [operations runbooks](../docs/operations/).
+
+## Indicators and account operations
+
+- **Indicadores** and **Afiliados** open only with the owner key. The server
+  answers `403 admin.forbidden` to every employee.
+- The indicators combine the day ranges returned by `GET /v1/admin/usage` and
+  `GET /v1/admin/owner-overview`. Counters describe events. Play clicks, reported
+  installations and first app activity are distinct. Missing measurements
+  stay unknown, including partial Play windows. The geographic breakdown is
+  aggregate and approximate. Never infer a person's location from it.
+- Account listing is deliberate. An empty query lists all accounts. A search
+  or status/access filter starts a new cursor chain. Account details and
+  actions belong to the last selected account only. Leaving discards them.
+  Benefits and badges show only with `accounts.benefits` and
+  `accounts.badges`.
+- A Premium grant by duration sends 1–1825 whole days for the server to date.
+  Replacing an active grant requires an explicit choice. Each change has
+  a reason, confirmation and history. Revocation affects the selected admin
+  grant only. Store subscriptions and Pauta subscriptions stay independent.

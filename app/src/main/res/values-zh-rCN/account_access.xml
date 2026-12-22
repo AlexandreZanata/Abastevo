@@ -8,4 +8,5 @@
     <string name="auth_error_code_cooldown">请稍等片刻再申请新的验证码。</string>
     <string name="auth_google_proof_unavailable">请使用支持 Google 登录的应用版本验证身份。</string>
     <string name="auth_error_revendas_renewal">您的账户仍然有效。在 Abastevo Revendas 的商店页面打开“管理订阅”，然后选择“取消订阅”。确认取消安排后，请再次尝试删除账户。</string>
+    <string name="auth_error_pauta_renewal">您的账户仍然有效。在 Abastevo Pauta 页面打开“管理订阅”，然后选择“取消订阅”。确认取消安排后，请再次尝试删除账户。</string>
 </resources>

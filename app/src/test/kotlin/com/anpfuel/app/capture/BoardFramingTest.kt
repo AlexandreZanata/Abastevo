@@ -46,6 +46,14 @@ class BoardFramingTest {
         assertTrue(offset.y < 0f)
     }
 
+    @Test fun `upright photo in an upright container fills the upright frame`() {
+        // 600x800 photo in a 600x800 container: the crop frame is 510x680.
+        val (scale, offset) = boardFraming(ImagePriceOcr.BoardFrame(0.3f, 0.25f, 0.7f, 0.75f), 600, 800, 600f, 800f)!!
+        assertEquals(minOf(510f / 240f, 680f / 400f) * 0.96f, scale, 0.001f)
+        assertEquals(0f, offset.x, 0.01f)
+        assertEquals(0f, offset.y, 0.01f)
+    }
+
     @Test fun `nothing laid out or an invalid frame gives no framing`() {
         assertNull(boardFraming(ImagePriceOcr.BoardFrame(0.1f, 0.1f, 0.9f, 0.9f), 800, 600, 0f, 0f))
         assertNull(boardFraming(ImagePriceOcr.BoardFrame(0.1f, 0.1f, 0.9f, 0.9f), 0, 0, 800f, 600f))

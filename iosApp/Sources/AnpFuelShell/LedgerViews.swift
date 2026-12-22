@@ -267,6 +267,7 @@ struct LedgerHomeView: View {
             Text(LedgerCoordinator.admissionMessage(admission))
                 .font(.bodyMedium)
                 .foregroundStyle(AbastevoTheme.muted(scheme))
+            if admission == .premiumRequired { StorePricePreview(host: viewModel, all: false) }
             if admission != .capacityExceeded {
                 FlowRow {
                     if viewModel.currentAccountIdOrNil == nil {
@@ -863,6 +864,8 @@ struct LedgerIndicatorsSection: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(String(localized: "android.monthly_next"))
                 }
+                GarageMonthlyExport(app: viewModel, store: viewModel.premiumStore, year: year, month: month)
+                    .id([year, month])
                 if let scope = ledger.estimateScope,
                    let vehicle = viewModel.snapshot.vehicles.first(where: { $0.id == vehicleId ?? indicatorVehicleId }) {
                     if vehicleId == nil {
@@ -1005,6 +1008,10 @@ struct LedgerSyncView: View {
 
     var body: some View {
         CardPage {
+            if let scope = viewModel.accountDataExportScope {
+                VehicleBackupSection(host: viewModel, scope: scope)
+                    .id(scope.sessionFamilyId)
+            }
             if viewModel.currentAccountIdOrNil == nil {
                 PageSection {
                     Text(String(localized: "ledger.sync.signed_out"))

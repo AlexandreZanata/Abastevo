@@ -132,6 +132,21 @@ struct EnterpriseTripDetailView: View {
                     EnterpriseTripClosingCard(items: held.closingItems(of: trip), attachments: held.attachments)
                 }
                 actions(trip, in: held)
+                let tracking = held.trackingRecords(tripId: trip.id)
+                if !tracking.isEmpty, let selected = enterprise.active, enterprise.canShowTrackingPolicy(for: selected) {
+                    PageSection(String(localized: "android.enterprise_tracking_title")) {
+                        if let stats = held.trackingBufferStats(tripId: trip.id) {
+                            EnterpriseTrackingStatsView(stats: stats)
+                        }
+                        EnterpriseTrackingReceipts(records: tracking)
+                    }
+                }
+                if held.openTrip?.id == trip.id, let selected = enterprise.active,
+                   enterprise.canShowTrackingPolicy(for: selected) {
+                    NavigationLink(String(localized: "android.enterprise_tracking_indicator_open")) {
+                        EnterpriseTrackingView(enterprise: enterprise, company: selected)
+                    }
+                }
                 Button(String(localized: "android.enterprise_trips_send_now")) {
                     enterprise.sendRecordsNow(entries.map(\.id), partition: partition, membershipId: membershipId)
                 }
@@ -141,6 +156,10 @@ struct EnterpriseTripDetailView: View {
             }
         }
         .pageTitle(String(localized: "android.enterprise_trips_title"))
+        .onAppear {
+            do { try enterprise.recoverTracking(tripId, partition: partition, membershipId: membershipId) }
+            catch { self.error = EnterpriseCoordinator.accessMessage(.unavailable) }
+        }
         .sheet(item: $photo) { request in
             EnterpriseTripPhotoSheet(enterprise: enterprise, partition: partition, membershipId: membershipId,
                                      operationId: request.id, title: request.title)
@@ -176,7 +195,7 @@ struct EnterpriseTripDetailView: View {
 
     /// Only a reading or a problem the company did not refuse takes a photo.
     private func photoTitle(_ entry: EnterpriseTripTimelineEntry, in held: EnterprisePartitionSnapshot) -> String? {
-        guard enterprise.offersNewWork else { return nil }
+        guard enterprise.allowsCompanyPhotos else { return nil }
         if held.readingPhotoTarget(entry.id) != nil { return String(localized: "android.enterprise_receipts_add_reading_photo") }
         if held.admitsIncidentPhoto(entry.id) { return String(localized: "android.enterprise_incident_photo") }
         return nil

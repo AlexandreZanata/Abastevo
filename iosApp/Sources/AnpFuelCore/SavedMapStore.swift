@@ -193,7 +193,7 @@ public final class SavedMapStore: @unchecked Sendable {
     public func erase(_ scope: SavedMapScope) throws {
         lock.lock()
         defer { lock.unlock() }
-        for file in [url(scope), recordingURL(scope)] where FileManager.default.fileExists(atPath: file.path) {
+        for file in [guidanceURL(scope), url(scope), recordingURL(scope)] where FileManager.default.fileExists(atPath: file.path) {
             do {
                 try FileManager.default.removeItem(at: file)
             } catch {
@@ -215,6 +215,51 @@ public final class SavedMapStore: @unchecked Sendable {
             guard Self.tripCount(vault) < SavedMapBounds.trips else { throw SavedMapError.tripQuota }
             vault.inventory.trips.insert(plan, at: 0)
         }
+    }
+
+    /// A single owner-scoped plan. Keeping it separate from the inventory excludes it from file and account exports.
+    public func guidance(in scope: SavedMapScope) throws -> GuidanceRecovery? {
+        lock.lock()
+        defer { lock.unlock() }
+        let file = guidanceURL(scope)
+        do {
+            let handle = try FileHandle(forReadingFrom: file)
+            defer { try? handle.close() }
+            let bytes = try handle.read(upToCount: GuidanceRecovery.maximumBytes + 1) ?? Data()
+            return try GuidanceRecovery.decode(bytes, scopeKey: scope.fileKey)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return nil
+        } catch {
+            throw SavedMapError.localStorage
+        }
+    }
+
+    public func setGuidance(_ request: GuidanceRecovery?, in scope: SavedMapScope) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        let file = guidanceURL(scope)
+        do {
+            guard let request else {
+                do {
+                    try FileManager.default.removeItem(at: file)
+                } catch let error as CocoaError where error.code == .fileNoSuchFile { return }
+                return
+            }
+            try prepareDirectory()
+            let bytes = try request.encoded(scopeKey: scope.fileKey)
+            #if os(iOS)
+            // Retire reached stops and clear on arrival even while the driver has locked the screen.
+            try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
+            try bytes.write(to: file, options: .atomic)
+            #endif
+        } catch {
+            throw SavedMapError.localStorage
+        }
+    }
+
+    private func guidanceURL(_ scope: SavedMapScope) -> URL {
+        directory.appendingPathComponent(scope.fileKey).appendingPathExtension("guidance")
     }
 
     // MARK: - Recording

@@ -23,24 +23,30 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,9 +62,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as GeometrySize
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +78,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -85,6 +94,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.app.ui.theme.DarkColorScheme
+import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
 import com.anpfuel.data.local.ocr.MlKitLiveBoardLocator
 import com.anpfuel.domain.portable.LiveBoardZoom
 import java.io.OutputStream
@@ -110,6 +120,7 @@ private const val ZOOM_STEP_MILLIS = 30L
  * [LiveBoardZoom] zooms onto it and a frame shows where it is. Only the shutter takes the
  * photo, written to the private [photo] file; [onDone] reports whether it was written.
  * [onUnavailable] hands over to the system camera when CameraX cannot start.
+ * [onChangeStation] leaves the camera to choose another station; null while a photo is under review.
  */
 @SuppressLint("ClickableViewAccessibility")
 // The analyzer hands the frame's own Image to the recognizer and closes it when the reading ends.
@@ -121,6 +132,8 @@ internal fun LiveBoardCamera(
     onUnavailable: () -> Unit,
     beforeShot: suspend () -> Boolean = { true },
     shotError: String? = null,
+    stationName: String? = null,
+    onChangeStation: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -135,6 +148,7 @@ internal fun LiveBoardCamera(
     var streaming by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var torch by remember { mutableStateOf(false) }
     val busy = remember { AtomicBoolean(false) }
     val session = remember { AtomicLong(0L) }
     // Exactly one outcome per camera session: a photo, a cancel or the hand-over to the system camera.
@@ -242,8 +256,10 @@ internal fun LiveBoardCamera(
             shownRatio = state.zoomRatio
             if (zoom == null) zoom = LiveBoardZoom.State(state.zoomRatio.toDouble())
         }
+        val torchObserver = Observer<Int> { torch = it == androidx.camera.core.TorchState.ON }
         val streamObserver = Observer<PreviewView.StreamState> { streaming = it == PreviewView.StreamState.STREAMING }
         controller.zoomState.observe(lifecycleOwner, zoomObserver)
+        controller.torchState.observe(lifecycleOwner, torchObserver)
         previewView.previewStreamState.observe(lifecycleOwner, streamObserver)
         try {
             controller.bindToLifecycle(lifecycleOwner)
@@ -260,6 +276,7 @@ internal fun LiveBoardCamera(
             zoomJob?.cancel()
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             controller.zoomState.removeObserver(zoomObserver)
+            controller.torchState.removeObserver(torchObserver)
             previewView.previewStreamState.removeObserver(streamObserver)
             controller.clearImageAnalysisAnalyzer()
             controller.unbind()
@@ -338,53 +355,133 @@ internal fun LiveBoardCamera(
         onDismissRequest = { if (!capturing) finish(false) },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
     ) {
-        CameraSystemBars()
+        FullScreenDialogBars()
         // The viewfinder is always dark, whatever the app theme.
         MaterialTheme(colorScheme = DarkColorScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
             val colors = MaterialTheme.colorScheme
-            Box(Modifier.fillMaxSize().background(colors.background)) {
-                val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-                Box(Modifier.align(Alignment.Center).aspectRatio(if (landscape) 4f / 3f else 3f / 4f)) {
-                    AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-                    BoardOverlay(if (streaming) board else null, Modifier.fillMaxSize())
-                }
-                Row(
-                    Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = bars.calculateTopPadding())
-                        .padding(horizontal = AbastevoSpacing.screenGutter, vertical = AbastevoSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = { finish(false) },
-                        enabled = !capturing,
-                        colors = IconButtonDefaults.iconButtonColors(containerColor = colors.surfaceContainerHigh, contentColor = colors.onSurface),
-                    ) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.capture_live_close)) }
-                    Spacer(Modifier.weight(1f))
-                    CameraPill(
-                        text = String.format(Locale.getDefault(), "%.1fx", shownRatio).let {
-                            if (manual) stringResource(R.string.capture_live_zoom_manual, it) else it
-                        },
-                        accent = false,
-                    )
-                }
-                Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = bars.calculateBottomPadding() + AbastevoSpacing.xl),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.lg),
-                ) {
-                    val found = streaming && board != null
-                    CameraPill(
-                        text = when {
-                            failed -> shotError ?: stringResource(R.string.capture_live_failed)
-                            found -> stringResource(R.string.capture_live_found)
-                            else -> stringResource(R.string.capture_live_point)
-                        },
-                        accent = found && !failed,
-                        modifier = if (failed) Modifier.semantics { liveRegion = LiveRegionMode.Assertive } else Modifier,
-                    )
-                    Shutter(enabled = streaming && !capturing, capturing = capturing, onClick = ::shoot)
+            val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val found = streaming && board != null
+            val pill: @Composable (Modifier) -> Unit = { place ->
+                CameraPill(
+                    text = when {
+                        failed -> shotError ?: stringResource(R.string.capture_live_failed)
+                        found -> stringResource(R.string.capture_live_found)
+                        else -> stringResource(R.string.capture_live_point)
+                    },
+                    accent = found && !failed,
+                    modifier = if (failed) place.semantics { liveRegion = LiveRegionMode.Assertive } else place,
+                )
+            }
+            Column(Modifier.fillMaxSize().background(LocalAbastevoChromeColors.current.container)) {
+                CameraHeader(
+                    stationName = stationName,
+                    onClose = { finish(false) },
+                    onChangeStation = onChangeStation,
+                    enabled = !capturing,
+                    torch = torch,
+                    // Only a bound camera knows whether it has a light.
+                    onTorch = if (streaming && controller.cameraInfo?.hasFlashUnit() == true) {
+                        { controller.enableTorch(!torch) }
+                    } else null,
+                    showSteps = !landscape,
+                    modifier = Modifier.padding(top = bars.calculateTopPadding()),
+                )
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                    val bottomBar = bars.calculateBottomPadding()
+                    val previewHeight = minOf(maxHeight, maxWidth * if (landscape) 3f / 4f else 4f / 3f)
+                    // The shutter never covers the board: below the picture on a tall screen, beside it when lying down.
+                    val below = maxHeight - previewHeight - bottomBar
+                    val clear = landscape || below >= SHUTTER_ROOM
+                    Box(
+                        Modifier.align(Alignment.TopCenter).height(previewHeight).aspectRatio(if (landscape) 4f / 3f else 3f / 4f),
+                    ) {
+                        AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+                        BoardOverlay(if (streaming) board else null, Modifier.fillMaxSize())
+                        CameraPill(
+                            text = String.format(Locale.getDefault(), "%.1fx", shownRatio).let {
+                                if (manual) stringResource(R.string.capture_live_zoom_manual, it) else it
+                            },
+                            accent = false,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(AbastevoSpacing.md),
+                        )
+                        if (clear) pill(Modifier.align(Alignment.BottomCenter).padding(AbastevoSpacing.lg))
+                    }
+                    if (landscape) Box(
+                        Modifier.align(Alignment.CenterEnd).fillMaxHeight().width((maxWidth - previewHeight * 4f / 3f) / 2),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Shutter(enabled = streaming && !capturing, capturing = capturing, onClick = ::shoot)
+                    } else Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .padding(bottom = bottomBar + if (clear) (below - SHUTTER_SIZE) / 2 else AbastevoSpacing.lg),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
+                    ) {
+                        if (!clear) pill(Modifier.padding(horizontal = AbastevoSpacing.lg))
+                        Shutter(enabled = streaming && !capturing, capturing = capturing, onClick = ::shoot)
+                    }
                 }
             }
         }
+    }
+}
+
+private val SHUTTER_SIZE = 76.dp
+private val SHUTTER_ROOM = 108.dp
+
+/** Which station the photo is for, the way back to choose another one, the light and the step bar. */
+@Composable
+private fun CameraHeader(
+    stationName: String?,
+    onClose: () -> Unit,
+    onChangeStation: (() -> Unit)?,
+    enabled: Boolean,
+    torch: Boolean,
+    onTorch: (() -> Unit)?,
+    showSteps: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val chrome = LocalAbastevoChromeColors.current
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = AbastevoSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClose, enabled = enabled) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.capture_live_close), tint = chrome.content)
+            }
+            val change = onChangeStation?.let { action ->
+                Modifier.clickable(enabled = enabled, role = Role.Button, onClick = action)
+            } ?: Modifier
+            Column(
+                Modifier.weight(1f).clip(MaterialTheme.shapes.small).then(change).heightIn(min = AbastevoSpacing.controlMinHeight)
+                    .padding(horizontal = AbastevoSpacing.sm, vertical = AbastevoSpacing.xs),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    stationName ?: stringResource(R.string.capture_screen_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = chrome.content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (onChangeStation != null) {
+                    Text(stringResource(R.string.capture_change_station), style = MaterialTheme.typography.labelMedium,
+                        color = chrome.contentMuted)
+                }
+            }
+            if (onTorch != null) {
+                IconButton(onClick = onTorch, enabled = enabled) {
+                    Icon(
+                        if (torch) Icons.Default.FlashOn else Icons.Default.FlashOff,
+                        stringResource(if (torch) R.string.capture_torch_off else R.string.capture_torch_on),
+                        tint = if (torch) chrome.accent else chrome.content,
+                    )
+                }
+            }
+        }
+        if (showSteps) ContributionSteps(ContributionStep.PHOTO)
     }
 }
 
@@ -398,14 +495,16 @@ private fun LiveBoardZoom.Board.zoomedBy(factor: Double): LiveBoardZoom.Board? {
 @Composable
 private fun CameraPill(text: String, accent: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier = modifier, shape = MaterialTheme.shapes.extraLarge, color = if (accent) colors.secondaryContainer else colors.surfaceContainerHigh) {
-        Text(
-            text,
-            modifier = Modifier.padding(horizontal = AbastevoSpacing.lg, vertical = AbastevoSpacing.sm),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = if (accent) colors.onSecondaryContainer else colors.onSurface,
-        )
+    val ink = if (accent) colors.onSecondary else colors.onSurface
+    Surface(modifier = modifier, shape = MaterialTheme.shapes.extraLarge, color = if (accent) colors.secondary else colors.surfaceContainerHigh) {
+        Row(
+            Modifier.padding(horizontal = AbastevoSpacing.lg, vertical = AbastevoSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
+        ) {
+            if (accent) Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = ink)
+            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = ink)
+        }
     }
 }
 
@@ -414,7 +513,7 @@ private fun Shutter(enabled: Boolean, capturing: Boolean, onClick: () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
     val description = stringResource(R.string.capture_live_shutter)
     Box(
-        Modifier.size(76.dp).border(4.dp, ink.copy(alpha = if (enabled) 1f else 0.4f), CircleShape).padding(8.dp)
+        Modifier.size(SHUTTER_SIZE).border(4.dp, ink.copy(alpha = if (enabled) 1f else 0.4f), CircleShape).padding(8.dp)
             .background(ink.copy(alpha = if (enabled) 1f else 0.4f), CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
@@ -424,7 +523,7 @@ private fun Shutter(enabled: Boolean, capturing: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Accent frame around the board when one is found, neutral corner guides otherwise. */
+/** Corner guides: neutral while searching, accent around the board once it is found. */
 @Composable
 private fun BoardOverlay(board: LiveBoardZoom.Board?, modifier: Modifier) {
     val accent = MaterialTheme.colorScheme.secondary
@@ -436,30 +535,36 @@ private fun BoardOverlay(board: LiveBoardZoom.Board?, modifier: Modifier) {
     Canvas(modifier) {
         val origin = Offset(left * size.width, top * size.height)
         val extent = GeometrySize((right - left) * size.width, (bottom - top) * size.height)
-        val width = 3.dp.toPx()
-        if (board != null) {
-            drawRoundRect(accent, origin, extent, CornerRadius(12.dp.toPx()), style = Stroke(width))
-        } else {
-            val arm = 28.dp.toPx()
-            val corners = listOf(
-                origin to Offset(1f, 1f),
-                Offset(origin.x + extent.width, origin.y) to Offset(-1f, 1f),
-                Offset(origin.x, origin.y + extent.height) to Offset(1f, -1f),
-                Offset(origin.x + extent.width, origin.y + extent.height) to Offset(-1f, -1f),
-            )
-            corners.forEach { (corner, direction) ->
-                drawLine(guide, corner, Offset(corner.x + arm * direction.x, corner.y), width)
-                drawLine(guide, corner, Offset(corner.x, corner.y + arm * direction.y), width)
+        val color = if (board != null) accent else guide
+        val stroke = Stroke(4.dp.toPx(), cap = StrokeCap.Round)
+        val radius = minOf(16.dp.toPx(), extent.width / 2, extent.height / 2)
+        val arm = minOf(32.dp.toPx(), extent.width / 2, extent.height / 2)
+        val corners = listOf(
+            origin to Offset(1f, 1f),
+            Offset(origin.x + extent.width, origin.y) to Offset(-1f, 1f),
+            Offset(origin.x, origin.y + extent.height) to Offset(1f, -1f),
+            Offset(origin.x + extent.width, origin.y + extent.height) to Offset(-1f, -1f),
+        )
+        corners.forEach { (corner, direction) ->
+            val path = Path().apply {
+                moveTo(corner.x + arm * direction.x, corner.y)
+                lineTo(corner.x + radius * direction.x, corner.y)
+                quadraticTo(corner.x, corner.y, corner.x, corner.y + radius * direction.y)
+                lineTo(corner.x, corner.y + arm * direction.y)
             }
+            drawPath(path, color, style = stroke)
         }
     }
 }
 
-/** The camera window draws edge to edge, undimmed, with light system bar icons over the viewfinder. */
+/**
+ * The dialog window draws edge to edge and undimmed, with light status icons over the dark top.
+ * [lightBottom] asks for a dark gesture bar over a light background.
+ */
 @Composable
-private fun CameraSystemBars() {
+internal fun FullScreenDialogBars(lightBottom: Boolean = false) {
     val view = LocalView.current
-    DisposableEffect(view) {
+    DisposableEffect(view, lightBottom) {
         (view.parent as? DialogWindowProvider)?.window?.let { window ->
             // Placed against the whole screen, not below the status bar, so the insets below are real.
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
@@ -475,7 +580,7 @@ private fun CameraSystemBars() {
             }
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+                isAppearanceLightNavigationBars = lightBottom
             }
         }
         onDispose {}

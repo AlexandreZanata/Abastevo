@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>Abastevo Pauta | Boletim da gasolina para rádios e portais</title>
+  <meta name="description" content="Crie um boletim da gasolina da sua cidade com dados semanais da ANP. Gere arte com a sua marca, nota para o site e roteiro de rádio. Veja a prévia grátis.">
+  <link rel="canonical" href="{{CANONICAL_ORIGIN}}/pauta/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="abastevo">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:url" content="{{CANONICAL_ORIGIN}}/pauta/">
+  <meta property="og:title" content="Abastevo Pauta | Boletim da gasolina para rádios e portais">
+  <meta property="og:description" content="Crie um boletim da gasolina da sua cidade com dados semanais da ANP. Gere arte com a sua marca, nota para o site e roteiro de rádio. Veja a prévia grátis.">
+  <meta property="og:image" content="{{CANONICAL_ORIGIN}}/assets/brand/og-image-v1.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Abastevo · Preços de combustíveis no Brasil">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Abastevo Pauta | Boletim da gasolina para rádios e portais">
+  <meta name="twitter:description" content="Crie um boletim da gasolina da sua cidade com dados semanais da ANP. Gere arte com a sua marca, nota para o site e roteiro de rádio. Veja a prévia grátis.">
+  <meta name="twitter:image" content="{{CANONICAL_ORIGIN}}/assets/brand/og-image-v1.png">
+  <!-- TAB_ICONS -->
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {"@type": "ListItem", "position": 1, "name": "Início", "item": "{{CANONICAL_ORIGIN}}/"},
+          {"@type": "ListItem", "position": 2, "name": "Abastevo Pauta", "item": "{{CANONICAL_ORIGIN}}/pauta/"}
+        ]
+      },
+      {
+        "@type": "Service", "name": "Abastevo Pauta", "areaServed": "BR",
+        "serviceType": "Produção de boletins de preços de gasolina para redações",
+        "url": "{{CANONICAL_ORIGIN}}/pauta/",
+        "provider": {"@type": "Organization", "name": "Abastevo", "url": "{{CANONICAL_ORIGIN}}/"},
+        "description": "Arte, nota para o site, legenda e roteiro de rádio em português a partir da pesquisa semanal da ANP.",
+        "offers": {
+          "@type": "Offer", "price": "49.90", "priceCurrency": "BRL",
+          "description": "Assinatura mensal para uma marca e até duas cidades por período.",
+          "url": "{{CANONICAL_ORIGIN}}/pauta/#plano"
+        }
+      }
+    ]
+  }
+  </script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/pauta.css">
+  <script type="module" src="/assets/main.js"></script>
+  <script type="module" src="/assets/pauta.js"></script>
+</head>
+<body class="landing-home">
+  <a href="#conteudo" class="skip-link">Pular para o conteúdo</a>
+  <!-- SITE_HEADER -->
+  <main id="conteudo" class="pauta">
+    <div class="shell">
+      <nav class="pa-crumb" aria-label="Caminho da página"><a href="/">Início</a> / <strong aria-current="page">Abastevo Pauta</strong></nav>
+      <p id="return-note" class="pa-notice" role="status" hidden></p>
+      <div class="pa-layout">
+        <section class="pa-info" aria-labelledby="page-title">
+          <p class="kicker"><span class="dot" aria-hidden="true"></span>Para portais, rádios e redes sociais</p>
+          <h1 class="lp-title" id="page-title">O boletim da gasolina da sua cidade</h1>
+          <p class="lp-lead">Veja quanto custa abastecer nos postos da pesquisa semanal da ANP. Transforme a comparação em arte, notícia, legenda e roteiro para rádio.</p>
+          <div id="catalog-skeleton" aria-hidden="true" hidden>
+            <div class="pa-fields"><span class="ab-skeleton"></span><span class="ab-skeleton"></span></div>
+            <div class="pa-result"><span class="ab-skeleton"></span><span class="ab-skeleton"></span><span class="ab-skeleton"></span></div>
+          </div>
+          <div id="preview" hidden>
+            <div class="pa-fields">
+              <label>Cidade pesquisada<select id="city"></select></label>
+              <label>Volume<select id="volume"></select></label>
+            </div>
+            <div class="pa-result" aria-live="polite">
+              <strong id="price-range"></strong>
+              <p id="basis"></p>
+              <a id="source" target="_blank" rel="noopener noreferrer">Conferir postos e datas</a>
+            </div>
+          </div>
+          <p id="catalog-status" role="status"></p>
+          <div class="lp-actions" id="intro-actions">
+            <a class="btn-dark" href="#plano">Ver o plano mensal</a>
+            <a class="text-link" href="#conta">Já sou assinante</a>
+          </div>
+          <div id="editor" hidden>
+            <h2>Preparar edição</h2>
+            <p id="slots"></p>
+            <form id="edit" autocomplete="off">
+              <label>Nome da marca na arte
+                <input type="text" id="brand" minlength="2" maxlength="40" placeholder="Nome do seu portal ou rádio" required aria-describedby="brand-help">
+              </label>
+              <small id="brand-help">De 2 a 40 caracteres. Use letras, números, espaços simples ou &amp; . , ' ( ) -</small>
+              <label class="choice" id="lock-label"><input type="checkbox" id="lock"><span id="lock-message"></span></label>
+              <button type="submit" class="btn-dark" id="generate">Gerar edição</button>
+            </form>
+            <p id="issue-status" role="status"></p>
+          </div>
+          <button type="button" id="reload" class="text-link" hidden>Atualizar pesquisa</button>
+          <noscript><p class="pa-notice">Para testar a prévia, entrar e gerar a edição, ative o JavaScript. A <a href="/precos/">consulta de preços</a> funciona sem ele.</p></noscript>
+        </section>
+        <div class="pa-art">
+          <div class="pa-cover" id="cover">
+            <strong>Abastevo Pauta</strong>
+            <p>Quanto variam<br>50 litros?</p>
+            <span>Se a diferença por litro for de R$ 0,40, serão R$ 20,00 em 50 litros.</span>
+            <small>Exemplo ilustrativo</small>
+          </div>
+          <canvas id="poster" width="1080" height="1350" role="img" hidden aria-label="Prévia do boletim"></canvas>
+          <div class="pa-row">
+            <small id="caption">Exemplo de pauta local</small>
+            <button type="button" class="btn-dark" id="download" hidden>Baixar PNG</button>
+          </div>
+        </div>
+      </div>
+
+      <section id="edition" class="pa-section" aria-labelledby="edition-title" hidden>
+        <div class="pa-row"><h2 id="edition-title" tabindex="-1">Sua edição</h2>
+          <div class="pa-selector" role="group" aria-label="Escolha o formato">
+            <button type="button" data-copy-mode="article" aria-pressed="true">Site</button>
+            <button type="button" data-copy-mode="radio" aria-pressed="false">Rádio</button>
+            <button type="button" data-copy-mode="caption" aria-pressed="false">Redes sociais</button>
+          </div>
+        </div>
+        <div id="text" aria-live="polite"></div>
+        <div class="pa-row"><p class="pa-muted" id="text-length"></p><button type="button" class="btn-dark" id="copy">Copiar texto</button></div>
+        <p role="status" id="copy-status"></p>
+        <label id="manual-copy" hidden>Selecione e copie manualmente<textarea id="clipboard" rows="6" readonly></textarea></label>
+        <p>Antes de publicar, confira a data e os valores. Mantenha os créditos à ANP e ao Abastevo.</p>
+      </section>
+
+      <section class="pa-plan pa-section" id="plano" aria-labelledby="plan-title">
+        <div>
+          <h2 id="plan-title">Abastevo Pauta</h2>
+          <p class="pa-price">R$ 49,90 <span>por mês</span></p>
+          <p>Uma marca e até duas cidades por período mensal.</p>
+          <ul>
+            <li>Arte de 1080 × 1350 px com a marca da redação e QR Code para a consulta gratuita.</li>
+            <li>Nota para o site, roteiro para rádio e legenda para redes sociais com os mesmos valores e datas.</li>
+            <li>Refaça a edição com outros volumes nas cidades escolhidas e volte a cada nova pesquisa.</li>
+          </ul>
+          <p class="pa-muted">Confira a cobertura antes de assinar. A prévia é grátis, sem conta ou cartão. A assinatura é independente do Premium do app.</p>
+        </div>
+        <div class="pa-account" id="conta">
+          <h2 id="account-title">Acesse sua redação</h2>
+          <p class="pa-muted">Use a mesma chave do Abastevo em todas as visitas. Guarde-a em um local seguro e nunca a envie ao suporte. A sessão dura 15 minutos.</p>
+          <div id="auth" hidden>
+            <form id="login" autocomplete="off">
+              <label>Chave da conta
+                <input type="password" id="key" autocapitalize="none" autocomplete="off" spellcheck="false" minlength="32" maxlength="96" required aria-describedby="key-help">
+              </label>
+              <small id="key-help">Cole os 32 caracteres da chave, com ou sem os espaços exibidos no aplicativo.</small>
+              <button type="submit" class="btn-dark">Entrar com a chave</button>
+            </form>
+            <details id="signup">
+              <summary>Criar conta gratuita</summary>
+              <form id="create" autocomplete="off">
+                <label>Nome de usuário público
+                  <input type="text" id="username" minlength="3" maxlength="20" required pattern="[A-Za-z][A-Za-z0-9]{2,19}" autocapitalize="none" spellcheck="false" aria-describedby="user-help">
+                </label>
+                <small id="user-help">3 a 20 letras sem acento ou números. Comece com uma letra. Evite dados pessoais.</small>
+                <label class="choice"><input type="checkbox" id="agree" required><span>Li os <a href="/termos/" target="_blank" rel="noopener">termos de uso</a> e a <a href="/privacidade/" target="_blank" rel="noopener">política de privacidade</a>.</span></label>
+                <button class="text-link" type="submit">Criar conta e obter chave</button>
+              </form>
+            </details>
+          </div>
+          <form id="created" hidden autocomplete="off">
+            <p><strong>Guarde sua chave agora.</strong> Este é o único momento em que ela será exibida. Sem a chave você pode perder o acesso à conta e à assinatura.</p>
+            <label>Chave de acesso<input type="text" readonly id="new-key" spellcheck="false" autocomplete="off"></label>
+            <label class="choice"><input type="checkbox" id="saved" required><span>Salvei minha chave em local seguro.</span></label>
+            <button type="submit" class="btn-dark">Entrar na nova conta</button>
+          </form>
+          <div id="member" hidden>
+            <p><strong id="member-name"></strong></p>
+            <p id="membership"></p>
+            <div class="lp-actions">
+              <a href="#editor" id="go-editor" class="btn-dark" hidden>Preparar edição</a>
+              <button id="refresh" type="button" class="text-link">Atualizar status</button>
+              <button id="logout" type="button" class="text-link">Sair</button>
+            </div>
+            <button class="text-link" id="manage" type="button" hidden>Gerenciar assinatura</button>
+            <form id="purchase" hidden autocomplete="off">
+              <p>A Stripe cobra R$ 49,90 no cartão na compra e a cada mês até você cancelar. Consulte faturas e cancele em “Gerenciar assinatura”.</p>
+              <label id="retry" class="choice" hidden><input type="checkbox" id="unpaid"><span>Conferi que a compra anterior não foi paga. Quero retomar o pagamento.</span></label>
+              <label class="choice"><input type="checkbox" id="accept" required><span>Conferi a cobertura, o preço e os limites. Aceito a renovação mensal e os <a href="/termos/#pauta" target="_blank" rel="noopener">termos do Pauta</a>.</span></label>
+              <button type="submit" id="checkout" class="btn-dark">Assinar por R$ 49,90/mês</button>
+            </form>
+            <p id="handoff" hidden>
+              <a target="_blank" rel="noopener noreferrer" class="btn-dark" id="stripe">Continuar na Stripe</a>
+              <span id="checkout-help" hidden>Abra o pagamento uma única vez. Não compartilhe o link. Depois, volte aqui e atualize o status.</span>
+              <span id="portal-help" hidden>Use o e-mail do pagamento. Antes de cancelar, confira se a assinatura é <strong>Abastevo Pauta</strong>. Se o nome for diferente ou houver duplicidade, não confirme o cancelamento. <a href="/termos/#pauta" target="_blank" rel="noopener noreferrer">Falar com o atendimento ↗</a></span>
+            </p>
+          </div>
+          <details id="referral" hidden>
+            <summary>Tenho uma indicação</summary>
+            <p id="suggestion" hidden></p>
+            <label>Código de indicação<input type="text" id="code" maxlength="24" autocomplete="off" spellcheck="false"></label>
+            <small>Ao indicar o código na assinatura, o parceiro poderá receber uma comissão. O preço não muda. Se preferir, aceite um cookie de indicação por 30 dias neste navegador.</small>
+            <label class="choice"><input type="checkbox" id="consent"><span>Autorizo salvar este código por 30 dias.</span></label>
+            <div class="lp-actions">
+              <button type="button" id="remember" class="text-link">Salvar indicação</button>
+              <button type="button" id="forget" class="text-link">Apagar indicação</button>
+            </div>
+            <p role="status" id="referral-status"></p>
+          </details>
+          <p role="status" id="account-status"></p>
+          <p id="billing-help" class="pa-muted">Já houve cobrança e você está sem acesso? Confira o recibo no e-mail da compra e procure o <a href="/termos/#pauta">atendimento</a> antes de pagar de novo.</p>
+          <noscript><p>O acesso à conta requer JavaScript.</p></noscript>
+        </div>
+      </section>
+
+      <section class="pa-section pa-faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Antes de publicar</h2>
+        <details open>
+          <summary>De onde vêm os preços de gasolina comum?</summary>
+          <p>Da <a href="https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas" rel="noopener noreferrer">pesquisa semanal da ANP</a>. O Abastevo calcula a diferença entre o maior e o menor preço da amostra e multiplica pelos litros escolhidos. Os totais e a diferença são arredondados separadamente e podem divergir em um centavo. Os preços podem mudar depois da coleta. A conta não inclui deslocamento nem garante economia.</p>
+        </details>
+        <details>
+          <summary>Minha cidade tem cobertura toda semana?</summary>
+          <p>A cobertura depende dos postos pesquisados em cada edição. A prévia lista cidades com pelo menos cinco postos para gasolina comum na pesquisa disponível. A seleção de municípios pode mudar. Consulte a <a href="/metodologia/">metodologia</a> e os <a href="/precos/">preços da pesquisa</a>.</p>
+        </details>
+        <details>
+          <summary>Posso usar a arte e os textos nos meus canais?</summary>
+          <p>Revise o material, preserve o período, a amostra e os créditos. O QR Code abre a consulta da cidade, que pode exibir uma semana mais recente. Você escolhe quando e onde publicar.</p>
+        </details>
+        <details>
+          <summary>Como conferir uma cobrança ou cancelar a renovação?</summary>
+          <p id="cancel-help">Entre com a chave usada na compra e escolha “Gerenciar assinatura”. No portal da Stripe, use o e-mail do pagamento e confirme que a assinatura é <strong>Abastevo Pauta</strong> antes de cancelar. Se aparecer outro produto, houver duplicidade ou você não conseguir entrar, procure o <a href="/termos/#pauta">atendimento</a>. Nunca compartilhe a chave da conta, códigos de acesso ou dados do cartão.</p>
+        </details>
+      </section>
+    </div>
+  </main>
+  <!-- SITE_FOOTER -->
+  <button type="button" class="back-to-top" data-back-to-top hidden aria-label="Voltar ao início da página">↑ Topo</button>
+</body>
+</html>

@@ -86,6 +86,99 @@ final class EnterpriseAccessWireTests: XCTestCase {
         XCTAssertNil(EnterpriseCompanyWire.contextDetail(read, accountId: account, selected: parsed.contexts[1]))
     }
 
+    func testCompanyWebsiteHandoffCannotCarryAnIdentityOrSurviveChangedSelection() throws {
+        let token = UUID()
+        let pilot = EnterprisePanelLink.application
+        let team = EnterprisePanelLink.management(.team)
+        func destination(_ link: EnterprisePanelLink, _ guide: EnterprisePanelGuide? = nil, fresh: Bool = true,
+                         busy: Bool = false, connected: Bool = true, allowed: Bool = true, input: Bool = false) -> URL? {
+            link.destination(generation: token, current: fresh ? token : UUID(), guide: guide, connected: connected,
+                             signedIn: true, busy: busy, confirmed: allowed, emptyInvitation: !input)
+        }
+        let expected = "https://abastevo.com.br/empresas/"
+        XCTAssertEqual(destination(pilot)?.absoluteString, expected)
+        XCTAssertEqual(destination(team, .team)?.absoluteString, expected)
+        XCTAssertNil(destination(team, .review))
+        XCTAssertNil(destination(team, nil))
+        XCTAssertNil(destination(team, .team, allowed: false))
+        XCTAssertNil(destination(pilot, input: true))
+        for link in [team, pilot] {
+            XCTAssertNil(destination(link, .team, busy: true))
+            XCTAssertNil(destination(link, .team, connected: false))
+            XCTAssertNil(destination(link, .team, fresh: false))
+            XCTAssertNil(link.destination(generation: token, current: token, guide: .team, connected: true,
+                                          signedIn: false, busy: false, confirmed: true, emptyInvitation: true))
+        }
+    }
+
+    func testPilotNeverRebindsAStoredDemonstration() throws {
+        let partition = try XCTUnwrap(EnterprisePartition(accountId: account, origin: "https://company.example.invalid", organizationId: org))
+        var held = EnterprisePartitionSnapshot(partition: partition, membershipId: member)
+        held.enrollment = EnterpriseEnrollment(membershipId: member, enrollmentId: account, revision: 1)
+        let original = held
+        XCTAssertThrowsError(try held.bindDataMode(.pilot))
+        XCTAssertEqual(held, original)
+        try held.bindDataMode(.synthetic)
+        let saved = try JSONEncoder().encode(held)
+        var recovered = try JSONDecoder().decode(EnterprisePartitionSnapshot.self, from: saved)
+        XCTAssertThrowsError(try recovered.bindDataMode(.pilot))
+        XCTAssertEqual(held, recovered)
+    }
+
+    func testPilotSelectorsAndManagementHintsBelongToTheCurrentReadOnly() throws {
+        var company: [String: Any] = ["id": org, "membership_id": member, "name": "Example", "state": "ACTIVE",
+                                      "suspension_reason": NSNull(), "permissions": ["idn.employee.manage"]]
+        let old = try XCTUnwrap(EnterpriseCompanyWire.summary(company))
+        XCTAssertEqual(old.dataMode, .synthetic)
+        for invalid in [NSNull(), 12, "pilot", "UNKNOWN", ["PILOT"]] as [Any] {
+            company["data_mode"] = invalid
+            XCTAssertNil(EnterpriseCompanyWire.summary(company))
+        }
+        company["data_mode"] = "PILOT"
+        let selected = try XCTUnwrap(EnterpriseCompanyWire.summary(company))
+        XCTAssertEqual(selected.dataMode, .pilot)
+        var read: [String: Any] = ["account_id": account, "organization": company]
+        XCTAssertNil(EnterpriseCompanyWire.contextDetail(read, accountId: account, selected: old))
+        func guide(_ permissions: Any) -> EnterprisePanelGuide? {
+            read["permissions"] = permissions
+            return EnterpriseCompanyWire.contextDetail(read, accountId: account, selected: selected)?.panelGuide
+        }
+        XCTAssertNil(guide([]))
+        XCTAssertNil(guide("idn.employee.manage"))
+        XCTAssertNil(guide(["idn.employee.manage", 1]))
+        XCTAssertNil(guide(["trip.own.start", "dashboard.admin"]))
+        XCTAssertEqual(guide(["kpi.dashboard.read"]), .review)
+        XCTAssertEqual(guide(["exp.expense.review", "fleet.asset.assign"]), .fleet)
+        XCTAssertEqual(guide(["trip.mission.manage", "idn.invitation.manage"]), .team)
+        XCTAssertNil(guide(["idn.invitation.manage "]))
+        let encoded = try JSONEncoder().encode(selected)
+        XCTAssertFalse(String(decoding: encoded, as: UTF8.self).contains("manage"))
+        XCTAssertEqual(try JSONDecoder().decode(EnterpriseContextSummary.self, from: encoded), selected)
+    }
+
+    func testPilotDeviceAndFieldReadsCannotSubstituteDemonstrationData() throws {
+        let device: [String: EnterpriseJson] = [
+            "id": .text(org), "membership_id": .text(member), "state": .text("ENROLLED"), "revision": .int(1),
+            "label": .text("Example"), "revocation_class": .text(""), "revoked_at": .null, "enrolled_at": .null,
+            "last_sync_at": .null, "data_mode": .text("PILOT"),
+        ]
+        var body: [String: EnterpriseJson] = ["device": .object(device), "operation_id": .text(account), "reason": .text(""),
+                                               "replayed": .bool(false), "data_mode": .text("PILOT")]
+        XCTAssertThrowsError(try EnterpriseDeviceWire.device(device, membershipId: member))
+        XCTAssertNoThrow(try EnterpriseDeviceWire.enrolled(body, operationId: account, membershipId: member, mode: .pilot))
+        body["data_mode"] = .text("SYNTHETIC")
+        XCTAssertThrowsError(try EnterpriseDeviceWire.enrolled(body, operationId: account, membershipId: member, mode: .pilot))
+        XCTAssertThrowsError(try EnterpriseDeviceWire.enrolled(body, operationId: account, membershipId: member, mode: .synthetic))
+        let inbox: [String: Any] = ["items": [], "next_cursor": "", "data_mode": "PILOT"]
+        XCTAssertNoThrow(try EnterpriseMissionWire.page(inbox, employeeId: member, mode: .pilot))
+        XCTAssertThrowsError(try EnterpriseMissionWire.page(inbox, employeeId: member, mode: .synthetic))
+        var snapshot = EnterprisePartitionSnapshot(partition: try XCTUnwrap(EnterprisePartition(accountId: account,
+            origin: "https://company.example.invalid", organizationId: org)), membershipId: member)
+        try snapshot.bindDataMode(.pilot)
+        XCTAssertThrowsError(try snapshot.bindDataMode(.synthetic))
+        XCTAssertEqual(snapshot.companyMode, .pilot)
+    }
+
     func testCompanyStatusRefusesUnknownOrContradictoryLifecycles() throws {
         func summary(_ lifecycle: String) throws -> EnterpriseContextSummary? {
             let page = try json(#"{"account_id":"\#(account)","organizations":[{"id":"\#(org)","name":"Frota B","membership_id":"\#(member)"\#(lifecycle)}],"next_after_org_id":""}"#)
@@ -141,6 +234,17 @@ final class EnterpriseAccessWireTests: XCTestCase {
         let accepted = try json(#"{"organization_id":"\#(org)","invitation_id":"\#(invitation)","membership_id":"\#(member)","state":"ACCEPTED","membership_state":"INVITED","replayed":false,"data_mode":"SYNTHETIC","accepted_at":"2026-11-15T12:00:00Z","confirmation_deadline":"2026-11-22T12:00:00Z"}"#)
         let ack = try XCTUnwrap(EnterpriseCompanyWire.invitationAcknowledgement(accepted, code: code, accepted: true))
         XCTAssertTrue(ack.awaitsConfirmation)
+        var pilot = preview
+        pilot["data_mode"] = "PILOT"
+        pilot["confirmation_required"] = true
+        let pilotPreview = try XCTUnwrap(EnterpriseCompanyWire.invitationPreview(pilot))
+        XCTAssertEqual(pilotPreview.dataMode, .pilot)
+        XCTAssertFalse(ack.matches(preview: pilotPreview, accepting: true))
+        var decision = accepted
+        decision["data_mode"] = "PILOT"
+        let pilotAck = try XCTUnwrap(EnterpriseCompanyWire.invitationAcknowledgement(decision, code: code, accepted: true))
+        XCTAssertTrue(pilotAck.matches(preview: pilotPreview, accepting: true))
+        XCTAssertFalse(pilotAck.matches(preview: pilotPreview, accepting: false))
         XCTAssertNil(EnterpriseCompanyWire.invitationAcknowledgement(accepted, code: "AIN1.\(org).secret", accepted: true))
         XCTAssertNil(EnterpriseCompanyWire.invitationAcknowledgement(accepted, code: code, accepted: false))
         let declined = try json(#"{"organization_id":"\#(org)","invitation_id":"\#(invitation)","membership_id":"\#(member)","state":"DECLINED","membership_state":"ENDED","replayed":true,"data_mode":"SYNTHETIC"}"#)

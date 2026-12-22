@@ -19,8 +19,9 @@ class NominatimReverseGeocodeClient @Inject constructor(
     suspend fun reverseGeocode(location: DeviceLocation): NominatimResponseMapper.ParsedAddress? =
         withContext(Dispatchers.IO) {
             val url = BASE_URL.toHttpUrl().newBuilder()
-                .addQueryParameter("lat", location.latitude.toString())
-                .addQueryParameter("lon", location.longitude.toString())
+                // BR-021: only the approximate grid position leaves the device.
+                .addQueryParameter("lat", NominatimCoordinateGrid.snap(location.latitude))
+                .addQueryParameter("lon", NominatimCoordinateGrid.snap(location.longitude))
                 .addQueryParameter("format", "jsonv2")
                 .addQueryParameter("addressdetails", "1")
                 .addQueryParameter("accept-language", "pt-BR,en")

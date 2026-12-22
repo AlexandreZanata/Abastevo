@@ -22,6 +22,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -116,6 +117,53 @@ class ReverseGeocodeRepositoryImplTest {
         assertTrue(firstOutcome is ReverseGeocodeOutcome.Success)
         assertEquals("CURITIBA", (firstOutcome as ReverseGeocodeOutcome.Success).result.municipality)
         assertTrue(secondOutcome is ReverseGeocodeOutcome.Success)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun sendsOnlyTheApproximateGridPositionToNominatim() = runTest {
+        coEvery {
+            municipalityCatalogRepository.findCatalogEntry(BrazilianState.PARANA, any())
+        } returns MunicipalityCatalogEntry(
+            state = BrazilianState.PARANA,
+            municipality = "CURITIBA",
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(NominatimFixtureFiles.readReverseCuritiba()),
+        )
+
+        repository.reverseGeocode(location)
+
+        val url = server.takeRequest().requestUrl!!
+        assertEquals("-25.42", url.queryParameter("lat"))
+        assertEquals("-49.28", url.queryParameter("lon"))
+        assertFalse(url.toString().contains("25.4284"))
+        assertFalse(url.toString().contains("49.2733"))
+    }
+
+    @Test
+    fun answersAnotherPointOfTheSameGridCellFromTheCache() = runTest {
+        coEvery {
+            municipalityCatalogRepository.findCatalogEntry(BrazilianState.PARANA, any())
+        } returns MunicipalityCatalogEntry(
+            state = BrazilianState.PARANA,
+            municipality = "CURITIBA",
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(NominatimFixtureFiles.readReverseCuritiba()),
+        )
+
+        val first = repository.reverseGeocode(location)
+        val sameCell = repository.reverseGeocode(DeviceLocation.of(-25.4251, -49.2788))
+
+        assertTrue(first is ReverseGeocodeOutcome.Success)
+        assertTrue(sameCell is ReverseGeocodeOutcome.Success)
         assertEquals(1, server.requestCount)
     }
 

@@ -547,7 +547,7 @@
 
     <!-- Community-Erfassung (P10-T08 i18n) -->
     <string name="capture_disabled">Community-Erfassung ist deaktiviert.</string>
-    <string name="capture_permission_required">Kameraberechtigung ist für die Erfassung erforderlich. Du kannst auch ohne Foto beitragen.</string>
+    <string name="capture_permission_required">Erlaube die Kamera, um die Preise zu fotografieren.</string>
     <string name="capture_cancelled">Erfassung abgebrochen. Nichts wurde gespeichert.</string>
     <string name="source_badge_community">Gemeinschaft</string>
     <string name="source_badge_anp_dated">ANP • %1$s</string>
@@ -619,6 +619,10 @@
     <string name="profile_contributions_state_queued">Zum Hochladen vorgemerkt</string>
     <string name="profile_contributions_state_retrying">Erneuter Sendeversuch</string>
     <string name="profile_contributions_state_cancelled">Abgebrochen · nie gesendet</string>
+    <string name="profile_contributions_state_pending">Wird geprüft</string>
+    <string name="profile_contributions_state_accepted">Von der Community bestätigt</string>
+    <string name="profile_contributions_state_disputed">Von der Community beanstandet</string>
+    <string name="profile_contributions_state_rejected">Nicht angenommen</string>
     <string name="profile_contributions_revision_attempts">Rev. %1$d · %2$d Versuche</string>
     <string name="profile_contributions_cancel">Upload abbrechen</string>
     <string name="profile_expert_tools_section">Erweiterte Werkzeuge und Referenzen</string>
@@ -740,7 +744,6 @@
     <string name="suggest_cancel">Vorschlag zurückziehen</string>
     <string name="suggest_open_action">Fehlende Tankstelle vorschlagen</string>
     <string name="master_explore_open">Nach Preisen fragen</string>
-    <string name="capture_target_label">Meldung für Tankstelle %1$s · %2$s</string>
     <string name="capture_target_invalid">Ungültige Tankstellenreferenz · zurückgehen und erneut wählen.</string>
     <string name="capture_submit_failed">Warteschlange nicht erstellt (%1$s). Nichts gesendet.</string>
     <string name="station_profile_title">Tankstellenprofil</string>
@@ -888,7 +891,7 @@
     <string name="profile_backup_copy">Kopieren</string>
     <string name="profile_backup_share">An anderem Ort speichern</string>
     <string name="profile_backup_share_text">Mein Abastevo-Konto\nBenutzername: %1$s\nSchlüssel: %2$s\nSicher aufbewahren – dies ist der einzige Weg zurück ins Konto.</string>
-    <string name="capture_screen_title">Preisschild fotografieren</string>
+    <string name="capture_screen_title">Preis melden</string>
     <string name="capture_area_title">Tankstellenbereich prüfen</string>
     <string name="capture_area_nolocation">Bleibe innerhalb von %1$d m einer Tankstelle: Standort erlauben und die aktuelle Tankstelle wählen. Außerhalb bleibt die Kamera geschlossen.</string>
     <string name="capture_area_ok">Du bist an der Tankstelle (~%1$d m). Fotografiere das Preisschild.</string>
@@ -905,13 +908,19 @@
     <string name="capture_live_failed">Das Foto konnte nicht aufgenommen werden. Versuche es erneut.</string>
     <string name="capture_live_zoom_manual">%1$s · manuell</string>
     <string name="capture_fuel_invalid">Wert prüfen (z. B. 5,89)</string>
+    <string name="capture_fix_marked_price">Korrigiere den markierten Preis, um zu senden.</string>
     <string name="capture_remove_fuel">Kraftstoff aus der Meldung entfernen</string>
     <string name="capture_show_all">Alle Kraftstoffe anzeigen</string>
     <string name="capture_send_prices">%1$d Preise senden</string>
     <string name="capture_sent_count">%1$d Preise für den Upload vorgemerkt.</string>
     <string name="capture_sent">%1$d Preise gesendet. Danke!</string>
     <string name="capture_back_community">Zurück zur Community</string>
-    <string name="capture_partial">%1$d Preise vom Server empfangen; die übrigen wurden abgelehnt (%2$s).</string>
+    <string name="capture_partial">%1$d Preise vom Server empfangen; die übrigen wurden abgelehnt.</string>
+    <string name="capture_refused_title">Preise abgelehnt</string>
+    <string name="capture_refused_none">Kein Preis wurde angenommen.</string>
+    <string name="capture_refused_photo_expired">Das Senden des Fotos hat zu lange gedauert. Mach an der Tankstelle ein neues.</string>
+    <string name="capture_refused_photo_rejected">Das Foto konnte nicht verwendet werden. Mach ein neues, direkt vor der Preistafel.</string>
+    <string name="capture_refused_check">Prüfe die Preistafel und sende bei Bedarf erneut mit einem anderen Foto.</string>
     <string name="capture_take_photo">Preisschild fotografieren</string>
     <string name="capture_photo_attached">Foto angehängt. Es wird mit dem Preis im Postausgang gespeichert.</string>
     <string name="capture_photo_refused">Foto überschreitet das Größenlimit (%1$s). Der Preis kann weiterhin eingegeben werden.</string>
@@ -986,7 +995,6 @@
     <string name="capture_conditional_warning">Dieses Foto kann einen Preis mit Bedingungen zeigen. Melde nur den regulären Preis, der ohne bestimmte Zahlungsart, App oder Registrierung verfügbar ist.</string>
     <string name="capture_default_confirmation">Ich habe geprüft, dass dies die regulären Preise sind.</string>
     <string name="capture_recognition_unavailable">Das Foto konnte nicht vollständig gelesen oder vorbereitet werden. Versuche es zuzuschneiden oder ein neues Foto aufzunehmen. Preise können manuell eingegeben werden.</string>
-    <string name="capture_retake">Weiteres Foto aufnehmen</string>
     <string name="account_screen_title">Konto verwalten</string>
     <string name="account_guest_title">Kein Konto auf diesem Gerät</string>
     <string name="account_guest_subtitle">Melde dich mit deinem Schlüssel an oder erstelle ein kostenloses Konto, um es hier zu verwalten.</string>
@@ -998,7 +1006,7 @@
     <string name="capture_queue_background">Der Versand läuft automatisch weiter. Du kannst zur Community zurückkehren.</string>
     <string name="capture_queue_retrying">Der Versand steht noch aus. Wir versuchen es automatisch erneut; du kannst zur Community zurückkehren.</string>
     <string name="capture_sent_pending_validation">Vom Server empfangen. Die Prüfung läuft noch.</string>
-    <string name="fuel_product_gasoline_premium_grade">Premiumbenzin</string>
+    <string name="fuel_product_gasoline_premium_grade">Podium-Benzin</string>
 
     <!-- Community helpfulness and optional training consent -->
     <string name="community_helpful_counts">%1$d hilfreich · %2$d nicht hilfreich</string>
@@ -1052,8 +1060,6 @@
     <string name="stations_summary_order">Reihenfolge: %1$s</string>
     <string name="capture_choose_city">Stadt wählen</string>
     <string name="capture_change_station">Tankstelle wechseln</string>
-    <string name="capture_near_you_distance">In deiner Nähe · %1$d m</string>
-    <string name="capture_not_this_station">Nicht diese Tankstelle? Manuell wählen</string>
     <string name="capture_locating_station">Tankstelle an deinem Standort wird gesucht…</string>
     <string name="capture_location_rationale">Aktiviere den Standort, um deine Tankstelle zu finden.</string>
     <string name="capture_use_my_location">Meinen Standort verwenden</string>

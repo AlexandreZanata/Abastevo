@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three-step price contribution: station, photo and review. -->
+<resources>
+    <string name="capture_step_station">Station</string>
+    <string name="capture_step_photo">Photo</string>
+    <string name="capture_step_review">Vérifier</string>
+    <string name="capture_step_progress">Étape %1$d sur 3 : %2$s</string>
+    <string name="capture_which_station">À quelle station êtes-vous ?</string>
+    <string name="capture_confirm_station">Est-ce cette station ?</string>
+    <string name="capture_nearest_distance">La plus proche · %1$s</string>
+    <string name="capture_other_stations">Autres stations à %1$s</string>
+    <string name="capture_city_stations">Stations à %1$s</string>
+    <string name="capture_more_stations">Afficher plus de stations</string>
+    <string name="capture_unit_liter">par litre</string>
+    <string name="capture_unit_cubic">par m³</string>
+    <string name="capture_unit_cylinder">par bouteille de 13 kg</string>
+    <string name="capture_which_fuel">Quel est ce carburant ?</string>
+    <string name="capture_missing_name">Prix lu, nom manquant</string>
+    <string name="capture_other_fuel">Autre</string>
+    <string name="capture_ignore_price">Ignorer %1$s</string>
+    <string name="capture_enlarge">Agrandir</string>
+    <string name="capture_new_photo">Nouvelle photo</string>
+    <string name="capture_torch_on">Allumer la lampe</string>
+    <string name="capture_torch_off">Éteindre la lampe</string>
+    <plurals name="capture_prices_in_photo">
+        <item quantity="one">%d prix sur la photo</item>
+        <item quantity="many">%d prix sur la photo</item>
+        <item quantity="other">%d prix sur la photo</item>
+    </plurals>
+    <plurals name="capture_unnamed_left">
+        <item quantity="one">%d prix sans nom ne sera pas envoyé.</item>
+        <item quantity="many">%d prix sans nom ne seront pas envoyés.</item>
+        <item quantity="other">%d prix sans nom ne seront pas envoyés.</item>
+    </plurals>
+</resources>

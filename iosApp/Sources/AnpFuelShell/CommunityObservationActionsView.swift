@@ -82,10 +82,9 @@ struct CommunityObservationActionsView: View {
                     .disabled(isLoading)
             }
             if let tally {
-                Text(String(localized: "android.community_helpful_counts",
-                            defaultValue: "\(tally.helpful) helpful · \(tally.notHelpful) not helpful"))
-                if let choice = tally.myChoice {
-                    Text(String(localized: "android.community_helpful_choice", defaultValue: "Your choice: \(choice.label)"))
+                if tally.ownContribution == true || scope.accountId == nil {
+                    Text(String(localized: "android.community_helpful_counts",
+                                defaultValue: "\(tally.helpful) helpful · \(tally.notHelpful) not helpful"))
                 }
                 if tally.underReview {
                     Text(String(localized: "android.community_helpful_under_review"))
@@ -104,26 +103,57 @@ struct CommunityObservationActionsView: View {
     }
 
     private var voteButtons: some View {
-        Group {
-            Button(String(localized: "android.community_helpful_helpful")) {
-                Task { await perform(.helpfulness(.helpful)) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                thumbs
+                moderation
+            }.fixedSize(horizontal: true, vertical: false)
+            VStack(spacing: 6) {
+                HStack(spacing: 12) { thumbs }
+                HStack(spacing: 12) { moderation }
             }
-            .disabled(tally?.myChoice == .helpful)
-            Button(String(localized: "android.community_helpful_not_helpful")) {
-                Task { await perform(.helpfulness(.notHelpful)) }
-            }
-            .disabled(tally?.myChoice == .notHelpful)
-            if tally?.myChoice != nil {
-                Button(String(localized: "android.community_helpful_remove")) {
-                    Task { await perform(.removeHelpfulness) }
-                }
-            }
-            Button(String(localized: "android.community_confirm_price")) { showingConfirmation = true }
-                .disabled(confirmed)
-            Button(String(localized: "android.community_helpful_report")) { showingReasons = true }
-                .disabled(reported)
         }
+        .buttonStyle(.borderless)
         .disabled(isLoading || isWriting || retryIntent != nil || scope.offline)
+    }
+
+    @ViewBuilder private var thumbs: some View {
+        if let tally {
+            thumb(.helpful, "hand.thumbsup", tally.helpful, tally.myChoice)
+            thumb(.notHelpful, "hand.thumbsdown", tally.notHelpful, tally.myChoice)
+        }
+    }
+
+    private func thumb(_ choice: CommunityHelpfulnessChoice, _ icon: String, _ count: Int64,
+                       _ current: CommunityHelpfulnessChoice?) -> some View {
+        let selected = choice == current
+        return Button {
+            Task { await perform(choice.tap(current: current)) }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: selected ? icon + ".fill" : icon)
+                Text(count.formatted(.number.notation(.compactName))).font(.subheadline.monospacedDigit())
+            }
+            .frame(minWidth: 48, minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(selected ? String(localized: "android.community_helpful_choice", defaultValue: "Your choice: \(choice.label)") : choice.label)
+        .accessibilityValue(count.formatted())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(selected ? String(localized: "android.community_helpful_remove") : "")
+    }
+
+    @ViewBuilder private var moderation: some View {
+        Button { showingConfirmation = true } label: {
+            Image(systemName: confirmed ? "checkmark.seal.fill" : "checkmark.seal").frame(width: 48, height: 48)
+        }
+        .accessibilityLabel(String(localized: "android.community_confirm_price"))
+        .disabled(confirmed)
+        Button { showingReasons = true } label: {
+            Image(systemName: reported ? "flag.fill" : "flag").frame(width: 48, height: 48)
+        }
+        .accessibilityLabel(String(localized: "android.community_helpful_report"))
+        .disabled(reported)
     }
 
     @ViewBuilder private var retrySection: some View {

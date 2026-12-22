@@ -10,6 +10,22 @@ commit's runs. A cancelled run skips the release gate instead of failing it:
 the superseded commit gets no release, and the newer one is released when its
 own three workflows pass. A run that failed still fails the gate.
 
+## One delivery per commit
+
+The three push workflows can finish together, and each one starts
+`android-release` and `android-play-deploy`. Runs of one workflow wait for each
+other, so the gate of a later run sees the earlier result:
+
+- After an automatic run delivered the commit, the next automatic run ends at
+  the gate with the notice "This commit was already delivered".
+- A failed, cancelled or gate-only run delivered nothing, so the next run
+  delivers.
+- A manual run always passes this check, and never counts as the automatic
+  delivery: an upload to `internal` must not keep a commit out of production.
+
+`release-staging` applies the same rule by looking for the commit's published
+release manifest.
+
 ## Versions and retries
 
 `release/android/channel.json` fixes the baseline at main `972df4f4`, version

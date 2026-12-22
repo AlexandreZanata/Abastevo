@@ -2,9 +2,7 @@
 <resources>
     <string name="capture_station_ready">選択したスタンド</string>
     <string name="capture_around">周辺</string>
-    <string name="capture_by_name">名前で検索</string>
-    <string name="capture_search_hint">名前を入力</string>
-    <string name="capture_all_stations">すべて表示</string>
+    <string name="capture_search_hint">スタンド名で検索</string>
     <string name="capture_photo_tip">燃料名と価格が入るよう撮影します。送信前に価格を確認できます。</string>
     <string name="capture_review_prices">価格を確認</string>
     <string name="capture_discard_title">スタンドを変更しますか？</string>
@@ -13,7 +11,6 @@
     <string name="capture_read_again">再読込</string>
     <string name="capture_station_details">スタンドの詳細</string>
     <string name="capture_gps_live">選択中は位置情報が更新されます。</string>
-    <string name="capture_choose_title">スタンドを選択</string>
     <string name="capture_search_short">2文字以上入力してください。</string>
     <string name="capture_retry_shot">接続を確認して撮影し直してください。</string>
     <string name="capture_station_none">周辺にスタンドはありません。名前で検索するか、市内の一覧から選択してください。</string>

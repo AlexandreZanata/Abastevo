@@ -116,27 +116,12 @@ private fun ContributionStatusRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = when (val status = item.state) {
-                    null -> stringResource(R.string.profile_contributions_state_cancelled)
-                    is ContributionState.Queued ->
-                        if (status.retryable) {
-                            stringResource(R.string.profile_contributions_state_retrying)
-                        } else {
-                            stringResource(R.string.profile_contributions_state_queued)
-                        }
-                    // Unreachable until the review feed exists; defensive
-                    // fallback keeps the row visible instead of crashing.
-                    ContributionState.Pending,
-                    ContributionState.Accepted,
-                    ContributionState.Disputed,
-                    ContributionState.Rejected,
-                    -> status.javaClass.simpleName
-                },
+                text = stringResource(contributionStateLabel(item.state)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (item.state != null) {
+        if (item.canCancel) {
             TextButton(onClick = onCancel) {
                 Text(text = stringResource(R.string.profile_contributions_cancel))
             }
@@ -156,6 +141,7 @@ private fun ContributionStatusCardPreview() {
                         revision = 2,
                         attempts = 1,
                         state = ContributionState.Queued(retryable = true),
+                        canCancel = true,
                     ),
                     OwnedContributionStatus(
                         commandId = "cmd-2",

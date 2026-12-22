@@ -18,6 +18,19 @@ public struct ProfileRootView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let alias = viewModel.signedInAlias { memberCard(alias) } else { guestCard }
+                    if signedIn {
+                        NavigationLink {
+                            CommunityDriverProfileView(host: viewModel, selected: nil)
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(String(localized: "android.drivers_photo_entry")).font(.titleSmall)
+                                    Text(String(localized: "android.drivers_photo_entry_account")).font(.bodySmall).foregroundStyle(.secondary)
+                                }
+                            } icon: { Image(systemName: "person.crop.circle") }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         Text(String(localized: "android.premium_section_title"))
                             .font(.titleSmall)
@@ -328,6 +341,10 @@ public struct AccountManagementSheetView: View {
                 if viewModel.currentAccountIdOrNil != nil {
                     PremiumEntryButton(compact: true) { viewModel.activeSheet = .premium }
                     RowsCard {
+                        SettingsLink(
+                            icon: "account_circle_outlined", title: String(localized: "android.drivers_photo_entry"),
+                            subtitle: String(localized: "android.drivers_photo_entry_account")
+                        ) { CommunityDriverProfileView(host: viewModel, selected: nil) }
                         SettingsLink(
                             icon: "person_outlined", title: String(localized: "android.ledger_sync_title"),
                             subtitle: String(localized: "android.ledger_sync_explanation")
@@ -1005,6 +1022,18 @@ public struct HelpSheetView: View {
                     }
                     card(String(localized: "help.contact_source")) {
                         Text(String(localized: "help.operator")).textSelection(.enabled)
+                        if let contact = PublicWebLinks.privacyContact {
+                            Link(String(localized: "help.privacy_contact"), destination: contact)
+                                .accessibilityIdentifier("help.contact")
+                        }
+                        if let terms = PublicWebLinks.terms {
+                            Link(String(localized: "premium.terms_eula"), destination: terms)
+                                .accessibilityIdentifier("help.terms")
+                        }
+                        if let deletion = PublicWebLinks.deletionGuide {
+                            Link(String(localized: "android.privacy_external_deletion"), destination: deletion)
+                                .accessibilityIdentifier("help.deletion")
+                        }
                         AnpAttributionLink()
                     }
                 }

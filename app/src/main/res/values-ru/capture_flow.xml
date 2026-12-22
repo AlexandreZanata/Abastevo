@@ -2,9 +2,7 @@
 <resources>
     <string name="capture_station_ready">Выбранная АЗС</string>
     <string name="capture_around">Рядом</string>
-    <string name="capture_by_name">По названию</string>
-    <string name="capture_search_hint">Название АЗС</string>
-    <string name="capture_all_stations">Все АЗС</string>
+    <string name="capture_search_hint">Найти АЗС по названию</string>
     <string name="capture_photo_tip">Поместите топливо и цены в кадр. Перед отправкой можно проверить цены.</string>
     <string name="capture_review_prices">Проверьте цены</string>
     <string name="capture_discard_title">Сменить АЗС?</string>
@@ -13,7 +11,6 @@
     <string name="capture_read_again">Повторить</string>
     <string name="capture_station_details">Данные АЗС</string>
     <string name="capture_gps_live">Местоположение обновляется при выборе.</string>
-    <string name="capture_choose_title">Выберите АЗС</string>
     <string name="capture_search_short">Введите не менее 2 символов.</string>
     <string name="capture_retry_shot">Проверьте соединение и повторите снимок.</string>
     <string name="capture_station_none">Рядом нет АЗС. Найдите по названию или выберите из списка города.</string>

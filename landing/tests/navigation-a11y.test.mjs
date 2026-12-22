@@ -102,7 +102,7 @@ test('shared article headers keep GitHub and the home consultation CTA', () => {
       );
       // Locale pages have the localized header, without the Portuguese CTAs.
       if (/^(en|es)\//.test(rel)) continue;
-      if (rel === '404.html' || /^(billing|revendas|guias|como-usar|ferramentas|sobre|politica-editorial|privacidade|excluir-conta|termos|contribuidores|pedagios|free-flow|telefones-das-rodovias|consumo-de-carros|tarifa-de-energia|oleo-de-motor|piso-minimo-de-frete)\//.test(rel)) {
+      if (rel === '404.html' || /^(billing|pauta|revendas|guias|como-usar|ferramentas|sobre|politica-editorial|privacidade|excluir-conta|termos|contribuidores|pedagios|free-flow|telefones-das-rodovias|consumo-de-carros|tarifa-de-energia|oleo-de-motor|piso-minimo-de-frete)\//.test(rel)) {
         assert.match(html, /class="pill-light hide-sm" href="\/consultar\/">Consultar dados<\/a>/, `${rel} home consultation CTA`);
         assert.match(html, /href="\/#aplicativo"/, `${rel} app availability remains on the home`);
       } else {

@@ -3,15 +3,15 @@ title: "Abastevo Privacy Policy"
 description: "Learn what Abastevo processes on the site and in the app, how permissions and retention work, and how to request access, correction or deletion in private."
 slug: privacy
 datePublished: 2026-11-22
-dateModified: 2026-12-20
+dateModified: 2026-12-22
 translationOf: /privacidade/
-sourceRevision: 2026-12-20
+sourceRevision: 2026-12-22
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-12-20
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-22
 ---
 
-**Version 1.2 · Updated December 20, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Version 1.3 · Updated December 22, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 This policy explains what data the site and app use, what stays on your device, when information is sent to the service, and how to exercise your rights.
 
@@ -20,6 +20,7 @@ This policy explains what data the site and app use, what stays on your device, 
 - You can look up public prices without an account and select your city manually.
 - The account, camera and location are used for actions that require them. Refusing a permission does not authorize other uses of your data.
 - Your financial records and private trips are not posts for the community.
+- Only an optional video for Premium time shows an ad. Free features never require an ad.
 - Ask for access, correction or deletion through a private channel. You do not have to publish your data on GitHub.
 
 [Know your rights](#9-how-to-exercise-your-rights) · [Delete your account and data](/en/delete-account/)
@@ -40,6 +41,7 @@ Processing depends on what you do and which features your version offers. Techni
 - **Accounts and authentication.** Username, account or installation identifiers, protected credentials, sessions and security records are used to create, access and protect accounts. Where email or provider login is offered, we also use the email address and identifiers required for sign-in. We do not receive your Google or Apple account password. A pseudonymous identity does not make all those data anonymous.
 - **Community participation.** We use the station, fuel, price, terms, date, corrections, comments, confirmations, ratings and reports you submit, plus data needed to establish authorship, prevent abuse and review disputes. Community content and aggregate counts may be public. Individual votes, reporters' identities, credentials and contributors' precise coordinates are not presented as public data.
 - **Vehicles and financial records.** Vehicle name and characteristics, chosen photo, odometer, fueling and charging records, expenses, maintenance, shifts, earnings, tips and fees you enter serve your calculations and private history. They are kept on the device. Eligible entries are sent to the Abastevo service only after you enable their private sync. That choice does not sync the local vehicle photo or your saved trips. Do not enter card details, security codes or banking passwords in expense fields.
+- **Abastevo Pauta.** The public preview requires no account. To prepare editions we associate the selected brand and cities with the subscribing account. Stripe receives a checkout reference and the contact and payment details you provide there. No referral cookie is automatic. If offered, you may enter a code at checkout or agree to a 30-day referral cookie, which you can clear in the panel. The partner may earn a commission without changing your price.
 - **Purchases and subscriptions, when available.** Account ID, offer, order, amount, payment status, subscription, cancellation and refund data help complete purchases and meet tax and security duties. With Pix, the provider may receive your name, CPF or CNPJ and email. With card checkout, you give the payment details directly to the processor. Do not put card numbers or security codes in contributions or support messages. The payment method and provider are disclosed before purchase. Public search and free participation do not depend on buying a plan.
 - **Abastevo Empresas pilot.** We record the representative’s acceptance, the access request and approval decisions. Accepting an invitation links your account to that company. The company can see your public alias and, subject to permissions, staff, fleet, trip, fueling, expense and activity records within that company. This gives it no access to your key, personal vehicles or other organizations. Withdrawing access preserves operational and audit history. For corrections, contact the company manager or the privacy team.
 - **Abastevo Revendas.** Free edits stay in your browser. The dealer uses the Abastevo API to sign in, manage the subscription and authorize publication of the store name, vehicles, mileage, term, efficiency and prices. The store name is saved for reuse in the paid period. Anyone with the link or QR code can view a proposal for up to 90 days even after the plan ends. Dealers can revoke links earlier, even after expiry. Account deletion removes proposals. External copies shared over WhatsApp or elsewhere remain with the recipients. Do not include personal data, contact details or license plates. Stripe receives checkout contact and payment information and a purchase reference. We associate the subscription with your account and keep status, terms, amounts and billing records with hashed identifiers for reconciliation, fraud prevention and financial recordkeeping.
@@ -94,7 +96,11 @@ The applicable basis depends on the operation. You can ask about the purpose and
 
 We do not sell personal data. Private financial records, evidence photos, representation documents, precise contributor coordinates and reporters' identities are not published in portal datasets. Necessary sharing does not give a provider unrestricted permission to reuse the data.
 
-The site uses no advertising cookies or third-party tracking scripts. Public search uses static pages and files instead of a search API. Connection data are still processed as described here. App SDKs may still collect the information described above.
+The site uses no advertising cookies or third-party tracking scripts. The dealer area uses the Abastevo API to sign in, manage the subscription and publish proposals. The Pauta editor contacts the server to sign you in, check access, start checkout and prepare editions. Public search uses static pages and files instead of a search API. Connection data are still processed as described here. App SDKs may still collect the information described above.
+
+**Usage measurement.** To understand site usage, we count public page visits and clicks to Google Play. Your browser sends Abastevo only the event type and page category, without cookies, page URLs, search terms or visitor IDs. We skip these events when your browser signals Do Not Track or Global Privacy Control.
+
+When available, we estimate the Brazilian state from the connection IP address, including for account creation counts and API operations. We use a local copy of the IP-to-City Lite database from [DB-IP](https://db-ip.com/), reduced to state level under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This estimate can be wrong. We use no GPS for this calculation and send no data to DB-IP. We keep daily totals for up to 400 days without recording IP addresses in these metrics.
 
 ## 7. Hosting in Brazil and international transfers
 
@@ -109,6 +115,8 @@ We keep each category as long as needed for its purpose, your choices and applic
 - **Account, preferences and private records.** Kept while needed for the account or selected feature, or until deletion, subject to legal exceptions. Device-only data are governed by local controls. Deleting a server account does not delete an exported file at another destination.
 - **Temporary evidence photos and access exports.** Photos have the operational access window of up to 24 hours above. Files generated to exercise the right of access can be downloaded for up to 24 hours after they become available. Neither period guarantees remote deletion on a powered-off device.
 - **Representative authorizations and powers of attorney.** These have a separate purpose and retention from price photos. The standard period for authorization documents is up to two years. Scans classified as temporary evidence have a 24-hour limit. Retention for legal duties or to defend rights is limited to what is needed and must be explained in support.
+- **Abastevo Pauta.** We keep the selected brand and cities until a new selection in another term or account deletion. We do not store the generated copy and artwork. Necessary financial records, including hashes of billing evidence, follow the payment retention criteria below.
+- **Rewarded ads.** We keep each ad record for at least 30 days and delete it on that account’s first ad request after that period. We keep the expiry date for earned time while the account exists. Account deletion removes both records together. Google’s policy applies to data collected by its SDK.
 - **Purchases and payments.** Performance, reconciliation, cancellation, refunds, tax duties and defense of rights follow the legal periods for each record. Account deletion does not end a duty to retain. We state the reason and period or criterion. Processors may have separate duties described in their policy at purchase.
 - **Public history and moderation.** Prices, sources and statistics may remain to preserve history without an improper personal link. Deletion requests cover account links and personal data in content. Truly anonymous information and facts from public sources are treated separately. Moderation and defense records remain restricted for as long as needed for the case, then are deleted or anonymized.
 - **Security and legal duties.** Credentials and technical records have their own expiry and disposal cycles. Article 15 of Brazil's Marco Civil da Internet calls for confidential retention of app access logs — IP, date and time — for **six months** where applicable, subject to legitimate preservation orders. It does not require storing photos, conversations or trips for six months.

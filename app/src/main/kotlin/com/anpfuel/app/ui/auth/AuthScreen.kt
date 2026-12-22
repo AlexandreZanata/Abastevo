@@ -465,6 +465,7 @@ internal fun AuthError(state: AuthUiState, onDismiss: () -> Unit) {
             AuthUiError.Suspended -> R.string.auth_error_suspended
             AuthUiError.Deleted -> R.string.auth_error_deleted
             AuthUiError.RevendasRenewal -> R.string.auth_error_revendas_renewal
+            AuthUiError.PautaRenewal -> R.string.auth_error_pauta_renewal
             AuthUiError.Offline -> R.string.auth_error_offline
             AuthUiError.ProviderDenied -> R.string.auth_error_provider
             AuthUiError.SecureStorage -> R.string.auth_error_secure_storage

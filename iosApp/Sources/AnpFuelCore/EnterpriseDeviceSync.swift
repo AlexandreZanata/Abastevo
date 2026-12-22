@@ -506,12 +506,13 @@ public enum EnterpriseDeviceWire {
     }
 
     /// The enrolled device record of the selected membership.
-    public static func device(_ fields: [String: EnterpriseJson], membershipId: String) throws -> EnterpriseEnrollment {
+    public static func device(_ fields: [String: EnterpriseJson], membershipId: String,
+                              mode: EnterpriseDataMode = .synthetic) throws -> EnterpriseEnrollment {
         let keys: Set<String> = ["id", "membership_id", "label", "state", "revision", "revocation_class", "enrolled_at",
                                  "last_sync_at", "revoked_at", "data_mode"]
         guard Set(fields.keys) == keys, fields["membership_id"]?.textValue == membershipId,
               fields["state"]?.textValue == "ENROLLED", fields["revocation_class"]?.textValue == "",
-              fields["revoked_at"]?.isNull == true, fields["data_mode"]?.textValue == "SYNTHETIC",
+              fields["revoked_at"]?.isNull == true, fields["data_mode"]?.textValue == mode.rawValue,
               let id = fields["id"]?.textValue, EnterpriseValues.isId(id),
               let lexeme = fields["revision"]?.integerLexeme, let revision = Int64(lexeme), revision > 0 else {
             throw EnterpriseProtocolFailure.invalid
@@ -519,14 +520,15 @@ public enum EnterpriseDeviceWire {
         return EnterpriseEnrollment(membershipId: membershipId, enrollmentId: id, revision: revision)
     }
 
-    public static func enrolled(_ fields: [String: EnterpriseJson], operationId: String, membershipId: String) throws -> EnterpriseEnrollment {
+    public static func enrolled(_ fields: [String: EnterpriseJson], operationId: String, membershipId: String,
+                              mode: EnterpriseDataMode = .synthetic) throws -> EnterpriseEnrollment {
         guard Set(fields.keys) == ["device", "operation_id", "reason", "replayed", "data_mode"],
               fields["operation_id"]?.textValue == operationId, fields["reason"]?.textValue == "",
-              fields["data_mode"]?.textValue == "SYNTHETIC", fields["replayed"]?.boolValue != nil,
+              fields["data_mode"]?.textValue == mode.rawValue, fields["replayed"]?.boolValue != nil,
               let device = fields["device"]?.objectValue else {
             throw EnterpriseProtocolFailure.invalid
         }
-        return try self.device(device, membershipId: membershipId)
+        return try self.device(device, membershipId: membershipId, mode: mode)
     }
 
     /// The contact verdict bound to the request, account, origin, organization, membership, enrollment and family.
@@ -759,7 +761,8 @@ public struct EnterpriseSyncClient: Sendable {
     }
 
     /// Discovers or bootstrap-enrolls this device for the membership, then asks the exact contact verdict.
-    public func confirmDevice(partition: EnterprisePartition, membershipId: String, known: EnterpriseEnrollment?) async throws -> EnterpriseContactOutcome {
+    public func confirmDevice(partition: EnterprisePartition, membershipId: String, known: EnterpriseEnrollment?,
+                              mode: EnterpriseDataMode = .synthetic) async throws -> EnterpriseContactOutcome {
         guard EnterpriseValues.isId(membershipId) else { throw EnterpriseSyncError.unavailable }
         let session = try await liveSession(for: partition)
         let prefix = "/v1/orgs/\(partition.organizationId)/devices/"
@@ -767,7 +770,7 @@ public struct EnterpriseSyncClient: Sendable {
         if let known, known.membershipId == membershipId {
             enrollment = known
         } else {
-            enrollment = try await discover(prefix: prefix, session: session, membershipId: membershipId)
+            enrollment = try await discover(prefix: prefix, session: session, membershipId: membershipId, mode: mode)
         }
         let requestId = newId()
         let body = try Self.proofBody(session, extra: [
@@ -785,12 +788,13 @@ public struct EnterpriseSyncClient: Sendable {
         }
     }
 
-    private func discover(prefix: String, session: PortableAuth.Session, membershipId: String) async throws -> EnterpriseEnrollment {
+    private func discover(prefix: String, session: PortableAuth.Session, membershipId: String,
+                          mode: EnterpriseDataMode) async throws -> EnterpriseEnrollment {
         let proof = try Self.proofBody(session, extra: [:])
         do {
             let checked = try await post(prefix + "check", body: proof)
             do {
-                return try EnterpriseDeviceWire.device(try EnterpriseDeviceWire.object(checked.body), membershipId: membershipId)
+                return try EnterpriseDeviceWire.device(try EnterpriseDeviceWire.object(checked.body), membershipId: membershipId, mode: mode)
             } catch {
                 throw EnterpriseSyncError.invalidResponse
             }
@@ -806,7 +810,7 @@ public struct EnterpriseSyncClient: Sendable {
         let enrolled = try await post(prefix + "enroll", body: body)
         do {
             return try EnterpriseDeviceWire.enrolled(try EnterpriseDeviceWire.object(enrolled.body), operationId: operationId,
-                                                     membershipId: membershipId)
+                                                     membershipId: membershipId, mode: mode)
         } catch {
             throw EnterpriseSyncError.invalidResponse
         }

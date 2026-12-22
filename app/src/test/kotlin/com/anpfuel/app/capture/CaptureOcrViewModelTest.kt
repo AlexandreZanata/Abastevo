@@ -439,7 +439,7 @@ class CaptureOcrViewModelTest {
         vm.setFuelAmount(FuelProduct.ETHANOL,"4,32"); vm.setFuelAmount(FuelProduct.GASOLINE_REGULAR,"invalid")
         vm.submitContributions(); advanceUntilIdle()
         io.mockk.coVerify(exactly=0) { enqueue.invokeReview(any()) }
-        assertTrue(vm.submit.value is CaptureOcrViewModel.SubmitState.NoTarget)
+        assertTrue(vm.submit.value is CaptureOcrViewModel.SubmitState.InvalidAmount)
         vm.setFuelAmount(FuelProduct.GASOLINE_REGULAR,"")
         io.mockk.coEvery { enqueue.invokeReview(any()) } returns com.anpfuel.application.usecase.contribution.EnqueueReviewOutcome.Disabled
         vm.submitContributions(); advanceUntilIdle()
@@ -456,10 +456,14 @@ class CaptureOcrViewModelTest {
         vm.setFuelAmount(FuelProduct.GASOLINE_REGULAR, "nove")
         vm.submitContributions()
         advanceUntilIdle()
-        assertTrue(vm.submit.value is CaptureOcrViewModel.SubmitState.NoTarget)
+        assertTrue(vm.submit.value is CaptureOcrViewModel.SubmitState.InvalidAmount)
         org.junit.jupiter.api.Assertions.assertTrue(
             FuelProduct.GASOLINE_REGULAR in vm.fuelErrors.value)
         io.mockk.coVerify(exactly = 0) { enqueue.invoke(any()) }
+        // The warning by the send button leaves together with the last marked row.
+        vm.setFuelAmount(FuelProduct.GASOLINE_REGULAR, "5,89")
+        assertNull(vm.submit.value)
+        assertTrue(vm.fuelErrors.value.isEmpty())
     }
     private val stationId = "d6c74c23-63db-4c24-a2e5-408cb23bad26"
     private fun validReceipt() = System.currentTimeMillis().let { now ->

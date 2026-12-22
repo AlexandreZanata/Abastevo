@@ -106,3 +106,6 @@ __pycache__/
 tools/station-prep/target/
 # Exception to **/bin/ above (Android outputs): Rust bench drivers are source
 !tools/station-prep/src/bin/
+
+# Optional generated iOS ad variant
+/iosApp/AnpFuelRewards.xcodeproj/

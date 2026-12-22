@@ -71,14 +71,17 @@ def workflow_runs(sha):
 
 
 def delivered(runs, sha, workflow_ref):
-    """An earlier run of this workflow already delivered the same commit.
+    """An earlier automatic run of this workflow already delivered the same commit.
 
     The three checks can finish together, and each one starts this workflow.
     Runs wait for each other, so a repeated one always sees the first result.
+    A manual run may have gone to another Play track, and GitHub does not list
+    its inputs, so it never stands in for the automatic delivery.
     """
     path = workflow_ref.removeprefix(REPOSITORY + "/").partition("@")[0]
     for run in runs:
-        if run.get("path") != path or run.get("head_sha") != sha or run.get("conclusion") != "success":
+        if (run.get("path") != path or run.get("head_sha") != sha or run.get("event") != "workflow_run" or
+            run.get("conclusion") != "success"):
             continue
         jobs = gh(f"repos/{REPOSITORY}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
         if any(job["name"] != "gate" and job["conclusion"] == "success" for job in jobs):
@@ -112,7 +115,7 @@ def main():
         ready = ready and not repeated
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             output.write(f"sha={sha}\nready={str(ready).lower()}\n")
-        print("All current-main release checks passed" if ready else "This commit was already delivered" if repeated
+        print("All current-main release checks passed" if ready else "::notice::This commit was already delivered" if repeated
               else "Release waits for all three current-main push workflows")
     elif args.command == "assert-ready":
         assert_ready(args.sha or "")

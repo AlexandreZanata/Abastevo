@@ -12,13 +12,15 @@ import com.anpfuel.domain.repository.ContributionRemoteStatus
  * Photo evidence is optional (metadata-only drafts validate with weaker
  * confidence); a future mandatory-photo decision is documented separately
  * and changes nothing here. A cancelled draft never left the device, so
- * it resolves to no status.
+ * it resolves to no status. A command refused for good before the server
+ * took it is never sent again, so it is rejected, not queued (B-BR-C07).
  */
 enum class ContributionLocalPhase {
     NOT_SENT,
     IN_FLIGHT,
     ACKNOWLEDGED,
     TRANSPORT_FAILED,
+    REFUSED,
     CANCELLED,
 }
 
@@ -55,9 +57,11 @@ object ContributionStateRule {
             ContributionRemoteStatus.VALIDATED -> ContributionState.Accepted
             ContributionRemoteStatus.REJECTED, ContributionRemoteStatus.EXPIRED -> ContributionState.Rejected
             ContributionRemoteStatus.RECEIVED, ContributionRemoteStatus.VALIDATING -> ContributionState.Pending
-            ContributionRemoteStatus.QUEUED, null -> ContributionState.Queued(
-                retryable = local == ContributionLocalPhase.TRANSPORT_FAILED,
-            )
+            ContributionRemoteStatus.QUEUED, null -> if (local == ContributionLocalPhase.REFUSED) {
+                ContributionState.Rejected
+            } else {
+                ContributionState.Queued(retryable = local == ContributionLocalPhase.TRANSPORT_FAILED)
+            }
         }
     }
 }

@@ -1,9 +1,9 @@
 package com.anpfuel.domain.enterprise.attachment
 
 /*
- * EMP-DOC-004 — capture and import of a synthetic C1 original (B-BR-EMP-450..454, EDR-291..293). The type is
- * decided by content with the EMP-OFFL-005 JPEG policy, the accepted bytes are kept exactly as read, and the
- * legibility check is a hint that never blocks, never validates and is never stored.
+ * EMP-DOC-004 — capture and import of a synthetic C1 original (B-BR-EMP-450..454, EDR-291..293, EDR-450). The
+ * type is decided by content with the EMP-OFFL-005 JPEG policy, the accepted bytes are the image as read without
+ * its metadata, and the legibility check is a hint that never blocks, never validates and is never stored.
  */
 
 /** How an original reached the device (B-BR-EMP-450). */
@@ -19,7 +19,7 @@ enum class ReceiptRefusal {
     UNSUPPORTED,
 }
 
-/** An accepted original: the exact bytes as read, never modified (B-BR-EMP-451). */
+/** An accepted original: the image as read without its metadata, never modified afterwards (B-BR-EMP-451). */
 class ReceiptOriginal private constructor(bytes: ByteArray, val source: ReceiptSource, val sha256: String) {
     private val value = bytes.copyOf()
     val size: Long get() = value.size.toLong()
@@ -46,17 +46,23 @@ object ReceiptIntake {
     /** One byte more than the budget, so a larger file is recognised without reading all of it. */
     const val READ_LIMIT: Long = AttachmentPolicy.MAX_BYTES + 1
 
-    /** Judges [bytes] by content only; the accepted original is a copy of them, unchanged. */
+    /** Judges [bytes] by content only; the accepted original is a copy of them without metadata (EDR-450). */
     fun inspect(bytes: ByteArray?, source: ReceiptSource): ReceiptInspection {
         if (bytes == null || bytes.isEmpty()) return ReceiptInspection.Refused(ReceiptRefusal.MISSING)
         val copy = bytes.copyOf()
+        var clean: ByteArray? = null
         try {
             // The EMP-OFFL-005 policy is the single judge: size first, then the JPEG markers.
-            val sha256 = try { AttachmentPolicy.checkJpeg(copy) } catch (local: AttachmentLocalException) {
+            try { AttachmentPolicy.checkJpeg(copy) } catch (local: AttachmentLocalException) {
                 return ReceiptInspection.Refused(if (local.failure == AttachmentLocalFailure.SIZE) ReceiptRefusal.TOO_LARGE else ReceiptRefusal.UNSUPPORTED)
             }
-            return ReceiptInspection.Accepted(ReceiptOriginal.of(copy, source, sha256))
-        } finally { copy.fill(0) }
+            // Location and every other metadata segment leave before the hash is taken (B-BR-EMP-451).
+            clean = ReceiptMetadata.strip(copy) ?: return ReceiptInspection.Refused(ReceiptRefusal.UNSUPPORTED)
+            return ReceiptInspection.Accepted(ReceiptOriginal.of(clean, source, AttachmentPolicy.checkJpeg(clean)))
+        } finally {
+            copy.fill(0)
+            clean?.fill(0)
+        }
     }
 }
 

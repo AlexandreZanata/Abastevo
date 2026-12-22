@@ -57,13 +57,49 @@ class DeliveredOnce(unittest.TestCase):
   from unittest.mock import patch
   with patch.object(f,'gh',return_value={'jobs':jobs}):return f.delivered(runs,A,f.REPOSITORY+'/'+self.PATH+'@refs/heads/main')
  def test_only_a_finished_delivery_of_the_same_commit_counts(self):
-  run={'id':1,'path':self.PATH,'head_sha':A,'conclusion':'success'}
+  run={'id':1,'path':self.PATH,'head_sha':A,'event':'workflow_run','conclusion':'success'}
   done=[{'name':'gate','conclusion':'success'},{'name':'deploy','conclusion':'success'}]
   self.assertTrue(self.answer([run],done))
   self.assertFalse(self.answer([run],[done[0],{'name':'deploy','conclusion':'skipped'}]))
-  for change in ({'conclusion':'failure'},{'conclusion':None},{'head_sha':B},{'path':'.github/workflows/android-release.yml'}):
+  for change in ({'conclusion':'failure'},{'conclusion':None},{'head_sha':B},{'path':'.github/workflows/android-release.yml'},{'event':'workflow_dispatch'}):
    self.assertFalse(self.answer([{**run,**change}],done),change)
   self.assertFalse(self.answer([],done))
+
+class GateCommand(unittest.TestCase):
+ """The whole gate command, against the runs GitHub lists for one commit."""
+ def gate(self,event_name,earlier=()):
+  import contextlib,io,json,os
+  from unittest.mock import patch
+  repo={'full_name':f.REPOSITORY}
+  checks=[{'id':i,'run_attempt':1,'path':p,'event':'push','head_branch':'main','head_sha':B,'head_repository':repo,'status':'completed','conclusion':'success'} for i,p in enumerate(sorted(f.WORKFLOWS))]
+  deploys=[{'id':100+i,'path':DeliveredOnce.PATH,'head_sha':B,'event':event,'conclusion':outcome} for i,(event,outcome,_) in enumerate(earlier)]
+  def gh(path):
+   if path.endswith('/git/ref/heads/main'):return {'object':{'sha':B}}
+   if '/jobs' in path:
+    job=earlier[int(path.split('/runs/')[1].split('/')[0])-100][2]
+    return {'jobs':[{'name':'gate','conclusion':'success'},{'name':'deploy','conclusion':job}]}
+   return {'workflow_runs':checks+deploys}
+  event={'repository':repo,'inputs':{'sha':B,'track':'internal'}} if event_name=='workflow_dispatch' else {'repository':repo,'workflow_run':{'head_sha':B,'head_branch':'main','event':'push','head_repository':repo,'name':'CI','conclusion':'success'}}
+  with tempfile.TemporaryDirectory() as d:
+   source=Path(d,'event.json');source.write_text(json.dumps(event));output=Path(d,'output')
+   env={'GITHUB_EVENT_PATH':str(source),'GITHUB_EVENT_NAME':event_name,'GITHUB_REPOSITORY':f.REPOSITORY,'GITHUB_REF':'refs/heads/main','GITHUB_OUTPUT':str(output),'GITHUB_WORKFLOW_REF':f.REPOSITORY+'/'+DeliveredOnce.PATH+'@refs/heads/main'}
+   log=io.StringIO()
+   with patch.dict(os.environ,env),patch.object(f,'gh',side_effect=gh),patch('sys.argv',['release_flow.py','gate']),contextlib.redirect_stdout(log):f.main()
+   return dict(line.split('=') for line in output.read_text().splitlines()),log.getvalue()
+ def test_first_run_delivers(self):
+  self.assertEqual(self.gate('workflow_run')[0],{'sha':B,'ready':'true'})
+ def test_duplicate_run_is_a_named_no_op(self):
+  output,log=self.gate('workflow_run',[('workflow_run','success','success')])
+  self.assertEqual(output,{'sha':B,'ready':'false'})
+  self.assertIn('::notice::This commit was already delivered',log)
+ def test_failed_or_waiting_first_run_does_not_block_the_next(self):
+  for earlier in [('workflow_run','failure','failure'),('workflow_run','cancelled','cancelled'),('workflow_run',None,None),('workflow_run','success','skipped')]:
+   self.assertEqual(self.gate('workflow_run',[earlier])[0]['ready'],'true',earlier)
+ def test_manual_run_still_delivers_after_an_automatic_one(self):
+  self.assertEqual(self.gate('workflow_dispatch',[('workflow_run','success','success')])[0]['ready'],'true')
+ def test_manual_run_to_another_track_does_not_skip_production(self):
+  self.assertEqual(self.gate('workflow_run',[('workflow_dispatch','success','success')])[0]['ready'],'true')
+
 class FinalGateRecheck(unittest.TestCase):
  def test_stale_or_newly_failed_checks_refuse_signing_and_publication(self):
   from unittest.mock import patch

@@ -107,7 +107,7 @@ func fuelLabel(value string) string {
 	case "GASOLINE_ADDITIVED":
 		return "Gasolina aditivada"
 	case "GASOLINE_PREMIUM_GRADE":
-		return "Gasolina premium"
+		return "Gasolina Podium"
 	case "ETHANOL":
 		return "Etanol hidratado"
 	case "DIESEL_S500":

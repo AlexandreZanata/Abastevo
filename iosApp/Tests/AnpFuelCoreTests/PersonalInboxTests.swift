@@ -131,7 +131,15 @@ final class PersonalInboxTests: XCTestCase {
         {"items":[\(Self.reply)],"next_before":null,"unread":1}
         """.utf8)).items
         let now = try XCTUnwrap(state.cached.first?.created)
+        // Older on-disk inboxes predate reminder settings.
+        let old = try JSONEncoder().encode(state)
+        XCTAssertNil(try JSONDecoder().decode(PersonalInboxState.self, from: old).reminders)
+        state.reminders = DriverReminders()
+        state.reminders?.monthly = true
+        state.reminders?.watches["item"] = DriverReminders.Watch(station: Self.operation, product: .ethanol, amount: "4,123")
         try store.save(state, origin: Self.origin, scope: first, now: now)
+        XCTAssertEqual(try store.load(origin: Self.origin, scope: first, now: now).reminders, state.reminders)
+        XCTAssertNil(try store.load(origin: Self.origin, scope: nil, now: now).reminders)
         XCTAssertEqual(try store.load(origin: Self.origin, scope: first, now: now).cached.count, 1)
         XCTAssertTrue(try store.load(origin: Self.origin, scope: nil, now: now).cached.isEmpty)
         for other in [
@@ -139,9 +147,11 @@ final class PersonalInboxTests: XCTestCase {
             AccountDataExportScope(origin: Self.origin, ownerScope: first.ownerScope, sessionFamilyId: Self.operation),
         ] {
             XCTAssertTrue(try store.load(origin: Self.origin, scope: XCTUnwrap(other), now: now).cached.isEmpty)
+            XCTAssertNil(try store.load(origin: Self.origin, scope: XCTUnwrap(other), now: now).reminders)
         }
         XCTAssertThrowsError(try store.load(origin: "https://example.invalid", scope: first, now: now))
         store.purgePrivate()
+        XCTAssertNil(try store.load(origin: Self.origin, scope: first, now: now).reminders)
         XCTAssertTrue(try store.load(origin: Self.origin, scope: first, now: now).cached.isEmpty)
     }
 

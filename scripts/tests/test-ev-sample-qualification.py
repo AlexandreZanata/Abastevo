@@ -3,6 +3,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 import tempfile
 
@@ -53,14 +55,17 @@ class QualificationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'byte budget'):
                 module.bounded(path, 4)
 
-    def test_invalid_pdf_has_no_raw_error_body(self):
-        import subprocess
+    def test_refused_input_has_no_raw_error_body(self):
+        # A stand-in tool that prints the file on both streams: the real one,
+        # pdftotext, is not installed where the checks run.
+        echo = 'import sys; t = open(sys.argv[1]).read(); print(t); sys.exit(t)'
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'synthetic.pdf'
             path.write_bytes(b'NEVER_COPY invalid pdf')
             with self.assertRaises(subprocess.CalledProcessError) as raised:
-                module.inspect_process(['pdftotext', str(path), '-'])
+                module.inspect_process([sys.executable, '-I', '-c', echo, str(path)])
             self.assertIsNone(raised.exception.stderr)
+            self.assertIsNone(raised.exception.stdout)
 
 
 if __name__ == '__main__':

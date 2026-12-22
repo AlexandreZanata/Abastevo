@@ -160,3 +160,45 @@ func TestAdCallbackCreditsOnlyVerifiedTicketsOfTheConfiguredUnit(t *testing.T) {
 		t.Fatalf("the store must receive the ticket and the transaction digest only: %v", store.credits)
 	}
 }
+
+func TestAdRewardsSecondUnitOnlyAfterVerifiedConfiguration(t *testing.T) {
+	const ios = "ca-app-pub-1234567890123456/1234567891"
+	p := Principal{AccountID: adAccount, FamilyID: adFamily, ContributorID: adSigner, KeyID: adKey}
+	for _, unit := range []string{"", "bad", "ca-app-pub-2234567890123456/1234567891", "ca-app-pub-1234567890123456/1234567890", ios} {
+		store := &fakeAdStore{outcome: AdOutcomeCredited}
+		v := fakeAdVerifier{callback: AdCallback{AdUnit: "1234567891", CustomData: adTicket, TransactionID: "test"}}
+		ads := newAdRewards(store, v)
+		ads.IOSAdUnit = unit
+		want := ""
+		if unit == ios {
+			want = ios
+		}
+		offer, err := ads.Offer(t.Context(), p, "")
+		if err != nil || !offer.Enabled || offer.IOSAdUnit != want {
+			t.Fatal("wrong offer")
+		}
+		issued, err := ads.IssueTicket(t.Context(), p, adOp)
+		if err != nil || issued.Offer.IOSAdUnit != want {
+			t.Fatal("wrong issued offer")
+		}
+		result, err := ads.Callback(t.Context(), "test")
+		if err != nil || (result == AdOutcomeCredited) != (unit == ios) || (len(store.credits) == 1) != (unit == ios) {
+			t.Fatal("incorrect secondary unit admission")
+		}
+		v.callback.AdUnit = "1234567890"
+		ads.Verifier = v
+		if result, err = ads.Callback(t.Context(), "test"); err != nil || result != AdOutcomeCredited {
+			t.Fatal("primary unit unavailable")
+		}
+		v.err = domain.ErrInvalid
+		ads.Verifier = v
+		if _, err = ads.Callback(t.Context(), "test"); !errors.Is(err, domain.ErrInvalid) {
+			t.Fatal("unverified callback admitted")
+		}
+		ads.Verifier = nil
+		off, err := ads.Offer(t.Context(), p, "")
+		if err != nil || off.Enabled || off.IOSAdUnit != "" {
+			t.Fatal("off offer advertised iOS")
+		}
+	}
+}

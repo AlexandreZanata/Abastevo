@@ -1,0 +1,87 @@
+.pauta {
+  --pa-navy: #0b1849;
+  --pa-blue: #0042c5;
+  --pa-muted: #435779;
+  --pa-line: #ccd7e8;
+  --pa-paper: #f3f7fd;
+  background: linear-gradient(var(--pa-paper), white 42rem);
+  color: var(--pa-navy);
+  padding-block: 1.5rem 4rem;
+  font-size: 1.1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pauta [hidden] { display: none !important; }
+.pauta .shell { max-width: 78rem; }
+.pauta .pa-crumb { font-size: 1rem; margin-bottom: 1.65rem; }
+.pauta .pa-crumb a { margin-right: .45rem; }
+.pauta .pa-crumb strong { margin-left: .45rem; }
+.pauta a:not([class]) { color: var(--pa-blue); font-weight: 650; text-underline-offset: .17em; }
+.pauta .pa-layout { display: grid; grid-template-columns: 1.18fr 1fr; gap: clamp(2rem, 5vw, 5rem); align-items: start; }
+.pauta .pa-layout > *, .pauta .pa-plan > * { min-width: 0; }
+.pauta .lp-title { color: inherit; font-size: clamp(2.1rem, 4.5vw, 3.7rem); }
+.pauta .lp-lead, .pa-muted, .pauta small { color: var(--pa-muted); }
+.pauta .kicker { margin-bottom: .95rem; }
+.pauta .pa-row { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.pauta .pa-art { width: 100%; max-width: 28rem; margin-inline: auto; }
+.pa-art canvas, .pa-cover { display: block; width: 100%; aspect-ratio: 4/5; height: auto; border-radius: 1.25rem; box-shadow: 0 0 0 1px #dce5f3, 0 1rem 3rem #001e5b15; }
+.pauta .pa-cover { display: grid; align-content: center; gap: 1rem; background: linear-gradient(145deg, #0b1849, #0042c5); color: white; padding: 7%; font-size: clamp(1rem, 1.6vw, 1.3rem); }
+.pa-cover p { color: #79f4bd; font: 800 clamp(1.8rem, 4vw, 3.5rem)/1.1 var(--font-display); letter-spacing: -.04em; }
+.pauta .pa-cover small { color: #e8f0ff; }
+.pa-art .pa-row { margin-top: 1rem; }
+.pauta h2 { font: 800 clamp(1.35rem, 3vw, 1.9rem)/1.18 var(--font-display); color: var(--pa-navy); letter-spacing: -.04em; }
+.pauta .btn-dark, .pauta .text-link, .pauta .pa-selector button { min-height: 46px; padding: .7rem 1rem; text-align: center; line-height: 1.35; font-size: .98rem; font-weight: 700; cursor: pointer; }
+.pauta .btn-dark { background: var(--pa-blue); color: white; }
+.pauta .btn-dark:hover { background: var(--pa-navy); }
+.pauta .text-link { background: white; color: var(--pa-blue); border-color: #9db2cf; }
+.pauta .text-link:hover { background: var(--pa-paper); }
+.pauta button:disabled { opacity: .6; cursor: wait; }
+.pauta :is(input, select, textarea) { color: var(--pa-navy); width: 100%; min-width: 0; font: 500 1.1rem/1.4 var(--font-sans); padding: .67rem; background: white; border-radius: .6rem; border: 1px solid #778fae; }
+.pauta label { display: grid; gap: .45rem; font-weight: 700; font-size: 1rem; min-width: 0; }
+.pauta .choice { display: flex; font-weight: 500; gap: .65rem; cursor: pointer; }
+.pauta .choice input { flex: none; width: 1.15rem; height: 1.15rem; margin-top: .2rem; accent-color: var(--pa-blue); }
+.pa-fields { display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr) 8.4rem; }
+.pauta .ab-skeleton { display: block; background: #e1e9f7; height: 1.1rem; border-radius: .45rem; }
+.pauta .pa-fields .ab-skeleton { height: 3.1rem; margin-top: 1.8rem; }
+.pauta .pa-result .ab-skeleton { width: 74%; margin-top: .8rem; }
+.pauta .pa-result .ab-skeleton:nth-child(2) { width: 96%; }
+.pauta .pa-result .ab-skeleton:last-child { width: 46%; }
+.pauta #catalog-skeleton .pa-result { border-color: #ccd7e8; }
+.pauta [role=status][data-waiting] { border-left: .3rem solid var(--pa-blue); }
+.pa-result { border-left: .25rem solid var(--accent); margin-block: 1.5rem; padding-left: 1.1rem; }
+.pa-result strong { font-size: 1.22rem; }
+.pa-result p { margin: .35rem 0; color: var(--pa-muted); }
+.pauta .pa-section { padding: clamp(1.1rem, 3vw, 2rem); margin-top: 2.75rem; border-radius: 1.4rem; }
+.pauta .pa-plan { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; background: var(--pa-paper); }
+.pa-plan ul { margin: 1rem 0 1rem 1.2rem; }
+.pa-plan li + li { margin-top: .7rem; }
+.pa-price { font: 800 2.7rem/1.5 var(--font-display); letter-spacing: -.04em; }
+.pa-price span { font-size: 1.1rem; color: var(--pa-muted); letter-spacing: 0; }
+.pa-account, .pauta #edition { padding: clamp(1rem, 2vw, 1.65rem); border: 1px solid var(--pa-line); background: white; border-radius: 1rem; align-self: start; }
+.pauta :is(.pa-account, form, #member, #referral, #editor, #edition) > * + * { margin-top: 1rem; }
+.pauta form small { display: block; margin-top: .25rem; }
+.pauta :is(#conta, #editor, #edition-title) { scroll-margin-top: 6rem; }
+.pauta summary { color: var(--pa-navy); cursor: pointer; padding-block: .6rem; font-weight: 700; }
+.pauta details[open] summary { margin-bottom: .5rem; }
+.pauta .pa-faq { padding-inline: 0; margin-top: 1.5rem; }
+.pa-faq h2 { margin-bottom: 1rem; }
+.pa-faq details { padding-block: .42rem; border-top: 1px solid var(--pa-line); }
+.pa-faq p { max-width: 82ch; padding-bottom: .65rem; }
+.pauta .pa-notice, .pauta [role=status]:not(:empty) { color: var(--pa-navy); background: #e5f1ff; border-radius: .6rem; padding: .8rem; margin-bottom: .85rem; }
+.pauta .pa-selector { display: flex; flex-wrap: wrap; gap: .3rem; background: var(--pa-paper); padding: .28rem; border-radius: .65rem; }
+.pauta .pa-selector button { font-family: var(--font-display); color: var(--pa-muted); background: transparent; border: 0; border-radius: .5rem; font-size: .9rem; padding: .52rem .72rem; }
+.pauta .pa-selector [aria-pressed=true] { background: white; color: var(--pa-blue); box-shadow: 0 2px 5px #102d6c20; }
+.pauta #text { white-space: pre-wrap; max-width: 78ch; }
+.pauta #handoff a { display: flex; margin-bottom: .5rem; }
+@media (max-width: 54rem) {
+  .pauta .shell { max-width: 41rem; }
+  .pauta .pa-layout, .pauta .pa-plan { grid-template-columns: 1fr; }
+  .pauta .pa-price { font-size: 2.1rem; }
+  .pauta .pa-layout { gap: 1.4rem; }
+  .pauta .lp-title { max-width: 17ch; }
+}
+@media (max-width: 26rem) {
+  .pa-fields { grid-template-columns: 1fr; }
+  .pauta .pa-plan { padding: 1rem; }
+  .pauta .pa-selector button { font-size: .87rem; padding: .45rem; }
+}

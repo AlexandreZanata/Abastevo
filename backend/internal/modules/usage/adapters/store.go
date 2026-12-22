@@ -68,6 +68,9 @@ func (s Store) Add(ctx context.Context, counts map[application.Key]int64, purgeB
 		if err != nil {
 			return err
 		}
+		if err := q.PurgePlayBefore(ctx, before); err != nil {
+			return err
+		}
 		return q.PurgeUsageBefore(ctx, before)
 	})
 }

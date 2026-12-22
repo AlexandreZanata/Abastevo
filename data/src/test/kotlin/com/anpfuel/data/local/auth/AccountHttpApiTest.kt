@@ -249,14 +249,16 @@ class AccountHttpApiTest {
 
     @Test
     fun renewalInstructionsAreBoundToAnExactAccountDeletionConflict() {
-        val envelope = """{"error":{"code":"account.revendas_renewal","message":"private details"}}"""
-        server.enqueue(MockResponse().setResponseCode(409).setBody(envelope))
-        assertEquals(AuthApiResult.Err("revendas_renewal"), api.deleteAccount(session()))
-        assertEquals("/v1/accounts/deletion", server.takeRequest().path)
-        server.enqueue(MockResponse().setResponseCode(503).setBody(envelope))
-        assertEquals(AuthApiResult.Err(PortableAuth.UNAVAILABLE), api.deleteAccount(session()))
-        server.enqueue(MockResponse().setResponseCode(409).setBody(envelope))
-        assertEquals(AuthApiResult.Err(PortableAuth.UNAVAILABLE), api.createKeyAccount("ana123"))
+        for (renewal in listOf("revendas_renewal", "pauta_renewal")) {
+            val envelope = """{"error":{"code":"account.$renewal","message":"private details"}}"""
+            server.enqueue(MockResponse().setResponseCode(409).setBody(envelope))
+            assertEquals(AuthApiResult.Err(renewal), api.deleteAccount(session()))
+            assertEquals("/v1/accounts/deletion", server.takeRequest().path)
+            server.enqueue(MockResponse().setResponseCode(503).setBody(envelope))
+            assertEquals(AuthApiResult.Err(PortableAuth.UNAVAILABLE), api.deleteAccount(session()))
+            server.enqueue(MockResponse().setResponseCode(409).setBody(envelope))
+            assertEquals(AuthApiResult.Err(PortableAuth.UNAVAILABLE), api.createKeyAccount("ana123"))
+        }
     }
 
     @Test

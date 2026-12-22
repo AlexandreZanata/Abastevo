@@ -5,10 +5,18 @@ explicit human confirmation. Spatial proximity connects fuel labels and prices.
 On tilted boards, compare price and label centres along a consistent
 text angle. If angles are unavailable, infer the slope only from
 multiple complete lines with matching word boxes and agreeing slopes.
-The review separates regular, additive and true premium gasoline. Bare diesel
-follows the existing S500 review convention. A nearby S10 or S500 suffix
-can qualify a split diesel heading. A conflicting price or unsupported
-specification requires manual choice.
+The review separates regular, additive and Podium gasoline. Podium is the name
+shown for the high-octane grade; the stored and wire value stays
+`GASOLINE_PREMIUM_GRADE`. The Podium logo names that gasoline on its own or
+beside the board's G icon, never on a row that says diesel. Other premium
+brands need the word "gasolina". Bare diesel follows the existing S500 review
+convention. A nearby S10 or S500 suffix can qualify a split diesel heading. A
+conflicting price or unsupported specification requires manual choice.
+
+Misspelled fuel words ("Gcsoling", "podiuri") are restored before any geometry
+is read, against a closed vocabulary of board words. The accepted distance is
+calibrated on real readings so that ordinary words stay as they are. "Aditivado"
+agrees with etanol and diesel, so on its own it never becomes gasoline.
 
 Board parsing preserves two or three decimal places, including a separated
 decimal mark and a per-litre suffix. A raised third digit survives as a

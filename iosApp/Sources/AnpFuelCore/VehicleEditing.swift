@@ -67,7 +67,7 @@ public struct VehicleEditorDraft: Equatable, Sendable {
             priceDropAlertEnabled = false
         case .plugInHybrid:
             break
-        case .combustion, .flex, .hybrid:
+        case .combustion, .flex, .hybrid, .mildHybrid:
             batteryKwh = ""
             connector = nil
         }

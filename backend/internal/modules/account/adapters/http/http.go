@@ -64,6 +64,7 @@ type Service interface {
 // Audience is the frozen server-side OIDC audience ("anpfuel-backend");
 // client audience flags are untrusted and never read.
 type Handler struct {
+	Created  func(*http.Request)
 	Service  Service
 	Audience string
 	// CreationBudget is spent by every account-creating request (legacy
@@ -301,6 +302,9 @@ func (h Handler) createKeyAccount(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
+	if h.Created != nil {
+		h.Created(r)
+	}
 	write(w, r, http.StatusCreated, map[string]any{
 		"username":    got.Account.Alias,
 		"account_key": got.Key,
@@ -334,6 +338,9 @@ func (h Handler) loginWithKey(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, r, err)
 		return
+	}
+	if got.Created && h.Created != nil {
+		h.Created(r)
 	}
 	write(w, r, http.StatusOK, map[string]any{
 		"account":          accountJSON{AccountID: got.Account.ID, Alias: got.Account.Alias, Status: got.Account.Status, PublicName: got.Account.PublicName()},
@@ -453,6 +460,9 @@ func (h Handler) loginWithProvider(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account := accountJSON{AccountID: got.Account.ID, Alias: got.Account.Alias, Status: got.Account.Status}
+	if got.Created && h.Created != nil {
+		h.Created(r)
+	}
 	response := map[string]any{"session": sessionJSONOf(got.Session), "created": got.Created}
 	if dto.Provider == "google" {
 		account.PublicName = got.Account.PublicName()
@@ -592,6 +602,10 @@ func (h Handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 	receipt, err := h.Service.DeleteAccount(r.Context(), accountID)
 	if errors.Is(err, domain.ErrRevendasRenewal) {
 		httpapi.WriteError(w, r, http.StatusConflict, "account.revendas_renewal", "Cancel the Revendas renewal at /revendas/#account before deleting the account.", nil)
+		return
+	}
+	if errors.Is(err, domain.ErrPautaRenewal) {
+		httpapi.WriteError(w, r, http.StatusConflict, "account.pauta_renewal", "Cancel the Pauta renewal at /pauta/ before deleting the account.", nil)
 		return
 	}
 	if err != nil {

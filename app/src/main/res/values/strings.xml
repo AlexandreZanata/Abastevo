@@ -91,6 +91,10 @@
     <string name="profile_contributions_state_queued">Queued for upload</string>
     <string name="profile_contributions_state_retrying">Retrying send</string>
     <string name="profile_contributions_state_cancelled">Cancelled — never sent</string>
+    <string name="profile_contributions_state_pending">Under review</string>
+    <string name="profile_contributions_state_accepted">Confirmed by the community</string>
+    <string name="profile_contributions_state_disputed">Disputed by the community</string>
+    <string name="profile_contributions_state_rejected">Not accepted</string>
     <string name="profile_contributions_revision_attempts">rev %1$d · %2$d attempts</string>
     <string name="profile_contributions_cancel">Cancel upload</string>
     <string name="profile_expert_tools_section">Expert tools and references</string>
@@ -807,11 +811,10 @@
 
     <!-- Community capture (P10-T08 i18n: extracted from CaptureScreen) -->
     <string name="capture_disabled">Community capture is disabled.</string>
-    <string name="capture_permission_required">Camera permission is required for capture. You can keep contributing without a photo.</string>
+    <string name="capture_permission_required">Allow the camera to photograph the prices.</string>
     <string name="capture_cancelled">Capture cancelled. Nothing was saved.</string>
-    <string name="capture_target_label">Posting to station %1$s · %2$s</string>
     <string name="capture_target_invalid">Invalid station reference — go back and pick the station again.</string>
-    <string name="capture_screen_title">Take price photo</string>
+    <string name="capture_screen_title">Report price</string>
     <string name="capture_area_title">Station area check</string>
     <string name="capture_area_nolocation">Stand within %1$d m of a station: allow location and pick the station you are at. The camera stays closed outside the station area.</string>
     <string name="capture_area_ok">You are at the station (~%1$d m) — photograph the price board.</string>
@@ -828,6 +831,7 @@
     <string name="capture_live_failed">Could not take the photo. Try again.</string>
     <string name="capture_live_zoom_manual">%1$s · manual</string>
     <string name="capture_fuel_invalid">Check this value (e.g. 5,89)</string>
+    <string name="capture_fix_marked_price">Fix the marked price to send.</string>
     <string name="capture_remove_fuel">Remove fuel from report</string>
     <string name="capture_show_all">Show all fuels</string>
     <string name="capture_send_prices">Send %1$d prices</string>
@@ -840,7 +844,12 @@
     <string name="capture_queue_retrying">Sending is still pending. We will retry automatically; you can return to the community.</string>
     <string name="capture_sent_pending_validation">Received by the server. Validation is still in progress.</string>
     <string name="capture_back_community">Back to community</string>
-    <string name="capture_partial">%1$d prices received by the server; the remaining prices were refused (%2$s).</string>
+    <string name="capture_partial">%1$d prices received by the server; the remaining prices were refused.</string>
+    <string name="capture_refused_title">Prices refused</string>
+    <string name="capture_refused_none">None of the prices was accepted.</string>
+    <string name="capture_refused_photo_expired">The photo took too long to be sent. Take another one at the station.</string>
+    <string name="capture_refused_photo_rejected">The photo could not be used. Take another one facing the price board.</string>
+    <string name="capture_refused_check">Check the price board and, if needed, send again with another photo.</string>
     <string name="capture_take_photo">Take price photo</string>
     <string name="capture_photo_attached">Photo attached — it travels with your price to the outbox.</string>
     <string name="capture_photo_refused">Photo did not fit the size budget (%1$s) — you can still type the price.</string>
@@ -1042,10 +1051,9 @@
     <string name="capture_conditional_warning">This photo may show a restricted price. Report only the default price available without a special payment method, app or membership.</string>
     <string name="capture_default_confirmation">I checked that these are the default prices.</string>
     <string name="capture_recognition_unavailable">Could not finish reading or preparing this photo. Try cropping or taking another photo. You can enter the prices manually.</string>
-    <string name="capture_retake">Take another photo</string>
     <string name="capture_saving">Saving reviewed prices…</string>
     <string name="capture_retry_guidance">Check the photo, station and account; take another photo if needed.</string>
-    <string name="fuel_product_gasoline_premium_grade">Premium gasoline</string>
+    <string name="fuel_product_gasoline_premium_grade">Podium gasoline</string>
 
     <string name="privacy_training_heading">Privacy · Improve price recognition</string>
     <string name="privacy_training_unavailable">Training image collection is disabled. This choice records a preference; activating collection will require new terms and fresh consent.</string>
@@ -1071,8 +1079,6 @@
     <string name="stations_summary_order">Order: %1$s</string>
     <string name="capture_choose_city">Choose city</string>
     <string name="capture_change_station">Change station</string>
-    <string name="capture_near_you_distance">Near you · %1$d m</string>
-    <string name="capture_not_this_station">Not this station? Choose manually</string>
     <string name="capture_locating_station">Finding the station you\'re at…</string>
     <string name="capture_location_rationale">Turn on location to find your station.</string>
     <string name="capture_use_my_location">Use my location</string>

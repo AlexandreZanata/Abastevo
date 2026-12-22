@@ -200,6 +200,7 @@ class CaptureOcrViewModel @Inject constructor(
         entryHadTarget = false
         savedState.remove<String>("manualStation")
         bindTarget(null, null); pickStation(null); _selectedNominalStation.value = null
+        _state.value = initialState()
         searchStations(_stationQuery.value)
     }
     private var previewPhoto = savedState.get<Boolean>("previewPhoto") ?: false
@@ -212,12 +213,18 @@ class CaptureOcrViewModel @Inject constructor(
      */
     fun searchStations(query: String) = searchStations(query, keepSelection = false)
 
-    fun filterComparison(query: String) = searchStations(query, keepSelection = true)
+    /**
+     * Typing in the picker is reversible: a station picked by hand stays picked,
+     * a location suggestion is withdrawn because the driver is looking for another one.
+     */
+    fun browseStations(query: String) = searchStations(query, keepSelection = true)
 
     private fun searchStations(query: String, keepSelection: Boolean) {
         if (!normalSearchActive || pendingReceipt != null || _reviewUri.value != null || _gateBusy.value || submitting) return
-        if (query.isNotBlank()) enterManualMode()
-        // Browsing in a sheet is reversible. A new standalone search clears the previous pick.
+        if (query.isNotBlank()) {
+            withdrawSuggestion()
+            enterManualMode()
+        }
         if (!keepSelection) {
             pickStation(null)
             _selectedNominalStation.value = null
@@ -229,8 +236,7 @@ class CaptureOcrViewModel @Inject constructor(
         val city = _stationCity.value ?: return
         val trimmed = _stationQuery.value.trim()
         if (trimmed.length == 1) return
-        val choices = (_locationAssist.value as? StationLocationAssist.Choices)?.nearby.orEmpty()
-        _stationResults.value = DeviceProximityRule.photoSearch(choices, city, trimmed)
+        _stationResults.value = DeviceProximityRule.photoSearch(_stationsAround.value, city, trimmed)
         stationSearch = viewModelScope.launch {
             _stationSearchBusy.value = true
             try {
@@ -248,9 +254,11 @@ class CaptureOcrViewModel @Inject constructor(
 
     fun selectStation(id: String) {
         if (normalSearchActive && pendingReceipt == null && _reviewUri.value == null && !_gateBusy.value && !submitting) {
-            val station = _stationResults.value.firstOrNull { it.stationId == id } ?: return
-            if (comparing && (_locationAssist.value as? StationLocationAssist.Choices)?.nearby
-                    ?.none { it.station.stationId == id } != false) return
+            // A plausible station across the city border is offered but is not in the city's list.
+            val station = _stationResults.value.firstOrNull { it.stationId == id }
+                ?: (_locationAssist.value as? StationLocationAssist.Choices)?.nearby
+                    ?.firstOrNull { it.station.stationId == id }?.station
+                ?: return
             enterManualMode()
             bindTarget(null, null)
             entryHadTarget = false
@@ -263,6 +271,13 @@ class CaptureOcrViewModel @Inject constructor(
 
     /** B-BR-LOC-01 — location help shown in the nominal station picker. */
     val locationAssist: StateFlow<StationLocationAssist> = _locationAssist.asStateFlow()
+
+    /**
+     * Pinned stations around the last fix, nearest first: they lead the list and carry the
+     * straight-line distances. Kept only while the picker is visible, like [lastLookup].
+     */
+    private val _stationsAround = MutableStateFlow<List<NearbyServerStation>>(emptyList())
+    val stationsAround: StateFlow<List<NearbyServerStation>> = _stationsAround.asStateFlow()
     private var locationAssistBegun = savedState.get<Boolean>("locationAssistBegun") ?: false
     private var locateJob: Job? = null
 
@@ -295,46 +310,7 @@ class CaptureOcrViewModel @Inject constructor(
         }
     }
 
-    private var comparing = false
-
-    fun compareStations(nearby: Boolean) {
-        if (pendingReceipt != null || _reviewUri.value != null || _gateBusy.value || submitting) return
-        withdrawSuggestion()
-        if (!nearby) {
-            enterManualMode()
-            if (_stationCity.value != null) {
-                filterComparison(_stationQuery.value)
-            } else {
-                val ticket = ++searchGeneration
-                stationSearch?.cancel()
-                stationSearch = viewModelScope.launch {
-                    try {
-                        val city = cityFeed.city()
-                        if (ticket != searchGeneration) return@launch
-                        _stationCity.value = city
-                        filterComparison(_stationQuery.value)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        if (ticket == searchGeneration) _stationSearchFailed.value = true
-                    }
-                }
-            }
-        } else {
-            comparing = true
-            ++searchGeneration
-            stationSearch?.cancel()
-            _stationSearchBusy.value = false
-            _stationSearchFailed.value = false
-            _stationResults.value = emptyList()
-            _stationQuery.value = ""
-            locationAssistBegun = true
-            resumeLocationAssist()
-        }
-    }
-
     fun enterManualMode() {
-        comparing = false
         locateJob?.cancel()
         _locationAssist.value = StationLocationAssist.Dismissed
         lastLookup = null
@@ -343,6 +319,7 @@ class CaptureOcrViewModel @Inject constructor(
     fun resumeLocationAssist() {
         if (!locationAssistAllowed()) return
         if (!hasLocationPermission() && _locationAssist.value is StationLocationAssist.PermissionDenied) return
+        locationAssistBegun = true
         _locationAssist.value = StationLocationAssist.Idle
         if (_stationQuery.value.isNotEmpty()) searchStations("")
         if (hasLocationPermission()) locateNearestStation()
@@ -370,6 +347,7 @@ class CaptureOcrViewModel @Inject constructor(
         } finally {
             locateJob?.cancel()
             lastLookup = null
+            _stationsAround.value = emptyList()
         }
     }
 
@@ -378,6 +356,13 @@ class CaptureOcrViewModel @Inject constructor(
             pickStation(null)
             _selectedNominalStation.value = null
         }
+    }
+
+    /** Puts the stations around the driver on top of the loaded list without asking the server again. */
+    private fun listNearestFirst() {
+        val city = _stationCity.value ?: return
+        val near = DeviceProximityRule.photoSearch(_stationsAround.value, city, _stationQuery.value.trim())
+        _stationResults.value = (near + _stationResults.value).distinctBy { it.stationId }
     }
 
     private fun sameLookup(fix: CaptureFix): Boolean {
@@ -408,23 +393,21 @@ class CaptureOcrViewModel @Inject constructor(
                 if (!locationAssistAllowed()) return@launch
                 lastLookup = null
                 if (fix == null || surroundings == null) {
-                    if (comparing) _stationResults.value = emptyList()
+                    _stationsAround.value = emptyList()
                     withdrawSuggestion()
                     _locationAssist.value = StationLocationAssist.Unavailable
                     return@launch
                 }
                 lastLookup = fix
+                _stationsAround.value = surroundings.stations
+                    .filter { it.station.hasPin && it.distanceMeters.isFinite() && it.distanceMeters >= 0.0 }
+                    .sortedBy { it.distanceMeters }.distinctBy { it.station.stationId }
                 val deviceCity = surroundings.city
                 val accuracy = fix.accuracyMeters.takeIf { fix.sourceInfoPresent && !fix.simulated }
                 val choices = DeviceProximityRule.photoChoices(surroundings.stations, accuracy ?: Double.NaN, deviceCity)
                 val manualConflict = cityFollowGate?.isSuppressed == true &&
                     (_stationCity.value?.code != deviceCity?.code || _stationCity.value?.state != deviceCity?.state)
-                if (comparing) {
-                    _locationAssist.value = if (choices.plausible.isEmpty()) StationLocationAssist.NoneNearby
-                        else StationLocationAssist.Choices(choices.plausible)
-                    _stationResults.value = choices.plausible.map { it.station }
-                    return@launch
-                }
+                val suggestedBefore = _locationAssist.value is StationLocationAssist.Suggested
                 if (manualConflict || choices.suggestion == null || deviceCity != _stationCity.value) {
                     withdrawSuggestion()
                 }
@@ -444,6 +427,8 @@ class CaptureOcrViewModel @Inject constructor(
                 val suggestion = choices.suggestion
                 if (suggestion == null) {
                     _locationAssist.value = StationLocationAssist.NoneNearby
+                    // A suggestion stops the city search; losing it brings the whole list back.
+                    if (suggestedBefore) searchStations(_stationQuery.value) else listNearestFirst()
                     return@launch
                 }
                 ++searchGeneration
@@ -451,6 +436,7 @@ class CaptureOcrViewModel @Inject constructor(
                 _stationSearchBusy.value = false
                 pickStation(suggestion.station.stationId)
                 _selectedNominalStation.value = suggestion.station
+                listNearestFirst()
                 _locationAssist.value = StationLocationAssist.Suggested(suggestion.station.stationId, suggestion.distanceMeters)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -458,7 +444,7 @@ class CaptureOcrViewModel @Inject constructor(
                 ensureActive()
                 if (!locationAssistAllowed()) return@launch
                 lastLookup = null
-                if (comparing) _stationResults.value = emptyList()
+                _stationsAround.value = emptyList()
                 withdrawSuggestion()
                 _locationAssist.value = StationLocationAssist.Unavailable
             }
@@ -473,8 +459,8 @@ class CaptureOcrViewModel @Inject constructor(
 
     private fun locationAssistAllowed(): Boolean =
         _reviewUri.value == null && !_gateBusy.value && !submitting && pendingReceipt == null &&
-            pendingUri() == null && (comparing || (!entryHadTarget && _target.value == null &&
-                (_pickedStationId.value == null || _locationAssist.value is StationLocationAssist.Suggested)))
+            pendingUri() == null && !entryHadTarget && _target.value == null &&
+            (_pickedStationId.value == null || _locationAssist.value is StationLocationAssist.Suggested)
 
     /** Lists the device city's stations; a name typed for the old city rarely fits the new one. */
     private fun moveStationSearchTo(city: com.anpfuel.domain.community.FeedCity) {
@@ -827,7 +813,13 @@ class CaptureOcrViewModel @Inject constructor(
         savedState["amount.${product.name}"] = raw.take(16)
 
         _fuelAmounts.value = _fuelAmounts.value + (product to raw.take(16))
-        if (raw.isNotBlank()) _fuelErrors.value = _fuelErrors.value - product
+        if (raw.isNotBlank()) clearFuelError(product)
+    }
+
+    /** The warning above the send button goes away with the last marked row. */
+    private fun clearFuelError(product: FuelProduct) {
+        _fuelErrors.value = _fuelErrors.value - product
+        if (_fuelErrors.value.isEmpty() && _submit.value == SubmitState.InvalidAmount) _submit.value = null
     }
 
     fun removeFuel(product: FuelProduct) {
@@ -839,7 +831,7 @@ class CaptureOcrViewModel @Inject constructor(
         savedState.remove<String>("amount.${product.name}")
         _removedFuels.value = _removedFuels.value + product
         _fuelAmounts.value = _fuelAmounts.value - product
-        _fuelErrors.value = _fuelErrors.value - product
+        clearFuelError(product)
     }
 
     fun restoreFuels() {
@@ -1031,17 +1023,22 @@ class CaptureOcrViewModel @Inject constructor(
             _submit.value is SubmitState.Partial || _processing.value ||
             (_conditional.value && !_defaultPriceConfirmed.value)) return
         val invalid = mutableSetOf<FuelProduct>()
+        var wrongAmount = false
         val selected = FuelProduct.entries.filter { it !in _removedFuels.value }.mapNotNull { product ->
             val raw = _fuelAmounts.value[product].orEmpty()
             if (raw.isBlank()) return@mapNotNull null
             val confirmed = useCase.confirmManual(raw, product, DEFAULT_CONDITION, true)
                 as? ConfirmPriceCaptureUseCase.ConfirmOutcome.Confirmed
             val target = resolveRowTarget(product)
+            if (confirmed == null) wrongAmount = true
             if (confirmed == null || target == null) { invalid += product; null }
             else Triple(confirmed, target, product)
         }
         _fuelErrors.value = invalid
-        if (invalid.isNotEmpty() || selected.isEmpty()) { _submit.value = SubmitState.NoTarget; return }
+        if (invalid.isNotEmpty() || selected.isEmpty()) {
+            _submit.value = if (wrongAmount) SubmitState.InvalidAmount else SubmitState.NoTarget
+            return
+        }
         val permission = receipt
         val photo = _photoId.value
         val now = System.currentTimeMillis()
@@ -1074,10 +1071,11 @@ class CaptureOcrViewModel @Inject constructor(
                         savedState["queuedCount"] = result.commands.size
                         submittedIds = result.commands.map { it.commandId }
                         savedState["submittedIds"] = ArrayList(submittedIds)
-                        watchSubmitted(submittedIds)
                         SubmitState.Queued(result.historical, result.commands.size)
                     }
                 }
+                // Only after the state says "queued": on the main thread the watcher runs at once and would give up.
+                if (_submit.value is SubmitState.Queued) watchSubmitted(submittedIds)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { _submit.value = SubmitState.Failed("photo.review-unavailable") }
             finally { submitting = false }
@@ -1099,6 +1097,9 @@ class CaptureOcrViewModel @Inject constructor(
      */
     sealed interface SubmitState {
         data object NoTarget : SubmitState
+
+        /** At least one row holds something that is not a plausible price; [fuelErrors] names the rows. */
+        data object InvalidAmount : SubmitState
         data object FuelMismatch : SubmitState
         data object Disabled : SubmitState
         data object Submitting : SubmitState

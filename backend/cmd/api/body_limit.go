@@ -12,7 +12,7 @@ import (
 
 func requestBodyLimit(cfg config.Config) func(*http.Request) int64 {
 	return func(r *http.Request) int64 {
-		if r.Method == http.MethodPost && (r.URL.Path == "/v1/revendas/webhook" || r.URL.Path == "/v1/developer/billing/webhook") {
+		if r.Method == http.MethodPost && (r.URL.Path == "/v1/revendas/webhook" || r.URL.Path == "/v1/pauta/webhook" || r.URL.Path == "/v1/developer/billing/webhook") {
 			return 1 << 20
 		}
 		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")

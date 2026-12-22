@@ -222,6 +222,11 @@ final class DomainAndFeaturesTests: XCTestCase {
         let catalog = try MunicipalityCatalog(bundle: Bundle(for: DomainAndFeaturesTests.self))
         #endif
         XCTAssertGreaterThanOrEqual(catalog.count, 5_570)
+        XCTAssertEqual(catalog.linkedCity(state: "MT", slug: "cuiaba")?.ibgeCode, "5103403")
+        XCTAssertEqual(catalog.linkedCity(state: "MT", slug: "varzea-grande")?.ibgeCode, "5108402")
+        XCTAssertNil(catalog.linkedCity(state: "SP", slug: "cuiaba"))
+        XCTAssertNil(catalog.linkedCity(state: "MT", slug: "cuiab"))
+        XCTAssertNil(catalog.linkedCity(state: "ZZ", slug: "cuiaba"))
         XCTAssertEqual(Set(catalog.search(query: "").map(\.state)).count, 27)
         XCTAssertEqual(catalog.search(query: "sao paulo").first?.ibgeCode, "3550308")
         XCTAssertEqual(catalog.search(query: "sorriso", state: .MT).first?.ibgeCode, "5107925")
@@ -289,14 +294,14 @@ extension DomainAndFeaturesTests {
     private var termsNow: Int64 { 1_800_000_000_000 }
 
     func testFirstUseRequiresExplicitAcceptanceOfBothPublishedDocuments() throws {
-        XCTAssertEqual(TermsAcceptance.currentTerms, "2026-11")
-        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.0")
+        XCTAssertEqual(TermsAcceptance.currentTerms, "2026-12")
+        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.3")
         #if SWIFT_PACKAGE
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { root.deleteLastPathComponent() }
         let terms = try String(contentsOf: root.appendingPathComponent("landing/static/termos/index.html"), encoding: .utf8)
         let privacy = try String(contentsOf: root.appendingPathComponent("landing/static/privacidade/index.html"), encoding: .utf8)
-        XCTAssertTrue(terms.contains("Última atualização:</strong> Novembro de 2026."))
+        XCTAssertTrue(terms.contains("Última atualização:</strong> Dezembro de 2026"))
         XCTAssertTrue(privacy.contains("Versão \(TermsAcceptance.currentPrivacy)</strong>"))
         #endif
         XCTAssertNil(TermsAcceptance.record(ticked: false, nowMillis: termsNow))
@@ -311,16 +316,16 @@ extension DomainAndFeaturesTests {
     func testTermsReadRejectsPartialForeignAndCorruptRecords() throws {
         for invalid in [
             "{}", "not JSON", String(repeating: "x", count: 513),
-            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":false}"#,
-            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":1.0}"#,
-            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":0}"#,
-            #"{"terms_version":"2026-11","privacy_version":"1.0","accepted_at":1,"extra":1}"#,
-            #"{"terms_version":" ","privacy_version":"1.0","accepted_at":1}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.1","accepted_at":false}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.1","accepted_at":1.0}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.1","accepted_at":0}"#,
+            #"{"terms_version":"2026-11","privacy_version":"1.1","accepted_at":1,"extra":1}"#,
+            #"{"terms_version":" ","privacy_version":"1.1","accepted_at":1}"#,
             #"{"terms_version":"2026-11","privacy_version":"","accepted_at":1}"#
         ] {
             XCTAssertNil(TermsAcceptance.decode(Data(invalid.utf8)))
         }
-        for (terms, privacy) in [("2026-10", "1.0"), ("2026-11", "0.9")] {
+        for (terms, privacy) in [("2026-12", "1.1"), ("2026-11", "1.2"), ("2026-11", "1.1"), ("2026-10", "1.1"), ("2026-11", "1.0"), ("2026-11", "0.9")] {
             let old = Data(#"{"terms_version":"\#(terms)","privacy_version":"\#(privacy)","accepted_at":100}"#.utf8)
             let record = try XCTUnwrap(TermsAcceptance.decode(old))
             XCTAssertFalse(record.isCurrent(nowMillis: termsNow))
