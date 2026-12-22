@@ -290,7 +290,7 @@
             <ul id="fleet-list" class="record-list" aria-label="Frota"></ul>
             <button id="fleet-more" type="button" class="button-quiet" hidden>Carregar mais veículos</button>
             <div class="state-actions">
-              <button id="fleet-new" type="button" class="button-primary" hidden>Cadastrar veículo</button>
+              <button id="fleet-new" type="button" class="button-primary" hidden>Cadastrar veículo, máquina ou implemento</button>
               <button id="fleet-unit-add" type="button" class="button-quiet" hidden>Adicionar unidade</button>
             </div>
             <form id="fleet-unit-form" autocomplete="off" hidden>
@@ -302,9 +302,11 @@
               <button class="button-primary" type="submit">Salvar unidade</button>
             </form>
             <form id="fleet-form" autocomplete="off" hidden>
-              <h3 id="fleet-form-title" tabindex="-1">Novo veículo</h3>
+              <h3 id="fleet-form-title" tabindex="-1">Novo cadastro na frota</h3>
               <div class="field-grid">
-                <div><label for="fleet-name">Nome do veículo</label><input id="fleet-name" maxlength="80" required></div>
+                <div><label for="fleet-type">Tipo</label><select id="fleet-type"><option value="VEHICLE">Veículo</option><option value="MACHINE">Máquina</option><option value="IMPLEMENT">Implemento</option></select></div>
+                <div><label for="fleet-basis">Uso medido em</label><select id="fleet-basis"><option value="DISTANCE">Quilômetros (hodômetro)</option><option value="HOURS">Horas (horímetro)</option></select></div>
+                <div><label for="fleet-name">Nome</label><input id="fleet-name" maxlength="80" required></div>
                 <div><label for="fleet-unit">Unidade</label><select id="fleet-unit" required></select></div>
                 <div><label for="fleet-category">Categoria</label><input id="fleet-category" required placeholder="Ex. Caminhão"></div>
                 <div><label for="fleet-number">Número de frota</label><input id="fleet-number" maxlength="20" aria-describedby="fleet-identity-help"></div>
@@ -328,12 +330,12 @@
               <dl id="fleet-fields" class="record-fields"></dl>
               <p id="fleet-next" class="setup-notice"></p>
               <form id="fleet-meter-form" autocomplete="off" hidden>
-                <label for="fleet-meter">Hodômetro atual em quilômetros</label>
+                <label id="fleet-meter-label" for="fleet-meter">Hodômetro atual em quilômetros</label>
                 <input id="fleet-meter" inputmode="decimal" required aria-describedby="fleet-meter-help">
                 <p id="fleet-meter-help" class="field-help">Use até três casas decimais, sem separador de milhar. A leitura será registrada com a hora e o fuso deste dispositivo.</p>
                 <button class="button-primary" type="submit">Registrar leitura inicial</button>
               </form>
-              <button id="fleet-activate" type="button" class="button-primary" hidden>Ativar veículo</button>
+              <button id="fleet-activate" type="button" class="button-primary" hidden>Ativar cadastro</button>
               <button id="fleet-mission" type="button" class="button-primary" hidden>Planejar missão com este veículo</button>
               <section id="meters-panel" class="employee-detail" aria-labelledby="meters-title" hidden>
                 <h4 id="meters-title">Histórico dos medidores</h4>

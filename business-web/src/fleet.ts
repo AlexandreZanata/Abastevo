@@ -5,12 +5,13 @@ import {type Page} from './employees.js';
 export const STATES = { DRAFT: 'Rascunho', ACTIVE: 'Ativo', INACTIVE: 'Inativo', DISPOSED: 'Baixado', ARCHIVED: 'Arquivado' };
 export const KINDS = { VEHICLE: 'Veículo', MACHINE: 'Máquina', IMPLEMENT: 'Implemento' };
 export const PERIODS = { ACTIVE: 'Em vigor', SCHEDULED: 'Agendado', ENDED: 'Encerrado' };
+export const INSTALLED = { ODOMETER: 'Hodômetro', HOUR_METER: 'Horímetro' };
 export const ROLES = { PRIMARY: 'Principal', ADDITIONAL: 'Adicional', TEMPORARY: 'Temporário' };
 type Row = Record<string, unknown>;
 interface Tank { role: string; products: string[]; capacity_milli: string; unit: string }
 export interface Asset {
   id: string; name: string; kind: keyof typeof KINDS; state: keyof typeof STATES; revision: number;
-  unit_id: string; fleet_number: string; plate: string; serial_number: string; usage_basis: string;
+  unit_id: string; fleet_number: string; plate: string; serial_number: string; usage_basis: string; acquired_at?: string;
   category: { id: string; label: string }; tanks: Tank[]; expected_consumption: Row[];
 }
 export interface Unit { id: string; name: string; code: string }
@@ -24,7 +25,7 @@ export type Action =
   | {type:'create'; profile:Row}
   | {type:'change'; asset:string; revision:number; profile:Row}
   | {type:'activate'; asset:string; revision:number}
-  | {type:'meter'; asset:string; revision:number; reading:string; value:string; instant:string; zone:string; offset:number}
+  | {type:'meter'; asset:string; revision:number; kind:keyof typeof INSTALLED; reading:string; value:string; instant:string; zone:string; offset:number}
   | {type:'assign'; asset:string; kind:keyof typeof ROLES; people:string[]; replace:boolean; reason:string; until?:string}
   | {type:'end'; asset:string; assignment:string; reason:string};
 
@@ -47,10 +48,12 @@ export function thousandths(input: string): string {
   if (value > 1000000000000n) throw new ApiError('invalid');
   return String(value);
 }
+export const meterOf = (asset: Asset): keyof typeof INSTALLED => asset.usage_basis === 'HOURS' ? 'HOUR_METER' : 'ODOMETER';
 export function nextStep(asset: Asset, meters: Meter[], assignments: Assignment[]) {
   if (asset.state === 'DRAFT') {
-    if (!asset.unit_id || asset.usage_basis === 'DISTANCE' && !asset.tanks.length) return 'edit';
-    if (asset.usage_basis === 'DISTANCE' && !meters.some(m => m.kind === 'ODOMETER' && !m.removed_at)) return 'meter';
+    const powered = asset.kind !== 'IMPLEMENT';
+    if (!asset.unit_id || powered && !asset.tanks.length) return 'edit';
+    if (powered && !meters.some(m => m.kind === meterOf(asset) && !m.removed_at)) return 'meter';
     return 'activate';
   }
   if (asset.state !== 'ACTIVE' || asset.kind === 'IMPLEMENT') return null;
@@ -61,7 +64,7 @@ function parseAsset(v: Row): Asset {
   requireValid(isUuid(v.id) && revision(v.revision) && isDataMode(v.data_mode) && label(v.name) &&
     code(STATES,v.state) && code(KINDS,v.kind) && label(v.usage_basis) && isUuid(category.id) && label(category.label) &&
     (isUuid(v.unit_id) || v.unit_id === '' && v.state !== 'ACTIVE') &&
-    [v.plate,v.serial_number,v.fleet_number].every(x => typeof x === 'string') &&
+    [v.plate,v.serial_number,v.fleet_number].every(x => typeof x === 'string') && (v.acquired_at === undefined || stamp(v.acquired_at)) &&
     Array.isArray(v.expected_consumption) && v.expected_consumption.every(x => label(record(x).product)) &&
     Array.isArray(v.tanks) && v.tanks.every(x => {
       const t = record(x);
@@ -75,8 +78,8 @@ export class FleetApi {
   #post(org:string, path:string, body:unknown, signal?:AbortSignal) {
     return this.api.privatePost('/v1/orgs/' + identifier(org) + '/' + path,body,signal);
   }
-  async #page<T>(org:string, path:string, cursor:string, state:string, parse:(v:Row)=>T, signal?:AbortSignal): Promise<Page<T>> {
-    const body = {limit:20, ...(state && {state}), ...(cursor && {cursor})};
+  async #page<T>(org:string, path:string, cursor:string, state:string, parse:(v:Row)=>T, signal?:AbortSignal, extra?:Row): Promise<Page<T>> {
+    const body = {limit:20, ...extra, ...(state && {state}), ...(cursor && {cursor})};
     const raw = await this.#post(org,path,body,signal);
     requireValid(Array.isArray(raw.items) && raw.items.length <= body.limit && typeof raw.next_cursor === 'string' &&
       raw.next_cursor.length <= 8192 && (!raw.next_cursor || raw.next_cursor !== cursor && raw.items.length > 0));
@@ -89,8 +92,10 @@ export class FleetApi {
     });
     return {items, nextCursor:raw.next_cursor};
   }
-  async assets(org:string, state:string, cursor:string, signal?:AbortSignal) {
-    return this.#page(org,'fleet/assets/list',cursor,state,parseAsset,signal);
+  async assets(org:string, state:string, cursor:string, signal?:AbortSignal, kind?:Asset['kind']) {
+    const page = await this.#page(org,'fleet/assets/list',cursor,state,parseAsset,signal,kind && {kind});
+    requireValid(!kind || page.items.every(v => v.kind === kind));
+    return page;
   }
   async detail(org:string, asset:string, signal?:AbortSignal) {
     const result = parseAsset(await this.#post(org,'fleet/assets/'+identifier(asset)+'/read',{},signal));
@@ -136,7 +141,7 @@ export class FleetApi {
       case 'activate': result = await write(prefix+'activate',{revision:action.revision}); break;
       case 'meter':
         result = await write(prefix+'meters/install',{revision:action.revision, opening_reading_id:identifier(action.reading),
-          kind:'ODOMETER',label:'Hodômetro',opening_value:action.value,occurred_at:action.instant,
+          kind:action.kind,label:INSTALLED[action.kind],opening_value:action.value,occurred_at:action.instant,
           entry_zone:action.zone,device_offset_seconds:action.offset,method:'TYPED'});
         requireValid(isUuid(result.meter_id) && isUuid(result.segment_id) && result.opening_reading_id === action.reading);
         break;

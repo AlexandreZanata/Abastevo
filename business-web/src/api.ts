@@ -201,7 +201,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:units|cost-centres|teams)\/(?:list|create|[0-9a-f-]{36}\/(?:read|change|archive|restore))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/teams\/[0-9a-f-]{36}\/members\/(?:list|[0-9a-f-]{36}\/(?:add|remove))$/.test(path) &&
         // Company fleet preparation and the scoped review queues.
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/(?:create|[0-9a-f-]{36}\/(?:read|change|activate|deactivate|reactivate|dispose|disposal\/revert|archive|discard|lifecycle\/list|reservations\/(?:request|[0-9a-f-]{36}\/(?:confirm|cancel))|blocks\/(?:create|[0-9a-f-]{36}\/remove)|meters\/(?:list|install)|assignments\/(?:list|create|[0-9a-f-]{36}\/end)))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/(?:create|[0-9a-f-]{36}\/(?:read|change|activate|deactivate|reactivate|dispose|disposal\/revert|archive|discard|lifecycle\/list|acquisition\/record|(?:unit|cost-centre)-allocations\/list|attachments\/(?:list|attach|[0-9a-f-]{36}\/detach)|reservations\/(?:request|[0-9a-f-]{36}\/(?:confirm|cancel))|blocks\/(?:create|[0-9a-f-]{36}\/remove)|meters\/(?:list|install)|assignments\/(?:list|create|[0-9a-f-]{36}\/end)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/[0-9a-f-]{36}\/meters\/[0-9a-f-]{36}\/(?:latest|change|readings\/(?:list|suspect\/list|[0-9a-f-]{36}\/decide))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/sync\/reviews\/(?:meter-readings|trips|fuelings|expenses)\/(?:list|[0-9a-f-]{36}\/(?:read|resolve))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fuelings\/(?:review\/list|[0-9a-f-]{36}\/(?:void|review\/(?:read|decide|keep-both)))$/.test(path) &&

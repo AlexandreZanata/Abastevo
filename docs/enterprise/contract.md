@@ -10094,6 +10094,20 @@ operator path; it does not enable anything by itself.
   serves during the rollout, or after a rollback, keeps every privilege it had.
   A database without that login is left alone. The complete script stays the
   way to create the login and to take a privilege away.
+- **B-BR-EMP-672 — The panel registers the three kinds.** Who holds
+  `fleet.asset.manage` registers a vehicle, a machine or an implement
+  (BR-FLEET-002). A machine starts in hours and asks for the hour meter before
+  activation; an implement asks for neither tank nor meter (BR-FLEET-004). The
+  kind is offered only while the record is a draft. The acquisition instant is
+  recorded from the same vehicle screen, against the revision that was read.
+- **B-BR-EMP-673 — An implement is attached from either screen.** The member
+  starts from the implement or from the vehicle; the command always names the
+  implement in the path and the powered asset in the body (B-BR-EMP-325). The
+  names come from this member's own reads: an equipment outside that access is
+  shown without a name, never as an error.
+- **B-BR-EMP-674 — Unit and cost centre history on request.** The periods are
+  read only when the member asks. A closed unit, or a cost centre without
+  `org.structure.manage`, keeps its dates and shows no name.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10110,3 +10124,7 @@ operator path; it does not enable anything by itself.
   trucks filled in sequence. She opens the limits, sees 30 minutes in use and 5
   as the smallest accepted, saves 10 and the next hourly run withdraws the open
   questions that no longer apply.
+- **BUC-EMP-365 — A tractor and its plough.** Ana registers a tractor in hours,
+  types 1250:30, activates it, registers a plough without a tank and attaches it.
+  She tries to attach the same plough to a truck and is refused. After the
+  season she takes it off with a reason; both periods remain in the history.

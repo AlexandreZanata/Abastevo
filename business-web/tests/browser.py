@@ -1284,6 +1284,72 @@ def vehicle_checks(page, dsn, org, vehicle):
     print("PASS: vehicle reserved, cancelled, blocked and released from the panel")
 
 
+def implement_checks(page, dsn, org, vehicle):
+    """B-BR-EMP-672..674: a machine counted in hours, and an implement attached to a vehicle and taken off again."""
+    def register(kind, name, number):
+        page.locator("#fleet-new").click()
+        page.locator("#fleet-type").select_option(kind)
+        page.locator("#fleet-name").fill(name)
+        page.locator("#fleet-unit").select_option(index=1)
+        page.locator("#fleet-category").fill("Agrícola")
+        page.locator("#fleet-number").fill(number)
+
+    page.locator("#fleet-load").click()
+    register("IMPLEMENT", "Arado sintético", "SYN-IMP")
+    expect(page.locator("#fleet-product")).to_be_hidden()
+    expect(page.locator("#fleet-basis")).to_be_hidden()
+    capture_panel_response(page, "/fleet/assets/create", lambda: page.locator("#fleet-save").click(), 201)
+    expect(page.locator("#fleet-heading")).to_have_text("Arado sintético")
+    expect(page.locator("#fleet-meter-form")).to_be_hidden()
+    page.locator("#fleet-activate").click()
+    expect(page.locator("#fleet-status")).to_have_text("Cadastro ativado.")
+    register("MACHINE", "Trator sintético", "SYN-TRA")
+    expect(page.locator("#fleet-basis")).to_have_value("HOURS")
+    page.locator("#fleet-product").select_option("DIESEL_S10")
+    page.locator("#fleet-capacity").fill("90")
+    page.locator("#fleet-save").click()
+    expect(page.locator("#fleet-meter-label")).to_have_text("Horímetro atual em horas")
+    page.locator("#fleet-meter").fill("1250:30")
+    page.locator("#fleet-meter-form button").click()
+    expect(page.locator("#fleet-status")).to_have_text("Leitura inicial registrada.")
+    page.locator("#fleet-activate").click()
+    expect(page.locator("#fleet-status")).to_have_text("Cadastro ativado.")
+
+    page.locator("#vehicles-load").click()
+    page.locator("#vehicles-list li", has_text=vehicle).get_by_role("button").click()
+    expect(page.locator("#vehicles-links")).to_contain_text("Nenhum implemento engatado.")
+    page.locator("#vehicles-acquisition summary").click()
+    page.locator("#vehicles-acquired-at").fill("2026-01-10T08:00")
+    capture_panel_response(page, "/acquisition/record", lambda: page.locator("#vehicles-acquisition-save").click())
+    expect(page.locator("#vehicles-facts")).to_contain_text("Adquirido em 10/01/2026")
+    page.locator("#vehicles-join summary").click()
+    page.locator("#vehicles-pairs").click()
+    page.locator("#vehicles-pair").select_option(label="Arado sintético · SYN-IMP")
+    capture_panel_response(page, "/attachments/attach", lambda: page.locator("#vehicles-join-save").click(), 201)
+    expect(page.locator("#vehicles-links")).to_contain_text("Arado sintético · Em vigor")
+    page.locator("#vehicles-belonging-load").click()
+    expect(page.locator("#vehicles-belongings")).to_contain_text("Unidade: Unidade de teste")
+    if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        page.locator("#vehicles-detail").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "implements.png"))
+    page.locator("#vehicles-list li", has_text="Trator sintético").get_by_role("button").click()
+    page.locator("#vehicles-join summary").click()
+    page.locator("#vehicles-pairs").click()
+    page.locator("#vehicles-pair").select_option(label="Arado sintético · SYN-IMP")
+    with page.expect_response(lambda r: r.url.endswith("/attachments/attach")) as refused:
+        page.locator("#vehicles-join-save").click()
+    assert refused.value.status == 409, refused.value.status
+    page.locator("#vehicles-load").click()
+    page.locator("#vehicles-list li", has_text=vehicle).get_by_role("button").click()
+    page.locator("#vehicles-detach-reason").fill("Fim do plantio")
+    page.locator("#vehicles-links").get_by_role("button", name="Desengatar").click()
+    expect(page.locator("#vehicles-links")).to_contain_text("Arado sintético · Encerrado")
+    expect(page.locator("#vehicles-links")).to_contain_text("Fim do plantio")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT r.value FROM org_meter_readings r JOIN org_meters m ON m.org_id=r.org_id AND m.id=r.meter_id WHERE m.org_id=%s AND m.kind='HOUR_METER'", (org,)).fetchall() == [(4501800,)]
+    print("PASS: machine registered in hours, implement attached once, refused twice and taken off")
+
+
 def company_checks(page, dsn, org):
     """UC-ORG-02/08/09 and EMP-GPS: documents, trip location rule, transfer, archive and reopen, on the actual API."""
     name = page.locator("#selected-company").inner_text()
@@ -2140,6 +2206,7 @@ def employee_checks(browser, origin, dsn):
         structure_checks(page, dsn, other_org)
         people_checks(page, context, origin, headers, other_org, approver_name)
         vehicle_checks(page, dsn, other_org, "Caminhão sintético")
+        implement_checks(page, dsn, other_org, "Caminhão sintético")
         company_checks(page, dsn, other_org)
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)

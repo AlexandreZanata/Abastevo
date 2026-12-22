@@ -1,11 +1,12 @@
-import { type ApiError, type CompanyTransport } from './api.js';
+import { ApiError, type CompanyTransport } from './api.js';
 import { EmployeeAccessApi } from './employees.js';
-import { type Asset, FleetApi, STATES } from './fleet.js';
+import { type Asset, FleetApi, PERIODS, STATES } from './fleet.js';
+import { MissionBoardApi } from './missions.js';
 import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 
-const READ = 'fleet.asset.read', MANAGE = 'fleet.asset.manage', BOOK = 'fleet.reservation.manage', PEOPLE = 'idn.employee.read';
+const READ = 'fleet.asset.read', MANAGE = 'fleet.asset.manage', BOOK = 'fleet.reservation.manage', PEOPLE = 'idn.employee.read', STRUCTURE = 'org.structure.manage';
 export const DISPOSAL = { SALE: 'Venda', WRITE_OFF: 'Perda total ou sucata', RETURN_TO_HOLDER: 'Devolução ao proprietário' };
 export const BLOCK = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
 export const BOOKING = { REQUESTED: 'Aguardando confirmação', CONFIRMED: 'Confirmada', FULFILLED: 'Utilizada', CANCELLED: 'Cancelada', NO_SHOW: 'Não utilizada', EXPIRED: 'Vencida sem confirmação' };
@@ -22,13 +23,16 @@ export type AssetState = keyof typeof STATES;
 export interface Step { revision: number; what: string; at: string; reason: string; disposal: string; disposedAt: string }
 export interface Booking { id: string; person: string; purpose: string; from: string; to: string; state: keyof typeof BOOKING; note: string }
 export interface Hold { id: string; kind: keyof typeof BLOCK; note: string; from: string; to: string; removed: string; reason: string }
+export interface Link { id: string; implement: string; powered: string; state: keyof typeof PERIODS; from: string; to: string; reason: string }
+export interface Belonging { id: string; name: string; from: string; to: string }
 interface Person { id: string; name: string }
 interface State {
-  filter: AssetState; items: Asset[]; cursor: string; item: Asset | null; steps: Step[]; bookings: Booking[]; blocks: Hold[];
-  more: { steps: string; bookings: string; blocks: string }; people: Person[]; peopleCursor: string; evaluated: string; saved: string;
+  filter: AssetState; items: Asset[]; cursor: string; item: Asset | null; steps: Step[]; bookings: Booking[]; blocks: Hold[]; links: Link[];
+  names: Record<string, string>; pairs: Person[]; pairsCursor: string; belonging: { units: Belonging[]; centres: Belonging[]; partial: boolean } | null;
+  more: { steps: string; bookings: string; blocks: string; links: string }; people: Person[]; peopleCursor: string; evaluated: string; saved: string;
 }
-const nothing = () => ({ steps: '', bookings: '', blocks: '' });
-const initial = (): State => ({ filter: 'ACTIVE', items: [], cursor: '', item: null, steps: [], bookings: [], blocks: [], more: nothing(), people: [], peopleCursor: '', evaluated: '', saved: '' });
+const nothing = () => ({ steps: '', bookings: '', blocks: '', links: '' });
+const initial = (): State => ({ filter: 'ACTIVE', items: [], cursor: '', item: null, steps: [], bookings: [], blocks: [], links: [], names: {}, pairs: [], pairsCursor: '', belonging: null, more: nothing(), people: [], peopleCursor: '', evaluated: '', saved: '' });
 const when = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
 const maybe = (v: unknown): v is string | undefined => v === undefined || when(v);
 const note = (v: unknown): v is string | undefined => v === undefined || validReason(v, false);
@@ -51,6 +55,17 @@ export function parseHold(raw: unknown, asset: string): Hold {
     maybe(v.removed_at) && note(v.removal_reason));
   return { id: v.block_id, kind: v.reason_kind, note: v.note ?? '', from: v.valid_from, to: v.valid_to ?? '', removed: v.removed_at ?? '', reason: v.removal_reason ?? '' };
 }
+export function parseLink(raw: unknown, asset: string): Link {
+  const v = record(raw);
+  check(isUuid(v.attachment_id) && isUuid(v.implement_id) && isUuid(v.powered_asset_id) && v.implement_id !== v.powered_asset_id &&
+    [v.implement_id, v.powered_asset_id].includes(asset) && known(PERIODS, v.state) && when(v.valid_from) && maybe(v.valid_to) && note(v.detach_reason));
+  return { id: v.attachment_id, implement: v.implement_id, powered: v.powered_asset_id, state: v.state, from: v.valid_from, to: v.valid_to ?? '', reason: v.detach_reason ?? '' };
+}
+export function parseBelonging(raw: unknown, key: 'unit_id' | 'cost_centre_id', names: Person[]): Belonging {
+  const v = record(raw), id = v[key];
+  check(isUuid(id) && when(v.valid_from) && maybe(v.valid_to));
+  return { id, name: names.find(n => n.id === id)?.name ?? '', from: v.valid_from, to: v.valid_to ?? '' };
+}
 
 // EMP-FLEET-003, 007 and 008. One vehicle at a time: what it is now, why it
 // changed, who booked it and what blocks it. The server owns every rule; a
@@ -64,6 +79,8 @@ export class Vehicles extends CompanyPanel<State> {
   can(change: Change): boolean { return this.manages && !!this.state.item && FROM[change].includes(this.state.item.state); }
   get bookable(): boolean { return this.books && this.state.item?.state === 'ACTIVE'; }
   get blockable(): boolean { return this.books && ['ACTIVE', 'INACTIVE'].includes(this.state.item?.state ?? ''); }
+  get acquirable(): boolean { return this.manages && ['DRAFT', 'ACTIVE', 'INACTIVE'].includes(this.state.item?.state ?? ''); }
+  get linkable(): boolean { return this.manages && ['ACTIVE', 'INACTIVE'].includes(this.state.item?.state ?? ''); }
   protected override refused(error: ApiError): string {
     if (error.code === 'ASSET_HAS_OPEN_OPERATIONS') return 'Este veículo tem viagem, missão ou ordem de serviço aberta. Encerre essas operações antes de continuar.';
     if (error.code === 'RESERVATION_CONFLICT') return 'O veículo já está reservado ou bloqueado nesse período. Escolha outro horário.';
@@ -86,35 +103,53 @@ export class Vehicles extends CompanyPanel<State> {
       return { ...initial(), filter, items: all, cursor: page.nextCursor, message: all.length ? '' : 'Nenhum veículo nesta situação.' };
     });
   }
-  async #page<T>(path: string, cursor: string, parse: (raw: unknown) => T, signal: AbortSignal) {
-    const raw = await this.api.privatePost(path, { limit: 20, ...(cursor && { cursor }) }, signal);
-    check(Array.isArray(raw.items) && raw.items.length <= 20 && typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 2048 &&
+  async #page<T>(path: string, cursor: string, parse: (raw: unknown) => T, signal: AbortSignal, limit = 20) {
+    const raw = await this.api.privatePost(path, { limit, ...(cursor && { cursor }) }, signal);
+    check(Array.isArray(raw.items) && raw.items.length <= limit && typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 2048 &&
       (!raw.next_cursor || raw.next_cursor !== cursor) && maybe(raw.evaluated_at));
     return { items: raw.items.map(parse), cursor: raw.next_cursor, evaluated: raw.evaluated_at ?? '' };
   }
   async #read(base: string, id: string, signal: AbortSignal) {
     const at = base + 'fleet/assets/' + id + '/';
-    const [item, steps, bookings, blocks] = await Promise.all([
+    const [item, steps, bookings, blocks, links] = await Promise.all([
       new FleetApi(this.api).detail(this.state.authority!.organization.id, id, signal),
       this.#page(at + 'lifecycle/list', '', parseStep, signal),
       this.#page(at + 'reservations/list', '', v => parseBooking(v, id), signal),
       this.#page(at + 'blocks/list', '', v => parseHold(v, id), signal),
+      this.#page(at + 'attachments/list', '', v => parseLink(v, id), signal),
     ]);
-    return { item, steps: steps.items, bookings: bookings.items, blocks: blocks.items, evaluated: bookings.evaluated,
-      more: { steps: steps.cursor, bookings: bookings.cursor, blocks: blocks.cursor },
+    return { item, steps: steps.items, bookings: bookings.items, blocks: blocks.items, links: links.items, evaluated: bookings.evaluated,
+      names: await this.#names(links.items, item, signal), pairs: [], pairsCursor: '', belonging: null,
+      more: { steps: steps.cursor, bookings: bookings.cursor, blocks: blocks.cursor, links: links.cursor },
       items: this.state.items.map(v => v.id === id ? item : v).filter(v => v.state === this.state.filter) };
+  }
+  // The list names only identifiers. Each one is read with this person's own
+  // access, so an equipment of another unit stays without a name.
+  async #names(links: Link[], item: Asset, signal: AbortSignal): Promise<Record<string, string>> {
+    const names: Record<string, string> = { ...this.state.names, ...Object.fromEntries(this.state.items.map(v => [v.id, v.name])), [item.id]: item.name };
+    const missing = [...new Set(links.flatMap(v => [v.implement, v.powered]))].filter(id => !names[id]).slice(0, 10);
+    const source = new FleetApi(this.api), org = this.state.authority!.organization.id;
+    await Promise.all(missing.map(async id => {
+      try { names[id] = (await source.detail(org, id, signal)).name; }
+      catch (e) { if (!(e instanceof ApiError) || e.kind !== 'denied') throw e; }
+    }));
+    return names;
   }
   async open(id: string): Promise<void> {
     if (this.locked || !this.state.items.some(v => v.id === id)) return;
     await this.run(async (base, signal) => ({ ...await this.#read(base, id, signal), message: '' }));
   }
-  async next(list: 'steps' | 'bookings' | 'blocks'): Promise<void> {
+  async next(list: 'steps' | 'bookings' | 'blocks' | 'links'): Promise<void> {
     const { item, more } = this.state;
     if (this.locked || !item || !more[list]) return;
     await this.run(async (base, signal) => {
       const at = base + 'fleet/assets/' + item.id + '/', cursor = more[list], done = (next: string) => ({ more: { ...more, [list]: next }, message: '' });
       if (list === 'steps') { const p = await this.#page(at + 'lifecycle/list', cursor, parseStep, signal); return { ...done(p.cursor), steps: [...this.state.steps, ...p.items] }; }
       if (list === 'bookings') { const p = await this.#page(at + 'reservations/list', cursor, v => parseBooking(v, item.id), signal); return { ...done(p.cursor), bookings: [...this.state.bookings, ...p.items] }; }
+      if (list === 'links') {
+        const p = await this.#page(at + 'attachments/list', cursor, v => parseLink(v, item.id), signal);
+        return { ...done(p.cursor), links: [...this.state.links, ...p.items], names: await this.#names(p.items, item, signal) };
+      }
       const p = await this.#page(at + 'blocks/list', cursor, v => parseHold(v, item.id), signal);
       return { ...done(p.cursor), blocks: [...this.state.blocks, ...p.items] };
     });
@@ -145,6 +180,68 @@ export class Vehicles extends CompanyPanel<State> {
       if (change === 'DISCARD') return { ...initial(), filter: this.state.filter, items: this.state.items.filter(v => v.id !== item.id), cursor: this.state.cursor, saved: operation, message: DONE[change] };
       return { ...await this.#read(base, item.id, signal), saved: operation, message: DONE[change] };
     }, true);
+  }
+  async acquired(at: string, operation: string): Promise<void> {
+    const { item } = this.state;
+    if (this.locked || !item || !this.acquirable || !isUuid(operation)) return;
+    if (!instant(at)) { this.message('Informe a data e a hora da aquisição.'); return; }
+    await this.run(async (base, signal, received) => {
+      const raw = await this.api.privatePost(base + 'fleet/assets/' + item.id + '/acquisition/record', { schema_version: 1, operation_id: operation, revision: item.revision, acquired_at: at }, signal);
+      check(isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean' && raw.asset_id === item.id && raw.state === item.state && positive(raw.revision));
+      received();
+      return { ...await this.#read(base, item.id, signal), saved: operation, message: 'Data de aquisição registrada.' };
+    }, true);
+  }
+  // Implements are picked for a vehicle or machine, and the other way around.
+  async findPairs(append = false): Promise<void> {
+    const { authority, item, pairs, pairsCursor } = this.state;
+    if (this.locked || !authority || !item || !this.linkable || append && !pairsCursor) return;
+    await this.run(async (_, signal) => {
+      const source = new FleetApi(this.api), org = authority.organization.id;
+      const [kind = '', from = ''] = append ? pairsCursor.split(' ') : [item.kind === 'IMPLEMENT' ? 'VEHICLE' : 'IMPLEMENT'];
+      let page = await source.assets(org, 'ACTIVE', from, signal, kind as Asset['kind']), at: string = kind;
+      if (kind === 'VEHICLE' && !page.items.length) { at = 'MACHINE'; page = await source.assets(org, 'ACTIVE', '', signal, 'MACHINE'); }
+      const all = [...(append ? pairs : []), ...page.items.map(v => ({ id: v.id, name: [v.name, v.fleet_number, v.plate].filter(Boolean).join(' · ') }))];
+      check(new Set(all.map(v => v.id)).size === all.length);
+      return { pairs: all, pairsCursor: page.nextCursor ? at + ' ' + page.nextCursor : at === 'VEHICLE' ? 'MACHINE ' : '',
+        message: all.length ? '' : item.kind === 'IMPLEMENT' ? 'Nenhum veículo ou máquina em uso.' : 'Nenhum implemento em uso.' };
+    });
+  }
+  async attach(other: string, from: string, operation: string): Promise<void> {
+    const { item, pairs } = this.state;
+    if (this.locked || !item || !this.linkable || !isUuid(operation)) return;
+    if (!pairs.some(v => v.id === other) || from && !instant(from)) { this.message('Escolha o equipamento e confira o início.'); return; }
+    const [implement, powered] = item.kind === 'IMPLEMENT' ? [item.id, other] : [other, item.id];
+    await this.#link(implement + '/attachments/attach', { powered_asset_id: powered, ...(from && { valid_from: from }) }, implement, operation, 'Implemento engatado.');
+  }
+  async detach(id: string, reason: string, operation: string): Promise<void> {
+    const { item } = this.state;
+    if (this.locked || !item || !this.manages || !isUuid(operation) || !this.state.links.some(v => v.id === id && v.state !== 'ENDED')) return;
+    if (!validReason(reason, false)) { this.message('O motivo aceita até 280 caracteres, em uma linha.'); return; }
+    await this.#link(item.id + '/attachments/' + id + '/detach', reason ? { reason } : {}, item.id, operation, 'Implemento desengatado.', id);
+  }
+  async #link(path: string, body: object, asset: string, operation: string, message: string, id = ''): Promise<void> {
+    const { item } = this.state;
+    await this.run(async (base, signal, received) => {
+      const raw = await this.api.privatePost(base + 'fleet/assets/' + path, { schema_version: 1, operation_id: operation, ...body }, signal);
+      check(isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean' && raw.asset_id === asset && isUuid(raw.attachment_id) && (!id || raw.attachment_id === id));
+      received();
+      return { ...await this.#read(base, item!.id, signal), saved: operation, message };
+    }, true);
+  }
+  async belongings(): Promise<void> {
+    const { authority, item } = this.state;
+    if (this.locked || !authority || !item) return;
+    await this.run(async (base, signal) => {
+      const at = base + 'fleet/assets/' + item.id + '/', org = authority.organization.id;
+      const [units, centres] = await Promise.all([new FleetApi(this.api).units(org, '', signal),
+        this.has(STRUCTURE) ? new MissionBoardApi(this.api).costCentres(org, '', signal) : { items: [] }]);
+      const [byUnit, byCentre] = await Promise.all([
+        this.#page(at + 'unit-allocations/list', '', v => parseBelonging(v, 'unit_id', units.items), signal, 100),
+        this.#page(at + 'cost-centre-allocations/list', '', v => parseBelonging(v, 'cost_centre_id', centres.items), signal, 100),
+      ]);
+      return { belonging: { units: byUnit.items, centres: byCentre.items, partial: !!(byUnit.cursor || byCentre.cursor) }, message: '' };
+    });
   }
   async #write(path: string, body: object, key: 'reservation_id' | 'block_id', operation: string, message: string, id = ''): Promise<void> {
     const { item } = this.state;

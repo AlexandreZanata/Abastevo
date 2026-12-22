@@ -1,8 +1,8 @@
 import { type CompanyTransport } from './api.js';
-import { STATES } from './fleet.js';
+import { KINDS, PERIODS, STATES } from './fleet.js';
 import { dateTime, instant } from './format.js';
 import { controls } from './privatepanel.js';
-import { type AssetState, BLOCK, BOOKING, type Change, DISPOSAL, Vehicles } from './vehicles.js';
+import { type AssetState, type Belonging, BLOCK, BOOKING, type Change, DISPOSAL, Vehicles } from './vehicles.js';
 
 const CONFIRM: Record<Change, string> = {
   DEACTIVATE: 'Retirar de uso', REACTIVATE: 'Voltar a usar', DISPOSE: 'Registrar a baixa de', REVERT_DISPOSAL: 'Desfazer a baixa de', ARCHIVE: 'Arquivar em definitivo', DISCARD: 'Descartar o rascunho de',
@@ -37,6 +37,24 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
   const steps = make(life, 'ul', 'steps', '', 'record-list');
   const moreSteps = button(life, 'steps-next', 'Mudanças anteriores', () => { void c.next('steps'); });
 
+  const got = make(life, 'details', 'acquisition'); make(got, 'summary', '', 'Data de aquisição');
+  const gotForm = form(got, 'acquisition-form'), gotAt = input(area(gotForm, 'field-grid'), 'acquired-at', 'Data e hora', 'datetime-local');
+  button(gotForm, 'acquisition-save', 'Registrar aquisição');
+
+  const hitch = block('hitch', 'Implementos'), links = make(hitch, 'ul', 'links', '', 'record-list');
+  const moreLinks = button(hitch, 'links-next', 'Engates anteriores', () => { void c.next('links'); });
+  const loose = input(area(hitch, 'field-grid'), 'detach-reason', 'Motivo do desengate (opcional)', 'text', false);
+  const join = make(hitch, 'details', 'join'); make(join, 'summary', '', 'Engatar');
+  const joinForm = form(join, 'join-form'), joinGrid = area(joinForm, 'field-grid');
+  const pair = select(joinGrid, 'pair', 'Equipamento', { '': 'Escolha' }), joinFrom = input(joinGrid, 'join-from', 'Início (vazio: agora)', 'datetime-local', false);
+  const findPair = button(joinForm, 'pairs', 'Procurar equipamento', () => { void c.findPairs(); });
+  const morePairs = button(joinForm, 'pairs-next', 'Mais equipamentos', () => { void c.findPairs(true); });
+  const joinSave = button(joinForm, 'join-save', 'Engatar implemento');
+
+  const owner = block('belonging', 'Unidade e centro de custo');
+  const ask = button(owner, 'belonging-load', 'Ver histórico', () => { void c.belongings(); });
+  const periods = make(owner, 'ul', 'belongings', '', 'record-list');
+
   const agenda = block('agenda', 'Reservas'), bookings = make(agenda, 'ul', 'bookings', '', 'record-list');
   const moreBookings = button(agenda, 'bookings-next', 'Mais reservas', () => { void c.next('bookings'); });
   const why = input(area(agenda, 'field-grid'), 'cancel-reason', 'Motivo do cancelamento (opcional)', 'text', false);
@@ -52,16 +70,16 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
 
   const closed = block('blocks', 'Bloqueios'), blocks = make(closed, 'ul', 'holds', '', 'record-list');
   const moreBlocks = button(closed, 'holds-next', 'Mais bloqueios', () => { void c.next('blocks'); });
-  const free = input(area(closed, 'field-grid'), 'free-reason', 'Motivo da liberação', 'text', false); why.maxLength = free.maxLength = 280;
+  const free = input(area(closed, 'field-grid'), 'free-reason', 'Motivo da liberação', 'text', false); why.maxLength = free.maxLength = loose.maxLength = 280;
   const hold = make(closed, 'details', 'hold'); make(hold, 'summary', '', 'Bloquear veículo');
   const holdForm = form(hold, 'hold-form'), holdGrid = area(holdForm, 'field-grid');
   const holdKind = select(holdGrid, 'hold-kind', 'Motivo do bloqueio', BLOCK), holdNote = input(holdGrid, 'hold-note', 'Observação (opcional)', 'text', false);
   const holdFrom = input(holdGrid, 'hold-from', 'Início (vazio: agora)', 'datetime-local', false), holdTo = input(holdGrid, 'hold-to', 'Fim (opcional)', 'datetime-local', false);
   holdNote.maxLength = 280; button(holdForm, 'hold-save', 'Bloquear uso');
 
-  const forms = [stop, sale, book, holdForm], folds = [leave, add, hold];
+  const forms = [stop, sale, book, holdForm, gotForm, joinForm], folds = [leave, add, hold, got, join];
   const closeForms = () => { for (const f of forms) f.reset(); for (const f of folds) f.open = false; };
-  let shown = '', saved = '', pickable: unknown = null;
+  let shown = '', saved = '', pickable: unknown = null, pairable: unknown = null;
   function draw(state: Vehicles['state']) {
     const { item } = state;
     if (!state.busy) filter.value = state.filter;
@@ -74,9 +92,9 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
     }
     detail.hidden = !item;
     const current = item?.id ?? '';
-    if (current !== shown || state.saved !== saved) { saved = state.saved; closeForms(); why.value = free.value = ''; }
+    if (current !== shown || state.saved !== saved) { saved = state.saved; closeForms(); why.value = free.value = loose.value = ''; }
     why.parentElement!.hidden = !c.books || !state.bookings.some(b => b.state === 'REQUESTED' || b.state === 'CONFIRMED');
-    if (item) { name.textContent = item.name; facts.textContent = [STATES[item.state], item.plate, item.category.label, 'Revisão ' + item.revision].filter(Boolean).join(' · '); }
+    if (item) { name.textContent = item.name; facts.textContent = [KINDS[item.kind], STATES[item.state], item.plate, item.category.label, item.acquired_at && 'Adquirido em ' + dateTime(item.acquired_at), 'Revisão ' + item.revision].filter(Boolean).join(' · '); }
     for (const [change, control] of buttons) control.hidden = !c.can(change);
     direct.hidden = buttons.every(([, control]) => control.hidden);
     stop.hidden = !c.can('DEACTIVATE') && !c.can('REVERT_DISPOSAL'); stopSave.textContent = c.can('REVERT_DISPOSAL') ? 'Desfazer baixa' : 'Retirar de uso';
@@ -85,6 +103,32 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
     for (const s of state.steps) {
       const row = make(steps, 'li'); make(row, 'strong', '', s.what + (s.disposal ? ': ' + s.disposal : ''));
       make(row, 'p', '', [dateTime(s.disposedAt || s.at), s.reason].filter(Boolean).join(' · '), 'field-help');
+    }
+    got.hidden = !c.acquirable;
+    const own = item?.kind === 'IMPLEMENT';
+    links.replaceChildren(); moreLinks.hidden = !state.more.links; join.hidden = !c.linkable;
+    for (const v of state.links) {
+      const other = state.names[own ? v.powered : v.implement] ?? 'Equipamento sem acesso', row = make(links, 'li');
+      make(row, 'strong', '', (own ? 'Engatado em ' : '') + other + ' · ' + PERIODS[v.state]);
+      make(row, 'p', '', 'De ' + dateTime(v.from) + (v.to ? ' até ' + dateTime(v.to) : ', sem data para terminar'), 'field-help');
+      if (v.reason) make(row, 'p', '', v.reason, 'field-help');
+      if (c.manages && v.state !== 'ENDED') button(row, '', 'Desengatar', () => {
+        if (!c.locked && browser.confirm('Desengatar “' + other + '” agora?')) void c.detach(v.id, loose.value.trim(), id());
+      }).setAttribute('aria-label', 'Desengatar ' + other);
+    }
+    if (!state.links.length) make(links, 'li', '', own ? 'Nunca foi engatado.' : 'Nenhum implemento engatado.');
+    loose.parentElement!.hidden = !c.manages || !state.links.some(v => v.state !== 'ENDED');
+    if (pairable !== state.pairs) { pairable = state.pairs; options(pair, { '': 'Escolha', ...Object.fromEntries(state.pairs.map(p => [p.id, p.name])) }); }
+    findPair.hidden = state.pairs.length > 0; morePairs.hidden = !state.pairsCursor; joinSave.hidden = !state.pairs.length;
+    ask.hidden = !!state.belonging; periods.replaceChildren(); periods.hidden = !state.belonging;
+    if (state.belonging) {
+      const list = (all: Belonging[], label: string) => { for (const v of all) {
+        const row = make(periods, 'li'); make(row, 'strong', '', label + ': ' + (v.name || 'fora da sua lista ativa'));
+        make(row, 'p', '', 'De ' + dateTime(v.from) + (v.to ? ' até ' + dateTime(v.to) : ', em vigor'), 'field-help');
+      } };
+      list(state.belonging.units, 'Unidade'); list(state.belonging.centres, 'Centro de custo');
+      if (!periods.childElementCount) make(periods, 'li', '', 'Nenhum vínculo registrado.');
+      if (state.belonging.partial) make(periods, 'li', '', 'Mostrando os 100 primeiros períodos de cada lista.', 'field-help');
     }
     bookings.replaceChildren(); moreBookings.hidden = !state.more.bookings;
     for (const b of state.bookings) {
@@ -125,6 +169,8 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
   filter.onchange = () => { void c.list(filter.value as AssetState); };
   stop.onsubmit = e => { e.preventDefault(); act(c.can('REVERT_DISPOSAL') ? 'REVERT_DISPOSAL' : 'DEACTIVATE', { reason: stopReason.value.trim() }); };
   sale.onsubmit = e => { e.preventDefault(); act('DISPOSE', { kind: saleKind.value, at: instant(saleAt.value), reason: saleReason.value.trim() }); };
+  gotForm.onsubmit = e => { e.preventDefault(); void c.acquired(instant(gotAt.value), id()); };
+  joinForm.onsubmit = e => { e.preventDefault(); void c.attach(pair.value, instant(joinFrom.value), id()); };
   book.onsubmit = e => { e.preventDefault(); void c.book({ from: instant(from.value), to: instant(to.value), person: person.value, purpose: purpose.value.trim(), confirm: sure.checked }, id()); };
   holdForm.onsubmit = e => { e.preventDefault(); void c.block({ kind: holdKind.value, note: holdNote.value.trim(), from: instant(holdFrom.value), to: instant(holdTo.value) }, id()); };
   return c;
