@@ -301,4 +301,19 @@ class LedgerEntriesViewModelTest {
         coVerify(exactly=0) { enqueue.invoke(any(),any()) }
     }
 
+
+    @Test
+    fun `a toll total opens a toll expense and saves nothing by itself`() = runTest(dispatcher) {
+        viewModel.load(vehicleId, Locale.forLanguageTag("pt-BR"))
+        advanceUntilIdle()
+        viewModel.startTollExpense(3_840)
+
+        val state = viewModel.uiState.value
+        assertTrue(state.showForm)
+        assertEquals(LedgerDataset.EXPENSE, state.form.dataset)
+        assertEquals(ExpenseCategory.TOLLS, state.form.category)
+        assertEquals("38.4", state.form.totalInput)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { saveDraft.invoke(any(), any(), any(), any()) }
+    }
 }

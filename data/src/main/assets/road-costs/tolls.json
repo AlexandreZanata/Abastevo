@@ -1,0 +1,41 @@
+{
+ "format": "abastevo.road-tolls-v1",
+ "generated_on": "2026-11-08",
+ "license": "ODbL-1.0",
+ "attribution": "© colaboradores do OpenStreetMap (ODbL)",
+ "tolls": [
+  {
+   "id": "osm-1797706004",
+   "name": "São Miguel do Iguaçu",
+   "kind": "PLAZA",
+   "operator": "EPR Iguaçu",
+   "operator_id": "epr-iguacu",
+   "road": "BR-277",
+   "uf": "PR",
+   "lat": -25.42703,
+   "lon": -54.3641,
+   "points": [
+    [
+     -25.4269,
+     -54.3642,
+     59
+    ],
+    [
+     -25.42716,
+     -54.364,
+     239
+    ]
+   ],
+   "car": 1840,
+   "moto": 0,
+   "axle": 1840,
+   "car_weekend": null,
+   "moto_weekend": null,
+   "axle_weekend": null,
+   "price_source": "ANTT",
+   "price_date": "2026-11-08",
+   "price_status": "OFFICIAL",
+   "by_distance": false
+  }
+ ]
+}
