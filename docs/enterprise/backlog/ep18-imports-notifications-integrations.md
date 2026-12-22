@@ -186,22 +186,6 @@ Organization import and notification paths remain scoped. External integrations 
 - **Risks and assumptions:** The [integration design](../modules/imports-notifications-integrations.md) records the module boundary. Existing manual paths and separate provider, legal and activation approvals apply.
 - **Done when:** The stated result and denials pass the listed validation profiles.
 
-### EMP-INTEG-003 — Fuel card statement import
-- **Meta:** module INTEG · phase F8 · cut - · priority P2 · type INT · size M · state TODO
-- **Objective:** Import approved fuel card statements for scoped reconciliation.
-- **Rules and use cases:** REQ-17.3, EDR-013, BR-MONEY-001, BR-TEN-005
-- **Depends on:** EMP-INTEG-001, EMP-FIN-005, EMP-IMPORT-001
-- **Read first:** traceability, [architecture](../architecture.md), [privacy](../privacy-security.md) and [offline sync](../offline-sync.md)
-- **Scope:** in: exact statement input and existing cost linkage · out: initiating card transactions or creating duplicate costs
-- **Areas:** existing: scoped storage, jobs, imports and private export conventions · proposed: dedicated organization capabilities and reviewed adapters
-- **Steps:** Pin the stated acceptance and denial cases before changing the owning entry point. Verify the affected consumers.
-- **Deliverable:** A row maps to an existing fact or a review item under normal permission and amount rules.
-- **Acceptance:** A row maps to an existing fact or a review item under normal permission and amount rules.
-- **Negative cases:** Retry doubles cost, foreign account, unverified match settled or incorrect money basis.
-- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY, V-PRIV · migration: rehearse additive upgrade and recovery if persistent state changes · rollback: close the new entry and preserve accepted evidence
-- **Risks and assumptions:** The [integration design](../modules/imports-notifications-integrations.md) records the module boundary. Existing manual paths and separate provider, legal and activation approvals apply.
-- **Done when:** The stated result and denials pass the listed validation profiles.
-
 ### EMP-INTEG-004 — Authorised fiscal document retrieval with the organization's certificate
 - **Meta:** module INTEG · phase F8 · cut - · priority P2 · type INT · size L · state TODO
 - **Objective:** Retrieve fiscal evidence only through an approved organization-specific authority.

@@ -1,7 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { Budgets, CATEGORY, DIMENSION } from './budgets.js';
 import { cents } from './expensereviews.js';
-import { money } from './format.js';
+import { dateTime, money } from './format.js';
 import { controls } from './privatepanel.js';
 
 const date = (value: string) => value.split('-').reverse().join('/');
@@ -23,9 +23,10 @@ export function mountBudgets(doc: Document, browser: Window, api: CompanyTranspo
   const category = select(grid, 'category', 'Categoria', CATEGORY, false);
   const limit = input(grid, 'limit', 'Limite (R$)'); limit.inputMode = 'decimal';
   const submit = button(create, 'save', 'Cadastrar limite');
+  const readAt = make(panel, 'p', 'read-at', '', 'field-help');
   const rows = make(panel, 'ul', 'list', '', 'record-list');
   const next = button(panel, 'next', 'Mais limites', () => { void c.list(true); });
-  let created = '';
+  let created = '', seen: unknown = null;
   let last: Budgets['state']['authority'] = null, previous: Budgets['state']['choices'] = [];
   function draw(state: Budgets['state']) {
     const { authority, choices } = state;
@@ -44,6 +45,8 @@ export function mountBudgets(doc: Document, browser: Window, api: CompanyTranspo
     add.hidden = !c.active; next.hidden = !state.cursor;
     rows.replaceChildren();
     rows.hidden = !state.lines.length;
+    if (seen !== state.lines) { seen = state.lines; readAt.textContent = 'Valores consultados em ' + dateTime(new Date().toISOString()) + '. Consulte de novo antes de decidir um gasto.'; }
+    readAt.hidden = !state.lines.length;
     for (const line of state.lines) {
       const row = make(rows, 'li');
       const name = line.dimension === state.dimension ? choices.find(item => item.id === line.target)?.name : '';

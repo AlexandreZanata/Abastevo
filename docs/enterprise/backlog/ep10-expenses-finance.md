@@ -170,22 +170,6 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
-### EMP-BUDG-002 — Budget persistence and concurrent consumption posting
-- **Meta:** module BUDG · phase F3 · cut - · priority P1 · type DB · size M · state TODO
-- **Objective:** Persist budget lines and post consumption under concurrency.
-- **Rules and use cases:** BR-MONEY-001, BR-AUTH-001, BR-REV-009, REQ-11.3, VAL-14
-- **Depends on:** EMP-BUDG-001, EMP-EXP-002
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: scoped budget state, exact posting and locking · out: financial disbursement or stored false availability
-- **Areas:** existing: expense and budget domain, PostGIS and sqlc · proposed: budget repository and consumption transactions
-- **Steps:** Exercise VAL-14 and concurrent posting on a populated fixture. Reconcile computed availability from the committed rows.
-- **Deliverable:** Transactional budget consumption and a race-test baseline.
-- **Acceptance:** Concurrent requests cannot consume the same remaining amount twice. Retry converges on one posting.
-- **Negative cases:** Overrun without policy, duplicate posting, cross-scope budget or a rollback that retains a charge.
-- **Validation:** V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY · migration: prove additive upgrade and recovery if persistent state changes · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-BUDG-003 — Reservations: pre-authorisation, release and expiry
 - **Meta:** module BUDG · phase F3 · cut - · priority P1 · type API · size M · state TODO
 - **Objective:** Reserve capacity before authorization and release it exactly once.
@@ -215,22 +199,6 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Acceptance:** Unapproved overruns do not post. Authorized exceptions follow the configured policy and record the decision.
 - **Negative cases:** Silent overrun, self-approval, duplicate posting or cross-organization policy reuse.
 - **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY · migration: prove additive upgrade and recovery if persistent state changes · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
-### EMP-BUDG-005 — Panel: budgets setup and monitoring
-- **Meta:** module BUDG · phase F3 · cut - · priority P1 · type WEB · size M · state TODO
-- **Objective:** Show scoped budget configuration and calculated usage in the company panel.
-- **Rules and use cases:** BR-MONEY-001, BR-AUTH-012, BR-TRUTH-004, REQ-11.3
-- **Depends on:** EMP-BUDG-002, EMP-PLAT-008
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: authorized setup, reporting period and available/held/consumed views · out: client-side authorization and editable calculated balance
-- **Areas:** existing: /empresas/ scaffold and budget APIs · proposed: budget screens
-- **Steps:** Exercise scope, exact amounts, stale data and rejected configuration updates.
-- **Deliverable:** Accessible budget setup and monitoring views.
-- **Acceptance:** The panel shows the server basis and current scoped availability.
-- **Negative cases:** Foreign rows, rounded exact values, stale availability described as current or unauthorized change.
-- **Validation:** V-WEB, V-AUTHZ, V-ISO, V-MONEY · migration: none in this task · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
