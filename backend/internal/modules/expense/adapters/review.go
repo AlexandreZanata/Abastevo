@@ -6,10 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	budgetpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters"
 	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
-	"github.com/jackc/pgx/v5/pgconn"
 	"strconv"
 	"strings"
 
@@ -36,7 +36,11 @@ func reviewAction(kind review.Kind) string { return reviewTarget + "." + strings
 func ReviewAuditDefinitions() []audit.Definition {
 	var definitions []audit.Definition
 	for _, kind := range []review.Kind{review.Open, review.Approve, review.Return, review.Reject, review.Resubmit} {
-		definitions = append(definitions, audit.Definition{Action: reviewAction(kind), TargetType: reviewTarget})
+		definition := audit.Definition{Action: reviewAction(kind), TargetType: reviewTarget}
+		if kind == review.Approve {
+			definition.Reasons = []string{budget.ExceptionReason}
+		}
+		definitions = append(definitions, definition)
 	}
 	return definitions
 }
@@ -58,6 +62,8 @@ type ReviewStore struct {
 	Audit     auditing.TransactionRunner
 	Periods   reviewapp.PeriodGate
 	Levels    reviewapp.ApprovalLevels
+	// Budgets passes a budget line by an exception. Without it none is passed.
+	Budgets budget.Exceptions
 }
 
 func (s ReviewStore) ready(scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction) error {
@@ -284,6 +290,13 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 	}
 	hash := sha256.Sum256(data)
 	event := audit.Event{OperationID: operation, ActorID: actor.AccountID, Action: reviewAction(input.Decision), TargetType: reviewTarget, TargetID: id, RequestHash: hex.EncodeToString(hash[:])}
+	exception, cost := input.Exception != nil && input.Decision == review.Approve, budget.Source{Kind: budget.ExpenseSource, ID: id}
+	if exception {
+		if s.Budgets == nil {
+			return app.ReviewStatus{}, false, app.ErrUnavailable
+		}
+		event.ReasonCode = budget.ExceptionReason
+	}
 	var result app.ReviewStatus
 	var replayed bool
 	err = s.transaction(ctx, scope, actor, member, id, action, func(tx pgx.Tx, queries *q.Queries) error {
@@ -295,6 +308,12 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 		if s.Levels != nil && input.Decision == review.Approve {
 			levels := reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id, Sequence: input.ExpectedSequence}
 			if allowed, err = s.Levels.AllowedTx(ctx, tx, scope, levels, s.later(ctx, tx, scope, actor, member, id)); err != nil {
+				return err
+			}
+		}
+		var allowance budget.Allowance
+		if exception {
+			if allowance, err = s.Budgets.AllowTx(ctx, tx, scope, actor, member, cost); err != nil {
 				return err
 			}
 		}
@@ -325,6 +344,14 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 				}
 				levels.Sequence = input.ExpectedSequence
 				if last, err := s.Levels.ApproveTx(ctx, tx, scope, levels, member, operation, entry.Reason, []byte("{}"), allowed); err != nil || !last {
+					if err == nil && exception {
+						return budget.ErrExceptionUnneeded
+					}
+					return err
+				}
+			}
+			if exception {
+				if err := s.Budgets.RecordTx(ctx, tx, scope, member, operation, allowance, cost, entry.Sequence, *input.Exception); err != nil {
 					return err
 				}
 			}
@@ -359,9 +386,8 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 		return nil
 	})
 	if err != nil {
-		var dbErr *pgconn.PgError
-		if errors.As(err, &dbErr) && dbErr.Code == "23514" && dbErr.ConstraintName == "org_budget_limit" {
-			return app.ReviewStatus{}, false, budget.ErrExceeded
+		if err = budgetpg.Refused(err); s.Budgets != nil {
+			err = s.Budgets.Explain(ctx, scope, actor, member, cost, err)
 		}
 		return app.ReviewStatus{}, false, err
 	}

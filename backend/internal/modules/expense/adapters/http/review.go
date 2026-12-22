@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
 	"net/http"
 
+	budgetweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters/http"
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -119,6 +119,8 @@ type decisionRequest struct {
 	Decision review.Kind    `json:"decision"`
 	Reason   string         `json:"reason,omitempty"`
 	Approved approvedAmount `json:"approved_company_centavos,omitempty"`
+	// Exception passes budget lines (B-BR-EMP-791).
+	Exception budgetweb.ExceptionRequest `json:"budget_exception"`
 }
 
 // approvedAmount refuses null and an empty text, which would otherwise read as
@@ -217,7 +219,7 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 	if err := register(owned, DecidePath, gateway, authorization, app.ReviewDecide,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, req decisionRequest) (any, error) {
 			status, replayed, err := service.WriteReview(ctx, p.Scope, actor, p.MembershipID, app.ReviewDecide, id, req.OperationID, app.ReviewInput{
-				Decision: req.Decision, ExpectedSequence: *req.Revision, Reason: req.Reason, Approved: string(req.Approved),
+				Decision: req.Decision, ExpectedSequence: *req.Revision, Reason: req.Reason, Approved: string(req.Approved), Exception: req.Exception.Value(),
 			})
 			return result{status, replayed}, mapError(err, app.ReviewDecide)
 		}); err != nil {
@@ -253,11 +255,12 @@ func mapError(err error, action app.ReviewAction) error {
 }
 
 func mapped(err error, permission string) error {
+	if refused := budgetweb.Refusal(err); refused != nil {
+		return refused
+	}
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, budget.ErrExceeded):
-		return orgapi.BudgetExceeded
 	case errors.Is(err, app.ErrPeriodLocked):
 		return orgapi.PeriodLocked
 	case errors.Is(err, review.ErrSelfApproval):

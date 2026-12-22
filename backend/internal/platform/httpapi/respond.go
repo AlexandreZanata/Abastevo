@@ -25,6 +25,27 @@ type Detail struct {
 	// Instant is an optional exact RFC 3339 UTC instant from a source-owned
 	// error (a reservation conflict window bound, EMP-FLEET-007).
 	Instant string `json:"instant,omitempty"`
+	// Budget is what a person confirms to pass a budget (B-BR-EMP-795).
+	Budget *BudgetOverrun `json:"budget,omitempty"`
+}
+
+// BudgetOverrun is the overrun rule in force and each line that an approval
+// passes. Amounts are exact centavos, and a maximum of "0" is none.
+type BudgetOverrun struct {
+	PolicyRevision int64               `json:"policy_revision"`
+	Maximum        string              `json:"maximum_centavos"`
+	Lines          []BudgetOverrunLine `json:"lines"`
+}
+
+type BudgetOverrunLine struct {
+	LineID      string `json:"line_id"`
+	PeriodStart string `json:"period_start"`
+	PeriodEnd   string `json:"period_end"`
+	Dimension   string `json:"dimension"`
+	TargetID    string `json:"target_id"`
+	Category    string `json:"category"`
+	Limit       string `json:"limit_centavos"`
+	Over        string `json:"over_centavos"`
 }
 
 // WriteError renders the ApiError envelope with a safe display message.

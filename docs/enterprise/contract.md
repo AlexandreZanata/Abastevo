@@ -3085,8 +3085,8 @@ Evidence.
   Headroom is available plus that hold's amount; the result is POST when the
   company amount is zero or at most the headroom, converting the hold to
   CONSUMED linked to that expense, otherwise EXCEEDS with the shortfall and no
-  change. Neither decision applies an overrun policy or exception
-  (EMP-BUDG-004): EXCEEDS never approves. Hold states are exactly ACTIVE,
+  change. Neither decision applies an overrun rule or exception: EXCEEDS never
+  approves by itself (B-BR-EMP-790). Hold states are exactly ACTIVE,
   CONSUMED, RELEASED and EXPIRED. Only ACTIVE → CONSUMED (through a posting),
   ACTIVE → RELEASED and ACTIVE → EXPIRED exist; any transition from another
   state is HOLD_NOT_ACTIVE, so a double release or expiry, consuming a
@@ -10629,6 +10629,62 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-779 — A release that does not know advances keeps them right.** It
   shows a settlement as a payment by another means and can reverse it. The
   balance of the advance follows, because the payment is the only record of it.
+- **B-BR-EMP-790 — A company may allow an approval above a budget line
+  (BR-BUDG-001, BR-REV-008).** Without a rule, and by default, an approval that
+  would pass a budget line is refused with `BUDGET_EXCEEDED`. Whoever holds
+  `budg.budget.manage` over the whole company may allow it as an exception, with
+  an optional maximum in whole centavos. The maximum bounds how far above its
+  limit a line stays after the approval, not one approval: many small exceptions
+  never add up to more. Changing the rule needs fresh proof, the revision on
+  screen and one new operation, and is audited. A stale revision answers
+  `CONFLICT`. Each change is a new revision, and no earlier one is changed or
+  deleted. The next approval already follows the new rule.
+- **B-BR-EMP-791 — An exception is the approval itself, sent again (BR-REV-003,
+  BR-MONEY-001).** The same rule serves direct expenses, fuelings and corrections
+  of an approved fueling. The approval carries a written reason of up to 280
+  characters, the revision of the rule and each line that it passes, with the
+  amount above the limit. Every other rule of the approval stays: the people of
+  the approval limits, warnings, duplicates, the locked month, the lower amount.
+  Where several people approve, only the last approval meets the budget, so only
+  that one can be an exception.
+- **B-BR-EMP-792 — Who approves above a line.** The person holds the review right
+  over the record and `budg.budget.manage` over the whole company. The author, the
+  responsible employee, who proposed the correction and who already approved this
+  version do not make the exception, and neither does somebody who holds either
+  right only by a delegation from one of them (B-BR-EMP-725). The exception keeps
+  the delegation used for the budget right. The audit event names the one of the
+  review right, or this one when the review right is the person's own.
+- **B-BR-EMP-793 — The exception is recorded once and changes no limit.** It is
+  stored in the transaction of the approval, with the person, the reason, the
+  revision of the rule and the amount above each line at that moment. The audit
+  event of the approval carries the reason code `budget_exception`. The line keeps
+  its limit, its consumption stays the sum of the approved amounts, and its
+  available amount becomes negative. The line lists the approvals that passed it.
+  A later void or correction changes the consumption, not the exception. The next
+  approval on that line needs its own exception.
+- **B-BR-EMP-794 — An exception that does not match is refused.** The amounts are
+  computed again in the approval. A line that is missing, extra or with another
+  amount, a rule that changed, was turned off or has a lower maximum: each answers
+  `BUDGET_EXCEEDED` with what is true now, records nothing and asks for a new
+  confirmation. An exception that no line needs any more, or that is sent with an
+  approval that still needs another person, answers `CONFLICT` and records
+  nothing: a reason and a right for passing a budget are not kept for an approval
+  that did not pass one. Of two approvals that compete for the last amount, the
+  second one is refused or confirms the new amounts. The same operation and
+  content answers the first result again.
+- **B-BR-EMP-795 — The refusal says who can act.** While the rule is off,
+  `BUDGET_EXCEEDED` answers as before. While it is on, its details say
+  `AVAILABLE`, `ABOVE_MAXIMUM` or `OTHER_PERSON`. The first two also carry the
+  revision, the maximum and each line with its period, target, category, limit and
+  amount above it. Only a person of B-BR-EMP-792 receives them; the others read
+  that somebody who manages the budgets has to decide, without a line or an
+  amount.
+- **B-BR-EMP-796 — The database holds the rule.** The posting guard refuses an
+  approval above a line without a recorded exception that matches the rule in
+  force, the lines and the amounts, so neither an earlier application image nor a
+  direct insert passes one. An exception without its approval is refused at the
+  end of the transaction, and no line is added to it afterwards. Published apps
+  approve nothing and read no new field.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10784,3 +10840,21 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-400 — The wrong João.** Carla records an advance for another João and
   reverses it with a reason. In a second one, already used in a toll, the
   reversal is refused until she reverses the settlement of the toll.
+- **BUC-EMP-404 — The tyre that could not wait.** The maintenance line of the
+  branch has R$ 200,00 left and an expense of R$ 350,00 is waiting. The company
+  has no rule, so the approval is refused. Carla, from finance, allows exceptions
+  up to R$ 500,00 above a line, and approves again. She sees the line, R$ 150,00
+  above its limit, writes "Tyre burst on the road" and confirms. The expense
+  counts once, the line shows R$ 150,00 above its limit, and the approval is
+  listed under it.
+- **BUC-EMP-405 — Somebody else has to decide.** Bruno approves the fuelings of a
+  unit and does not manage budgets. He reads that the fueling passes a budget and
+  that whoever manages the budgets of the company has to approve it. He sees no
+  line. Ana, who holds both rights, registered this fueling herself, so she cannot
+  do it either, nor can Fábio, who has the budget right from her for this week.
+  Carla does it.
+- **BUC-EMP-406 — The amounts moved.** Carla reads R$ 150,00 above the line.
+  Before she confirms, another expense is approved. Her confirmation is refused
+  and shows R$ 230,00. She confirms again with the new amount. Had a void freed
+  the line, she would be told that the record changed, and a normal approval would
+  do.

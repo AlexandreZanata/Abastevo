@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/domain"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	fuel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -75,6 +76,8 @@ type AmendmentDecision struct {
 	Decision         string            `json:"decision"`
 	Reason           string            `json:"reason"`
 	WarningNotes     map[string]string `json:"warning_notes"`
+	// Exception passes the budget lines that it names (B-BR-EMP-791).
+	Exception *budget.Exception `json:"budget_exception,omitempty"`
 }
 
 type AmendmentStatus struct {
@@ -162,7 +165,7 @@ func proposalOnScreen(view ReviewView, period amend.Period, id string, sequence 
 // refuse. people have a part in it: they decide neither.
 func CheckAmendmentDecision(view ReviewView, facts review.Facts, people []string, period amend.Period, at time.Time, input AmendmentDecision) (Amendment, error) {
 	approve := input.Decision == ApproveAmendment
-	if !approve && (input.Decision != RefuseAmendment || len(input.WarningNotes) != 0) {
+	if !approve && (input.Decision != RefuseAmendment || len(input.WarningNotes) != 0 || input.Exception != nil) || input.Exception != nil && input.Exception.Validate() != nil {
 		return Amendment{}, review.ErrInvalid
 	}
 	if err := facts.Independent(); err != nil {

@@ -6,6 +6,7 @@ after_value
 agreement_id
 allow_negative
 allow_possible_duplicate
+allowed
 allowed_datasets
 amendment_id
 amount_centavos
@@ -34,6 +35,7 @@ batch_id
 before_value
 benchmark_synthetic_count
 blocking
+budget_exception
 bytes
 cadence
 capacity_milli
@@ -155,6 +157,7 @@ map_data_version
 max_centavos
 max_quantity_milli
 max_speed_kmh
+maximum_centavos
 measured_milli
 media_type
 membership_id

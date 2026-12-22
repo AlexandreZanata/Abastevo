@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/domain"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
@@ -135,6 +136,9 @@ type ReviewInput struct {
 	Reason           string
 	WarningNotes     map[string]string
 	FuelEnteredTank  *bool
+	// Exception passes the budget lines that it names (B-BR-EMP-791). It leaves
+	// the request digest alone while empty, for a retry across an upgrade.
+	Exception *budget.Exception `json:",omitempty"`
 }
 
 type ReviewStatus struct {
@@ -307,7 +311,7 @@ func CheckKeepBoth(view ReviewView, opened, other review.Facts, input DuplicateI
 func ApplyReview(history []review.Entry, facts review.Facts, warnings []string, suspectedDuplicate bool, input ReviewInput) (review.Entry, error) {
 	if input.Kind.Role() != review.RoleReviewer || input.ExpectedSequence < 1 ||
 		(input.Kind == review.Reject) != (input.FuelEnteredTank != nil) ||
-		input.Kind != review.Approve && len(input.WarningNotes) != 0 {
+		input.Kind != review.Approve && (len(input.WarningNotes) != 0 || input.Exception != nil) || input.Exception != nil && input.Exception.Validate() != nil {
 		return review.Entry{}, review.ErrInvalid
 	}
 	if done, err := settled(history); err != nil {

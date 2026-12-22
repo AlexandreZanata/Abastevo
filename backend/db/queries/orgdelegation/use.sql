@@ -6,6 +6,10 @@ SELECT set_config('anpfuel.delegation',sqlc.arg(account_id)::text||'|'||array_to
 -- name: NotedDelegations :one
 SELECT COALESCE(current_setting('anpfuel.delegation',true),'')::text AS noted;
 
+-- name: RestoreDelegations :exec
+-- Puts back what this transaction had noted before a second right was settled.
+SELECT set_config('anpfuel.delegation',sqlc.arg(noted)::text,true);
+
 -- name: DelegationsFreeOfRecord :many
 -- B-BR-EMP-725: of the delegations in use, the ones whose giver has no part in
 -- the record. A part is an author, driver, person responsible, reporter or

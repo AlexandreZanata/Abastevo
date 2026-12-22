@@ -2,6 +2,7 @@ import { type CompanyTransport, type ContentTransport } from './api.js';
 import { dateTime, money, product, quantity } from './format.js';
 import { type Decision, reviewElements } from './reviewqueue.js';
 import { mountFuelAmendments } from './fuelamendpanel.js';
+import { mountOverrun } from './overrunpanel.js';
 import { AMENDMENT_WARNING, FILL, FUEL_STEP, type Fuel, FuelReviews, PAYER, PAYMENT, WARNING } from './fuelreviews.js';
 
 const dayLabel = (day: string): string => day ? day.split('-').reverse().join('/') : 'Data contábil pendente';
@@ -66,6 +67,7 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
     linkTo.value = suppliers?.some(v => v.id === fuel.place?.supplier) ? fuel.place!.supplier : '';
   }
   const drawAmendments = mountFuelAmendments(doc, browser, () => controller, elements);
+  const drawOverrun = mountOverrun(doc, browser, 'fuels', () => controller, elements, 'decision', 'amend-decision');
   function draw(): void {
     const { detail: fuel, history, vehicle, listedAt } = controller.state;
     const changed = render(controller, item => 'Abastecimento · ' + dayLabel(item.day) + ' · ' +
@@ -73,7 +75,7 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
     history ? 'Nenhum abastecimento nesta página.' : 'Nenhum abastecimento pendente nesta página. Consulte também os já analisados.');
     if (listedAt) el('stamp').prepend(history ? 'Todos os abastecimentos. ' : 'Somente pendências. ');
     attachments(controller, browser);
-    if (!fuel) { drawAmendments(null); el('notes').replaceChildren(); el('similar').replaceChildren(); linkTo.replaceChildren(); offered = null; return; }
+    if (!fuel) { drawAmendments(null); drawOverrun(); el('notes').replaceChildren(); el('similar').replaceChildren(); linkTo.replaceChildren(); offered = null; return; }
     el('heading').textContent = product(fuel.product) + ' · ' + money(fuel.paid) + ' · versão ' + fuel.version;
     fields([['Viagem', fuel.linked ? 'Vínculo confirmado' : 'Sem vínculo confirmado'], ['Data contábil', dayLabel(fuel.day)], ['Veículo', vehicle || 'Referência ' + fuel.asset.slice(-8)],
       ['Quantidade', quantity(fuel.quantity, fuel.unit)], ['Valor pago', money(fuel.paid)],
@@ -113,6 +115,7 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
       actionFields();
       el('heading').focus();
     }
+    drawOverrun();
   }
   bind(controller);
   el('all').addEventListener('click', () => { void controller.list(false, true); });
