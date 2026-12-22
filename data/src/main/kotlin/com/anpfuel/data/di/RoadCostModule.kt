@@ -1,6 +1,13 @@
 package com.anpfuel.data.di
 
 import android.content.Context
+import com.anpfuel.application.port.EstimatedEfficiencyStore
+import com.anpfuel.application.port.RoadCostPreferences
+import com.anpfuel.application.usecase.roadcost.EstimateRouteFuelUseCase
+import com.anpfuel.application.usecase.roadcost.FindRouteTollsUseCase
+import com.anpfuel.application.usecase.vehicle.GetTankFillCostEstimatesUseCase
+import com.anpfuel.application.usecase.vehicle.ListVehiclesUseCase
+import com.anpfuel.data.local.preferences.RoadCostPreferenceStore
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.data.remote.OkHttpClientFactory
 import com.anpfuel.data.roadcost.HttpRoadCostRepository
@@ -38,4 +45,19 @@ object RoadCostModule {
             }
         },
     )
+
+    @Provides
+    fun preferences(store: RoadCostPreferenceStore): RoadCostPreferences = store
+
+    @Provides
+    @Singleton
+    fun findRouteTolls(repository: RoadCostRepository) = FindRouteTollsUseCase(repository)
+
+    @Provides
+    @Singleton
+    fun estimateRouteFuel(
+        listVehicles: ListVehiclesUseCase,
+        efficiency: EstimatedEfficiencyStore,
+        fillCosts: GetTankFillCostEstimatesUseCase,
+    ) = EstimateRouteFuelUseCase(listVehicles, efficiency, fillCosts)
 }
