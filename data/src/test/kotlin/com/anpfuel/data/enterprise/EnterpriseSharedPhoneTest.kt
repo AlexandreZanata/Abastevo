@@ -47,7 +47,7 @@ class EnterpriseSharedPhoneTest {
     @AfterEach fun close() = devices.forEach { it.close() }
 
     private fun device() = ResilienceDevice(root.resolve("vault"), root.resolve("keys"), ResilienceLedger(root.resolve("ledger"))).also { devices += it }
-    private fun ResilienceDevice.work(deliver: suspend () -> Unit = {}) = ProtectedDeviceWork(source, f.store, deliver)
+    private fun ResilienceDevice.work(deliver: suspend () -> Boolean = { true }) = ProtectedDeviceWork(source, f.store, deliver)
     private fun EnterpriseDeviceWork.counts() = companies.associate { it.partition to it.records }
     private suspend fun ResilienceDevice.keep(p: EnterprisePartition, op: Int): EnterpriseOperation =
         FieldDay.expense(p, op, op + 100).also { assertTrue(service().save(p, it)) }
@@ -203,8 +203,11 @@ class EnterpriseSharedPhoneTest {
     @Test fun `sending before the exit uses the session that still exists and reports only what remains`(): Unit = runBlocking {
         val device = device()
         device.f.confirm(a1); device.keep(a1, 2001); device.keep(a1, 2002)
-        val work = device.work { device.service().dispatch(device.source.deliveryAccount(), a1) }
+        var turns = 0
+        // The first turn finds the background run still sending.
+        val work = device.work { if (turns++ == 0) false else { device.service().dispatch(device.source.deliveryAccount(), a1); true } }
         work.send()
+        assertEquals(2, turns)
         assertFalse(work.read().unsent)
         assertEquals(2, device.ledger.commits.get())
     }

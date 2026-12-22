@@ -47,6 +47,10 @@ class EnterpriseManagementStringsTest {
     fun `who acts next and the note of a returned trip keep their fields in all eight locales`() =
         verify("enterprise_reviews.xml")
 
+    @Test
+    fun `the question before a sign out and the waiting count keep their fields in all eight locales`() =
+        verify("enterprise_sign_out.xml")
+
     private fun verify(file: String) {
         val base = strings("values", file)
         assertTrue(base.isNotEmpty())

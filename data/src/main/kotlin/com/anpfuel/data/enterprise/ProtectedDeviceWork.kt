@@ -15,6 +15,7 @@ import com.anpfuel.domain.enterprise.attachment.AttachmentBook
 import com.anpfuel.domain.enterprise.trip.TripBook
 import com.anpfuel.domain.enterprise.trip.TripLocalState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 /**
  * B-BR-EMP-783..785 (EDR-439): counts the unsent work of the signed-in account through the same discovery and the same
@@ -23,7 +24,8 @@ import kotlinx.coroutines.CancellationException
 class ProtectedDeviceWork(
     private val source: EnterpriseQueueSource,
     private val store: ProtectedEnterprisePersistence,
-    private val deliver: suspend () -> Unit,
+    /** One delivery run; false when another run already holds the queue. */
+    private val deliver: suspend () -> Boolean,
 ) : EnterpriseDeviceWorkGateway {
     override suspend fun read(): EnterpriseDeviceWork {
         // A token refresh or a return from the background can withdraw one lease; a second one belongs to the same session.
@@ -37,7 +39,10 @@ class ProtectedDeviceWork(
         return if (source.hasSession()) EnterpriseDeviceWork.UNKNOWN else EnterpriseDeviceWork.NONE
     }
 
-    override suspend fun send() = deliver()
+    /** A background run that is already sending finishes first, so the next count is not taken in the middle of it. */
+    override suspend fun send() {
+        repeat(TURNS) { if (deliver()) return else delay(TURN_MILLIS) }
+    }
 
     private suspend fun sweep(account: EnterpriseQueueAccountLease): EnterpriseDeviceWork {
         val companies = mutableListOf<EnterprisePartitionWork>()
@@ -81,4 +86,9 @@ class ProtectedDeviceWork(
         return if (usable) work else EnterprisePartitionWork(work.partition, work.records, work.photos, work.bytes)
     }
     override fun toString(): String = "ProtectedDeviceWork(redacted)"
+
+    private companion object {
+        const val TURNS = 30
+        const val TURN_MILLIS = 1_000L
+    }
 }

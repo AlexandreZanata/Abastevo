@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-783..785: unsent company work before a sign out and in the choice of company -->
+<resources>
+    <string name="sign_out_trip_title">有行程正在进行</string>
+    <string name="sign_out_trip_copy">退出前，请在公司中暂停或结束行程。如果现在退出，行程会保持打开，路线将停止记录。</string>
+    <string name="sign_out_leave_anyway">仍然退出</string>
+    <string name="sign_out_work_title">尚未发送的公司记录</string>
+    <string name="sign_out_unchecked_title">未能全部核对</string>
+    <string name="sign_out_records">记录：%1$d</string>
+    <string name="sign_out_photos">照片：%1$d</string>
+    <string name="sign_out_size">大小：%1$s</string>
+    <string name="sign_out_send">立即发送</string>
+    <string name="sign_out_sending">正在发送…</string>
+    <string name="sign_out_keep">保留在设备上并退出</string>
+    <string name="sign_out_keep_copy">如果保留，只有在你用此账号重新登录并打开公司后才会发送。</string>
+    <string name="sign_out_loss_copy">如果卸载应用、清除设备，或连续 30 天未联网打开公司，这些记录将丢失。</string>
+    <string name="sign_out_offline">当前没有网络。请联网后发送。</string>
+    <string name="sign_out_incomplete">未全部发送。你仍处于登录状态。</string>
+    <string name="sign_out_unchecked_copy">此设备可能仍有尚未发送的公司记录。如需核对，请联网打开每家公司。</string>
+    <string name="enterprise_context_waiting">此设备尚未发送：%1$d</string>
+    <string name="enterprise_context_waiting_unchecked">未能核对所有公司的待发送记录。请打开公司进行核对。</string>
+</resources>

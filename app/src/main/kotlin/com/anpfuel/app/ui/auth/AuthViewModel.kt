@@ -2,6 +2,9 @@ package com.anpfuel.app.ui.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anpfuel.application.enterprise.queue.EnterpriseDeviceWork
+import com.anpfuel.application.enterprise.queue.EnterpriseDeviceWorkGateway
+import com.anpfuel.application.port.NetworkConnectivityGateway
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.GoogleSignInGateway
@@ -13,6 +16,7 @@ import com.anpfuel.domain.portable.PortableAuth
 import com.anpfuel.domain.portable.PortableAuth.CodePurpose
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +25,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,6 +103,8 @@ class AuthViewModel @Inject constructor(
     private val ownerErasure: OwnerLocalErasure,
     private val credentialState: GoogleCredentialState? = null,
     private val protectionPrompt: AuthProtectionPrompt? = null,
+    private val deviceWork: EnterpriseDeviceWorkGateway? = null,
+    private val network: NetworkConnectivityGateway? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -105,6 +112,12 @@ class AuthViewModel @Inject constructor(
 
     private val _navigation = MutableSharedFlow<AuthNavigation>(extraBufferCapacity = 1)
     val navigation = _navigation.asSharedFlow()
+
+    private val _signOutQuestion = MutableStateFlow<SignOutQuestion?>(null)
+    /** B-BR-EMP-783, 784: open while the person decides about unsent company work. */
+    val signOutQuestion = _signOutQuestion.asStateFlow()
+    private var online = false
+    private var signOutTurn = 0
 
     private var refreshGeneration = 0
     private var resendJob: Job? = null
@@ -116,6 +129,14 @@ class AuthViewModel @Inject constructor(
 
     init {
         refreshAccount()
+        network?.let { source ->
+            viewModelScope.launch {
+                source.observeIsConnected().catch { emit(false) }.collect { connected ->
+                    online = connected
+                    _signOutQuestion.update { it?.copy(online = connected) }
+                }
+            }
+        }
     }
 
     /** Reconcile shared storage when a retained account destination resumes. */
@@ -145,7 +166,10 @@ class AuthViewModel @Inject constructor(
                 }
             }
             if (generation == refreshGeneration) {
-                if (state.step == AuthStep.ENTRY) AccountKeyUnlockSession.grant.reset()
+                if (state.step == AuthStep.ENTRY) {
+                    AccountKeyUnlockSession.grant.reset()
+                    closeSignOutQuestion()
+                }
                 _uiState.value = state
             }
         }
@@ -506,8 +530,59 @@ class AuthViewModel @Inject constructor(
         _uiState.update { it.copy(showProtectionPrompt = false) }
     }
 
+    /** Unsent company work is asked about first; without any, the account leaves at once (B-BR-EMP-783). */
     fun onLogout() {
+        if (_uiState.value.step == AuthStep.BUSY || _signOutQuestion.value != null) return
+        val work = deviceWork ?: return leaveAccount()
+        val snapshot = _uiState.value
+        val turn = ++signOutTurn
+        beginBusy(snapshot)
+        viewModelScope.launch {
+            val question = SignOutQuestion.of(readWork(work), online)
+            if (turn != signOutTurn) return@launch
+            _uiState.value = snapshot.copy(error = null)
+            if (question == null) leaveAccount() else _signOutQuestion.value = question
+        }
+    }
+
+    /** Sends with the session that still exists. The account leaves only when nothing is left on the device. */
+    fun onSignOutSend() {
+        val asked = _signOutQuestion.value?.takeIf { it.canSend } ?: return
+        val work = deviceWork ?: return
+        val turn = ++signOutTurn
+        _signOutQuestion.value = asked.copy(sending = true, sendIncomplete = false)
+        viewModelScope.launch {
+            onIo { try { work.send() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { } }
+            val left = readWork(work)
+            if (turn != signOutTurn) return@launch
+            val question = SignOutQuestion.of(left, online, tripAnswered = true, sendIncomplete = left.unsent)
+            if (question == null) leaveAccount() else _signOutQuestion.value = question
+        }
+    }
+
+    /** Leaves with the work kept on the device. After the trip warning, unsent work still has its own question. */
+    fun onSignOutLeave() {
+        val asked = _signOutQuestion.value?.takeUnless { it.sending } ?: return
+        if (asked.stage == SignOutQuestion.Stage.TRIP && (asked.unsent || asked.unchecked)) {
+            _signOutQuestion.value = asked.copy(stage = SignOutQuestion.Stage.WORK)
+        } else leaveAccount()
+    }
+
+    /** Stays in the account. A send that already started finishes by itself and never signs out. */
+    fun onSignOutCancel() = closeSignOutQuestion()
+
+    private fun closeSignOutQuestion() {
+        signOutTurn++
+        _signOutQuestion.value = null
+    }
+
+    private suspend fun readWork(work: EnterpriseDeviceWorkGateway): EnterpriseDeviceWork = onIo {
+        try { work.read() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { EnterpriseDeviceWork.UNKNOWN }
+    }
+
+    private fun leaveAccount() {
         if (_uiState.value.step == AuthStep.BUSY) return
+        closeSignOutQuestion()
         AccountKeyUnlockSession.grant.reset()
         beginBusy(_uiState.value)
         viewModelScope.launch {

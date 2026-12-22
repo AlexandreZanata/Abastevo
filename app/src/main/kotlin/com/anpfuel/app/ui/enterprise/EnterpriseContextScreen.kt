@@ -767,6 +767,8 @@ private fun ContextChooser(
     onInvitation: () -> Unit,
     beforeContextChange: () -> Boolean,
 ) {
+    val waiting by viewModel.waiting.collectAsState()
+    LaunchedEffect(renderedEpoch, state.contexts) { viewModel.readWaiting(renderedEpoch) }
     Column(Modifier.testTag("enterprise-context-chooser"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(R.string.enterprise_context_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.enterprise_context_intro))
@@ -780,7 +782,10 @@ private fun ContextChooser(
             context,
             connected && state.signedIn && !state.busy,
             onSelect = { if (beforeContextChange()) viewModel.select(context, renderedEpoch) },
+            waiting = waiting.items[context.partition] ?: 0,
         )
+        if (waiting.unchecked) Text(stringResource(R.string.enterprise_context_waiting_unchecked),
+            modifier = Modifier.testTag("enterprise-context-waiting-unchecked").semantics { liveRegion = LiveRegionMode.Polite })
         state.suspended.forEach { SuspendedAccess(it) }
         Button(
             onClick = { if (beforeContextChange()) viewModel.refresh(renderedEpoch) },
@@ -817,9 +822,12 @@ internal fun EnterpriseOrganizationHeader(selected: EnterpriseContextSummary) {
 }
 
 @Composable
-internal fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, onSelect: () -> Unit) {
+internal fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, onSelect: () -> Unit, waiting: Int = 0) {
     ContextCard {
         Text(context.organizationName, style = MaterialTheme.typography.titleMedium)
+        // B-BR-EMP-785: read from this company's own store; a switch never moves or sends it.
+        if (waiting > 0) Text(stringResource(R.string.enterprise_context_waiting, waiting), style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.testTag("enterprise-context-waiting"))
         EnterpriseDataNotice(context.dataMode)
         context.status?.takeUnless { context.offersNewWork }?.let { status ->
             Text(stringResource(status.title()), style = MaterialTheme.typography.labelLarge)
