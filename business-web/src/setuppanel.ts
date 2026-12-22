@@ -108,6 +108,7 @@ export function mountOrganizationSetup(doc: Document, browser: Window, source: O
     if (snapshot?.settings.data_mode === 'PILOT' && !snapshot.context.capability_enabled && snapshot.organization.state === 'PENDING_SETUP') {
       reference.hidden = false;
       reference.append(node('strong','Protocolo de aprovação'), node('code', snapshot.organization.id),
+        node('span',`Pedido enviado em ${date(snapshot.settings.effective_at, snapshot.settings.values.time_zone)}.`),
         node('span','Se precisar de ajuda, informe este protocolo ao suporte. Nunca envie a sua chave de acesso.'));
     }
     open.hidden = !(snapshot?.context.capability_enabled && snapshot.organization.state === 'ACTIVE');
@@ -131,7 +132,7 @@ export function mountOrganizationSetup(doc: Document, browser: Window, source: O
     el('setup-organization-state').classList.toggle('state-marker-neutral', org.state === 'PENDING_SETUP');
     el('setup-organization-state').classList.toggle('state-marker-warning', org.state !== 'ACTIVE' && org.state !== 'PENDING_SETUP');
     textFields(el('setup-profile'), [['Atividades', org.kinds.map(k => KINDS[k]).join(', ') || 'Não informadas'], ['Fuso atual', org.time_zone], ['Revisão do cadastro', String(snapshot.root_revision)], ['Revisão das configurações', String(snapshot.settings.revision)], ['Padrões em vigor desde', date(snapshot.settings.effective_at, snapshot.settings.values.time_zone)]]);
-    el('setup-capability-note').textContent = !snapshot.context.capability_enabled ? 'Cadastro salvo. Aguarde a aprovação do administrador. Use “Atualizar cadastro” para conferir a liberação.' : org.state === 'ACTIVE' ? 'A configuração está concluída. O acesso às operações segue as permissões e habilitações da empresa.' : org.state === 'SUSPENDED' ? 'Empresa suspensa. As configurações podem ser consultadas; alterações estão indisponíveis.' : org.state === 'ARCHIVED' ? 'Empresa arquivada. As configurações podem ser consultadas; alterações estão indisponíveis.' : 'Confira os itens abaixo antes de concluir a configuração.';
+    el('setup-capability-note').textContent = !snapshot.context.capability_enabled ? 'Cadastro salvo. Aguarde a aprovação do administrador. A liberação aparece aqui quando você voltar a esta página.' : org.state === 'ACTIVE' ? 'A configuração está concluída. O acesso às operações segue as permissões e habilitações da empresa.' : org.state === 'SUSPENDED' ? 'Empresa suspensa. As configurações podem ser consultadas; alterações estão indisponíveis.' : org.state === 'ARCHIVED' ? 'Empresa arquivada. As configurações podem ser consultadas; alterações estão indisponíveis.' : 'Confira os itens abaixo antes de concluir a configuração.';
     const checklist = el('setup-checklist'); checklist.replaceChildren(); for (const [key, label] of Object.entries(CHECKLIST)) checklist.append(node('li', `${snapshot.setup.missing.includes(key) ? 'Pendente' : 'Concluído'} — ${label}`));
     el<HTMLButtonElement>('setup-activate').disabled = !controller.canActivate || dirty || staleDraft; el('setup-activate').hidden = org.state !== 'PENDING_SETUP';
     el<HTMLFieldSetElement>('setup-settings-fields').disabled = !controller.canEdit;

@@ -208,8 +208,10 @@ which declaration an organization accepted: only `PILOT` carries the pilot data
 restrictions, and a `SYNTHETIC` one must never receive real data.
 
 The probe organization ends capability-off (revision 2), so no
-organization is left enabled after the smoke (EDR-368). To enable it, or a
-named pilot organization once approved, run `capability show` and then
+organization is left enabled after the smoke (EDR-368). Approve a company that
+asked for the pilot under "Empresas" in the administration panel (B-BR-EMP-648);
+`ops enterprise pending` lists the same companies. To change any other
+organization, run `capability show` and then
 `capability set --enabled` with a new operation ID and the revision shown. A
 stale revision answers a conflict and changes nothing; reusing an operation ID
 for another command is refused; the same command retried is a replay.

@@ -84,7 +84,7 @@ func TestCapacityUpgradeKeepsStationsAndJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range files {
-		if name >= "000328" && name < "000332" {
+		if name >= "000328" && name < "000333" {
 			continue
 		}
 		data, err := fs.ReadFile(dbmigrations.Files, name)
@@ -109,9 +109,33 @@ func TestCapacityUpgradeKeepsStationsAndJobs(t *testing.T) {
 		 ('00000000-0000-0000-0000-000000000003','synthetic','schedule:x:1','done')`); err != nil {
 		t.Fatal(err)
 	}
+	// Existing companies reach the platform index with their own facts. The
+	// replica role skips the composition guards of a real onboarding.
+	if _, err := conn.Exec(ctx, `BEGIN; SET LOCAL session_replication_role=replica;
+		INSERT INTO organizations(org_id,has_snapshot,display_name,time_zone,kind_tags,state,suspension_reason) VALUES
+		 ('00000000-0000-0000-0000-0000000000a1',true,'Synthetic pilot','UTC','{OTHER}','PENDING_SETUP',''),
+		 ('00000000-0000-0000-0000-0000000000a2',true,'Synthetic demonstration','UTC','{OTHER}','ACTIVE',''),
+		 ('00000000-0000-0000-0000-0000000000a3',false,NULL,NULL,NULL,NULL,NULL);
+		INSERT INTO org_onboarding_commands(org_id,operation_id,kind,actor_id,request_hash,unit_id,employee_id,membership_id,assignment_id,terms_version,terms_digest,terms_kind,result_revision)
+		SELECT v.org::uuid,gen_random_uuid(),'CREATED',gen_random_uuid(),repeat('a',64),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),v.version,v.digest,v.kind,1
+		FROM (VALUES ('00000000-0000-0000-0000-0000000000a1','enterprise-free-pilot-v1','0597f572941e5079298a99bcf170329a67a51335c4194679e1612ace6254fe78','PILOT'),
+		 ('00000000-0000-0000-0000-0000000000a2','enterprise-synthetic-dpa-v1','590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3','SYNTHETIC')) v(org,version,digest,kind);
+		INSERT INTO org_capabilities(org_id,capability,enabled) VALUES('00000000-0000-0000-0000-0000000000a2','organizations',true);
+		COMMIT`); err != nil {
+		t.Fatal(err)
+	}
 	applied, err := Apply(ctx, dsn, dbmigrations.Files)
-	if err != nil || len(applied) != 4 || applied[0] != "000328" || applied[3] != "000331" {
+	if err != nil || len(applied) != 5 || applied[0] != "000328" || applied[4] != "000332" {
 		t.Fatalf("upgrade %v %v", applied, err)
+	}
+	var index string
+	if err := conn.QueryRow(ctx, `SELECT string_agg(right(org_id::text,2)||':'||state||':'||pilot||':'||approved,' ' ORDER BY org_id) FROM org_platform_index`).Scan(&index); err != nil ||
+		index != "a1:PENDING_SETUP:true:false a2:ACTIVE:false:true a3:UNINITIALIZED:false:false" {
+		t.Fatalf("platform index %q err=%v", index, err)
+	}
+	var forced int
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM pg_class WHERE oid IN ('organizations'::regclass,'org_onboarding_commands'::regclass,'org_capabilities'::regclass) AND relrowsecurity AND relforcerowsecurity`).Scan(&forced); err != nil || forced != 3 {
+		t.Fatalf("company isolation not restored: %d err=%v", forced, err)
 	}
 	for id, want := range map[int]string{1: "Posto Aurora\nAURORA  COMBUSTIVEIS", 2: "Posto Sem Razao\n"} {
 		var got string

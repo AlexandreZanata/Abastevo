@@ -12287,6 +12287,30 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/admin/pilots:
+    get:
+      tags:
+      - admin
+      summary: Companies waiting for the pilot
+      description: >-
+        B-BR-EMP-647. The oldest 50 companies in PENDING_SETUP that accepted the pilot terms and are not
+        approved, with the reference the company sees, its declared name, its revision and the request date.
+        Nothing else about a company is returned.
+      operationId: adminListWaitingPilots
+      responses:
+        '200':
+          description: Bounded queue, oldest request first.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminWaitingPilotList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/admin/usage:
     get:
       tags:
@@ -17660,6 +17684,142 @@ paths:
                 $ref: '#/components/schemas/AdminSupportAcknowledgement'
               example:
                 request_id: 7b0e2a54-0000-4000-8000-000000000315
+  /v1/admin/organizations/{org_id}/approve:
+    post:
+      tags:
+      - admin
+      operationId: adminOrganizationApprovePilot
+      summary: Approve one waiting pilot company
+      description: >-
+        B-BR-EMP-648. ADR-023 platform operator only, with the dedicated __Host-abv_admin cookie, the exact
+        administrative Origin, X-Admin-CSRF, Idempotency-Key and a proof fresh within 15 minutes. Opens the
+        organizations capability of one company in PENDING_SETUP that accepted the pilot terms. The revision is
+        the one the queue returned. The company audit, the platform audit and the switch commit together. The
+        owner still concludes the setup.
+      security:
+      - AdminSessionCookie: []
+      x-abastevo-organization-operator:
+        action: admin.organization.approve
+        cookie: true
+        csrf: true
+        fresh: true
+        require_revision: true
+        require_reason: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminPilotApprovalRequest'
+            example:
+              schema_version: 1
+              revision: 1
+              reason: Company confirmed by phone
+      responses:
+        '400':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: Private operator refusal.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '200':
+          description: Original committed result; exact retries preserve it after later lifecycle changes.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPilotApprovalAcknowledgement'
+              example:
+                organization_id: 7b0e2a54-0000-4000-8000-000000000301
+                approved: true
+                capability_revision: 1
   /v1/admin/organizations/{org_id}/suspend:
     post:
       tags:
@@ -54885,6 +55045,90 @@ components:
           ownership_transfer_validity_days: 7
           data_mode: SYNTHETIC
         next_cursor: ''
+    AdminWaitingPilotList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              organization_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              name:
+                type: string
+                maxLength: 120
+              revision:
+                type: integer
+                minimum: 1
+              requested_at:
+                type: string
+                format: date-time
+            required:
+            - organization_id
+            - name
+            - revision
+            - requested_at
+        more:
+          type: boolean
+      required:
+      - items
+      - more
+      example:
+        items:
+        - organization_id: 7b0e2a54-0000-4000-8000-000000000301
+          name: Synthetic carrier
+          revision: 1
+          requested_at: '2026-12-21T12:00:00Z'
+        more: false
+    AdminPilotApprovalRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          type: integer
+          enum:
+          - 1
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 9223372036854775806
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+      required:
+      - schema_version
+      - revision
+      - reason
+      example:
+        schema_version: 1
+        revision: 1
+        reason: Company confirmed by phone
+    AdminPilotApprovalAcknowledgement:
+      type: object
+      additionalProperties: false
+      properties:
+        organization_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        approved:
+          type: boolean
+          enum:
+          - true
+        capability_revision:
+          type: integer
+          minimum: 1
+      required:
+      - organization_id
+      - approved
+      - capability_revision
+      example:
+        organization_id: 7b0e2a54-0000-4000-8000-000000000301
+        approved: true
+        capability_revision: 1
     AdminOrganizationSuspensionRequest:
       type: object
       additionalProperties: false

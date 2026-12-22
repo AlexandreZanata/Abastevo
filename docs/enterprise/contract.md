@@ -9932,3 +9932,32 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-354 — Keep licence facts out of a pilot.** A pilot manager opens
   driver compliance and sends the licence category. The server refuses the
   request and stores nothing. The same reminder without licence facts is saved.
+- **B-BR-EMP-647 — Show the operator which companies wait.** The administration
+  panel and `ops enterprise pending` list the oldest 50 companies that accepted
+  the pilot terms, are still being set up and are not approved. Each entry has
+  the reference the company sees, its declared name and the request date, and
+  nothing else about the company. A company with the demonstration terms never
+  appears. Monitoring reports the number of requests made in the last 14 days
+  when it changes, and repeats it once a day while any of them waits.
+- **B-BR-EMP-648 — Approve one waiting pilot.** A platform operator with a sign-in
+  under 15 minutes old approves one company at a time, with a reason. The switch,
+  the company's audit entry and the platform's audit entry commit together. A
+  company that is not waiting for the pilot, a stale revision and a reused
+  operation change nothing; an exact retry returns the first result. Approval
+  never activates the company: its owner still concludes the setup.
+- **B-BR-EMP-649 — Discard expired positions of every company.** Each hour the
+  server deletes the raw positions whose retention ended, company by company. A
+  failure in one company does not stop the others.
+- **B-BR-EMP-650 — A legal hold keeps the data until it is released.** An active
+  hold on trips, tracking or location keeps the positions of its trip or
+  vehicle, or of the whole company when it names no target. It also stops a
+  deletion request and the company's final erasure. Releasing that same hold
+  ends its effect, and the next run deletes what has expired.
+- **BUC-EMP-355 — Approve a company the same day.** Carla asks for the pilot and
+  sees the reference and the time of her request. The operator receives one
+  notice, opens "Empresas" in the administration panel, confirms the company and
+  approves it with a reason. Carla returns to the page, sees that the company was
+  released and concludes the setup.
+- **BUC-EMP-356 — Keep the positions of an accident.** A company places a hold on
+  one trip. The positions of its other trips are deleted on time and those of the
+  held trip stay. When the company releases the hold, the next run deletes them.

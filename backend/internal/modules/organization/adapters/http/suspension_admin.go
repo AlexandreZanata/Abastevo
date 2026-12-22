@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
+	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	admin "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
@@ -50,42 +51,12 @@ func (h SuspensionAdmin) RegisterRoutes(r chi.Router) {
 				http.NotFound(w, r)
 				return
 			}
-			session, ok := adminhttp.SessionFromContext(r.Context())
+			session, scope, ok := operatorCompany(w, r)
 			if !ok {
-				suspensionAdminError(w, r, admin.ErrUnauthorized)
-				return
-			}
-			if len(r.Header.Values("Origin")) != 1 || len(r.Header.Values("X-Admin-CSRF")) != 1 || len(r.Header.Values("Idempotency-Key")) > 1 {
-				suspensionAdminError(w, r, admin.ErrCSRF)
-				return
-			}
-			cookies := 0
-			for _, cookie := range r.Cookies() {
-				if cookie.Name == "__Host-abv_admin" {
-					cookies++
-				}
-			}
-			if cookies != 1 || len(r.Header.Values("Authorization")) != 0 {
-				suspensionAdminError(w, r, admin.ErrUnauthorized)
-				return
-			}
-			if len(r.Header.Values("Content-Type")) != 1 || r.URL.RawQuery != "" || r.URL.ForceQuery {
-				suspensionAdminError(w, r, admin.ErrInvalid)
-				return
-			}
-			rawID := chi.URLParam(r, "org_id")
-			id, e := kernel.ParseOrgID(rawID)
-			if e != nil || id.String() != rawID {
-				suspensionAdminError(w, r, d.ErrInvalid)
-				return
-			}
-			scope, e := kernel.NewOrgScope(id)
-			if e != nil {
-				suspensionAdminError(w, r, d.ErrInvalid)
 				return
 			}
 			var input suspensionAdminRequest
-			mutation, ok := h.Admin.PrepareMutation(w, r, session, entry.action.AdminAction(), "organization", rawID, &input)
+			mutation, ok := h.Admin.PrepareMutation(w, r, session, entry.action.AdminAction(), "organization", scope.OrgID().String(), &input)
 			if !ok {
 				return
 			}
@@ -104,6 +75,38 @@ func (h SuspensionAdmin) RegisterRoutes(r chi.Router) {
 		})
 		r.Method(http.MethodPost, entry.path, suspensionAdminEndpoint{Handler: handler, action: entry.action.AdminAction()})
 	}
+}
+
+// operatorCompany proves one administrative credential and one exact company
+// path. Every operator command on a company starts here.
+func operatorCompany(w http.ResponseWriter, r *http.Request) (adminapp.Session, kernel.OrgScope, bool) {
+	refuse := func(err error) (adminapp.Session, kernel.OrgScope, bool) {
+		suspensionAdminError(w, r, err)
+		return adminapp.Session{}, kernel.OrgScope{}, false
+	}
+	session, ok := adminhttp.SessionFromContext(r.Context())
+	if !ok {
+		return refuse(admin.ErrUnauthorized)
+	}
+	if len(r.Header.Values("Origin")) != 1 || len(r.Header.Values("X-Admin-CSRF")) != 1 || len(r.Header.Values("Idempotency-Key")) > 1 {
+		return refuse(admin.ErrCSRF)
+	}
+	if len(r.CookiesNamed("__Host-abv_admin")) != 1 || len(r.Header.Values("Authorization")) != 0 {
+		return refuse(admin.ErrUnauthorized)
+	}
+	if len(r.Header.Values("Content-Type")) != 1 || r.URL.RawQuery != "" || r.URL.ForceQuery {
+		return refuse(admin.ErrInvalid)
+	}
+	rawID := chi.URLParam(r, "org_id")
+	id, err := kernel.ParseOrgID(rawID)
+	if err != nil || id.String() != rawID {
+		return refuse(d.ErrInvalid)
+	}
+	scope, err := kernel.NewOrgScope(id)
+	if err != nil {
+		return refuse(d.ErrInvalid)
+	}
+	return session, scope, true
 }
 func suspensionAdminError(w http.ResponseWriter, r *http.Request, e error) {
 	status, code := 503, "organization.unavailable"

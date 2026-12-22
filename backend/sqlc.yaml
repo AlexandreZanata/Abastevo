@@ -178,6 +178,7 @@ sql:
       - db/migrations/000187_ownership_transfer_hardening.sql
       - db/migrations/000188_employee_invitations.sql
       - db/migrations/000286_organization_closure.sql
+      - db/migrations/000332_organization_platform_index.sql
     gen:
       go:
         package: organization
