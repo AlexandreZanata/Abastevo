@@ -221,6 +221,10 @@ the schema is not the one it was built for.
   `worker.database-unreachable`, `jobs.queue-unavailable`,
   `jobs.schedule-unavailable`. Work continues by itself when the database
   answers again.
+- **Database is a standby.** A worker that starts beside a standby writes
+  nothing. It logs `worker.database-standby` once, asks again every 10 seconds
+  and starts to work after the promotion, without a restart. One whose primary
+  turns into a standby while it runs retries as for a database that is away.
 - **Schema too old or modified.** The worker refuses to start with
   `database schema is not compatible`. Run the migrations; do not restart it.
 - **Leases.** A lease lasts 5 minutes and the running handler renews it every

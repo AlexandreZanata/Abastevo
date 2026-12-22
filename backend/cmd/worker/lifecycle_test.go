@@ -91,3 +91,31 @@ func TestStartLineNamesThePushState(t *testing.T) {
 		}
 	}
 }
+
+func TestStartWaitsQuietlyForAStandbyToBePromoted(t *testing.T) {
+	logger, out := testLogger(t)
+	wait := standbyWait
+	standbyWait = time.Millisecond
+	t.Cleanup(func() { standbyWait = wait })
+	// A standby may still miss a migration that its primary has: no verdict
+	// about its schema counts before it is promoted.
+	server, verdict := migrate.Database{Recovering: true}, errors.New("migrate: standby has not received migration 000002")
+	checks := 0
+	err := waitForSchema(context.Background(), logger, writable(func(context.Context) (migrate.Database, error) {
+		if checks++; checks == 50 {
+			server, verdict = migrate.Database{}, nil
+		}
+		return server, verdict
+	}))
+	if err != nil || checks != 50 {
+		t.Fatalf("start = %v after %d checks", err, checks)
+	}
+	if lines := strings.Count(out.String(), "\n"); lines != 1 || !strings.Contains(out.String(), "worker.database-standby") {
+		t.Fatalf("%d log lines, want one: %s", lines, out.String())
+	}
+
+	server, verdict = migrate.Database{}, errors.New("migrate: incompatible schema")
+	if err := waitForSchema(context.Background(), logger, writable(func(context.Context) (migrate.Database, error) { return server, verdict })); err == nil {
+		t.Fatal("a primary with a refused schema started work")
+	}
+}
