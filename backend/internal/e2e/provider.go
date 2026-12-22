@@ -399,8 +399,8 @@ func (p *Provider) play(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Provider) push(w http.ResponseWriter, r *http.Request, body []byte) {
-	project, ok := strings.CutPrefix(r.URL.Path, "/v1/projects/")
-	if project, ok = strings.CutSuffix(project, "/messages:send"); !ok {
+	project, sending := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/v1/projects/"), "/messages:send")
+	if !sending {
 		http.NotFound(w, r)
 		return
 	}

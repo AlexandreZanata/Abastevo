@@ -19,7 +19,7 @@ type Feed struct {
 
 type feedEvent struct {
 	kind string
-	Answer
+	data []byte
 }
 
 // OpenFeed opens the live stream of a conversation as an anonymous reader and
@@ -45,6 +45,7 @@ func OpenFeed(t T, target *Target, post string) *Feed {
 // Close leaves the conversation.
 func (f *Feed) Close() { _ = f.body.Close() }
 
+// read runs beside the journeys, so it leaves f.t, which farewell changes, alone.
 func (f *Feed) read(body io.Reader) {
 	defer close(f.events)
 	kind := ""
@@ -52,7 +53,7 @@ func (f *Feed) read(body io.Reader) {
 		if name, ok := strings.CutPrefix(lines.Text(), "event: "); ok {
 			kind = name
 		} else if data, ok := strings.CutPrefix(lines.Text(), "data: "); ok {
-			f.events <- feedEvent{kind, Answer{t: f.t, name: f.name + " " + kind, Raw: []byte(data)}}
+			f.events <- feedEvent{kind, []byte(data)}
 		}
 	}
 }
@@ -66,9 +67,9 @@ func (f *Feed) Wait(kind string) Answer {
 			f.t.Fatalf("%s ended before %q", f.name, kind)
 		}
 		if event.kind != kind {
-			f.t.Fatalf("%s sent %q, want %q: %s", f.name, event.kind, kind, event.Raw)
+			f.t.Fatalf("%s sent %q, want %q: %s", f.name, event.kind, kind, event.data)
 		}
-		return event.Answer
+		return Answer{t: f.t, name: f.name + " " + kind, Raw: event.data}
 	case <-time.After(10 * time.Second):
 		f.t.Fatalf("%s sent no %q", f.name, kind)
 	}
