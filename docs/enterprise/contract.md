@@ -10676,7 +10676,8 @@ operator path; it does not enable anything by itself.
   another content is `OPERATION_ID_REUSED`. Writes serialize on the
   organization, and a stale revision is `CONFLICT`. A closed accounting month
   does not prevent them: they are cash facts. A suspended company records none.
-  The database repeats every limit.
+  The database repeats every limit. A supplier is nobody's own record, so the
+  author of an expense is not refused; a delegation is named in the trail.
 - **B-BR-EMP-829 — Who sees the payables.** Only who holds `fin.payment.record`
   for the whole company: an auditor does not. The list goes by due day, with
   what is open, what is overdue and what each supplier has open. It names the

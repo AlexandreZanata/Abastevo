@@ -79,6 +79,27 @@ giving, the settlements, the returns and their reversals, append-only.
 - There is no request or approval of an advance, and the app does not show
   advances: the employee reads them in the company panel.
 
+### Payable to a supplier
+
+What the company still owes a supplier for approved expenses that it pays
+itself (B-BR-EMP-820..829, BUC-EMP-411..413, EDR-446, EDR-447). It is never a
+cost. `org_payable_entries` stores the record, the payments, their reversals
+and the cancellation, and `org_payable_lines` the 1 to 100 expenses, both
+append-only.
+
+- `org_company_costs` says what each company-paid expense costs now and which
+  payable has it. `org_payables` adds the lines and the entries. No amount owed
+  is stored, so a correction or a void shows at the next read.
+- `/v1/orgs/{org_id}/payables/list`, `/expenses/list`, `/create`,
+  `/{payable_id}/read`, `/{payable_id}/pay`, `/{payable_id}/reverse` and
+  `/{payable_id}/cancel` need organization-wide `fin.payment.record`. The
+  commands need fresh proof, and all but `/create` need the revision the member
+  saw. `/create` names the sum the member saw.
+- `/expenses/list` returns the approved company-paid expenses without a
+  payable, with the supplier that the fueling is linked to as a proposal.
+- `/lifecycle/open-items` counts every payable with something to pay.
+- The hand-typed statements of `org_payable_statements` are another record.
+
 ### Single-level review of a direct expense
 
 BR-EXP-001, BR-APPR-001 and UC-APPR-01 apply to the signed
