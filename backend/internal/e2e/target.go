@@ -48,7 +48,9 @@ type Journey struct {
 // Journeys lists every product journey. They share one stack and may run side
 // by side: each one makes its own accounts.
 func Journeys() []Journey {
-	return []Journey{}
+	return []Journey{
+		{"commercial API", commercialAPI},
+	}
 }
 
 var errProduction = errors.New("e2e: the journeys never run against production")
