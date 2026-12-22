@@ -5,11 +5,13 @@ the package exclusion of the rest legs, the report, and the matrix in
 backend.yml.
 """
 from pathlib import Path
+import contextlib
 import importlib.util
 import io
 import json
 import random
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -95,6 +97,33 @@ class PartitionTests(unittest.TestCase):
         self.assertEqual(shard.GO_TEST, ['go', 'test', '-race', '-count=1', '-timeout=45m', '-tags=integration'])
 
 
+    def test_the_processes_of_a_leg_run_every_chosen_test_once(self):
+        names = self.names()[:101]
+        commands = shard.split_commands('./cmd/api', '/tmp/x.test', names, {names[0]: 90}, 4)
+        self.assertEqual(len(commands), 4)
+        ran = [n for n in names for command, directory in commands if re.match(command[-1], n) and directory == './cmd/api']
+        self.assertEqual(ran, names)
+        self.assertEqual(len(shard.split_commands('./cmd/api', '/tmp/x.test', names[:2], {}, 4)), 2)
+        for command, _ in commands:
+            self.assertIn('-test.timeout=45m', command)
+            self.assertIn(shard.MODULE + 'cmd/api', command)
+
+
+class ProcessTests(unittest.TestCase):
+    def run_all(self, *scripts):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = shard.run_all([([sys.executable, '-c', script], None) for script in scripts])
+        return code, out.getvalue()
+
+    def test_every_process_finishes_and_any_failure_fails_the_leg(self):
+        good = "print('from the good one')"
+        self.assertEqual(self.run_all(good, good)[0], 0)
+        for scripts in ((good, 'raise SystemExit(3)'), ('raise SystemExit(3)', good), ('import os; os.kill(os.getpid(), 9)', good)):
+            code, text = self.run_all(*scripts)
+            self.assertNotEqual(code, 0)
+            self.assertIn('from the good one', text)
+
+
 class ReportTests(unittest.TestCase):
     def report(self, *events):
         out = io.StringIO()
@@ -116,6 +145,9 @@ class ReportTests(unittest.TestCase):
         self.assertIn('FAIL\tinternal/a', text)
         self.assertEqual(report.tests, {'internal/a': {'TestGood': 2.5, 'TestBad': 1}})
         self.assertEqual(report.packages, {'internal/a': 3.5})
+        # Two processes of one package: the longer one is the package's time.
+        report, _ = self.report({'Action': 'pass', 'Package': package, 'Elapsed': 9}, {'Action': 'pass', 'Package': package, 'Elapsed': 4})
+        self.assertEqual(report.packages, {'internal/a': 9})
 
     def test_a_crash_a_race_and_a_build_error_stay_visible(self):
         _, text = self.report({'Action': 'output', 'Package': 'a', 'Test': 'TestCrash', 'Output': 'panic: boom\n'}, 'go: cannot find toolchain\n',

@@ -3,7 +3,9 @@
 
 Go runs the top-level tests of one package one after another, so the largest
 packages dominated a single `go test -race -tags=integration ./...`. The gate
-runs in matrix legs on separate runners, each with its own PostGIS and MinIO:
+runs in matrix legs on separate runners, each with its own PostGIS and MinIO,
+and a leg of a split package runs its tests in one process per processor, the
+way `go test ./...` runs packages side by side:
 
 * `--package P --shard I --shards N` runs shard I of the top-level tests,
   examples and fuzz seeds of P;
@@ -28,10 +30,13 @@ import re
 import statistics
 import subprocess
 import sys
+import tempfile
+import threading
 
 SHARDED = {
-    "./internal/modules/organization/adapters": 4,
+    "./internal/modules/organization/adapters": 3,
     "./internal/platform/apicontract": 2,
+    "./cmd/api": 1,
 }
 REST = 3
 GO_TEST = ["go", "test", "-race", "-count=1", "-timeout=45m", "-tags=integration"]
@@ -74,10 +79,12 @@ def run_pattern(names) -> str:
     return "^(" + "|".join(names) + ")$"
 
 
-def list_tests(package: str):
-    # -race so the listing compiles the same test binary the run reuses.
-    out = subprocess.run(["go", "test", "-race", "-tags=integration", "-list", ".*", package],
-                         check=True, capture_output=True, text=True).stdout
+def build(package, binary):
+    subprocess.run(["go", "test", "-c", "-race", "-tags=integration", "-o", binary, package], check=True)
+
+
+def list_tests(package, binary):
+    out = subprocess.run([binary, "-test.list", ".*"], cwd=package, check=True, capture_output=True, text=True).stdout
     names = [line.strip() for line in out.splitlines() if NAME.match(line.strip())]
     if not names:
         raise SystemExit(f"no tests listed for {package}")
@@ -89,13 +96,21 @@ def rest_packages(all_packages, sharded_import_paths):
 
 
 class Report:
-    """Prints failures and package results; keeps the time of every test."""
+    """Prints failures and package results; keeps the time of every test.
 
-    def __init__(self, out=sys.stdout):
-        self.out, self.pending = out, collections.OrderedDict()
+    Processes of one package never share a test, so their lines may mix.
+    """
+
+    def __init__(self, out=None):
+        self.out, self.pending = out or sys.stdout, collections.OrderedDict()
         self.tests, self.packages = {}, {}
+        self.lock = threading.Lock()
 
     def line(self, raw):
+        with self.lock:
+            self._line(raw)
+
+    def _line(self, raw):
         try:
             event = json.loads(raw)
             action, package = event["Action"], event.get("Package") or event.get("ImportPath", "")
@@ -111,7 +126,8 @@ class Report:
                 self.out.write(text)
         elif action in ("pass", "fail", "skip"):
             if not test:
-                self.packages[package.removeprefix(MODULE)] = event.get("Elapsed", 0.0)
+                name = package.removeprefix(MODULE)
+                self.packages[name] = max(self.packages.get(name, 0.0), event.get("Elapsed", 0.0))
             elif test == top:
                 lines = self.pending.pop((package, top), [])
                 if action != "pass":
@@ -129,15 +145,35 @@ class Report:
 
 
 def run(command):
-    report = Report()
-    process = subprocess.Popen([*command[:2], "-json", *command[2:]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    for raw in process.stdout:
-        report.line(raw)
-        sys.stdout.flush()
-    code = process.wait()
+    return run_all([([*command[:2], "-json", *command[2:]], None)])
+
+
+def run_all(commands):
+    """Runs every command to its end side by side; fails if any of them did."""
+    report, codes = Report(), []
+
+    def follow(command, directory):
+        process = subprocess.Popen(command, cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        for raw in process.stdout:
+            report.line(raw)
+        codes.append(process.wait())
+
+    threads = [threading.Thread(target=follow, args=c) for c in commands]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
     report.finish()
     sys.stdout.flush()
-    return code
+    # A missing code is a thread that died before its process ended.
+    return next((code for code in codes if code), 0) if len(codes) == len(commands) else 1
+
+
+def split_commands(package, binary, names, weights, processes):
+    """One command per process; together they run every name once."""
+    test2json = ["go", "tool", "test2json", "-t", "-p", MODULE + package.removeprefix("./"), binary]
+    flags = ["-test.v=test2json", "-test.paniconexit0", "-test.timeout=45m"]
+    return [([*test2json, *flags, "-test.run", run_pattern(part)], package) for part in partition(names, weights, processes) if part]
 
 
 def record(directory):
@@ -187,12 +223,13 @@ def main(argv=None) -> int:
         return code
     if SHARDED.get(args.package) != args.shards:
         raise SystemExit(f"{args.package} is configured for {SHARDED.get(args.package)} shards, not {args.shards}")
-    names = list_tests(args.package)
-    chosen = select(names, args.shard, args.shards, weights["tests"].get(args.package))
-    print(f"integration {args.package} shard {args.shard + 1}/{args.shards}: {len(chosen)} of {len(names)} tests", flush=True)
-    if not chosen:
-        return 0
-    return run([*GO_TEST, "-run", run_pattern(chosen), args.package])
+    with tempfile.TemporaryDirectory() as directory:
+        binary, known = os.path.join(directory, "package.test"), weights["tests"].get(args.package, {})
+        build(args.package, binary)
+        names = list_tests(args.package, binary)
+        chosen = select(names, args.shard, args.shards, known)
+        print(f"integration {args.package} shard {args.shard + 1}/{args.shards}: {len(chosen)} of {len(names)} tests", flush=True)
+        return run_all(split_commands(args.package, binary, chosen, known, len(os.sched_getaffinity(0)))) if chosen else 0
 
 
 if __name__ == "__main__":

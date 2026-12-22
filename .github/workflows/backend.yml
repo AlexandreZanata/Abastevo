@@ -64,8 +64,9 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.scope.outputs.verified != 'true' }}
     name: integration (${{ matrix.leg }})
     runs-on: ubuntu-latest
-    # Go runs the top-level tests of a package one after another, so the two
-    # largest packages are split by test and the others by package, balanced by
+    # Go runs the top-level tests of a package one after another, so the three
+    # largest packages run one process per processor, two of them split by test
+    # over runners, and the others are split by package, balanced by
     # measured time. Legs run on separate runners with their own PostGIS and
     # MinIO. The union of the legs is the whole suite: nothing is skipped or
     # shortened, and scripts/tests/test-backend-integration-shard.py pins this
@@ -74,12 +75,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { leg: "organization adapters 1/4", package: "./internal/modules/organization/adapters", shard: 0, shards: 4 }
-          - { leg: "organization adapters 2/4", package: "./internal/modules/organization/adapters", shard: 1, shards: 4 }
-          - { leg: "organization adapters 3/4", package: "./internal/modules/organization/adapters", shard: 2, shards: 4 }
-          - { leg: "organization adapters 4/4", package: "./internal/modules/organization/adapters", shard: 3, shards: 4 }
+          - { leg: "organization adapters 1/3", package: "./internal/modules/organization/adapters", shard: 0, shards: 3 }
+          - { leg: "organization adapters 2/3", package: "./internal/modules/organization/adapters", shard: 1, shards: 3 }
+          - { leg: "organization adapters 3/3", package: "./internal/modules/organization/adapters", shard: 2, shards: 3 }
           - { leg: "api contract 1/2", package: "./internal/platform/apicontract", shard: 0, shards: 2 }
           - { leg: "api contract 2/2", package: "./internal/platform/apicontract", shard: 1, shards: 2 }
+          - { leg: "api process", package: "./cmd/api", shard: 0, shards: 1 }
           - { leg: "other packages 1/3", package: "", shard: 0, shards: 3 }
           - { leg: "other packages 2/3", package: "", shard: 1, shards: 3 }
           - { leg: "other packages 3/3", package: "", shard: 2, shards: 3 }
@@ -174,7 +175,7 @@ jobs:
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: integration-times-${{ matrix.package == '' && 'rest' || matrix.package == './internal/platform/apicontract' && 'contract' || 'organization' }}-${{ matrix.shard }}
+          name: integration-times-${{ matrix.package == '' && 'rest' || matrix.package == './internal/platform/apicontract' && 'contract' || matrix.package == './cmd/api' && 'api' || 'organization' }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/times.json
           retention-days: 7
           overwrite: true
