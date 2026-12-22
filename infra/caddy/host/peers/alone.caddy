@@ -1,0 +1,16 @@
+# Where this server sends its requests: one server that does everything.
+# Installed as /etc/caddy/abastevo/peers.caddy. The other files of this folder
+# are for two servers: docs/operations/two-servers.md.
+(abastevo_to_reads) {
+	to 127.0.0.1:30250
+	transport http {
+		dial_timeout 1s
+		response_header_timeout 60s
+	}
+}
+(abastevo_to_main) {
+	to 127.0.0.1:30250
+}
+(abastevo_to_pages) {
+	to 127.0.0.1:30251
+}
