@@ -507,6 +507,70 @@ func TestAdvanceOfAVoidedFuelingReopensWithItsReversal(t *testing.T) {
 	x.holds(t, id, "PAID", 3, 30000, 0, 0, 30000)
 }
 
+// B-BR-EMP-751, 764, 772 and 775: an advance settles what the company accepted,
+// not what was submitted, and follows a correction of an approved fueling.
+func TestAdvanceFollowsAPartialApprovalAndACorrectedFueling(t *testing.T) {
+	x := advanceHTTP(t)
+	id := x.give(t, x.person.employee, "30000")
+	settle := func(revision int, cost, amount string, status int, code string) string {
+		t.Helper()
+		body := x.settling(t, revision, cost, 1, amount)
+		x.ask(t, x.finance, "/advances/"+id+"/settle", body, status, code)
+		return body["operation_id"].(string)
+	}
+	owed := func(cost, state, paid, remaining string) {
+		t.Helper()
+		if v := x.ask(t, x.finance, "/reimbursements/"+cost+"/read", map[string]any{}, 200, ""); v["state"] != state || v["paid_centavos"] != paid || v["remaining_centavos"] != remaining {
+			t.Fatal("reimbursement", v)
+		}
+	}
+	parking := x.cost(t, "EMPLOYEE", "6010", false)
+	x.ask(t, x.owner, "/expenses/"+parking+"/review/decide", advanceCommand(t, 1, map[string]any{"decision": "OPEN"}), 200, "")
+	x.ask(t, x.owner, "/expenses/"+parking+"/review/decide", advanceCommand(t, 2, map[string]any{"decision": "APPROVE", "approved_company_centavos": "4000", "reason": "Two hours were private"}), 200, "")
+	settle(1, parking, "6010", 422, "VALIDATION_FAILED")
+	settle(1, parking, "4001", 422, "VALIDATION_FAILED")
+	settle(1, parking, "4000", 200, "")
+	owed(parking, "SETTLED", "4000", "0")
+	x.holds(t, id, "PARTIALLY_ACCOUNTED", 2, 30000, 4000, 0, 26000)
+
+	op := x.op(t, x.syncFixtureState, x.declaredNow(t), func(_, p map[string]any) {
+		p["quantity"], p["paid_total"], p["unit_price"], p["payer"] = "20000", "20000", "10000", "EMPLOYEE"
+		p["reading"].(map[string]any)["value"] = "184200000"
+	})
+	if ack, err := x.process(t, x.syncFixtureState, op); err != nil || ack.Result() != protocol.Accepted {
+		t.Fatal("fueling not accepted", err, ack.Code())
+	}
+	fueling := op.Snapshot().Entity.ID
+	notes := func(raw any) map[string]any {
+		out := map[string]any{}
+		for _, code := range raw.([]any) {
+			if v, ok := code.(map[string]any); ok {
+				code = v["code"]
+			}
+			out[code.(string)] = "Synthetic checked warning"
+		}
+		return out
+	}
+	path := "/fuelings/" + fueling
+	view := x.ask(t, x.owner, path+"/review/read", map[string]any{}, 200, "")
+	x.ask(t, x.owner, path+"/review/decide", advanceCommand(t, 1, map[string]any{"decision": "OPEN"}), 200, "")
+	x.ask(t, x.owner, path+"/review/decide", advanceCommand(t, 2, map[string]any{"decision": "APPROVE", "warning_notes": notes(view["warnings"])}), 200, "")
+	cost := x.value(t, `SELECT id::text FROM org_expenses WHERE org_id=$1 AND fueling_id=$2`, fueling)
+	paid := settle(2, cost, "20000", 200, "")
+	x.holds(t, id, "PARTIALLY_ACCOUNTED", 3, 30000, 24000, 0, 6000)
+
+	proposed := x.ask(t, x.owner, path+"/amendments/propose", advanceCommand(t, 3, map[string]any{"quantity": "15000", "paid_centavos": "15000", "fill": "FULL", "reason": "The receipt says fifteen litres"}), 200, "")
+	owed(cost, "SETTLED", "20000", "0")
+	view = x.ask(t, x.finance, path+"/review/read", map[string]any{}, 200, "")
+	open := view["amendments"].([]any)[0].(map[string]any)
+	x.ask(t, x.finance, path+"/amendments/decide", advanceCommand(t, 3, map[string]any{"amendment_id": proposed["amendment_id"], "decision": "APPROVE", "warning_notes": notes(open["warnings"])}), 200, "")
+	owed(cost, "OVERPAID", "20000", "0")
+	x.holds(t, id, "PARTIALLY_ACCOUNTED", 3, 30000, 24000, 0, 6000)
+	x.ask(t, x.finance, "/advances/"+id+"/reverse", x.undoing(t, 3, paid), 200, "")
+	owed(cost, "OPEN", "0", "15000")
+	x.holds(t, id, "PARTIALLY_ACCOUNTED", 4, 30000, 4000, 0, 26000)
+}
+
 // B-BR-EMP-777, 778: pages, a person merged into another and a suspended company.
 func TestAdvancesFollowTheEmployeeAndTheCompany(t *testing.T) {
 	x := advanceHTTP(t)
