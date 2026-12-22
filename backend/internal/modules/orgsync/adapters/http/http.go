@@ -283,6 +283,7 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var acks []protocol.Acknowledgement
+	service := e.Service
 	if e.Pilot != nil {
 		pilot, checkErr := e.Pilot(r.Context(), scope)
 		if checkErr != nil {
@@ -290,29 +291,13 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if pilot {
-			binding, bindErr := protocol.NewBinding(accountID, e.Origin, scope.OrgID().String())
-			if bindErr != nil {
-				orgapi.WriteError(w, r, orgapi.Malformed)
-				return
-			}
-			for _, candidate := range batch.Candidates() {
-				operation, parseErr := candidate.Parse(binding)
-				if parseErr != nil {
-					orgapi.WriteError(w, r, orgapi.Malformed)
-					return
-				}
-				v := operation.Snapshot()
-				if strings.HasPrefix(v.Type, "gps.") || len(v.Attachments) != 0 || !orgapi.PilotBodyOK(operation.PayloadBytes()) {
-					orgapi.WriteError(w, r, orgapi.NotFound)
-					return
-				}
-			}
+			service = service.Refusing(excludedFromPilot)
 		}
 	}
 	if late {
-		acks, err = e.Service.IntakeLate(r.Context(), source, batch)
+		acks, err = service.IntakeLate(r.Context(), source, batch)
 	} else {
-		acks, err = e.Service.Intake(r.Context(), source, batch)
+		acks, err = service.Intake(r.Context(), source, batch)
 	}
 	if err != nil {
 		fail(err)
@@ -347,4 +332,11 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"schema_version": 1, "acknowledgements": values})
+}
+
+// excludedFromPilot reports data the pilot declaration never receives: location,
+// photos and files, and private fields (B-BR-EMP-646).
+func excludedFromPilot(operation protocol.Operation) bool {
+	v := operation.Snapshot()
+	return strings.HasPrefix(v.Type, "gps.") || len(v.Attachments) != 0 || !orgapi.PilotBodyOK(operation.PayloadBytes())
 }

@@ -9971,3 +9971,11 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-357 — Approve two real fuelings of one day.** Ana fuels the same truck
   twice in one day with the same quantity and amount. The manager opens the first
   one, sees the second beside it, records why both are real and approves each.
+- **B-BR-EMP-652 — One excluded operation never stops a batch.** In a pilot, an
+  offline operation with location, an attachment or a private field ends alone as
+  `REJECTED` / `MALFORMED`, with a final receipt. The owning module proves
+  authority but does not read, apply or hold its content, also when the member's
+  access already ended. The other operations of the batch keep their own results.
+- **BUC-EMP-358 — Deliver the day's work past one refused record.** Bruno's phone
+  sends two fuelings and one record with a photo. The company is a pilot: both
+  fuelings are accepted, the photo record shows as refused, and the queue goes on.
