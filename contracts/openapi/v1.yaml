@@ -23441,6 +23441,151 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/change:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetTenureChange
+      summary: Change how the organization holds an asset
+      description: EMP-FLEET-004. Opens a tenure period of a DRAFT, ACTIVE or INACTIVE asset; the one before it ends at the same
+        instant and nothing earlier is written again. LEASED, RENTED, THIRD_PARTY and LOANED name a supplier in use as
+        the counterpart and may state a contract reference and an expected end, a calendar day not before the start;
+        OWNED states none of them. starts_at omitted is the server instant; it is never in the future, before the
+        recorded acquisition, or at or before the start of the current period. An asset with no recorded period is
+        owned. A stale expected_tenure_id or an asset in another state is CONFLICT; reaching the expected end changes
+        nothing. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
+        fleet.asset.manage with fresh company proof over the unit the asset is in. Exactly one audit event commits with
+        the effect, an identical retry returns the first result and any other reuse is OPERATION_ID_REUSED. Responses
+        are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 201
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private asset selector. Foreign or missing records remain hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetTenureRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009801
+              kind: RENTED
+              supplier_id: 7b0e2a54-0000-4000-8000-000000009701
+              contract_reference: Synthetic 12/2026
+              expected_end: '2027-12-31'
+              expected_tenure_id: ''
+      responses:
+        '201':
+          description: Private committed acknowledgement.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetTenureAcknowledgement'
+              example:
+                asset_id: 7b0e2a54-0000-4000-8000-000000008202
+                tenure_id: 7b0e2a54-0000-4000-8000-000000009801
+                starts_at: '2026-12-22T11:00:00Z'
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/list:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetTenureList
+      summary: Read how the organization held an asset over time
+      description: EMP-FLEET-004. Newest-first page of every recorded tenure period of the asset; the period with no ends_at is
+        the current one, and an empty list means the asset is owned. Opaque 15-minute cursor bound to the account,
+        organization, membership, route, asset and limit. Dedicated company cookie, exact HTTPS Origin/Host and CSRF
+        are required. The server rechecks current fleet.asset.read and same-organization membership. Responses are
+        private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private asset selector. Foreign or missing records remain hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetAssetAllocationListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Private current authorized read.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetTenurePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/install:
     post:
       tags:
@@ -43613,6 +43758,162 @@ components:
         next_cursor: ''
         evaluated_at: '2026-12-22T12:30:00.5Z'
       description: Page of transfers, newest first; next_cursor is empty on the last page.
+    EnterpriseFleetTenureKind:
+      type: string
+      enum:
+      - OWNED
+      - LEASED
+      - RENTED
+      - THIRD_PARTY
+      - LOANED
+      example: RENTED
+      description: How the organization holds the asset (BR-FLEET-012); LOANED is an asset lent to the organization.
+    EnterpriseFleetTenureRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          type: integer
+          enum:
+          - 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        kind:
+          $ref: '#/components/schemas/EnterpriseFleetTenureKind'
+        supplier_id:
+          type: string
+          maxLength: 36
+          description: The counterpart, a supplier in use. Required for every kind except OWNED, which has none.
+        contract_reference:
+          type: string
+          maxLength: 80
+        starts_at:
+          type: string
+          format: date-time
+          description: A whole microsecond, never in the future; omitted means the server instant.
+        expected_end:
+          type: string
+          maxLength: 10
+          description: Calendar day the contract is expected to end, as YYYY-MM-DD; empty or omitted when it is not known.
+        expected_tenure_id:
+          type: string
+          maxLength: 36
+          description: The current recorded tenure the person saw; an empty text when there was none.
+      required:
+      - schema_version
+      - operation_id
+      - kind
+      - expected_tenure_id
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000009801
+        kind: RENTED
+        supplier_id: 7b0e2a54-0000-4000-8000-000000009701
+        contract_reference: Synthetic 12/2026
+        expected_end: '2027-12-31'
+        expected_tenure_id: ''
+      description: How the path asset is held from the start on (EMP-FLEET-004). No author or end of a period is
+        caller-chosen.
+    EnterpriseFleetTenureAcknowledgement:
+      type: object
+      additionalProperties: false
+      properties:
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        tenure_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        starts_at:
+          type: string
+          format: date-time
+        replayed:
+          type: boolean
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+      required:
+      - asset_id
+      - tenure_id
+      - starts_at
+      - replayed
+      - data_mode
+      example:
+        asset_id: 7b0e2a54-0000-4000-8000-000000008202
+        tenure_id: 7b0e2a54-0000-4000-8000-000000009801
+        starts_at: '2026-12-22T11:00:00Z'
+        replayed: false
+        data_mode: SYNTHETIC
+      description: Original immutable committed result.
+    EnterpriseFleetTenure:
+      type: object
+      additionalProperties: false
+      properties:
+        tenure_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        kind:
+          $ref: '#/components/schemas/EnterpriseFleetTenureKind'
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        contract_reference:
+          type: string
+          minLength: 1
+          maxLength: 80
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          description: Start of the next period; absent on the current one.
+        expected_end:
+          type: string
+          format: date
+        recorded_at:
+          type: string
+          format: date-time
+      required:
+      - tenure_id
+      - kind
+      - starts_at
+      - recorded_at
+      example:
+        tenure_id: 7b0e2a54-0000-4000-8000-000000009801
+        kind: RENTED
+        supplier_id: 7b0e2a54-0000-4000-8000-000000009701
+        supplier_name: Synthetic rentals
+        contract_reference: Synthetic 12/2026
+        starts_at: '2026-12-22T11:00:00Z'
+        expected_end: '2027-12-31'
+        recorded_at: '2026-12-22T11:00:00.000123Z'
+      description: One tenure period, open until the next one starts.
+    EnterpriseFleetTenurePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseFleetTenure'
+        next_cursor:
+          type: string
+        evaluated_at:
+          type: string
+          format: date-time
+      required:
+      - items
+      - next_cursor
+      - evaluated_at
+      example:
+        items: []
+        next_cursor: ''
+        evaluated_at: '2026-12-22T12:30:00.5Z'
+      description: Page of tenure periods, newest first; next_cursor is empty on the last page.
     EnterpriseFleetAssetPage:
       type: object
       additionalProperties: false

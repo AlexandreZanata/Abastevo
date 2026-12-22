@@ -63,6 +63,7 @@ func AssetAuditDefinitions() []audit.Definition {
 	definitions = append(definitions, assignmentAuditDefinitions()...)
 	definitions = append(definitions, reservationAuditDefinitions()...)
 	definitions = append(definitions, transferAuditDefinitions()...)
+	definitions = append(definitions, tenureAuditDefinitions()...)
 	return append(definitions, attachmentAuditDefinitions()...)
 }
 func validID(raw string) bool { id, e := kernel.ParseOrgID(raw); return e == nil && id.String() == raw }

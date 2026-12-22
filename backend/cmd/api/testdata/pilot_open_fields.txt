@@ -52,6 +52,7 @@ conditions
 confirm
 confirmation
 context
+contract_reference
 cost_centre_id
 count
 counterpart_org_id
@@ -98,6 +99,8 @@ establishment_id
 eval_day
 existing_id
 expected_consumption
+expected_end
+expected_tenure_id
 expected_transfer_id
 expires_at
 expiry_day

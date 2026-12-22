@@ -388,6 +388,10 @@ func Register(router chi.Router, o Options) error {
 	if err := fleetweb.RegisterAssetTransfers(router, fleetapp.TransferService{Enabled: true, Repository: assets}, cookies, gateway, assetAuthorization); err != nil {
 		return err
 	}
+	// EMP-FLEET-004 how each asset is held, from whom and until when.
+	if err := fleetweb.RegisterAssetTenures(router, fleetapp.TenureService{Enabled: true, Repository: assets}, cookies, gateway, assetAuthorization); err != nil {
+		return err
+	}
 	// EMP-FLEET-009 the organization's own suppliers.
 	suppliers := fleetpg.SupplierStore{Pool: o.Pool, Audit: auditStore, Authority: orgpg.SupplierAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
 	if err := fleetweb.RegisterSuppliers(router, suppliers, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {

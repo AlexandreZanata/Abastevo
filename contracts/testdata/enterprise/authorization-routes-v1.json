@@ -346,6 +346,7 @@
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/documents/save",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/install",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/reactivate",
+    "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/change",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/create",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/{transfer_id}/cancel"
    ],
@@ -370,6 +371,7 @@
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/{meter_id}/readings/list",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/read",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list",
+    "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/list",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list",
     "POST /v1/orgs/{org_id}/fleet/assignments/mine/list",

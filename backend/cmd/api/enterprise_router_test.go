@@ -79,6 +79,8 @@ func TestFullProductionRouterEnterpriseContractAndDefaultOff(t *testing.T) {
 						"/v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/create",
 						"/v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/{transfer_id}/cancel",
 						"/v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list",
+						"/v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/change",
+						"/v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/list",
 						"/v1/orgs/{org_id}/fleet/suppliers/create",
 						"/v1/orgs/{org_id}/fleet/suppliers/{supplier_id}/update",
 						"/v1/orgs/{org_id}/fleet/suppliers/{supplier_id}/archive",
