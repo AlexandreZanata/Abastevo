@@ -371,6 +371,10 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// profile handler gets the canonical reader as a closure so
 	// modules never cross-read. Anonymous; no badge without a grant.
 	accountStore := accountadapters.NewPGStoreWithCodeLimit(pool.Underlying(), cfg.MailMaxCodesPerHour)
+	accountStore.MaxAccountsPerHour = cfg.MaxAccountsPerHour
+	if accountStore.OnBudgetRefused, err = accountBudgetSignal(metricsReg, logger); err != nil {
+		return err
+	}
 	// PAY-20: verified payment runtime. Provider clients exist only for
 	// maintenance-ready channels; sales stay off and operator proofs stay
 	// unimplemented, so dependent commands fail closed. Owner proofs are
